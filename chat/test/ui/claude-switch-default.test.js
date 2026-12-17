@@ -104,6 +104,6 @@ test("the line takes the program's words on the switch, on a Claude Code page on
   assert.equal(N.switchName(DEFAULT, item.switchedTo, item.title || item.text), 'Opus 5.5', 'what the page names it by');
   const fill = PAGE.slice(PAGE.indexOf("if (entry.line === 'switch') {"), PAGE.indexOf("if (entry.line === 'line') {"));
   assert.match(fill, /const named = MN \? MN\.switchName\(known, id, item\.title \|\| item\.text\) : '';/);
-  assert.match(fill, /put\(entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(fill, /put\(entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const MN = AGENT === 'Claude Code' && window\.ClaudeModelName \? window\.ClaudeModelName : null;/, 'an OpenCode or Codex page keeps its names');
 });

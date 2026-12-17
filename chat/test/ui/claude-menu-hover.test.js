@@ -137,7 +137,8 @@ test('chat.js lights its / and @ lists and its model list by the pointer on ever
   const wiring = js.slice(js.lastIndexOf('if (', at2), js.indexOf(']);', at2));
   assert.match(wiring, /^if \(AGENT !== 'Codex' && window\.ClaudePointerLeads\)/);
   assert.match(wiring, /el: menuEl, rows: \(\) => \[\.\.\.menuEl\.querySelectorAll\('\.menu-item\[data-index\]'\)\], pick: \(row\) => \{ if \(menu\) menu\.index = Number\(row\.dataset\.index\); \}/);
-  assert.match(wiring, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); \}/);
+  assert.match(wiring, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); nameLit\(\); \}/,
+    'the model button names the row the pointer lit, as it names the one the keys lit (model-menu-focus.js)');
 });
 
 /* A page with two lists of rows under a heading, lit by the pointer. */

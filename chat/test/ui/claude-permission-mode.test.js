@@ -153,7 +153,7 @@ test('a Claude Code page creates the line and passes it the auto mode, the mode 
     'claudeAuto reaches the line before claude-extras.js takes it');
   assert.match(PAGE, /if \(CL\) CL\.modeChanged\(\);\n\s*if \(PM\) PM\.refresh\(\);/, 'a new mode');
   assert.match(PAGE, /paintHookWarning\(\);\n\s*if \(PM\) PM\.refresh\(\);/, 'the conversation drawn');
-  assert.match(PAGE, /empty: \(\) => drawnOnce && !!welcomeEl && !welcomeEl\.classList\.contains\('log-has-rows'\)/);
+  assert.match(PAGE, /empty: \(\) => drawnOnce && !!welcomeEl && \(!welcomeEl\.classList\.contains\('log-has-rows'\) \|\| \(!!CCAP && CCAP\.asksOnly\(log\)\)\)/);
   assert.match(CSS, /\.cl-mode-line \{[^}]*display: flex;/);
   assert.match(CSS, /\.cl-mode-line-close \{[^}]*margin-left: auto;/);
 });

@@ -12,6 +12,16 @@
  *
  *   pillName(model)        model is a row of the page's list ({ id: 'claude/<value>', name, resolvedModel }): the
  *                          button's name for it, or '' to leave the row's own name
+ *   servedName(model, list, served, current)
+ *                          the button's name for row `model` of `list` (null for a model the list has no row of)
+ *                          once a reply came from another model, as the Claude Code panel's button names it then:
+ *                          `served` is { model, on, n }, the model the newest reply came from (its message's model),
+ *                          the one the conversation was on then and the reply's count (view-model head().served),
+ *                          `current` the one it is on now; '' where the reply leaves the name
+ *                          pillName() gives, and once the conversation is on another model than `on`
+ *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
+ *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
+ *                          until the next one, as the panel's pick does
  *   fromId(id, fallback)   a Claude model's id by its family and version, "Opus 5.5", with " Fast" for a fast model
  *                          and " (1M)" for one with the [1m] mark; `fallback` for an id that names no such model
  *   defaultFor(list, id)   the list's Default, when it resolves to the model of id `id` the conversation runs: the
@@ -22,6 +32,15 @@
  *                          claude-opus-5-5") says it set, else the one the list resolves it to. `model` is the row
  *                          switched to, `id` the model the switch named ('default' while no row of the list names it);
  *                          '' for any other model, which keeps its row's name
+ *   setName(said)          the name of the model the program's line on a switch (`said`) says it set, by the model's id:
+ *                          "Set model to `sonnet (claude-sonnet-5-5)`" and "Set model to us.anthropic.claude-sonnet-5-5"
+ *                          are both Sonnet 5.5; '' for a line that names no Claude model of a known family. The page
+ *                          names a switch to a model the list has no row of by it, as on a page that drew its log before
+ *                          the list came
+ *
+ * A reply's message names its model the way the provider answered it ("claude-opus-5-5" for a Default that resolves
+ * to "us.anthropic.claude-opus-5-5"): a reply from the model the row resolves to keeps the row's name, one from another
+ * model names that model, by a row of the list that has its name where there is one.
  *
  * No DOM, so the tests can require it. The pages load it as window.ClaudeModelName.
  */
@@ -118,6 +137,106 @@
     return resolved && (resolved === run || bare(resolved) === bare(run)) ? d : null;
   }
 
+  /* What Claude Code's panel calls a model whose id it cannot read. */
+  const UNREAD = 'The previous model';
+  /* An id that gives a model's name and its version as "<name>-v<version>", with words after them. */
+  const VERSIONED = /^(?:claude-)?([a-z]+)-v(\d+)((?:-[a-z]+)*)/;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  /* Such a name shown by its first letters only, the rest as stars. */
+  const masked = (s) => { const t = cap(s), keep = s.length <= 3 ? 1 : 3; return t.length <= keep ? t : t.slice(0, keep) + '*'.repeat(s.length - keep); };
+  const unmarked = (id) => String(id).replace(LONG, '');
+  /* Whether ids `a` and `b` name the same Claude model: family, version and fast alike. */
+  function sameModel(a, b) {
+    const x = modelOf(a), y = modelOf(b);
+    return !!x && !!y && x.family === y.family && x.version === y.version && x.fast === y.fast;
+  }
+  /* A model's id as words: "Opus 4.8", "Opus 4.8 Fast 1M". */
+  function idWords(id) {
+    const s = String(id || '');
+    const long = /\[1m\]/i.test(s) ? '1M' : '';
+    const m = modelOf(s);
+    if (m) return [`${cap(m.family)} ${m.version}`, m.fast ? 'Fast' : '', long].filter(Boolean).join(' ');
+    const v = VERSIONED.exec(s);
+    if (v) {
+      const words = (v[3] || '').split('-').filter((w) => w && w !== 'prod').map(cap).join(' ');
+      return [`${masked(v[1])} ${v[2]}`, words, long].filter(Boolean).join(' ');
+    }
+    return UNREAD;
+  }
+  /* The name of model `id` by `rows`: the row listed by that id, else its id as words, else the row of its family
+     ("sonnet") when that row has a name of its own. */
+  function nameIn(id, rows) {
+    const exact = rows.find((r) => r.value === id);
+    if (exact && exact.displayName !== undefined) return exact.displayName;
+    const own = idWords(id);
+    const family = familyIn(id);
+    const row = family ? rows.find((r) => r.value === family) : undefined;
+    const name = row ? row.displayName.trim() : '';
+    if (!row || !name) return own;
+    if (own === UNREAD) return name;
+    return namesFamily(name, row.value) ? own : name;
+  }
+  /* The name the panel looks the button's row up by: the picked row's own, unless the reply came from a model of
+     another family, when it is the name of that model (or of the row the pick resolves to, where that row is the
+     same model under a name of its own). */
+  function pickedName(value, served, rows) {
+    const row = rows.find((r) => r.value === value);
+    const of = familyIn(served), was = familyIn(value);
+    if (served && of && !(row && value !== 'default' && was === undefined) && of !== was) {
+      const to = row ? rows.find((r) => r.value === row.resolvedModel) : undefined;
+      return to && sameModel(to.value, served) && !namesFamily(to.displayName, of) && !to.value.includes(to.displayName) ? to.displayName : nameIn(served, rows);
+    }
+    const named = served ? nameIn(served, rows) : undefined;
+    if (row || named === UNREAD) return row ? row.displayName : undefined;
+    return named && idWords(value || '') === `${named} 1M` ? `${named} (1M)` : named;
+  }
+  /* Whether the reply came from another model of the family `row` resolves to than the one it resolves to, one the
+     program does not merely run under another id. */
+  function servedOther(row, served, ran) {
+    const family = familyIn(row.resolvedModel) || familyIn(row.value);
+    return !!served && !!family && familyIn(served) === family && unmarked(served) !== unmarked(row.resolvedModel || '')
+      && !(ran === row.resolvedModel && sameModel(served, ran));
+  }
+  /* The button's name for row `row` of the panel's own rules, with its name in place of any it cannot give. */
+  function rowName(row, served, ran) {
+    const family = familyIn(row.resolvedModel) || familyIn(row.value);
+    if (row.value !== 'default' && (!family || !namesFamily(row.displayName.replace(LONG_WORDS, ''), family))) return row.displayName;
+    if (servedOther(row, served, ran)) return fromId(served, row.displayName);
+    return fromId(row.resolvedModel, row.displayName, { oneMillion: LONG_WORDS.test(row.displayName) });
+  }
+  const rowOf = (m) => ({ value: valueOf(m), displayName: String((m && m.name) || ''), resolvedModel: resolvedOf(m) || undefined });
+
+  function servedName(model, list, served, current) {
+    /* The page gets the model with the provider's prefix, as a turn names its model. */
+    const reply = served && typeof served.model === 'string' ? served.model.trim().replace(/^claude\//, '') : '';
+    const now = String(current || '').replace(/^claude\//, '');
+    const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
+    /* A reply counts while the conversation is on the model it was on then: a pick since leaves it out. */
+    if (!reply || !now || bare(served.on) !== bare(now)) return '';
+    const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
+    /* The model the program runs: the one the conversation is on, the one its Default resolves to for the Default. */
+    const def = rows.find((r) => r.value === 'default');
+    const run = now === 'default' ? (def && def.resolvedModel) || '' : now;
+    /* A model the list has no row of is looked up by its id. */
+    if (!model) {
+      const looked = pickedName(now, reply, rows);
+      const by = looked === undefined ? undefined : rows.find((r) => r.displayName === looked);
+      return by ? rowName(by, reply, run) : looked || '';
+    }
+    const row = rowOf(model);
+    const family = familyIn(row.resolvedModel) || familyIn(row.value);
+    /* A row of a name of its own keeps it, whatever model replied. */
+    if (row.value !== 'default' && family && !namesFamily(row.displayName.replace(LONG_WORDS, ''), family)) return '';
+    const looked = pickedName(row.value, reply, rows);
+    if (looked === undefined) return '';
+    const by = row.displayName === looked ? row : rows.find((r) => r.displayName === looked);
+    if (by === row) return servedOther(row, reply, run) ? fromId(reply, row.displayName) : '';
+    return by ? rowName(by, reply, run) : looked;
+  }
+
+  /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
+  const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
+
   /* The model the program's line on a /model names, with or without its code marks: "Set model to `claude-opus-5-5`". */
   const SET_TO = /^Set model to `?([^\s`]+)/;
   function switchName(model, id, said) {
@@ -127,5 +246,13 @@
     return (set && fromId(set[1], '')) || pillName(model);
   }
 
-  return { pillName, fromId, defaultFor, switchName };
+  /* The model the program's line on a /model names, and the model it runs for it where the line gives that after the
+     name it was given: "Set model to `sonnet (claude-sonnet-5-5)`". */
+  const SET_AS = /^Set model to `?([^\s`()]+)(?: \(([^\s`()]+)\))?/;
+  function setName(said) {
+    const set = SET_AS.exec(String(said || '').trim());
+    return set ? fromId(set[2] || '', '') || fromId(set[1], '') : '';
+  }
+
+  return { pillName, servedName, servedKey, fromId, defaultFor, switchName, setName };
 }));

@@ -63,7 +63,9 @@
  * whose last reply is the one the program made up for a model call that failed as a turn that ended in that error, its
  * words the error; ExitPlanMode's plan card, an AskUserQuestion call's question answered with the answers given or
  * declined (question-answer.js), what became of a declined or stopped call, the lines an Edit changed numbered as in
- * the file (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a
+ * the file (`display.patch`), a local command's output as a line in its command's turn (that of a command the program
+ * ran outside a message, such as the switch a set_model request made, as a line between turns that names the command
+ * and its arguments, as mapper.js gives it), a message a hook blocked as a
  * turn of its own, and a compaction with its trigger, size and summary at the time it ended, put after the /compact
  * that asked for it. The line of
  * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
@@ -103,8 +105,9 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
+const { readLinesOf } = require('./read-lines');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
@@ -188,6 +191,17 @@ function shownText(text) {
     return args && args[1].trim() ? `${cmd} ${args[1].trim()}` : cmd;
   }
   return withoutNamedFiles(t);
+}
+
+/* The command a record of a command names (<command-name>, <command-args>) as the program's local_command_run gives it
+   while it runs: { command, args }, the name without its slash; null for a record that names none. */
+function commandRunOf(text) {
+  const t = String(text || '');
+  const name = /<command-name>([^<]*)<\/command-name>/.exec(t);
+  const command = name ? name[1].trim().replace(/^\//, '') : '';
+  if (!command) return null;
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
+  return { command, args: args ? args[1].trim() : '' };
 }
 
 /* The images of a user record, as the message showed them while it ran (attachments.js): the transcript keeps each one
@@ -799,6 +813,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
+  /* The command of the record before this one when that record is of a command the program ran without its being typed
+     (noCommandRan): { command, args }, commandRunOf(); null otherwise. */
+  let carriedOut = null;
 
   for (const { r, offset } of records) {
     const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
@@ -879,6 +896,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
+    /* A command the program ran for the chat page outside a message (the model a set_model request switched to) is
+       kept as if it had been typed, then its output: the output is the command's line, between turns, as it came while
+       the program ran (mapper.js), with the command and its arguments that record names. */
+    const ran = carriedOut;
+    carriedOut = null;
+    if (r.type === 'user' && r.noCommandRan === true) { carriedOut = commandRunOf(userText(contentOf(r))); continue; }
     const o = r.type === 'user' ? originOf(r) : '';
     if (o === 'compact') {
       const last = compaction || out[out.length - 1];
@@ -899,7 +922,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();
-          localLine(localCommandOf(said, { id: r.uuid, at }), offset);
+          if (ran) {
+            /* It ends a turn that is over at that turn's last record, and goes into one still at work. */
+            if (open && answered && !working) end('endTurn', before);
+            const ev = localCommandOf(said, { command: ran.command, args: ran.args, id: r.uuid, at });
+            if (ev) out.push(ev);
+          } else localLine(localCommandOf(said, { id: r.uuid, at }), offset);
         }
         continue;
       }
@@ -1008,8 +1036,14 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (how) Object.assign(ev, how);
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
-        const notes = forClaudeOf(single ? transcriptResultMeta(r) : null, { tool: tools.get(id) || '', isError: ev.isError });
+        const entry = single ? transcriptResultMeta(r) : null;
+        const notes = forClaudeOf(entry, { tool: tools.get(id) || '', isError: ev.isError });
         if (notes) Object.assign(ev, notes);
+        /* Why a file tool turned the call down, as while it ran (mapper.js failureOf). */
+        const why = failureOf(single ? transcriptResultMeta(r) : null, ev.isError);
+        if (why) Object.assign(ev, why);
+        /* A call that ran with input other than its own, failed or not, as while it ran (mapper.js). */
+        if (entry && entry.input_changed === true) ev.inputChanged = true;
         /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
            account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
            says it may have been rewritten. */
@@ -1020,6 +1054,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The transcript keeps whether a plugin screened the result as toolResultScreened (edit-patch.js). */
         const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult, r.toolResultScreened === true);
         if (patch) ev.display = { patch };
+        /* The lines a Read gave, as while it ran (read-lines.js). */
+        const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
+        if (lines) ev.display = { ...ev.display, lines };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
         const ask = asks.get(id);
@@ -1188,6 +1225,8 @@ async function subagentEvents(file, priced, seen = () => {}) {
         const ev = { type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at };
         const patch = ev.isError || results.length !== 1 ? null : patchOf(tools.get(ev.id), r.toolUseResult);
         if (patch) ev.display = { patch };
+        const lines = readLinesOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
+        if (lines) ev.display = { ...ev.display, lines };
         out.push(ev);
       }
     }

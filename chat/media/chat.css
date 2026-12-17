@@ -949,7 +949,13 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   line-height: 19.5px;
 }
 .tl.state-done::before, .tl.decision-allowOnce::before, .tl.decision-allowSession::before, .tl.decision-answered::before {
-  background: var(--ok);
+  background: var(--done-dot, var(--ok));
+}
+/* On a Claude Code page that green is Claude's, as the Claude Code panel's new look draws the dot of a call that went
+   well (--cc-success-mark, claude-look.css). Only the colour is set here, so the rules that draw such a row's dot
+   otherwise (a background command's ring, its outcome) keep their place. */
+body[data-agent="Claude Code"] .tl::before {
+  --done-dot: var(--cc-success-mark);
 }
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
   background: var(--fail);
@@ -998,11 +1004,17 @@ body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-shadow: none;
   animation: none;
 }
-/* In a Claude Code or Codex conversation, a call that waits for your answer has the blue ringed dot of Claude Code's
-   panel. */
-body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tl.state-running.waiting::before, body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool.asking::before {
+/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel. */
+body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Codex"] .tool.asking::before {
   background: var(--vscode-focusBorder);
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+}
+/* In a Claude Code conversation it has the dot the Claude Code panel's new look gives a call that needs input: the
+   panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off the dot,
+   the page showing between. */
+body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+  background: var(--cc-waiting-mark);
+  box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
 }
 /* Its calls' names are in the text's weight, and a shell call opens as Claude Code's panel shows one: "$ " and the
    command, the output under it, in one box without the IN and OUT labels. */
@@ -2188,7 +2200,8 @@ body .permission.settled {
 /* The Claude Code panel's new look (chat.js ccAskCard, cc-tabs): no title row; the questions' headers head the card
    beside its fold and cancel buttons, the one shown underlined, each not yet answered after a small ring; one
    question's header alone in bold and grey. The question is read in bold over its answers, which have no frames: the
-   one under the pointer and the one picked are filled. Other is a choice named Other, its box shown once it is picked. */
+   one under the pointer is filled, the one picked only until the card goes on. Other is a choice named Other, its box
+   shown once it is picked. */
 .question.cc-ask.cc-tabs .q-card-title {
   display: none;
 }
@@ -2266,6 +2279,10 @@ body .permission.settled {
 .question.cc-ask.cc-tabs .q-tab.q-tab-one::before {
   content: none;
 }
+/* Folded, the card opens from its one header (chat.js oneQuestionTab). */
+.question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
+  cursor: pointer;
+}
 .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
   padding: 0;
   margin-bottom: 8px;
@@ -2333,11 +2350,11 @@ body .permission.settled {
 .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) .q-hint {
   color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)), var(--at-fg, var(--vscode-foreground)));
 }
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover {
+/* The picked answer has no fill of its own: only the one under the pointer is filled, and the one just picked for the
+   300 ms before the card goes on to the next question (pageQuestions marks it q-confirming). */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option.q-confirming {
   background: var(--at-fill-hover, var(--pill-hover));
-}
-.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) {
-  background: var(--at-fill, var(--pill));
 }
 /* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
    on this card. */
@@ -8819,7 +8836,8 @@ body .tool-head .chev {
 body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
-/* Its box is one well without a frame, "$ " and the command, then what it printed on the same fill (chat.js ccShell). */
+/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), without a frame on a
+   Codex page; a Claude Code or OpenCode page gives it the Claude Code panel's edge (claude-row-look.css). */
 body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);

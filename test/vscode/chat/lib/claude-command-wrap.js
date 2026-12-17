@@ -125,7 +125,7 @@ async function run(t) {
     }
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-command-wrap]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-command-wrap]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const x = await f.evaluate(readWrap, WRAP.step); return x && x.lines.length === 2 && x.lines[0].rows.length ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run a two-line command, shown as two lines in the card\'s command box', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
 

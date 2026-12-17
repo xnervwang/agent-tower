@@ -9,8 +9,8 @@
  * chat/media/claude-row-waits.js, claude-row-waits.css, chat/media/chat.js): while the card is open the row's head is no
  * button, out of the tab order and takes no focus, has no aria-expanded and no arrow, the pointer over it is not the hand,
  * and a click on it opens nothing, the change under it not drawn; in a dark and a light theme. The card
- * folded to its title gives the row back, a click opens it on its change; the card unfolded holds it again, its change
- * not drawn though the row was opened. Once allowed the row is a button again, opens on its change with "+1 −1", and a
+ * folded to its title gives the row back, opened on its change by itself; the card unfolded holds it again, its change
+ * not drawn though the row is open. Once allowed the row is a button again, opens on its change with "+1 −1", and a
  * click shuts it. The theme is put back.
  */
 const C = require('./t2-cards');
@@ -18,8 +18,9 @@ const C = require('./t2-cards');
 const MESSAGE = '[turn:claude-row-waits] Raise the rate of the plan.';
 
 /* The Edit's row: whether it is held and open, its head's role, tab index attribute, aria-expanded and title, the pointer
-   over its head, how its arrow and its body show, the rows of its change drawn in sight, its state's words, whether its
-   call runs, and the theme's kind. Null when there is no such row. */
+   over its head, how its arrow and its body show, whether its count has the caret after it in place of that arrow
+   (claude-ended-fold.js), the rows of its change drawn in sight, its state's words, whether its call runs, and the
+   theme's kind. Null when there is no such row. */
 function readRow() {
   const tool = document.querySelector('#log .tool[data-tool="Edit"]');
   if (!tool) return null;
@@ -31,6 +32,7 @@ function readRow() {
     held: tool.classList.contains('waits-card'), open: tool.classList.contains('open'), running: tool.classList.contains('state-running'),
     role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded'), title: head.getAttribute('title') || '',
     cursor: getComputedStyle(head).cursor, chev: chev ? getComputedStyle(chev).display : 'none', body: body ? getComputedStyle(body).display : 'none',
+    caret: [...head.querySelectorAll(':scope > .tool-state > .ended-caret')].some((c) => c.getBoundingClientRect().width > 0),
     rows: body ? [...body.querySelectorAll('.diff-row')].filter(shown).length : 0,
     state: (head.querySelector(':scope > .tool-state') || {}).textContent || '',
     light: document.body.classList.contains('vscode-light'),
@@ -53,10 +55,11 @@ function bringIn() {
 
 /* A held head: no button, out of the tab order, nothing of open or shut, no hover title, no arrow, the page's own pointer,
    its change not drawn. */
-const held = (x) => !!x && x.held && x.role === null && x.tabindex === null && x.expanded === null && !x.title && x.chev === 'none' && x.cursor === 'auto'
+const held = (x) => !!x && x.held && x.role === null && x.tabindex === null && x.expanded === null && !x.title && x.chev === 'none' && !x.caret && x.cursor === 'auto'
   && x.body === 'none' && x.rows === 0;
-/* A head given back: a button in the tab order with its arrow, the hand pointer. */
-const button = (x) => !!x && !x.held && x.role === 'button' && x.tabindex === '0' && (x.expanded === 'true' || x.expanded === 'false') && x.chev !== 'none' && x.cursor === 'pointer';
+/* A head given back: a button in the tab order with its arrow, or the caret after its count, the hand pointer. */
+const button = (x) => !!x && !x.held && x.role === 'button' && x.tabindex === '0' && (x.expanded === 'true' || x.expanded === 'false') && (x.chev !== 'none' || x.caret)
+  && x.cursor === 'pointer';
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -116,13 +119,12 @@ async function run(t) {
       await rowWhen((x) => !!x && !x.light, 20000);
     }
 
-    // RW3. The card folded to its title gives the row back: a button again, and a click opens it on its change.
+    // RW3. The card folded to its title gives the row back: a button again, opened on its change by itself
+    // (lib/claude-row-folds.js has the rest of that state).
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
-    const folded = await rowWhen(button) || await row();
-    check(button(folded) && folded.expanded === 'false' && !folded.open, 'with the card folded to its title the head is a button again, shut, with its arrow and the hand pointer', folded);
-    await C.tap(f, HEAD_NAME);
     const opened = await rowWhen((x) => button(x) && x.open && x.body !== 'none' && x.rows > 0) || await row();
-    check(button(opened) && opened.open && opened.expanded === 'true' && opened.rows > 0, 'and a click opens it on its change', opened);
+    check(button(opened) && opened.open && opened.expanded === 'true' && opened.rows > 0,
+      'with the card folded to its title the head is a button again, with its arrow and the hand pointer, and the row opens on its change by itself', opened);
     await f.evaluate(bringIn);
     await away();
     await shot('claude-row-waits-03-card-folded', { features: ['claude-row-waits'], part: C.EDITOR,

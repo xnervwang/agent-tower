@@ -113,7 +113,7 @@ async function run(t) {
     }
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-command-odd]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-command-odd]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const x = await f.evaluate(readOdd); return x && x.lines.length === ODD.chains.length ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run a five-line command, shown as five lines in the card\'s command box', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
 

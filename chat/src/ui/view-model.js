@@ -63,9 +63,11 @@
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, of which the AgentEvent
  * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model):
- *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
- *     since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
- * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
+ *   { type: 'context', used?, window?, modelWindow?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label,
+ *     tokens, count?, since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
+ * `used` and `window` are the agent's count of the context in use and of the window, `modelWindow`, where the agent
+ * counts in a window lower than the model's to compact sooner, the model's own window, 0 when it does not say it (the
+ * share under a reply is of the model's window, shareWindow), `autoCompactAt` the count at which
  * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left), `parts`
  * what is counted in one of those already (the work plan's injections, `count` of them since the start or the last
  * compaction, `since` 'start', 'compaction' or a phrase), drawn apart,
@@ -524,16 +526,18 @@ function contextDetailOf(ev) {
     .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
   const model = typeof ev.model === 'string' ? oneLine(ev.model.trim(), 200) : '';
   const modelId = typeof ev.modelId === 'string' ? oneLine(ev.modelId.trim(), 200) : '';
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
+  const own = typeof ev.modelWindow === 'number' && isFinite(ev.modelWindow) && ev.modelWindow >= 0 ? { modelWindow: n(ev.modelWindow) } : {};
+  const d = { used: n(ev.used), window: n(ev.window), ...own, autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
     ...(model ? { model } : {}), ...(modelId ? { modelId } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
 /* Whether an account counts nothing: the window and the compaction point alone, as a switch of model gives them. */
 const countsNothing = (d) => !d.used && !d.categories.length && !d.parts.length && !d.memoryFiles.length && !d.agents.length;
-/* What still holds of the agent's account once the context changed under it: the window it counts in and the point
-   where it compacts. */
+/* What still holds of the agent's account once the context changed under it: the window it counts in, the model's
+   where it says it, and the point where it compacts. */
 function keptDetail(d) {
-  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
+  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, ...(d.modelWindow === undefined ? {} : { modelWindow: d.modelWindow }),
+    autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
 
 /* A model's id without the mark of the window it is offered with: Claude Code names the model of a reply
@@ -544,9 +548,16 @@ function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
 
-/* The window a reply's share of the context is of: the one the agent's own account names, where it gives one (Claude
-   Code counts in a window that may be less than the model's, as its ring does), else the turn's. */
-const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 ? s.contextDetail.window : turn.contextWindow);
+/* The window a reply's share of the context is of: the model's whole window, the share Claude Code Plus writes under
+   the panel's replies and over its tool calls. The agent's own account names it where it gives one: its window, else
+   the model's it gives beside a lower one it counts in to compact sooner (`modelWindow`), which the ring shows, as
+   Claude Code counts 400,000 of a model's million; else, and where the account says the model's window is not the one
+   it counts in (`modelWindow` 0), the turn's, from the agent's usage. */
+const shareWindow = (s, turn) => {
+  const d = s.contextDetail;
+  const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
+  return own > 0 ? own : turn.contextWindow;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -554,10 +565,54 @@ const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 
 function showsDuration(f, engine) {
   return !!f && (f.durationMs >= 1000 || (engine === 'codex' && f.durationMs > 0));
 }
+const LONG_MARK = /\[1m\]$/i;
+/* A model's name without its provider's part, the geography and Anthropic in front of it or the [1m] mark:
+   claude/claude-opus-5-5[1m] and global.anthropic.claude-opus-5-5 are both claude-opus-5-5. */
+const bareModel = (m) => {
+  const name = String(m || '');
+  return unmarked(name.slice(name.lastIndexOf('/') + 1)).replace(/^(?:[a-z]+\.)?anthropic\./i, '').toLowerCase();
+};
+/* Whether `id`, a model named with the [1m] mark, is `to`, the model the conversation's pick resolves to, named
+   without the mark: one whose own window is the long one, as Claude Code's list resolves
+   "global.anthropic.claude-opus-5-5[1m]" to "global.anthropic.claude-opus-5-5". */
+function resolvesUnmarked(id, to) {
+  return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
+}
 /* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
-   it, and shortModel()'s name otherwise. */
-function figureModel(id, engine) {
-  return engine === 'codex' ? String(id || '').replace(/^openai\./, '') : shortModel(id);
+   it, and shortModel()'s name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
+   pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved), as
+   Claude Code Plus names a reply's model: a model whose long context is a model of its own, as
+   "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own window is the long one (resolvesUnmarked). */
+function figureModel(id, engine, to) {
+  if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
+  return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
+}
+/* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
+   without the [1m] mark the engine gave it: the figures under the replies, over the calls and after the thinking and
+   text rows, as Claude Code Plus names every reply's model by the pick as it stands. */
+function unmarkShown(s, to) {
+  const bare = bareModel(to);
+  if (!bare) return s;
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = (name) => new RegExp(`(^| · )(${esc(name)})\\[1m\\](?= |$)`, 'gi');
+  const inText = named(bare.replace(/^claude-/, ''));
+  const inModel = new RegExp(`^(${esc(bare)})\\[1m\\]`, 'i');
+  const fix = (t) => (typeof t === 'string' ? t.replace(inText, '$1$2') : t);
+  let out = s;
+  for (const it of s.items) {
+    if (!it) continue;
+    const patch = {};
+    if (it.kind === 'figures') {
+      if (typeof it.model === 'string' && inModel.test(it.model)) patch.model = it.model.replace(inModel, '$1');
+      if (fix(it.text) !== it.text) patch.text = fix(it.text);
+    } else if (it.kind === 'tool') {
+      if (fix(it.callFigures) !== it.callFigures) patch.callFigures = fix(it.callFigures);
+      if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
+    }
+    if (typeof it.rowModel === 'string' && fix(it.rowModel) !== it.rowModel) patch.rowModel = fix(it.rowModel);
+    if (Object.keys(patch).length) out = replace(out, it.id, patch);
+  }
+  return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
@@ -587,10 +642,22 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true,
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
+}
+
+/* The calls of the turn's newest reply, those the turn's latest usage with calls was of (`lastCalls`), while nothing
+   the model wrote in the turn came after them; [] otherwise, and on a Codex page. Claude Code Plus keeps the figures
+   on the newest reply's line up to date until a newer reply shows: a reply that waited on a request has the cost the
+   program counts once it is answered, and a turn that ends at its calls, as when one is declined, has the turn's. */
+function newestCalls(s) {
+  const turn = s.turn;
+  const ids = turn && Array.isArray(turn.lastCalls) ? turn.lastCalls : [];
+  if (!ids.length || s.engine === 'codex') return [];
+  const last = lastItem(s, (it) => !!it && it.turn === turn.id && (it.kind === 'tool' || it.kind === 'text' || it.kind === 'reasoning'));
+  return last && ids.includes(last.id) ? ids : [];
 }
 
 /* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
@@ -598,7 +665,7 @@ function callFigures(s) {
 function rowModel(s) {
   const turn = s.turn;
   if (!turn) return '';
-  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
@@ -1107,7 +1174,7 @@ function endTurn(s, ev, at) {
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
-    model: figureModel(turn.replyModel || turn.modelId, s.engine),
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved),
     modelId: turn.replyModel || turn.modelId,
     /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
@@ -2222,6 +2289,15 @@ function reduce(s, ev, now) {
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* Why a file tool turned the call down, and whether the call ran with input other than its own (Claude Code's
+         `fileRefusal`, `inputChanged`), which its row says in a sentence (media/claude-edit-failure.js). */
+      const refusal = ev.fileRefusal && typeof ev.fileRefusal === 'object' && typeof ev.fileRefusal.reason === 'string' ? ev.fileRefusal : null;
+      if (refusal) {
+        patch.fileRefusal = { reason: refusal.reason };
+        for (const k of ['matches', 'bytes']) if (Number.isSafeInteger(refusal[k])) patch.fileRefusal[k] = refusal[k];
+        if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
+      }
+      if (ev.inputChanged === true) patch.inputChanged = true;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -2489,13 +2565,20 @@ function reduce(s, ev, now) {
             /* Whether the reply came in fast mode, as the Claude engine says on its usage (`fast`). */
             fast: ev.fast === true,
           },
+          /* The model the newest reply came from, with the model the conversation was on then and a count that tells
+             one reply's from the next, which a Claude Code page's model button names it by until the conversation is
+             on another (media/claude-model-name.js). */
+          ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : ''), n: ((s.served && s.served.n) || 0) + 1 } } : {}),
         };
-        /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures. A cost that
+           comes after that reply's own usage, the program's count read as a request was answered or the turn's result,
+           goes on the calls of the newest reply (newestCalls()). */
         const since = s.turn.sinceUsage || [];
-        if (since.length) {
+        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        if (calls.length) {
           const figures = callFigures(s);
-          for (const id of since) s = replace(s, id, figures);
-          s = { ...s, turn: { ...s.turn, sinceUsage: [], ...(figures.callFacts ? { unwindowed: true } : {}) } };
+          for (const id of calls) s = replace(s, id, figures);
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: calls, ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
         s = callShares(s);
       }
@@ -2545,6 +2628,16 @@ function reduce(s, ev, now) {
 
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
+
+    /* The model a Claude Code conversation's pick resolves to in the program's model list ('' when the list has no row
+       for it), by which the figures name a reply's model (figureModel); rows written before it name the model as it
+       resolves (unmarkShown). */
+    case 'ui.pick': {
+      const to = typeof ev.resolvedModel === 'string' ? oneLine(ev.resolvedModel.trim(), 200) : '';
+      if ((s.pickResolved || '') === to) return s;
+      s = { ...s, pickResolved: to };
+      return s.engine === 'claude' && to && !LONG_MARK.test(to) ? unmarkShown(s, to) : s;
+    }
 
     case 'ui.model': {
       const m = ev.model;
@@ -2790,6 +2883,7 @@ function head(s) {
     sending: sendingNow,
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
+    ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '', n: s.served.n || 0 } } : {}),
     contextUsed: s.contextUsed,
     contextWindow: window,
     contextPct: s.contextUsed > 0 ? contextPct(s.contextUsed, window) : null,

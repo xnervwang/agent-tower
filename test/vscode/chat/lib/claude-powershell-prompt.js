@@ -103,7 +103,7 @@ async function run(t) {
     }
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-powershell-prompt]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-powershell-prompt]'))), 'the message goes to the stand-in program', sentIn(log));
     const asked = await until(async () => { const x = await f.evaluate(readPrompt); return x && x.text === PROMPT.powershell ? x : null; }, 30000, 300);
     if (!check(!!asked, 'the turn asks to run a PowerShell command, shown in the card\'s command box', asked || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
     check(asked.question === 'Allow this PowerShell command?' && asked.shell === 'PowerShell',

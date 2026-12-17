@@ -94,7 +94,7 @@ async function run(t) {
     }
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-command-room]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-command-room]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const x = await f.evaluate(readRoom, ROOM.digits); return x && x.found && x.lines.length ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run a command with a long run of digits in it', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
 

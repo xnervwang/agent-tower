@@ -59,6 +59,12 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-look.css'],
   /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
   ['media', 'claude-open-diff.css'],
+  /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
+     wraps every line. */
+  ['media', 'claude-out-lines.css'],
+  /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
+     arrows of such a row it replaces. */
+  ['media', 'claude-ended-fold.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -84,11 +90,23 @@ const STYLES = Object.freeze([
   /* The count of a write's lines at its row's right before its result, after chat.css, whose colour for a running row's
      words it replaces. */
   ['media', 'claude-write-lines.css'],
+  /* A call's row's file named as a link on a Claude Code or OpenCode page pointed at and in a high contrast theme,
+     after chat.css, whose rules for that link it replaces. */
+  ['media', 'claude-file-name-link.css'],
+  /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
+     to. */
+  ['media', 'claude-read-lines.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
      replaces. */
   ['media', 'claude-diff-fold.css'],
+  /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
+     claude-diff-fold.css, whose rules for its lines it adds to. */
+  ['media', 'claude-line-cut.css'],
+  /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
+     to. */
+  ['media', 'claude-removed-fold.css'],
   /* The icon of the button at the right of a write's row that opens its whole text, after claude-row-look.css, whose
      button it is. */
   ['media', 'claude-write-open.css'],
@@ -106,6 +124,9 @@ const STYLES = Object.freeze([
   /* A file's change and the other boxes on a request card held in their boxes; after claude-look.css and
      claude-command-cap.css, whose rules for the card and the boxes it adds to. */
   ['media', 'claude-box-cap.css'],
+  /* A Claude Code command the user can change on its card (claude-command-edit.js), after command-lines.css and
+     claude-command-cap.css, whose rules for a changed box and the row under it it replaces. */
+  ['media', 'claude-command-edit.css'],
   /* The effort slider of a Claude Code or OpenCode page, after chat.css and claude-look.css, whose rules for the
      levels it replaces. */
   ['media', 'effort-slider.css'],
@@ -116,11 +137,20 @@ const STYLES = Object.freeze([
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
+  /* The lit row of the model menu of a Claude Code or OpenCode page and the model button while it names it, after
+     chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for them it adds to. */
+  ['media', 'model-menu-focus.css'],
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
+  /* A prompt suggestion's words and its Tab key in the empty message box of a Claude Code or OpenCode page, after
+     chat.css, whose placeholder over the box it draws them in, and claude-look.css, whose control edge it uses. */
+  ['media', 'claude-suggestion-key.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and
+     claude-error-ink.css, whose rules for the row's boxes it adds to and whose error ink it takes. */
+  ['media', 'claude-edit-failure.css'],
   /* The ends of the command menu's rows and its scroll bar on a Claude Code or OpenCode page, after chat.css, whose
      rules for a row's ends it replaces. */
   ['media', 'claude-command-rows.css'],
@@ -138,9 +168,26 @@ const STYLES = Object.freeze([
   /* The details group of an open request's card on a Claude Code or OpenCode page, after chat.css, whose rule for a
      folded card's parts it gives way to. */
   ['media', 'claude-card-groups.css'],
+  /* The dot before a folded card's title on a Claude Code or OpenCode page, after chat.css and claude-look.css, whose
+     rules for the folded title it adds to. */
+  ['media', 'claude-folded-dot.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
+  /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
+     rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
+  ['media', 'claude-command-sections.css'],
+  /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
+  ['media', 'claude-scrollbar-colors.css'],
+  /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
+     rules. */
+  ['media', 'switch-line.css'],
+  /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, after chat.css, whose rules for
+     the reply's room and your message's it replaces there. */
+  ['media', 'claude-reply-room.css'],
+  /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
+     display of the title it replaces. */
+  ['media', 'claude-file-named.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -165,6 +212,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
+  ['media', 'claude-edit-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
   ['media', 'claude-search-row.js'],
@@ -179,6 +227,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'side-question.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
+  ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
   ['media', 'subagent-unread.js'],
@@ -198,8 +247,11 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
+  ['media', 'claude-read-lines.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
+  /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
+  ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],
@@ -211,6 +263,18 @@ const SCRIPTS = Object.freeze([
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
   ['media', 'claude-pointer-leads.js'],
+  /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
+  ['media', 'claude-version-row.js'],
+  ['media', 'claude-file-name-link.js'],
+  /* A command's output line by line, which chat.js draws its box with. */
+  ['media', 'claude-out-lines.js'],
+  /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
+  ['media', 'claude-shell-box.js'],
+  ['media', 'claude-command-edit.js'],
+  /* After claude-command-edit.js, whose «U+XXXX» it uses. */
+  ['media', 'claude-grant-shown.js'],
+  ['media', 'claude-thumb-colors.js'],
+  ['media', 'claude-ended-fold.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

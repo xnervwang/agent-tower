@@ -33,6 +33,13 @@
  * - Enter while the message box is empty, or while nothing has the focus, answers the request with its highlighted
  *   answer (entersAnswer, highlighted). The answer highlighted is the one the focus was last on, as the panel lights
  *   the answer it has the focus on and keeps it lit after the focus leaves (litAnswer).
+ * - The box for other words is lit as the panel's fourth answer while the focus is in it (REASON), none of the three
+ *   then lit, and stays lit once the focus leaves it holding words or for elsewhere on the card; left empty for
+ *   anywhere else, the card lights its first answer again (litOnLeaving). While it is lit, Enter from the empty message
+ *   box denies with its words (enterDecision). Esc in it, where Esc declines the request, leaves its words to the
+ *   message box (escapeWords).
+ * - Esc with the focus on the card, out of its text fields, declines the request as Esc in that box does, and does
+ *   nothing while the card is folded or the key is held down (cardEscape).
  */
 (function (root, factory) {
   const api = factory();
@@ -117,17 +124,48 @@
     return { requestId: msg.requestId, total, rejected: Math.min(total, n(msg.rejected)), change };
   }
 
-  /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
-     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. */
-  function folderOf(path, inFolder) {
+  /* Path `p` with each run of separators and "." names in it written as its first separator, as the Claude Code panel
+     writes a path before it finds the folder: "a//./b" is "a/b". A Windows path, or any path when the conversation's
+     folder is a Windows one (`windows`), runs over either slash and keeps the two a share starts with; any other path
+     runs over forward slashes only. */
+  function singleSeparators(p, windows) {
+    const win = !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(p);
+    return p.replace(win ? /(?!^)([\\/])(\.?[\\/])+/g : /(\/)(\.?\/)+/g, '$1');
+  }
+
+  /* The name at the end of a path that the card's folder line leaves out, with the separator before it: one to 64
+     letters, digits, "_", ".", "@" or "-" after a forward slash, or after either slash in a Windows path or any path
+     when the conversation's folder is a Windows one. A slash the path starts with is not one before a name. */
+  const PLAIN_NAME = /(^|(?<=.)\/)[\w.@-]{1,64}$/;
+  const PLAIN_NAME_WINDOWS = /(^|(?<=.)[\\/])[\w.@-]{1,64}$/;
+  /* A backslash and the name after it that read as the code of a mark that turns the direction of text, "\u200E". */
+  const CODED_MARK = /^\\u(?:061C|200[EF]|202[A-E]|206[6-9])/;
+  /* The pattern of the name the folder line of a file at `path` leaves out (`windows` as in singleSeparators). */
+  function plainNameOf(path, windows) {
+    return !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(path) ? PLAIN_NAME_WINDOWS : PLAIN_NAME;
+  }
+  /* Whether the folder line of a file at `path` names the file too, as the Claude Code panel's new look writes one
+     whose name is not plain (PLAIN_NAME): a space, a letter of another script, a bracket, a backslash where it is not
+     a separator, or more than 64 characters; or one whose name, with the backslash before it, reads as a coded mark
+     (CODED_MARK). */
+  function namesFile(path, windows) {
     const p = String(path || '');
-    const dir = (s) => {
-      const t = s.replace(/[\\/]+$/, '');
-      const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
-      return i < 0 ? '' : t.slice(0, i) || t.slice(0, 1);
-    };
+    const m = plainNameOf(p, windows).exec(p);
+    return !m || CODED_MARK.test(m[0]);
+  }
+
+  /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
+     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. Its runs
+     of separators and "." names are written as one separator first (singleSeparators, `windows` as there). A file
+     whose name the line names too (namesFile) is named by its whole path that way, its name at the end. */
+  function folderOf(path, inFolder, windows) {
+    const raw = String(path || '');
+    const p = singleSeparators(raw, windows);
+    const plain = plainNameOf(raw, windows);
+    const named = namesFile(raw, windows);
+    const dir = (s) => (named ? s : s.replace(plain, ''));
     const shown = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
-    return dir(shown) || dir(p);
+    return dir(shown) || dir(p) || p;
   }
 
   /* Folder `folder` cut after each slash or backslash, the pieces the card's folder line may wrap between, as the
@@ -284,7 +322,7 @@
     return rest;
   };
   /*
-   * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
+   * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder, named,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
    * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
    * full; `note` what it says of a review (`review`, reviewOf's), with
@@ -292,8 +330,10 @@
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
    * of its own old and new strings, which the card shows as Claude's change; an Edit's rows have no line numbers.
+   * `windows` says the conversation's folder is a Windows one (folderOf). `named` says the folder names the file too
+   * (namesFile).
    */
-  function fileCard(req, change, review, claudes, inFolder, own) {
+  function fileCard(req, change, review, claudes, inFolder, own, windows) {
     const r = req && typeof req === 'object' ? req : {};
     const tool = String(r.tool || '');
     if (!FILE_TOOLS.has(tool) || !r.path) return null;
@@ -311,7 +351,8 @@
       ? { added: base.added || 0, removed: base.removed || 0, ...(base.rough === true ? { rough: true } : {}) } : null;
     return {
       change: shown,
-      folder: folderOf(r.path, inFolder),
+      folder: folderOf(r.path, inFolder, windows),
+      named: namesFile(r.path, windows),
       effect: fileEffect(tool, change, r.hasDiff === true),
       counts,
       note,
@@ -696,14 +737,50 @@
     const list = (Array.isArray(buttons) ? buttons : []).filter(pressable);
     return list.find(lit) || list[0] || null;
   }
+  /* What the card has lit while it is its box for other words rather than one of the three answers. */
+  const REASON = 'reason';
   /* The answer among `buttons` the card lights: the one whose decision is `focused`, the one the focus was last on,
-     while it is shown; else No once all of the change was rejected (`noYes`); else the first one shown; null for none.
-     One just pressed, and so disabled until the request is settled, stays lit. */
+     while it is shown; none while that is the box for other words (REASON); else No once all of the change was
+     rejected (`noYes`); else the first one shown; null for none. One just pressed, and so disabled until the request
+     is settled, stays lit. */
   function litAnswer(buttons, focused, noYes) {
+    if (focused === REASON) return null;
     const list = (Array.isArray(buttons) ? buttons : []).filter((b) => !!b && !!b.dataset && !!b.dataset.decision && !b.hidden);
     return (focused && list.find((b) => b.dataset.decision === focused)) || (noYes && list.find((b) => b.dataset.decision === 'deny')) || list[0] || null;
   }
+  /* What the card has lit, `lit`, once the focus leaves its box for other words, which holds `words`: the box stays
+     lit while it holds words or while the focus goes to elsewhere on the card (`onCard`); an empty box left for
+     anywhere else gives the light back to the card's first answer (''). */
+  function litOnLeaving(lit, words, onCard) {
+    return lit === REASON && !onCard && !String(words == null ? '' : words).trim() ? '' : lit;
+  }
+  /* The decision Enter from the empty message box, or with the focus nowhere, gives a request whose card lights `lit`
+     among `buttons`: with the box for other words lit and open (`reasonOpen`), a denial, which carries its words;
+     else the highlighted answer's; '' for none. */
+  function enterDecision(buttons, lit, reasonOpen) {
+    if (lit === REASON) return reasonOpen ? 'deny' : '';
+    const b = highlighted(buttons);
+    return b ? b.dataset.decision : '';
+  }
+  /* The message box's text `text` once Esc in the box for other words, declining the request, leaves it the box's
+     `words`: on a line of their own after what it held, or alone when it held nothing. */
+  function escapeWords(text, words) {
+    const w = String(words == null ? '' : words).trim();
+    const t = String(text == null ? '' : text);
+    if (!w) return t;
+    return t.trim() ? `${t}\n${w}` : w;
+  }
+  /* What Esc does with the focus on a waiting card (`onCard`), as the panel's card takes the key: '' leaves it to the
+     page, with the focus off the card or in a text field on it, or with Alt held; 'claim' takes it and does nothing,
+     while the key is held down (a repeat) or the card is folded to its title; 'decline' declines the request as Esc in
+     the box for other words does, on any of its answers as on the card itself. */
+  function cardEscape({ onCard = false, inText = false, folded = false, repeat = false, alt = false } = {}) {
+    if (!onCard || inText) return '';
+    if (repeat) return 'claim';
+    if (alt) return '';
+    return folded ? 'claim' : 'decline';
+  }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
-    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, namesFile, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, cardEscape, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

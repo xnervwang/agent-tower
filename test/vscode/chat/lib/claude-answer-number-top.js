@@ -235,7 +235,7 @@ async function run(t) {
     /* The grant kept in the project's local settings, the place the requests suggest, whatever an earlier step chose. */
     placeWas = await f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.setItem(key, 'localSettings'); return v; }, PLACE_KEY);
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-answer-number-top]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-answer-number-top]'))), 'the message goes to the stand-in program', sentIn(log));
 
     for (const [card, question] of [['the command\'s card', 'Allow this bash command?'], ['the MCP tool\'s card', 'Allow MCP tool getDiagnostics from claude-vscode?']]) {
       const first = await until(async () => { const x = await f.evaluate(readAnswers); return x && x.question === question && x.answers.length >= 3 ? x : null; }, 30000, 300);

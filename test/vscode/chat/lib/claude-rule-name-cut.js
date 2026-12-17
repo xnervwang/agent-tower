@@ -110,7 +110,7 @@ async function run(t) {
     placeWas = await f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.setItem(key, 'localSettings'); return v; }, PLACE_KEY);
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-rule-name-cut]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-rule-name-cut]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const x = await f.evaluate(readCut); return x && x.bold ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run the command, its card naming the rule in its second answer', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
     const margin = first.innerWidth - first.card;

@@ -107,21 +107,28 @@ test("a call's row reads its state as words again once they take the count's pla
   /* The page's choice of what a call's row shows in its state, from a declined call's words to its count. */
   const code = slice('        if (declined) entry.state.textContent = declined.label;', "        /* The editor's problems and a card of findings are open from the start");
   const run = new Function('entry', 'item', 'change', 'declined', 'shut', 'waiting', 'silent', 'review', 'own', 'result', 'todos', 'label', 'problems', 'lines',
-    'AGENT', 'TOOL_STATE_WORDS', 'changeLabel', 'countRole', code);
+    'failedWord', 'freed', 'AGENT', 'TOOL_STATE_WORDS', 'changeLabel', 'countRole', code);
   const p = PAGES['Claude Code'];
   const entry = { el: el('div', 'tool'), state: stateBox(), open: false };
   const show = (item, more = {}) => {
-    const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, lines: '', ...more };
-    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole);
+    const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, lines: '', failedWord: '', freed: false, ...more };
+    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, v.failedWord, v.freed, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole);
     return { text: entry.state.textContent, role: entry.state.getAttribute('role'), label: entry.state.getAttribute('aria-label') };
   };
   const change = { kind: 'edit', added: 1, removed: 1 };
   assert.deepEqual(show({ name: 'Edit', state: 'running' }, { change }), { text: '', role: null, label: null }, 'a call that runs has no word and no count');
+  /* One whose request waits with its card folded to its title counts its lines (claude-row-waits.js freed). */
+  assert.deepEqual(show({ name: 'Edit', state: 'running' }, { change, waiting: true, freed: true }), { text: `+1 ${MINUS}1`, role: 'img', label: '1 line added, 1 removed' },
+    'a waiting call whose card is folded shows its count, read out by its name');
+  assert.deepEqual(show({ name: 'Edit', state: 'running' }, { change, waiting: true }), { text: '', role: null, label: null }, 'with its card open it has none again');
   show({ name: 'Edit', state: 'done' }, { change });
   assert.deepEqual(show({ name: 'Write', state: 'running' }, { change: { kind: 'write', added: 3, removed: 0 }, lines: '3 lines' }), { text: '3 lines', role: null, label: null },
     "a write's lines counted in words while it runs are read as themselves");
   assert.deepEqual(show({ name: 'Edit', state: 'done' }, { change }), { text: `+1 ${MINUS}1`, role: 'img', label: '1 line added, 1 removed' });
   assert.deepEqual(show({ name: 'Edit', state: 'aborted' }, { change }), { text: 'Stopped', role: null, label: null }, 'Stopped is read as itself');
+  show({ name: 'Edit', state: 'done' }, { change });
+  /* A failed edit says Failed (claude-edit-failure.js failedWord). */
+  assert.deepEqual(show({ name: 'Edit', state: 'error' }, { change, failedWord: 'Failed' }), { text: 'Failed', role: null, label: null }, 'Failed is read as itself');
   show({ name: 'Edit', state: 'done' }, { change });
   assert.deepEqual(show({ name: 'Edit', state: 'done' }, { change, declined: { label: 'Declined' } }), { text: 'Declined', role: null, label: null }, 'Declined is read as itself');
   /* Words that open what the call gave are a link, with no name of a count. */

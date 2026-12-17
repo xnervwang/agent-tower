@@ -156,7 +156,7 @@ test('through the conversation host, a denial with words reaches the engine\'s r
   }
 });
 
-test('the deny box: Enter denies with its words, Escape only leaves it, and its words go with any denial from the card', () => {
+test('the deny box: Enter denies with its words, Escape leaves it (on Claude Code\'s card declining the request too), and its words go with any denial from the card', () => {
   assert.equal(P.denyKey({ key: 'Enter' }), 'deny');
   for (const e of [{ key: 'Enter', shiftKey: true }, { key: 'Enter', ctrlKey: true }, { key: 'Enter', isComposing: true }, { key: 'Enter', keyCode: 229 }, { key: 'a' }, null]) {
     assert.equal(P.denyKey(e), '', JSON.stringify(e));
@@ -168,12 +168,14 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
   assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyRow \|\| entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
-  assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
+    'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js)');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
-  const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
+  const answer = /function answer\(entry, decision, opts\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
+    'the words, except for a denial by Esc on Claude Code\'s card (claude-stop-kinds.test.js)');
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
-  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
+  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
   assert.match(PAGE, /denyMessage: m\.denyMessage === true(?:, compact: m\.compact === true)?[^}\n]* \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
   assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
@@ -298,7 +300,7 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
 
   assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyRow \|\| entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
-  assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = [^\n]*P\.planFeedback\(words, notes\)/, 'a denial sends the comments on the plan with the words');
   assert.match(PAGE, /'Send feedback and keep planning'/);
   assert.match(CSS, /\.plan-note-btn \{/);
 });
@@ -372,7 +374,7 @@ test("a Claude Code request's second answer keeps its grant where the user picks
   assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
   assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
   assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");
-  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/, 'the answer names it');
+  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/, 'the answer names it');
   const { panel, chat, answers } = setup('claude');
   panel.fromPage({ type: 'ready' });
   await settle();

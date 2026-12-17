@@ -9,7 +9,8 @@
  * with the profile whose models are more than the menu shows at once, so that the list scrolls, each taking the five
  * efforts, Medium applied (helper/stand-in-profiles/claude-look-sizes.js), and on an OpenCode page of the fake backend,
  * which offers an effort too:
- *   opened with a click   in Dark Modern and Light Modern the menu has the keys, and one Tab puts them on the slider:
+ *   opened with a click   in Dark Modern and Light Modern the model button keeps the keys, as the panel's
+ *                         (claude-model-menu-focus.js), and one Tab puts them on the slider:
  *                         not on the list, which scrolls, nor on the Effort label; the slider ringed 1px outside it in
  *                         the theme's accent, as the panel rings it, and nothing else in the menu ringed
  *   opened with Enter     on the model button, the same: one Tab and the slider has the keys
@@ -78,7 +79,7 @@ async function run(t) {
     const when = (ok, p = f, ms = 15000) => until(async () => { const x = await read(p).catch(() => null); return x && ok(x) ? x : null; }, ms, 200);
     const shut = async (p = f) => {
       if (!(await read(p)).open) return;
-      await p.focus('#modelMenu').catch(() => {});
+      await p.focus('#model').catch(() => {});
       await page.keyboard.press('Escape');
       await when((x) => !x.open, p, 5000);
     };
@@ -91,12 +92,12 @@ async function run(t) {
       await page.mouse.move(2, 2);
       await f.click('#model');
       const opened = await when((x) => x.open && x.slider);
-      if (!check(!!opened && opened.keys === 'menu', `(${name}) a click on the model button opens the menu with Effort's slider under the models, the menu having the keys`, opened || await read())) continue;
+      if (!check(!!opened && opened.keys === 'model', `(${name}) a click on the model button opens the menu with Effort's slider under the models, the button keeping the keys`, opened || await read())) continue;
       check(!!opened.list && opened.list.scrolls && opened.list.tab === -1 && !!opened.label && opened.label.tag === 'BUTTON' && opened.label.tab === -1,
         `(${name}) the list scrolls, and neither it nor the Effort label, still a button, is a stop of Tab`, { list: opened.list, label: opened.label });
       await page.mouse.move(2, 2);
       await page.keyboard.press('Tab');
-      const on = await when((x) => x.keys !== 'menu');
+      const on = await when((x) => x.keys !== 'model');
       const accent = (await f.evaluate(inks, FORMULAS[name])).accent;
       check(!!on && on.keys === 'slider' && on.open, `(${name}) one Tab puts the keys on the slider, the menu staying open, as one Tab from the panel's model button does`, on || await read());
       check(!!on && !!on.ring && on.ring.style === 'solid' && SP.isEdge(on.ring.width, 1, PX) && SP.isEdge(on.ring.offset, 1, PX) && same(on.ring.ink, accent)
@@ -115,9 +116,9 @@ async function run(t) {
     await f.focus('#model');
     await page.keyboard.press('Enter');
     const keyed = await when((x) => x.open && x.slider);
-    check(!!keyed && keyed.keys === 'menu', 'Enter on the model button opens the menu, the menu having the keys', keyed || await read());
+    check(!!keyed && keyed.keys === 'model', 'Enter on the model button opens the menu, the button keeping the keys', keyed || await read());
     await page.keyboard.press('Tab');
-    const keyOn = await when((x) => x.keys !== 'menu');
+    const keyOn = await when((x) => x.keys !== 'model');
     check(!!keyOn && keyOn.keys === 'slider' && keyOn.open, 'and one Tab puts them on the slider', keyOn || await read());
     await shut();
 

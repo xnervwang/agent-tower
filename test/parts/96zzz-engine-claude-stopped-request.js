@@ -7,9 +7,10 @@
  * A call whose permission request was still waiting when the user stopped the turn ends interrupted before it ran, not
  * declined, though the program words its result as it words a refusal: the conversation's mapper
  * (src/engines/claude/mapper.js resultOutcome) tells the two apart by the program's tool_result_meta (call_ended
- * stopped_before_run), and a conversation opened again by the transcript's toolCallEnded (transcriptResultMeta,
- * history.js). A real refusal, a call stopped while it ran, a plan kept and a subagent's call keep what they were. The
- * program's output is shaped like Claude Code 2.1.347 run with stream-json; the ids are made up.
+ * stopped_before_run). A conversation opened again ends it declined, as Claude Code's panel does there: the transcript
+ * says the call never ran (toolDenialBeforeRun, before_run by transcriptResultMeta, history.js). A real refusal, a call
+ * stopped while it ran, a plan kept and a subagent's call keep what they were. The program's output is shaped like
+ * Claude Code 2.1.347 run with stream-json; the ids are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -96,12 +97,12 @@ module.exports = async ({ eq, root, tmp }) => {
     M.transcriptResultMeta({ toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected', toolDenialBeforeRun: true }),
     M.transcriptResultMeta({ toolDenialKind: '', toolCallEnded: 7 }),
   ], [
-    { non_execution_kind: 'user-rejected', call_ended: 'stopped_before_run' },
-    { non_execution_kind: 'user-rejected' },
+    { non_execution_kind: 'user-rejected', before_run: true, call_ended: 'stopped_before_run' },
+    { non_execution_kind: 'user-rejected', before_run: true },
     null,
-  ], 'a transcript record gives why the call did not run and how it ended, as the program\'s history reader does');
+  ], 'a transcript record gives why the call did not run, that it never ran and how it ended, as the program\'s history reader and Claude Code\'s panel read it');
 
-  /* A conversation opened again tells them apart the same way. */
+  /* A conversation opened again ends both declined: the transcript says neither call ran. */
   {
     const dir = tmp('claude-stopped-request');
     const R = 'd2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f60';
@@ -122,7 +123,7 @@ module.exports = async ({ eq, root, tmp }) => {
       rec({ type: 'user', uuid: 'u5', timestamp: at(6), message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] } }),
     ].join('\n') + '\n');
     const replayed = (await H.historyOf(file)).filter((e) => e.type === 'toolResult');
-    eq(replayed.map((e) => [e.id, e.outcome, e.beforeRun === true]), [['tu-h-no', 'declined', false], ['tu-h-stop', 'interrupted', true]],
-      'a replayed call stopped while its request waited is interrupted before it ran, as while it ran, and a replayed refusal stays declined');
+    eq(replayed.map((e) => [e.id, e.outcome, e.beforeRun === true]), [['tu-h-no', 'declined', false], ['tu-h-stop', 'declined', false]],
+      'a replayed call stopped while its request waited is declined, as Claude Code\'s panel ends it once the conversation is opened again, and a replayed refusal stays declined');
   }
 };

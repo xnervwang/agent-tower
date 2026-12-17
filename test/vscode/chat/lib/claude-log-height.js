@@ -112,7 +112,7 @@ async function run(t) {
     check(near(first0.client, before.client) && near(first0.client, first0.box), 'after the first turn the log keeps its height, with no scrollbar under it', { before: before.client, now: first0 });
 
     const went = await k.send(f, log, `${TURN} tall=3000 many`);
-    check(went && sentIn(log).some((w) => w.startsWith(TURN)), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
     const asks = (file) => async () => { const x = await f.evaluate(readLog); return x.card && x.card.text.includes(file) && x.card.view > 0 ? x : null; };
     const first = await until(asks(CAP.tallFile), 30000, 300);
     if (!check(!!first, 'the turn asks to run a long run of letters on a card', await f.evaluate(readLog))) return;

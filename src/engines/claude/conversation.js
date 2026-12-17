@@ -226,7 +226,7 @@ const { approvalOf } = require('./cloud');
 const { questionForm, NOT_ANSWERED } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
-const { programLayers, lookup } = require('./account');
+const { programLayers, lookup, methodOfAccount } = require('./account');
 
 const INIT_TIMEOUT_MS = 60000;
 /* The variable that has the program make prompt suggestions where it makes none by default. */
@@ -548,6 +548,10 @@ const NAMED_KINDS = Object.freeze({ 'Free space': 'free', 'Autocompact buffer': 
  * The program's get_context_usage answer as contextUsage() gives it; null when it is not one. When the program will
  * lower the window to compact sooner (autoWindowAhead), that window is the one the share is of, and the free space is
  * less by the difference, as Claude Code's own box counts them.
+ *
+ * `modelWindow`, only where the window counted in is not the model's own: the model's window while the program is yet
+ * to lower it, and 0 once it has, when its window (autoWindow) is the raw one of the answer, as Claude Code's panel
+ * tells a lowered compaction point; the model's window then comes with the turn's usage.
  */
 function contextOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
@@ -555,6 +559,8 @@ function contextOf(u) {
   const raw = n(u.rawMaxTokens) || n(u.maxTokens);
   const ahead = n(u.autoWindowAhead);
   const max = ahead || raw;
+  const lowered = n(u.autoWindow) > 0 && n(u.autoWindow) === (n(u.loadRaise && u.loadRaise.fromWindow) || raw);
+  const modelWindow = lowered ? 0 : max !== raw ? raw : null;
   const total = n(u.totalTokens);
   const categories = u.categories.filter((c) => c && typeof c.name === 'string' && c.name).map((c) => {
     const kind = CONTEXT_KINDS.has(c.kind) ? c.kind : c.isDeferred === true ? 'deferred' : NAMED_KINDS[c.name] || 'used';
@@ -565,6 +571,7 @@ function contextOf(u) {
     model: typeof u.model === 'string' ? u.model : '',
     totalTokens: total,
     maxTokens: max,
+    ...(modelWindow === null ? {} : { modelWindow }),
     percentage: ahead && max ? Math.round((total / max) * 100) : n(u.percentage),
     autoCompactAt: u.isAutoCompactEnabled === false ? 0 : n(u.autoCompactThreshold),
     categories,
@@ -809,6 +816,8 @@ function createConversation(opts) {
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
   let costHere = 0;
+  /* What the turn that runs has cost in the usage events readCost() gave, which its result's usage leaves out. */
+  let turnCostRead = 0;
   /* The program's fast mode as it last said it ('on', 'cooldown', 'off'): in its system init message and its results,
      else in its answer to initialize; '' while it has not said. */
   let fastState = '';
@@ -831,7 +840,8 @@ function createConversation(opts) {
         if (typeof ev.costUsd === 'number') costHere = Math.round((costHere + ev.costUsd) * 1e6) / 1e6;
       } else if (ev.type === 'turnEnd') {
         const id = reply.turn === ev.turnId ? reply.id || reply.synthetic : '';
-        if (id && usage && !muted) keepFigure({ id, contextUsed: usage.contextUsed, contextWindow: usage.contextWindow, costUsd: costHere, turnCostUsd: typeof usage.costUsd === 'number' ? usage.costUsd : null });
+        if (id && usage && !muted) keepFigure({ id, contextUsed: usage.contextUsed, contextWindow: usage.contextWindow, costUsd: costHere,
+          turnCostUsd: typeof usage.costUsd === 'number' ? Math.round((usage.costUsd + turnCostRead) * 1e6) / 1e6 : null });
         usage = null;
       }
     }
@@ -999,6 +1009,8 @@ function createConversation(opts) {
     /* The figures of a reply made in fast mode say so (`fast`); a replayed turn's say it as its record does (history.js). */
     if (ev.type === 'usage' && !replaying && current && fastNow()) ev.fast = true;
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
+    /* After noteFigures(), which runs before a message's events are given. */
+    if (ev.type === 'turnEnd') turnCostRead = 0;
     if (ev.type === 'turnEnd' && !muted) { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'turnEnd' && !muted && current && current.turnId === ev.turnId) {
       const said = [...inbox.values()].filter((e) => e.turn === current && e.effortCommand).pop();
@@ -1211,7 +1223,8 @@ function createConversation(opts) {
       if (disposed || asked !== windowReads) return;
       const r = contextOf(u);
       if (!r || !(r.maxTokens > 0)) return;
-      emit({ type: 'context', window: r.maxTokens, autoCompactAt: r.autoCompactAt, ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
+      emit({ type: 'context', window: r.maxTokens, ...(r.modelWindow === undefined ? {} : { modelWindow: r.modelWindow }), autoCompactAt: r.autoCompactAt,
+        ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
     }, () => {});
   };
   /*
@@ -1399,7 +1412,34 @@ function createConversation(opts) {
     ask.resolve(response);
     emit(ask.settled(decision, choice));
     stillWaiting();
+    readCost();
     return true;
+  };
+
+  /*
+   * Claude Code Plus writes on the line of the newest reply the cost the panel has while that reply is the newest, and a
+   * call that waited for its answer gets the count the program gives once it is answered, which by then has the reply
+   * that made the call. So the program is asked for its figures when a request is answered, and the count is taken as
+   * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. It is taken as
+   * its line is read (the request's onAnswer), in its place among the program's messages: the reply the program sends
+   * next, which may come in the same read, is not yet on the page. Not with a claude.ai account, for which Claude
+   * Code's host does not read the session's figures.
+   */
+  const readCost = () => {
+    const turnId = mapper.turnId;
+    if (!turnId || muted || replaying || !proto || proto.closed) return;
+    const way = info && info.account ? methodOfAccount(info.account) : null;
+    if (!way || way.method === 'claudeAi' || way.method === 'none') return;
+    const took = (r) => {
+      const s = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
+      if (!s || muted) return;
+      for (const ev of mapper.costReport(s.total_cost_usd, turnId)) {
+        costHere = Math.round((costHere + ev.costUsd) * 1e6) / 1e6;
+        turnCostRead = Math.round((turnCostRead + ev.costUsd) * 1e6) / 1e6;
+        emit(ev);
+      }
+    };
+    proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000, onAnswer: took }).catch(() => { /* the turn's result has the cost */ });
   };
 
 
@@ -2893,6 +2933,10 @@ function createConversation(opts) {
   };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
+  /* The version that answer gives (contract.js programVersion), '' before it; read in the conversation host after each
+     event for the windows' copies (remoteFields). */
+  conv.programVersion = () => (info && typeof info.claude_code_version === 'string' ? info.claude_code_version : '');
+  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion'])];
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
      turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
      kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,

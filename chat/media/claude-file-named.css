@@ -1,0 +1,21 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* An open request card of Claude Code's whose folder line names the file too (chat.js paintFileCard puts data-has-name
+   on the line for a name the line does not leave out, claude-request-card.js namesFile): its title is held to four
+   lines and cut with an ellipsis at the end of the fourth, as the Claude Code panel's new look holds it, since the line
+   under it already names the whole path. The file's name then runs on in the title's lines, as the panel's does, so
+   that the cut falls in them rather than after a block of the name's own lines (claude-look.css .perm-title
+   .tool-name). A folded card keeps its own one line (claude-folded-dot.css). */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded):has(> .cc-file-line[data-has-name]) > .perm-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded):has(> .cc-file-line[data-has-name]) > .perm-title .tool-name {
+  display: inline;
+  text-wrap: inherit;
+}

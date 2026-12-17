@@ -230,6 +230,9 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
+/* The engines whose command an allow can change, and the tools whose command it changes (chat/media/claude-command-edit.js). */
+const EDIT_COMMAND_ENGINES = new Set(['claude']);
+const EDIT_COMMAND_TOOLS = new Set(['Bash', 'PowerShell']);
 /* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark in the wordmark of the empty page, beside the agent's name: its official logo packed with Agent
@@ -316,6 +319,7 @@ const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
+const missingFile = require('../host/claude-missing-file');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -429,12 +433,14 @@ function lastCompaction(state) {
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
+   as `parts`; the memory files and the custom agents; the model's window where the agent counts in a lower one; and the
+   model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
+    type: 'context', used: u.totalTokens, window: u.maxTokens, ...(typeof u.modelWindow === 'number' ? { modelWindow: u.modelWindow } : {}),
+    autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -1386,6 +1392,7 @@ ${files.scripts}
   rebuilt(events) {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
     state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
     return vm.reduceAll(events, state, this.now());
@@ -2121,7 +2128,9 @@ ${files.scripts}
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
           ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
       });
-    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
+    /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
+    const version = String(this.read('programVersion', '') || '').trim();
+    this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page, version: /^\d+\.\d+\.\d+[\w.+-]{0,40}$/.test(version) ? version : '' });
   }
 
   postCaps() {
@@ -2388,7 +2397,13 @@ ${files.scripts}
   async openFile(ref, line, col) {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
-    if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
+    /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
+       (claude-missing-file.js). */
+    if (!file) {
+      this.post({ type: 'paths', results: [{ path: ref, ok: false }] });
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return;
+    }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
     if (ViewColumn) options.viewColumn = ViewColumn.Beside;
@@ -2525,6 +2540,22 @@ ${files.scripts}
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    this.pickResolves(selection);
+  }
+
+  /* The view's `ui.pick` for a Claude Code conversation: the model its pick (`selection`, Default when none) resolves to
+     in the program's list, found as Claude Code's panel finds the pick's row, by its value as it is and without the
+     [1m] mark, else by the model a row resolves to; '' when the list has no row for it. */
+  pickResolves(selection) {
+    if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
+    const value = String(selection || 'default').replace(/^claude\//, '');
+    const bare = value.replace(/\[1m\]$/i, '');
+    const rows = this.models.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+    const own = (m) => m.id.slice('claude/'.length);
+    const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
+      || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
+    const to = row && typeof row.resolvedModel === 'string' ? row.resolvedModel : '';
+    if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
   }
 
   onMessage(msg) {
@@ -3003,8 +3034,12 @@ ${files.scripts}
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
-          const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
-          if (input) this.showReviewed(requestId);
+          const reviewed = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          if (reviewed) this.showReviewed(requestId);
+          /* An allow of a command the user changed on its card runs the command as changed. */
+          const command = msg.decision !== 'deny' && typeof msg.command === 'string' && !!this.conversation && EDIT_COMMAND_ENGINES.has(this.conversation.engine)
+            && EDIT_COMMAND_TOOLS.has(this.requestTool(requestId)) ? msg.command : null;
+          const input = command !== null ? { ...(reviewed || {}), command } : reviewed;
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
           /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
@@ -3140,6 +3175,10 @@ ${files.scripts}
          (media/claude-card-diff.js followThemeColors). */
       case 'codeColors':
         require('../host/claude-code-colors').answer(this.vscode, msg, (m) => this.post(m));
+        break;
+      /* The colours the user's settings give a scroll bar's thumb (media/claude-thumb-colors.js). */
+      case 'thumbColors':
+        require('../host/claude-thumb-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);

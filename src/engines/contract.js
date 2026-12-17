@@ -628,6 +628,7 @@
  *     destination: string, where: string, file: string
  *   },
  *   places?: Array<{ destination: string, where: string, file: string, hint: string, label: string }>,
+ *   noAllowSession?: true,
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   plan?: string,
  *   heading?: string,
@@ -656,11 +657,14 @@
  * "Bash(npm test *) for this project (just you)", for a button that reads "Allow <label>"; `rules` each rule as the
  * settings file writes it, `directories` the folders it opens, `mode` a permission mode it switches to; `destination`
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
- * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and a
- * page may leave that choice out. `places`, from Claude Code, when the grant names rules or folders the user may keep
+ * words and `file` the settings file ('' for the session). Without it, and without `noAllowSession`, the program offered
+ * something a page cannot name, and the answer keeps words of its own. `places`, from Claude Code, when the grant names rules or folders the user may keep
  * elsewhere: each place by the same names, in the order a page goes through them (Claude Code's own: localSettings,
  * userSettings, projectSettings, session), with `where` and `file` as above, `hint` the line Claude Code's prompt shows
  * for it and `label` allowSession's label were it kept there.
+ * `noAllowSession`, from Claude Code, marks a request its panel answers with no allowSession at all: the program
+ * suggested nothing to keep, as for a long chain of commands, or asked for no such answer. The request then has
+ * neither `allowSession` nor `places`, and a page leaves that answer out, as the panel does.
  * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
  * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
@@ -810,6 +814,9 @@
  *                    has none. `model`, where the agent gives it, is the model the call came from (Claude Code's with its
  *                    [1m] mark, named as turnStart's `modelId`). A Claude Code usage may also come outside any turn,
  *                    with the newest reply's context and the window learned after that reply, which gives it its share.
+ *                    One may also come during a turn with no tokens and only `costUsd`: what the turn has cost so far
+ *                    beyond the usage events before it, as the program counts it when a request of the turn was
+ *                    answered; the usage of the turn's result then has the rest.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
  *                    is not known.
  *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
@@ -1181,6 +1188,9 @@
  *                    conversation, its size on disk. Claude Code and Codex give it; Codex's rows also say the model and
  *                    effort, the context in use and where Codex compacts, the tokens used so far, what the work plan
  *                    plugin has added to the context since the last compaction, and the account.
+ *   programVersion   optional (Claude Code, OpenCode): the version of the agent's program, as the program the
+ *                    conversation started reports it ("2.1.347"), or '' while that is not known; the chat page writes it
+ *                    at the foot of its command menu, as the Claude Code panel writes its own.
  *   compact          optional (Codex): Promise, resolved once the agent has been asked to compact the conversation
  *                    now; the compaction comes as its `compaction` events, and a failure to ask as a 'failed' one.
  *                    Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn and
@@ -1237,9 +1247,11 @@
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
- *                    not run: { model, totalTokens, maxTokens, percentage, autoCompactAt, categories: [{ id, name,
- *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
- *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `autoCompactAt` is the token
+ *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
+ *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
+ *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `modelWindow`, only where
+ *                    `maxTokens` is a window lower than the model's that the agent counts in to compact sooner: the
+ *                    model's window, 0 when the answer does not give it. `autoCompactAt` is the token
  *                    count at which the agent compacts, 0 when it does not; 'deferred' categories are not loaded and not
  *                    counted. A 'part' category is a share of another one, which the total already counts: the work
  *                    plan plugin's notes (in Messages), with `count` and `chars`, how many there are and how long, and
@@ -1362,6 +1374,7 @@
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
+ *   programVersion?(): string,
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,

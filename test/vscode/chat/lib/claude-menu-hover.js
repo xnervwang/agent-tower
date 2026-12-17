@@ -16,7 +16,9 @@
  *                              border while another row is lit, and the @ list's row on the list's fill of the
  *                              selection; a key then lights the row after the one the pointer lit, the mark goes and
  *                              that row is ringed 2px wide 2px inside its edge in the focus colour. In Dark Modern the
- *                              row the pointer lit is filled and not framed, the @ list's without its ring.
+ *                              row the pointer lit is filled and not framed, the @ list's without its ring; the model
+ *                              list's row a key lit then ringed 1px inside its edge in the panel's accent
+ *                              (model-menu-focus.css).
  *   the mode menu              opened with the pointer, the mode in use has the focus with no ring of the keys and, in a
  *                              high contrast theme, a 1px edge of the contrast border; the mode under the pointer is on
  *                              the list's hover fill inside the dashed line.
@@ -27,6 +29,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const { EXPECT } = require('./claude-styleset');
 
 /* [name, theme, the class the page's body has in it]. */
 const THEMES = Object.freeze([['hc', 'Default High Contrast', 'vscode-high-contrast'], ['hcl', 'Default High Contrast Light', 'vscode-high-contrast-light'],
@@ -35,8 +38,9 @@ const HIGH = new Set(['hc', 'hcl']);
 const MODELS = '#modelMenu .model-list .menu-item';
 const LIST = '#menu .menu-item';
 
-/* In the page: the theme's colours the rules draw with, each resolved from its variable. */
-function inks() {
+/* In the page: the theme's colours the rules draw with, each resolved from its variable, and the panel's accent by the
+   formula `accent` of them. */
+function inks(accent) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -45,6 +49,8 @@ function inks() {
   document.body.append(probe);
   const of = (v) => { probe.style.color = `var(${v}, transparent)`; return rgba(getComputedStyle(probe).color); };
   const out = { focus: of('--vscode-focusBorder'), edge: of('--vscode-contrastBorder'), hover: of('--vscode-list-hoverBackground'), selected: of('--vscode-list-activeSelectionBackground') };
+  probe.style.color = accent;
+  out.accent = rgba(getComputedStyle(probe).color);
   probe.remove();
   return out;
 }
@@ -100,7 +106,7 @@ async function run(t) {
     const named = await until(async () => /Medium/.test(await f.evaluate(() => (document.querySelector('#model .model-effort') || {}).textContent || '')) || null, 30000, 300);
     check(!!named, 'the model button names the effort the program applies, Medium', await f.evaluate(() => (document.querySelector('#model') || {}).textContent));
     const went = await k.send(f, log, 'Say hello.');
-    check(went && sentIn(log).includes('Say hello.'), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w === 'Say hello.')), 'the message goes to the stand-in program', sentIn(log));
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!idle, 'the turn ends', await f.evaluate(() => document.body.dataset.status));
 
@@ -108,7 +114,7 @@ async function run(t) {
     const inTheme = async ([, idOf, kind]) => {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x) && (x !== 'vscode-high-contrast' || !document.body.classList.contains('vscode-high-contrast-light')), kind)) || null, 15000, 200);
-      return until(async () => { const w = await f.evaluate(inks); return w.focus[3] > 0 || kind === 'vscode-dark' ? w : null; }, 5000, 200);
+      return until(async () => { const w = await f.evaluate(inks, EXPECT.dark.accent); return w.focus[3] > 0 || kind === 'vscode-dark' ? w : null; }, 5000, 200);
     };
     /* The rows read once `ok` holds of them, or the last read. */
     const rowsWhen = async (sel, list, ok) => (await until(async () => { const x = await f.evaluate(readRows, [sel, list]); return x && ok(x) ? x : null; }, 5000, 100)) || f.evaluate(readRows, [sel, list]);
@@ -147,8 +153,8 @@ async function run(t) {
         await page.keyboard.press('ArrowDown');
         const keyed = await rowsWhen(MODELS, '#modelMenu', (x) => !x.marked && x.rows[at + 1] && x.rows[at + 1].lit);
         const next = keyed.rows[at + 1];
-        check(!keyed.marked && next && next.lit && (high ? line(next.outline, 'solid', 2, want.focus, -2) : none(next.outline)),
-          `the model menu in ${label}: Down lights the row after the one the pointer lit, the mark gone${high ? ', that row ringed 2px wide 2px inside its edge in the focus colour' : ''}`, { next, marked: keyed.marked });
+        check(!keyed.marked && next && next.lit && (high ? line(next.outline, 'solid', 2, want.focus, -2) : line(next.outline, 'solid', 1, want.accent, -1)),
+          `the model menu in ${label}: Down lights the row after the one the pointer lit, the mark gone, that row ringed ${high ? '2px wide 2px inside its edge in the focus colour' : '1px inside its edge in the panel\'s accent'}`, { next, marked: keyed.marked, want });
       }
       await shut(MODELS);
 

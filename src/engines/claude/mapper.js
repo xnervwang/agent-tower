@@ -36,10 +36,12 @@
  * call: from then until the call's result the conversation's runInBackground() can move it to the background.
  *
  * A permission request carries what allowing the call in the project grants (allowSessionOf()), from the program's
- * permission_suggestions: the rules and folders, and the settings file they are kept in.
+ * permission_suggestions: the rules and folders, and the settings file they are kept in; or, when the program suggests
+ * nothing, that there is no such answer (offersAllowSession()).
  *
  * Every turn ends with a result message, which carries the stop reason, the whole session's cost so far and the
- * figures of each model. The program also begins turns on its own, and is reported as a turnStart with
+ * figures of each model; its usage event has what the turn cost beyond what costReport() gave of it while it ran.
+ * The program also begins turns on its own, and is reported as a turnStart with
  * `unsolicited: true` and, where it says what began it, the `origin` a replayed transcript gives (history.js):
  *   - another conversation's message (peer) and a subagent's report handed back (subagent-report) come as a replayed
  *     user message marked isSynthetic with an `origin`; it begins the turn, as the userMessage syntheticMessage() makes;
@@ -96,7 +98,8 @@
  * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
  * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
  * edit-patch.js); a failed call's says when its words are advice to the model or its input did not fit the tool
- * (`forClaude`, `invalidInput`, forClaudeOf()).
+ * (`forClaude`, `invalidInput`, forClaudeOf()), and why a file tool turned it down (`fileRefusal`, with `inputChanged`
+ * when the call ran with input other than its own, failureOf()).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
@@ -109,6 +112,7 @@ const path = require('path');
 const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
+const { readLinesOf } = require('./read-lines');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { resumeFailure } = require('./channel-pin');
 
@@ -219,7 +223,9 @@ function fetchedOf(text, meta, resultMeta) {
  * the plan is accepted and { outcome: 'kept' } (with `reason`) when the model is told to go on planning. null for any
  * other result. `meta` is the program's own account of the call (tool_use_result), which for the first two is
  * REJECTED; `entry` is the program's entry for the result in tool_result_meta (resultMetaOf(), transcriptResultMeta()),
- * whose call_ended tells a stop from a refusal when the words are the same.
+ * whose call_ended tells a stop from a refusal when the words are the same. An entry that says the call never ran
+ * (before_run, which the transcript keeps and the program's live output leaves out) makes it declined however it
+ * ended, as Claude Code's panel counts such a call.
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
@@ -229,7 +235,7 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
   if (t.includes(STOPPED_RUNNING)) return { outcome: 'interrupted' };
   const e = entry && typeof entry === 'object' ? entry : {};
   const ended = typeof e.call_ended === 'string' ? e.call_ended : '';
-  if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && ended.startsWith(STOPPED_PREFIX)) {
+  if (tool !== PLAN_TOOL && e.non_execution_kind === 'user-rejected' && e.before_run !== true && ended.startsWith(STOPPED_PREFIX)) {
     return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
   }
   const i = t.indexOf(DECLINED_REASON);
@@ -248,18 +254,22 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it: the transcript keeps why the call did not run as toolDenialKind, how it ended as toolCallEnded, the remedy
- * as toolResultRemedy, the invalid input as toolInputInvalid, a plugin's rewrite as toolResultRewritten and changed
- * input as executedInput. null when the record says none of these.
+ * makes it: the transcript keeps why the call did not run as toolDenialKind, that it never ran as toolDenialBeforeRun
+ * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
+ * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
+ * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
   const rewritten = !!rec.toolResultRewritten;
   const remedy = !rewritten && rec.toolResultRemedy && typeof rec.toolResultRemedy === 'object' ? rec.toolResultRemedy : null;
+  const refusal = !rewritten && rec.toolResultFileRefusal && typeof rec.toolResultFileRefusal === 'object' ? rec.toolResultFileRefusal : null;
   const entry = {
     ...(typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { non_execution_kind: rec.toolDenialKind } : {}),
+    ...(rec.toolDenialBeforeRun === true && typeof rec.toolDenialKind === 'string' && rec.toolDenialKind ? { before_run: true } : {}),
     ...(typeof rec.toolCallEnded === 'string' && rec.toolCallEnded ? { call_ended: rec.toolCallEnded } : {}),
     ...(remedy ? { remedy } : {}),
+    ...(refusal ? { file_refusal: refusal } : {}),
     ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
     ...(rewritten ? { rewritten_by_plugin: true } : {}),
     ...(rec.executedInput !== undefined && rec.executedInput !== null ? { input_changed: true } : {}),
@@ -282,6 +292,36 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
   const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
   if (!advice && !invalid) return null;
   return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
+}
+
+/* The reasons the program gives for a file tool turning a call down (file_refusal in tool_result_meta). */
+const FILE_REFUSALS = new Set(['changed_since_read', 'not_read', 'text_not_found', 'text_repeated', 'no_change', 'file_not_found',
+  'folder_not_found', 'path_not_found', 'too_large', 'part_too_large', 'is_folder', 'not_text']);
+
+/*
+ * Why a file tool turned the call down, by the program's entry for it in tool_result_meta (`entry`), for a page to say
+ * in a sentence as Claude Code's panel does: { reason }, with `matches` for a text found more than once, `bytes` for a
+ * file too large and `suggestion` where the program names a path it may have meant. null for a reason not known, or one
+ * without the figure it needs.
+ */
+function fileRefusalOf(entry) {
+  const f = entry && typeof entry === 'object' && entry.file_refusal && typeof entry.file_refusal === 'object' ? entry.file_refusal : null;
+  const reason = f && typeof f.reason === 'string' && FILE_REFUSALS.has(f.reason) ? f.reason : '';
+  if (!reason) return null;
+  if (reason === 'text_repeated') return Number.isSafeInteger(f.matches) && f.matches > 1 ? { reason, matches: f.matches } : null;
+  if (reason === 'too_large') return Number.isSafeInteger(f.bytes) && f.bytes >= 0 ? { reason, bytes: f.bytes } : null;
+  if (/_not_found$/.test(reason) && typeof f.suggestion === 'string') return { reason, suggestion: f.suggestion };
+  return { reason };
+}
+
+/* What a failed call's row says of why it failed, by the program's entry for it (`entry`): the file tool's refusal
+   (fileRefusalOf) as `fileRefusal`, and `inputChanged` when the call ran with input other than its own. null for a
+   result that did not fail, or an entry that says neither. */
+function failureOf(entry, isError) {
+  if (!isError || !entry || typeof entry !== 'object') return null;
+  const refusal = fileRefusalOf(entry);
+  const out = { ...(refusal ? { fileRefusal: refusal } : {}), ...(entry.input_changed === true ? { inputChanged: true } : {}) };
+  return Object.keys(out).length ? out : null;
 }
 
 /*
@@ -714,13 +754,28 @@ function allowSessionOf(suggestions, at = '') {
 }
 
 /*
+ * Whether Claude Code's panel offers its second answer, the one that allows the call from now on, for can_use_tool
+ * request `req`: only when the program suggests something to keep (permission_suggestions, of which it gives none for
+ * a long chain of commands) and does not ask for no such answer (suppress_always_allow_rule, or a plugin's request).
+ */
+function offersAllowSession(req) {
+  const list = req.permission_suggestions;
+  return Array.isArray(list) && list.length > 0 && req.suppress_always_allow_rule !== true && typeof req.plugin !== 'string';
+}
+
+/*
  * The PermissionRequest (src/engines/contract.js) of a can_use_tool request. When what allowing the call grants names
  * rules or folders, `places` says what allowSession would be for each place a page can keep it in instead, in PLACES
  * order: [{ destination, where, file, hint, label }], `hint` the line Claude Code's prompt shows for that place and
- * `label` allowSession's label for it. The page gives the one chosen back with its answer (respondPermission()).
+ * `label` allowSession's label for it. The page gives the one chosen back with its answer (respondPermission()). A
+ * request the panel offers no second answer for (offersAllowSession()) carries `noAllowSession: true` and neither.
  */
 function permissionOf(req) {
   const out = requestOf(req);
+  if (!offersAllowSession(req)) {
+    out.noAllowSession = true;
+    return out;
+  }
   const allowSession = allowSessionOf(req.permission_suggestions);
   if (allowSession) out.allowSession = allowSession;
   if (allowSession && (allowSession.rules.length || allowSession.directories.length)) {
@@ -1196,8 +1251,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (how) Object.assign(ev, how);
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
-      const notes = forClaudeOf(resultMetaOf(msg.tool_result_meta, id), { tool: toolNames.get(id) || '', isError: ev.isError });
+      const entry = resultMetaOf(msg.tool_result_meta, id);
+      const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
+      /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */
+      const why = failureOf(resultMetaOf(msg.tool_result_meta, id), ev.isError);
+      if (why) Object.assign(ev, why);
+      /* A call that ran with input other than its own, failed or not: a command the user changed before allowing it. */
+      if (entry && entry.input_changed === true) ev.inputChanged = true;
       /* Whether a WebFetch call got the page (fetchedOf()), which its row says. */
       if (toolNames.get(id) === 'WebFetch' && !ev.isError) {
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
@@ -1207,6 +1268,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
          plugin screened its result (edit-patch.js). */
       const patch = ev.isError ? null : patchOf(toolNames.get(id), meta, (resultMetaOf(msg.tool_result_meta, id) || {}).screened_by_plugin === true);
       if (patch) ev.display = { patch };
+      /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
+      const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
+      if (lines) ev.display = { ...ev.display, lines };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -1434,6 +1498,19 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        that turn's init names it, as a turn on that model; a turn that runs keeps its own. */
     switchedTo(model) { switched = typeof model === 'string' ? model : ''; },
     get turnId() { return turn ? turn.id : ''; },
+    /* The session's cost so far as the program counts it (its get_usage answer's total_cost_usd), read during turn
+       `turnId`: what the turn has cost since the count taken last, as a usage event with no tokens and no model, since
+       it is no reply of its own, which the result that ends the turn then leaves out. Nothing when that turn no longer
+       runs or nothing was added; a count below the one taken last is an older reading, since the program's count only
+       grows. */
+    costReport(total, turnId) {
+      if (!turn || turn.id !== turnId || typeof total !== 'number' || !Number.isFinite(total) || total < 0) return [];
+      const added = state.costSoFar === null ? total : total - state.costSoFar;
+      if (!(added > 0)) return [];
+      state.costSoFar = total;
+      return [{ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: lastContext,
+        ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), costUsd: added }];
+    },
     /* `aside`: a result is of something the program did of its own before it started on the message of the turn that
        runs, which the conversation knows by the messages it sent (onResult()). */
     feed(msg, { aside = false } = {}) {
@@ -1523,6 +1600,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf };

@@ -164,7 +164,7 @@ async function run(t) {
     placeWas = await f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.setItem(key, 'localSettings'); return v; }, PLACE_KEY);
 
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:claude-mcp-wrap]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-mcp-wrap]'))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const x = await f.evaluate(readWrap); return x && x.bold && x.blocks.length === 2 ? x : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to call getDiagnostics, its card naming the tool and the rule', first || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
     check(first.title.text === 'Allow MCP tool getDiagnostics from claude-vscode?' && first.bold.text === WRAP.tool,

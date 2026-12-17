@@ -130,7 +130,7 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     const went = await k.send(f, log, MESSAGE);
-    check(went && sentIn(log).some((w) => w.startsWith('[turn:echo]')), 'the message goes to the stand-in program', sentIn(log));
+    check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:echo]'))), 'the message goes to the stand-in program', sentIn(log));
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && document.body.innerText.includes('Ready to export.'))) || null, 30000, 300);
     if (!check(!!idle, 'the stand-in answers the message and the turn ends', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
     const pointAt = async (sel) => { const b = await f.locator(sel).first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); return b; };

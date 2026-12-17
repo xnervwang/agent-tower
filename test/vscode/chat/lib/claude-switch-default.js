@@ -42,8 +42,8 @@ function readSwitch() {
   return {
     agent: document.body.dataset.agent || '', theme: (document.body.className.match(/vscode-(dark|light|high-contrast)/) || [])[1] || '',
     name: b ? (b.querySelector('.model-name') || b).textContent : '', current: b ? b.dataset.current || '' : '', open,
-    lines: [...document.querySelectorAll('#log .day-line.model-switch')].filter((e) => e.getClientRects().length)
-      .map((e) => (e.querySelector('.day-label') || e).textContent.trim()),
+    lines: [...document.querySelectorAll('#log .switch-line')].filter((e) => e.getClientRects().length)
+      .map((e) => (e.querySelector('.switch-label') || e).textContent.trim()),
     rows: open ? [...menu.querySelectorAll('.model-row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.modelId || '') : [],
     boxTop: box.top, boxHeight: box.height, innerFoot: box.bottom - edge, edge,
     innerHeight: Math.max(box.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight),
@@ -108,7 +108,7 @@ async function run(t) {
       const got = await when((r) => r.theme === tag && !r.open && r.lines.length === 2);
       check(!!got && got.lines.join(' | ') === 'Switched to Sonnet 5.5 | Switched to Opus 5.5', `${tag}: the two lines read "Switched to Sonnet 5.5" and "Switched to Opus 5.5"`, got || await read());
       const logLook = { features: ['claude-switch-default'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme: the first message and its one-word reply READY, then two lines across the log, each a short name between two thin rules: "Switched to Sonnet 5.5" and under it "Switched to Opus 5.5". No line reads "Switched to Default". The message box at the foot is empty, its model button reads "Opus 5.5" and "Medium", and no menu is open.` };
+        expect: `A Claude Code chat tab in a ${tag} theme: the first message and its one-word reply READY, then two lines across the log, each a short grey name between two grey wavy lines: "Switched to Sonnet 5.5" and under it "Switched to Opus 5.5". No line reads "Switched to Default". The message box at the foot is empty, its model button reads "Opus 5.5" and "Medium", and no menu is open.` };
       if (which === DARK) await shot('claude-switch-default-01-dark', logLook);
       else await shot('claude-switch-default-03-light', logLook);
 
