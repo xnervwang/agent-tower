@@ -7,8 +7,8 @@
  * The line showing what a command run by the program itself printed, on a Claude Code or OpenCode page, as the Claude
  * Code panel's new look draws it (chat.js fillOther, claude-command-note.css):
  *
- *   kindOf(item)           'note' for an answer the program gives as a note (`noteForm`), 'answer' for one in no form of
- *                          a note (`commandAnswer`), drawn as a reply of its own, 'cleared' for the line under a /clear
+ *   kindOf(item)           'note' for an answer in note form (`noteForm`), 'answer' for one in no note
+ *                          form (`commandAnswer`), drawn as a reply of its own, 'cleared' for the line under a /clear
  *                          whose words were not sent (`cleared`), '' for any other line (one that failed, a warning, a
  *                          program line that is not a command's answer)
  *   paint(entry, item, kind, d)

@@ -106,7 +106,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-sw
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active :is(.menu-desc, .menu-trail, .menu-effort-now) {
   color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
 }
-/* The @ list's folder of a file, where it does not fit, cut at its start so that its end stays in view ("…les/"), as
+/* Where a file's folder in the @ list does not fit, it is cut at its start so that its end stays in view ("…les/"), as
    the panel cuts it, and the trailing / stays. */
 body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc {
   direction: rtl;

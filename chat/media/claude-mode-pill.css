@@ -18,7 +18,7 @@ body:not([data-agent="Codex"]) #tools .send-group .mode-pick {
 /* In plan mode on a Claude Code page the words are as wide as "Auto" when that is wider than "Plan", as the panel's
    are, so that the button keeps its width as Shift+Tab moves between the two; claude-mode-hold.js measures that room in
    the words' font (--cl-plan-room). A width rather than a flex basis, which the browser leaves out of the button's own
-   width; they still give it up where the row has no room for it (chat.css's min-width of 0). */
+   width; the button can still shrink where the row has no room (chat.css's min-width of 0). */
 body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group .mode-pick select {
   width: var(--cl-plan-room, auto);
 }

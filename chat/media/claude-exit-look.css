@@ -39,7 +39,7 @@ body[data-agent="Claude Code"] .exit-detail {
 }
 
 /* Show logs and Troubleshooting at the panel's secondary size, in its quiet ink on a notice (its quiet ink 65% over its
-   reading ink), underlined 2px under the words in 75% of that ink, and in the strong ink under the pointer. */
+   reading ink), underlined, and in the strong ink under the pointer. */
 body[data-agent="Claude Code"] .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

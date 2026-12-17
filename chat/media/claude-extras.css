@@ -34,7 +34,7 @@
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
    left after it, once cold, alone (without the minutes), in the error colour on a Codex page and the quiet ink on
-   another. Sized as the Claude Code panel's new look sizes its clock: the icon alone in a box 20px wide, so that in a
+   another. Sized like the clock on the Claude Code panel's new look: the icon alone in a box 20px wide, so that in a
    narrow message box it has room after the context ring; with the minutes as wide as they need, 2px before the icon and
    4px after them. */
 .cl-cache {
@@ -281,8 +281,8 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
   border-color: var(--vscode-focusBorder);
 }
-/* In a light theme the others sit on the card's raised ground, with the hover fill over it under the pointer, as the
-   panel's answers do on a card that warns. */
+/* In a light theme the others sit on the card's raised ground, with the hover fill over it, as the panel's answers do
+   on a card that warns. */
 body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child) {
   background: var(--at-raised);
 }
@@ -1913,8 +1913,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
   color: var(--at-ink-quiet);
   text-align: center;
 }
-/* Learn more about MCP takes the width of its words alone. Add server in the title bar, as on the panel, takes the
-   panel's hover fill under the pointer and is not underlined. In a high contrast theme the link and Add server are
+/* Learn more about MCP is only as wide as its text. Add server in the title bar, as on the panel, takes the panel's
+   hover fill under the pointer and is not underlined. In a high contrast theme the link and Add server are
    underlined. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
   align-self: flex-start;
@@ -1931,9 +1931,9 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:h
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
   text-decoration: underline;
 }
-/* The Add MCP server form and a server's page, as on the panel's new look: the back button 28px square with corners of
-   6px, as the dialog's close button; the fields' names a step under the chat's size at 500 in the primary ink, and a
-   field's description at the same size. */
+/* The Add MCP server form and a server's page, as on the panel's new look: the back button shaped like the dialog's
+   close button; the fields' names and descriptions a step under the chat's size, the names in the primary ink at a
+   medium weight. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
   width: 28px;
   height: 28px;
@@ -1985,7 +1985,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-not
    the names under it from the same edge in the strong ink, a server's state at the row's end in the quiet ink a step
    smaller after a mark of it, then a "›"; no fill under the pointer; a hairline 12px over Learn more on every page of
    the dialog, under No MCP servers configured too. The marks: a green dot for a connected server, the panel's crossed
-   circle in its error mark for a failed one (whose word is in the error's ink); the mark's own character stays for a
+   circle in its error mark for a failed one (its state word in the error ink); the mark's own character stays for a
    screen reader. */
 body:not([data-agent="Codex"]) .cl-mcp-box {
   --cl-sign-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.377'/%3E%3Cpath d='M5.947 5.95L10.053 10.05M10.053 5.95L5.947 10.05'/%3E%3C/svg%3E");
@@ -2106,7 +2106,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
   color: var(--at-ink-read);
 }
 /* The panel's drawings this page uses in its dialogs: the magnifier of a search box, the plus of Add server, the
-   chevron of a back button (turned round where it is drawn) and the ticked circle of a change that went through. */
+   chevron of a back button (turned round where it is drawn) and the ticked circle of a change that was applied. */
 body:not([data-agent="Codex"]) .cl-dialog-box {
   --cl-sign-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.361 10.36L13.375 13.38M11.689 7.16C11.689 9.66 9.66 11.69 7.157 11.69C4.654 11.69 2.625 9.66 2.625 7.16C2.625 4.65 4.654 2.62 7.157 2.62C9.66 2.62 11.689 4.65 11.689 7.16Z'/%3E%3C/svg%3E");
   --cl-sign-add: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.625L8 13.375M2.625 8L13.375 8'/%3E%3C/svg%3E");
@@ -2141,9 +2141,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add >
     background: ButtonText;
   }
 }
-/* Learn more about MCP as the panel's footer link: 12px under a hairline that is 12px under the page; 4px round its
-   words and 4.5px over and under them where the pointer takes it, the words where they were; in a dark theme the
-   link's colour no darker than .76, as the panel's dialogs have it. */
+/* Learn more about MCP as the panel's footer link: under a hairline, with a hover area a little larger than its words
+   that does not move them; in a dark theme the link's colour no darker than .76, as the panel's dialogs have it. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
   display: block;
   margin-top: 12px;
@@ -2196,11 +2195,9 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::befo
     background: CanvasText;
   }
 }
-/* The Add MCP server form's fields: 12px apart; each box 26px high at the least, 3px over and under its words and 8px
-   either side on lines 1.4 high in the strong ink, the settings' input edge, filled with the dialog's well in a dark
-   theme (the panel's scrim at .19); what is typed in the editor's font; the two multi-line lists three lines high, 6px
-   over and under; the two choices the panel's own, a corner drawn 10px in from the right, the description of the picked
-   one 1px further down; the button 16px under the fields, on lines 1.4 high. */
+/* The Add MCP server form's fields: each box with the settings' input edge, filled with the dialog's well in a dark
+   theme (the panel's scrim at .19); the two choices the panel's own, the description of the picked one 1px further
+   down. */
 body:not([data-agent="Codex"]) .cl-mcp-box {
   --cl-field-fill: transparent;
   --cl-example: 100%;
@@ -2467,7 +2464,6 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-name {
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc {
   line-height: 1.4;
 }
-/* Sandbox: the modes' names at 500 in the reading ink on lines 1.35 high, the modes 8px further left. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
   color: var(--at-ink-read);
   font-weight: 500;
@@ -2476,11 +2472,9 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
 body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
   margin-left: -8px;
 }
-/* Permission rules: with none saved, the two lines 24px over and under, what is said about them in the chat's size on
-   lines 1.4 high, 16px in from either side, its lines balanced; each kind's heading 12px under what is before it, 4px
-   over and 8px under its words, Add rule beside it with its plus, 3px round its words and 6px either side, the plus
-   hanging 3px into the space before the button, but no taller than the heading's words; the first rule right under its
-   heading, its words 2px over where they come from, and 0.9 of the chat's size on lines 1.5 high in the strong ink. */
+/* Permission rules: with none saved, two balanced lines of text in the chat's size; each kind's heading with Add rule
+   beside it, the plus hanging 3px into the space before the button but no taller than the heading's words; the first
+   rule right under its heading, in the strong ink. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
   margin: 0;
   padding: 24px 0;
@@ -2533,10 +2527,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-heading + .
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-main {
   gap: 2px;
 }
-/* Memory: the switch's row 4px over and under its words, its name at 400, what it does on lines 1.4 high; 16px between
-   the switches and the rows under them; those rows 5px over and under their words; where a row leads a step under the
-   chat's size; with no memory, the message that says so in the chat's size, 24px over and under; the folder's name at
-   400 too; the names 8px in from the dialog's edge, as the title is. */
+/* Memory: the names at weight 400 and 8px in from the dialog's edge, as the title is; with no memory, the message that
+   says so in the chat's size. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-list:last-child {
   margin-bottom: 0;
 }

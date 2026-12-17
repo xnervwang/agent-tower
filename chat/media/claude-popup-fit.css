@@ -12,7 +12,7 @@
      bar and its rows end 5px from its right edge (claude-file-rows.css --row-end), as the panel's rows are held 5px
      from the edge of their menu and take what the bar leaves of that.
    - Status's labels in a column as wide as the widest word among them, up to 40% of the rows, and the values in the
-     rest, as the panel's new look lays its rows.
+     rest.
    - a dialog's Add server and Add hook in the title bar: the mark and the words 2px apart at weight 500, padded 3px
      above and below and 6px after, centred on a title line of at least 24px, 3px before the close button, on a ghost
      button's fill under the pointer; in a high contrast theme the words underlined and the dashed ring of the focus

@@ -29,7 +29,7 @@ body.vscode-high-contrast[data-agent="Claude Code"][data-cl-mode="plan"] #stop.s
   border-color: transparent;
   color: var(--at-raised);
 }
-/* The working line's three dots are in the theme's accent in plan mode, as the panel's spinner row draws them. */
+/* The working line's three dots are in the theme's accent in plan mode, like the dots of the panel's spinner row. */
 body[data-agent="Claude Code"][data-cl-mode="plan"] #status.working {
   --st-dots: var(--cc-theme-accent);
 }

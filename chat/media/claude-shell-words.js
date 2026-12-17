@@ -13,10 +13,9 @@
  * - In a command of several parts, joined by "&&", "||", a pipe, ";" or "&", or of several lines that each start one,
  *   the name of the program each part runs is in a span of its own (data-part="program"), on the lines that have no odd
  *   characters and are LONG characters at most (programs()).
- * - A word with a hyphen in it is kept on one row (`cmd-word`), at most HYPHEN_SIDE characters on either side of its
- *   hyphen, so that a longer one wraps in pieces of that size; in a line with a long run of characters that are not
- *   blanks a row may break after a slash of a path (a <wbr>); both apply only within the line's first LONG characters
- *   (breaks()).
+ * - A hyphenated word with up to HYPHEN_SIDE characters on each side of the hyphen is kept on one row (`cmd-word`), so
+ *   that a longer one wraps in pieces of that size; in a line with a long run of characters that are not blanks a row
+ *   may break after a slash of a path (a <wbr>); both apply only within the line's first LONG characters (breaks()).
  *
  * programs() reads the command as a shell would far enough to know which word of a part names its program: the words
  * after the assignments before it, after a keyword such as "if", "do" or "!", after a program that runs another one

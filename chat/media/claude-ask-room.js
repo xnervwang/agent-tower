@@ -17,9 +17,9 @@
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
- * - Under a view of 330px a card at least 868px wide has its answers' words beside their names (`data-notes-beside`),
- *   gains the room the chat's lines leave unused (`data-takes-room`), and with more than one question keeps its
- *   questions' box at one height (`data-holds-height`); besideMarks sets the three.
+ * - Under a view of 330px a card at least 868px wide puts each answer's description beside its name
+ *   (`data-notes-beside`), gains the room the chat's lines leave unused (`data-takes-room`), and with more than one
+ *   question keeps its questions' box at one height (`data-holds-height`); besideMarks sets the three.
  * - In the same view, a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the card
  *   leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from

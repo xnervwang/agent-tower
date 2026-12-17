@@ -39,8 +39,8 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) #input::selection {
 /* In a dark theme a link anywhere on the page is in the theme's link colour mixed half and half with the faint light
    that lifts a middling dark page (claude-look.css --cc-lift), its transparency doubled, and a link under the pointer
    likewise in the theme's colour for it: lighter on a side bar of a middling dark, the theme's own on a darker page.
-   The two colours are worked out on the body, from the theme's, and given under it in the theme's own names, so that
-   every part of the page that uses those names gets them. */
+   The two colours are worked out on the body from the theme's and set under it with the theme's own variable names, so
+   that every part of the page that uses those names gets them. */
 body.vscode-dark:not([data-agent="Codex"]) {
   --cc-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
   --cc-link-active: rgb(from color-mix(in srgb, var(--vscode-textLink-activeForeground), var(--cc-lift)) r g b / calc(alpha * 2));

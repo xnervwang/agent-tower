@@ -31,8 +31,8 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-card-wait {
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-close {
   display: none;
 }
-/* The fold button then stands at the row's end where the cancel button stood, as the panel's does: the 6px it keeps
-   from the cancel button while the card is open (claude-look.css) go with that button. */
+/* The fold button then takes the cancel button's place at the row's end, like the panel's: the 6px it keeps from the
+   cancel button while the card is open (claude-look.css) go with that button. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold {
   margin-right: 0;
 }

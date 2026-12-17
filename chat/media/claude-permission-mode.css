@@ -146,12 +146,12 @@ body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
 body #composer:has(> .cl-mode-line:focus-within) {
   border-color: var(--box-at-rest, var(--at-hairline-strong));
 }
-/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border over
-   it and at its sides, out where the message box's edge is, and no edge under it. The message box's edge starts under
-   the line, square at the top, as the panel's box under its notice: the box draws no edge of its own there but keeps
-   its room, and an overlay starting at the line's bottom edge draws that edge in the box's border colour (the focus
-   colour while the focus is in the box), with the box's bottom corners. So no part of the box's edge lies under the
-   line's corners. */
+/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border along
+   its top and sides, in line with the message box's edge, and no edge along its bottom. The message box's edge starts
+   under the line, square at the top, as the panel's box under its notice: the box draws no edge of its own there but
+   keeps its room, and an overlay starting at the line's bottom edge draws that edge in the box's border colour (the
+   focus colour while the focus is in the box), with the box's bottom corners. So no part of the box's edge lies under
+   the line's corners. */
 body.vscode-high-contrast .cl-mode-line {
   margin: -1px -1px 1px;
   border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));

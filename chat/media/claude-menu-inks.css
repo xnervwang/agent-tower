@@ -38,7 +38,7 @@ body:not([data-agent="Codex"]) .mode-menu {
   box-shadow: var(--cc-menu-shadow);
 }
 /* Each row as the panel's, the icon centred in a 20px space before the words. A mode's line runs on under the check,
-   which keeps the name alone clear of it, so that Auto's line fits on one line where the panel's does. */
+   which keeps the name alone clear of it, so that Auto's description fits on one line, as on the panel. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row {
   width: calc(100% - 10px);
   margin-inline: 5px;
@@ -121,9 +121,9 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
 body:not([data-agent="Codex"]) .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
   color: var(--cc-menu-strong);
 }
-/* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), 4px over and under it, their
-   words on one baseline; the keys smaller, a space between them (chat.js renderModeMenu), each outlined, as the panel's
-   new look writes "Shift Tab to switch". */
+/* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), their words on one baseline;
+   the keys smaller, a space between them (chat.js renderModeMenu), each outlined, as the panel's new look writes "Shift
+   Tab to switch". */
 body:not([data-agent="Codex"]) .mode-menu-head {
   align-items: baseline;
   padding: 4px 12px;

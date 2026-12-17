@@ -71,8 +71,8 @@ body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(
   color: var(--cc-primary, var(--at-ink-read));
 }
 /* A question's row while its card waits shows its name alone ("Question", "2 questions"), its words hidden (chat.css
-   .tool.asking): the name is then the last of the row's words, which the panel writes in its text's colour and that
-   weight on any row but a command's or an MCP call's. */
+   .tool.asking): so the name ends the row, and the panel writes it in its text colour and that weight on any row but a
+   command's or an MCP call's. */
 body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name {
   font-weight: 500;
   color: var(--cc-primary, var(--at-ink-read));
@@ -221,8 +221,8 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-
   outline-offset: -1px;
   pointer-events: none;
 }
-/* A row's head, which takes the keyboard's focus as a button does (chat.js), has that ring with those corners too,
-   1px outside it as on the page's buttons, rather than the browser's own. */
+/* A row's head, which takes the keyboard's focus as a button does (chat.js), has that ring with those corners too, 1px
+   outside it as on the page's buttons. */
 body:not([data-agent="Codex"]) .tool-head:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
@@ -422,7 +422,7 @@ body[data-agent] .tool.cc-shell > .tool-body > .tool-row {
 }
 /* The divider between a command and what it printed is drawn, as the panel divides a Bash row's box under a command
    longer than one row: chat.css takes the line away on every page outside a high contrast theme; a command of one row
-   still has none (the one-row rule above, the more specific). */
+   still has none (the more specific one-row rule above wins). */
 body[data-agent] .tool.cc-shell > .tool-body > .tool-row + .tool-row {
   border-top: 1px solid var(--cc-box-divider);
 }

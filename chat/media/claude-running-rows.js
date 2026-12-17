@@ -7,7 +7,7 @@
  * Two kinds of call row on a Claude Code page, as the Claude Code panel's new look draws them (claude-running-rows.css
  * lays them out):
  *
- *   a background command  a shell call whose command runs on in the background (chat.js bgRows marks its row bg-runs)
+ *   a background command  a shell call that keeps running after its turn (chat.js bgRows marks its row bg-runs)
  *                         says Running at the right of its row, a pill (paintBg()); the line in its OUT box is
  *                         claude-bg-started.js's (chat.js backgroundLine).
  *   a subagent's call     one line: Agent and the task's title, which is the row's button, with an arrow after it; at

@@ -425,7 +425,8 @@
     return { top, bottom: top + s.card.clientHeight };
   }
   /* One pixel below the row's foot while the row is held (sticky): the bottom of the card's visible part less its
-     padding and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
+     padding and the row's offset from there, not counting the part it has sunk (--sunk); null while the row is not
+     held. */
   function floorOf(s, area) {
     const r = styleOf(s, s.row);
     if (r.position !== 'sticky') return null;

@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code Agent call's row opened, as the Claude Code panel's new look draws one (claude-agent-prompt.js): one
-   box with the prompt in the chat's words, its IN label kept for a screen reader only, the label Prompt before it and
-   the lines after the first under the prompt's start while the page is wide enough, under the word on a narrow page.
-   The caret after the row's description stands in for the arrow at its end, in sight while the pointer or the focus is
-   on the row or the row is open. */
+/* An opened Claude Code Agent call row, as on the Claude Code panel's new look (claude-agent-prompt.js): one box with
+   the prompt in the chat's words, its IN label kept for a screen reader only, the label Prompt before it and the lines
+   after the first under the prompt's start while the page is wide enough, under the word on a narrow page. The caret
+   after the row's description stands in for the arrow at its end, in sight while the pointer or the focus is on the row
+   or the row is open. */
 body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in > .tool-row-label {
   position: absolute;
   overflow: hidden;

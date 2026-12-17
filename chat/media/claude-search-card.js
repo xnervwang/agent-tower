@@ -13,8 +13,8 @@
  * - Grep: "Allow grep in <path>?", or "Allow this grep command" without a path; Search: "Allow searching in <path>?",
  *   or "Allow this search". Their box lists whichever of Pattern, Glob and Type the input has.
  * - Glob: "Allow glob search in <folder>?", the folder of an absolute pattern (globFolder), else the input's path, or
- *   "Allow this glob command" with neither. Its box lists Pattern, and Path too when the pattern is absolute but names no
- *   folder the card can show (a Windows pattern on another system, or one beside a path of its own).
+ *   "Allow this glob command" with neither. Its box lists Pattern, and Path too when the pattern is absolute but names
+ *   no folder the card can show (a Windows pattern on another system, or one given together with its own path).
  * - Skill: "Use skill /<name>?", then "Claude may use instructions, code, or files from this skill.", the skill's own
  *   description as the program lists its commands, and a box of its Arguments when it has any.
  * - The path or name in the title is written with its characters that do not show by their codes, "<U+XXXX>", and may

@@ -118,8 +118,8 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
 }
 /* A command's row as tight as the panel's. The name's 12px of padding inside its column keeps it clear of the line
    beside it, so that the line starts where the column ends. The name keeps to the first of the row's lines: spanning
-   the line and the source under it as well, it would make the grid share its height out over both and the row grow by
-   half a line. */
+   the line and the source under it as well, it would spread the grid's height over both and the row would grow by half
+   a line. */
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-list:has(> .cl-skill > .cl-option) {
   gap: 0;
 }

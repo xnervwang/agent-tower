@@ -8,13 +8,14 @@
  * places the row's dot where anchor-scope is not supported (older VS Code releases). There the rows name no anchors, so
  * chat.css cannot place the dot by the row's name (anchor(--cc-row-name)) and falls back to the middle of the row's
  * first line; the time line, while it shows, is over the name, and the fallback adds its height, --cc-meta-h on the
- * row, so that the dot and the line down the rows stay level with the name as they are where anchors work.
+ * row, so that the dot and the line down the rows stay level with the name, as they do where anchors work.
  *
  * Each row's time line is watched with one ResizeObserver, which gives its height once laid out, so nothing is read
- * from the page while it draws; a row's value is written only when it changes, and none is written while the line
- * shows nothing (0, the fallback's own). The rows are found as the page adds them to the log (a MutationObserver), and
- * so is a time line put into a row later. Where anchor-scope is supported, on a Codex page, or without either observer,
- * nothing is watched. The tests require this file; the page loads it as window.ClaudeDotMeta, which starts itself.
+ * from the page while it draws; a row's value is written only when it changes, and none is written while the line shows
+ * nothing (0, the fallback's own). The rows are found as the page adds them to the log (a MutationObserver), and so is
+ * a time line put into a row later. Nothing is watched where anchor-scope is supported, on a Codex page, or where
+ * either observer is missing. The tests require this file; the page loads it as window.ClaudeDotMeta, which starts
+ * itself.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
