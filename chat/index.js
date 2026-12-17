@@ -1087,7 +1087,7 @@ function start(context, log, gate, channel, core) {
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (!child && canRenameHere(entry.id)) list.push({ name: 'rename', description: codex ? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' });
-        /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. Not on a Codex page that
+        /* As the Claude Code panel words its /fork; the words typed after it wait in the copy's box. Not on a Codex page that
            waits for its first message, which has no thread to branch: Codex's new chat page has no Branch chat. */
         let waiting = false;
         try { waiting = codex && typeof conv.standsBy === 'function' && conv.standsBy() === true; } catch (_) { waiting = false; }
@@ -1126,7 +1126,7 @@ function start(context, log, gate, channel, core) {
            title, with no box to ask for it. */
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id, typeof text === 'string' ? text : undefined);
         /* As Claude Code's panel forks in its sidebar: the copy takes the sidebar's place there, not a tab of its own. */
-        if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
+        if (name === 'fork') return forkWithWords(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
@@ -1750,9 +1750,10 @@ function start(context, log, gate, channel, core) {
     return true;
   }
 
-  /* A copy of the whole conversation `id`, opened in a tab of its own, or in the sidebar with `where` 'sidebar':
-     { id, opened }, or null when its engine cannot make one or making it failed, which the user is told. */
-  async function forkWhole(id, where = 'tab') {
+  /* A copy of the whole conversation `id`, opened in a tab of its own, or in the sidebar with `where` 'sidebar', its
+     message box holding `draft`: { id, opened }, or null when its engine cannot make one or making it failed, which the
+     user is told. */
+  async function forkWhole(id, where = 'tab', draft = '') {
     if (!backend.canFork(id)) { tell(`${engineLabel(id)} cannot fork this conversation from here.`); return null; }
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
@@ -1776,6 +1777,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(f.id);
     folders.set(f.id, f.cwd);
     log(`forked ${id} as ${f.id}`);
+    if (draft) drafts.set(f.id, draft);
     return { id: f.id, opened: (await openSession(f.id, where)) === true };
   }
   const NOTHING_TO_FORK = 'There is nothing to fork yet.';
@@ -1794,27 +1796,11 @@ function start(context, log, gate, channel, core) {
     if (!pages.length) { tell(text); return; }
     for (const c of pages) c.noteLine(text);
   };
-  /* /fork [prompt]: the copy opens and, with words typed after the command, they go to it as its first message once
-     its chat page is there; a page that does not come in time gets them in its box instead. */
-  const FORK_SEND_MS = 15000;
-  async function forkThenSend(id, words, where = 'tab') {
-    const f = await forkWhole(id, where);
-    const text = String(words || '').trim();
-    if (!f || !f.opened || !text) return !!f && f.opened;
-    const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === f.id) || null;
-    const until = Date.now() + FORK_SEND_MS;
-    let chat = chatOf();
-    while ((!chat || !manager.get(f.id)) && Date.now() < until) {
-      await new Promise((r) => setTimeout(r, 100));
-      chat = chatOf();
-    }
-    if (!chat || !manager.get(f.id)) {
-      if (chat) chat.compose({ draft: text }); else drafts.set(f.id, text);
-      log(`the copy ${f.id} was not ready to send to; its words wait in its box`);
-      return true;
-    }
-    deliverHere(f.id, text);
-    return true;
+  /* /fork [prompt]: the copy opens with the words typed after the command in its message box, not sent, as Claude
+     Code's panel puts them in the copy's box. */
+  async function forkWithWords(id, words, where = 'tab') {
+    const f = await forkWhole(id, where, String(words || '').trim());
+    return !!f && f.opened;
   }
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
   const { createClaudeClear, repliedOn } = require('./src/host/claude-clear');
@@ -2835,6 +2821,8 @@ function start(context, log, gate, channel, core) {
   const nudge = () => { if (!soon) soon = setTimeout(() => { soon = null; listChanged.fire(); }, 200); };
   subs.push(listChanged, { dispose: () => clearTimeout(soon) }, manager.onDidChange(nudge), backend.onDidChangeSessions(nudge));
   subs.push(listChanged.event(() => links.refresh()));
+  /* An empty page left open lists the conversations made since it opened (chat-panel.js recentChanged). */
+  subs.push(listChanged.event(() => { for (const c of chats) if (typeof c.recentChanged === 'function') c.recentChanged(); }));
   /* Renames the conversation in OpenCode, and in this window at once when it is open here. */
   const renameConversation = async (id, title) => {
     const plain = plainTitle(title);
