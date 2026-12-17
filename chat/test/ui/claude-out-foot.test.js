@@ -71,7 +71,8 @@ test('under a shell call\'s box the foot is set on one baseline 3px under the bo
   assert.equal(f['align-items'], 'baseline');
   assert.equal(f['column-gap'], '10px');
   assert.equal(f['row-gap'], '0', 'Open in editor on a line of its own straight under the count');
-  assert.equal(f['margin-top'], '3px');
+  assert.equal(f['margin-top'], undefined, 'the 3px is only for a foot that shows a button');
+  assert.equal(of(FOLD, `${FOOT}:has(> :not([hidden]))`)['margin-top'], '3px', 'a foot with a button shown 3px under the box; one whose buttons are in the fold\'s row adds nothing');
   assert.equal(of(FOLD, `${PAGES} .tool.cc-shell .tool-out.out-lined:is(.out-unfolded, .out-whole, .out-tailed) .out-foot:not(.out-midrow)`)['row-gap'], '8px', '8px between its lines once unfolded');
   const b = of(FOLD, `${FOOT} > :is(.out-more, .out-less)`);
   assert.equal(b.margin, '-4px 0 -4px -4px', '4px over and under the words; the foot starts 4px before them');

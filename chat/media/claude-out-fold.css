@@ -134,6 +134,10 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
+}
+/* The 3px only where the foot shows a button: an output folded in its middle has its count and Open in editor in the
+   fold's row (claude-out-lines.js dock), and nothing under its box, as the panel's has. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow):has(> :not([hidden])) {
   margin-top: 3px;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined:is(.out-unfolded, .out-whole, .out-tailed) .out-foot:not(.out-midrow) {
