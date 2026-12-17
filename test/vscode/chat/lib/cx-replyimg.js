@@ -6,7 +6,8 @@
 /*
  * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, as the Claude Code and OpenCode
  * pages show them: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no image at
- * all, the page says it is over the 8 MB limit, the size judged before the contents. The conversation is a new Codex
+ * all, the page says it is over the 8 MB limit, the size judged before the contents; an image at a relative path is a
+ * link that opens the file (reply-image-path.js). The conversation is a new Codex
  * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
  * extension posts one.
  */
@@ -14,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const cx = require('./cx-timeline-rows');
+const RIP = require('./reply-image-path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* An 8x8 red PNG. */
@@ -79,6 +81,7 @@ async function run(t) {
       'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);
     await shot('cx-replyimg-01-limit', { features: ['images in replies'], part: EDITOR,
       expect: 'A Codex conversation in a tab: the message "Show me the three pictures." and its reply. Under "Small:" a small red square; under "Big:" and under "Noise:" each a box with a dashed border, holding "The file is 8.8 MB, over the 8 MB limit for images." and "The file is 8.6 MB, over the 8 MB limit for images." with the file\'s path under the words in the editor\'s font, dimmed.' });
+    await RIP.check(t, chat, 'Codex', folder);
     await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
   } finally {
     await cx.dropStandIn(call);
