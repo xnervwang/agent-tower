@@ -94,7 +94,8 @@ async function run(t) {
         return { runs: r.classList.contains('bg-runs'), failed: r.classList.contains('bg-failed'), stopped: r.classList.contains('bg-stopped'), done: r.classList.contains('state-done'),
           background: d.backgroundColor, style: d.borderTopStyle, width: parseFloat(d.borderTopWidth) || 0, colour: d.borderTopColor };
       };
-      return { fail: probe('var(--fail)'), muted: probe('var(--muted)'), watch: row('npm run watch'), test: row('npm test'), sleep: row('sleep 900'), docs: row('make docs') };
+      /* The red of a failed call's dot: on a Claude Code page the panel's error mark (chat.css --fail-dot). */
+      return { fail: probe(document.body.dataset.agent === 'Claude Code' ? 'var(--cc-error-mark)' : 'var(--fail)'), muted: probe('var(--muted)'), watch: row('npm run watch'), test: row('npm test'), sleep: row('sleep 900'), docs: row('make docs') };
     });
     const clear = 'rgba(0, 0, 0, 0)';
     const r = await read();

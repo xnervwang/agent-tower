@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -139,12 +140,12 @@ async function run(t) {
     const cards = await f.evaluate(C.readCards);
     check(!cards.broken.length && !C.BROKEN.test(cards.log) && !cards.errors.length && cards.log.includes(OPENING), 'the page draws the three turns and logs no error', { broken: cards.broken, errors: cards.errors });
     await f.fill('#input', '');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-01-dark', { features: ['claude-stop-kinds'], part: C.EDITOR,
       expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines, then a turn-end row "Interrupted". The first Edit row ends in a pill "Interrupted", the second and third in a pill "Declined", the three pills drawn alike. The message box is empty. Not: a card still open, the words "put it in notes/t3" anywhere in the log, "Stopped" at a row\'s end, or "Declined" on the first row.' });
     await theme(LIGHT);
     await judge('light', 'light', LIVE);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-02-light', { features: ['claude-stop-kinds'], part: C.EDITOR,
       expect: 'The same three turns in the light theme, on white: the first "Edit total.js" ends in a pill "Interrupted", the second and third in a pill "Declined", the pills in a dark ink on a light grey fill. Not: a card still open, the words "put it in notes/t3" in the log, or "Declined" on the first row.' });
     await theme(DARK);
@@ -158,7 +159,7 @@ async function run(t) {
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
     await judge('opened again, dark', 'dark', AGAIN);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-03-reopened', { features: ['claude-stop-kinds'], part: C.EDITOR,
       expect: 'The conversation opened again from its transcript, in the dark theme: the same three turns, each "Edit total.js" row ending in a pill "Declined", each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped", or a card.' });
   } finally {

@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { readWhole } = require('./claude-whole-file');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-create-whole] Write the summary.';
 const DARK = 'Default Dark Modern';
@@ -91,7 +92,7 @@ async function run(t) {
     // CW1. The row in a dark theme.
     await f.evaluate(bringIn, first);
     judge('the row, dark', await readIn('dark'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('create-whole-01-row-dark', { features: ['claude-create-whole'], part: C.EDITOR,
       expect: 'In the conversation the row "Write summary.js created" with "+13" at its right, open: its first six lines in one column, each with its number, 1 to 6, at the left in grey, right-aligned, and its code in colour on the background of the box, the text of every line starting at the same place; under them, small and grey, "7 more lines" with a chevron down. Not: a green line background, a + before any line, a coloured bar at the left of the lines, or two columns.' });
 
@@ -99,7 +100,7 @@ async function run(t) {
     await theme(LIGHT);
     await f.evaluate(bringIn, first);
     judge('the row, light', await readIn('light'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('create-whole-02-row-light', { features: ['claude-create-whole'], part: C.EDITOR,
       expect: 'The window in a light theme. The row "Write summary.js", open: its first six lines with their numbers 1 to 6 in a mid grey at the left, the code in the light theme\'s colours on the white of the box, and "7 more lines" under them. Not: a green line background or a + before any line.' });
 
@@ -107,7 +108,7 @@ async function run(t) {
     await theme(HC);
     await f.evaluate(bringIn, first);
     judge('the row, high contrast', await readIn('hc'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('create-whole-03-row-high-contrast', { features: ['claude-create-whole'], part: C.EDITOR,
       expect: 'The window in the high contrast theme, black with white edges. The row "Write summary.js", open: its first six lines with their numbers 1 to 6 at the left, the code on black, and "7 more lines" underlined under them. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
   } finally {

@@ -28,6 +28,7 @@ const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -263,7 +264,7 @@ async function run(t) {
 
       // The log's thumb at rest.
       const long = (await f.evaluate(longLog, true)) && !!(await until(async () => (await f.evaluate(logAtTop)) || null, 15000, 100));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const lt = long ? await logThumb() : null;
       const lr = drawnIn(lt, col.rest);
       check(lr.ok, `(${name}) the log's thumb is drawn in the colour at rest over its ground`, lr.detail);
@@ -325,7 +326,7 @@ async function run(t) {
     const look = await f.evaluate(readColors);
     await f.evaluate(longLog, true);
     await until(async () => (await f.evaluate(logAtTop)) || null, 5000, 100);
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const base = await logThumb();
     await setting('workbench.colorCustomizations', { ...(ownWas || {}), 'scrollbarSlider.background': OWN });
     const mine = await until(async () => { const x = await f.evaluate(readColors); return close(x.rest, [0xc0, 0x30, 0x30, 0xa0], 1) ? x : null; }, 15000, 200);

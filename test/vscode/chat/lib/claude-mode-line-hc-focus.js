@@ -28,6 +28,7 @@ const { inks } = require('./claude-styleset');
 const pixels = require('../../lib/pixels');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 393;
 const THEMES = Object.freeze([['dark', 'Default High Contrast'], ['light', 'Default High Contrast Light']]);
@@ -165,7 +166,7 @@ async function run(t) {
   let f = conv.f;
   let changedTheme = false;
   const now = () => f.evaluate(readRing);
-  const focus = async () => { await f.focus('#input'); await page.mouse.move(5, 5); };
+  const focus = async () => { await f.focus('#input'); await pointerAway(page, f, until); };
   try {
     const shown = await until(async () => { const x = await now(); return x && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await now())) return;
@@ -231,7 +232,7 @@ async function run(t) {
     // With the focus on the line's Learn more, in the dark high contrast theme: no ring, the edges at rest.
     await theme('Default High Contrast');
     await f.focus('.cl-mode-line .cl-mode-line-more');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     const m = await until(async () => { const x = await now(); return x && x.hc && !x.light && x.inLine && x.settled ? x : null; }, 20000, 300) || await now();
     if (check(!!m && m.inLine, 'with the focus on the line\'s Learn more the focus is in the line', m && { inLine: m.inLine, focused: m.focused })) {
       const want = await f.evaluate(inks, FORMULAS);

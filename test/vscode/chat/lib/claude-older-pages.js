@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -148,7 +149,7 @@ async function run(t, { half = false } = {}) {
        the rest of the reply below. */
     if (half) await f.evaluate(() => { const c = document.querySelector('#log .compaction'); if (c) c.scrollIntoView({ block: 'center' }); });
     else await f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     const picture = half ? (o) => shot('claude-older-half-01', o) : (o) => shot('claude-older-pages-01', o);
     await picture({ features: [name], part: EDITOR,
       expect: half ? 'A Claude Code conversation with the line across its log, "Compacted" and the like, in the middle: above it the message "Question 4" and its reply\'s Bash call, below it the rest of that reply, "Answer 4, after the compaction.", with no empty message box of the user\'s between the line and it, then the message "Question 5" and its reply.' : 'A Claude Code conversation scrolled to the top of its log: the messages "Question 1", "Question 2" and "Question 3", each followed by a reply that begins "Answer <n>." with three short lines, then near the message box a line across the log, "Compacted · manual · from 150k tokens". Not: "Question 4" above that line, a question shown twice, or a message saying older messages could not be read.' });

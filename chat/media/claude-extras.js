@@ -76,13 +76,14 @@
     if (n >= 1000) return `${Math.round(n / 1000)}k`;
     return String(n);
   }
-  /* The clock's words, and the line under them, for a cache state. */
+  /* The clock's words, and the line under them, for a cache state, as the panel's new look words them. */
   function cacheTip(w) {
     if (!w || w.kind === 'unknown') return '';
-    if (w.kind === 'warm') return `Prompt cache warm, about ${w.minutesLeft} min left.`;
+    if (w.kind === 'warm') return cacheTimeLeft(w);
     return w.reason === 'compacted' ? 'This session was compacted, so your next message can be slower.' : `This session has been idle for ${idleText(w.idleMs)}.`;
   }
   function cacheHint(w) {
+    if (w && w.kind === 'warm') return 'After that, your next message can be slower and cost more.';
     if (!w || w.kind !== 'cold' || w.reason !== 'expired') return '';
     return `Your next message can be slower and cost more${Number.isFinite(w.recacheTokens) ? ` (about ${tokensText(w.recacheTokens)} tokens)` : ''}.`;
   }
@@ -1668,10 +1669,28 @@
     let noted = false;
     /* Whether a record has come since the page opened, that is after a reply here, rather than with the page. */
     let served = false;
+    /* What the model pill says the conversation runs with (paintModel's `settings`): the key of its model, effort and
+       thinking, when that key last changed, and whether a model was picked since the newest reply. */
+    let settingsKey = null;
+    let changedAt = 0;
+    let picked = false;
+    /* Whether the record may not hold for the next message, as Claude Code's panel holds its cache in doubt: no reply
+       yet on this page, a model picked since the newest reply, or a change of model, effort or thinking after the
+       request of the newest call. Its new look then draws no clock while the cache is warm. */
+    function inDoubt() {
+      return !served || picked || (changedAt > 0 && !(record && Number(record.anchorAt) > changedAt));
+    }
+    function noteSettings(s) {
+      if (!s || typeof s !== 'object') return;
+      const key = String(s.key || '');
+      if (settingsKey !== null && key !== settingsKey) changedAt = at();
+      settingsKey = key;
+      picked = s.picked === true;
+    }
     function paintCache() {
       const w = cacheWindow(record, at());
       const cold = w.kind === 'cold';
-      const left = w.kind === 'warm' && served;
+      const left = w.kind === 'warm' && !inDoubt();
       clock.hidden = !cold && !left;
       clock.classList.toggle('cold', cold);
       clockLeft.hidden = !left;
@@ -1682,7 +1701,7 @@
       clock.setAttribute('aria-label', hint ? `${tip} ${hint}` : tip);
       clockTip.replaceChildren(...(tip ? [el('div', 'cl-cache-text', tip)] : []), ...(hint ? [el('div', 'cl-cache-hint', hint)] : []));
       if (clockTip.hidden === false && !tip) clockTip.hidden = true;
-      paintModel();
+      paintTip();
       clearTimeout(cacheTimer);
       cacheTimer = 0;
       if (w.kind === 'warm') cacheTimer = setTimeout(paintCache, Math.min(60000, (w.msLeft % 60000) + 50));
@@ -1690,11 +1709,18 @@
       /* Under Node, in the tests, the clock keeps no process alive. */
       if (cacheTimer && typeof cacheTimer.unref === 'function') cacheTimer.unref();
     }
-    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm. */
+    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm and not in doubt. */
     function modelTip() {
-      return served ? cacheTimeLeft(cacheWindow(record, at())) : '';
+      return inDoubt() ? '' : cacheTimeLeft(cacheWindow(record, at()));
     }
-    function paintModel() {
+    /* chat.js paints the pill with `settings` { key, picked }, null while the models load; the clock follows a change. */
+    function paintModel(settings) {
+      const was = inDoubt();
+      noteSettings(settings);
+      if (inDoubt() !== was) paintCache();
+      else paintTip();
+    }
+    function paintTip() {
       const b = deps.modelBtn;
       if (!b) return;
       if (b.dataset.tip == null) b.dataset.tip = b.title;

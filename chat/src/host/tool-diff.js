@@ -17,7 +17,8 @@
  */
 const PIECE_GAP = '\n…\n';
 const WRITES = /write|create/i;
-/* How long a row's text is at most before it is cut and ends with an ellipsis (view-model.js DIFF_LINE). */
+/* How long a row's text is at most before it is cut and ends with an ellipsis (view-model.js DIFF_LINE); a row of a
+   Claude Code page's change instead counts what it left out in `gone`. */
 const CUT_AT = 400;
 
 function piecesOf(input) {
@@ -49,7 +50,8 @@ function wholeBefore(now, pieces) {
  * The file before a write that left it as `after`, from the rows of the write's change numbered as in the file: the
  * hunks of Claude Code's account of the call (`display.patch`), or the whole texts of the request that asked for it.
  * The lines between the rows are those of `after`. Null unless the rows account for the whole change: none left out
- * (`more`), none cut short, each numbered, and those of `after` the same as its lines there. The file is taken to end
+ * (`more`), none cut short (an ellipsis after CUT_AT characters, or `gone`), each numbered, and those of `after` the same
+ * as its lines there. The file is taken to end
  * in a line end where `after` does, and to have CRLF line ends where all of `after`'s are.
  */
 function beforeWrite(after, change) {
@@ -61,8 +63,11 @@ function beforeWrite(after, change) {
   const ended = ends ? lines : lines.slice(0, -1);
   const crlf = ended.length > 0 && ended.every((l) => l.endsWith('\r'));
   const bare = (t) => String(t).replace(/\r$/, '');
-  const cut = (t) => typeof t !== 'string' || (t.length > CUT_AT && t.endsWith('…'));
+  const cut = (r) => typeof r.t !== 'string' || r.gone > 0 || (r.t.length > CUT_AT && r.t.endsWith('…'));
   const num = (v) => Number.isInteger(v) && v > 0;
+  /* Whether line `line` of `after` is row `r`'s: the same, or for a row that left characters out, its start and as
+     long as the row and those together. */
+  const same = (line, r) => (r.gone > 0 ? line.startsWith(r.t) && line.length === r.t.length + r.gone : bare(line) === bare(r.t));
   const out = [];
   let n = 1;
   let o = 1;
@@ -74,7 +79,7 @@ function beforeWrite(after, change) {
   for (const r of rows) {
     if (r.k === '@' || r.k === '~') continue;
     if (r.k === ' ' || r.k === '+') {
-      if (!num(r.n) || r.n < n || !keep(r.n) || n > lines.length || bare(lines[n - 1]) !== bare(r.t)) return null;
+      if (!num(r.n) || r.n < n || !keep(r.n) || n > lines.length || !same(lines[n - 1], r)) return null;
       if (r.k === ' ') {
         if (num(r.o) && r.o !== o) return null;
         out.push(lines[n - 1]);
@@ -82,7 +87,7 @@ function beforeWrite(after, change) {
       }
       n++;
     } else if (r.k === '-') {
-      if (!num(r.o) || r.o < o || cut(r.t) || !keep(n + (r.o - o))) return null;
+      if (!num(r.o) || r.o < o || cut(r) || !keep(n + (r.o - o))) return null;
       out.push(crlf && !r.t.endsWith('\r') ? `${r.t}\r` : r.t);
       o++;
     } else return null;

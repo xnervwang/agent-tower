@@ -8,7 +8,7 @@
  * the official panel: the official panel draws each block of a reply as a message of its own, so the context share,
  * the cost and the model stand over each row, a row of words between two calls included, as they stand over each
  * call. From the view model (chat/src/ui/view-model.js rowFigures) and the page's code (chat/media/chat.js), with
- * made-up ids. The rows of a Codex page keep the model alone.
+ * made-up ids. The rows of a Codex page keep the model alone; an OpenCode page names it as a Claude Code page does.
  */
 const fs = require('fs');
 const path = require('path');
@@ -102,9 +102,9 @@ module.exports = async ({ eq, root }) => {
   /* An OpenCode page writes the figures of each reply over its rows of words and thinking as over its calls. */
   const oc = reduce('opencode', first);
   eq(lines(oc), [
-    ['text:Step one.', 'ctx 2% · claude-opus-5-5 medium'], ['Read', 'ctx 2% · claude-opus-5-5 medium'], ['Read', 'ctx 2% · claude-opus-5-5 medium'],
-    ['reasoning:', 'ctx 3% · claude-opus-5-5 medium'], ['text:Step two.', 'ctx 3% · claude-opus-5-5 medium'], ['Bash', 'ctx 3% · claude-opus-5-5 medium'],
-    ['text:Done.', 'ctx 3% · claude-opus-5-5 medium'], ['turn', 'ctx 3% · cost $0.05 · claude-opus-5-5 medium']],
+    ['text:Step one.', 'ctx 2% · opus-5-5 medium'], ['Read', 'ctx 2% · opus-5-5 medium'], ['Read', 'ctx 2% · opus-5-5 medium'],
+    ['reasoning:', 'ctx 3% · opus-5-5 medium'], ['text:Step two.', 'ctx 3% · opus-5-5 medium'], ['Bash', 'ctx 3% · opus-5-5 medium'],
+    ['text:Done.', 'ctx 3% · opus-5-5 medium'], ['turn', 'ctx 3% · cost $0.05 · opus-5-5 medium']],
   'on an OpenCode page each row of words and thinking has the figures of the reply it came from, as each call of that reply has');
   const ocSecond = reduce('opencode', [...first, start('T2', 3000),
     { type: 'text', delta: 'Again.', replyId: 'm4', at: 3100 },
@@ -115,7 +115,7 @@ module.exports = async ({ eq, root }) => {
     const s = reduce(engine, first);
     const words = s.items.filter((it) => it.kind === 'text' || it.kind === 'reasoning');
     eq(words.slice(1).map((it) => it.rowModel), words.slice(1).map(() => model), `on a page of ${engine} the rows of words and thinking keep the model alone`);
-    eq(s.items.filter((it) => it.kind === 'tool').map((it) => it.callFigures), ['ctx 2% · claude-opus-5-5 medium', 'ctx 2% · claude-opus-5-5 medium', 'ctx 3% · claude-opus-5-5 medium'],
+    eq(s.items.filter((it) => it.kind === 'tool').map((it) => it.callFigures), [`ctx 2% · ${model}`, `ctx 2% · ${model}`, `ctx 3% · ${model}`],
       `on a page of ${engine} the calls keep their figures`);
   }
 
