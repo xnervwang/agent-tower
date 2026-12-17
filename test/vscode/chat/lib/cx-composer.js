@@ -358,6 +358,8 @@ async function pageStep(t) {
     const model = document.getElementById('model');
     return { empty: box.value === '', padding: cs.padding, height: box.getBoundingClientRect().height,
       placeholder: getComputedStyle(box, '::placeholder').color, quiet,
+      /* The page's layer over the empty box that draws the placeholder (codex-chrome.js paintHint). */
+      hint: box.nextElementSibling && box.nextElementSibling.classList.contains('cx-input-hint') ? getComputedStyle(box.nextElementSibling).color : '',
       /* The rule that colours the placeholder, from the page's own sheets, where the pseudo-element's computed style
          is the box's own. */
       placeholderRule: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
@@ -368,8 +370,8 @@ async function pageStep(t) {
   });
   check(shared.empty && shared.padding === '12px 3px 10px 11px' && Math.abs(shared.height - 41.5) <= 0.6,
     'the empty message box\'s text 12px under its edge, 10px over the buttons, 11px in at the left and 3px at the right, the box 41.5px high, as the Claude Code panel\'s', shared);
-  check(!!shared.quiet && (shared.placeholder === shared.quiet || shared.placeholderRule === 'var(--at-ink-quiet)'),
-    'the placeholder in the quiet ink, as the Claude Code panel draws its own', shared);
+  check(!!shared.quiet && shared.hint === shared.quiet,
+    'the placeholder in the quiet ink, as the Claude Code panel draws its own (the page\'s layer over the empty box, cx-cx101toolbar)', shared);
   check(shared.focusOpacity === '0.6', 'the Focus view button at 0.6 of its opacity while Focus view is off', shared);
   check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
     'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
@@ -719,4 +721,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave };

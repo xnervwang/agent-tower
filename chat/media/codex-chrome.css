@@ -601,8 +601,108 @@ body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx {
   min-width: 28px;
   max-width: max-content;
 }
+/* Plan, IDE context and Goal as Codex's composer footer draws them, plain buttons rather than pills: 28px high and
+   round, a 1px clear edge and 8px in from it, Codex's 16px icon 4px before 12px words in the description colour, no
+   fill but under the pointer or the keys' focus, as the approval mode's beside them (.cx-mode). Showing its icon alone,
+   IDE context is 28px wide and Plan and Goal 34px, as Codex's. */
+body.cx-chrome #tools :is(#planToggle, #ideCtx), body.cx-chrome #tools > .goal-chip {
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 18px;
+}
+body.cx-chrome #tools :is(#planToggle, #ideCtx).turn-toggle:is(:hover, :focus-visible),
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) {
+  background: var(--pill);
+}
 body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
   flex: none;
+}
+/* The button's icon and the round × in one 16px cell (codex-chrome.js swapMark): the × in the icon's place while the
+   pointer or the keys' focus is on the button, as Codex's footer says that a click on it turns it off. */
+body.cx-chrome #tools .cx-swap {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-style: normal;
+}
+body.cx-chrome #tools .cx-swap > span {
+  grid-area: 1 / 1;
+  display: flex;
+}
+body.cx-chrome #tools .cx-swap svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+body.cx-chrome #tools .cx-swap > .cx-swap-x,
+body.cx-chrome #tools :is(#planToggle, #ideCtx):is(:hover, :focus-visible) .cx-swap > .cx-swap-own,
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) .cx-swap > .cx-swap-own {
+  visibility: hidden;
+}
+body.cx-chrome #tools :is(#planToggle, #ideCtx):is(:hover, :focus-visible) .cx-swap > .cx-swap-x,
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) .cx-swap > .cx-swap-x {
+  visibility: visible;
+}
+body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+/* Goal is one button, Clear goal, as Codex's: its × (chat.js setGoalMode) is stretched over the whole of it, its own
+   mark not drawn, so that a click anywhere on it leaves goal mode; the 1px rule before it stays. */
+body.cx-chrome #tools > .goal-chip {
+  flex: none;
+  margin-left: 4px;
+}
+body.cx-chrome #tools > .goal-chip > .goal-off {
+  position: absolute;
+  inset: -1px;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+body.cx-chrome #tools > .goal-chip > .goal-off > .codicon {
+  display: none;
+}
+body.cx-chrome #tools[data-cx-icons~="plan"] > .goal-chip > .goal-chip-text {
+  display: none;
+}
+/* The message box's placeholder on one line cut with an ellipsis, as Codex's: the page's layer over the empty box
+   (codex-chrome.js paintHint), where the box's text starts, in the quiet ink; the box's own placeholder, which a
+   textarea cannot cut so, stays for the screen reader unseen. */
+body.cx-chrome .cx-input-hint {
+  display: none;
+}
+body.cx-chrome #input:placeholder-shown + .cx-input-hint {
+  display: block;
+  position: absolute;
+  top: 12px;
+  left: 11px;
+  right: 11px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  color: var(--at-ink-quiet);
+  pointer-events: none;
+}
+body.cx-chrome[data-agent="Codex"] #input::placeholder {
+  color: transparent;
 }
 body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
   min-width: 0;
@@ -611,8 +711,9 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode and Plan show their icons alone, the approval mode Codex's icon for it
-   in place of its name; its hover and the name a screen reader gives it are the same at every width. */
+   permissions and of its Plan, the approval mode and Plan (or Goal, in its place) show their icons alone, the approval
+   mode Codex's icon for it in place of its name; its hover and the name a screen reader gives it are the same at every
+   width. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
@@ -623,12 +724,23 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   body.cx-chrome #tools #planToggle > span:not(.codicon) {
     display: none;
   }
+  body.cx-chrome #tools > .goal-chip > .goal-chip-text {
+    display: none;
+  }
 }
 /* IDE context shows its icon alone where the row is no wider than 325px, as Codex's composer footer writes its words
    on a page 393px wide and not on one 346px wide; wider, its words are whole where they fit (below). */
 @container tools (max-width: 325px) {
   body.cx-chrome #tools #ideCtx > span:not(.codicon) {
     display: none;
+  }
+}
+/* There, as where its words give way (data-cx-icons, below), IDE context is its icon alone in 28px, as Codex's. */
+@container tools (max-width: 325px) {
+  body.cx-chrome #tools #ideCtx {
+    justify-content: center;
+    padding: 0;
+    width: 28px;
   }
 }
 /* In a wider row with no room for all of its parts whole, Codex's own buttons show their words whole where they fit,
@@ -712,9 +824,9 @@ body.cx-chrome .cx-review-btn .codicon {
   color: var(--vscode-editorWarning-foreground);
 }
 /* IDE context shows only while it is on, as on Codex's composer, so it is drawn as a plain control there rather than as a
-   lit switch. */
-body.cx-chrome #tools #ideCtx.on {
-  background: var(--pill);
+   lit switch, with no fill but under the pointer (above). */
+body.cx-chrome #tools #ideCtx.on:not(:hover, :focus-visible) {
+  background: transparent;
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
 }

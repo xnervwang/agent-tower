@@ -183,6 +183,8 @@ const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+/* The round × of a Codex page's row's buttons (media/codex-chrome.js swapMark). */
+const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -1131,6 +1133,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${files.scripts}
 </body>
 </html>`;

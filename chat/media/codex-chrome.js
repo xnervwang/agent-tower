@@ -691,6 +691,19 @@
      button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
   const IDE_OFF = 'Turn off IDE context';
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
+  /* The hover of the row's / button on a Codex page, as the Claude Code panel names its own (create). */
+  const SLASH_HOVER = 'Show command menu (/)';
+  /* The icons of IDE context, Plan and Goal in the row under the box, Codex's own at 16px: a pointer with the rays of a
+     click, a light bulb with rays and a target with an arrow in it. */
+  const svg16 = (body) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+  const IDE_MARK = svg16('<path d="M7.8625 9.3125c-0.2875-0.9 0.575-1.75 1.475-1.4375l5.025 1.75c0.975 0.3375 1.0375 1.7 0.0875 2.125l-1.825 0.825c-0.025 0.0125-0.0375 0.025-0.05 0.05l-0.95 1.9c-0.45 0.9125-1.8 0.8125-2.1125-0.1625l-1.65-5.05zM8.9875 8.8625c-0.075-0.025-0.15 0.05-0.125 0.125l1.65 5.05c0.0125 0.025 0.025 0.0375 0.025 0.05 0.0125 0.0125 0.0375 0.0125 0.0625 0.0125 0.0125 0.0125 0.0375 0 0.05 0 0.0125-0.0125 0.025-0.025 0.0375-0.05l0.95-1.9c0.125-0.2375 0.3125-0.425 0.55-0.5375l1.8375-0.8125c0.025-0.0125 0.0375-0.025 0.0375-0.0375 0.0125-0.0125 0.0125-0.0375 0.0125-0.0625 0-0.025 0-0.0375-0.0125-0.05-0.0125-0.0125-0.025-0.025-0.05-0.0375l-5.025-1.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M4.3625 10.025c0.2125-0.2125 0.5375-0.2125 0.75 0 0.2 0.2 0.2 0.5375 0 0.7375l-1.425 1.4125c-0.2 0.2125-0.5375 0.2125-0.7375 0-0.2-0.2-0.2-0.5375 0-0.7375l1.4125-1.4125z" fill="currentColor"/><path d="M1.9 5.5l1.9375 0.525c0.275 0.075 0.45 0.3625 0.375 0.6375-0.075 0.2875-0.3625 0.45-0.65 0.375l-1.925-0.5125c-0.2875-0.075-0.45-0.375-0.375-0.65 0.075-0.275 0.3625-0.45 0.6375-0.375z" fill="currentColor"/><path d="M11.4375 2.95c0.2-0.2 0.5375-0.2 0.7375 0 0.2125 0.2 0.2125 0.5375 0 0.7375l-1.4125 1.425c-0.2 0.2-0.5375 0.2-0.7375 0-0.2125-0.2125-0.2125-0.5375 0-0.75l1.4125-1.4125z" fill="currentColor"/><path d="M5.875 1.2625c0.275-0.075 0.575 0.0875 0.65 0.375l0.5125 1.925c0.075 0.2875-0.0875 0.575-0.375 0.65-0.275 0.075-0.5625-0.1-0.6375-0.375l-0.525-1.9375c-0.075-0.275 0.1-0.5625 0.375-0.6375z" fill="currentColor"/>');
+  const PLAN_MARK = svg16('<path d="M8 3.8125c1.075 0 2.1 0.3375 2.8625 1.025 0.7625 0.6875 1.2375 1.6875 1.2375 2.925 0 1.25-0.475 2.1125-0.9125 2.7875-0.2125 0.35-0.4 0.625-0.5375 0.9-0.1375 0.25-0.2 0.475-0.2 0.7125v0.55c0 0.6875-0.2625 1.2875-0.725 1.7-0.45 0.4-1.0625 0.6125-1.725 0.6125-0.6625 0-1.275-0.2125-1.725-0.6125-0.4625-0.4125-0.725-1.0125-0.725-1.7v-0.55c0-0.2375-0.0625-0.4625-0.2-0.7125-0.1375-0.275-0.325-0.55-0.5375-0.9-0.4375-0.675-0.9125-1.5375-0.9125-2.7875 0-1.2375 0.475-2.2375 1.2375-2.925 0.7625-0.6875 1.7875-1.025 2.8625-1.025zM6.6 12.7125c0 0.4125 0.15 0.7125 0.375 0.9125 0.2375 0.2125 0.5875 0.35 1.025 0.35 0.4375 0 0.7875-0.1375 1.025-0.35 0.225-0.2 0.375-0.5 0.375-0.9125v-0.1625h-2.8v0.1625zM8 4.8625c-0.85 0-1.6125 0.275-2.1625 0.75-0.525 0.4875-0.8875 1.2-0.8875 2.15 0 0.95 0.35 1.6125 0.75 2.2375 0.1875 0.3 0.4125 0.6375 0.5875 0.975 0.0875 0.1625 0.1625 0.3375 0.2125 0.525h3c0.05-0.1875 0.125-0.3625 0.2125-0.525 0.175-0.3375 0.4-0.675 0.5875-0.975 0.4-0.625 0.75-1.2875 0.75-2.2375 0-0.95-0.3625-1.6625-0.8875-2.15-0.55-0.475-1.3125-0.75-2.1625-0.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M2 7.1375c0.2875 0 0.525 0.2375 0.525 0.525 0 0.3-0.2375 0.525-0.525 0.525h-1.1625c-0.3 0-0.525-0.225-0.525-0.525 0-0.2875 0.225-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M15.1625 7.1375c0.3 0 0.525 0.2375 0.525 0.525 0 0.3-0.225 0.525-0.525 0.525h-1.1625c-0.2875 0-0.525-0.225-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M2.5625 2.225c0.2-0.2 0.5375-0.2 0.75 0l0.775 0.775c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-0.775-0.775c-0.2-0.2125-0.2-0.5375 0-0.75z" fill="currentColor"/><path d="M12.6875 2.225c0.2125-0.2 0.55-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-0.775 0.775c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l0.775-0.775z" fill="currentColor"/><path d="M8 0.475c0.2875 0 0.525 0.2375 0.525 0.525v1.1625c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-1.1625c0-0.2875 0.2375-0.525 0.525-0.525z" fill="currentColor"/>');
+  const GOAL_MARK = svg16('<path d="M8 0.8125c0.2875 0 0.525 0.2375 0.525 0.525 0 0.2875-0.2375 0.525-0.525 0.525-3.3875 0-6.1375 2.75-6.1375 6.1375 0 3.3875 2.75 6.1375 6.1375 6.1375 3.3875 0 6.1375-2.75 6.1375-6.1375 0-0.2875 0.2375-0.525 0.525-0.525 0.3 0 0.525 0.2375 0.525 0.525 0 3.975-3.2125 7.1875-7.1875 7.1875-3.975 0-7.1875-3.2125-7.1875-7.1875 0-3.975 3.2125-7.1875 7.1875-7.1875z" fill="currentColor"/><path d="M6.875 3.9375c0.2875-0.0875 0.575 0.075 0.65 0.35 0.0875 0.2875-0.075 0.575-0.35 0.65-1.3 0.375-2.25 1.575-2.25 2.9875 0 1.725 1.4 3.1125 3.1125 3.1125 1.4 0 2.575-0.9125 2.975-2.175 0.075-0.2875 0.375-0.4375 0.65-0.35 0.275 0.0875 0.4375 0.375 0.35 0.6625-0.525 1.6875-2.1125 2.9125-3.975 2.9125-2.3 0-4.1625-1.8625-4.1625-4.1625 0-1.8875 1.275-3.4875 3-3.9875z" fill="currentColor"/><path d="M11.375 0.95c0.5-0.3625 1.2375-0.0125 1.225 0.6375l-0.0125 1.8125 1.8-0.025 0.125 0.0125c0.6125 0.0875 0.9 0.85 0.4375 1.3125l-2.025 2.025c-0.1875 0.1875-0.45 0.3-0.725 0.3h-2.5l-1.325 1.325c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l1.3375-1.325v-2.5c0-0.2625 0.1125-0.525 0.3-0.725l2.0125-2.0125 0.1-0.0875zM10.0125 3.7875v2.1875h2.175l1.5375-1.5375-2.2 0.025 0.025-2.2125-1.5375 1.5375z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>');
+  /* A button's icon with the round × that takes its place while the pointer or the keys' focus is on the button
+     (codex-chrome.css .cx-swap), as Codex's IDE context, Plan and Goal show what a click on them does: both in one cell,
+     so that the button keeps its width. `clear` is that ×, the one the home page draws (codex-home.js CLEAR_MARK),
+     which the host puts in the page (#cxClearMark, src/ui/chat-panel.js). */
+  const swapMark = (own, clear) => `<span class="cx-swap-own">${own}</span><span class="cx-swap-x">${clear || ''}</span>`;
   /* The approval mode's hover and the model pill's, as Codex's composer has them. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
   const MODEL_KEY = 'Ctrl+Shift+M';
@@ -2304,9 +2317,54 @@
     const planBtn = $('planToggle');
     const ideBtn = $('ideCtx');
     if (ideBtn) tip(ideBtn, IDE_TIP, { centre: true });
-    if (planBtn && planBtn.firstElementChild) planBtn.firstElementChild.className = 'codicon codicon-lightbulb';
+    /* Plan, IDE context and Goal as Codex's footer draws them: Codex's own icon, with the round × in its place while the
+       pointer or the keys' focus is on the button (swapMark), in place of the page's codicon. */
+    const clearMark = (() => { const t = $('cxClearMark'); return t && typeof t.innerHTML === 'string' ? t.innerHTML.trim() : ''; })();
+    const swapIn = (btn, mark) => {
+      const old = btn && typeof btn.querySelector === 'function' ? btn.querySelector(':scope > .codicon') : null;
+      if (!old || typeof old.replaceWith !== 'function') return;
+      const s = document.createElement('i');
+      s.className = 'cx-swap';
+      s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = swapMark(mark, clearMark);
+      old.replaceWith(s);
+    };
+    swapIn(planBtn, PLAN_MARK);
+    swapIn(ideBtn, IDE_MARK);
+    /* The / button's hover the Claude Code panel's (SLASH_HOVER); the toolbar's markup is every page's. */
+    if ($('slashBtn')) $('slashBtn').title = SLASH_HOVER;
+    /* Goal mode's mark (chat.js setGoalMode) as Codex's Goal: one button, Clear goal, its icon the round × under the
+       pointer; its × (Clear goal) is stretched over the whole of it (codex-chrome.css) and has Codex's hover. */
+    const toolsRow = $('tools');
+    function paintGoal() {
+      const chip = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .goal-chip') : null;
+      if (!chip || chip.classList.contains('cx-goal')) return;
+      chip.classList.add('cx-goal');
+      swapIn(chip, GOAL_MARK);
+      const off = chip.querySelector('.goal-off');
+      if (off) tip(off, ['Clear goal'], { centre: true });
+    }
+    paintGoal();
+    if (toolsRow && typeof MutationObserver === 'function') new MutationObserver(paintGoal).observe(toolsRow, { childList: true });
+    /* The message box's placeholder on one line cut with an ellipsis, as Codex's: a layer the page draws over the empty
+       box, following the box's own placeholder, which stays for the screen reader (codex-chrome.css .cx-input-hint). It
+       goes right after the box, where chat.js has put the box by the time it draws the toolbar. */
+    const hintBox = $('input');
+    let hint = null;
+    const paintHint = () => {
+      if (!hintBox || typeof hintBox.after !== 'function') return;
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.className = 'cx-input-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        if (typeof MutationObserver === 'function') new MutationObserver(paintHint).observe(hintBox, { attributes: true, attributeFilter: ['placeholder'] });
+      }
+      if (hintBox.nextElementSibling !== hint) hintBox.after(hint);
+      if (hint.textContent !== hintBox.placeholder) hint.textContent = hintBox.placeholder;
+    };
     /* Called after chat.js has drawn its toolbar: the plan switch shows only while plan mode is on, as Codex's does. */
     function paint() {
+      paintHint();
       /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
       /* IDE context too, the same way, so that /ide stays in the slash menu while it is off. */
@@ -2345,9 +2403,14 @@
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
       const px = (v) => parseFloat(v) || 0;
+      /* Goal's words go with Plan's: the two are never on at once (chat.js setGoalMode turns plan mode off), and Codex's
+         footer gives up the words of either at the same width. */
       const wordsOf = {
         ide: () => ideBtn && ideBtn.querySelector(':scope > span:not(.codicon)'),
-        plan: () => planBtn && planBtn.querySelector(':scope > span:not(.codicon)'),
+        plan: () => {
+          const goal = row.querySelector(':scope > .goal-chip:not([hidden]) > .goal-chip-text');
+          return goal || (planBtn && planBtn.querySelector(':scope > span:not(.codicon)'));
+        },
         mode: () => row.querySelector('.cx-mode .cx-mode-words'),
       };
       const mark = (off) => {
@@ -3045,6 +3108,7 @@
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,

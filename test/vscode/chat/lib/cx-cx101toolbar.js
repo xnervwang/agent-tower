@@ -1,0 +1,162 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The window step cx-cx101toolbar: the row under a Codex page's message box as Codex's composer footer draws it, read in
+ * the page on the stand-in app-server (the one cx-composer opens its pages on):
+ *
+ *   IDE context, Plan, Goal  28px high, no fill at rest, 12px words in the description colour, Codex's own icons
+ *                            (cx-icons.js ideContext, planMode, goalMode), the round × in the icon's place under the
+ *                            pointer; Goal one button, Clear goal, with no × of its own beside it
+ *   the send button          with nothing to send, the green at 18% under a dimmed green mark, as the other pages'
+ *   the / button             its hover "Show command menu (/)", the Claude Code panel's
+ *   the placeholder          the page's layer over the empty box, in the quiet ink, one line cut with an ellipsis where
+ *                            the box has no room for it (goal mode's, 262px wide), the box's own unseen
+ */
+const ICONS = require('./cx-icons');
+const C = require('./cx-composer');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+
+/* A button of the row: its box, its look and its icon cell, or null where it is not shown. */
+function readButton(sel) {
+  const b = document.querySelector(sel);
+  if (!b || b.hidden || !b.getClientRects().length || getComputedStyle(b).display === 'none') return null;
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--vscode-descriptionForeground)';
+  document.body.appendChild(probe);
+  const grey = getComputedStyle(probe).color;
+  probe.remove();
+  const cs = getComputedStyle(b);
+  const r = b.getBoundingClientRect();
+  const own = b.querySelector('.cx-swap > .cx-swap-own');
+  const x = b.querySelector('.cx-swap > .cx-swap-x');
+  const words = [...b.children].find((c) => c.tagName === 'SPAN' && getComputedStyle(c).display !== 'none');
+  return { width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10, background: cs.backgroundColor, color: cs.color, grey,
+    font: words ? getComputedStyle(words).fontSize : '', words: words ? words.textContent.trim() : '',
+    icon: own ? own.innerHTML : '', ownShown: own ? getComputedStyle(own).visibility : '', xShown: x ? getComputedStyle(x).visibility : '',
+    xMark: x ? x.innerHTML : '', codicons: b.querySelectorAll(':scope > .codicon').length };
+}
+
+async function run(t) {
+  const { page, check, shot, until, sleep } = t;
+  await C.standIn(t);
+  const { chat } = await C.openCodex(t);
+  if (!check(!!chat, 'a Codex page opens on the stand-in app-server, for the row under its box')) { await C.leave(t, 1); return; }
+  const width = (w) => chat.evaluate(async (px) => {
+    document.documentElement.style.width = px ? `${px}px` : '';
+    document.documentElement.style.overflowX = px ? 'hidden' : '';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }, w);
+  const off = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  await width(541);
+  await off();
+
+  /* The / button's hover and the send button with nothing to send. */
+  const send = await chat.evaluate(() => {
+    const s = document.getElementById('send');
+    const probe = document.createElement('span');
+    probe.style.background = 'color-mix(in srgb, var(--cx-green) 18%, transparent)';
+    probe.style.color = 'color-mix(in srgb, var(--cx-green) 64%, transparent)';
+    document.body.appendChild(probe);
+    const want = { background: getComputedStyle(probe).backgroundColor, color: getComputedStyle(probe).color };
+    probe.remove();
+    const cs = getComputedStyle(s);
+    return { empty: s.classList.contains('empty'), opacity: cs.opacity, background: cs.backgroundColor, color: cs.color, want,
+      slash: document.getElementById('slashBtn').title };
+  });
+  check(send.slash === 'Show command menu (/)', 'the / button\'s hover is the Claude Code panel\'s, "Show command menu (/)"', send);
+  check(send.empty && send.opacity === '1' && send.background === send.want.background && send.color === send.want.color,
+    'with nothing to send, the send button is the green at 18% under a dimmed green mark, as the other pages\' in their colours', send);
+
+  /* The placeholder: the page's layer over the empty box, in the quiet ink; the box's own unseen. */
+  const hintNow = () => chat.evaluate(() => {
+    const box = document.getElementById('input');
+    const h = box.nextElementSibling && box.nextElementSibling.classList.contains('cx-input-hint') ? box.nextElementSibling : null;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--at-ink-quiet)';
+    document.body.appendChild(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.remove();
+    if (!h) return { hint: false };
+    const cs = getComputedStyle(h);
+    return { hint: true, shown: cs.display !== 'none', text: h.textContent, placeholder: box.placeholder, color: cs.color, quiet,
+      ellipsis: cs.textOverflow, wrap: cs.whiteSpace, cut: h.scrollWidth > h.clientWidth, own: getComputedStyle(box, '::placeholder').color };
+  });
+  const idle = await until(async () => { const h = await hintNow(); return h.hint && h.shown && h.text === h.placeholder ? h : null; }, 5000) || await hintNow();
+  check(idle.hint && idle.shown && idle.text === idle.placeholder && idle.color === idle.quiet && idle.ellipsis === 'ellipsis' && idle.wrap === 'nowrap'
+    && idle.own === 'rgba(0, 0, 0, 0)', 'the empty box\'s placeholder is the page\'s layer over it, in the quiet ink on one line, the box\'s own unseen', idle);
+
+  /* IDE context, where the stand-in has it on. */
+  const ide = await until(() => chat.evaluate(readButton, '#ideCtx'), 5000);
+  if (check(!!ide, 'IDE context shows in the row while it is on', ide)) {
+    check(Math.abs(ide.height - 28) <= 0.5 && ide.background === 'rgba(0, 0, 0, 0)' && ide.font === '12px' && ide.color === ide.grey && ide.codicons === 0,
+      'IDE context is Codex\'s plain button: 28px high, no fill, 12px words in the description colour', ide);
+    check(ICONS.against(ide.icon, 'ideContext').same && ide.ownShown === 'visible' && ide.xShown === 'hidden',
+      'IDE context\'s icon is Codex\'s pointer with the rays of a click, the round × out of sight', { ...ide, icon: ICONS.against(ide.icon, 'ideContext') });
+    await chat.hover('#ideCtx', { timeout: 5000 }).catch(() => {});
+    const hot = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.xShown === 'visible' ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
+    check(!!hot && hot.ownShown === 'hidden' && hot.xShown === 'visible' && hot.background !== 'rgba(0, 0, 0, 0)' && Math.abs(hot.width - ide.width) < 0.5,
+      'under the pointer IDE context shows the round × in its icon\'s place and a faint fill, its width the same, as Codex\'s', hot);
+    await shot('cxtb-ide-hover', { part: EDITOR, expect: 'A Codex conversation, the pointer on IDE context in the row under the message box: the button has a faint round fill and a round × in place of its icon, then the words "IDE context".' });
+    await off();
+  }
+
+  /* Plan, which shows while plan mode is on (cx-tl-plan turns it on the same way). */
+  const offered = await until(() => chat.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 10000);
+  if (check(!!offered, 'the Codex page offers plan mode')) {
+    await chat.evaluate(() => document.getElementById('planToggle').click());
+    const plan = await until(() => chat.evaluate(readButton, '#planToggle'), 8000);
+    check(!!plan && Math.abs(plan.height - 28) <= 0.5 && plan.background === 'rgba(0, 0, 0, 0)' && plan.font === '12px' && plan.color === plan.grey
+      && plan.words === 'Plan' && ICONS.against(plan.icon, 'planMode').same && plan.codicons === 0,
+      'Plan is Codex\'s plain button with its light bulb with rays and "Plan" in 12px words in the description colour, 28px high, no fill', plan && { ...plan, icon: ICONS.against(plan.icon, 'planMode') });
+    await chat.evaluate(() => document.getElementById('planToggle').click());
+    await until(() => chat.evaluate(() => (document.getElementById('planToggle').classList.contains('on') ? null : true)), 8000);
+  }
+
+  /* Goal mode, as /goal with nothing after it turns it on. */
+  await chat.fill('#input', '');
+  await chat.click('#input');
+  await page.keyboard.type('/goal', { delay: 30 });
+  await sleep(400);
+  await until(() => chat.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden ? true : null; }), 5000);
+  await page.keyboard.press('Enter');
+  const goal = await until(() => chat.evaluate(readButton, '#tools > .goal-chip'), 8000);
+  if (check(!!goal, 'the box goes into goal mode, its Goal mark in the row', await chat.evaluate(() => (document.querySelector('#tools > .goal-chip') || {}).outerHTML || ''))) {
+    const parts = await chat.evaluate(() => {
+      const chip = document.querySelector('#tools > .goal-chip');
+      const offBtn = chip.querySelector('.goal-off');
+      const c = chip.getBoundingClientRect(), o = offBtn.getBoundingClientRect();
+      const x = offBtn.querySelector('.codicon');
+      return { over: Math.abs(c.left - o.left) <= 1.5 && Math.abs(c.right - o.right) <= 1.5 && Math.abs(c.top - o.top) <= 1.5 && Math.abs(c.bottom - o.bottom) <= 1.5,
+        crossShown: !!x && getComputedStyle(x).display !== 'none', label: offBtn.getAttribute('aria-label') };
+    });
+    check(Math.abs(goal.height - 28) <= 0.5 && goal.background === 'rgba(0, 0, 0, 0)' && goal.font === '12px' && goal.color === goal.grey && goal.words === 'Goal'
+      && ICONS.against(goal.icon, 'goalMode').same && goal.codicons === 0 && parts.over && !parts.crossShown && parts.label === 'Clear goal',
+      'Goal is one Clear goal button as Codex\'s: 28px high, no fill, Codex\'s target and "Goal" in 12px words, no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
+    await chat.hover('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
+    const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
+    check(!!hot && hot.ownShown === 'hidden' && hot.background !== 'rgba(0, 0, 0, 0)', 'under the pointer Goal shows the round × in its icon\'s place and a faint fill', hot);
+    await shot('cxtb-goal-hover', { part: EDITOR, expect: 'A Codex conversation in goal mode, the pointer on Goal in the row under the message box: a faint round fill, a round × in place of the target, then "Goal"; no separate × beside it. The box\'s placeholder asks to describe the goal.' });
+    await off();
+    /* 262 wide: Goal its icon alone, the goal mode's placeholder cut with an ellipsis. */
+    await width(262);
+    const narrow = await chat.evaluate(readButton, '#tools > .goal-chip');
+    const cut = await hintNow();
+    check(!!narrow && !narrow.words && Math.abs(narrow.width - 34) <= 1, 'at 262 pixels Goal shows its icon alone, 34px wide, as Codex\'s', narrow);
+    check(cut.hint && cut.shown && cut.cut && cut.ellipsis === 'ellipsis' && cut.text === cut.placeholder,
+      'at 262 pixels the goal mode\'s placeholder is cut with an ellipsis on its one line, not mid-letter at the box\'s edge', cut);
+    await shot('cxtb-goal-262', { part: EDITOR, expect: 'A Codex conversation 262 pixels wide in goal mode: the placeholder on one line ending in an ellipsis; Goal in the row as its target icon alone.' });
+    await width(0);
+    /* Clear goal leaves goal mode. */
+    await chat.click('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
+    const left = await until(() => chat.evaluate(() => { const g = document.querySelector('#tools > .goal-chip'); return !g || g.hidden ? true : null; }), 5000);
+    check(!!left, 'a click on Goal clears it, the box out of goal mode');
+  }
+  await width(0);
+  await C.leave(t, 1);
+}
+
+module.exports = { run };

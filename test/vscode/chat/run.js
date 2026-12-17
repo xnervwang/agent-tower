@@ -4970,6 +4970,10 @@ async function main() {
        actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
        another app (lib/cx-cx101shared.js). */
     if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The row under a Codex page's box as Codex's composer footer draws it: IDE context, Plan and Goal as its plain
+       buttons with its icons, Goal one Clear goal button, the send button with nothing to send, the / button's hover and
+       the placeholder on one line cut with an ellipsis (lib/cx-cx101toolbar.js). */
+    if (!real && step('cx-cx101toolbar')) await require('./lib/cx-cx101toolbar').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
