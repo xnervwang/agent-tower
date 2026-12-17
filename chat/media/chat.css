@@ -7562,6 +7562,22 @@ button.fork.msg-actions.open {
   display: inline-block;
   max-width: 100%;
 }
+/* Claude Code Plus keeps each "·" with the part before it, so that a wrapped line never begins with one: on a Claude
+   Code or OpenCode page the figures break only at a break that shows nothing after each "·", as a thinking row's do. */
+body:not([data-agent="Codex"]) .meta > .call-figures {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .meta > .call-figures::before,
+body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig, .dur) {
+  white-space: normal;
+}
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+}
+body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
+  content: '\200b';
+  white-space: normal;
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {

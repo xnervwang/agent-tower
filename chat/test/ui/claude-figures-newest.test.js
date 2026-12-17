@@ -44,3 +44,14 @@ test("a setting's change writes an answered question's figures from its call, no
   assert.match(src, /asked\.figuresFrom = item; callFiguresInto\(asked, item\)/, 'the question row records the call it shows');
   assert.match(src, /if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\)/, 'the parts message writes from it');
 });
+
+test("a call's time line on a Claude Code page breaks only after a \"·\", so that no wrapped line begins with one", () => {
+  const css = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+  const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
+  const page = 'body:not([data-agent="Codex"])';
+  assert.match(rule(`${page} .meta > .call-figures`), /white-space: nowrap;/, 'no break between the parts and the dots');
+  assert.match(rule(`${page} .meta > .call-figures > :is(.fig-sep, .dur-sep)::after`), /content: '\\200b';\n\s*white-space: normal;/, 'a break that shows nothing after each dot');
+  assert.match(rule(`${page}:not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before`), /content: '\\00a0\\00b7\\00a0\\200b';/,
+    'the dot after the delay keeps to the delay, the break after it');
+  assert.ok(css.indexOf(`\n${page} .meta > .call-figures {`) > css.indexOf('\n.meta > .call-figures {'), 'after the rule every page shares');
+});
