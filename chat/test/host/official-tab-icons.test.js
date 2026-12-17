@@ -26,11 +26,11 @@ const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `agent-tower-${name
 /* The logo inside the dotted icon: the packed file's drawing, inside the mask cut round the dot. */
 const inner = (svg) => { const open = /<svg\b[^>]*>/.exec(svg); return svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')); };
 
-test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
+test("the packed logos are Claude Code 2.1.347's resources/claude-logo.svg, Agent Tower's own mark for Codex (braces with a dot), OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
   assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
     "one logo for Claude Code and Codex, no badged or second-theme copy; OpenCode's has one for each theme");
   assert.strictEqual(sha(path.join(LOGOS, 'claude.svg')), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
-  assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
+  assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), 'e9b7d494f52b0819ece2481f9b86a35224567988acc7fcd25d3466a64e6e03a4');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-light.svg')), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-dark.svg')), '502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e');
   for (const f of ['claude.svg', 'codex.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 24 24"/);

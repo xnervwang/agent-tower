@@ -46,7 +46,7 @@ async function run(t) {
     'in a text file\'s title bar the Claude Code and Codex buttons and this extension\'s Agent Tower: Open button come one after another, in that order, all before a button that sets its own sort order', list);
   await sleep(300);
   await shot('title-order', { features: ['editor title buttons'],
-    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s Agent Tower: Open button (three small circles one above another joined by short lines, each with a long line to its right, like a list) and its New Codex Conversation in a Tab button (a knot of six interlaced loops in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
+    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s Agent Tower: Open button (three small circles one above another joined by short lines, each with a long line to its right, like a list) and its New Codex Conversation in a Tab button (curly braces round a dot in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
     part: '.editor-group-container.active .title .editor-actions' });
 
   /* The bar with the Agent Tower button opening the sidebar: each button's name, and whether it is drawn with this
@@ -65,7 +65,7 @@ async function run(t) {
     `with agentTower.chat.tabBarButton set to sidebar, this extension's Codex button is named ${OURS_CODEX} beside Codex's own button, and no two buttons of the bar share a name`, bar);
   await sleep(300);
   await shot('title-order-sidebar', { features: ['editor title buttons'],
-    expect: 'The right end of a text file\'s tab row with the Agent Tower button opening the sidebar: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s sidebar button (three small circles one above another joined by short lines, each with a long line to its right, like a list) and this extension\'s Codex button (a knot of six interlaced loops in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds.',
+    expect: 'The right end of a text file\'s tab row with the Agent Tower button opening the sidebar: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s sidebar button (three small circles one above another joined by short lines, each with a long line to its right, like a list) and this extension\'s Codex button (curly braces round a dot in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds.',
     part: '.editor-group-container.active .title .editor-actions' });
   /* The hover over this extension's Codex button. */
   const at = await page.evaluate(() => {
@@ -83,7 +83,7 @@ async function run(t) {
     }), 10000);
     check(!!hover && hover.startsWith(OURS_CODEX), `the hover over this extension's Codex button says ${OURS_CODEX}`, hover);
     await shot('title-order-sidebar-hover', { features: ['editor title buttons'],
-      expect: `The window with the pointer on this extension's Codex button at the right end of a text file's tab row (a knot of six interlaced loops in one grey, right of the button with three small circles joined by lines). A hover box under it reads "${OURS_CODEX}". Left of these two buttons are the Claude Code button and the Codex extension's own logo in white.` });
+      expect: `The window with the pointer on this extension's Codex button at the right end of a text file's tab row (curly braces round a dot in one grey, right of the button with three small circles joined by lines). A hover box under it reads "${OURS_CODEX}". Left of these two buttons are the Claude Code button and the Codex extension's own logo in white.` });
     await page.mouse.move(5, 5);
   }
   await call('await vscode.workspace.getConfiguration("agentTower.chat").update("tabBarButton", undefined, vscode.ConfigurationTarget.Global); return true;');

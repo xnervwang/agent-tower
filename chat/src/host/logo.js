@@ -24,8 +24,8 @@ const THEMES = Object.freeze(['light', 'dark']);
 const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } };
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
 /* The agents' official logos (files in images/logos/ by theme), with the line of the ring drawn on them for background
-   work. Claude Code's logo is the same in both themes and OpenCode's has a file for each. Codex's is its light theme's,
-   in black; a dark theme gets it in white (`dark`), as Codex's own dark logo is. OpenCode's is taller than it is wide,
+   work. Claude Code's logo is the same in both themes and OpenCode's has a file for each. Codex has Agent Tower's own
+   neutral mark, braces with a dot, in black; a dark theme gets it in white (`dark`). OpenCode's is taller than it is wide,
    so a stopped tab has it in the 24-unit box too (`box`), at the size it has with a dot; drawn as it is, VS Code shows
    it taller than the tab's other icons. */
 const LOGOS = Object.freeze({

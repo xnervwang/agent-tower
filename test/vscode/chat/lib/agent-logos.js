@@ -100,6 +100,8 @@ function readEmpty() {
   const drawn = (svg) => (svg ? [...svg.querySelectorAll(':scope > svg')].filter(shown).map((s) => s.innerHTML) : []);
   return { agent: document.body.dataset.agent || '', light: document.body.classList.contains('vscode-light'),
     mark: mark ? mark.innerHTML : '', markShown: drawn(mark),
+    nameFont: (() => { const n = document.querySelector('#welcome .wordmark-name'); return n ? getComputedStyle(n).fontFamily : ''; })(),
+    bodyFont: getComputedStyle(document.body).fontFamily, nameSize: (() => { const n = document.querySelector('#welcome .wordmark-name'); return n ? getComputedStyle(n).fontSize : ''; })(),
     rows: [...document.querySelectorAll('#recent .recent-row')].map((r) => { const m = r.querySelector('.recent-mark');
       return { agent: m ? m.getAttribute('data-agent') : '', title: (r.querySelector('.recent-title') || {}).textContent || '', drawn: drawn(m) }; }) };
 }
@@ -405,10 +407,10 @@ async function run(t) {
       await clear();
       if (which === 'light') {
         await shot('agent-logos-01-list-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with Claude Code's logo, an orange starburst of rays; the Codex row with Codex's logo, a knot of six interlaced loops, in black; the OpenCode row with OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black. No row of the three starts with a rounded box holding ">_", with curly braces round a dot, or with a letter in a circle. The New bar at the top starts with the logo of the agent a new conversation starts with.` });
+          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with Claude Code's logo, an orange starburst of rays; the Codex row with Agent Tower's mark for Codex, curly braces round a dot, in black; the OpenCode row with OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black. No row of the three starts with a rounded box holding ">_", with curly braces round a dot, or with a letter in a circle. The New bar at the top starts with the logo of the agent a new conversation starts with.` });
       } else {
         await shot('agent-logos-02-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" still starts with the orange starburst, the Codex row "${titles[1]}" with the knot of interlaced loops now in white, and the OpenCode row "${titles[2]}" with the upright frame, now near white. Each logo is clear on the dark background, and none is a rounded box with ">_" or curly braces round a dot.` });
+          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" still starts with the orange starburst, the Codex row "${titles[1]}" with the curly braces round a dot now in white, and the OpenCode row "${titles[2]}" with the upright frame, now near white. Each logo is clear on the dark background, and none is a rounded box with ">_" or curly braces round a dot.` });
       }
       await sl.locator('.sl-new-agent').click();
       const menu = await until(() => sl.evaluate(() => {
@@ -421,10 +423,10 @@ async function run(t) {
         (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, Claude Code with the orange starburst, Codex with the knot of interlaced loops in black and OpenCode (it may be named after Agent Tower) with the upright frame, near black, each logo before its name, all three the same size.' });
+          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, Claude Code with the orange starburst, Codex with the curly braces round a dot in black and OpenCode (it may be named after Agent Tower) with the upright frame, near black, each logo before its name, all three the same size.' });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: Claude Code\'s orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: Claude Code\'s orange starburst, Codex\'s braces round a dot now in white and OpenCode\'s frame near white, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -458,10 +460,10 @@ async function run(t) {
       await clear();
       if (which === 'light') {
         await shot('agent-logos-05-conversations-light', { on: page, part: PANEL, features: ['agent logos'],
-          expect: `Agent Tower's Conversations view in the panel at the bottom, in a light theme: among its rows the conversations "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}" (the titles may be cut short or be the first messages), each row starting with its agent's logo: Claude Code's orange starburst, Codex's knot of interlaced loops in black, OpenCode's upright frame near black. None has an activity dot, as all three have stopped. No row starts with a rounded box holding ">_" or with curly braces round a dot.` });
+          expect: `Agent Tower's Conversations view in the panel at the bottom, in a light theme: among its rows the conversations "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}" (the titles may be cut short or be the first messages), each row starting with its agent's logo: Claude Code's orange starburst, Codex's braces round a dot in black, OpenCode's upright frame near black. None has an activity dot, as all three have stopped. No row starts with a rounded box holding ">_" or with curly braces round a dot.` });
       } else {
         await shot('agent-logos-06-conversations-dark', { on: page, part: PANEL, features: ['agent logos'],
-          expect: 'The same Conversations view in a dark theme: the orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark panel, with no activity dot.' });
+          expect: 'The same Conversations view in a dark theme: the orange starburst, Codex\'s braces round a dot now in white and OpenCode\'s frame near white, each clear on the dark panel, with no activity dot.' });
       }
     }
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
@@ -491,10 +493,10 @@ async function run(t) {
       await clear();
       if (which === 'light') {
         await shot('agent-logos-07-history-light', { on: page, part: sidePart, features: ['agent logos'],
-          expect: 'The chat sidebar in a light theme with its history list open at its top: a search field reading "Search conversations", a line counting what runs, and rows for the conversations of the folder, one of Claude Code, one of Codex and one of OpenCode among them (titled after their agents or with their first messages). The Claude Code row starts with the orange starburst, the Codex row with the knot of interlaced loops in black, the OpenCode row with the upright frame, near black. No row starts with ">_" in a rounded box or with curly braces round a dot.' });
+          expect: 'The chat sidebar in a light theme with its history list open at its top: a search field reading "Search conversations", a line counting what runs, and rows for the conversations of the folder, one of Claude Code, one of Codex and one of OpenCode among them (titled after their agents or with their first messages). The Claude Code row starts with the orange starburst, the Codex row with the curly braces round a dot in black, the OpenCode row with the upright frame, near black. No row starts with ">_" in a rounded box or with curly braces round a dot.' });
       } else {
         await shot('agent-logos-08-history-dark', { on: page, part: sidePart, features: ['agent logos'],
-          expect: 'The same history list in a dark theme: the orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark list.' });
+          expect: 'The same history list in a dark theme: the orange starburst, Codex\'s braces round a dot now in white and OpenCode\'s frame near white, each clear on the dark list.' });
       }
       await call('return vscode.commands.executeCommand("agentTower.chat.hideHistory");').catch(() => {});
       if (hf) await until(async () => !(await hf.evaluate(listOpen).catch(() => false)) || null, 5000);
@@ -526,10 +528,16 @@ async function run(t) {
         check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is its packed logo, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
           seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
-        const logo = agent === 'claude' ? 'the orange starburst of Claude Code\'s logo' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
+        if (agent === 'codex') {
+          const n = seen || {};
+          check(!!n.nameFont && n.nameFont === n.bodyFont && !/Georgia|serif\b/.test(n.nameFont.replace(/sans-serif/g, '')) && n.nameSize === '24px',
+            `logos, ${which} theme: a new Codex conversation's wordmark has "Codex" in the page's own font at 24px, not in serif letters`,
+            { nameFont: n.nameFont, bodyFont: n.bodyFont, nameSize: n.nameSize });
+        }
+        const logo = agent === 'claude' ? 'the orange starburst of Claude Code\'s logo' : `Agent Tower's own mark for Codex, a pair of curly braces with a round dot between them, in ${which === 'light' ? 'black' : 'white'}`;
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo} followed by "${NAMES[agent]}" in large serif letters; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
+        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo} followed by "${NAMES[agent]}" in large ${agent === 'codex' ? 'letters of the page\'s own sans-serif font' : 'serif letters'}; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's curly braces round a dot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_", and nowhere OpenAI's knot of six interlaced loops. The message box is at the bottom.`;
         if (agent === 'claude' && which === 'light') await shot('agent-logos-09-claude-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (agent === 'claude') await shot('agent-logos-10-claude-empty-dark', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-11-codex-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
@@ -562,7 +570,7 @@ async function run(t) {
           icons || { ours: await iconOf(ours).catch(() => null), codex: await iconOf(codex).catch(() => null) });
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as Agent Tower's icon, three small circles one above another on the left joined by short lines, each with a long line to its right, like a list; and "${codex}", drawn as Codex's logo, a knot of six interlaced loops, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' They look as they do while the Agent Tower button opens a tab: the commands are others, their icons the same. Which command a button runs shows only in its hover, which is not open here; the step finds each button by that name.'}`;
+        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as Agent Tower's icon, three small circles one above another on the left joined by short lines, each with a long line to its right, like a list; and "${codex}", drawn as Agent Tower's mark for Codex, curly braces round a dot, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' They look as they do while the Agent Tower button opens a tab: the commands are others, their icons the same. Which command a button runs shows only in its hover, which is not open here; the step finds each button by that name.'}`;
         if (where === 'tab' && which === 'light') await shot('agent-logos-13-title-tab-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (where === 'tab') await shot('agent-logos-14-title-tab-dark', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-15-title-sidebar-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
@@ -680,7 +688,7 @@ async function run(t) {
         await clear();
         await markGroup();
         const ink = which === 'light' ? 'a near black a little darker than the titles' : which === 'hc' ? 'white, as the titles are' : 'a near white a little brighter than the titles';
-        const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's knot of six interlaced loops in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
+        const logo = agent === 'claude' ? 'Claude Code\'s orange starburst' : agent === 'codex' ? `Codex's curly braces round a dot in ${which === 'light' ? 'black' : 'white'}` : 'OpenCode\'s upright frame';
         await picture(`${agent} ${th.name}`, { on: page, part: '[data-test-look]', features: ['empty page look'],
           expect: `A new ${NAMES[agent]} conversation's chat tab in the ${th.name} theme, a little under 400 pixels wide, empty. Centred across the page and a little above its middle, the wordmark: ${logo} followed by "${NAMES[agent]}" in large serif letters, in ${ink}. Under it "Recent sessions" in small ${which === 'hc' ? 'light' : 'grey'} letters, then the folder's latest conversations${seen && seen.titles ? `, ${seen.titles.map((x) => `"${x}"`).join(', ')},` : ''} one row right under another with no space between them, ${seen && seen.row && !seen.row.mark ? 'each' : 'each starting with an agent\'s small logo, then'} its title${which === 'hc' ? '' : ` in a stronger colour than the heading (${which === 'light' ? 'darker' : 'lighter'})`} and at its right end how long ago, in small letters like the heading's. The heading's letters line up with the rows' ${seen && seen.row && !seen.row.mark ? 'titles' : 'logos'}, both about 35 pixels from the page's left side, and the times end about 35 pixels from its right side; no row is framed or filled, and no title is cut short at this width but the longest. The message box is at the bottom, and no dialog covers or dims the page.` });
       }

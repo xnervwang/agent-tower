@@ -764,6 +764,12 @@ body[data-agent="Codex"] {
 body[data-agent="Codex"][data-cx-place="tab"] {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
+/* The wordmark of a Codex page's empty view: Agent Tower's own mark for Codex (braces with a dot, images/logos/codex.svg)
+   and the name in the page's own font, at the size and place of the other pages' wordmark (chat.css #welcome .wordmark),
+   rather than serif letters after Codex's own wordmark. */
+body[data-agent="Codex"] #welcome .wordmark-name {
+  font-family: inherit;
+}
 /* ---- Model popup: start ---- The model popup of the sidebar's home page (#homePop), as Codex's composer draws it
    (codex-chrome.js pickerShell); the home page embeds this part of the file in its own style
    (chat/src/host/chat-sidebar.js), and a conversation's page has the speed control's rules from it. The box: 254px wide, round, of the input's colour at 90%

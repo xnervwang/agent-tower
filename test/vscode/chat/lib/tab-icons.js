@@ -201,7 +201,7 @@ async function run(t) {
   const dot = (state) => (state === 'working' ? 'a green dot at its top right' : 'no dot');
   const words = {
     claude: (state) => `The first tab's icon is Claude Code's logo, an orange starburst of rays, the same in both themes, with ${dot(state)}${state === 'working' ? ', the logo cut away round it' : ''}.`,
-    codex: "The second's is Codex's logo, a knot of six interlaced loops, black in the light theme and white in the dark one, with a red dot at its top right and the logo cut away round it.",
+    codex: "The second's is Agent Tower's own mark for Codex, a pair of curly braces with a round dot between them, black in the light theme and white in the dark one, with a red dot at its top right and the logo cut away round it.",
     opencode: "The third's is OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black in the light theme and near white in the dark one, with no dot.",
   };
   const alone = await look('none', [], true, words, '',
