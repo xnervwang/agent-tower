@@ -84,9 +84,10 @@ test("the time line starts the reply's first line at every width, its wrapped li
   const sel = `${CC} > .meta:not(.with-figures), ${CC} > .meta.with-figures`;
   assert.equal(value(sel, 'float'), 'left');
   assert.equal(value(sel, 'height'), 'auto');
-  assert.equal(value(sel, 'line-height'), 'calc(var(--at-stamp-size) * 1.5)');
-  /* Half of what the shorter line leaves of the words' 19.5px above it keeps the first line on their baseline. */
-  assert.equal(value(sel, 'margin'), 'calc(var(--meta-drop, 0px) + (19.5px - var(--at-stamp-size) * 1.5) / 2) calc(var(--at-stamp-size) * 0.7) 0 0');
+  /* The box's line is the words' (1.5 of the type it keeps, theirs), so the stamp sits on their baseline with no room
+     made up above it; the room after it is the stamp's own. */
+  assert.equal(value(sel, 'line-height'), '1.5');
+  assert.equal(value(sel, 'margin'), 'var(--meta-drop, 0px) 0 0 0');
   /* Not inside a container query: the narrow log's rule that put it on a line of its own is replaced. */
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/@container/.test(text));

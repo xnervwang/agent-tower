@@ -155,15 +155,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .md a:not(.conv-link) {
   text-decoration: underline;
   text-decoration-color: currentColor;
 }
-/* In a dark theme a link's colour, and its colour under the pointer, is the theme's mixed half and half with the faint
-   light that lifts a middling dark page (claude-look.css --cc-lift), its see-through doubled, as the panel lifts its link
-   colour: lighter on a side bar of a middling dark, the theme's own on a darker page. */
-body.vscode-dark:not([data-agent="Codex"]) .md a:not(.conv-link) {
-  color: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
-}
-body.vscode-dark:not([data-agent="Codex"]) .md a:not(.conv-link):hover {
-  color: rgb(from color-mix(in srgb, var(--vscode-textLink-activeForeground), var(--cc-lift)) r g b / calc(alpha * 2));
-}
+/* A link's colour in a dark theme is the page's (claude-page-inks.css). */
 
 /* A code block in a 1px edge: the page's background at a lightness of .32, shown only while the page is darker than .2;
    the page's hairline in a light theme; the contrast border in a high contrast one, on the page's own ground in a light

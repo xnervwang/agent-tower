@@ -1,0 +1,51 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The colours of selected words and of links on a Claude Code or OpenCode page, as the Claude Code panel's new look
+   gives them to its whole page; a Codex page keeps the theme's. The inks are claude-look.css's. */
+
+/* Selected words are on the page's accent held to a lightness of at most .66, 55% of it over the page and that at 85%,
+   in the panel's fill ink, its text colour at a lightness of at least .9; in a light theme on the accent held to a
+   lightness of at most .48, at 90%, in white; in a high contrast theme in the editor's own selection colours. The rules
+   are the body's, and the words of every part of the page take them from it. A selected image is under 35% of the
+   accent. The message box's words are on 38% of the accent over the raised surface, in the strong ink, and in a light
+   theme, a light high contrast one too, on the accent held to a lightness of at most .48, in white. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast)::selection {
+  background-color: color-mix(in srgb, color-mix(in srgb, oklab(from var(--cc-theme-accent) min(l, .66) a b) 55%, var(--at-bg)) 85%, transparent);
+  color: oklab(from var(--cc-primary) max(l, .9) a b / 1);
+}
+body.vscode-light:not([data-agent="Codex"]):not(.vscode-high-contrast)::selection {
+  background-color: oklab(from var(--cc-theme-accent) min(l, .48) a b / .9);
+  color: white;
+}
+body.vscode-high-contrast:not([data-agent="Codex"])::selection {
+  background-color: var(--vscode-editor-selectionBackground, Highlight);
+  color: var(--vscode-editor-selectionForeground, HighlightText);
+}
+body:not([data-agent="Codex"]) img::selection {
+  background-color: color-mix(in srgb, var(--cc-theme-accent) 35%, transparent);
+}
+body:not([data-agent="Codex"]) #input::selection {
+  background: color-mix(in srgb, var(--cc-theme-accent) 38%, var(--at-raised));
+  color: var(--cc-ink-strong);
+}
+body.vscode-light:not([data-agent="Codex"]) #input::selection,
+body.vscode-high-contrast-light:not([data-agent="Codex"]) #input::selection {
+  background: oklab(from var(--cc-theme-accent) min(l, .48) a b / 1);
+  color: white;
+}
+
+/* In a dark theme a link anywhere on the page is in the theme's link colour mixed half and half with the faint light
+   that lifts a middling dark page (claude-look.css --cc-lift), its see-through doubled, and a link under the pointer
+   likewise in the theme's colour for it: lighter on a side bar of a middling dark, the theme's own on a darker page.
+   The two colours are worked out on the body, from the theme's, and given under it in the theme's own names, so that
+   each part of the page drawn in them takes them. */
+body.vscode-dark:not([data-agent="Codex"]) {
+  --cc-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
+  --cc-link-active: rgb(from color-mix(in srgb, var(--vscode-textLink-activeForeground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+body.vscode-dark:not([data-agent="Codex"]) > * {
+  --vscode-textLink-foreground: var(--cc-link);
+  --vscode-textLink-activeForeground: var(--cc-link-active);
+}
