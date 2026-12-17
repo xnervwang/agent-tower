@@ -1354,4 +1354,6 @@
   "steps": ["cx-cx101settings"], "looks": ["cxst-3-form-waiting", "cxst-4-two-waiting"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-request-change-lines", "what": "A Codex request card's change drawn as a Claude Code page's card draws its lines: a line added and a line removed filled as the other pages fill them (the theme's inserted and removed text, worked out as the page's root has it), not with the fills the rest of the Codex page keeps; a line longer than the panel keeps cut, with the characters left counted after it in the quiet ink at the meta size.",
   "steps": ["cx-cx101shared8"], "looks": ["cxs8-1-card-lines"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-request-one-at-a-time", "what": "A Codex page shows one request at a time, as Codex's page draws the one a turn's requests give: a question of Codex's own and an approval waiting at once, the question alone over the message box and its Question row in the log, the approval's card out of the page; once the question is answered the approval's card alone.",
+  "steps": ["cx-cx101settings"], "looks": ["cxst-5-ask-first", "cxst-6-approval-next"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

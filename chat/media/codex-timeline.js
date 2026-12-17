@@ -2074,30 +2074,48 @@
     }
     /* The page's dock, where the message box is (deps.dock for a test), or null. */
     const dockEl = () => (typeof deps.dock === 'function' ? deps.dock() : typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('dock') : null);
-    /* An MCP server's form that waits stands in the message box's place, as Codex's page draws its requests there
-       (its suggestion of settings too): under Work locally, right over the box, which codex-timeline.css takes out of
-       the page but for its line of buttons. chat.js leaves these cards in the log, so this page puts one in the dock
-       itself, its place in the log kept (cxSlot) for its line there, and back in that place once it no longer waits
-       (undockSettings). Codex's page shows one request at a time: an approval or a question of Codex's that waits
-       comes first, and of the forms that wait the latest; one already answered stays until its answer is in. The
-       others wait their turn out of the page (cx-form-queued), their line in the log. A card in the dock is marked
-       docked, as chat.js marks the cards it docks, so that the log drawn anew takes it out of the dock. */
+    /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
+       card) comes first, then an approval, then an MCP server's form (its suggestion of settings too), the latest of
+       each, as of one turn (the view model ends the requests of a turn once the next starts); one already answered
+       stays until its answer is in.
+       The others wait their turn out of the page: an approval hidden, its call's row in the log; a question hidden,
+       its card back in its place in the log (chat.js's askSlot) and its Question row there; a form with its line in
+       the log (cx-form-queued). A form's card chat.js leaves in the log, so this page puts the one shown in the dock
+       itself, under Work locally, right over the box, which codex-timeline.css takes out of the page but for its line
+       of buttons, its place in the log kept (cxSlot) for its line there, and back in that place once it no longer
+       waits (undockSettings). A card in the dock is marked docked, as chat.js marks the cards it docks, so that the
+       log drawn anew takes it out of the dock. */
     const dockables = new Set();
+    /* The approvals and questions of Codex's own that wait (paintRequest), for settleForms. */
+    const asking = new Set();
+    const isApproval = (e) => e.item.kind === 'permission' || !!e.approvalCard;
+    const isAsk = (e) => !!e.ccAsk && !e.approvalCard && e.item.kind === 'question';
     function settleForms() {
-      if (!dockables.size) return;
+      if (!dockables.size && !asking.size) return;
       const entries = entriesNow().filter((e) => e && e.el && e.item);
       const forms = entries.filter((e) => e.cxDockable && e.item.kind === 'question');
+      const asks = entries.filter((e) => !e.cxDockable && (isApproval(e) || isAsk(e)) && (!e.item.decision || e.cxQueued));
       dockables.clear();
       for (const e of forms) dockables.add(e);
-      if (!forms.length) return;
+      asking.clear();
+      for (const e of asks) if (!e.item.decision) asking.add(e);
+      if (!forms.length && !asks.length) return;
       const inDock = forms.find((e) => e.el.parentNode && e.el.parentNode.id === 'dock');
       const dock = dockEl() || (inDock ? inDock.el.parentNode : null);
       const box = dock ? [...dock.children].find((c) => c.id === 'composer') : null;
-      if (!box) return;
       const waits = (e) => !e.item.decision && !!e.el.parentNode;
-      const ahead = entries.some((e) => !e.item.decision && !e.sent && ((e.item.kind === 'permission' || e.approvalCard) ? !e.el.hidden : !!e.ccAsk));
-      const sent = forms.find((e) => waits(e) && e.sent && e.el.parentNode === dock);
-      const pick = sent || (ahead ? null : [...forms].reverse().find((e) => waits(e) && !e.sent) || null);
+      /* An approval chat.js shows, or one this page holds back; chat.js hides one once answered. */
+      const waitsAsk = (e) => waits(e) && (!e.el.hidden || !!e.cxQueued);
+      const open = entries.filter((e) => (e.cxDockable ? !!box && forms.includes(e) && waits(e) : asking.has(e) && waitsAsk(e)));
+      const held = open.find((e) => e.sent && (e.cxDockable ? e.el.parentNode === dock : !e.cxQueued));
+      const free = open.filter((e) => !e.sent);
+      const latest = (f) => { for (let i = free.length - 1; i >= 0; i--) if (f(free[i])) return free[i]; return null; };
+      const pick = held || latest((e) => !e.cxDockable && isAsk(e)) || latest((e) => !e.cxDockable && isApproval(e)) || latest((e) => !!e.cxDockable);
+      for (const e of asks) {
+        if (e === pick || e.item.decision) showAsk(e, dock);
+        else if (waitsAsk(e)) holdAsk(e);
+      }
+      if (!forms.length || !box) return;
       for (const e of forms) {
         if (e === pick) {
           if (e.el.parentNode !== dock) {
@@ -2131,6 +2149,31 @@
       if (entry.cxFormWait && entry.cxFormWait.parentNode === slot) entry.cxFormWait.remove();
       slot.remove();
       entry.el.classList.remove('cx-form-queued');
+    }
+    /* An approval or a question of Codex's own waiting its turn (settleForms): out of the page, so that neither the
+       keys chat.js gives the request shown nor this page's (openRequest) answer it; a question's card back in its
+       place in the log, out of the dock where chat.js puts it, as chat.js answers the question it finds there. */
+    function holdAsk(e) {
+      e.cxQueued = true;
+      e.el.hidden = true;
+      if (isAsk(e) && e.el.parentNode && e.el.parentNode.id === 'dock' && e.askSlot && e.askSlot.parentNode) {
+        e.askSlot.before(e.el);
+        e.el.classList.remove('docked');
+      }
+    }
+    /* Its turn come, or answered while it waited: shown again where chat.js shows it, a question's card over the box
+       under Work locally as chat.js docks it while it waits, and in its place in the log once answered. */
+    function showAsk(e, dock) {
+      if (!e.cxQueued) return;
+      e.cxQueued = false;
+      if (!isAsk(e)) { if (!e.item.decision) e.el.hidden = false; return; }
+      e.el.hidden = false;
+      if (e.item.decision) { if (e.askSlot && e.askSlot.parentNode && e.el.parentNode && e.el.parentNode.id !== 'dock') e.askSlot.remove(); return; }
+      if (!dock || (e.el.parentNode && e.el.parentNode === dock)) return;
+      const over = [...dock.children].find((c) => c.classList && c.classList.contains('cx-where')) || [...dock.children].find((c) => c.id === 'composer');
+      if (!over) return;
+      dock.insertBefore(e.el, over);
+      e.el.classList.add('docked');
     }
     /* Answers the suggestion: Update with the settings chosen; Cancel, and the ×, with no change: a decline, or for
        the suggestion of where to keep them alone, its own answer "no", as Codex's page answers. */
@@ -2202,7 +2245,8 @@
       if (!entry || !entry.el || !item) return;
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
-      /* Which waiting form stands over the message box, now that this request has changed. */
+      if (!item.decision && !entry.cxDockable && (item.kind === 'permission' || entry.approvalCard || (entry.ccAsk && item.kind === 'question'))) asking.add(entry);
+      /* Which waiting request stands over the message box, now that this one has changed. */
       settleForms();
     }
     /* A compaction is a row of the turn in Codex's words, not a line across the log. One still running shimmers, and
@@ -2459,12 +2503,12 @@
     }
     /* The agent map's pill says its words, and what a click does in a tip drawn over the page. */
     function pillTip(node, words) { tip(node, words || ''); }
-    /* The request waiting for an answer, the latest one shown. */
+    /* The request waiting for an answer, the latest one shown: not one waiting its turn (settleForms). */
     function openRequest() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (let i = entries.length - 1; i >= 0; i--) {
         const e = entries[i];
-        if (e && e.el && e.el.classList.contains('cx-asking') && e.el.isConnected && !e.el.hidden) return e;
+        if (e && e.el && e.el.classList.contains('cx-asking') && e.el.isConnected && !e.el.hidden && !e.el.classList.contains('cx-form-queued')) return e;
       }
       return null;
     }
