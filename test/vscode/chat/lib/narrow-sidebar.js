@@ -243,10 +243,12 @@ async function run(t) {
   /* Manual, whatever mode the page starts in: its words are the ones the row is laid out for here. */
   const modeNow = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; });
   const modeShown = await until(async () => ((await f.locator('#mode:visible').count()) > 0) || null, 10000);
-  /* The mode the page started in, picked again on the page once the Claude Code part is done: the page keeps the mode
-     last picked for the next Claude Code conversations, which the steps after this one start from. */
-  const modeWas = modeShown ? await modeNow() : '';
-  if (modeShown && modeWas !== 'Manual') {
+  /* The mode the page started in, once the program has said it (the picker's value, '' till then), picked again on the
+     page once the Claude Code part is done: the page keeps the mode last picked for the next Claude Code
+     conversations, which the steps after this one start from. */
+  const modeValue = () => f.evaluate(() => (document.getElementById('mode') || {}).value || '');
+  const modeWas = modeShown ? await until(async () => (await modeValue()) || null, 15000, 200) || '' : '';
+  if (modeShown && (await modeNow()) !== 'Manual') {
     await f.selectOption('#mode', { label: 'Manual' }).catch(() => {});
   }
   check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
@@ -376,9 +378,9 @@ async function run(t) {
   await picture('ns9-claude-narrower-nosel-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Three lines under the message box's field: on top the information, Focus view and sound buttons; under them the model's name and effort, whole, the / button and the round context ring; at the bottom + at the left and the mode, its words whole, with the send button at the right end.` });
   await widthTo(SIDE);
-  if (modeWas && modeWas !== 'Manual' && !f.isDetached()) {
-    await f.selectOption('#mode', { label: modeWas }).catch(() => {});
-    check(!!await until(async () => ((await modeNow().catch(() => '')) === modeWas) || null, 10000), `the Claude Code page is back in ${modeWas}, the mode it started in`, await modeNow().catch(() => ''));
+  if (modeWas && modeWas !== 'default' && !f.isDetached()) {
+    await f.selectOption('#mode', modeWas).catch(() => {});
+    check(!!await until(async () => ((await modeValue().catch(() => '')) === modeWas) || null, 10000), `the Claude Code page is back in the mode it started in (${modeWas})`, await modeValue().catch(() => ''));
   }
 
   // NS6. An OpenCode page, with the lines selected.
