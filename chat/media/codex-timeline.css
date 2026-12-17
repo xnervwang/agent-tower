@@ -515,6 +515,15 @@ body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
 body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   display: none !important;
 }
+/* In the dock the card is as wide as the message box and in the flow, not the log's request card that chat.css
+   centres on the log and keeps at its foot. */
+body.cx-tl #dock > .question.cx-settings.docked {
+  position: relative;
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
 /* While it waits it is in the message box's place (codex-timeline.js paintSettings), as Codex's page has it: the box
    out of the page meanwhile, its words, files and caret kept for when the card is answered. Under the card stays the
    line Codex's page keeps there, the information and sound buttons and the context ring with its share, at the card's
@@ -535,6 +544,7 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
   justify-content: flex-start;
   gap: 2px;
   height: 20px;
+  margin-left: -1px;
   padding: 0;
 }
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #infoBtn {

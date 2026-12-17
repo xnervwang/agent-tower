@@ -42,6 +42,8 @@ function readSettings() {
     dockKids: dock ? [...dock.children].map((n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''}`) : [],
     cardPath: (() => { const c = document.querySelector('.cx-settings-card'); const out = []; for (let n = c; n && n !== document.body; n = n.parentElement) out.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}`); return out; })(),
     slots: [...document.querySelectorAll('#log .q-slot')].map((n) => ({ hidden: n.hidden, cls: n.className, text: n.textContent.trim() })),
+    /* The page scrolls sideways when something is wider than it. */
+    sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
 }
 
@@ -73,7 +75,9 @@ async function run(t) {
     await post(cx.viewOf(events(at, null), now));
 
     const w = await until(async () => { const s = await chat.evaluate(readSettings); return s && s.card && s.card.shown ? s : null; }, 8000) || await chat.evaluate(readSettings);
-    check(!!w.card && w.card.shown && w.order.join(' ') === 'where card box' && w.where && w.card.top >= w.where.bottom - 1,
+    /* Work locally and the box are one panel, the box over Work locally's foot (codex-chrome.css .cx-where): the card
+       stands on it as the box does, and is as wide as the box is once it is back. */
+    check(!!w.card && w.card.shown && w.order.join(' ') === 'where card box' && !!w.where && w.card.top > w.where.top + w.where.height / 2 && w.card.top <= w.where.bottom + 1,
       'the settings card waits under Work locally, in the message box\'s place', { order: w.order, card: w.card, where: w.where });
     check(!!w.input && !w.input.shown && w.others.every((o) => !o.shown),
       'the message box\'s words and the rest of its row are out of the page while the card waits', { input: w.input, others: w.others });
@@ -95,6 +99,10 @@ async function run(t) {
     check(a.lines.includes('codex_settings requested information') && !a.lines.includes('codex_settings requests information'),
       'once answered the log says codex_settings requested information', a.lines);
     check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'answered, the card is gone from over the box and the message box is back', { card: a.card, input: a.input });
+    check(!!w.card && !!a.composer && Math.abs(w.card.left - a.composer.left) <= 1 && Math.abs(w.card.right - a.composer.right) <= 1 && w.sideways <= 0
+      && Math.abs((w.card.top - w.where.bottom) - (a.composer.top - a.where.bottom)) <= 1,
+      'the card stood where the box stands, as wide as it and over Work locally\'s foot as it is, the page not scrolling sideways',
+      { card: w.card, box: a.composer, sideways: w.sideways, whereThen: w.where, whereNow: a.where });
     console.log(`  note  Codex settings card answered ${JSON.stringify(a)}`);
     await cx.pointerAway(chat);
     await shot('cxst-2-settings-answered', { features: ['codex settings card'], part: EDITOR,

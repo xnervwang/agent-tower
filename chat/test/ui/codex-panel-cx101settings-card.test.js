@@ -162,6 +162,9 @@ test("under a waiting settings card stay the information and sound buttons and t
   assert.deepEqual(['#infoBtn', '#sound', '#ring'].map((id) => rule(TL, `${pre} > #tools > ${id}`).order), ['1', '2', '3']);
   assert.equal(rule(TL, `${pre} > #tools > :is(#infoBtn, #sound)`).width, '24px');
   assert.equal(rule(TL, `${pre} > #tools > :is(#infoBtn, #sound, #ring)`).height, '20px');
+  /* The card in the dock is as wide as the box and in the flow, not the log's request card. */
+  assert.deepEqual(rule(TL, 'body.cx-tl #dock > .question.cx-settings.docked'), { position: 'relative', bottom: 'auto', width: 'auto', 'max-width': 'none', margin: '0' });
+  assert.equal(row['margin-left'], '-1px', "its first button's edge on the card's, past the box's edge");
   /* No rule takes the whole box out any more. */
   assert.ok(!selectorsWith(TL, 'display: none').some((s) => s === pre));
 });
