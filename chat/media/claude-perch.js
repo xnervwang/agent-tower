@@ -30,7 +30,8 @@
  *   (BOX_FRAMES), on the box's top 20px in from its right edge, in a high contrast theme too. It greets 1.6s after it
  *   shows and when clicked, and falls asleep after a minute with the page focused and nothing pressed, a z over its
  *   head, until a key or a press wakes it (player). It gives way to a request card's figure, and is not drawn while the
- *   log has less room over the box than its height. With motion reduced it stands still.
+ *   log has less room over the box than its height or something stands over the box. With motion reduced it stands
+ *   still.
  */
 (function (root, factory) {
   const api = factory();
@@ -417,7 +418,15 @@
     }
     const log = s.doc.getElementById('log');
     const room = log ? box.getBoundingClientRect().top - log.getBoundingClientRect().top : Infinity;
-    s.el.toggleAttribute('data-off', room < 8 * cell);
+    s.el.toggleAttribute('data-off', room < 8 * cell || overBox(box));
+  }
+  /* Whether something is shown over message box `box` in the bar it stands in (a line, a bar or a card before it): the
+     figure would stand on it, where the panel hides its figure under its notices. */
+  function overBox(box) {
+    for (let e = box.previousElementSibling; e; e = e.previousElementSibling) {
+      if (!e.hidden && !e.classList.contains('cc-perch') && e.getClientRects().length) return true;
+    }
+    return false;
   }
   /* Draws or takes away the figure on message box `box`. o: { on (the conversation has nothing in it yet), still
      (motion reduced), doc, timers (as player's) }. Not drawn while a request card has its figure. */
@@ -425,7 +434,7 @@
     if (!box) return null;
     const doc = o.doc || box.ownerDocument;
     let s = boxes.get(box);
-    if (!o.on) { if (s) { hideBox(s); boxes.delete(box); } return null; }
+    if (!o.on) { if (s) { hideBox(s); if (s.over) s.over.disconnect(); boxes.delete(box); } return null; }
     if (!s) {
       s = { ...makeBox(doc), doc, play: null };
       boxes.set(box, s);
@@ -433,6 +442,12 @@
          with what is over the box. */
       const R = doc.defaultView && doc.defaultView.ResizeObserver;
       if (typeof R === 'function') s.sizes = new R(() => { if (s.el.isConnected) measureBox(box, s); });
+      /* What comes over the box, or is shown or hidden there, in the bar it stands in. */
+      const M = doc.defaultView && doc.defaultView.MutationObserver;
+      if (typeof M === 'function' && box.parentNode) {
+        s.over = new M(() => { if (s.el.isConnected) measureBox(box, s); });
+        s.over.observe(box.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      }
     }
     s.o = o;
     watch(doc);

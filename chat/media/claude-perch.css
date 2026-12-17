@@ -109,7 +109,8 @@ body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-m
    12 wide, its foot on the box's top 20px in from the box's right edge (--cc-perch-top and --cc-perch-right, those
    edges in the box it is laid out in), over what is above the box, and in a high contrast theme too. What is drawn around it, the z of
    its sleep, may stand over its head. Its body takes the pointer, so that a click on it greets; the rest does not. It is
-   not drawn while the log has too little room over the box (data-off) or while a menu is open over the box. */
+   not drawn while the log has too little room over the box or something stands over the box (data-off), or while a
+   menu is open over the box. */
 body[data-agent="Claude Code"] #composer > .cc-perch-box {
   position: absolute;
   top: calc(var(--cc-perch-top, 0px) - 8 * var(--cc-cell, 3px));

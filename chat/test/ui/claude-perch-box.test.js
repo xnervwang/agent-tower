@@ -64,7 +64,7 @@ function fakePage({ focused = true, reduced = false } = {}) {
     const e = {
       tagName: tag, attrs: {}, children: [], parentNode: null, dataset: {}, rect: { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 },
       style: { props: {}, setProperty(k, v) { this.props[k] = v; }, getPropertyValue(k) { return this.props[k] || ''; } },
-      classList: { has: new Set(), contains(c) { return this.has.has(c); } },
+      classList: { has: new Set(), contains(c) { return this.has.has(c) || (e.attrs.class || '').split(' ').includes(c); } },
       setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
       hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; },
       toggleAttribute(k, v) { if (v) this.attrs[k] = ''; else delete this.attrs[k]; return !!v; },
@@ -73,6 +73,9 @@ function fakePage({ focused = true, reduced = false } = {}) {
       remove() { if (e.parentNode) { const s = e.parentNode.children; s.splice(s.indexOf(e), 1); e.parentNode = null; } },
       querySelectorAll(sel) { const out = []; const walk = (n) => { for (const c of n.children) { if (c.tagName === sel) out.push(c); walk(c); } }; walk(e); return out; },
       getBoundingClientRect() { return e.rect; },
+      hidden: false,
+      getClientRects() { return e.hidden ? [] : [e.rect]; },
+      get previousElementSibling() { const s = e.parentNode ? e.parentNode.children : []; const i = s.indexOf(e); return i > 0 ? s[i - 1] : null; },
       addEventListener: on(own), removeEventListener: off(own), fire: (t, x) => fire(own, t, x),
       get isConnected() { let n = e; while (n.parentNode) n = n.parentNode; return n === doc.body; },
       set className(v) { e.attrs.class = v; }, get className() { return e.attrs.class || ''; },
@@ -178,7 +181,7 @@ test('it does not fall asleep while the page is not focused, and a click on it g
   p.end();
 });
 
-test('paintBox puts it first in the box while the conversation is empty and takes it away once it is not', () => {
+test('paintBox puts it first in the box while the conversation is empty, not drawn with no room over the box or something on it, and takes it away once the conversation is not empty', () => {
   const pg = fakePage();
   const c = clock();
   const el = P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
@@ -194,6 +197,16 @@ test('paintBox puts it first in the box while the conversation is empty and take
   pg.box.rect = { top: 50, left: 16, right: 1226 };
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
   assert.equal(el.hasAttribute('data-off'), true, 'not drawn with less room over the box than its 24px');
+  pg.box.rect = { top: 770, left: 16, right: 1226 };
+  const line = pg.doc.createElement('div');
+  line.rect = { top: 740, bottom: 770 };
+  pg.box.parentNode.children.unshift(line);
+  line.parentNode = pg.box.parentNode;
+  P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
+  assert.equal(el.hasAttribute('data-off'), true, 'not drawn while a line stands over the box');
+  line.hidden = true;
+  P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
+  assert.equal(el.hasAttribute('data-off'), false, 'drawn again once the line is hidden');
   P.paintBox(pg.box, { on: false, doc: pg.doc, timers: c });
   assert.equal(pg.box.children.includes(el), false);
   assert.equal(P.boxPerchOf(pg.box), null);
