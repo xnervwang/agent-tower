@@ -1064,9 +1064,9 @@
     return out;
   }
   /* Of `rows`, the log's rows in order as { reply, ends }, the indexes of the replies that no row ending them follows:
-     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code page shows
-     Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply while no
-     turn follows it. */
+     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code or OpenCode
+     page shows Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply
+     while no turn follows it. */
   function lastReplies(rows) {
     const out = [];
     let after = false;
