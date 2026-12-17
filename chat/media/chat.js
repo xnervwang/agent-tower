@@ -12276,10 +12276,9 @@
     const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
-    const nameEl = el('span', 'model-name', name);
-    if (unset && unset.unknown) nameEl.dataset.modelUnknown = '';
-    modelSel.replaceChildren(nameEl, ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
+    if (unset && unset.unknown) modelSel.firstChild.dataset.modelUnknown = '';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's

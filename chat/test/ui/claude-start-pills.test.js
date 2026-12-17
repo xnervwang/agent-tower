@@ -100,7 +100,7 @@ test('the page loads the files in place, and chat.js wires them in', () => {
   assert.match(PAGE, /SP\.unsetName\(models\.list, models\.selection \|\| 'claude\/default', \{ pill: MN\.pillName, listed: listedName, unlisted: P\.modelLabel \}\)/,
     'the model button names the pick, Default while the page has none, before a model runs');
   assert.match(PAGE, /const effort = loading \|\| \(unset && unset\.unknown\) \? null : effortNow\(\);/, 'no effort after an unknown model');
-  assert.match(PAGE, /if \(unset && unset\.unknown\) nameEl\.dataset\.modelUnknown = '';/, 'the unknown model marked for the sheet');
+  assert.match(PAGE, /if \(unset && unset\.unknown\) modelSel\.firstChild\.dataset\.modelUnknown = '';/, 'the unknown model marked for the sheet');
   assert.match(PAGE, /if \(id === 'mode' && SP && o\.pending === true\) \{ SP\.placeholder\(sel, document\);/, 'a pending mode shows the placeholder');
   assert.match(PAGE, /modePick\.toggleAttribute\('data-pending', pending\);/, 'the mode button marked while pending');
   assert.match(PAGE, /const drawn = pending \? 'default' : value;/, 'with Manual\'s icon, as the panel keeps it');
