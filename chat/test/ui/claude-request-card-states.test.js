@@ -37,7 +37,8 @@ test('a turn whose last row is a call you stopped has no Interrupted row, on a C
   assert.ok(at >= 0);
   const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.match(body, /if \(AGENT !== 'Claude Code'\) return false;/);
-  assert.match(body, /last\.item\.kind !== 'tool'/);
+  assert.match(body, /last\.item\.kind === 'permission' && last\.item\.toolItem\) last = nodes\.get\(last\.item\.toolItem\);/, 'a request stands for its call');
+  assert.match(body, /last\.item\.kind !== 'tool'/, 'any call: Edit, Write, Bash');
   assert.match(body, /o\.label === 'Stopped' \|\| o\.label === 'Interrupted'/);
   assert.doesNotMatch(body, /Declined/, 'a declined call keeps the Interrupted row');
 });

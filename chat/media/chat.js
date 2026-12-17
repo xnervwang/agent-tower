@@ -6323,11 +6323,13 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
-  /* Whether, on a Claude Code page, the turn's last row is a call you stopped, one whose row already ends in Stopped or
-     Interrupted: the Claude Code panel's new look then draws no Interrupted row under it. */
+  /* Whether, on a Claude Code page, the turn's last row is a call you stopped (an Edit, Write or Bash among them), one
+     whose row already ends in Stopped or Interrupted: the Claude Code panel's new look then draws no Interrupted row
+     under it. A request the call waited on stands for its call. */
   function stoppedCallEnds(turn) {
     if (AGENT !== 'Claude Code') return false;
-    const last = turnLast.get(turn);
+    let last = turnLast.get(turn);
+    if (last && last.item && last.item.kind === 'permission' && last.item.toolItem) last = nodes.get(last.item.toolItem);
     if (!last || !last.item || last.item.kind !== 'tool') return false;
     const o = P.outcomeOf(AGENT, last.item);
     return !!o && (o.label === 'Stopped' || o.label === 'Interrupted');
