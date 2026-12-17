@@ -215,6 +215,7 @@ const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
+const stepGuard = require('./lib/step-guard');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
@@ -567,6 +568,17 @@ async function main() {
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
     void frame;
   };
+  /* A step in a lib/ module that throws fails as "<step>: the step ran to its end", with a picture of the window as it
+     was, and the run goes on to the steps after it while the window is still there (lib/step-guard.js); the summary
+     comes at the end as ever. A step written out in this file that throws still ends the run (the catch below). */
+  stepGuard.guardSteps(path.join(__dirname, 'lib'), {
+    gone: () => page.isClosed() || (!!w.proc && w.proc.exitCode !== null),
+    onThrow: async (e) => {
+      const at = stepNow;
+      check(false, `${at}: the step ran to its end`, (e && e.stack) || String(e));
+      try { await shot(`99-failure-${at}`, { expect: `The window as it was when the step ${at} failed.`, note: String(e && e.message) }); } catch (_) { /* no window */ }
+    },
+  });
   /* Runs `body` in the extension host with the chat pages' test handle in `api` (lib/window.js CHAT). */
   const ext = (body, arg, ms) => call(`${CHAT} ${body}`, arg, ms);
   const ownSource = async () => (await ext('return api.test.source ? api.test.source.id : "";')) || 'opencode';
@@ -1110,7 +1122,8 @@ async function main() {
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
-           that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
+           that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
+           panel draws a new conversation's ring. Each head carries the count and the window
            with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
            ringShare). */
         const ringAt = async (pct, text) => {
@@ -1126,8 +1139,8 @@ async function main() {
         };
         const nearlyFull = await ringAt(98, '31.4k of 32.0k tokens'), unused = await ringAt(0, '0 of 32.0k tokens');
         await ringAt(90, '28.8k of 32.0k tokens');
-        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'hidden',
-          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used no arc is drawn', { nearlyFull, unused });
+        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'visible' && unused.dash === 6,
+          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used the arc is its least share, 6 of 100', { nearlyFull, unused });
 
         // 4x. Fork from the chat tab's menu.
         const forkItems = await tabMenu((await tabOf(sessionId) || {}).label || '');
@@ -3522,11 +3535,11 @@ async function main() {
             return (await chat10.evaluate(() => document.body.dataset.status)) === 'idle' ? true : null;
           }, real ? 180000 : 30000, 500);
         }
-        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(!after.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n', 'sending a message saves the edited file first, so OpenCode reads what the editor shows', after);
         /* With agentTower.chat.autosave off a message goes with the edited file left unsaved. */
         await setting('agentTower.chat.autosave', false);
-        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false });
           await e.edit((b) => b.replace(new vscode.Range(0, 0, d.lineCount, 0), "edited and not saved\\n"));
           return d.isDirty;`, unsaved);
@@ -3538,12 +3551,12 @@ async function main() {
           await until(async () => (await chat10b.evaluate(() => document.body.dataset.status)) === 'idle'
             && await chat10b.evaluate(() => /Sent with the file unsaved\./.test(document.getElementById('log').textContent)) || null, real ? 180000 : 30000, 500);
         }
-        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(dirtyAgain === true && unsavedAfter.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n',
           'with agentTower.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
         await setting('agentTower.chat.autosave', undefined);
         /* Put back as on disk, so that no window is left with an unsaved file. */
-        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           if (d) { await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false }); await vscode.commands.executeCommand("workbench.action.files.revert"); }
           return true;`, unsaved).catch(() => {});
         if (process.platform !== 'win32') {

@@ -2826,7 +2826,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
       const page = menuPage(ctx);
       if (!page || typeof ctx.path !== 'string' || !ctx.path) return false;
-      try { await page.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+      try { return await page.revealFile(ctx.path); } catch (e) { tell(e.message); return false; }
     }),
     vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
       const page = menuPage(ctx);
