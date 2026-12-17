@@ -313,7 +313,7 @@ test('the button is drawn as Claude Code\'s panel draws it: the input\'s backgro
   assert.match(rules['.earlier'], /overflow-anchor: none;/);
   const btn = rules['.earlier-btn'];
   for (const d of ['padding: 6px 8px;', 'border: 1px solid #ffffff1a;', 'border-radius: 2px;', 'background-color: var(--vscode-input-background);',
-    'color: var(--vscode-foreground);', 'font-weight: 500;']) assert.ok(btn.includes(d), d);
+    'color: var(--vscode-foreground);', 'font-size: var(--vscode-chat-font-size, 13px);', 'font-weight: 500;', 'line-height: normal;']) assert.ok(btn.includes(d), d);
   assert.match(CSS, /body\.vscode-light \.earlier-btn \{\n  border-color: #00000012;\n\}/);
   assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn,\nbody\.vscode-high-contrast-light \.earlier-btn \{\n  border-color: var\(--vscode-contrastBorder\);\n\}/);
   assert.match(rules['.earlier-btn:not(:disabled):hover'], /filter: brightness\(1\.1\);/);

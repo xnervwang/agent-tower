@@ -556,8 +556,10 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   border-radius: 2px;
   background-color: var(--vscode-input-background);
   color: var(--vscode-foreground);
-  font-family: inherit;
+  font-family: var(--vscode-chat-font-family, inherit);
+  font-size: var(--vscode-chat-font-size, 13px);
   font-weight: 500;
+  line-height: normal;
   cursor: pointer;
 }
 body.vscode-light .earlier-btn {
