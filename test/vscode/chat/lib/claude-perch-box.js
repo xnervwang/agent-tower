@@ -8,14 +8,14 @@
  * look draws it (chat/media/claude-perch.js paintBox, chat/media/claude-perch.css): on a new conversation's empty page
  * it stands on the box's top, its right edge 20px in from the box's, 12 cells by 8 (36 by 24 at a scale of 1), hidden
  * from screen readers, in Claude's orange #d97757 with eyes #20110a, its shade the orange 88% into black and the z of
- * its sleep in the quiet ink; 1.6s after it shows it greets, moving through its frames, then stands again; it is drawn
+ * its sleep in the quiet ink; 1.6s after it shows it greets, moving through its frames; it is drawn
  * in Default High Contrast too; once a message is sent and the log has its rows it is gone. In Default Dark Modern;
  * lengths within half a pixel, or a screen pixel where the window is zoomed out (lib/screen-px.js). The theme is put
  * back as it was.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const SP = require('./screen-px');
-const { BOX_FRAMES } = require('../../../../chat/media/claude-perch.js');
+const { BOX_FRAMES, GREET } = require('../../../../chat/media/claude-perch.js');
 
 /* In the page: the figure, its picture's box and the message box's, its colours and its frame. */
 function readBox() {
@@ -34,7 +34,8 @@ function readBox() {
   const quiet = getComputedStyle(probe).color;
   probe.remove();
   return { shown: getComputedStyle(p).visibility === 'visible' && svg.getClientRects().length > 0, hidden: p.getAttribute('aria-hidden'), first: box.firstElementChild === p,
-    svg: r(svg), box: r(box), fills, shade, quiet, frame: paths.map((q) => q.getAttribute('d') || '') };
+    svg: r(svg), box: r(box), fills, shade, quiet, frame: paths.map((q) => q.getAttribute('d') || ''),
+    moves: (() => { const b = window.ClaudePerch && window.ClaudePerch.boxPerchOf(box); return b && b.play ? b.play.now().seq : ''; })() };
 }
 
 async function run(t) {
@@ -57,11 +58,15 @@ async function run(t) {
     check(near(v.svg.width, 12 * cell) && near(v.svg.height, 8 * cell), 'claude-perch-box: 12 cells by 8, 36 by 24 at a scale of 1', v.svg);
     check(v.fills[0] === 'rgb(217, 119, 87)' && v.fills[2] === 'rgb(32, 17, 10)' && v.fills[1] === v.shade && v.fills[3] === v.quiet,
       'claude-perch-box: Claude\'s orange #d97757, eyes #20110a, its shade the orange 88% into black, the z in the quiet ink', v);
-    /* It greets 1.6s after it shows: a frame other than its standing one, and then standing again. */
-    const moved = await until(async () => { const x = await f.evaluate(readBox).catch(() => null); return x && x.frame.join() !== BOX_FRAMES[0].join() ? x : null; }, 6000);
-    check(!!moved, 'claude-perch-box: soon after it shows it greets, moving through its frames', moved && moved.frame);
-    const stood = await until(async () => { const x = await f.evaluate(readBox).catch(() => null); return x && x.frame.join() === BOX_FRAMES[0].join() ? x : null; }, 8000);
-    check(!!stood, 'claude-perch-box: after its greeting it stands again', stood && stood.frame);
+    /* It greets 1.6s after it shows: a frame of its greeting other than its standing one, its moves saying it greets.
+       How long the greeting takes is the page's timers', which a window out of sight slows; its end is the unit
+       checks' (chat/test/ui/claude-perch-box.test.js). */
+    const greets = new Set(GREET.map(([i]) => BOX_FRAMES[i].join()));
+    const moved = await until(async () => {
+      const x = await f.evaluate(readBox).catch(() => null);
+      return x && x.frame.join() !== BOX_FRAMES[0].join() ? x : null;
+    }, 8000);
+    check(!!moved && greets.has(moved.frame.join()) && moved.moves === 'greet', 'claude-perch-box: soon after it shows it greets, moving through its frames', moved && { frame: moved.frame, moves: moved.moves });
     await shot('claude-perch-box-01-dark', { features: ['claude-perch-box'], part: EDITOR,
       expect: 'A new Claude Code chat tab in Dark Modern with no messages. On the top edge of the message box at the bottom, near its right end, a small orange pixel creature with two dark eyes stands with its feet on the box\'s edge, about as wide as two lines of text are high. Not: the creature inside the box, floating away from the edge, over the box\'s right corner, or cut off.' });
     await theme('Default High Contrast');
