@@ -48,7 +48,7 @@ function readCodexMenu() {
     if (!c.classList.contains('cx-pop-item')) return `[${c.textContent.trim()}]`;
     const name = (c.querySelector('.cx-pop-name') || c).textContent.trim();
     if (name !== 'Upgrade for higher limits') return name;
-    const icons = [...c.querySelectorAll('.codicon')].map((i) => [...i.classList].find((k) => k.startsWith('codicon-') && k !== 'codicon-modifier-spin'));
+    const icons = [...c.querySelectorAll('.codicon')].map((i) => ([...i.classList].find((k) => k.startsWith('codicon-') && k !== 'codicon-modifier-spin') || '').slice('codicon-'.length));
     return `${name} {${icons.join(' ')}}${c.disabled ? ' (off)' : ''}`;
   });
 }
