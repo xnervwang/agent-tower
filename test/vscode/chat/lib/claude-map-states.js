@@ -111,7 +111,9 @@ function read() {
       dot.className = 'map-dot dot-background';
       main.prepend(dot);
       const s = getComputedStyle(dot);
-      ring = { color: s.borderTopColor, width: parseFloat(s.borderTopWidth), scale: s.scale, size: dot.offsetWidth };
+      /* The ring is an inset shadow (claude-map-states.css): its colour and how far it reaches in. */
+      const shadow = /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(s.boxShadow);
+      ring = { color: shadow ? shadow[1] : s.borderTopColor, width: shadow ? parseFloat(shadow[2]) : parseFloat(s.borderTopWidth), scale: s.scale, size: dot.offsetWidth };
       dot.remove();
     }
   }
@@ -160,8 +162,8 @@ async function run(t) {
       await c.f.press('#input', 'Enter');
       const map = await when((r) => r.theme === tag && r.open && !!r.ring);
       check(!!map && map.mark === GREEN, `${tag}: the Agent map marks what runs in the tab marks' green, ${GREEN}`, map || await now());
-      check(!!map && map.ring.color === GREEN && Math.abs(map.ring.size * Number(map.ring.scale) - 12) <= 0.5 && Math.abs(map.ring.width * Number(map.ring.scale) - 2) <= 0.5,
-        `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 2px in that green`, map || await now());
+      check(!!map && map.ring.color === GREEN && Math.abs(map.ring.size * Number(map.ring.scale) - 12) <= 0.5 && Math.abs(map.ring.width * Number(map.ring.scale) - 3) <= 0.5,
+        `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 3px in that green, as the panel draws its own row's`, map || await now());
       check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
         `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
       const opts = { features: ['claude-map-states'], part: common.EDITOR,
