@@ -92,12 +92,18 @@ test('a folded request\'s title has its words 14px in on every line, the dot in 
   assert.equal(of(LOOK, open)['padding-left'], undefined, 'the open title keeps its own start');
 });
 
-test('an MCP call\'s row has nothing under its head while the call waits on its request', () => {
-  const sel = `${CC} .tool.mcp-row.waiting > .tool-body`;
+test('an MCP call\'s row, the editor\'s problems among them, has nothing under its head while it waits on its request or once declined or stopped with no words', () => {
+  const sel = `${CC} .tool.mcp-blank > .tool-body`;
   assert.deepEqual(of(WAITS, sel), { display: 'none' });
-  /* chat.css shows an MCP row's box while anything in it is not hidden; this outweighs that. */
-  const shown = 'body .tool.mcp-row > .tool-body:not(:has(> :not([hidden])))';
-  assert.ok(of(CHAT, shown), 'chat.css hides an MCP row\'s box with nothing shown');
+  /* An open row's box and a prompt's are drawn as blocks; this outweighs both. */
+  for (const shown of ['.tool.open > .tool-body', '.tool.has-prompt > .tool-body']) {
+    assert.equal(of(CHAT, shown).display, 'block');
+    assert.ok(compare(specificity(sel), specificity(shown)) > 0, `the blank row's rule outweighs ${shown}`);
+  }
+  /* Any MCP call is marked, the editor's problems too, whose row is not an MCP tool's row. */
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && \/\^mcp__\/\.test\(String\(item\.name \|\| ''\)\)\);/);
   assert.match(PAGE, /const waiting = item\.state === 'running' && !!item\.permissionItem;/);
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-row', mcp\);/);
+  assert.match(PAGE, /const blank = entry\.el\.classList\.contains\('mcp-call'\) && \(waiting \|\| \(!!declined && !declined\.reason\)\);\s*entry\.el\.classList\.toggle\('mcp-blank', blank\);/);
+  /* Such a row opens nothing, so it says nothing of opening. */
+  assert.match(PAGE, /if \(entry\.el\.classList\.contains\('mcp-bare'\) \|\| blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
 });
