@@ -30,6 +30,10 @@ function viewOf(now, files) {
   ], now);
 }
 
+/* The path a box in an image's place is known by on the page: a reply's drive path in a link or an image is written
+   there with forward slashes (media/composer.js driveSlashes), so C:\w\x.png is the box of C:/w/x.png. */
+const shownPath = (p) => (/^[A-Za-z]:\\/.test(p) ? p.replace(/\\/g, '/') : p);
+
 /* What the reply shows for each image: drawn, with its width, or the words in its place. */
 function readImages() {
   const r = [...document.querySelectorAll('#log .msg.reply')].pop();
@@ -63,14 +67,14 @@ async function run(t) {
     await chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now(), files));
     const got = await until(async () => {
       const x = await chat.evaluate(readImages);
-      return x && x['small square'] && (x[files.big] || x['big picture']) && (x[files.noise] || x.noise) ? x : null;
+      return x && x['small square'] && (x[shownPath(files.big)] || x['big picture']) && (x[shownPath(files.noise)] || x.noise) ? x : null;
     }, 30000) || await chat.evaluate(readImages);
     const small = got && got['small square'];
     check(!!small && small.drawn && small.w === 8, "a Codex reply's local image within 8 MB is drawn", got);
-    const big = got && (got[files.big] || got['big picture']);
+    const big = got && (got[shownPath(files.big)] || got['big picture']);
     check(!!big && !big.drawn && big.text === 'The file is 8.8 MB, over the 8 MB limit for images.',
       "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit, as the Claude Code page does", got);
-    const noise = got && (got[files.noise] || got.noise);
+    const noise = got && (got[shownPath(files.noise)] || got.noise);
     check(!!noise && !noise.drawn && noise.text === 'The file is 8.6 MB, over the 8 MB limit for images.',
       'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);
     await shot('cx-replyimg-01-limit', { features: ['images in replies'], part: EDITOR,
@@ -81,4 +85,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf };
+module.exports = { run, viewOf, shownPath };
