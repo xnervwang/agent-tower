@@ -4956,6 +4956,10 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

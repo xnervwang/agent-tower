@@ -48,7 +48,7 @@ test("a page command marked over stands in for the agent's of its name, in the m
   assert.deepEqual(items.map((c) => [c.name, c.page]), [['copy', true], ['compact', false]]);
   assert.deepEqual(X.typedPageCommand('/copy 2', page, agent), { name: 'copy', text: '2' });
   assert.equal(X.typedPageCommand('/compact', [{ name: 'compact', args: true }], agent), null, 'without over the agent\'s goes');
-  assert.match(HOST, /\{ name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true \}/);
+  assert.match(HOST, /\{ name: 'copy', description: 'Copy the last response to clipboard \(\/copy 2 for the one before\)', icon: 'copy', args: true, over: true \}/);
   assert.match(HOST, /if \(name === 'export'\) return exportConversation\(typeof text === 'string' \? text : ''\);/);
 });
 
