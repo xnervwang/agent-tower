@@ -12731,10 +12731,10 @@
     if (CT) CT.tick();
     /* A Claude Code request that waits with no turn running has no working line, as no turn works (running()). */
     if (!running()) {
+      const was = statusEl.hidden;
       /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
-      const was = statusEl.hidden;
       statusEl.hidden = !asked;
       if (was !== statusEl.hidden && !resetting) markLines();
       statusEl.removeAttribute('data-compacting');

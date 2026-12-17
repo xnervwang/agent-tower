@@ -122,15 +122,16 @@ test('renderStatus marks the rows again as the working line shows or hides, not 
   const from = PAGE.indexOf('  function renderStatus() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  }\n', from));
   const sets = body.match(/statusEl\.hidden = /g) || [];
-  const again = body.match(/const was = statusEl\.hidden;\n\s*statusEl\.hidden = [^\n]+\n\s*if \(was !== statusEl\.hidden && !resetting\) markLines\(\);/g) || [];
+  const again = body.match(/statusEl\.hidden = [^\n]+\n\s*if \(was !== statusEl\.hidden && !resetting\) markLines\(\);/g) || [];
   assert.ok(sets.length > 0);
   assert.equal(again.length, sets.length, 'each place it shows or hides the line');
+  assert.equal((body.match(/const was = statusEl\.hidden;/g) || []).length, sets.length, 'from what it was before');
 });
 
 test('the room under the end is the same under each, clear of the bar\'s fading strip', () => {
   const fade = px(/\n {2}--fade: ([^;]+);/.exec(CSS)[1]);
   assert.equal(fade, 24, 'the bar keeps the log 24px over the box (chat.css #bottom)');
-  const sel = `${PAGES} #log > [data-log-end]:not(#status, #queued)`;
+  const sel = `${PAGES} #log > [data-log-end]:not(#status)`;
   const room = px(of(CHAT, sel)['margin-bottom']);
   assert.ok(room > 0, `${room}px over the strip`);
   /* Over every rule that gives a row that can end the log its own room under it, such as the note's (claude-log-gaps.css). */

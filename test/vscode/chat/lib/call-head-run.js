@@ -7,13 +7,16 @@
  * The head of a call's row on a Claude Code page as one run of text, as the Claude Code panel's new look writes it
  * (media/tool-file-row.css), for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js), in
  * an editor tab in Dark 2026. Rows built as chat.js builds them go in the log, each held to a narrow width, and read:
- *   HR1  a Grep row 200px wide: its pattern and folder wrap onto a second line that starts under the tool's name, the
- *        count stays at the end of the first line, nothing of the words is cut
+ *   HR1  a Grep row 200px wide: its pattern and folder wrap from the tool's name, nothing of them cut, over the row's
+ *        whole width; the count beside them or on a line of its own under them, over none of their words
  *   HR2  a Read row with a range 150px wide: the range wraps between its words
- *   HR3  an Edit row with a long file name and a Declined state 180px wide: the file's name whole on two lines or more,
- *        the state on the first line
+ *   HR3  an Edit row with a long file name and a Declined state 180px wide: the file's name whole, not pressed into a
+ *        narrow column, Declined over none of its words
  *   HR4  a row wide enough for its words: one line, the state after them on it, the words 3px after the name's box,
  *        which ends with its space
+ *   HR5  an MCP call's row the user declined, 210px wide as on a page 262 pixels wide: "Rates MCP · lookup rate" and
+ *        what it works on written from the row's left, not pressed into a narrow column, nothing cut; Declined and
+ *        Request on one line, over none of the words and not over each other
  * Lengths within half a pixel. The rows are taken out again and the theme put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -44,11 +47,24 @@ function readRuns() {
       cut: cs.textOverflow !== 'clip' || cs.whiteSpace !== 'normal', rangeLines: range ? lines(range) : 0, rangeSpace: range ? getComputedStyle(range).whiteSpace : '',
       text: words.textContent };
   };
+  /* Whether boxes `a` and `b` overlap by more than half a pixel. */
+  const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const wordsOf = (row) => [...row.querySelectorAll('.tool-lead > *')].flatMap((e) => rects(e).map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })));
+  const covers = (row, part) => { const p = row.querySelector(part); return !!p && rects(p).length > 0 && wordsOf(row).some((w) => over(w, box(p))); };
   const grep = mk(head('Grep', '<span class="tool-pattern">expense_total_for_the_month</span> <span class="tool-folder">expenses</span>', '3 files'), 200);
   const readRow = mk(head('Read', 'report.py', '', '<span class="tool-range"> (from line 20)</span>'), 150);
   const edit = mk(head('Edit', 'a_rather_long_name_for_the_file_it_changes.ts', 'Declined'), 180);
   const wide = mk(head('Glob', '<span class="tool-pattern">*.ts</span>', '2 files'), 600);
-  return { grep: read(grep), read: read(readRow), edit: read(edit), wide: read(wide) };
+  const mcp = mk('<div class="tool tl mcp-row mcp-call state-declined" data-tool="mcp__rates__lookup_rate"><div class="tool-head" role="button" tabindex="0"><span class="tool-lead"><span class="tool-name">Rates MCP</span><span class="tool-summary">lookup rate</span> <span class="tool-about">groceries</span></span><span class="tool-dir" hidden></span><span class="tool-state declined">Declined</span><span class="tool-request" role="button"><span class="tool-request-words">Request</span></span><span class="chev"></span></div></div>', 210);
+  const both = (row) => ({ ...read(row), headWidth: row.querySelector('.tool-head').getBoundingClientRect().width, leadWidth: row.querySelector('.tool-lead').getBoundingClientRect().width,
+    stateOver: covers(row, '.tool-state'), requestOver: covers(row, '.tool-request') });
+  const m = both(mcp);
+  const st = box(mcp.querySelector('.tool-state')), rq = box(mcp.querySelector('.tool-request'));
+  m.partsMeet = over(st, rq);
+  m.partsLevel = Math.abs((st.top + st.bottom) / 2 - (rq.top + rq.bottom) / 2);
+  m.aboutCut = getComputedStyle(mcp.querySelector('.tool-about')).textOverflow !== 'clip';
+  return { grep: both(grep), read: read(readRow), edit: both(edit), wide: read(wide), mcp: m };
 }
 
 function clearRuns() {
@@ -73,18 +89,23 @@ async function run(t) {
     const r = await c.f.evaluate(readRuns).catch((e) => ({ error: String(e) }));
     if (!check(!!r && !r.error, 'the rows go in', r)) return;
     // HR1.
-    check(r.grep.leadDisplay === 'flow-root' && r.grep.lines >= 2 && near(r.grep.lastLeft, r.grep.nameLeft) && !r.grep.cut,
-      "a Grep row 200px wide: its words wrap onto a line that starts under the tool's name, nothing cut", r.grep);
-    check(near(r.grep.stateTop, r.grep.nameTop, 2) && r.grep.stateLeft >= r.grep.leadRight - 0.5, 'its count at the end of the first line', r.grep);
+    check(r.grep.leadDisplay === 'flow-root' && r.grep.lines >= 2 && near(r.grep.lastLeft, r.grep.nameLeft) && !r.grep.cut && !r.grep.stateOver,
+      "a Grep row 200px wide: its words wrap onto a line that starts under the tool's name, nothing cut, the count over none of them", r.grep);
+    check(r.grep.leadWidth >= r.grep.headWidth * 0.75 || r.grep.lines === 1, "and over the row's width, not pressed into a narrow column beside the count", r.grep);
     // HR2.
     check(r.read.rangeSpace === 'pre-wrap' && r.read.rangeLines >= 2, "a Read's range wraps between its words on a row 150px wide", r.read);
     // HR3.
-    check(r.edit.lines >= 2 && !r.edit.cut && near(r.edit.stateTop, r.edit.nameTop, 2), "an Edit's long file name whole on two lines or more, Declined on the first line", r.edit);
+    check(!r.edit.cut && !r.edit.stateOver && (r.edit.leadWidth >= r.edit.headWidth * 0.75 || r.edit.lines === 1),
+      "an Edit's long file name whole, not pressed into a narrow column, Declined over none of it", r.edit);
     // HR4.
     check(r.wide.lines === 1 && r.wide.stateLeft >= r.wide.leadRight + 5.5 && near(r.wide.stateTop, r.wide.nameTop, 2) && near(r.wide.wordsLeft - r.wide.nameRight, 3),
       "a row wide enough: one line, the state after the words on it, the words 3px after the name's box, which ends with its space", r.wide);
+    // HR5.
+    check(!r.mcp.cut && !r.mcp.aboutCut && near(r.mcp.lastLeft, r.mcp.nameLeft, 1) && (r.mcp.leadWidth >= r.mcp.headWidth * 0.75 || r.mcp.lines === 1),
+      "a declined MCP call's row 210px wide: its words from the row's left, not pressed into a narrow column, nothing cut", r.mcp);
+    check(!r.mcp.stateOver && !r.mcp.requestOver && !r.mcp.partsMeet && r.mcp.partsLevel <= 2, 'Declined and Request on one line, over none of the words and not over each other', r.mcp);
     await shot('call-head-run-01-dark', { features: ['call-head-run'], part: common.EDITOR,
-      expect: 'A Claude Code chat tab in Dark 2026 after one reply, with four narrow call rows at the end of the log: "Grep expense_total_for_the_month expenses" wrapped onto a second line that starts under "Grep", with "3 files" at the end of the first line; "Read report.py (from line 20)" with the range wrapped between its words; "Edit" with a long file name written whole over two lines and "Declined" at the end of the first; "Glob *.ts" on one line with "2 files" at its right. Not: any of the words cut short with "…".' });
+      expect: 'A Claude Code chat tab in Dark 2026 after one reply, with four narrow call rows at the end of the log: "Grep expense_total_for_the_month expenses" wrapped onto a second line that starts under "Grep", with "3 files" beside it or under it; "Read report.py (from line 20)" with the range wrapped between its words; "Edit" with a long file name written whole and "Declined" beside it or under it; "Glob *.ts" on one line with "2 files" at its right; "Rates MCP · lookup rate groceries" across the row with "Declined" and "Request" side by side beside it or on the line under it. Not: any of the words cut short with "…", words squeezed into a narrow column of one or two words a line, or a pill drawn over words.' });
   } finally {
     await c.f.evaluate(clearRuns).catch(() => {});
     await c.close();
