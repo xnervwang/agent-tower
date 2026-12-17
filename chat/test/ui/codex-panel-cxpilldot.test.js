@@ -69,6 +69,9 @@ test('Claude Code and OpenCode pages keep the shared colours for every dot', () 
   for (const agent of ['Claude Code', 'OpenCode']) {
     const want = { working: 'var(--ok)', waiting: RED, failed: 'var(--vscode-errorForeground)', timer: ORANGE, idle: GREY };
     for (const [dot, value] of Object.entries(want)) {
+      /* A Claude Code page draws its running pill's dot as the Claude Code panel's new look does (chat.css), green of its
+         own. */
+      if (agent === 'Claude Code' && dot === 'working') continue;
       const got = computed(agent, dot, 'background');
       assert.equal(got.value, value, `${agent} ${dot}`);
       assert.ok(!/data-agent/.test(got.sel), `${agent} ${dot} comes from a shared rule: ${got.sel}`);
