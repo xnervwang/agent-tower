@@ -4966,6 +4966,9 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
+       says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
+    if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
     /* A new Codex conversation's first message, in a tab, in the sidebar's empty view and from New Codex Conversation in
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */

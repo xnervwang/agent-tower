@@ -393,6 +393,7 @@ const NEEDS = {
   'claude-footer-marks': [],
   'cx-goalpill': [],
   'cx-bgstop': [],
+  'cx-bedrocklogout': [],
   'cx-firstsend': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
