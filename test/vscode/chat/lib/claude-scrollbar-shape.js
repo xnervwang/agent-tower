@@ -134,7 +134,14 @@ async function run(t) {
       /* A zoomed-out window draws the lane in whole screen pixels and gives the box's widths back in whole page pixels:
          there the lane may come out up to two screen pixels off, the room for it the same as the lane. */
       check((PX > 1 ? Math.abs(l.lane - PANEL.log.lane) <= 2 * PX : l.lane === PANEL.log.lane) && l.sb === `${l.lane}px`, `(${name}) the log's lane is ${PANEL.log.lane}px, as the panel's, and the room the rail and an open request allow for (--sb) is the same`, l);
-      const top = atTop ? await thumbOf(LOG) : null;
+      /* Read with the log at its top all through: the page follows what grew in the log to its foot, and the room just
+         put in it can take it back there after the two frames logTo waits for. */
+      const top = atTop ? (await until(async () => {
+        const th = await thumbOf(LOG);
+        if (await f.evaluate(() => document.getElementById('log').scrollTop === 0)) return th;
+        await f.evaluate(logTo, false);
+        return null;
+      }, 15000, 100)) || await thumbOf(LOG) : null;
       check(!!top && top.found && near(top.width, PANEL.log.width) && near(top.right, PANEL.log.right),
         `(${name}) the log's thumb is drawn ${PANEL.log.width}px wide, its right edge ${PANEL.log.right}px left of the lane's right, as the panel's`, top);
       check(!!top && top.found && near(top.top, PANEL.log.top), `(${name}) at the log's top its thumb starts ${PANEL.log.top}px under the log's top, as the panel's`, top);
