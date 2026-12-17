@@ -52,6 +52,8 @@ test('a failed edit whose row shows its lines ends in the pill that folds them',
   assert.equal(words, 'Failed');
   assert.equal(EF.folds({ item, words, failed: true, change: EDIT }), true);
   assert.equal(EF.folds({ item, words, failed: true, change: { ...EDIT, rows: [] } }), false, 'not where it has no lines to show');
+  assert.equal(EF.folds({ item, words, failed: true, change: { ...EDIT, added: 0, removed: 0, rows: [{ k: ' ', t: 'let k = 1;' }] } }), false,
+    'nor where its change adds and removes no line, which the row does not show');
   assert.equal(EF.folds({ item, words, failed: false, change: EDIT }), false, 'nor where it did not fail of its own');
   assert.equal(EF.folds({ item: { ...item, state: 'done' }, words, failed: true, change: EDIT }), false, 'nor where it did not end in an error');
 });

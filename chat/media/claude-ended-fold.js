@@ -50,9 +50,11 @@
   function folds(o = {}) {
     const it = o.item && typeof o.item === 'object' ? o.item : {};
     if (!o.words) return false;
-    const ended = (!!o.declined && it.state !== 'done') || it.state === 'aborted' || (!!o.failed && it.state === 'error');
     const change = o.change && typeof o.change === 'object' ? o.change : null;
-    return ended && !!change && Array.isArray(change.rows) && change.rows.length > 0;
+    if (!change || !Array.isArray(change.rows) || change.rows.length === 0) return false;
+    /* A failed edit whose change adds and removes no line shows no lines (claude-edit-failure.js), so nothing folds. */
+    const failed = !!o.failed && it.state === 'error' && change.rows.some((r) => r && (r.k === '+' || r.k === '-'));
+    return (!!o.declined && it.state !== 'done') || it.state === 'aborted' || failed;
   }
 
   /* Whether the row's state is a count that folds the row's change `change`, which has lines to show: the state shows the
