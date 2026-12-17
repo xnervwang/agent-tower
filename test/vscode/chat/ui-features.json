@@ -1650,4 +1650,7 @@
 ,{ "id": "claude-mcp-add-form", "what": "The Add MCP server form of a Claude Code page's MCP servers dialog as Claude Code's panel's new look draws it: one-line boxes and choices 26.2px high on lines 1.4 high, what is typed in the editor's font, the two boxes for lines three lines high, the choices with the panel's own corner and Transport's words stdio, HTTP and SSE, the dialog's well under the boxes in a dark theme, and Learn more about MCP under a hairline 12px under its button; the filter of the list with the panel's magnifier and Add server 97.5px by 24.2px in the title bar",
   "steps": ["t1-menu-mcp"], "looks": ["t1-menu-mcp-03-add-form"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "model-name-steady", "what": "The model button of a Claude Code conversation keeps its words while its turns run, for a model the settings name with the [1m] mark of its window and the program applies without it: each turn names the model with the mark and the program's options name it without once the turn has ended, and the button names one model by the same words before, through and after the turns, its words never cut",
+  "steps": ["model-name-steady"], "looks": ["model-name-steady-01-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

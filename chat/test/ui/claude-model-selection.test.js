@@ -42,7 +42,7 @@ test('another choice: the row of the model the conversation runs, as before', ()
 test('the page takes the choice with its list and makes a pick the choice at once; the panel sends it', () => {
   assert.match(PAGE, /models = \{ list, free, error: m\.error \? String\(m\.error\) : '', selection: typeof m\.selection === 'string' \? m\.selection : '' \};/,
     'the list\'s message gives the choice');
-  assert.match(PAGE, /\} else if \(row\.dataset\.modelId && row\.dataset\.modelId !== menuCurrent\(\)\) \{\n(\s*\/\*[^\n]*\*\/\n)?\s*models\.selection = row\.dataset\.modelId;\n\s*api\.postMessage\(\{ type: 'setModel', id: row\.dataset\.modelId \}\);/,
+  assert.match(PAGE, /\} else if \(row\.dataset\.modelId && row\.dataset\.modelId !== menuCurrent\(\)\) \{\n(\s*\/\*[^\n]*\*\/\n)?\s*models\.selection = row\.dataset\.modelId;\n\s*modelPicked = row\.dataset\.modelId;\n\s*api\.postMessage\(\{ type: 'setModel', id: row\.dataset\.modelId \}\);/,
     'a row picked is the choice before the pick is sent');
   assert.match(PANEL, /selection = typeof this\.conversation\.modelSelection === 'function' \? String\(this\.conversation\.modelSelection\(\) \|\| ''\) : '';/, 'the panel asks the conversation');
   assert.match(PANEL, /this\.post\(\{ type: 'models', models: shown\.map\(modelForPage\), current, \.\.\.\(selection \? \{ selection \} : \{\}\), error: this\.modelsError \}\);/,

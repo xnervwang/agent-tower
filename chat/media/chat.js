@@ -2044,6 +2044,15 @@
   /* The name the model button gives model `id` when the model list has none for it: a Claude model by its family and
      version, as the Claude Code panel names it (global.anthropic.claude-opus-5-5[1m] is Opus 5.5), else the id without
      the agent's prefix. */
+  /* Whether two model ids `a` and `b` that differ name one model: alike without the provider's "claude/", the [1m]
+     mark of a million-token window and the region of an Amazon Bedrock inference profile ("global.anthropic.",
+     "us.anthropic."), as a Claude Code turn names the model it runs with the mark and the program applies it in full
+     without. */
+  const bareModelId = (id) => String(id || '').replace(/^claude\//, '').replace(/\[1m\]$/i, '').replace(/^(?:[a-z]{2,6}\.)?anthropic\./i, '');
+  function namesOneModel(a, b) {
+    const x = String(a || ''), y = String(b || '');
+    return !!x && !!y && x !== y && bareModelId(x) === bareModelId(y);
+  }
   function modelLabel(id) {
     const s = String(id || '').replace(/^(claude|codex)\//, '');
     const cap = (w) => w[0].toUpperCase() + w.slice(1).toLowerCase();
@@ -2431,7 +2440,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, blankRuns, BLANK_RUNS_MAX, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, namesOneModel, blankRuns, BLANK_RUNS_MAX, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord };
 }));
 
 (function () {
@@ -10991,7 +11000,10 @@
     askAccount(h);
     paintRing();
 
-    if (h.model && modelSel.dataset.current !== h.model.id) {
+    /* A turn has begun since a model was picked on the page, whose change has come by then. */
+    if (running()) modelPicked = '';
+    if (h.model && modelSel.dataset.current !== h.model.id && !keepsModelName(h.model.id)) {
+      modelPicked = '';
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
@@ -13036,6 +13048,15 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  /* The model a row of the model list picked on the page names, until the conversation names it or a turn begins
+     (applyHead). */
+  let modelPicked = '';
+  /* Whether the model button keeps the model it names when the conversation names model `id`: on a Claude Code page,
+     the same model by another id (P.namesOneModel), as a turn names its model with the [1m] mark of its window and the
+     program applies it in full without once the turn has ended, so that the button's words do not change back and
+     forth with each turn; not once a row of that model was picked on the page. */
+  const keepsModelName = (id) => AGENT === 'Claude Code' && P.namesOneModel(modelSel.dataset.current, id)
+    && !(modelPicked && (modelPicked === id || P.namesOneModel(modelPicked, id)));
   const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
 
   /* Whether the model's pill has a line of its own over the buttons: in a narrow box (chat.css, @container composer,
@@ -13233,7 +13254,8 @@
     const free = C.onlyFreeModels(list);
     /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
     models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
-    modelSel.dataset.current = (head && head.model && head.model.id) || m.current || '';
+    const named = (head && head.model && head.model.id) || m.current || '';
+    if (!keepsModelName(named)) modelSel.dataset.current = named;
     modelSel.dataset.free = free ? 'true' : 'false';
     paintModelBtn(false);
     renderModelMenu();
@@ -13454,6 +13476,7 @@
     } else if (row.dataset.modelId && row.dataset.modelId !== menuCurrent()) {
       /* The pick is the conversation's choice from now on; a pick that fails has the list told again. */
       models.selection = row.dataset.modelId;
+      modelPicked = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
     }
   }
