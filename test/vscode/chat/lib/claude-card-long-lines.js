@@ -127,6 +127,11 @@ async function run(t) {
     }
     return w;
   };
+  /* The pointer off the card, over the top left of the log, once nothing on the card is under it. */
+  const away = async () => {
+    await f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
+    await until(() => f.evaluate(() => !document.querySelector('#log .permission:not(.settled) :hover')), 5000, 50);
+  };
   /* The lines `v` shows cut as cardLines cuts them for its view and fonts. */
   const fitOf = (v) => B.fits(ROWS, { width: v.page.width, height: v.page.height, chat: v.chat, code: v.code });
   /* Card `v` at the narrow width: the removed line cut, the added one whole and hung, the note and its button. */
@@ -165,15 +170,18 @@ async function run(t) {
     judgeCut('393px, dark', v);
     await page.mouse.move(5, 5);
     await shot('claude-card-long-lines-01-cut-393', { features: ['claude-card-long-lines'], part: C.EDITOR,
-      expect: 'The chat about 393 pixels wide in a dark theme beside an empty editor group. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open diff" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
+      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open diff" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
 
-    // CL2. Open diff opens the change in a diff.
-    const before = ((await C.diffTabs(call)) || []).length;
+    // CL2. Open diff opens the change in a diff, in front: the page opens it beside the chat as the card asks, so the
+    //      chat's group is brought to the front first.
+    const asked = v.request;
+    const front = async () => ((await C.diffTabs(call)) || []).find((x) => x.request === asked && x.active) || null;
+    await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
+    const behind = await until(async () => ((await front()) ? null : true), 10000, 200);
     const tapped = await C.tap(f, '#log .permission:not(.settled) > .cc-cut-note > .cc-cut-open');
-    const opened = await until(async () => { const n = ((await C.diffTabs(call)) || []).length; return n > before ? n : null; }, 15000, 200);
-    check(tapped && !!opened, 'Open diff over the box opens the change in a diff', { tapped, before, after: opened || ((await C.diffTabs(call)) || []).length });
-    await call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && x.input.modified.scheme === "agenttowerchat-diff"));
-      return true;`).catch(() => {});
+    const opened = await until(front, 15000, 200);
+    check(!!behind && tapped && !!opened, 'Open diff over the box opens the change in a diff, in front', { behind: !!behind, tapped, after: opened || await C.diffTabs(call) });
+    await away();
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
     got = await sizeTo(WIDE);
@@ -193,12 +201,14 @@ async function run(t) {
     await shot('claude-card-long-lines-02-fit-600', { features: ['claude-card-long-lines'], part: C.EDITOR,
       expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start about six characters in. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
     got = await sizeTo(NARROW);
+    await away();
     v = await cardIn((x) => x.page.width === NARROW && !!x.note);
     judgeCut('393px again', v);
 
     // CL4. Light and high contrast: the note, its button and the words of the cut in the theme's inks.
     for (const [kind, name] of THEMES.slice(1)) {
       await theme(name);
+      await away();
       const x = await cardIn((y) => kindOf(y) === kind && !!y.note && y.lines.length === 4);
       const d = x && x.lines[1];
       const n = x && x.note;
