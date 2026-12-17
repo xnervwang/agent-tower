@@ -177,8 +177,8 @@ const ICONS = Object.freeze({
   file: stroke('M4 1.5h5l3 3v10H4zM9 1.5v3h3'),
   folder: stroke('M1.5 4.5V13h13V5.5H8L6.5 3.5h-5z'),
   reset: stroke('M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3'),
-  /* The toolbar's buttons while only their icons show: the model, IDE context (the approval mode's are Codex's own,
-     media/codex-chrome.js modeButtonMark). */
+  /* Icons for the toolbar's model and IDE context buttons while only their icons show; the approval mode's are Codex's
+     own (media/codex-chrome.js modeButtonMark). */
   gauge: stroke('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.8-3.8M4.2 9.8h.1M8 5.8v.1M11.8 9.8h.1'),
   code: stroke('M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5'),
   /* The slash menu's rows Codex's home page adds, and the notes' and the dialog's marks. */
@@ -320,7 +320,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
   #homeMode { flex: none; width: 30px; padding: 0 6px; }
 }
 .home-glyph { flex: 0 0 auto; display: inline-flex; width: 16px; justify-content: center; padding-top: 1px; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
-/* The approval mode's icon in the button's own colour, Full access's in the warning colour, as Codex's. */
+/* The approval mode's icon takes the button's colour, so Full access's shows in the warning colour, as on Codex's
+   panel. */
 #homeMode .home-glyph { color: inherit; }
 /* The model's gauge in the colour of Codex's lesser icons. */
 #homeModel .home-glyph { color: var(--vscode-descriptionForeground); }

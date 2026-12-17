@@ -43,7 +43,7 @@
  *              and `parked` true while it has handed back its report and a command of its own still runs, when the
  *              snapshot says so (its `parked`); either has `transcript`, the file of its own transcript, when the engine
  *              names it, `model`, the model it runs on, when the engine names that, and `backgrounded`, whether its
- *              task runs in the background (true) or the foreground (false), once the engine says
+ *              task runs in the background, once the engine says
  *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it;
  *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it;
  *              `outputFile`, the file its output goes to, when the snapshot names it (its `output`), which the page's
@@ -133,7 +133,8 @@ const transcriptOf = (b) => { const p = str(b.transcript, 1000); return absolute
 const outputOf = (b) => { const p = str(b.output, 1000); return absolute(p) ? { outputFile: p } : {}; };
 /* The model a subagent runs on, as the engine names it (Claude Code's `message.model`), which its details name. */
 const subModelOf = (b) => { const m = str(b.model, 200); return m ? { model: m } : {}; };
-/* Whether a subagent's task runs in the background, once the engine said (session-manager.js placeOf()). */
+/* A subagent's `backgrounded`, kept only once the engine has said where its task runs (session-manager.js
+   placeOf()). */
 const subPlaceOf = (b) => (typeof b.backgrounded === 'boolean' ? { backgrounded: b.backgrounded } : {});
 const newestLast = (a, b) => (a.endMs || a.startMs) - (b.endMs || b.startMs);
 const money = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);

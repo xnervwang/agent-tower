@@ -55,10 +55,10 @@ function agoOf(ms, at) {
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
-/* The title the Claude Code and OpenCode sources give a conversation that has none yet (chat/src/host/engine-source.js
-   untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names such a one as one with no title:
-   "this new conversation" in its heading, its key in the Supervisor box and its session id on its row, as Claude Code
-   Plus's panel does. */
+/* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
+   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
+   conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
+   box and its session id on its row, as Claude Code Plus's panel does. */
 const PLACEHOLDER = 'New conversation';
 const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };

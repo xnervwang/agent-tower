@@ -150,7 +150,7 @@
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar (see answerFromDiff), an
- * OpenCode request's Yes, Yes, and Don't Ask Again and No, the words of its card, and
+ * OpenCode request's "Yes", "Yes, and Don't Ask Again" and "No" from its card, and
  * a Claude Code request's Accept Proposed Changes and Reject Proposed Changes instead, as Claude Code's own diff;
  * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open, and a
  * Claude Code request's under agentTower.chat.proposedDiffs too. That of a
@@ -187,7 +187,7 @@ const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
 const monitorStarted = require('../../media/claude-monitor-started.js');
-/* The round × of a Codex page's row's buttons (media/codex-chrome.js swapMark). */
+/* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
@@ -214,8 +214,8 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
-/* The open diffs of OpenCode's requests, whose tab has Yes, Yes, and Don't Ask Again and No in place of Allow Once,
-   Allow in This Project and Deny, the words of the request's card (publishDiffs). */
+/* The open diffs of OpenCode's requests, whose title bar has the request card's answers in place of Allow Once, Allow
+   in This Project and Deny (publishDiffs). */
 const OPENCODE_DIFFS_KEY = 'agentTower.chat.openCodeDiffs';
 /* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
    place of Allow Once and Deny, as Claude Code's own diff has. */
@@ -298,9 +298,9 @@ function wordmarkOf(engine, agent) {
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
-/* The picture over a Claude Code page's sign-in page, the Claude Code panel's welcome art (images/), a file for dark
-   themes and one for light ones; the page names both (template#welcomeArt) and media/claude-signin.js shows the
-   theme's once its sign-in page shows. */
+/* The Claude Code panel's welcome art (images/), shown over a Claude Code page's sign-in page, a file for dark themes
+   and one for light ones; the page names both (template#welcomeArt) and media/claude-signin.js shows the theme's once
+   its sign-in page shows. */
 const WELCOME_ART = Object.freeze({ dark: 'welcome-art-dark.svg', light: 'welcome-art-light.svg' });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
@@ -386,8 +386,8 @@ const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitl
     + 'Internet and connected apps: Access websites, send data, and use enabled plugins',
   cyber: 'Cyber models carry a higher risk of dangerous actions. Ensure proper safeguards are in place before granting full access.' });
 const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
-/* The same confirmation as Codex's page draws it, word for word, for a Codex page that draws it in the page
-   (media/codex-chrome.js askFullAccess): the home page's words, media/codex-home.js. */
+/* Codex's Full access confirmation word for word (media/codex-home.js), for a Codex page that draws the dialog itself
+   (media/codex-chrome.js askFullAccess). */
 const { FULL_ACCESS_WORDS } = require('../../media/codex-home.js');
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
@@ -1609,8 +1609,8 @@ ${files.scripts}
     if (t) this.dispatch({ type: 'other', kind: 'localCommand', title: t, at: this.now() });
   }
 
-  /* The page of the new session a /clear with `words` after it opened (src/host/claude-clear.js), as Claude Code's
-     panel shows it there: the /clear as your message, sent nowhere, and under it the note `note` in the conversation. */
+  /* On the page of the new session opened by a /clear with `words` after it (src/host/claude-clear.js), shows what
+     Claude Code's panel shows there: the /clear as your message, sent nowhere, and the note under it. */
   clearedLines(words, note) {
     const t = String(note || '').trim();
     if (t) this.dispatch({ type: 'ui.cleared', words: String(words || ''), note: t, at: this.now() });
@@ -3617,9 +3617,9 @@ ${files.scripts}
   }
 
   /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
-     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. Asked from
-     a Codex page that draws the dialog itself (`inPage`), the page asks, as Codex's page does: it is given the words
-     ('cxChromeFullAccess') and answers ('fullAccessAnswer'); anywhere else VS Code's own warning asks. */
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. With
+     `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is sent the words
+     ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
   confirmOption(opt, value, { inPage = false } = {}) {
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     let model = '';
@@ -4022,7 +4022,6 @@ ${files.scripts}
     this.disposed = true;
     if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
-    /* A dialog before Full access the page was asked for answers no (askFullAccessInPage). */
     for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);
     if (this.trustSub) { try { this.trustSub.dispose(); } catch (_) { /* gone */ } this.trustSub = null; }
     this.rebuild.dispose();

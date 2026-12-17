@@ -33,9 +33,9 @@ const rules = require('./session-rules');
 const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
 const sourceIds = require('./source-ids');
 /* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
-   list kept for its own: importMark for the archive, groups, pins and colours, viewMark for the unread marks and the
-   groups' folds, which the import took on later, so that a project imported before takes those once too. And the time
-   an imported value is stamped with, older than any change. */
+   list kept for its own: importMark for the archive, groups, pins and colours, and viewMark for the unread marks and
+   the groups' folds. Those two were added to the import later and have a mark of their own, so a project imported
+   before still gets them once. IMPORT_AT is the time an imported value is stamped with, older than any change. */
 const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourceId))}`;
 const viewMark = (sourceId) => `agent-tower-view:${sourceIds.canonical(String(sourceId))}`;
 const IMPORT_AT = 1;
@@ -375,8 +375,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin or colour the user set or cleared
    * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, as the list compares when it was set
    * with the conversation's last message, and is left out where the record was ever archived or unarchived. An unread
-   * mark is taken only for a conversation whose mark was never set here, which a look at it sets as well; a group's fold
-   * only for a group whose fold was never set, and only as where it starts in a list that was not told otherwise.
+   * mark is taken only for a conversation whose mark was never set here (viewing it sets one as well). A group's fold
+   * is taken only for a group whose fold was never set, and only as the state the group starts in, until it is folded
+   * or opened here.
    */
   async function importOnce(e) {
     const mark = importMark(e.id), view = viewMark(e.id);
@@ -408,7 +409,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (looks) store.markImported(view);
   }
 
-  /* The archive, groups, pins and colours of one import (importOnce). */
+  /* The part of importOnce that importMark covers. */
   function importLists(e, got, mine) {
     const at = IMPORT_AT;
     {

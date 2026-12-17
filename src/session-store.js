@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What the session list keeps for one project, across all agents: groups (with whether each starts folded), archived,
+ * What the session list keeps for one project, across all agents: groups (and whether each starts folded), archived,
  * pinned, title colours, the newest reply seen, the unread mark, and which sources were imported. One file per project in the shared folder
  * (sharedHome()/session-list/<key>.json), so every window and every editor on this machine with the project open
  * reads and writes the same one.
@@ -141,8 +141,7 @@ function apply(d, op) {
     case 'renameGroup': if (d.groups[op.id] && !d.groups[op.id].del && !(d.groups[op.id].at > op.at)) Object.assign(d.groups[op.id], { n: op.name, at: op.at }); break;
     case 'orderGroup': if (d.groups[op.id] && !d.groups[op.id].del) d.groups[op.id].o = op.order; break;
     case 'deleteGroup': if (d.groups[op.id]) Object.assign(d.groups[op.id], { del: true, at: op.at }); break;
-    /* Whether the group starts folded in a list that has not been told otherwise: only the import from another list
-       sets it, from that list's own fold. */
+    /* Whether the group starts folded; only the import from another list sets it, from that list's own fold. */
     case 'foldGroup': if (d.groups[op.id] && !d.groups[op.id].del) d.groups[op.id].f = later(d.groups[op.id].f, [!!op.on, op.at]); break;
     case 'imported': d.imported[sourceIds.canonical(op.sourceId)] = op.at; break;
     case 'sweep': d.sweepAt = Math.max(d.sweepAt || 0, op.at); break;
@@ -247,8 +246,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       const r = read().s[storeKey(sourceId, sessionId)] || {};
       const v = (f, i = 0, d = null) => (Array.isArray(r[f]) ? r[f][i] : d);
       /* `archiveSetAt`: when it was last archived or unarchived, 0 when neither has happened; `setAt` the same for the
-         group, the pin, the colour and the unread mark (which a look at the conversation sets too), 0 for a field never
-         set, even to nothing. */
+         group, the pin, the colour and the unread mark, 0 for a field never set, even to nothing. */
       const at = (f) => (Array.isArray(r[f]) ? +r[f][r[f].length - 1] || 0 : 0);
       return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, archiveSetAt: at('a'),
         pinned: !!v('p'), color: v('c'), seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')),
@@ -267,8 +265,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     },
     /* Every conversation the store has something for, as [sourceId, sessionId]. */
     keys: () => Object.keys(read().s).map((k) => { try { const [a, b] = JSON.parse(k); return [localId(a), b]; } catch (_) { return null; } }).filter(Boolean),
-    /* The groups in the user's order, deleted ones left out; `folded`, whether the group starts folded (foldGroup), and
-       `foldSet`, whether that was ever set. */
+    /* The groups in the user's order, deleted ones left out, each with its fold (`folded`, foldGroup) and `foldSet`. */
     groups() {
       const g = read().groups;
       return Object.keys(g).filter((id) => !g[id].del).map((id) => ({ id, name: g[id].n, order: +g[id].o || 0,

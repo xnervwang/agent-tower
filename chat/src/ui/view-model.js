@@ -769,8 +769,8 @@ function summarizeInput(name, input) {
   if (!input || typeof input !== 'object') return '';
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
-  /* A call that starts a subagent is named by its task's description, as the Claude Code panel names it, whatever the
-     order of its fields. */
+  /* The Claude Code panel names a call that starts a subagent by its task's description, whatever the order of its
+     fields. */
   if (SUBAGENT_NAMED.has(String(name || '')) && typeof input.description === 'string' && input.description.trim()) return oneLine(input.description);
   if (typeof input.command === 'string') return oneLine(input.command);
   if (Array.isArray(input.questions)) {
@@ -1393,9 +1393,9 @@ function endTurn(s, ev, at) {
  * A Codex goal achieved (a `goal` event's `achieved`, src/engines/contract.js Achievement): the figures of the turn it
  * names carry `goalAchieved`, the seconds Codex counted for the goal, for the page's "Goal achieved in <time>" under
  * that turn's reply, as Codex's panel writes it. With no turn named, the turn running when it was marked, else the last
- * that began before then and ended, as Codex's panel picks it. Only the goal achieved last is shown, and only until a
- * goal that is not complete is heard of (a new one set, or one paused or resumed): Codex's panel keeps the label while
- * the goal it last heard of is the one achieved, and a goal cleared leaves it.
+ * that began before then and ended, as Codex's panel picks it. Only the goal achieved last is shown, and only until the
+ * conversation hears of a goal that is not complete (a new one set, or one paused or resumed), as Codex's panel keeps
+ * the label; clearing a goal leaves the label in place.
  */
 function noteAchieved(s, goal, a, at) {
   if (goal && typeof goal === 'object' && typeof goal.status === 'string' && goal.status && goal.status !== 'complete') return dropAchieved(s);
@@ -1490,13 +1490,13 @@ function childStep(c, e) {
     if (last && last.kind === kind) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
     else entries.push({ kind, text: clip(e.delta, CHILD_TEXT) });
   } else if (e.type === 'toolCall') {
-    /* A Read keeps the whole path of its file, which the agent map's details link by its name. */
+    /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
     entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}) });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
-    /* How it ended where not Done, as the engine words it (Claude Code's `end`). */
+    /* `end`: how the call ended when it is not Done, in the engine's words (Claude Code's). */
     const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
     else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
@@ -2262,12 +2262,12 @@ function onOther(s, ev, at) {
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
-  /* The form a command's answer takes when the program gives one, by which Claude Code's panel draws it as a note
-     (`noteForm`: a short dash, then its words small in the quiet ink); not for what it wrote to stderr. */
+  /* The note form a command's answer takes when the program gives one (`noteForm`), by which Claude Code's panel draws
+     it as a note; not for what it wrote to stderr. */
   if (otherKind === 'localCommand' && run && NOTE_FORMS.has(run.form) && state !== 'error') patch.noteForm = run.form;
-  /* The answer of a command the program names, or says how it came out, in no form of a note (`commandAnswer`), which
-     the panel draws as a reply of its own after a short dash; not what a command wrote as an error, one that failed,
-     nor one a plugin started. A line of the program's that names no command is neither. */
+  /* An answer in no note form (`commandAnswer`) of a command the program names or gives the outcome of, which the panel
+     draws as a reply of its own after a short dash. Not for what a command wrote as an error, a command that failed or
+     one a plugin started. */
   else if (otherKind === 'localCommand' && run && (run.command || run.outcome) && run.outcome !== 'failed' && run.plugin !== true && state !== 'error') {
     patch.commandAnswer = true;
   }
@@ -2434,7 +2434,8 @@ function reduce(s, ev, now) {
       if (ev.review === true) item.review = true;
       /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
       if (ev.goal === true) item.goal = true;
-      /* A slash command the program recorded as one it ran, whose name the page draws as a command's (userWords). */
+      /* The program recorded this message as a slash command it ran, so the page draws its name as a command
+         (userWords). */
       if (ev.command === true && /^\/\S/.test(item.text)) item.command = true;
       /* Codex's answers to its model's questions, whose question lines Codex's page draws in a quieter colour. */
       const reply = questionReplyOf(ev);
@@ -3080,9 +3081,9 @@ function reduce(s, ev, now) {
     }
 
     case 'ui.cleared': {
-      /* The new session a /clear with words after it opened (src/host/claude-clear.js), as the Claude Code panel shows
-         it: the /clear you typed as your message, which went to no program and belongs to no turn, then its note,
-         which says the words were not sent (`note`). Both carry `cleared`. */
+      /* The new session opened by a /clear with words after it (src/host/claude-clear.js), as the Claude Code panel
+         shows it: the /clear you typed as your message, then its note, which says the words were not sent (`note`).
+         The /clear went to no program and belongs to no turn. Both carry `cleared`. */
       const note = oneLine(String(ev.note || '').trim(), 300);
       if (!note) return s;
       const words = String(ev.words || '').trim();

@@ -56,15 +56,14 @@ body:not([data-agent="Codex"]) .switch-label.openable {
   padding-right: 16px;
   cursor: pointer;
 }
-/* There the line also sits in a message box 2px over and under it, as the panel's: its words stand 12px under the row
-   above, 31px are still left from the line to your next message's box, and two such lines in a row stay 4px apart.
-   Words cut short are a button 26px high, 4px over and under them, that does not make the line taller and lights to
-   the chat's ink under the pointer. */
+/* There the line also sits in a message box, as the panel's does: 2px over and under it put its words 12px under the
+   row above and leave 31px to your next message's box, and two such lines in a row stay 4px apart. A label cut short
+   is a button whose 4px of room over and under it does not make the line taller. */
 body:not([data-agent="Codex"]) .switch-line {
   margin-top: 2px;
 }
-/* Right after a reply the line keeps the room the panel leaves it there, 22px under the reply's words with its Copy
-   and Bookmark hidden in that room; the 2px above are the panel's under your message's box. */
+/* Right after a reply the line takes no margin: the panel puts it 22px under the reply's words, a room that holds the
+   reply's hidden Copy and Bookmark. The 2px above are only for a line under your message's box. */
 body:not([data-agent="Codex"]) .msg.reply + .switch-line {
   margin-top: 0;
 }

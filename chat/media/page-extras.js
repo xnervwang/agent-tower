@@ -110,8 +110,8 @@
 
   /* The "/name" a message of yours starts with when `name` is one of the commands in `lists` (the agent's and the
      page's, each [{ name }]) and a space or the end follows it, as Claude Code's panel draws that name of a sent slash
-     command in its command font; '' for any other message. With `recorded` true, for a message the program recorded
-     as a command it ran, the name whether or not the lists have it yet, as the panel goes by the record first. */
+     command in its command font; '' for any other message. With `recorded` true (a message the program recorded as a
+     command it ran) it gives the name even when the lists do not have it yet, as the panel trusts the record first. */
   function sentCommandName(text, lists, recorded = false) {
     const m = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/.exec(String(text == null ? '' : text));
     if (!m) return '';
@@ -122,17 +122,17 @@
     return known ? m[0] : '';
   }
 
-  /* The time of a note in the conversation (a command's answer) at `ms`, as the Claude Code panel's new look stamps a
-     reply: the hour on a twelve-hour clock and the minutes, "10:33 AM"; '' for none. */
+  /* The time stamp at `ms` of a note in the conversation, such as a command's answer, as the Claude Code panel's new
+     look stamps a reply ("10:33 AM"); '' for none. */
   function noteTime(ms) {
     if (!Number.isFinite(ms) || ms <= 0) return '';
     return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
   }
 
-  /* A note the program gives in the form note_and_more, as the panel splits it: its first paragraph (up to the first
-     blank line) at its first " · ", the words before it the note's, those after it to the paragraph's end its more,
-     drawn apart, and the rest of the note after them: { head, more, rest }, `head` ending in a no-break space and "· "
-     in place of the separator; null when the first paragraph has no separator. */
+  /* Splits a note the program gives in the form note_and_more as the panel does, which draws the parts apart: the
+     first paragraph (up to the first blank line) is cut at its first " · " into `head` and `more`, and `rest` is the
+     rest of the note. `head` ends in a no-break space and "· " in place of the separator. null when the first
+     paragraph has no separator. */
   const NOTE_MORE = ' \u00b7 ';
   function noteMoreParts(text) {
     const s = String(text == null ? '' : text);

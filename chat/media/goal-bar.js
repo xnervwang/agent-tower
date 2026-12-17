@@ -21,9 +21,9 @@
   /* Codex's panel's labels of a goal's status. */
   const LABELS = Object.freeze({ active: 'Pursuing goal', paused: 'Paused goal', blocked: 'Goal stalled', usageLimited: 'Goal usage limited',
     budgetLimited: 'Goal limited', complete: 'Goal achieved' });
-  /* The icons of Codex's panel's goal row, their path data as Codex draws them, at its 14px: the target before the goal's
-     words (Codex's older target, which its row and its Sent as goal show), and the buttons' trash, a pause and a play
-     each in a ring, and a pencil. */
+  /* The icons of Codex's goal row, in Codex's own path data at its 14px: the target before the goal's words (Codex's
+     older target, which its row and its Sent as goal show), and the buttons' trash, a pause and a play each in a ring,
+     and a pencil. */
   const MARKS = Object.freeze({
     target: '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M9.96861 1.91681C10.3002 1.91681 10.569 2.18564 10.569 2.51722C10.5688 2.84865 10.3001 3.11764 9.96861 3.11764C6.14529 3.11779 3.04595 6.21713 3.04579 10.0404C3.04597 13.8637 6.14531 16.964 9.96861 16.9641C13.792 16.9641 16.8921 13.8638 16.8923 10.0404C16.8925 9.709 17.1612 9.44003 17.4927 9.44003C17.8241 9.44019 18.093 9.7091 18.0931 10.0404C18.0929 14.527 14.4552 18.165 9.96861 18.165C5.48215 18.1648 1.84515 14.5269 1.84497 10.0404C1.84513 5.55398 5.48214 1.91697 9.96861 1.91681Z" fill="currentColor"/><path d="M8.73428 5.4417C9.05275 5.34987 9.38553 5.53321 9.47752 5.85167C9.56932 6.17 9.38575 6.50275 9.06755 6.59491C7.60672 7.01688 6.53899 8.36477 6.53894 9.96021C6.53907 11.8943 8.10685 13.4629 10.0409 13.4631C11.6106 13.463 12.9407 12.429 13.385 11.0041C13.4838 10.6877 13.8206 10.5114 14.1371 10.61C14.4536 10.7087 14.6308 11.0455 14.5321 11.3621C13.9357 13.2742 12.1509 14.663 10.0409 14.663C7.44369 14.6628 5.33824 12.5574 5.33812 9.96021C5.33816 7.81571 6.77345 6.00809 8.73428 5.4417Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M13.8656 1.99087C14.3948 1.60393 15.1805 1.97721 15.1739 2.67063L15.1528 4.83776L17.319 4.8166L17.4539 4.82541C18.1023 4.92002 18.4014 5.73603 17.9115 6.22638L15.5046 8.63331C15.3075 8.83039 15.04 8.94171 14.7613 8.94189H12.2063L10.3936 10.7555C10.1591 10.9899 9.77811 10.9899 9.54364 10.7555C9.30989 10.521 9.30952 10.1407 9.54364 9.90643L11.0486 8.40144V5.22922C11.0486 4.95027 11.1591 4.68234 11.3563 4.48509L13.7633 2.07816L13.8656 1.99087ZM12.2495 5.29005V7.74107H14.6978L16.4136 6.02536L13.9414 6.05004L13.9643 3.57434L12.2495 5.29005Z" fill="currentColor"/></svg>',
     clear: '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M10.6299 1.33496C12.0335 1.33496 13.2695 2.25996 13.666 3.60645L13.8809 4.33496H17L17.1338 4.34863C17.4369 4.41057 17.665 4.67858 17.665 5C17.665 5.32142 17.4369 5.58943 17.1338 5.65137L17 5.66504H16.6543L15.8574 14.9912C15.7177 16.629 14.3478 17.8877 12.7041 17.8877H7.2959C5.75502 17.8877 4.45439 16.7815 4.18262 15.2939L4.14258 14.9912L3.34668 5.66504H3C2.63273 5.66504 2.33496 5.36727 2.33496 5C2.33496 4.63273 2.63273 4.33496 3 4.33496H6.11914L6.33398 3.60645L6.41797 3.3584C6.88565 2.14747 8.05427 1.33496 9.37012 1.33496H10.6299ZM5.46777 14.8779L5.49121 15.0537C5.64881 15.9161 6.40256 16.5576 7.2959 16.5576H12.7041C13.6571 16.5576 14.4512 15.8275 14.5322 14.8779L15.3193 5.66504H4.68164L5.46777 14.8779ZM7.66797 12.8271V8.66016C7.66797 8.29299 7.96588 7.99528 8.33301 7.99512C8.70028 7.99512 8.99805 8.29289 8.99805 8.66016V12.8271C8.99779 13.1942 8.70012 13.4912 8.33301 13.4912C7.96604 13.491 7.66823 13.1941 7.66797 12.8271ZM11.002 12.8271V8.66016C11.002 8.29289 11.2997 7.99512 11.667 7.99512C12.0341 7.9953 12.332 8.293 12.332 8.66016V12.8271C12.3318 13.1941 12.0339 13.491 11.667 13.4912C11.2999 13.4912 11.0022 13.1942 11.002 12.8271ZM9.37012 2.66504C8.60726 2.66504 7.92938 3.13589 7.6582 3.83789L7.60938 3.98145L7.50586 4.33496H12.4941L12.3906 3.98145C12.1607 3.20084 11.4437 2.66504 10.6299 2.66504H9.37012Z" fill="currentColor"/></svg>',
@@ -104,30 +104,24 @@
     };
   }
 
-  /* An icon's markup as a mask's url(). */
   const maskUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}")`;
   /* Sent as goal's mark: the codicon the page puts under the message (chat.js paintSentGoal) drawn as Codex's target. */
   const SENT_MARK = maskUrl(MARKS.target);
-  /* The turning button's spinner, and Goal achieved's check over the codicon the page puts before its words (chat.js
-     paintAchieved). */
   const SPIN_MARK = maskUrl(SPINNER);
   const ACHIEVED_MARK = maskUrl(ACHIEVED);
 
   /* The bar is the top row of the panel over the message box, as Codex's own panel draws it: a tab joined to the box,
-     with Work locally (codex-chrome.css .cx-where) as the row under it when that shows, the two one panel. The panel is
-     Codex's rail over its message box: 5px in from the box's sides, its top corners round at 16px, its rows' 1px edges
-     clear in every theme, so that only its fill shows it, and its last row running on under the box's 12px corners,
-     as Codex's rail runs on under its box, so no notch of the page shows between the two. Work locally has its sides,
-     clear edges and running on under the box of its own (codex-chrome.css .cx-where), as it has them alone; under the
-     bar it takes no top edge or corners and the room of Codex's row under another, 2px over it and 18px under it. The
-     bar's room is Codex's row's:
-     10px inside the edges, the target 8px before the words, which stand in a box 28px high that the figure is cut
-     short in too, 8px before the buttons, 24px each and 4px apart. A button under the pointer takes the theme's list
-     hover fill, as Codex's ghost buttons take their hover fill from it in VS Code, and none while it is disabled.
-     Goal achieved, at the end of a reply's row of buttons, is in the colour of descriptions after a rule of 8% of the
-     text's colour, as Codex's row of actions draws it. Where the row has no room for it after the buttons it takes a
-     line of its own under them, from the row's start, as Codex's row wraps: the room between the buttons and it is the
-     row's own last item (::after, ordered before it), which stays on the buttons' line, not a margin it takes along. */
+     with Work locally (codex-chrome.css .cx-where) as the row under it when that shows; together they make one panel,
+     which is Codex's rail over its message box. Its rows' 1px edges are clear in every theme, so that only its fill
+     shows it, and its last row runs on under the box's 12px corners, so no notch of the page shows between the two.
+     Work locally draws its own sides and clear edges and runs on under the box by itself; under the bar it has no top
+     edge or corners, and the spacing Codex gives a row under another. The bar is spaced as Codex's row is. A button
+     under the pointer takes the theme's list hover fill, as Codex's ghost buttons take their hover fill from it in VS
+     Code, and none while it is disabled. Goal achieved, at the end of a reply's row of buttons, is in the colour of
+     descriptions, after a divider line in the text's colour at 8%, as Codex's row of actions draws it. Where the row
+     has no room for it after the buttons it takes a line of its own under them, from the row's start, as Codex's row
+     wraps: the room between the buttons and it is the row's own last item (::after, ordered before it), which stays on
+     the buttons' line; a margin on Goal achieved would move down with it. */
   const CSS = `
 .goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 5px -1px; padding: 2px 10px; border-radius: 16px 16px 0 0;
   border: 1px solid transparent; border-bottom: 0;
@@ -201,9 +195,8 @@ body.vscode-reduce-motion .goal-bar button.codicon-loading::before { animation: 
     text.className = 'goal-text';
     const label = doc.createElement('span');
     label.className = 'goal-label';
-    /* The objective and the dot after it are cut short together, and the figure after them is in the same box, as on
-       Codex's panel: where the row has no room for the objective, the dot goes with it, and where the label alone fills
-       the box the figure is cut off after it. */
+    /* The objective, the dot after it and the figure share one box, as on Codex's panel: the objective and its dot are
+       cut short together, and where the label alone fills the box the figure is cut off after it. */
     const objective = doc.createElement('span');
     objective.className = 'goal-objective';
     const objectiveWords = doc.createElement('span');

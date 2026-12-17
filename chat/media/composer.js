@@ -257,9 +257,9 @@
   const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
   /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
   const CODEX_SECTION = 'Codex';
-  /* The title Codex's composer gives its Goal row for the words typed after the slash (`query`): "G", as many o's as
-     typed and "al" while they are a g, one or more o's and an a or nothing, or those and "al" ("goo" and "gooal" are
-     Gooal); else none, and the row keeps its title. */
+  /* The title Codex's composer gives its Goal row for the words typed after the slash (`query`): Goal with as many o's
+     as were typed, while the words run from "go" up to a whole "goal" ("goo" and "gooal" both give Gooal); else null,
+     and the row keeps its title. */
   function goalTitle(query) {
     const m = /^g(o+)(?:a?$|al(?=$| ))/i.exec(String(query || '').trimStart());
     return m ? `G${'o'.repeat(m[1].length)}al` : null;
@@ -290,7 +290,6 @@
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
     const item = (x) => {
       if (!x.a) {
-        /* Its title as Codex's composer shows the Goal row for the words typed (goalTitle). */
         const shown = x.c.name === 'goal' ? goalTitle(words) : null;
         return { ...x.c, page: x.page, section: CODEX_SECTION, ...(shown ? { displayTitle: shown } : {}) };
       }
@@ -369,8 +368,7 @@
     }));
   }
 
-  /* The other name of a slash command that the words typed begin and its own name does not, which the panel writes
-     after its name ("/clear (reset)"); '' for none. */
+  /* The alias the panel writes after the command's name ("/clear (reset)"), or ''. */
   function aliasTyped(c, words) {
     const q = String(words || '').toLowerCase().replace(/^\//, '');
     if (!q || !Array.isArray(c.aliases) || String(c.name || '').toLowerCase().startsWith(q)) return '';
@@ -477,9 +475,9 @@
     return out;
   }
 
-  /* Where the box's text starts with a whole slash command, one of `names` followed by a space ("/compact keep it
-     short"), the range { start, end } of "/compact", which the box marks as it marks a file picked with @, as the
-     Claude Code panel's box marks a command it took; else null. */
+  /* The range { start, end } of the whole slash command the box's text starts with, one of `names` followed by a space
+     ("/compact" in "/compact keep it short"), or null. The box highlights it like a file picked with @, as the Claude
+     Code panel's box highlights a command it took. */
   function commandRange(text, names) {
     const m = /^\/([^\s/]+)(?=\s)/.exec(String(text || ''));
     if (!m) return null;
@@ -661,10 +659,10 @@
     return sent ? `${mentionKeys(platform)} to focus` : '';
   }
 
-  /* A file's name on the editor's pill cut in two as the Claude Code panel's new look cuts it, so that a narrow pill
-     cuts the first part short and keeps the last: [start, end], the end being the extension (one of up to 7 letters
-     or digits, with a short part before it as in .tar.gz) when at least 5 characters are left before it, and '' with
-     the whole name the start otherwise. */
+  /* Splits a file's name on the editor's pill into [start, end] as the Claude Code panel's new look does, so that a
+     narrow pill cuts the first part short and keeps the last: the end being the extension (one of up to 7 letters
+     or digits, with a short part before it as in .tar.gz) when at least 5 characters are left before it; otherwise the
+     whole name is the start and the end is ''. */
   const NAME_END = /\.((?:[\w-]{1,4}\.)?[\p{L}\p{N}]{1,7})$/u;
   function nameParts(name) {
     const whole = String(name || '');
@@ -673,8 +671,8 @@
     return [whole.slice(0, cut), whole.slice(cut)];
   }
 
-  /* The model pill's tooltip on a Claude Code page, as the Claude Code panel's new look writes it: "Switch model or
-     effort", with the model's name in brackets after it while the pill has a line of its own (`ownRow`). */
+  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort", with
+     the model's name in brackets after it while the pill has a line of its own (`ownRow`). */
   function modelPillTip(name, ownRow) {
     const words = 'Switch model or effort';
     return ownRow && name ? `${words} (${name})` : words;
@@ -1335,7 +1333,7 @@
     return typeof v === 'string' && v && v !== 'main' ? v : 'all';
   }
 
-  /* Whether one of the subagents `views` (subagentViews) still runs, which the filter's pill shows with its fill. */
+  /* Whether a subagent in `views` (subagentViews) still runs, which the filter's pill shows with its fill. */
   function subagentsRun(views) {
     return (Array.isArray(views) ? views : []).some((v) => !!v && v.status === 'running');
   }

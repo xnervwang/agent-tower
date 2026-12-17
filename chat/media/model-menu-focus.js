@@ -101,10 +101,9 @@
     doc.addEventListener('keydown', () => set(false), true);
   }
 
-  /* A menu opened by a click that no key made (`how`, the click: the pointer's, or a script's) is marked as after a
-     press, so that its lit row has no ring until a key moves it, however the keys were used before; a click made by
-     Enter or Space on the button (trusted, with no presses counted) leaves the mark as that key left it. Returns
-     whether it marked the menu. */
+  /* Marks a menu opened by a click no key made (`how`: the pointer's or a script's) as after a press, so that its lit
+     row has no ring until a key moves it, however the keys were used before. A click made by Enter or Space on the
+     button (trusted, with no presses counted) keeps the mark that key set. Returns whether it marked the menu. */
   function openedBy(menu, how) {
     if (!menu || !how || how.type !== 'click' || (how.isTrusted && how.detail === 0)) return false;
     if (!menu.hasAttribute('data-pressed-last')) menu.setAttribute('data-pressed-last', '');

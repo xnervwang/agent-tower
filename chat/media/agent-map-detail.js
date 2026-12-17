@@ -107,11 +107,10 @@
   /* The right side of background task `e`'s card at `now`: how long it has run. */
   const taskNumbers = (e, now) => [e && e.startMs > 0 ? clock(now - e.startMs) : ''];
 
-  /* The command line the details of background task `e` show after "$ ": a shell command's, where it is known, and on a
-     Claude Code page a Monitor's that runs a script ('monitor'), which the Claude Code panel counts as a shell task; ''
-     for a workflow, another agent's Monitor and a command whose line is not known. A Claude Code conversation's task
-     (`agent`) names its card by its description, and gives its command line apart (`commandLine`); another agent's
-     `command` is the line. */
+  /* The command line the details of background task `e` show after "$ ", or '' for none. A shell command shows its line
+     where it is known. On a Claude Code page a Monitor that runs a script (taskKind 'monitor') shows its line too, as
+     the Claude Code panel counts it as a shell task. A Claude Code task (`agent`) names its card by its description and
+     keeps its command line in `commandLine`; another agent's `command` is the line. */
   function commandOf(e, agent) {
     const t = e && typeof e === 'object' ? e : {};
     if (t.kind !== 'command' || (t.taskKind && t.taskKind !== 'shell' && !(agent === 'Claude Code' && t.taskKind === 'monitor'))) return '';

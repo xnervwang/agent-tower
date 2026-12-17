@@ -36,9 +36,8 @@ body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i {
 body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i:nth-child(2) {
   transform: scale(1.3);
 }
-/* With the note under it the row keeps the room of a one-line row over and under its two lines, as the panel's new look
-   pads a spinner row that wraps: 0.175em, half of what a row 1.85em high leaves over a line of the chat's text, its
-   lines from the top. */
+/* With the note under it, the row's two lines keep the padding of a one-line row, as the panel's new look pads a
+   spinner row that wraps: 0.175em is half of what a 1.85em row leaves around a line of the chat's text. */
 body:not([data-agent="Codex"]) #log > #status[data-retry-note] {
   box-sizing: border-box;
   min-height: 1.85em;
