@@ -142,7 +142,7 @@ async function run(t) {
         check(shown.more.title === null && shown.focus, `${tag}: Show less has no tip and keeps the focus`, { title: shown.more.title, focus: shown.focus });
         check(shown.more.after === UP, `${tag}: its arrow points up, with no words for a screen reader`, shown.more.after);
         check(near(shown.more.r.left, folded.more.r.left), `${tag}: Show less is where the count was`, { less: shown.more.r, count: folded.more.r });
-        check(!!shown.open && near(shown.open.r.right, folded.open.r.right) && near(shown.open.r.top, shown.more.r.top),
+        check(!!shown.open && near(shown.open.r.right, folded.open.r.right) && shown.open.r.top >= shown.more.r.top - SLACK && shown.open.r.bottom <= shown.more.r.bottom + SLACK,
           `${tag}: Open in editor stays at the right of the foot, on Show less's line`, { open: shown.open, was: folded.open });
         check(shown.more.color === shown.want.quiet && shown.more.afterColor === shown.want.quiet,
           `${tag}: Show less and its arrow in the page's quiet ink (${shown.want.quiet})`, { color: shown.more.color, arrow: shown.more.afterColor, want: shown.want.quiet });
