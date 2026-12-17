@@ -362,6 +362,7 @@ const NEEDS = {
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
   'claude-call-marks': [],
+  'claude-own-message': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

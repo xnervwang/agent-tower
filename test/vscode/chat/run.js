@@ -4816,6 +4816,10 @@ async function main() {
        its box's edge in high contrast, a wrapped command's arrows and a shell call's name before what it does, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-call-marks.js). */
     if (!real && step('claude-call-marks')) await require('./lib/claude-call-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Your message as the Claude Code panel's new look draws it: its box, a long one folded and opened, the code in it,
+       Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-own-message.js). */
+    if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
