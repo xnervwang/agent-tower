@@ -416,16 +416,18 @@ body[data-off~="timestamps"] .cx-user-time {
 .cx-param-more {
   justify-self: end;
 }
-/* A file's diff in a box over the page, once the pointer has stayed on its row. */
+/* A file's diff in a box over the page, once the pointer has stayed on its row: as Codex's page draws it, 64px narrower
+   than the row edge to edge, rounded 12px, on the colour of the editor's drop-downs. */
 .cx-diff-preview {
   position: fixed;
   z-index: 90;
+  box-sizing: border-box;
   max-height: 320px;
   overflow: auto;
   padding: 4px;
   border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  border-radius: 12px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)));
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
 }
 .cx-diff-preview[hidden] {
