@@ -137,8 +137,8 @@ const bySwitch = (table, s, key) => {
  * - A lead that no longer manages its conversation, or is no longer a supervisor, gives way ("dropped").
  * - A lead for which `gone(s)` returns "dead" or "archived" gives way to the one a pending hand-over names, else the
  *   first of the others that is not gone.
- * A new lead is chosen among the supervisors `alive(s)` accepts, or, when none is alive, among those not gone. With
- * nobody left, the lead is "" ("none"). A conversation nobody manages any more loses its entry. A pending hand-over to
+ * A new lead is chosen among the supervisors `alive(s)` accepts, or, when none is alive, among those not gone; a
+ * conversation whose entry has no lead gets one only among those alive. With nobody left, the lead is "" ("none"). A conversation nobody manages any more loses its entry. A pending hand-over to
  * someone who no longer manages the conversation, or is gone, is dropped.
  */
 function plan(table, leads, { now = Date.now(), gone = () => false, alive = () => true, opened = {}, migrated = false } = {}) {
@@ -155,7 +155,9 @@ function plan(table, leads, { now = Date.now(), gone = () => false, alive = () =
     }
     const kept = candidates(table, key).filter((s) => s !== lead && !gone(s));
     const up = kept.filter((s) => alive(s));
-    const live = up.length ? up : kept;
+    /* One left with no lead because its supervisors were gone gets one only once one of them is alive: a place that has
+       just started counts a supervisor it has not seen yet as not gone, which is no sign that it is back. */
+    const live = up.length || (cur && !cur.lead) ? up : kept;
     const o = opened[key] && kept.includes(opened[key]) ? opened[key] : '';
     const handed = cur && cur.pending && kept.includes(cur.pending.to) ? cur.pending.to : '';
     const to = handed || o || first(table, live, key);
