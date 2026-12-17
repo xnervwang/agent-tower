@@ -191,7 +191,8 @@ async function run(t) {
     console.log(`    measured ${at}: ${JSON.stringify(r)}`);
     if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) return;
     check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail, where: r.where });
-    if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
+    /* A fold button the log has scrolled out of view (a card taller than the log in a short window) is the log's to show. */
+    if (r.fold && r.fold.inView) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
     check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
     check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
     if (r.where === 'dock') check(r.card.left >= r.dock.left - 0.5 && r.card.right <= r.dock.right + 0.5, `${at}: the card in the message box's place is no wider than the box`, { card: r.card, dock: r.dock });
