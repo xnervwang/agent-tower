@@ -49,7 +49,8 @@ function metasUnder(node, attr, out = []) {
 }
 
 /* The map's cards as chat.js draws them on page `agent`, at a clock the test moves (`at`): subItem, mapCard, asRow,
-   tickedMeta, metaParts, cardTitle and tickMap from the page, with what they read around them made up. */
+   tickedMeta, metaParts, cardTitle and tickMap from the page, with what they read around them made up, and the
+   agent map's new look (claude-map-look.js) where the page loads it. */
 function mapPage(agent) {
   const clock = { now: 10 * 60 * 1000 };
   const bgList = el('div', 'bg-list');
@@ -58,11 +59,12 @@ function mapPage(agent) {
   const parts = ['  function metaParts(', '  function cardTitle(', '  function tickMap(', '  function tipAgain(', '  function mapCard(',
     '  function asRow(', '  function subItem(', '  function tickedMeta('].map(fnOf);
   const make = new Function('el', 'icon', 'hoverOn', 'bgList', 'C', 'MX', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'UNSEEN_NOTE',
-    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta',
+    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML',
     `${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
   const page = make(el, icon, (node, text) => { node.dataset.tip = text || ''; }, bgList, C, MX, KIT, () => clock.now, agent,
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, 'Has a reply you have not read.', 'Click to read its report.', null, () => '',
-    () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'));
+    () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'),
+    agent !== 'Codex' ? require('../../media/claude-map-look.js') : null);
   return { ...page, bgList, at: (ms) => { clock.now = ms; } };
 }
 const nbsp = (t) => String(t || '').replace(/\u00a0/g, ' ');
