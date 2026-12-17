@@ -9,9 +9,10 @@
  *
  *   the menu's edge        two 0.5px rings and Codex's extra large shadow (8px down, 16px soft) round its surface,
  *                          which blurs what it stands over by 8px; its question on 16px lines
- *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, with its title, its three
- *                          kinds each with a coloured icon, Learn more, Cancel and Confirm; the button still the mode in
- *                          use while it is open; Cancel leaves the mode, Confirm turns it on, and no VS Code dialog asks
+ *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, modal and of a fixed
+ *                          size, with its title, its three kinds each with a coloured icon, Learn more, Cancel and
+ *                          Confirm; the button still the mode in use while it is open; Cancel and a click beside it
+ *                          leave the mode, Confirm turns it on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground for its
  *   theme                  ground and the dropdowns' colour for its words
  *
@@ -40,10 +41,12 @@ function readDialog() {
     icon: !!c.querySelector('.cx-fa-cap-ico svg'), iconBox: (() => { const i = c.querySelector('.cx-fa-cap-ico'); if (!i) return null; const r = i.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })() }));
   const ok = d.querySelector('.cx-fa-confirm');
   const r = d.getBoundingClientRect();
+  const cover = document.querySelector('.cx-fa-cover');
   return { ...out, title: (d.querySelector('.cx-fa-title') || {}).textContent || '', caps, risk: (d.querySelector('.cx-fa-risk') || {}).textContent || '',
     learn: !!d.querySelector('.cx-fa-learn'), cancel: (d.querySelector('.cx-fa-cancel') || {}).textContent || '', confirm: ok ? ok.textContent : '',
     confirmMark: !!(ok && ok.querySelector('.cx-fa-ok-mark svg')), confirmBg: ok ? getComputedStyle(ok).backgroundColor : '',
-    inPage: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, focus: document.activeElement && document.activeElement.className };
+    inPage: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, focus: document.activeElement && document.activeElement.className,
+    coverTakes: cover ? getComputedStyle(cover).pointerEvents : '', resize: getComputedStyle(d).resize };
 }
 /* In the page: the hover of one of Codex's controls, its ground and words against the theme's foreground and the
    dropdowns' colour. */
@@ -106,6 +109,7 @@ async function run(t) {
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog asks instead', { before, now: await dialogs() });
+    check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal, its dimmed layer taking the clicks beside it, and has no corner to drag its size by', d && { cover: d.coverTakes, resize: d.resize });
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
       expect: 'A Codex conversation in a tab, dimmed, with a dialog in the middle of the page: a warning triangle and "Turn on Full Access?", a grey paragraph, a rounded panel with three rows, a blue folder, a grey terminal and a green globe, each before a bold name over a grey line ("Files and folders", "Terminal commands", "Internet and connected apps"), then "This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more" and at the bottom "Cancel" and a dark red "Confirm" with a warning triangle. Under the dim the toolbar still reads "Ask for approval".' });
     await chat.click('.cx-fa-cancel', { timeout: 5000 }).catch(() => {});
@@ -113,6 +117,16 @@ async function run(t) {
     await sleep(600);
     const after = await chat.evaluate(readDialog);
     check(!!cancelled && after.button === 'Ask for approval', 'Cancel closes it and leaves the mode as it was', after);
+
+    /* A click beside it. */
+    const beside = await pickFull();
+    if (check(!!beside, 'Full access picked again opens the dialog again, for a click beside it')) {
+      await chat.click('.cx-fa-cover', { position: { x: 6, y: 6 }, timeout: 5000 }).catch(() => {});
+      const shut = await until(async () => { const x = await chat.evaluate(readDialog); return x && !x.open ? x : null; }, 5000);
+      await sleep(600);
+      const still = await chat.evaluate(readDialog);
+      check(!!shut && still.button === 'Ask for approval', 'a click beside it closes it and leaves the mode as it was', still);
+    }
 
     /* Then Confirm. */
     const again = await pickFull();

@@ -14,6 +14,10 @@
  *   the goal bar's buttons      their hover 6px clear of the bar's top edge (media/codex-chrome.js goalTipGap)
  *   the speed menu              kept inside the page where it would end past the page's right edge (speedMenuLeft)
  *   the /mcp list               its servers' rows with no icon before the name, as Codex's (mcpMenuRows, menuBox)
+ *   Full access                 picked in the approval menu, asked in the page with Codex's dialog, modal and of a fixed
+ *                               size, its words the home page's (media/codex-home.js FULL_ACCESS_WORDS), which the host
+ *                               gives (src/ui/chat-panel.js askFullAccessInPage); asked from anywhere else, VS Code's
+ *                               warning as before
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -81,6 +85,11 @@ test('the goal bar\'s hover ends 6px over the bar\'s top edge, whatever the butt
   assert.match(page, /placeAround\(tipBox, target, opts\.gap == null \? aroundGap\(target\) : opts\.gap/, 'a hover put as Codex\'s tooltip takes its gap from aroundGap');
   assert.match(page, /function aroundGap\(target\) \{[\s\S]{0,160}closest\('\.goal-bar'\)[\s\S]{0,120}return goalTipGap\(target\.getBoundingClientRect\(\)\.top, bar\.getBoundingClientRect\(\)\.top\);/,
     'a goal bar button\'s hover is given that gap from the bar\'s top');
+});
+
+test('codex-chrome.css: the dialog before Full access on a conversation\'s page is modal and keeps its size, as Codex\'s', () => {
+  assert.equal(value(rule(CHROME, '.cx-fb-cover.cx-fa-cover'), 'pointer-events'), 'auto', 'its dimmed layer takes the clicks beside it');
+  assert.equal(value(rule(CHROME, '.cx-fb.cx-fa'), 'resize'), 'none', 'no corner to drag');
 });
 
 /* ---- the speed menu ---- */

@@ -424,6 +424,15 @@ body.vscode-high-contrast .cx-pop.cx-modes .cx-pop-item.warn {
 body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
+/* The dialog before Full access that the menu's Full access opens on a conversation's page (codex-chrome.js
+   askFullAccess), in the Share feedback dialog's box (codex-composer.css) but modal, as Codex's: the dimmed layer takes
+   the clicks beside it, which answer no, and its box keeps its size, with no corner to drag. */
+.cx-fb-cover.cx-fa-cover {
+  pointer-events: auto;
+}
+.cx-fb.cx-fa {
+  resize: none;
+}
 
 /* A hover box in place of a native tooltip: its first line, then the hint under it. */
 .cx-tip {
