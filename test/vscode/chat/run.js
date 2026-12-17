@@ -5177,6 +5177,10 @@ async function main() {
     /* A temporary Codex conversation renamed from its tab's menu and its header's Chat actions once its first message is
        sent, and not before; its name kept without the hourglass, on the stand-in app-server (lib/cx-cxtemprename.js). */
     if (!real && step('cx-cxtemprename')) await require('./lib/cx-cxtemprename').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex page hides a quiet reply ("-", [[quiet]], [[quiet]] after a command) with its figures and the command's
+       row, as the other pages do; a sub-agent's card on the agent map has a hover text that says the time its second
+       line says as that line ticks, on a Codex, a Claude Code and an OpenCode page (lib/cx-mapquiet.js). */
+    if (!real && step('cx-mapquiet')) await require('./lib/cx-mapquiet').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

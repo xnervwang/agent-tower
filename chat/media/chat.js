@@ -3343,8 +3343,8 @@
     convLinksHere = AGENT !== 'Codex' || (!!e.item && e.item.kind === 'text' && !writing);
     if (AGENT === 'Codex' && e.item && e.item.kind === 'text' && writing) unlinked.add(e); else unlinked.delete(e);
     try {
-      /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
-         page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
+      /* A quiet reply (only a dash or [[quiet]]) is hidden on every page (.msg.reply.quiet); it is drawn as written, as
+         Markdown a lone dash would be an empty list, but for a Codex page, whose replies are all drawn as Markdown. */
       if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
       else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     } catch (err) {
@@ -10580,6 +10580,17 @@
   function tickMap() {
     for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
     for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (typeof meta.parts === 'function') metaParts(meta, meta.parts());
+    /* Then the hover text of each card whose line ticks says the same time (tipAgain). */
+    for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (meta.parentNode && meta.parentNode.classList.contains('map-card')) tipAgain(meta.parentNode);
+  }
+  /* Card `c`'s hover text written again from what its lines say now, as mapCard and asRow first write it: its title,
+     note and second line, then the numbers at its right where it has them (.map-nums). Its second line ticks, and the
+     hover text says the same time. */
+  function tipAgain(c) {
+    const lines = [...c.children].filter((x) => x.classList.contains('map-meta'));
+    const meta = lines.find((x) => !x.classList.contains('map-nums'));
+    const nums = lines.find((x) => x.classList.contains('map-nums'));
+    if (meta) hoverOn(c, [cardTitle(c, meta), nums ? nums.textContent : ''].filter(Boolean).join(' · '));
   }
 
   /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
