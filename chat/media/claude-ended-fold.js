@@ -26,8 +26,8 @@
  *   nothing of being open, so that Tab goes from the element before the row to the button and on to the change's box,
  *   and the button alone says whether the row is open (headOf). The button alone opens and shuts the row too: a click
  *   of the pointer anywhere else on the head does nothing, and the pointer over the head is the page's own rather than
- *   the hand, which only the button keeps (ignores, claude-ended-fold.css). A click no pointer made (Enter or Space on the button, which the page
- *   passes on to the head, or a find that opens the row) still opens and shuts it.
+ *   the hand, which only the button keeps (ignores, claude-ended-fold.css). A click no pointer made (Enter or Space on
+ *   the button, which the page passes on to the head, or a find that opens the row) still opens and shuts it.
  * - A press on the button starts no selection off its words (on the caret or the room round them that takes the
  *   pointer), nor as the second of a double click, which folds the box twice, as the panel's buttons there; its words
  *   are selected as any of the row's. Command's words take no part in a selection (claude-ended-fold.css).
