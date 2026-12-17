@@ -7312,10 +7312,10 @@
         /* A file's change is held in its box the same way, and a card without a command is given its view
            (claude-box-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
+        if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: typeof req.plan === 'string' ? 'ExitPlanMode' : req.tool, doc: document });
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */
         if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });
-        if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: typeof req.plan === 'string' ? 'ExitPlanMode' : req.tool, doc: document });
         break;
       }
       case 'question': {

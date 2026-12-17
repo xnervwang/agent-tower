@@ -158,7 +158,16 @@
     if (!s) return;
     perches.delete(card);
     for (const o of [s.sizes, s.takes, s.sight]) if (o) o.disconnect();
+    if (s.frame) s.doc.defaultView.cancelAnimationFrame(s.frame);
     s.el.remove();
+  }
+  /* Lays card `card`'s figure out again in the next frame, once: what it changes of the figure's height is then not a
+     change the size watch is still delivering. */
+  function soon(card, s) {
+    const win = s.doc.defaultView;
+    if (typeof win.requestAnimationFrame !== 'function') { measure(card, s); return; }
+    if (s.frame) return;
+    s.frame = win.requestAnimationFrame(() => { s.frame = 0; if (perches.get(card) === s) measure(card, s); });
   }
   /* Watches page `doc` once: a row the log or the box above the message box gains or loses can move a card or end it,
      and change the view (ClaudeCommandCap.asksOnly), as can the page's size. */
@@ -192,7 +201,7 @@
       const win = doc.defaultView;
       const R = win && win.ResizeObserver;
       if (typeof R === 'function') {
-        s.sizes = new R(() => measure(card, s));
+        s.sizes = new R(() => soon(card, s));
         s.sizes.observe(card);
         s.sizes.observe(s.el);
       }
