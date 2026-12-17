@@ -3401,6 +3401,10 @@
       table.replaceWith(box);
       scroll.appendChild(table);
       box.append(scroll);
+      /* On a Claude Code or OpenCode page a cell with a long word in it, LONG_WORD characters or more run together, may
+         break inside it and keeps a width of its own, as the panel's data-long-word cells do, so that the table fits
+         the reply rather than scrolling (chat.css). */
+      if (AGENT !== 'Codex') for (const cell of table.querySelectorAll('td')) if (LONG_WORD.test(cell.textContent)) cell.dataset.longWord = 'unbroken';
       const fade = () => {
         scroll.classList.toggle('more-left', scroll.scrollLeft > 0);
         scroll.classList.toggle('more-right', scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1);
@@ -3428,6 +3432,9 @@
   }
   /* How far a press of Left or Right scrolls a table. */
   const TABLE_STEP = 40;
+  /* A word a table's cell may break inside: 25 or more letters, digits and the characters a path or a setting runs
+     together with. */
+  const LONG_WORD = /[\w./\\:@=+]{25,}/;
 
   /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
      break at the edge of the panel, as they do on the other pages; let go, they scroll sideways. It starts pressed,

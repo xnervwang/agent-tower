@@ -38,6 +38,8 @@ function element(tag, cls = '') {
     addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
     append(...kids) { this.children.push(...kids); },
     appendChild(kid) { this.children.push(kid); return kid; },
+    /* A table's cells: none here. */
+    querySelectorAll() { return []; },
   };
   return e;
 }

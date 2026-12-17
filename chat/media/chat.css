@@ -1358,6 +1358,14 @@ body .md .md-table.boxed {
   border-radius: 8px;
   background: var(--at-well);
 }
+/* A cell with a long word (chat.js wrapTables, data-long-word) breaks inside it where it must and keeps 12ch, as the
+   panel's, so that a wide table fits the reply. */
+body:not([data-agent="Codex"]) .md .md-table td[data-long-word] {
+  min-width: 12ch;
+}
+body:not([data-agent="Codex"]) .md .md-table td[data-long-word="unbroken"] {
+  overflow-wrap: anywhere;
+}
 /* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
    keeping no room of its own under it. */
 body .md :is(p, h1, h2, h3, h4, h5, h6):has(+ .md-table.boxed) {
