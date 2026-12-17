@@ -4522,6 +4522,11 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A shell call's box 6px under what is over it on a Claude Code page about 393 pixels wide, as the Claude Code
+       panel's new look sets every call's box: under the name line of a Bash row, and under "Claude's request, before it
+       was changed" of a row whose command the user changed, in Dark 2026, Light 2026 and both high contrast themes, on
+       the stand-in claude program (lib/claude-shell-box-gap.js). */
+    if (!real && step('claude-shell-box-gap')) await require('./lib/claude-shell-box-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
