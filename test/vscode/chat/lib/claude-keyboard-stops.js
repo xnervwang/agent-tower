@@ -14,7 +14,8 @@
  *   KS2  with a reply: the log, the region named "Claude Code session", is a stop of Tab from the top of the page
  *        before the message box
  *   KS3  the auto mode line (stand-in-profiles/t2-cards-auto.js): a click on Learn more leaves the focus on that
- *        button, now Show less and expanded, rather than in the message box; a click on Show less does the same
+ *        button, now Show less and expanded, rather than in the message box, which keeps its edge at rest (the
+ *        colour --box-at-rest resolves to, compared as the page computes both); a click on Show less does the same
  *   KS4  the MCP servers dialog (stand-in-profiles/t1-menu-mcp.js): a click on Add server opens its form with the focus
  *        in the Name box, so that words typed then go into it
  * The channel setting and the tab are put back as they were (t2-cards.js open()).
@@ -52,14 +53,22 @@ function readStops() {
     input: input ? input.value : null, status: document.body.dataset.status || '', rows: !!document.querySelector('#welcome.log-has-rows'),
     text: (log ? log.textContent : '').slice(-300) };
 }
-/* In the page: the auto mode line's Learn more button and where the focus is. */
+/* In the page: the auto mode line's Learn more button and where the focus is; the message box's top edge and the
+   colour of its edge at rest as the theme's variables resolve it, and whether no transition runs in the box. */
 function readMore() {
   const more = document.querySelector('.cl-mode-line .cl-mode-line-more');
   const a = document.activeElement;
   if (!window.__ksMore && more) window.__ksMore = more;
+  const box = document.getElementById('composer');
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--box-at-rest, var(--at-hairline-strong))';
+  box.append(probe);
+  const rest = getComputedStyle(probe).color;
+  probe.remove();
   return { shown: !!more, text: more ? more.textContent : '', expanded: more ? more.getAttribute('aria-expanded') : '',
     focused: !!more && a === more, same: !!more && more === window.__ksMore, inInput: !!a && a.id === 'input',
-    ring: !!more && more.matches(':focus-visible'), link: !!document.querySelector('.cl-mode-line .cl-mode-line-link') };
+    ring: !!more && more.matches(':focus-visible'), link: !!document.querySelector('.cl-mode-line .cl-mode-line-link'),
+    edge: getComputedStyle(box).borderTopColor, rest, settled: box.getAnimations().every((x) => x.playState !== 'running') };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -146,10 +155,11 @@ async function run(t) {
     if (check(!!line && line.text === 'Learn more' && line.expanded === 'false', 'a new conversation in auto mode shows the auto mode line with Learn more', line || await f.evaluate(readMore))) {
       await f.click('#input', { timeout: 5000 });
       await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
-      const less = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
+      const less = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' && x.settled ? x : null; }, 5000, 100) || await f.evaluate(readMore);
       check(less.text === 'Show less' && less.expanded === 'true' && less.link, 'a click on Learn more shows the description, the Permission modes link and Show less', less);
       check(less.focused && less.same && !less.inInput, 'the focus stays on that button, now Show less, the same element, not in the message box', less);
       check(!less.ring, 'with no focus ring, as a click leaves none', less);
+      check(less.edge === less.rest, 'and the message box keeps its edge at rest, not the mode\'s colour, while the focus is in the line', { edge: less.edge, rest: less.rest });
       await shot('claude-keyboard-stops-02-show-less', { features: ['claude-keyboard-stops'], part: C.EDITOR,
         expect: 'An empty Claude Code chat tab whose message box has at its top the auto mode line opened: "Auto mode is now the default" with the longer description of auto mode, the link "Permission modes" and a small bordered button "Show less". The message box under it has no orange focus edge and no caret in it. Not: the whole box ringed in orange, or a focus ring round Show less.' });
       await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
