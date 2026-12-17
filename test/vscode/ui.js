@@ -3830,12 +3830,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh, folded],
       { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }, { name: 'Folded list', collapsed: true, sessionIds: ['oc-fold'] }],
         pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' }, unread: ['oc-imp'] }]);
-    const rows = await slWait((r) => slFind(r, IMP) && slFind(r, IMP).label === 'Old list' && slFind(r, SLT.oc) && slFind(r, SLT.oc).label === 'Kept by Agent Plus'
-      && slFind(r, FOLD) && slFind(r, FOLD).label === 'Folded list', 20000);
+    /* A conversation's row in its group, Ungrouped or Archived: one an earlier step showed in this window and closed
+       again is also repeated under Recently closed (session-rules.js sections()), which is not where it is kept. */
+    const kept = (r, title) => (r || []).find((x) => x.title === title && x.section !== 'closed');
+    const rows = await slWait((r) => kept(r, IMP) && kept(r, IMP).label === 'Old list' && kept(r, SLT.oc) && kept(r, SLT.oc).label === 'Kept by Agent Plus'
+      && kept(r, FOLD) && kept(r, FOLD).label === 'Folded list', 20000);
     check(!!rows, "a group kept by Agent Plus's list stays, and the earlier list's group is made for the conversation the record never had a group for",
       rows ? rows.filter((r) => [IMP, SLT.oc, SLT.ocTerm].includes(r.title)) : await slRows().catch(() => null));
     if (rows) {
-      const imp = slFind(rows, IMP), oc = slFind(rows, SLT.oc), term = slFind(rows, SLT.ocTerm);
+      const imp = kept(rows, IMP), oc = kept(rows, SLT.oc), term = kept(rows, SLT.ocTerm);
       check(imp.pinned && /green/i.test(imp.color) && /blue/i.test(oc.color) && term.section === 'ungrouped',
         "the imported conversation is pinned and green; the colour Agent Plus's list set stays blue, and the group it took away stays taken away", [imp, oc, term]);
     }
