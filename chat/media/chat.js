@@ -4949,17 +4949,12 @@
     b.hidden = true;
     b.addEventListener('click', (e) => {
       e.stopPropagation();
+      /* The focus goes on to the button that takes this one's place only when the keys had it here, as the Claude Code
+         panel moves it: after a click of the pointer no button takes it, so none draws a focus ring. */
+      const keyed = b.matches(':focus-visible');
       entry.unfolded = cls === 'fold-more';
       paintFold(entry);
-      /* The focus goes on to the button that takes this one's place; after a click of the pointer (a click with a
-         count) that button draws no focus ring until the focus leaves it, as the Claude Code panel's single button
-         draws none then (claude-own-message.css). */
-      const next = entry.unfolded ? entry.less : entry.more;
-      if (e.detail > 0) {
-        next.dataset.byPointer = '';
-        next.addEventListener('blur', () => { delete next.dataset.byPointer; }, { once: true });
-      }
-      next.focus({ preventScroll: true });
+      if (keyed) (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
     });
     return b;
   }

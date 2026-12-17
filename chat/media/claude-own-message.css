@@ -198,11 +198,7 @@ body:not([data-agent="Codex"]) #pinned > .pin-more .codicon {
   font-size: 16px;
 }
 
-/* Show more and Show less take the keyboard's focus ring 2px inside their edge, as the panel's own fold button; after a
-   click of the pointer the button that took the clicked one's place draws none (chat.js foldButton). */
+/* Show more and Show less take the keyboard's focus ring 2px inside their edge, as the panel's own fold button. */
 body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less):focus-visible {
   outline-offset: -2px;
-}
-body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less)[data-by-pointer]:focus-visible {
-  outline: none;
 }

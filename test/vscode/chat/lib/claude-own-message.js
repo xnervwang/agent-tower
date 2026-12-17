@@ -131,13 +131,13 @@ async function run(t) {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });
         }
-        /* A click of the pointer moves the focus on to the button that takes the clicked one's place, which draws no
-           focus ring, as the Claude Code panel's fold button draws none after a click. */
-        check(ol.less.focused && ol.less.ring === 'none', `${tag}: after the click Show less has the focus and draws no focus ring`, ol.less);
+        /* After a click of the pointer the focus does not go on to the button that takes the clicked one's place, so no
+           focus ring shows, as on the Claude Code panel's fold button. */
+        check(!ol.less.focused, `${tag}: after the click Show less does not take the focus, and draws no focus ring`, ol.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').click();
         const back = await when((x) => x.long && x.long.more && !x.long.less);
         check(!!back && near(back.long.box.height, l.box.height), `${tag}: Show less folds it back as it was`, back && back.long);
-        check(!!back && back.long.more.focused && back.long.more.ring === 'none', `${tag}: and Show more then has the focus, with no focus ring`, back && back.long.more);
+        check(!!back && !back.long.more.focused, `${tag}: nor does Show more after the click on Show less`, back && back.long.more);
         /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
         const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
