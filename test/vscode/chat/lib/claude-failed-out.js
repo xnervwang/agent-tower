@@ -21,7 +21,7 @@
  * keeping its own colour. The error ink is compared with the colour the panel's own formula gives from the theme's
  * error colour, worked out in the page apart from the page's CSS (lib/claude-error-ink.js INK), a channel off by one
  * at most; heights within half a pixel of rows of the box's line height. Show more then shows the five lines whole,
- * none held, the last still in the error ink.
+ * none held, the last still in the error ink, and the same button says Show less.
  *
  * Then an OpenCode and a Codex page, the same width, are drawn a turn whose commands fail, as the view model gives it
  * (pages): on the OpenCode page, whose program ends a failed command's output with "Exit code: N", the five long lines
@@ -234,11 +234,11 @@ async function run(t) {
       const { v, b } = whole;
       check(b.lines.every((l) => l.clamp === 'none' && !l.cut && near(l.h, l.full * b.lh, 1)), 'Show more: every line has all its rows', b.lines.map((l) => [l.rows, l.full, l.clamp, l.cut]));
       check(b.lines[4].red.length === 1 && same(b.lines[4].red[0].color, v.want), 'Show more: the line that opens with "error:" is still in the error ink', b.lines[4].red);
-      check(!b.more, 'Show more: the button is gone once the whole output shows', b.more);
+      check(b.more === 'Show less', 'Show more: the same button says Show less once the whole output shows', b.more);
     }
     await pointerAway(page, c.f, until);
     await shot('claude-failed-out-05-shown', { features: ['claude-failed-out'], part: common.EDITOR,
-      expect: 'The Default High Contrast conversation after Show more under the five long lines: each of them whole, wrapping onto all the rows it needs (seven each), none ending in "…", the last one in red; no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
+      expect: 'The Default High Contrast conversation after Show more under the five long lines: each of them whole, wrapping onto all the rows it needs (seven each), none ending in "…", the last one in red; Show less under the box where Show more was. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
