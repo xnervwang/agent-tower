@@ -101,8 +101,8 @@ test('where the reply\'s row has no room for Goal achieved after its buttons, it
   assert.deepEqual([value(after, 'content'), value(after, 'order')], ["''", '1'], 'an empty item ordered between the buttons and the line');
   const item = rule(css, '.reply-acts > .goal-achieved');
   assert.deepEqual([value(item, 'order'), value(item, 'margin-left')], ['2', '0'], 'the line after it, with no margin: where it wraps, it starts at the row\'s start');
-  /* On the buttons' line it stands as far after them as a 6px margin would put it: the row's gap, the empty item,
-     the gap again. */
+  /* On the buttons' line it stands as far after them as its 6px margin in .goal-achieved would put it: the row's gap,
+     the empty item, the gap again. */
   const gap = px(value(rule(CHAT_CSS, '.reply-acts'), 'gap'));
   const was = px(value(rule(css, '.goal-achieved'), 'margin-left'));
   assert.equal(gap, 4, 'the reply row\'s gap');

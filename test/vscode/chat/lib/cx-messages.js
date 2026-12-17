@@ -643,8 +643,8 @@ async function editStep(t) {
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
 
     // A long paste sent with a message, as Codex's page draws a pasted file on a message of a conversation on this
-    // computer: a file sent with it, named by the paste's first words, the same chip as the ordinary file sent with the
-    // message.
+    // computer: a file sent with it, named by the paste's first words; the message also carries an ordinary file, and
+    // the two chips look alike.
     const pasteAt = path.join(t.folder || os.tmpdir(), 'attachments', '0b6f3c1e-5d2a-4c8e-9f10-2a3b4c5d6e7f', 'Pasted text.txt');
     const sentPaste = [{ user: 'Sum these up.', said: ['The total is 21.'],
       attachments: [{ kind: 'file', name: 'budgets.py', path: path.join(t.folder || os.tmpdir(), 'expenses', 'budgets.py') },

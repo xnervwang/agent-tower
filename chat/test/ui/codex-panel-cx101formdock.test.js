@@ -131,7 +131,7 @@ test('the dock and the message box under a waiting form look as they do under th
   const dockRule = all.find(([sels]) => sels.includes('body.cx-tl #dock > .question.cx-settings.docked'));
   assert.ok(dockRule && dockRule[0].includes('body.cx-tl #dock > .question.cx-form.docked'), 'as wide as the box in the dock, like the settings card');
   assert.ok(selectorsWith(TL, 'display: none !important').includes('body.cx-tl #log .question.cx-form-queued'), 'a form waiting its turn is out of the page');
-  /* No rule for these cards selects an element by a sibling (no + or ~ combinator). */
+  /* No rule for the form or settings cards selects an element by a sibling (no + or ~ combinator). */
   for (const [sels] of all) for (const s of sels) if (/cx-form|cx-settings/.test(s)) assert.ok(!/[+~]/.test(s.replace(/:not\([^)]*\)/g, '')), s);
 });
 

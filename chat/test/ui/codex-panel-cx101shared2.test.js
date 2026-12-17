@@ -38,8 +38,8 @@ test('a stopped turn says Interrupted at 12/13 of the chat\'s font size on a Cod
   const cc = fs.readFileSync(path.join(MEDIA, 'claude-interrupted.css'), 'utf8');
   assert.match(cc, /body:not\(\[data-agent="Codex"\]\) \.interrupted-row \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   assert.match(cc, /top: calc\(5px \+ 0\.5lh - 3\.5px\);/);
-  /* In chat.css the Codex .interrupted-row rule comes after the shared hollow dot's rule, which keeps the dot's border
-     for every page. */
+  /* In chat.css the Codex .interrupted-row rule comes after the shared hollow dot's rule; the shared rule keeps the
+     dot's border for every page. */
   assert.ok(CSS.indexOf('\nbody[data-agent="Codex"] .interrupted-row {') > CSS.indexOf('\nbody .interrupted-row::before {'));
 });
 

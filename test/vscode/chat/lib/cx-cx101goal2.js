@@ -138,7 +138,7 @@ async function run(t) {
 
     /* ── Goal achieved ── */
     /* The goal's time as Codex would have counted it by the start of the turn that achieves it, written into the
-       stand-in's goals file as another process would. */
+       stand-in's goals file by this step rather than by the stand-in. */
     try {
       const all = JSON.parse(fs.readFileSync(goals, 'utf8'));
       for (const k of Object.keys(all)) all[k] = { ...all[k], timeUsedSeconds: USED };

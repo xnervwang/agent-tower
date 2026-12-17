@@ -10,12 +10,13 @@
  *
  *   cx-cx101shared   the header has the new look, as on a Claude Code or OpenCode page: 28px buttons, Codex's More and
  *                    Settings, then Bookmarks, Session history and New session; a new conversation's page has no
- *                    heading to see or hear; of two turns only the last reply shows Copy and the reply's other buttons
- *                    at rest, the first's under the pointer; a review's Worked line folded has no vertical line running
- *                    on under it; a patch of three files names each file under the workspace folder with its counts of
- *                    lines added and removed, a deleted one's with none; "/goo" and "/gooal" title the / menu's Goal
- *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with Retry,
- *                    in the message box's place, the message box and Work locally out of sight until it opens here
+ *                    heading to see or hear; of two turns only the last reply shows Copy, Bookmark and the three-dot
+ *                    button at rest, the first's under the pointer; a review's Worked line folded has no vertical line
+ *                    running on under it; a patch of three files names each file by its path in the workspace folder,
+ *                    with its counts of lines added and removed, a deleted file's row with no counts; "/goo" and
+ *                    "/gooal" title the / menu's Goal row Gooal and "/go" Goal; and a conversation open in another app
+ *                    has its notice, a box with Retry, in the message box's place, the message box and Work locally out
+ *                    of sight until it opens here
  */
 const fs = require('fs');
 const os = require('os');
