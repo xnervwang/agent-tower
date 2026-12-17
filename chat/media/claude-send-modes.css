@@ -1,0 +1,44 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page's send button in the permission mode in use (chat.js paintModePill names it on the body), as the
+   Claude Code panel's new look colours it: in Accept edits the text's ink, in Plan the theme's accent; Manual and
+   Auto keep Claude's orange (chat.css). Filled while there is something to send: in Accept edits in the text's ink,
+   lifted or deepened to stay clear of the page, with the page's ink for its arrow; in Plan in the theme's button
+   colour, kept from going too dark or too light. With nothing to send it has the mode's faint tint, 10% of the ink or
+   18% of the accent, and its arrow is the mode's colour 40% (Accept edits) or 70% (Plan) over the box's raised
+   background. High contrast themes keep their own outline (chat.css). */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="acceptEdits"] {
+  --cl-send-mode: var(--vscode-foreground);
+  --cl-send-tint: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+  --cl-send-arrow: 40%;
+  --cl-send-fill: oklab(from var(--vscode-foreground) max(l, 0.9) a b / 1);
+  --cl-send-ink: oklab(from var(--at-bg, var(--vscode-editor-background)) min(l, 0.2) a b / 1);
+}
+body.vscode-light[data-agent="Claude Code"][data-cl-mode="acceptEdits"] {
+  --cl-send-tint: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+  --cl-send-fill: oklab(from var(--vscode-foreground) min(l, 0.26) a b / 1);
+  --cl-send-ink: white;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="plan"] {
+  --cl-send-mode: var(--cc-theme-accent);
+  --cl-send-tint: color-mix(in srgb, var(--cc-theme-accent) 18%, transparent);
+  --cl-send-arrow: 70%;
+  --cl-send-fill: oklab(from var(--vscode-button-background) max(l, 0.5) a b);
+  --cl-send-ink: var(--vscode-button-foreground);
+}
+body.vscode-light[data-agent="Claude Code"][data-cl-mode="plan"] {
+  --cl-send-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast):is([data-cl-mode="acceptEdits"], [data-cl-mode="plan"]) #send.send-btn {
+  background: var(--cl-send-fill);
+  color: var(--cl-send-ink);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="acceptEdits"] #send.send-btn:hover {
+  background: color-mix(in srgb, var(--cl-send-ink) 14%, var(--cl-send-fill));
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast):is([data-cl-mode="acceptEdits"], [data-cl-mode="plan"]) #send.send-btn.empty {
+  background: var(--cl-send-tint);
+  color: color-mix(in srgb, var(--cl-send-mode) var(--cl-send-arrow), var(--at-raised));
+}
