@@ -173,11 +173,12 @@ test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot
 });
 
 /* The page's wrapTables run on a reply holding one table on the page of `agent`: the box that took the table's place. */
-function wrapOne(agent) {
+function wrapOne(agent, cells = []) {
   const table = el('table');
   let put = null;
   table.replaceWith = (b) => { put = b; };
-  const make = new Function('AGENT', 'el', 'requestAnimationFrame', `${fnSrc('wrapTables')}${line(/\n {2}const TABLE_STEP = 40;\n/)} return wrapTables;`);
+  table.querySelectorAll = (sel) => (sel === 'td' ? cells : []);
+  const make = new Function('AGENT', 'el', 'requestAnimationFrame', `${fnSrc('wrapTables')}${line(/\n {2}const TABLE_STEP = 40;\n/)}${line(/\n {2}const LONG_WORD = [^\n]*\n/)} return wrapTables;`);
   const mk = (tag, cls, text) => { const e = el(tag, cls, text); e.appendChild = (k) => e.append(k); return e; };
   make(agent, mk, () => {})({ querySelectorAll: (sel) => (sel === 'table' ? [table] : []) });
   return { box: put, table };
@@ -196,6 +197,18 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   assert.deepEqual(scroll.children, [table]);
   assert.equal(wrapOne('OpenCode').box.className, 'md-table boxed', 'an OpenCode page\'s as a Claude Code one\'s');
   assert.equal(wrapOne('Codex').box.className, 'md-table', 'a Codex page\'s as before');
+  /* A cell with a word of 25 or more characters run together may break inside it and keeps 12ch, as the panel's
+     data-long-word cells (chat.css). */
+  const cells = () => ['src/engines/claude/history-reader.js', 'short words only', 'a'.repeat(24)].map((t) => ({ textContent: t, dataset: {} }));
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const c = cells();
+    wrapOne(agent, c);
+    assert.deepEqual(c.map((x) => x.dataset.longWord), ['unbroken', undefined, undefined], agent);
+  }
+  const cx = cells();
+  wrapOne('Codex', cx);
+  assert.deepEqual(cx.map((x) => x.dataset.longWord), [undefined, undefined, undefined], 'a Codex page\'s cells as before');
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');
   for (const want of ['width: fit-content;', 'max-width: 100%;', 'border-radius: 8px;', 'background: var(--at-well);', 'margin: 0.85em 0 4px;']) assert.ok(boxed.includes(want), want);

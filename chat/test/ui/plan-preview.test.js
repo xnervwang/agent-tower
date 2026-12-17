@@ -327,3 +327,51 @@ test("a link in the plan's tab opens on a plain click and with Ctrl (Cmd on a Ma
   assert.match(CSS, /#content a\[data-href\] \{\n\s*color: var\(--vscode-textLink-foreground\);/, 'in the colour of a link');
   assert.doesNotMatch(PAGE, /link\.title =|setAttribute\('title'/, "no tip on the link: the Claude Code panel's preview has none");
 });
+
+const FB_PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const FB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+/* media/chat.js's planFeedbackList(), taken out of the page and run with a stand-in for its el(). */
+function feedbackOf(comments) {
+  const start = FB_PAGE.indexOf('  const FEEDBACK_SHOWN = ');
+  const end = FB_PAGE.indexOf('  function showPlanFeedback(entry, parts) {');
+  assert.ok(start > 0 && end > start, 'chat.js has planFeedbackList before showPlanFeedback');
+  const node = (tag, cls, text) => {
+    const n = { tag, className: cls || '', textContent: text == null ? '' : String(text), children: [], attrs: {}, dataset: {}, hidden: false, title: '', id: '',
+      append: (...c) => { n.children.push(...c); }, setAttribute: (k, v) => { n.attrs[k] = String(v); },
+      toggleAttribute: (k, on) => { if (on) n.attrs[k] = ''; else delete n.attrs[k]; }, addEventListener: (k, f) => { n.on = f; } };
+    return n;
+  };
+  const make = new Function('el', `${FB_PAGE.slice(start, end)}; return planFeedbackList;`);
+  return make((tag, cls, text) => node(tag, cls, text))({ item: { id: 'x' } }, comments);
+}
+
+test('kept-planning comments read back as the Claude Code panel\'s new look reads them: "Comments (N)", a numbered pill each, Show more past four', () => {
+  assert.match(FB_PAGE, /if \(NEW_LOOK\) \{\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
+    'a Claude Code or OpenCode page; a Codex page keeps its own list');
+  const two = feedbackOf([{ quote: 'Step one', comment: 'Smaller' }, { quote: 'x'.repeat(90), comment: 'Why?' }]);
+  assert.equal(two.length, 1, 'two short comments show whole, with no Show more');
+  const [list] = two;
+  assert.equal(list.children[0].textContent, 'Comments (2)');
+  assert.equal(list.attrs.role, 'group');
+  assert.equal(list.attrs['aria-labelledby'], list.children[0].id);
+  assert.ok('data-numbered' in list.attrs);
+  const [n1, q1, w1] = list.children[1].children[0].children;
+  assert.deepEqual([n1.className, n1.textContent, q1.textContent, q1.title, w1.textContent], ['plan-note-n', '1', '\u201cStep one\u201d', '', 'Smaller'], 'a number, then the quote in curly quotes, then the comment');
+  const q2 = list.children[2].children[0].children[1];
+  assert.equal(q2.textContent, `\u201c${'x'.repeat(80)}\u2026\u201d`, 'a quote past 80 characters is cut there');
+  assert.equal(q2.title, 'x'.repeat(90), 'with the whole of it in the tooltip');
+  const five = feedbackOf([1, 2, 3, 4, 5].map((i) => ({ quote: `q${i}`, comment: `c${i}` })));
+  assert.equal(five.length, 2, 'five comments get Show more');
+  assert.deepEqual(five[0].children.slice(1).map((r) => r.hidden), [false, false, false, true, true], 'the first three shown');
+  assert.equal(five[1].textContent, 'Show more');
+  five[1].on({ stopPropagation() {} });
+  assert.deepEqual(five[0].children.slice(1).map((r) => r.hidden), [false, false, false, false, false], 'Show more shows them all');
+  const long = feedbackOf([{ quote: 'a', comment: 'w'.repeat(300) }, { quote: 'b', comment: 'w'.repeat(200) }]);
+  assert.deepEqual(long[0].children.slice(1).map((r) => r.hidden), [false, true], 'two running past 400 characters show the first');
+  const plain = feedbackOf([{ quote: '', comment: 'No quote' }])[0];
+  assert.equal(plain.children[0].textContent, 'Comments', 'comments that do not each quote the plan are not counted');
+  assert.equal(plain.children[1].children[0].children.length, 1, 'nor numbered');
+  assert.match(FB_CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.plan-feedback\.numbered \.plan-note-n \{\n\s*background: var\(--at-fill-control\);\n\s*color: var\(--vscode-foreground\);/,
+    'its pills in the controls\' fill, as the panel\'s read-back');
+  assert.match(FB_CSS, /\.plan-feedback\.numbered > \.plan-note\[hidden\] \{\n\s*display: none;/);
+});

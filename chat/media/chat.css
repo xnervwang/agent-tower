@@ -1245,6 +1245,36 @@ body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-lin
 body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
+/* Where a code line breaks, as the Claude Code panel's new look lets it (chat.js P.codeGlue): a held space or word does
+   not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than
+   24 characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are
+   taken. A Codex block whose Wrap button is let go scrolls, and its lines are no containers. */
+.md pre code .code-glue,
+.md pre code .code-arrow {
+  white-space: pre;
+}
+.md pre code .code-unbroken {
+  white-space: nowrap;
+}
+.md pre code .code-last-resort,
+.md pre code .code-glue .code-before-arrow {
+  display: none;
+}
+.md pre code .code-long {
+  container-type: inline-size;
+}
+@container (width <= 26ch) {
+  .md pre code .code-long .code-glue {
+    white-space: inherit;
+  }
+  .md pre code .code-long .code-last-resort,
+  .md pre code .code-long .code-before-arrow {
+    display: inline;
+  }
+}
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-long {
+  container-type: normal;
+}
 :root {
   --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='matrix(-1 0 0 1 16 0)' d='M13.375 3.625L13.375 6.575C13.375 7.555 13.375 8.045 13.184 8.419C13.016 8.749 12.749 9.016 12.419 9.184C12.045 9.375 11.555 9.375 10.575 9.375L2.625 9.375M5.625 12.375L2.625 9.375L5.625 6.375'/%3E%3C/svg%3E");
 }
@@ -1357,6 +1387,14 @@ body .md .md-table.boxed {
   border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
   border-radius: 8px;
   background: var(--at-well);
+}
+/* A cell with a long word (chat.js wrapTables, data-long-word) breaks inside it where it must and keeps 12ch, as the
+   panel's, so that a wide table fits the reply. */
+body:not([data-agent="Codex"]) .md .md-table td[data-long-word] {
+  min-width: 12ch;
+}
+body:not([data-agent="Codex"]) .md .md-table td[data-long-word="unbroken"] {
+  overflow-wrap: anywhere;
 }
 /* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
    keeping no room of its own under it. */
@@ -1787,6 +1825,45 @@ body.vscode-high-contrast .exit-code {
 }
 .tool-out .plan-reason + .plan-feedback {
   margin-top: 8px;
+}
+/* On a Claude Code or OpenCode page, as the Claude Code panel's new look reads the comments back (chat.js
+   planFeedbackList): "Comments (N)" in the quiet ink at 12/13 of the text's size, 6px over the first comment, and each
+   comment's number in a pill of the controls' fill in the text's colour (no fill in a high contrast theme, its edge
+   kept); Show more under them. */
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered {
+  margin-bottom: 0;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-notes-title {
+  margin-bottom: 6px;
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-note[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered:not([data-numbered]) .plan-note-body {
+  padding-left: 0;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+  background: var(--at-fill-control);
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback-more {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
+  color: var(--vscode-foreground);
 }
 /* A long output's middle folds behind a button, with its last lines under it. */
 .out-wrap {

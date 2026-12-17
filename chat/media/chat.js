@@ -135,31 +135,40 @@
      plus HANG_EXTRA columns (--hang, chat.css), as in the Claude Code panel's new look. A tag open across a line end is
      closed at the end of that line and opened again on the next, so that each line is whole by itself; the line breaks
      stay in the text, so the block's text is unchanged. A tab counts as TAB_COLUMNS, and an indent counts for at most
-     HANG_MAX columns. */
+     HANG_MAX columns. `opts.lang` is the class of the block's <code>; in a language the panel lays out by lines, each
+     line also breaks where that panel lets it (codeGlue), unless `opts.plain` (a screen reader is in use). */
   const HANG_EXTRA = 3;
   const HANG_MAX = 16;
   const TAB_COLUMNS = 8;
   const VOID_TAG = /^<(?:br|img|wbr|hr|input)\b/i;
-  function codeLines(html) {
+  function codeLines(html, opts = {}) {
     const parts = String(html || '').split(/(<[^>]*>)/);
+    const glue = !opts.plain && gluesLanguage(opts.lang) && codeUnescape(String(html || '').replace(/<[^>]*>/g, '')).length <= GLUE_BLOCK_MAX
+      ? { shell: SHELL_LANGUAGE.test(String(opts.lang || '')), diff: DIFF_LANGUAGE.test(String(opts.lang || '')) } : null;
     const open = [];
     const lines = [];
     let line = '';
     let text = '';
+    let runs = [];
+    let odd = false;
     const close = () => open.slice().reverse().map((t) => `</${/^<([\w-]+)/.exec(t)[1]}>`).join('');
     const unescape = (s) => s.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e]);
     const end = (brk) => {
       const indent = /^[ \t]*/.exec(unescape(text))[0];
       const cols = [...indent].reduce((n, c) => (c === '\t' ? n + TAB_COLUMNS - (n % TAB_COLUMNS) : n + 1), 0);
-      lines.push(`<span class="code-line" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${line}${brk}${close()}</span>`);
+      const glued = glue && !odd ? codeGlue(runs, open, { ...glue, index: lines.length }) : null;
+      lines.push(`<span class="code-line${glued && glued.long ? ' code-long' : ''}" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${glued ? glued.html : line}${brk}${close()}</span>`);
       line = open.join('');
       text = '';
+      runs = [];
+      odd = false;
     };
     for (const part of parts) {
       if (!part) continue;
       if (part[0] === '<') {
         if (/^<\//.test(part)) open.pop();
         else if (!VOID_TAG.test(part) && !/\/>$/.test(part)) open.push(part);
+        else odd = true;
         line += part;
         continue;
       }
@@ -167,11 +176,256 @@
       pieces.forEach((p, i) => {
         line += p;
         text += p;
+        if (p) runs.push({ raw: p, tags: open.slice() });
         if (i < pieces.length - 1) end('\n');
       });
     }
     if (line.replace(/<[^>]*>/g, '') !== '' || !lines.length) end('');
     return lines.join('');
+  }
+
+  /* Where a long line of a code block may break, as the Claude Code panel's new look lets one break (its WrappedCode):
+     - Only in a block of a language that panel lays out by lines (GLUE_LANGUAGES, not Markdown), of at most
+       GLUE_BLOCK_MAX characters, and in a line of at most GLUE_LINE_MAX that is longer than GLUE_MAX or holds a "-".
+     - In the first GLUE_LINES lines of a block, a space between two words of a line longer than GLUE_MAX is held
+       (glued, span.code-glue: it does not break) when the run of glued words it joins stays within GLUE_MAX characters
+       and the words on its sides ask for it (gluesAcross): after an operator, a "name:" or a "[]"; before an operator
+       or a bracket; between "=" and a value of at most eight characters; next to a keyword; in a short bracketed or
+       quoted group; after a lone opening bracket; in a shell, before a "\", between a "-x" flag and its value and
+       before a subcommand. A space between two words of a string or a comment, or between a comma and an opening
+       bracket, is not held. Such a line is span.code-long: once the line is at most 26ch wide its glue lets go.
+     - A word longer than GLUE_SHORT gets a <wbr> after a "/", "(" or ",", and before a ".member", a "?." or a "->";
+       in a word of at most GLUE_MAX, and before a member that is neither camelCase, snake_case nor called, these are a
+       last resort (wbr.code-last-resort), taken only in a line at most 26ch wide.
+     - A word with a "-" keeps its first GLUE_SHORT characters or so whole (span.code-unbroken), and in a glued line
+       one of at most GLUE_MAX, or a "--flag=", is held whole up to its end.
+     The kinds of code the rules read are those of the page's colours: span.cc-code-<kind> on a Claude Code or OpenCode
+     page, which names them as that panel does, and highlight.js's classes on a Codex page (codeKind). `runs` are the
+     pieces of text of a line, each with the tags open around it, `endTags` those open at its end; null to leave the
+     line as it is. */
+  const GLUE_MAX = 24;
+  const GLUE_SHORT = 12;
+  const GLUE_LINES = 120;
+  const GLUE_LINE_MAX = 1000;
+  const GLUE_BLOCK_MAX = 50000;
+  const GLUE_LANGUAGES = new Set(`bash bat batch c c# c++ cc cjs clojure cmake cmd console cpp cs csharp css cts dart diff docker dockerfile elixir env
+    erlang fish fsharp gdscript go golang gql graphql groovy h haskell hcl hpp hs html http ini java javascript js json json5 jsonc jsonl jsx julia
+    kotlin kt kts latex less lua mjs mts mysql nginx nix objc objective-c ocaml patch perl php postgres postgresql powershell proto protobuf ps ps1
+    pwsh py python r rb rs ruby rust scala scss sh shell shell-session shellscript solidity sql svelte svg swift terraform tex tf toml ts tsx
+    typescript vb vue xml yaml yml zig zsh`.split(/\s+/));
+  const SHELL_LANGUAGE = /\blanguage-(bash|bat|batch|cmd|console|docker|dockerfile|fish|powershell|ps|ps1|pwsh|sh|shell|shellscript|zsh)\b/i;
+  const DIFF_LANGUAGE = /\blanguage-(diff|patch)\b/i;
+  /* A word's pieces, each ending at a "/", a "(" not closed at once, or a ","; and runs of such pieces. */
+  const WORD_PIECES = /[^/(,]*(\/+|\((?!\))|,)|\(\)|[^/(,]+/g;
+  const WORD_RUNS = /([^/(,]|\(\))*([/(,]|$)/g;
+  /* A "." before a member that is camelCase, snake_case or called. */
+  const NAMED_MEMBER = /\.(?=[\w$]*([a-z][A-Z]|_|\w\())/g;
+  const FLAG_VALUE = /^-[\w-]+=/;
+  const OPERATOR_AFTER = /^([-+*/|&?:<>!=]?==?|=>|->|[{}()[\]]+[;,]?|\\)$/;
+  const OPERATOR_BEFORE = /^(&&|\|\||\?\??|[-+*/%|:<>$]|[<>!=]==?|>>|\/\/|#|--)$/;
+  const SHORT_GROUP = /[([{][^()[\]{}]{1,14}[)\]}]|"[^"]{1,14}"|'[^']{1,14}'/g;
+  const KEYWORD_KIND = /^(control|declaration|keyword|modifier|wordOperator|primitive)$/;
+  const NOT_KEYWORD = /^(?:true|false|null|undefined|nil|nullptr|None|True|False|this|self|super)$/;
+  const PRIMITIVE_WORD = /^(?:string|number|boolean|any|unknown|never|void|object|symbol|bigint|u?int\d*|float\d*|double|bool|char|long|short|byte|rune|error|str|list|dict|tuple)$/;
+  const LAST_RESORT = 'code-last-resort';
+  const BEFORE_ARROW = 'code-before-arrow';
+  const codeUnescape = (s) => s.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" })[e]);
+  const codeEscape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const tokensText = (toks) => toks.map((t) => t.text).join('');
+
+  /* Whether a block whose <code> has class `cls` is laid out by lines with the Claude Code panel's breaks. */
+  function gluesLanguage(cls) {
+    const name = ((/(?:^|\s)language-(\S+)/.exec(String(cls || '')) || [])[1] || '').toLowerCase();
+    return GLUE_LANGUAGES.has(name);
+  }
+
+  /* The kind of code of a piece of text `text` inside the tags `tags`, as the rules read it: a Claude Code or OpenCode
+     page's span.cc-code-<kind>, or, of highlight.js's classes, a keyword ("keyword", "constant" for true, null, this and
+     the like), a built-in or type ("primitive" for int, string and the like), a string or a comment; '' for none. The
+     innermost tag that tells one gives it; the code inside a string's ${} is none. */
+  function codeKind(tags, text) {
+    const word = String(text || '').trim();
+    for (let i = tags.length - 1; i >= 0; i--) {
+      const cls = (/\bclass="([^"]*)"/.exec(tags[i]) || [])[1] || '';
+      const own = /(?:^|\s)cc-code-(\w+)/.exec(cls);
+      if (own) return own[1];
+      const scope = (/(?:^|\s)hljs-([\w-]+)/.exec(cls) || [])[1];
+      if (scope === 'keyword') return NOT_KEYWORD.test(word) ? 'constant' : 'keyword';
+      if (scope === 'built_in' || scope === 'type') return PRIMITIVE_WORD.test(word) ? 'primitive' : 'function';
+      if (scope === 'string' || scope === 'comment') return scope;
+      if (scope === 'subst') return '';
+    }
+    return '';
+  }
+
+  /* Tokens `toks` cut where their text reaches character `at`. */
+  function cutTokens(toks, at) {
+    const a = [];
+    const b = [];
+    let r = at;
+    for (const t of toks) {
+      a.push({ ...t, text: t.text.slice(0, r) });
+      b.push({ ...t, text: t.text.slice(r) });
+      r = Math.max(0, r - t.text.length);
+    }
+    return [a.filter((t) => t.text), b.filter((t) => t.text)];
+  }
+
+  /* The words and runs of white space of tokens `toks`, each a list of tokens. */
+  function codeWords(toks) {
+    const out = [];
+    let inWord = false;
+    for (const t of toks) {
+      for (const [s] of t.text.matchAll(/\s+|\S+/g)) {
+        const isWord = /\S/.test(s);
+        if (isWord && inWord) out[out.length - 1].push({ ...t, text: s });
+        else out.push([{ ...t, text: s }]);
+        inWord = isWord;
+      }
+    }
+    return out;
+  }
+
+  const lastKind = (w) => (w[w.length - 1] || {}).kind || '';
+  const quoted = (w) => lastKind(w) === 'comment' || lastKind(w) === 'string';
+  /* Whether a space between word `left` and word `right` (their texts `l` and `r`) is held by the words on its sides. */
+  function gluesAcross(left, right, l, r, shell) {
+    if (l.endsWith(',') && /^[{[(]$/.test(r)) return false;
+    if (OPERATOR_BEFORE.test(l) || /\w(\??:|\[\])$/.test(l)) return true;
+    if (quoted(left) && quoted(right)) return false;
+    if (shell) return r === '\\' || (/^-[^=]*$/.test(l) ? !/^[-&|;<>]/.test(r) : /^[a-z][\w.:]*$/.test(r));
+    return OPERATOR_AFTER.test(r) || (l === '=' && r.length <= 8) || KEYWORD_KIND.test(lastKind(left))
+      || (KEYWORD_KIND.test((right[0] || {}).kind || '') && /\w$/.test(l));
+  }
+
+  /* For each of `words` (codeWords), whether it is a space that is held. */
+  function gluedSpaces(words, shell) {
+    const texts = words.map(tokensText);
+    const flat = texts.join('').replace(SHORT_GROUP, (m) => m.replace(/ /g, '_'));
+    const firstPiece = (w) => (w.length > GLUE_MAX && (w.match(WORD_PIECES) || [])[0]) || w;
+    let run = 0;
+    let at = 0;
+    return texts.map((w, i) => {
+      const left = words[i - 1];
+      const right = words[i + 1];
+      const l = texts[i - 1] || '';
+      const r = texts[i + 1] || '';
+      at += w.length;
+      if (w !== ' ' || !left || !right) { run = /\S/.test(w) ? run + w.length : 0; return false; }
+      const held = run + 1 + firstPiece(r).length <= GLUE_MAX
+        && (flat[at - 1] !== ' ' || (run === 1 && /^[{[(]$/.test(l)) || gluesAcross(left, right, l, r, shell));
+      run = held ? run + 1 : 0;
+      return held;
+    });
+  }
+
+  /* Where in `text` a "." begins a member that is camelCase, snake_case or called, in a run longer than GLUE_MAX. */
+  function namedMembers(text) {
+    const at = new Set();
+    let n = 0;
+    for (const [run] of text.matchAll(WORD_RUNS)) {
+      if (run.length > GLUE_MAX) for (const { index } of run.matchAll(NAMED_MEMBER)) at.add(n + index);
+      n += run.length;
+    }
+    return at;
+  }
+
+  /* Token `tok` with its <wbr>s, `prev` and `next` the texts of the tokens beside it, `offset` where it begins in the
+     text whose named members are `named`, in a word longer than GLUE_MAX when `long`. */
+  function tokenBreaks(tok, prev, next, long, named, offset) {
+    const out = [];
+    const pieces = (tok.text.match(WORD_PIECES) || []).flatMap((p) => p.split(/(?=\?(?:\.|$)|\.(?:[\w$]|$)|->)/));
+    let before = prev;
+    let at = offset;
+    pieces.forEach((p, i) => {
+      const asked = p === '?' && (pieces[i + 1] !== undefined ? pieces[i + 1] : next).startsWith('.');
+      const member = (asked || p.startsWith('.')) && /[\w)\]]$/.test(before) && !/^\d\.\d/.test(before.slice(-1) + p + next);
+      const isNamed = named.has(asked ? at + 1 : at);
+      const arrow = p.startsWith('->');
+      const arrowBreak = arrow && /[\w)\]}]$/.test(before);
+      before = p;
+      at += p.length;
+      if (member) out.push({ wbr: isNamed ? '' : LAST_RESORT });
+      if (arrowBreak) out.push({ wbr: BEFORE_ARROW });
+      if (arrow) out.push({ wrap: 'code-arrow', kids: [{ ...tok, text: '->' }] });
+      const rest = p.slice(arrow ? 2 : 0);
+      if (rest) out.push({ ...tok, text: rest });
+      if (/[/(,]$/.test(p)) out.push({ wbr: long ? '' : LAST_RESORT });
+    });
+    return out;
+  }
+
+  /* Tokens `toks` with the <wbr>s of a word `size` characters long. */
+  function withBreaks(toks, size = 0) {
+    const long = size > GLUE_MAX;
+    const named = namedMembers(long ? tokensText(toks) : '');
+    let at = 0;
+    return toks.flatMap((tok, i) => {
+      const out = size > GLUE_SHORT ? tokenBreaks(tok, (toks[i - 1] || {}).text || '', (toks[i + 1] || {}).text || '', long, named, at) : [tok];
+      at += tok.text.length;
+      return out;
+    });
+  }
+
+  /* A word longer than its line's short words or holding a "-", in a glued line when `glued`. */
+  function longWord(word, glued) {
+    const n = tokensText(word);
+    const size = n.trim().length;
+    if (!n.includes('-')) return withBreaks(word, size);
+    const more = /^(?:\w{2,9}\b|\??-{1,2}>)/.exec(n.slice(GLUE_SHORT - 1));
+    const a = GLUE_SHORT - 1 + (more ? more[0].length : 1);
+    const [head, rest] = cutTokens(word, a);
+    const lead = [{ wrap: 'code-unbroken', kids: withBreaks(head) }];
+    if (/^[\w)\]}]->/.test(n.slice(a - 1))) lead.push({ wbr: BEFORE_ARROW });
+    const c = size > GLUE_MAX ? (FLAG_VALUE.exec(n) || [''])[0].length : size;
+    if (!glued || c > GLUE_MAX || !n.slice(a - 1, c).includes('-') || !/^[!-~]+$/.test(n.slice(0, c))) return [...lead, ...withBreaks(rest, size)];
+    const [held, tail] = cutTokens(rest, c - a);
+    return [{ wrap: 'code-glue', kids: [...lead, ...withBreaks(held, c)] }, ...(tail.length ? [{ wbr: '' }] : []), ...withBreaks(tail, size)];
+  }
+
+  /* The HTML of `nodes` (tokens { text, tags }, { wbr } and { wrap, kids }), each token inside its tags, ending with
+     the tags `end` open. */
+  function partsHtml(nodes, end) {
+    let out = '';
+    const name = (t) => /^<([\w-]+)/.exec(t)[1];
+    const walk = (list, last) => {
+      let cur = [];
+      const to = (tags) => {
+        let k = 0;
+        while (k < cur.length && k < tags.length && cur[k] === tags[k]) k++;
+        for (let j = cur.length - 1; j >= k; j--) out += `</${name(cur[j])}>`;
+        for (let j = k; j < tags.length; j++) out += tags[j];
+        cur = tags.slice();
+      };
+      for (const n of list) {
+        if (n.wbr !== undefined) out += n.wbr ? `<wbr class="${n.wbr}">` : '<wbr>';
+        else if (n.wrap) { to([]); out += `<span class="${n.wrap}">`; walk(n.kids, []); out += '</span>'; } else { to(n.tags); out += codeEscape(n.text); }
+      }
+      to(last);
+    };
+    walk(nodes, end);
+    return out;
+  }
+
+  /* The line of pieces `runs` ({ raw, tags }), with the tags `endTags` open at its end, laid out with the Claude Code
+     panel's breaks: { html, long }, or null to leave it as it is. `index` is its place in the block; `shell` and `diff`
+     say the block's language is a shell's or a change's. */
+  function codeGlue(runs, endTags, { index = 0, shell = false, diff = false } = {}) {
+    const toks = runs.map((r) => { const text = codeUnescape(r.raw); return { text, tags: r.tags, kind: codeKind(r.tags, text) }; });
+    const full = tokensText(toks);
+    if (full.length > GLUE_LINE_MAX || !(full.length > GLUE_MAX || full.includes('-'))) return null;
+    const indent = (diff ? /^[+-]?[ \t]*/ : /^[ \t]*/).exec(full)[0];
+    const [lead, rest] = cutTokens(toks, indent.length);
+    const words = codeWords(rest);
+    const glue = index < GLUE_LINES && full.length > GLUE_MAX ? gluedSpaces(words, shell) : [];
+    const short = words.map((w) => { const s = tokensText(w); return !s.includes('-') && s.length <= (glue.length ? GLUE_SHORT : GLUE_MAX); });
+    const nodes = [...lead];
+    words.forEach((w, i) => {
+      if (glue[i]) nodes.push({ wrap: 'code-glue', kids: w });
+      else if (short[i]) nodes.push(...w);
+      else nodes.push(...longWord(w, glue.length > 0));
+    });
+    return { html: partsHtml(nodes, endTags.slice()), long: glue.length > 0 };
   }
 
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
@@ -2414,7 +2668,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, artifactWord, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord };
 }));
 
 (function () {
@@ -2985,9 +3239,9 @@
   const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
   /* The measure of the names of an MCP call's input (HD.nameWidth), made the first time one is listed. */
   let nameWidth = null;
-  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code or Codex page: its odd
-     characters boxed, the programs of a command of several parts marked (claude-shell-words.js). */
-  const SW = (AGENT === 'Claude Code' || AGENT === 'Codex') && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
+     programs of a command of several parts marked, its hyphenated words kept on one row (claude-shell-words.js). */
+  const SW = window.ClaudeShellWords || null;
   /* A long shell command of one line folded to its first rows in its box, with Show more and Open in editor under it, as
      the Claude Code panel's new look folds it, on a Claude Code or OpenCode page (claude-command-fold.js). */
   const CFD = AGENT !== 'Codex' && window.ClaudeCommandFold ? window.ClaudeCommandFold : null;
@@ -3351,7 +3605,8 @@
     /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
        rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
        Done before the paths in the block are linked. */
-    for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
+    const plainCode = document.body.classList.contains('vscode-using-screen-reader');
+    for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML, { lang: code.className, plain: plainCode });
     placeImages(target);
     if (convLinksHere) linkConversations(target);
     linkFiles(target);
@@ -3401,6 +3656,10 @@
       table.replaceWith(box);
       scroll.appendChild(table);
       box.append(scroll);
+      /* On a Claude Code or OpenCode page a cell with a long word in it, LONG_WORD characters or more run together, may
+         break inside it and keeps a width of its own, as the panel's data-long-word cells do, so that the table fits
+         the reply rather than scrolling (chat.css). */
+      if (AGENT !== 'Codex') for (const cell of table.querySelectorAll('td')) if (LONG_WORD.test(cell.textContent)) cell.dataset.longWord = 'unbroken';
       const fade = () => {
         scroll.classList.toggle('more-left', scroll.scrollLeft > 0);
         scroll.classList.toggle('more-right', scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1);
@@ -3428,6 +3687,9 @@
   }
   /* How far a press of Left or Right scrolls a table. */
   const TABLE_STEP = 40;
+  /* A word a table's cell may break inside: 25 or more letters, digits and the characters a path or a setting runs
+     together with. */
+  const LONG_WORD = /[\w./\\:@=+]{25,}/;
 
   /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
      break at the edge of the panel, as they do on the other pages; let go, they scroll sideways. It starts pressed,
@@ -4449,15 +4711,31 @@
     entry.askState.type = 'button';
     entry.askWords = el('span', null, 'Answered');
     entry.askState.append(entry.askWords, el('span', 'chev'));
-    entry.askState.setAttribute('aria-expanded', 'true');
-    entry.askState.title = 'Fold the answer';
+    entry.paintAskState = () => paintAskState(entry);
+    entry.paintAskState();
     entry.heading.addEventListener('click', () => {
       if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered') && !entry.el.classList.contains('q-declined')) return;
       entry.askShut = !entry.askShut;
       entry.el.classList.toggle('q-shut', entry.askShut);
-      entry.askState.setAttribute('aria-expanded', entry.askShut ? 'false' : 'true');
-      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+      entry.paintAskState();
     });
+  }
+  /* Whether an answered question's row shows its box, for its button's state. A declined row (q-declined) starts with
+     its box folded and q-shut opens it (claude-row-look.css), so its button says so the other way round; it has no
+     tooltip and is named "Declined · 2 questions", as the Claude Code panel's new look names it. */
+  function paintAskState(entry) {
+    if (!entry.askState) return;
+    const declined = entry.el.classList.contains('q-declined');
+    const open = declined ? !!entry.askShut : !entry.askShut;
+    entry.askState.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (declined) {
+      entry.askState.removeAttribute('title');
+      const n = (entry.item && entry.item.fields || []).length;
+      entry.askState.setAttribute('aria-label', n > 0 ? `Declined \u00b7 ${n} ${n === 1 ? 'question' : 'questions'}` : 'Declined');
+    } else {
+      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+      entry.askState.removeAttribute('aria-label');
+    }
   }
   /* Show all options on an answered question once `unpicked` choices are left out of it: only from two, as the Claude
      Code panel's new look shows every choice when one is left out. */
@@ -4801,10 +5079,62 @@
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  /* On a Claude Code or OpenCode page, the comments as the Claude Code panel's new look reads them back: under
+     "Comments (N)" in the quiet ink, each its number in a pill of the controls' fill before its words, the quote cut at
+     80 characters with the whole of it in the tooltip; more than four, or two or more running past 400 characters,
+     show the first ones (three at most, one fewer than all) and Show more. Comments that do not each quote the plan
+     are listed without numbers, under "Comments". */
+  const FEEDBACK_SHOWN = 3, FEEDBACK_CHARS = 400;
+  let feedbackLists = 0;
+  function planFeedbackList(entry, comments) {
+    const numbered = comments.every((c) => c.quote);
+    const list = el('div', 'plan-notes plan-feedback numbered');
+    const title = el('div', 'plan-notes-title', numbered ? `Comments (${comments.length})` : 'Comments');
+    title.id = `plan-feedback-${++feedbackLists}`;
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-labelledby', title.id);
+    list.toggleAttribute('data-numbered', numbered);
+    const rows = comments.map((c, i) => {
+      const row = el('div', 'plan-note');
+      const body = el('div', 'plan-note-body');
+      const chars = [...c.quote];
+      const cut = chars.length > 80;
+      if (numbered) body.append(el('span', 'plan-note-n', String(i + 1)));
+      if (c.quote) {
+        const quote = el('div', 'plan-note-quote', cut ? `\u201c${chars.slice(0, 80).join('')}\u2026\u201d` : `\u201c${c.quote}\u201d`);
+        if (cut) quote.title = c.quote;
+        body.append(quote);
+      }
+      body.append(el('div', null, c.comment));
+      row.append(body);
+      return row;
+    });
+    const chars = comments.reduce((n, c) => n + [...c.comment].length, 0);
+    const folds = comments.length > FEEDBACK_SHOWN + 1 || (comments.length > 1 && chars > FEEDBACK_CHARS);
+    const shown = Math.min(FEEDBACK_SHOWN, comments.length - 1);
+    list.append(title, ...rows);
+    if (!folds) return [list];
+    const more = el('button', 'plan-feedback-more', 'Show more');
+    more.type = 'button';
+    const paint = (all) => {
+      rows.forEach((r, i) => { r.hidden = !all && i >= shown; });
+      list.dataset.planFeedback = all ? 'all' : 'some';
+      more.textContent = all ? 'Show less' : 'Show more';
+      more.setAttribute('aria-expanded', all ? 'true' : 'false');
+    };
+    let all = false;
+    more.addEventListener('click', (e) => { e.stopPropagation(); all = !all; paint(all); });
+    paint(false);
+    return [list, more];
+  }
   function showPlanFeedback(entry, parts) {
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outOpen.hidden = true;
+    if (NEW_LOOK) {
+      entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
+      return;
+    }
     const list = el('div', 'plan-notes plan-feedback');
     list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
       const row = el('div', 'plan-note');
@@ -7180,8 +7510,10 @@
     marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
     shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
     unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
-  /* The hover of a Bookmark not pressed: where the page lists the bookmarks. */
-  const MARK_TIP = MP ? 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' : 'Bookmark the reply; your bookmarks are listed with your messages';
+  /* The hover of a Bookmark not pressed. On a Claude Code or OpenCode page the Claude Code panel's words, its hover and
+     its name for a screen reader the same: Bookmark response, and Remove bookmark once pressed (paintMark). A Codex
+     page's says where the page lists the bookmarks. */
+  const MARK_TIP = AGENT !== 'Codex' ? 'Bookmark response' : MP ? 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' : 'Bookmark the reply; your bookmarks are listed with your messages';
   function actButton(cls, name, label) {
     const b = el('button', `reply-act ${cls}`);
     b.type = 'button';
@@ -7202,7 +7534,7 @@
       host.acts.append(host.copyBtn);
       /* Every reply has Copy and Bookmark, as the Claude Code panel's; a Codex conversation's then have Codex's … menu
          and Branch in new chat, and the others fork from your messages. */
-      host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
+      host.markBtn = actButton('reply-mark', 'bookmark', AGENT !== 'Codex' ? 'Bookmark response' : 'Bookmark the reply');
       host.acts.append(host.markBtn);
       if (AGENT === 'Codex') {
         host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
@@ -7321,7 +7653,8 @@
     const on = marked.has(host.item.id);
     host.markBtn.classList.toggle('on', on);
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    host.markBtn.title = on ? 'Remove the bookmark' : MARK_TIP;
+    host.markBtn.title = on ? (AGENT !== 'Codex' ? 'Remove bookmark' : 'Remove the bookmark') : MARK_TIP;
+    if (AGENT !== 'Codex') host.markBtn.setAttribute('aria-label', on ? 'Remove bookmark' : 'Bookmark response');
   }
   /* A message a supervisor passed on for the user is drawn as the user's own, with small words under it naming the
      supervisor (P.relayWords), whose name opens the supervisor's conversation. */
@@ -8599,6 +8932,7 @@
           const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item.decision !== 'answered';
           entry.el.classList.toggle('q-declined', declined);
           if (entry.askWords) put(entry.askWords, declined ? 'Declined' : 'Answered');
+          if (entry.paintAskState) entry.paintAskState();
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           /* Answered, its row in the log shows every question with its answer. */

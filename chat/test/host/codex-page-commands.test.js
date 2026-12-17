@@ -39,7 +39,10 @@ const entries = (where, id) => PKG.contributes.menus[where].filter((m) => m.comm
 
 test('a Codex conversation has Mark as Unread and then Rename at the foot of its page\'s and its tab\'s menus; the others as before', () => {
   for (const where of ['webview/context', 'editor/title/context']) {
-    const unread = entries(where, 'agentTower.chat.markUnread'), rename = entries(where, 'agentTower.chat.renameConversation');
+    /* On the page's own menu the others have the panel-worded commands (claude-session-menu.test.js). */
+    const page = where === 'webview/context';
+    const unread = [...entries(where, 'agentTower.chat.markUnread'), ...(page ? entries(where, 'agentTower.chat.markSessionUnread') : [])];
+    const rename = [...entries(where, 'agentTower.chat.renameConversation'), ...(page ? entries(where, 'agentTower.chat.renameSessionTab') : [])];
     const codex = (list) => list.find((m) => /agentTower\.chat\.codexInFront$|resourcePath in agentTower\.chat\.codexTabs$/.test(m.when) && !/!agentTower\.chat\.codexInFront/.test(m.when));
     const other = (list) => list.find((m) => m !== codex(list));
     assert.deepEqual([codex(unread).group, codex(rename).group], ['agentTower.codex@1', 'agentTower.codex@2'], where);

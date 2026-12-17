@@ -78,6 +78,6 @@ test('a row button rings 2px inside, the send button keeps its ring outside, and
   const ring = RULES.find((r) => r.selector.includes('#tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible'));
   assert.ok(ring);
   assert.equal(ring.decl['outline-offset'], '-2px');
-  assert.equal(css.of(RULES, `${P} #composer:focus-within:has(#tools :focus-visible)`)['border-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
-  assert.equal(css.of(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible)`)['outline-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
+  assert.equal(css.of(RULES, `${P} #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible)`)['border-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
+  assert.equal(css.of(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible)`)['outline-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
 });

@@ -383,6 +383,21 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.markSessionUnread",
+        "title": "Mark Session as Unread",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.renameSessionTab",
+        "title": "Rename Session Tab",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.addSessionTabToGroup",
+        "title": "Add Session Tab to Group",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.pauseGoal",
         "title": "Pause Goal",
         "category": "Agent Tower"
@@ -869,6 +884,18 @@
         },
         {
           "command": "agentTower.chat.copyLink",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.markSessionUnread",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.renameSessionTab",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.addSessionTabToGroup",
           "when": "false"
         },
         {
@@ -1441,7 +1468,7 @@
           "group": "2_reply@2"
         },
         {
-          "command": "agentTower.chat.addToGroup",
+          "command": "agentTower.chat.addSessionTabToGroup",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone",
           "group": "7_agentTower.session@3"
         },
@@ -1461,12 +1488,12 @@
           "group": "1_agentTower.chat@1"
         },
         {
-          "command": "agentTower.chat.renameConversation",
+          "command": "agentTower.chat.renameSessionTab",
           "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "7_agentTower.session@2"
         },
         {
-          "command": "agentTower.chat.markUnread",
+          "command": "agentTower.chat.markSessionUnread",
           "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "7_agentTower.session@1"
         },

@@ -18,7 +18,8 @@
  * the count of the two hundred shows forty more and still counts the others, with Show less after it; the count in
  * the script shows its lines, the row between them goes and Show less is under the box; Show more on the long line
  * shows all its rows; Open in editor opens the script alone in an editor tab titled command. On an OpenCode page, from a
- * turn posted to it: the twelve lines and the script fold the same way, and the count shows the twelve under Show less.
+ * turn posted to it: the commands are written as on a Claude Code page, the twelve lines and the script fold the same
+ * way, and the count shows the twelve under Show less.
  * The theme is put back.
  */
 const path = require('path');
@@ -261,6 +262,9 @@ async function run(t) {
         const ot = row('twelve')(o);
         const os = row('script')(o);
         check(await oc.evaluate(() => document.body.dataset.agent) === 'OpenCode', 'the page is an OpenCode page');
+        /* Its commands are written as a Claude Code page's (claude-shell-words.js), which stamps each box it writes. */
+        const painted = await oc.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell .tool-in pre')].map((p) => p.dataset.words !== undefined));
+        check(painted.length >= 2 && painted.every(Boolean), 'OpenCode: each command is written as a Claude Code page writes it, its hyphenated words kept on one row', painted);
         check(!!ot && ot.lines && ot.shown.map((x) => x.text).join('|') === text('twelve').slice(0, 3).join('|') && !!ot.foot && ot.foot.words.join('|') === '9 more lines|Open in editor',
           'OpenCode: the twelve lines show their first three, "9 more lines" and Open in editor under them', ot && { shown: ot.shown.map((x) => x.text), foot: ot.foot });
         check(!!os && os.shown.map((x) => x.text).join('|') === [...text('script').slice(0, 3), text('script')[12]].join('|') && !!os.mid && os.mid.words.join('|') === '9 more lines|Open in editor' && os.shown[3].starts,

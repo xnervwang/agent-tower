@@ -7,8 +7,8 @@
  * A chat page's right-click menu as VS Code builds it from package.json's webview/context and its own Cut, Copy and
  * Paste (group 5_cutcopypaste, left out where the page's context sets preventDefaultContextMenuItems), in VS Code's
  * order: groups by name, navigation first and those with none last, each group by its order. A Claude Code page has
- * the conversation's items after Cut, Copy and Paste, Mark as Unread, Rename Conversation and Add to Group... in the
- * order of Claude Code's panel, then Fork Conversation, which the panel's menu has not; words selected in a reply add
+ * the conversation's items after Cut, Copy and Paste, Mark Session as Unread, Rename Session Tab and Add Session Tab to
+ * Group in the order and words of Claude Code's panel, then Fork Conversation, which the panel's menu has not; words selected in a reply add
  * Quote Reply Text and Ask Side Question About Reply Text between the two, as the panel does; a link's menu has only
  * the link's items, as the panel's has; a Codex page's menu is as it was. The tab of the terminal Open Claude Code in
  * Terminal opens has Claude Code's logo, as the panel's terminal has.
@@ -74,7 +74,7 @@ function menuFor(ctx) {
 /* The context keys of a chat tab's page: the window's, and what the page gives as the menu opens (chat.js menuContext). */
 const WINDOW = { webviewId: 'agentTower.chat.chat', 'agentTower.chat.canRename': true, 'agentTower.chat.canFork': true };
 const on = (page, extra = {}) => ({ ...WINDOW, ...extra, ...P.menuContext({ session: 'ses_menu', ...page }) });
-const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fork Conversation'];
+const SESSION = ['Mark Session as Unread', 'Rename Session Tab', 'Add Session Tab to Group', 'Fork Conversation'];
 
 test('the reader of conditions reads =~, && before || and the parentheses', () => {
   assert.equal(when("w =~ /^a\\.b\\./ && !c", { w: 'a.b.c' }), true);
@@ -85,14 +85,14 @@ test('the reader of conditions reads =~, && before || and the parentheses', () =
 
 test('a Claude Code page\'s menu has Cut, Copy and Paste, then Mark as Unread, Rename, Add to Group and Fork, as Claude Code\'s panel has its session items under them', () => {
   assert.deepEqual(menuFor(on({})), [['Cut', 'Copy', 'Paste'], SESSION]);
-  assert.deepEqual(TITLES['agentTower.chat.markUnread'], 'Mark as Unread');
+  assert.deepEqual(TITLES['agentTower.chat.markUnread'], 'Mark as Unread', 'the command keeps its words in the Command Palette and on a Codex page');
   /* Words selected in a reply add their own group between Cut, Copy and Paste and the conversation's, as Claude Code's
      panel has its 6_claude group. */
   assert.deepEqual(menuFor(on({ selected: 'simple habit' })), [['Cut', 'Copy', 'Paste'], ['Quote Reply Text'], SESSION]);
   assert.deepEqual(menuFor(on({ selected: 'simple habit', aside: true })),
     [['Cut', 'Copy', 'Paste'], ['Quote Reply Text', 'Ask Side Question About Reply Text'], SESSION]);
   /* What the engine cannot do is left out, the others keep their order. */
-  assert.deepEqual(menuFor({ ...on({}), 'agentTower.chat.canFork': false, 'agentTower.chat.canRename': false }), [['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Add to Group...']]);
+  assert.deepEqual(menuFor({ ...on({}), 'agentTower.chat.canFork': false, 'agentTower.chat.canRename': false }), [['Cut', 'Copy', 'Paste'], ['Mark Session as Unread', 'Add Session Tab to Group']]);
   /* An OpenCode page has the same menu: it is not a Codex page. */
   assert.deepEqual(menuFor(on({})), menuFor({ ...on({}), 'agentTower.chat.codexInFront': false }));
 });
@@ -100,7 +100,15 @@ test('a Claude Code page\'s menu has Cut, Copy and Paste, then Mark as Unread, R
 test('the group is named after VS Code\'s Cut, Copy and Paste, with Mark as Unread first, as Claude Code\'s 7_session', () => {
   const groupOf = (command, codex) => MENU.filter((m) => m.command === `agentTower.chat.${command}`)
     .find((m) => (codex ? /(^|&& )agentTower(ChatCodex|\.chat\.codexInFront)( |$)/ : /!agentTower(ChatCodex|\.chat\.codexInFront)/).test(m.when)).group;
-  assert.deepEqual(['markUnread', 'renameConversation', 'addToGroup', 'forkConversation'].map((c) => groupOf(c, false)),
+  /* The page's own commands in the panel's words, each doing what the conversation's command does (index.js). */
+  assert.deepEqual(['markSessionUnread', 'renameSessionTab', 'addSessionTabToGroup'].map((c) => TITLES[`agentTower.chat.${c}`]),
+    ['Mark Session as Unread', 'Rename Session Tab', 'Add Session Tab to Group']);
+  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'),
+    /\[\['markSessionUnread', 'markUnread'\], \['renameSessionTab', 'renameConversation'\], \['addSessionTabToGroup', 'addToGroup'\]\]\.map\(\(\[as, to\]\) =>\n\s*vscode\.commands\.registerCommand\(`\$\{brand\.prefix\}\.\$\{as\}`, \(\.\.\.args\) => vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.\$\{to\}`, \.\.\.args\)\)\)/);
+  for (const c of ['markSessionUnread', 'renameSessionTab', 'addSessionTabToGroup']) {
+    assert.equal(PKG.contributes.menus.commandPalette.find((m) => m.command === `agentTower.chat.${c}`).when, 'false', `${c} only on the page's menu`);
+  }
+  assert.deepEqual(['markSessionUnread', 'renameSessionTab', 'addSessionTabToGroup', 'forkConversation'].map((c) => groupOf(c, false)),
     ['7_agentTower.session@1', '7_agentTower.session@2', '7_agentTower.session@3', '7_agentTower.session@4']);
   assert.ok('5_cutcopypaste'.localeCompare('7_agentTower.session') < 0 && '7_agentTower.session'.localeCompare('agentTower.codex') < 0,
     'after VS Code\'s Cut, Copy and Paste and before a Codex page\'s group');

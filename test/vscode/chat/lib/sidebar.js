@@ -95,8 +95,8 @@ async function run(t) {
     const p = document.getElementById('marksPanel');
     return p && !p.hidden && p.getClientRects().length && p.textContent.includes('sidebar') ? p.textContent : null;
   }), 5000);
-  check(tip === 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' && !!listed,
-    "in the sidebar a reply's Bookmark says the bookmarks are in Bookmarks at the top right, and the header's Bookmarks opens the panel with the bookmarked reply", { tip, listed });
+  check(tip === 'Bookmark response' && !!listed,
+    "in the sidebar a reply's Bookmark is named Bookmark response, as the Claude Code panel names it, and the header's Bookmarks opens the panel with the bookmarked reply", { tip, listed });
   await shot('sidebar-01b-bookmark-listed', { features: ['sidebar chat'], part,
     expect: 'The same chat page in the side bar with the Bookmarks panel open from the bookmark at the top right of the page, under the conversation\'s title: the panel lists one bookmarked reply, "sidebar". The bookmark at the top right is filled in. Not: a list of your messages with a "Filter your messages" box.' });
   await f.click('#headMarks').catch(() => {});

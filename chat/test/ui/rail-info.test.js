@@ -38,7 +38,7 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   const JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(JS, /AGENT === 'Codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
   assert.match(JS, /if \(row\.classList\.contains\('outline-rule'\)\) \{\n\s*if \(row\.dataset\.target\) jumpTo\(nodes\.get\(row\.dataset\.target\)\);\n\s*else \{ scrollEnd\(\);/);
-  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(AGENT === 'Codex'\) \{/,
+  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', AGENT !== 'Codex' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(AGENT === 'Codex'\) \{/,
     'a Codex reply has Bookmark too');
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });

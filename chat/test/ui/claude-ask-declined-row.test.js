@@ -91,3 +91,32 @@ test('the question card\'s headers are at 0.9 of the chat\'s text where their ro
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(CHAT, /\.question\.cc-ask\.cc-tabs \.q-card-head \{\n  container-type: inline-size;/, 'the row of the headers is the container the query measures');
 });
+
+/* media/chat.js's paintAskState(), taken out of the page and run on a stand-in row. */
+function askStateOf(declined, shut, fields) {
+  const at = PAGE.indexOf('  function paintAskState(entry) {');
+  assert.ok(at >= 0, 'chat.js has paintAskState');
+  let depth = 0, end = PAGE.indexOf('{', at);
+  for (let i = end; i < PAGE.length; i++) {
+    if (PAGE[i] === '{') depth++;
+    else if (PAGE[i] === '}' && --depth === 0) { end = i + 1; break; }
+  }
+  const paint = new Function(`${PAGE.slice(at, end)}; return paintAskState;`)();
+  const attrs = { title: 'Fold the answer' };
+  const button = {
+    setAttribute: (k, v) => { attrs[k] = String(v); }, removeAttribute: (k) => { delete attrs[k]; },
+    set title(v) { attrs.title = v; }, get title() { return attrs.title; },
+  };
+  const entry = { askState: button, askShut: shut, item: { fields }, el: { classList: { contains: (c) => c === 'q-declined' && declined } } };
+  paint(entry);
+  return attrs;
+}
+
+test('its button says whether its box is open the way the panel does: folded until it is pressed, named by the count', () => {
+  const two = [{ question: 'a' }, { question: 'b' }];
+  assert.deepEqual(askStateOf(true, false, two), { 'aria-expanded': 'false', 'aria-label': 'Declined \u00b7 2 questions' }, 'a declined row starts folded, with no tooltip');
+  assert.equal(askStateOf(true, true, two)['aria-expanded'], 'true', 'opened (q-shut on a declined row), it says so');
+  assert.equal(askStateOf(true, false, [{ question: 'a' }])['aria-label'], 'Declined \u00b7 1 question');
+  assert.deepEqual(askStateOf(false, false, two), { 'aria-expanded': 'true', title: 'Fold the answer' }, 'an answered row starts open, as before');
+  assert.deepEqual(askStateOf(false, true, two), { 'aria-expanded': 'false', title: 'Show the answer' });
+});

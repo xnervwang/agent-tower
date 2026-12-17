@@ -20,14 +20,16 @@ const C = require('../../media/composer.js');
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has ${re}`); return m[0]; };
 
-/* The Bookmark's hover on a page with the Bookmarks panel `MP` (null when it has none), pressed or not. */
-function hover(MP, on) {
-  const run = new Function('MP', 'marked',
+/* The Bookmark's hover on a page of `agent` (Codex by default) with the Bookmarks panel `MP` (null when it has none),
+   pressed or not; with `named`, its hover and its name for a screen reader. */
+function hover(MP, on, agent = 'Codex', named = false) {
+  const run = new Function('MP', 'marked', 'AGENT', 'named',
     `${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host\) \{[\s\S]*?\n {2}\}\n/)}
-     const host = { item: { id: 'i3' }, markBtn: { title: '', classList: { toggle() {} }, setAttribute() {} } };
+     const attrs = {};
+     const host = { item: { id: 'i3' }, markBtn: { title: '', classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = v; } } };
      paintMark(host);
-     return host.markBtn.title;`);
-  return run(MP, new Set(on ? ['i3'] : []));
+     return named ? [host.markBtn.title, attrs['aria-label']] : host.markBtn.title;`);
+  return run(MP, new Set(on ? ['i3'] : []), agent, named);
 }
 
 /* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */
@@ -53,8 +55,14 @@ test('a page in a tab lists your messages behind the rail and its bookmarks only
       `${agent}: your messages, no bookmark`);
   }
   assert.equal(hover(panel, false), 'Bookmark the reply; your bookmarks are in Bookmarks at the top right',
-    'the Bookmark says where the panel is opened: Bookmarks at the right end of the header');
+    'a Codex page\'s Bookmark says where the panel is opened: Bookmarks at the right end of the header');
   assert.equal(hover(panel, true), 'Remove the bookmark');
+  /* A Claude Code or OpenCode page's Bookmark has the Claude Code panel's words, its hover and name the same. */
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    assert.deepEqual(hover(panel, false, agent, true), ['Bookmark response', 'Bookmark response'], agent);
+    assert.deepEqual(hover(panel, true, agent, true), ['Remove bookmark', 'Remove bookmark'], agent);
+    assert.deepEqual(hover(null, false, agent, true), ['Bookmark response', 'Bookmark response'], `${agent}, in the sidebar`);
+  }
 });
 
 test('a page in the sidebar, with no Bookmarks panel, lists its bookmarks with your messages', () => {

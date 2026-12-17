@@ -98,7 +98,7 @@ test("a call's input shows a command as typed and one-line arguments as name: va
 test('a reply has Copy and Bookmark under it once its turn has ended, and the bookmarks given to the list of your messages are listed there', () => {
   assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
   assert.match(PAGE, /const REPLY_COPY = AGENT === 'OpenCode' \? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
-  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', 'Bookmark the reply'\);/);
+  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', AGENT !== 'Codex' \? 'Bookmark response' : 'Bookmark the reply'\);/);
   assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
   const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
     { id: 'i3', kind: 'text', text: 'not marked', at: 3 }];

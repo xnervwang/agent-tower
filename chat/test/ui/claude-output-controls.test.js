@@ -109,6 +109,7 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
     '2px after the count\'s edge, as the panel spaces them');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-8px',
     'under a shell call\'s box, whose foot sets its buttons 10px apart, 2px after the count\'s edge too');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)')['column-gap'], '10px');
   assert.equal(list.display, 'inline-block', 'its words and arrow on one line, as every Show less');
   assert.equal(read('claude-out-fold.css').includes('button.out-less-list::after'), false,
     'its arrow up is the caret every Show less draws, not an arrow of its own');

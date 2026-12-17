@@ -73,9 +73,9 @@ body:not([data-agent="Codex"]) #tools #subBtn.runs {
 body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
-/* On a Claude Code page it has no margin of its own, as Claude Code Plus's button beside the mode has none: the row's
-   gap alone parts it from its neighbours. */
-body[data-agent="Claude Code"] #tools #subBtn {
+/* On a Claude Code or OpenCode page it has no margin of its own, as Claude Code Plus's button beside the mode has
+   none: the row's gap alone parts it from its neighbours. */
+body:not([data-agent="Codex"]) #tools #subBtn {
   margin: 0;
 }
 
@@ -89,35 +89,35 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .m
   overflow-wrap: normal;
 }
 
-/* A subagent's or a task's row in a Claude Code conversation's agent map laid out in two lines, as the Claude Code
-   panel's new look lays out a child row: the title taking the room its time leaves on the first line, then a break,
-   and the second line, which gives way first and is cut with an ellipsis, with the tokens at the right after it. On a
-   narrow page the title keeps the room the tokens took in a column of their own. */
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row {
+/* A subagent's or a task's row in a Claude Code or OpenCode conversation's agent map laid out in two lines, as the
+   Claude Code panel's new look lays out a child row: the title taking the room its time leaves on the first line, then
+   a break, and the second line, which gives way first and is cut with an ellipsis, with the tokens at the right after
+   it. On a narrow page the title keeps the room the tokens took in a column of their own. */
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row {
   display: flex;
   flex-flow: row wrap;
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
 }
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row::after {
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row::after {
   content: "";
   order: 1;
   width: 100%;
 }
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-line {
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-line {
   flex: 1 1 0;
   min-width: 0;
 }
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta.map-nums {
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta.map-nums {
   display: contents;
 }
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
   order: 2;
   flex: 1 1 0;
   min-width: 0;
 }
-body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
   order: 2;
   flex: none;
 }
