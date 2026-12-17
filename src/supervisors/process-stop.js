@@ -23,8 +23,10 @@
  *   tellAbout(how, ctx)    after a stop: tells the lead of the conversation and, when background work stopped with the
  *                          process, the conversation itself. how 'auto' or 'button'; ctx { key, title, proc, windows,
  *                          work, leadOf(key) -> lead key or '', tell(lead, text), send(key, text) }
- *   oldOne(procs, windows, key)  the process the button stops: the first whose extension host has no window (no live
- *                          entry beside the supervisors' table names it), else the one that started first; null for fewer
+ *   oldOne(procs, windows, key)  the process the button stops: when the processes run copies of the transcript in
+ *                          different folders (a row's `copy`), the one on the old copy, and none while no copy is old,
+ *                          as Claude Code Plus does; else the first whose extension host has no window (no live entry
+ *                          beside the supervisors' table names it), else the one that started first; null for fewer
  *                          than two
  *   windowless(p, windows, key)  whether process `p` of conversation `key` runs in an extension host whose window is
  *                          gone
@@ -114,8 +116,12 @@ function windowless(p, windows = [], key = '') {
   return !(p.kind === 'here' && listedIn(ws, String(key || '')));
 }
 
+/* Whether the processes `procs` run copies of the transcript in different folders, so that only the one on the old
+   copy (its row's `copy` 'stale', sessions.js processRow) is old. */
+const onCopies = (procs) => procs.some((p) => p && (p.copy === 'stale' || p.copy === 'current'));
 function oldOne(procs, windows = [], key = '') {
   if (!Array.isArray(procs) || procs.length < 2) return null;
+  if (onCopies(procs)) return procs.find((p) => p && p.copy === 'stale') || null;
   return procs.find((p) => windowless(p, windows, key)) || procs[0];
 }
 
@@ -127,13 +133,15 @@ function windowsHere(dir) {
 }
 
 /* The processes of session table `sessions` to stop by themselves, [{ c, p }]: of a conversation two or more processes
-   run, one of which has a window, each idle one whose window is gone. */
+   run, one of which has a window, each idle one whose window is gone; of processes on copies of the transcript in
+   different folders only the one on the old copy (oldOne). */
 function idleWindowless(sessions, windows) {
   const out = [];
   for (const c of Array.isArray(sessions) ? sessions : []) {
     const procs = c && Array.isArray(c.procs) ? c.procs : [];
     if (procs.length < 2 || !procs.some((p) => !windowless(p, windows, c.key))) continue;
-    for (const p of procs) if (windowless(p, windows, c.key) && p.idle === true) out.push({ c, p });
+    const copies = onCopies(procs);
+    for (const p of procs) if (windowless(p, windows, c.key) && p.idle === true && (!copies || p.copy === 'stale')) out.push({ c, p });
   }
   return out;
 }
@@ -213,4 +221,4 @@ function autoStop(opts = {}) {
   return { run };
 }
 
-module.exports = { offer, available, stop, oldOne, windowless, describe, tellAbout, autoStop, CLAIMS };
+module.exports = { offer, available, stop, oldOne, windowless, idleWindowless, describe, tellAbout, autoStop, CLAIMS };

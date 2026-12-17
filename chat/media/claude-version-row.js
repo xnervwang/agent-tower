@@ -15,6 +15,11 @@
  *                                                 not one
  *   rowFor({ kind, query, agent, version }, el)   the row to put after the menu's other rows, or null; `el` makes an
  *                                                 element as chat.js el(tag, className, text) does
+ *   toEnd(list, lit)                              whether the menu `list` is scrolled to its end with row `lit` lit:
+ *                                                 it is the list's last row, which the panel's new look keeps 6em
+ *                                                 over the list's end (scroll-margin-bottom of the last row of the last
+ *                                                 section), so that the list goes to its end and the row of the version
+ *                                                 under it shows too
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.ClaudeVersionRow.
  */
@@ -39,5 +44,11 @@
     return row;
   }
 
-  return { textOf, rowFor };
+  function toEnd(list, lit) {
+    if (!list || !lit || typeof list.querySelectorAll !== 'function') return false;
+    const rows = list.querySelectorAll('.menu-item');
+    return rows.length > 0 && rows[rows.length - 1] === lit;
+  }
+
+  return { textOf, rowFor, toEnd };
 }));

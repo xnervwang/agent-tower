@@ -1,0 +1,25 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A file's change on a Claude Code page laid out for a screen reader (claude-diff-spoken.js). After chat.css, whose
+   rules for a line's number and sign these replace there, and claude-diff-copy.css. */
+
+/* A line read as a paragraph, as the panel's new look lays it out: its number with a space after it, the space a
+   column into the sign's place, so that the sign and the text start where they do otherwise; its sign with a space
+   after it; or, for a line added or removed, number and sign one part across both their places, at the right of
+   them. */
+body[data-agent="Claude Code"] .diff-rows .diff-row[role="paragraph"] > .diff-n {
+  min-width: calc((var(--digits) + 1) * 1ch);
+  white-space: pre;
+  margin-right: -1ch;
+}
+body[data-agent="Claude Code"] .diff-rows .diff-row[role="paragraph"] > .diff-sign {
+  white-space: pre;
+}
+body[data-agent="Claude Code"] .diff-rows .diff-row[role="paragraph"] > .diff-sign.diff-n-sign {
+  width: calc((var(--digits) + 3) * 1ch);
+  margin-left: 0;
+  padding-left: 0;
+  text-align: right;
+}

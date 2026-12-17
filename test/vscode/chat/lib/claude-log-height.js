@@ -19,6 +19,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -44,7 +45,7 @@ function readLog() {
   const rects = (nodes) => nodes.flatMap((n) => [...n.getClientRects()]).filter((x) => x.width > 0);
   const lines = (rs) => new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size;
   const calls = [...log.querySelectorAll('.tool > .meta')].filter(shown).map((m) => {
-    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur)')].filter(shown);
+    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur), :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > :is(.fig, .dur)')].filter(shown);
     const rs = rects(parts);
     return { right: rs.length ? Math.max(...rs.map((x) => x.right)) : 0, lines: lines(rs), whole: parts.every((x) => lines(rects([x])) === 1),
       figures: (m.querySelector('.call-figures') || {}).textContent || '' };
@@ -149,7 +150,7 @@ async function run(t) {
       const x = await f.evaluate(readLog);
       check(near(x.client, before.client) && near(x.client, x.box) && !x.sideways, `after the turn the log keeps its height, with no scrollbar under it (${name})`, { before: before.client, now: x });
       await putAway();
-      await page.mouse.move(2, 450);
+      await pointerAway(page, f, until);
       const words = name === 'dark' ? 'Dark Modern' : name === 'light' ? 'Light Modern' : 'Default High Contrast';
       const opts = { features: ['claude-log-height'], part: EDITOR,
         expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${words}, an empty editor group beside it, scrolled to the end of the conversation. Near the top your message "${TURN} tall=3000 many"; under it the Bash row "Write numbered lines", its small grey time line (its times, 1s, "ctx 0%", "cost $0.010" and "stand-in-1") on one line, or, where the system's monospace font makes it too long for the column, on two lines with "stand-in-1" alone on the second, over a box of the heredoc's lines ("line 01 of the notes file" and on) with a thin scrollbar at its right and "The user refused this call." under it; then the reply's time line and "${CAP.done}", and the message box at the bottom. Nothing runs past the conversation's right edge or under the rail of buttons at its right, and there is no horizontal scrollbar at the foot of the conversation.` };

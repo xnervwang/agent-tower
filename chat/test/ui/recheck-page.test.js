@@ -75,6 +75,17 @@ test("another conversation's message is not cut to its first line: its lines sho
   assert.doesNotMatch(CSS, /\.peer-rest|\.peer-first/);
 });
 
+test("a supervisor's own sentences show the fill and words Claude Code Plus shows them with in a dark and a light theme", () => {
+  /* Its highlight over its message's purple fill over the page: one fill of the page with this much of the purple. */
+  const over = (row, highlight) => Math.round((1 - (1 - row) * (1 - highlight)) * 1000) / 10;
+  const dark = rule('.msg.user.supervisor, .chip.chip-sup, #pinned.supervisor');
+  assert.match(dark, new RegExp(`--sup-own-bg: color-mix\\(in srgb, #c084fc ${over(0.10, 0.24)}%, var\\(--page-bg\\)\\);`));
+  assert.match(dark, /--sup-own-fg: #e9d5ff;/);
+  const light = rule('body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor');
+  assert.match(light, new RegExp(`--sup-own-bg: color-mix\\(in srgb, #7c3aed ${over(0.06, 0.13)}%, var\\(--page-bg\\)\\);`));
+  assert.match(light, /--sup-own-fg: #4c1d95;/);
+});
+
 test("in a high contrast theme a supervisor's own sentences have a purple fill, as Claude Code Plus highlights them, and no dashed line", () => {
   const SUP = (theme) => `body.${theme} .msg.user.supervisor, body.${theme} .chip.chip-sup, body.${theme} #pinned.supervisor`;
   const dark = rule(SUP('vscode-high-contrast'));

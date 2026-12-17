@@ -15,6 +15,8 @@
  *   - CHANGED_PARTS: the two sides of a diff of the changed parts alone, without line numbers, which would be those of
  *     the pieces rather than of the file.
  */
+const { isChatTab } = require('./diff-group');
+
 const SCHEME = 'agent-tower-content';
 const WRAPPED_TEXT = 'claude-wrapped-text';
 const CHANGED_PARTS = 'claude-changed-parts';
@@ -103,9 +105,27 @@ async function inLanguage(vscode, doc, language) {
   try { return (await langs.setTextDocumentLanguage(doc, language)) || doc; } catch (_) { return doc; }
 }
 
+/* The name a document titled `title` takes as the Claude Code panel's new look names one: `title` itself, or with
+   " (2)", " (3)"... after it while a tab of that label stays open, which is any tab but a preview one the document
+   takes the place of: a preview tab in the group in front, or any preview tab while a conversation's tab is in front. */
+function freeName(vscode, title) {
+  const groups = vscode.window && vscode.window.tabGroups;
+  const all = groups && Array.isArray(groups.all) ? groups.all : [];
+  const front = groups && groups.activeTabGroup ? groups.activeTabGroup.activeTab : null;
+  const chatInFront = !!front && isChatTab(vscode, front);
+  const taken = new Set();
+  for (const g of all) for (const t of (g && g.tabs) || []) if (!(t.isPreview && (chatInFront || g.isActive))) taken.add(String(t.label || '').trimEnd());
+  let name = title;
+  for (let n = 2; taken.has(name); n++) name = `${title} (${n})`;
+  return name;
+}
+
 /* Opens `text` titled `title`, wrapped where `wraps` says; false when there is nothing to open or the editor cannot.
-   `subscriptions`, when given, takes the provider of the documents. */
-async function openContent(vscode, { title, text, wraps: asked = false, subscriptions } = {}) {
+   `subscriptions`, when given, takes the provider of the documents. The document's tab is labelled with the title and
+   a few letters that tell two apart; `named`, with the title alone as the Claude Code panel's new look labels it
+   (freeName), the letters in the folder of its path and a space after its name, so that the editor does not take the
+   text for the language of the file the title names. */
+async function openContent(vscode, { title, text, wraps: asked = false, subscriptions, named = false } = {}) {
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
   const body = typeof text === 'string' ? text.slice(0, MAX) : '';
@@ -117,8 +137,9 @@ async function openContent(vscode, { title, text, wraps: asked = false, subscrip
   const id = Math.random().toString(36).slice(2, 8);
   texts.set(id, body);
   while (texts.size > KEPT) texts.delete(texts.keys().next().value);
-  const name = `${String(title || 'Agent Tower').replace(/[\\/]/g, ' ').slice(0, 80)} (${id})`;
-  let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: id }));
+  const plain = String(title || 'Agent Tower').replace(/[\\/]/g, ' ').slice(0, 80);
+  const where = named ? `/${id}/${freeName(vscode, plain)} ` : `/${plain} (${id})`;
+  let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: where, query: id }));
   if (doc && doc.languageId === 'plaintext' && wraps(body, asked)) doc = await inLanguage(vscode, doc, WRAPPED_TEXT);
   await w.showTextDocument(doc, { preview: true });
   return true;
@@ -135,4 +156,4 @@ async function asChangedParts(vscode, uris) {
     .catch(() => {})));
 }
 
-module.exports = { openContent, asChangedParts, partWraps, readsAsProse, wraps, SCHEME, WRAPPED_TEXT, CHANGED_PARTS };
+module.exports = { openContent, asChangedParts, partWraps, readsAsProse, wraps, freeName, SCHEME, WRAPPED_TEXT, CHANGED_PARTS };

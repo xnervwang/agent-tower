@@ -108,6 +108,29 @@ function readPage() {
    later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
+/* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, the width of its words against its
+   row's, its time, and the Hook feedback block with its anchor and the Copy message button beside it. */
+function hookLook() {
+  const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
+  if (!row) return null;
+  const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+  const fold = row.querySelector('.cx-fold-line');
+  const link = row.querySelector('.cx-hook-link');
+  const svg = row.querySelector('.cx-hook-anchor svg');
+  const copy = row.querySelector('.cx-hook-copy');
+  const time = row.querySelector('.cx-hook-time');
+  const word = link && link.lastElementChild;
+  const fs = fold ? getComputedStyle(fold) : {};
+  const ls = link ? getComputedStyle(link) : {};
+  return {
+    dot: getComputedStyle(row, '::before').display, rail: getComputedStyle(row, '::after').display,
+    row: box(row), fold: box(fold), foldWhite: fs.whiteSpace, foldOverflow: fs.textOverflow, color: fs.color,
+    time: time ? { text: time.textContent, hidden: time.hidden, display: getComputedStyle(time).display, font: getComputedStyle(time).fontFamily, box: box(time) } : null,
+    link: box(link), linkPad: ls.padding, linkRadius: ls.borderRadius, labelColor: ls.color, wordSize: word ? getComputedStyle(word).fontSize : '',
+    svg: box(svg), copy: box(copy), copyLabel: copy ? copy.getAttribute('aria-label') : '', copyVis: copy ? getComputedStyle(copy).visibility : '',
+  };
+}
+
 async function pressInPage({ page, until }, chat, key, ms = 5000) {
   await chat.click('#input', { timeout: ms }).catch(() => {});
   await chat.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
@@ -184,6 +207,22 @@ async function run(t) {
   if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
   check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Tower notice: The command `make serve`/.test(later.asides[1]),
     "a hook's feedback and an Agent Tower notice are each one folded line", later.asides);
+  await pointerAway(chat);
+  const hook = await chat.evaluate(hookLook);
+  check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
+  check(!!hook && hook.fold.w <= hook.row.w * 0.62 + 1 && Math.abs(hook.fold.x + hook.fold.w - (hook.row.x + hook.row.w)) < 2
+    && hook.foldWhite === 'nowrap' && hook.foldOverflow === 'ellipsis',
+    "its words keep to the right 62% of the log, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
+  check(!!hook && !!hook.time && !hook.time.hidden && /\d\d:\d\d/.test(hook.time.text) && hook.time.display === 'block'
+    && hook.time.box.y + hook.time.box.h <= hook.fold.y + 0.5 && /mono/i.test(hook.time.font),
+    'its time is on a line of its own over its words, in the type of the page\'s other times', hook && { time: hook.time, fold: hook.fold });
+  check(!!hook && !!hook.link && Math.abs(hook.link.h - 20) < 0.6 && hook.linkPad === '2px 4px' && hook.linkRadius === '8px' && hook.wordSize === '12px'
+    && !!hook.svg && Math.abs(hook.svg.w - 16) < 0.6 && Math.abs(hook.svg.h - 16) < 0.6 && Math.abs(hook.link.y - hook.fold.y - 34) < 1.5,
+    'Hook feedback is a block 20px high, 2px 4px inside, rounded 8px, a 16px drawn anchor and 12px words, 34px under the words', hook && { link: hook.link, pad: hook.linkPad, radius: hook.linkRadius, size: hook.wordSize, svg: hook.svg, fold: hook.fold });
+  check(!!hook && !!hook.copy && Math.abs(hook.copy.w - 22) < 0.6 && Math.abs(hook.copy.h - 22) < 0.6 && hook.copyLabel === 'Copy message' && hook.copyVis === 'hidden'
+    && hook.copy.x + hook.copy.w <= hook.link.x - 11.5,
+    'a Copy message button of 22px is 12px left of it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
+  check(!!hook && hook.color === hook.labelColor, 'its words are in the dim colour of Hook feedback', hook && { words: hook.color, label: hook.labelColor });
   check(later.wake === 'Scheduled wake-up', "the wake-up's message has its badge", later.wake);
   check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', '),
     "the request offers Codex's five answers in its order, numbered 1 to 5", { answers: later.answers, title: later.title, hint: later.hint, where: later.where });

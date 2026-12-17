@@ -12,17 +12,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { COMMANDS, accountLinks, mcpText, nextTier } = require('../../src/host/codex-commands');
+const { COMMANDS, NO_LOG_OUT_KEY, accountLinks, mcpText, nextTier } = require('../../src/host/codex-commands');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'src', 'host', 'engine-source.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
-test('the commands are in package.json, in the Command Palette of a trusted workspace', () => {
+test('the commands are in package.json, in the Command Palette of a trusted workspace, Log Out of Codex not where Codex offers no log out', () => {
   for (const id of Object.values(COMMANDS)) {
     assert.ok(PKG.contributes.commands.some((c) => c.command === id && c.category === 'Agent Tower'), id);
-    assert.ok(PKG.contributes.menus.commandPalette.some((c) => c.command === id && c.when === 'isWorkspaceTrusted'), id);
+    const when = id === COMMANDS.signOut ? `!${NO_LOG_OUT_KEY} && isWorkspaceTrusted` : 'isWorkspaceTrusted';
+    assert.ok(PKG.contributes.menus.commandPalette.some((c) => c.command === id && c.when === when), id);
   }
   assert.deepEqual(Object.values(COMMANDS).map((id) => PKG.contributes.commands.find((c) => c.command === id).title),
     ['Codex Settings', 'Open Codex config.toml', 'Log Out of Codex', 'Cycle Codex Speed']);

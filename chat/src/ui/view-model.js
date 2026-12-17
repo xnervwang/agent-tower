@@ -616,16 +616,16 @@ function unmarkShown(s, to) {
   return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
-   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
-   "opus-5-5 medium fast". */
+   replies, the cost to three places below a dollar. In a Claude Code or OpenCode conversation the model as that panel
+   names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
+   gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
-  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  const model = engine !== 'codex' ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
   if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
@@ -669,20 +669,22 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
-   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
-   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
-   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
-   model with its effort (rowModel). */
+/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures). */
+const ROW_FIGURES = new Set(['claude', 'opencode']);
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
+   OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
+   window is not known, as Claude Code Plus writes the context share, the cost and the model over each row of its panel,
+   a row of words between two calls of the turn included: the official panel draws each block of a reply as a message
+   of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
-  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
   const f = callFigures(s);
   return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
 }
 /* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
-   last usage (case 'usage'), on a Claude Code page. */
+   last usage (case 'usage'), on a Claude Code or OpenCode page. */
 function awaitsUsage(s, id, fields) {
-  if (s.engine !== 'claude' || !s.turn) return s;
+  if (!ROW_FIGURES.has(s.engine) || !s.turn) return s;
   return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
 }
 /* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
@@ -873,6 +875,8 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
+/* What can refuse a call without asking the user, as Claude Code's engine names it (toolResult `refusedBy`). */
+const REFUSERS = Object.freeze(['rule', 'hook', 'auto_mode', 'dont_ask']);
 
 /* ---------- state helpers ---------- */
 
@@ -1055,6 +1059,25 @@ function ensureTurn(s, at) {
   return loose ? takeLoose({ ...startTurn(s, null, at), turnBy: '' }, loose) : startTurn(s, null, at);
 }
 
+/* The turn a request (a permission, a question, a dialog) belongs to: the one in progress, which it starts when none
+   has. A Claude Code request that comes while no turn runs, as one before the conversation's first message or a
+   background subagent's once its turn is over, starts none: the Claude Code panel keeps its requests out of its
+   messages and is not busy while one waits on its own (runs()). Its item has no turn. */
+function askTurn(s, at) {
+  return s.engine === 'claude' && !s.turn ? s : ensureTurn(s, at);
+}
+
+/* Whether conversation `s` runs: a turn, or a message on its way to a Claude Code program, which counts from the
+   moment the page sends it (head().sending). A Claude Code request that waits while neither does leaves the
+   conversation waiting for the user (`status` 'waiting') but not running, as the Claude Code panel is not loading
+   then: its message box sends rather than queues, and no turn is there to stop. Any other conversation runs while its
+   status is not 'idle'. */
+function runs(s) {
+  if (!s) return false;
+  if (s.engine !== 'claude') return s.status !== 'idle';
+  return !!s.turn || (s.sending || []).length > 0;
+}
+
 /* Moves the items that came before the turn in progress began into it, and takes whose turn it is from them. */
 function takeLoose(s, loose) {
   if (!loose) return s;
@@ -1181,8 +1204,11 @@ function endTurn(s, ev, at) {
     /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
        again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
     const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
+    /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
+       says so and offers Sign in. */
+    const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}), ...cause }) }).s;
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -1423,9 +1449,12 @@ function onSubagent(s, ev, at) {
 
 /* A tool row shows at most DIFF_ROWS rows of a change, each line clipped to DIFF_LINE characters; unchanged runs keep
    DIFF_CONTEXT lines on each side of a change. Two texts are compared line by line only up to DIFF_CELLS line pairs
-   between their first and last difference; beyond that the old lines are all shown removed and the new ones added. */
+   between their first and last difference; beyond that the old lines are all shown removed and the new ones added.
+   A Claude Code page cuts each line itself, as Claude Code's panel does (media/claude-line-cut.js capped), and is
+   given DIFF_LINE_CLAUDE characters of it, the row's `gone` counting those left off its end. */
 const DIFF_ROWS = 160;
 const DIFF_LINE = 400;
+const DIFF_LINE_CLAUDE = 4000;
 const DIFF_CONTEXT = 3;
 const DIFF_CELLS = 400000;
 
@@ -1519,13 +1548,25 @@ function patchOps(text) {
   return { rows, path: files[0] || '' };
 }
 
-/* { kind, path, rows, added, removed, more } for the page, `more` being the rows past DIFF_ROWS; `rough` set when the
-   rows are lineOps' rough ones, whose counts are then the most the change may add and remove. */
-function changeView(kind, path, rows, rough = false) {
+/* Row `r` of a change with its line clipped for a page of agent `engine`: on a Claude Code page to its first
+   DIFF_LINE_CLAUDE characters, not half of a pair of code units, `gone` adding those left out; elsewhere to DIFF_LINE
+   and an ellipsis. */
+function clipRow(r, engine) {
+  if (typeof r.t !== 'string') return r;
+  if (engine !== 'claude') return r.t.length > DIFF_LINE ? { ...r, t: `${r.t.slice(0, DIFF_LINE)}…` } : r;
+  if (r.t.length <= DIFF_LINE_CLAUDE) return r;
+  let t = r.t.slice(0, DIFF_LINE_CLAUDE);
+  if (/[\ud800-\udbff]$/.test(t)) t = t.slice(0, -1);
+  return { ...r, t, gone: (Number.isSafeInteger(r.gone) && r.gone > 0 ? r.gone : 0) + r.t.length - t.length };
+}
+
+/* { kind, path, rows, added, removed, more } for the page of agent `engine`, `more` being the rows past DIFF_ROWS;
+   `rough` set when the rows are lineOps' rough ones, whose counts are then the most the change may add and remove. */
+function changeView(kind, path, rows, rough = false, engine = '') {
   let added = 0;
   let removed = 0;
   for (const r of rows) { if (r.k === '+') added++; else if (r.k === '-') removed++; }
-  const shown = rows.slice(0, DIFF_ROWS).map((r) => (typeof r.t === 'string' && r.t.length > DIFF_LINE ? { ...r, t: `${r.t.slice(0, DIFF_LINE)}…` } : r));
+  const shown = rows.slice(0, DIFF_ROWS).map((r) => clipRow(r, engine));
   return { kind, path: String(path || ''), rows: shown, added, removed, more: Math.max(0, rows.length - DIFF_ROWS), ...(rough ? { rough: true } : {}) };
 }
 
@@ -1534,16 +1575,16 @@ const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path'];
 
 /*
  * The change an edit, write or patch call makes, worked out from its arguments: old and new strings (edit, multiedit),
- * the whole content (a write), or a patch's text. null for any other call.
+ * the whole content (a write), or a patch's text, for the page of agent `engine` (changeView). null for any other call.
  */
-function changeOf(name, input) {
+function changeOf(name, input, engine = '') {
   if (!input || typeof input !== 'object') return null;
   const where = pick(input, PATH_KEYS) || '';
   const before = pick(input, ['oldString', 'old_string', 'old_str']);
   const after = pick(input, ['newString', 'new_string', 'new_str']);
   if (before !== undefined && after !== undefined) {
     const ops = lineOps(textLines(before), textLines(after));
-    return changeView('edit', where, foldUnchanged(ops).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })), !!ops.rough);
+    return changeView('edit', where, foldUnchanged(ops).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })), !!ops.rough, engine);
   }
   if (Array.isArray(input.edits) && input.edits.length) {
     const rows = [];
@@ -1558,30 +1599,31 @@ function changeOf(name, input) {
       rough = rough || !!ops.rough;
       rows.push(...foldUnchanged(ops).map(({ k, t, count }) => (k === '~' ? { k, count } : { k, t })));
     }
-    return rows.length ? changeView('edit', where, rows, rough) : null;
+    return rows.length ? changeView('edit', where, rows, rough, engine) : null;
   }
   const patch = pick(input, ['patchText', 'patch_text', 'patch']);
   if (patch !== undefined) {
     const p = patchOps(patch);
-    return p.rows.length ? changeView('patch', where || p.path, p.rows) : null;
+    return p.rows.length ? changeView('patch', where || p.path, p.rows, false, engine) : null;
   }
   const content = pick(input, ['content']);
-  if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })));
+  if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })), false, engine);
   return null;
 }
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
 /* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. A Write's whole
-   text in place of its lines changed keeps `whole`, `lines` and `uncounted` (src/engines/claude/edit-patch.js). */
-function changeOfPatch(display) {
+   text in place of its lines changed keeps `whole`, `lines` and `uncounted` (src/engines/claude/edit-patch.js); a line
+   it gives cut keeps `gone`, the characters left off its end. */
+function changeOfPatch(display, engine = '') {
   const p = display && typeof display === 'object' ? display.patch : null;
   if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return null;
   const num = (v) => (Number.isInteger(v) && v > 0 ? v : undefined);
   const rows = p.rows.filter((r) => r && [' ', '-', '+', '@'].includes(r.k) && typeof r.t === 'string')
-    .map((r) => (r.k === '@' ? { k: '@', t: '' } : { k: r.k, t: r.t, ...(num(r.o) ? { o: r.o } : {}), ...(num(r.n) ? { n: r.n } : {}) }));
+    .map((r) => (r.k === '@' ? { k: '@', t: '' } : { k: r.k, t: r.t, ...(num(r.o) ? { o: r.o } : {}), ...(num(r.n) ? { n: r.n } : {}), ...(num(r.gone) ? { gone: r.gone } : {}) }));
   if (!rows.some((r) => r.k !== '@')) return null;
-  const view = changeView('edit', p.path, rows);
+  const view = changeView('edit', p.path, rows, false, engine);
   if (Number.isInteger(p.added) && p.added >= 0) view.added = p.added;
   if (Number.isInteger(p.removed) && p.removed >= 0) view.removed = p.removed;
   if (Number.isInteger(p.more) && p.more > 0) view.more += p.more;
@@ -1591,11 +1633,12 @@ function changeOfPatch(display) {
   return view;
 }
 
-/* A permission request's whole before and after texts, with line numbers and the unchanged runs folded. */
-function changeOfTexts(path, before, after) {
+/* A permission request's whole before and after texts, with line numbers and the unchanged runs folded, for the page of
+   agent `engine`. */
+function changeOfTexts(path, before, after, engine = '') {
   const b = typeof before === 'string' ? before : '';
   const ops = lineOps(textLines(b), textLines(after));
-  return changeView(b ? 'edit' : 'write', path, foldUnchanged(ops), !!ops.rough);
+  return changeView(b ? 'edit' : 'write', path, foldUnchanged(ops), !!ops.rough, engine);
 }
 
 const TODO_STATES = new Set(['pending', 'in_progress', 'completed', 'cancelled']);
@@ -1904,22 +1947,29 @@ function takenAlready(s, messageId) {
 }
 
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
-   page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
-   Edit gives back; head() leaves it out. */
+   page's own copy of it, or of the held row it gave before under the same id. The copy is the one in the queue
+   (ui.queued) or, for one sent while the page still had the conversation idle (ui.sending), the last of the rows
+   drawn as sending with its words, which goes from the log. `full` keeps the words as sent, which Edit gives back;
+   head() leaves it out. */
 function holdMessage(s, ev, messageId, at) {
   const text = String(ev.text || '');
   const held = s.held || [];
   const known = held.findIndex((x) => x.messageId === messageId);
   const qi = queuedIndex(s.queued, text);
   const queued = qi >= 0 ? [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] : s.queued;
+  const sending = s.sending || [];
+  const back = known >= 0 || qi >= 0 ? -1 : queuedIndex([...sending].reverse(), text);
+  const si = back < 0 ? -1 : sending.length - 1 - back;
+  const shown = si >= 0 ? s.items[indexOf(sending[si].id)] : null;
+  if (si >= 0) s = replace({ ...s, sending: [...sending.slice(0, si), ...sending.slice(si + 1)] }, sending[si].id, { sending: false, hidden: true });
   const from = supervisorOf(text);
   const peer = from ? null : senderOf(text);
   const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
-    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || at, full: text.slice(0, MAX_SHOWN * 10) };
+    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  const shown = attachmentsOf(ev.attachments);
-  if (shown.length) row.attachments = shown;
+  const attached = attachmentsOf(ev.attachments);
+  if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
   return { ...s, queued, held: next };
 }
@@ -1975,7 +2025,7 @@ function onOther(s, ev, at) {
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
-    if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
+    if (p.rows.length) patch.change = changeView('patch', p.path, p.rows, false, s.engine);
   }
   const files = otherKind === TURN_DIFF ? turnFiles(ev.detail) : null;
   if (files) patch.files = files;
@@ -1985,6 +2035,12 @@ function onOther(s, ev, at) {
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
   /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
   if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
+  /* A Codex review started in a conversation of its own (reviewDelivery 'detached'): the row opens that conversation
+     (`reviewChat`, its session id) rather than showing what names it. */
+  if (otherKind === 'review' && run && typeof run.sessionId === 'string' && run.sessionId) {
+    patch.reviewChat = run.sessionId.slice(0, 200);
+    patch.detail = '';
+  }
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
@@ -2270,7 +2326,7 @@ function reduce(s, ev, now) {
       s = ensureTurn(s, at);
       /* Claude Code's ToolSearch loads the tools it holds back until they are used; its panel shows no row for it. */
       if (s.engine === 'claude' && HIDDEN_TOOLS.has(ev.name)) return { ...s, turn: { ...s.turn, hidden: { ...(s.turn.hidden || {}), [ev.id]: true } } };
-      const change = changeOf(ev.name, ev.input);
+      const change = changeOf(ev.name, ev.input, s.engine);
       const task = s.engine === 'claude' ? taskCall(s, ev.name, ev.input) : null;
       if (task) s = task.s;
       const todos = todosOf(ev.name, ev.input) || (task && task.todos) || null;
@@ -2324,7 +2380,7 @@ function reduce(s, ev, now) {
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
-      const numbered = patch.state !== 'error' ? changeOfPatch(ev.display) : null;
+      const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
       if (numbered) patch.change = numbered;
       /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave;
          a call stopped while its request waited is stopped before it ran (`beforeRun`). */
@@ -2348,6 +2404,9 @@ function reduce(s, ev, now) {
         if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
       }
       if (ev.inputChanged === true) patch.inputChanged = true;
+      /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
+         Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
+      if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -2369,19 +2428,19 @@ function reduce(s, ev, now) {
     }
 
     case 'permission': {
-      s = ensureTurn(s, at);
+      s = askTurn(s, at);
       const req = ev.request || {};
       const { diff, ...rest } = req;
       const named = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
-      const callId = named || (ev.toolId ? null : [...Object.values(s.turn.tools)].reverse().find((id) => { const it = s.items[indexOf(id)]; return it && it.state === 'running' && it.name === req.tool; }));
+      const callId = named || (ev.toolId || !s.turn ? null : [...Object.values(s.turn.tools)].reverse().find((id) => { const it = s.items[indexOf(id)]; return it && it.state === 'running' && it.name === req.tool; }));
       const call = callId ? s.items[indexOf(callId)] : null;
       const asking = call && call.state === 'running' ? callId : null;
       const texts = diff && typeof diff === 'object' && typeof diff.after === 'string';
       /* A request whose texts are only the strings its call was given, as Claude Code's Edit asks, tells nothing more
          than the call's input, and has no line numbers to show. */
       const ownStrings = texts && call && call.change && call.change.kind === 'edit'
-        && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }), call.change);
-      const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after) : null;
+        && sameRows(changeOf('edit', { oldString: typeof diff.before === 'string' ? diff.before : '', newString: diff.after }, s.engine), call.change);
+      const whole = texts && !ownStrings ? changeOfTexts(diff.path || req.path, diff.before, diff.after, s.engine) : null;
       const change = whole || (call && call.change) || null;
       /* Claude Code's card shows an Edit as the change of its own strings, as the Claude Code panel's does: the call's
          change before the whole file's takes its place on the call's row. */
@@ -2394,7 +2453,7 @@ function reduce(s, ev, now) {
       /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
       const from = subagentOf(ev) || (named ? null : childAsking(s, ev.toolId));
       const r = append(s, {
-        kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
+        kind: 'permission', turn: s.turn ? s.turn.id : null, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(editChange ? { editChange } : {}),
@@ -2417,10 +2476,10 @@ function reduce(s, ev, now) {
     }
 
     case 'question': {
-      s = ensureTurn(s, at);
+      s = askTurn(s, at);
       let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
-      if (!callId && asksAlone(s, ev)) {
+      if (!callId && s.turn && asksAlone(s, ev)) {
         const made = askCall(s, ev, at, settled);
         s = made.s;
         callId = made.id;
@@ -2428,7 +2487,7 @@ function reduce(s, ev, now) {
       const call = callId ? s.items[indexOf(callId)] : null;
       const answer = settled === 'answered' && ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       const r = append(s, {
-        kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
+        kind: 'question', turn: s.turn ? s.turn.id : null, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
         fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
         ...(call ? { toolId: call.toolId, summary: call.summary || '', ...(call.replyId ? { replyId: call.replyId } : {}) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
@@ -2512,7 +2571,12 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
+      /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
+         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
+         (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
+         count. */
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
     /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
@@ -2583,7 +2647,8 @@ function reduce(s, ev, now) {
          Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
          it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
-      s = { ...s, contextUsed: used, retry: null };
+      s = { ...s, contextUsed: used, retry: null, ...(typeof ev.contextUsed === 'number' ? { callContext: ev.contextUsed } : {}) };
+      if (s.ringReset && used > 0 && !s.ringReset.stale.includes(used)) s = { ...s, ringReset: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
@@ -2623,9 +2688,14 @@ function reduce(s, ev, now) {
         /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
            Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
-           newest reply (newestCalls()). */
+           newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
+           it on the newest row alone. */
+        const replayed = ev.replayed === true && s.engine === 'claude';
+        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone, as Claude Code Plus
+           writes only the delay and the model over the rows of a reopened conversation. */
+        if (replayed) s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
         const since = s.turn.sinceUsage || [];
-        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        const calls = since.length ? since : cost != null && !replayed ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
         if (calls.length) {
           const figures = callFigures(s);
           for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));
@@ -2722,7 +2792,7 @@ function reduce(s, ev, now) {
       const item = itemId ? s.items[indexOf(itemId)] : null;
       const diff = s.diffs[ev.requestId];
       if (!item || !diff || typeof ev.after !== 'string') return s;
-      const change = changeOfTexts(diff.path || (item.request && item.request.path), diff.before, ev.after);
+      const change = changeOfTexts(diff.path || (item.request && item.request.path), diff.before, ev.after, s.engine);
       let next = replace(s, itemId, { change });
       const call = item.toolItem ? s.items[indexOf(item.toolItem)] : lastItem(s, (it) => it.permissionItem === itemId);
       /* The call is marked `reviewed`: its row waits for the result to show its change (claude-row-waits.js answered). */
@@ -2930,10 +3000,15 @@ function head(s) {
      busy from the moment it sends, as the Claude Code panel is, since the message can take a while to reach the
      program (a conversation host busy listing, a program that starts). */
   const sendingNow = s.status === 'idle' && !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sendingNow ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
+     answer, and runs from the moment the message goes (runs()). */
+  const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
   return {
     status: sendingNow ? 'working' : s.status,
     sending: sendingNow,
+    /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
+    runs: runs(s),
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
     ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '', n: s.served.n || 0 } } : {}),
@@ -2943,6 +3018,7 @@ function head(s) {
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
     contextDetail: s.contextDetail || null,
+    ...(s.ringReset ? { contextReset: true } : {}),
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
     windowFrom: s.meter ? s.meter.windowFrom || null : null,
@@ -3012,6 +3088,7 @@ module.exports = {
   inBatch,
   fromRecords,
   head,
+  runs,
   withdrawnOf,
   toView,
   changedItems,

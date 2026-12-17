@@ -15,12 +15,13 @@
  * .55 in a light and the light high contrast one). The call is then allowed, the question answered and the turn ends.
  *
  * On an OpenCode page with a made-up edit whose request waits (lib/claude-card-groups.js openCodeView), in Dark 2026
- * and Light 2026: the body has the same mark, the folded card's dot is in it, and the edit's row keeps the page's grey
- * dot, as the rows' blue dot is a Claude Code page's only. The theme is put back as it was.
+ * and Light 2026: the body has the same mark, and the folded card's dot and the edit's row's ringed dot are in it, as on
+ * a Claude Code page. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
 const { WAIT } = require('../helper/stand-in-turns/claude-wait-dot');
 const { openCodeView } = require('./claude-card-groups');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const CARD = '#log .permission:not(.settled)';
@@ -164,11 +165,11 @@ async function openCode(t, theme) {
       check(x.theme === tag && x.agent === 'OpenCode', `OpenCode, ${name}: the page is in the theme`, { theme: x.theme, agent: x.agent });
       oneMark(check, name, tag, x, 'OpenCode');
       const d = x.row && x.row.dot;
-      check(!!x.row && x.row.classes.includes('waiting') && !!d && d.bg === x.ink.muted && d.bg !== x.ink.mark,
-        `OpenCode, ${name}: the waiting edit's row keeps the page's grey dot, not the mark`, { row: x.row, muted: x.ink.muted, mark: x.ink.mark });
-      await page.mouse.move(5, 5);
+      check(!!x.row && x.row.classes.includes('waiting') && !!d && d.bg === x.ink.mark && d.shadow.includes(x.ink.mark),
+        `OpenCode, ${name}: the waiting edit's row has its dot and the dot's ring in the same mark, as on a Claude Code page`, { row: x.row, muted: x.ink.muted, mark: x.ink.mark });
+      await pointerAway(page, f, until);
       const opts = { features: ['claude-waiting-mark'], part: common.EDITOR,
-        expect: `An OpenCode conversation in ${name}. In the log the row of the edit of limits.js with a small grey dot at its left; right above the message box the request card folded to its one-line title, with a small round ${tag === 'light' ? 'mid' : 'bright light'} blue dot before the words. Not: a blue dot on the row, a grey or missing dot on the folded card, the card open with its change and answers.` };
+        expect: `An OpenCode conversation in ${name}. In the log the row of the edit of limits.js with a small filled ${tag === 'light' ? 'mid' : 'bright light'} blue dot inside a thin ring of the same blue at its left; right above the message box the request card folded to its one-line title, with a small round dot of the same blue before the words. Not: a grey dot or a dot without its ring on the row, a grey or missing dot on the folded card, the card open with its change and answers.` };
       if (tag === 'dark') await shot('claude-waiting-mark-05-opencode-dark', opts);
       else await shot('claude-waiting-mark-06-opencode-light', opts);
     }

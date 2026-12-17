@@ -44,14 +44,34 @@ function readRow(name) {
   const mark = button && button.querySelector('.codicon');
   const bs = button && getComputedStyle(button);
   const ms = mark && getComputedStyle(mark);
+  /* Whether what the pointer finds at the middle of `e` is `e` itself or within it. */
+  const onTop = (e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); };
   const arrow = (e) => { if (!e) return null; const c = getComputedStyle(e, '::before'); return c.display === 'none' || c.content === 'none' || c.content === 'normal' ? null : { content: c.content, opacity: c.opacity }; };
   return { width: innerWidth, theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark',
     open: row.classList.contains('open'), waiting: row.classList.contains('waiting'), over: head.matches(':hover'),
     state: state ? { text: state.textContent, box: box(state) } : null, counts: box(counts),
-    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title } : null,
+    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title, onTop: onTop(button) } : null,
     mark: mark ? { box: box(mark), fill: ms.backgroundColor, mask: ms.maskImage, glyph: getComputedStyle(mark, '::before').content } : null,
     arrows: { chev: arrow(head.querySelector(':scope > .chev')), state: arrow(state) },
     quiet: colour('var(--cc-quiet)'), primary: colour('var(--cc-primary)'), icon: size('var(--cc-icon)') };
+}
+
+/* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-row-tip.js): whether it
+   shows, its words, its box and the button's, the button's title and data-tip, and its colours with the ones the
+   panel's variables resolve to. */
+function readTip(name) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const box = (e) => { const b = e.getBoundingClientRect(); return { left: r2(b.left), right: r2(b.right), top: r2(b.top), bottom: r2(b.bottom), width: r2(b.width) }; };
+  const resolve = (prop, value) => { const p = document.createElement('div'); p.style[prop] = value; document.body.append(p); const c = getComputedStyle(p)[prop]; p.remove(); return c; };
+  const heads = [...document.querySelectorAll('#log .tool.tl > .tool-head')].filter((h) => (h.querySelector('.tool-summary') || {}).textContent === name);
+  const button = heads.length ? heads[heads.length - 1].querySelector(':scope > .tool-open-diff') : null;
+  const tip = document.querySelector('body > .cc-row-tip');
+  const ts = tip && getComputedStyle(tip);
+  return { button: button ? { box: box(button), title: button.getAttribute('title'), tip: button.getAttribute('data-tip') } : null,
+    tip: tip ? { shown: !tip.hidden && ts.display !== 'none', words: tip.textContent, box: box(tip), color: ts.color, background: ts.backgroundColor, border: ts.borderTopColor,
+      radius: ts.borderTopLeftRadius, pad: `${ts.paddingTop} ${ts.paddingLeft}`, events: ts.pointerEvents } : null,
+    want: { color: resolve('color', 'var(--cc-ink-read)'), background: resolve('backgroundColor', 'var(--at-raised)'), border: resolve('color', 'var(--cc-control-border)') },
+    width: innerWidth };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -109,10 +129,11 @@ async function run(t) {
     };
     /* A done Edit's Open diff: shown, 24px square, right edge 6px before the counts, on their middle; its mark the icon
        size in its middle, the page's quiet ink, no glyph of the icon font. */
-    const checkButton = (tag, what, r) => {
+    const checkButton = (tag, what, r, { drawn = true } = {}) => {
       const b = r && r.button, m = r && r.mark;
       check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, 24) && near(b.box.height, 24),
         `${tag}: pointed at, ${what} shows Open diff, a 24px button`, b);
+      if (drawn) check(!!b && b.onTop, `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, b);
       check(!!b && !!r.counts && near(r.counts.left - b.box.right, 6) && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
         `${tag}: ${what}'s Open diff ends 6px before its counts, on their middle, as the panel's 2px before its counts' box`, r && { button: b && b.box, counts: r.counts, state: r.state });
       check(!!m && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (24 - r.icon) / 2) && near(m.box.top - b.box.top, (24 - r.icon) / 2),
@@ -139,6 +160,19 @@ async function run(t) {
       await headOf(doneName).locator(':scope > .tool-open-diff').hover();
       const lit = await until(() => c.f.evaluate(readRow, doneName).then((v) => (v && v.mark && v.mark.fill === v.primary ? v : null)), 5000, 100);
       check(!!lit, `${tag}: under the pointer the mark is in the text's colour`, lit || await c.f.evaluate(readRow, doneName));
+      /* Its tip is the page's, as the panel's: the title moved to data-tip, the words under the button, 6px from it. */
+      const tipped = await until(() => c.f.evaluate(readTip, doneName).then((v) => (v && v.tip && v.tip.shown ? v : null)), 5000, 100);
+      check(!!tipped && tipped.button.title === '' && tipped.button.tip === 'Open diff' && tipped.tip.words === 'Open diff',
+        `${tag}: pointing at Open diff shows the page's tip "Open diff" and leaves the button no title for the browser's own`, tipped || await c.f.evaluate(readTip, doneName));
+      if (tipped) {
+        const b = tipped.button.box, p = tipped.tip.box;
+        const mid = Math.max(8, Math.min((b.left + b.right - p.width) / 2, tipped.width - 8 - p.width));
+        check(near(p.top, b.bottom + 6) && near(p.left, mid), `${tag}: the tip is 6px under the button, its middle at the button's`, { button: b, tip: p, mid });
+        check(tipped.tip.color === tipped.want.color && tipped.tip.background === tipped.want.background && tipped.tip.border === tipped.want.border
+          && tipped.tip.radius === '8px' && tipped.tip.pad === '5px 10px' && tipped.tip.events === 'none', `${tag}: the tip in the read ink on the raised surface inside the control's edge`, tipped.tip);
+        if (tag === 'dark') await shot('claude-open-diff-04-tip-dark', { features: ['claude-open-diff-tip'], part: common.EDITOR,
+          expect: `A Claude Code conversation in a dark theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the small rounded square just before "+1 −1" on the row "Edit ${doneName} expenses", and just under it a small box with rounded corners and a thin edge reads "Open diff" in light text on a raised dark surface; not the browser's yellow or system tooltip, and not two tips at once.` });
+      }
       await pointAt(doneName);
       const opts = { features: ['claude-open-diff'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the row "Edit ${doneName} expenses": just before its "+1 −1" a small square with rounded corners and a tiny plus over a minus inside it, in grey, on the page's background; not two side-by-side panels and not a bare icon-font glyph. Below, the row "Edit ${waitName} expenses" whose request card waits, with nothing at its right end.` };
@@ -168,7 +202,8 @@ async function run(t) {
     common.drewCleanly(check, ended, 'the Edit rows with Open diff');
     const allowed = await until(async () => { const v = await pointAt(waitName); return v && v.open && v.counts ? v : null; }, 10000, 300);
     check(!!allowed && !allowed.waiting, 'the Edit allowed is done and open', allowed && { open: allowed.open, waiting: allowed.waiting });
-    checkButton('allowed', 'the Edit allowed', allowed);
+    /* The page is wider than 700px here, where the button is not drawn unless it fits before the row's words. */
+    checkButton('allowed', 'the Edit allowed', allowed, { drawn: false });
     await away();
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

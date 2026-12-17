@@ -53,9 +53,10 @@ test("a failed command's output leaves out the exit code its row ends with, on e
 test('a command row starts open, closed while its permission request waits, as the Claude Code panel\'s new look draws a Bash row, on every page', () => {
   assert.equal(P.outputFold, undefined, 'no fold of its own that keeps the last lines');
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
-  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && entry\.held !== waiting\) \{ entry\.held = waiting; setOpen\(entry, !waiting\); \}/,
-    'in the new look it is open but while its permission request waits, and opens again once that is answered');
-  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" on a closed one while it waits or runs');
+  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n[^\n]*\n\s*const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);\n\s*if \(shut && entry\.held !== heldShut\) \{ entry\.held = heldShut; setOpen\(entry, !heldShut\); \}/,
+    'in the new look it is open but while its permission request waits with its card open, and opens again once that is answered or folded');
+  assert.match(PAGE, /else if \(shut && \(!entry\.open \|\| \(EFOLD && heldShut\)\) && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/,
+    '"Command ›" on a closed one while it waits or runs; on a Claude Code or OpenCode page also on an open one while it waits with its card open (claude-command-fold.test.js)');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
   assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return planRow\(item\);/, 'the call that presents it is "Claude’s plan" and its title (planRow)');
@@ -65,7 +66,7 @@ test("a long command output shows its first five lines, a count of the rest and 
   const lines = (n) => Array.from({ length: n }, (_, i) => `l${i + 1}`).join('\n');
   assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
   assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
-  /* A Claude Code page folds a command that did not fail as its panel does (claude-out-fold.test.js). */
+  /* A Claude Code or OpenCode page folds a command that did not fail as the Claude Code panel does (claude-out-fold.test.js). */
   assert.match(PAGE, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text\) : P\.headFold\(text\)\);/, "any other page's, and a failed command's");
   assert.match(PAGE, /const fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
   assert.ok(!PAGE.includes('outTail'), 'no last lines after the count');
@@ -120,7 +121,7 @@ test("on every agent's page a reply's time, and the turn's figures on its last, 
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
   assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
     'the time comes before the words in the row');
 });
 
