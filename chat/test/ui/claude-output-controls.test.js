@@ -99,8 +99,8 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
 });
 
 test('the count of more lines has no fill under the pointer and its focus ring inside it', () => {
-  assert.equal(of(ROW, 'body:not([data-agent="Codex"]) .tool.cc-shell .out-more:hover').background, 'transparent');
-  assert.equal(of(ROW, 'body:not([data-agent="Codex"]) .tool.cc-shell .out-more:focus-visible')['outline-offset'], '-2px');
+  assert.equal(of(ROW, 'body[data-agent] .tool.cc-shell .out-more:hover').background, 'transparent');
+  assert.equal(of(ROW, 'body[data-agent] .tool.cc-shell .out-more:focus-visible')['outline-offset'], '-2px');
 });
 
 test('an MCP row\'s Request is pressed in a block of the row\'s height, its words lit under the pointer and in the focus', () => {
