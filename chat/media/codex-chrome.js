@@ -1700,7 +1700,7 @@
           onPick(keyed._row, keyed);
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+          const next = i < 0 ? items[e.key === 'ArrowDown' ? 0 : items.length - 1] : items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
           if (next) next.focus({ preventScroll: true });
         } else if (e.key === 'ArrowRight' && cur && cur._row && cur._row.sub) {
           e.preventDefault();
@@ -2182,7 +2182,10 @@
       modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
-    modeBtn.addEventListener('click', () => {
+    /* Opened by the pointer, the menu holds the focus itself and lights no row, as Codex's dropdown opens on a click,
+       its arrows then going to its first or last row; opened by the keyboard, its first row has the focus. */
+    modeBtn.addEventListener('click', (ev) => {
+      const pointer = !!(ev && ev.detail > 0);
       const learn = el('button', 'cx-pop-learn', 'Learn more');
       learn.type = 'button';
       learn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'codexOpenUrl', url: APPROVAL_LEARN }); });
@@ -2194,7 +2197,9 @@
         modeSel.value = r.value;
         modeSel.dispatchEvent(new Event('change'));
         paintMode();
-      }, { right: true, above: true, cls: 'cx-modes' });
+      }, { right: true, above: true, cls: 'cx-modes', focus: !pointer });
+      const box = pointer && pop ? pop.boxes[0] : null;
+      if (box && typeof box.focus === 'function') { box.tabIndex = -1; box.focus({ preventScroll: true }); }
     });
 
     /* ---- the switches and the model pill ---- */
