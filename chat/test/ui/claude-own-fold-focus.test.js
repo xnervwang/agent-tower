@@ -33,3 +33,9 @@ test('the ring is 2px inside the button, and none on the marked one', () => {
   assert.match(rule('body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less):focus-visible'), /outline-offset: -2px;/);
   assert.match(rule('body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less)[data-by-pointer]:focus-visible'), /outline: none;/);
 });
+
+test('opened, Show less fades out the words to its left under two shadows of its fill, cut 40px out', () => {
+  const r = rule('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .fold-less');
+  assert.match(r, /box-shadow: inset 0 0 0 1px transparent, -8px 0 6px var\(--own-fill\), -20px 0 12px var\(--own-fill\);/);
+  assert.match(r, /clip-path: inset\(0 0 0 -40px\);/);
+});

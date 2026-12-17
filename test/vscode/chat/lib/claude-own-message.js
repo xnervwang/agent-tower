@@ -48,7 +48,8 @@ function readOwn() {
     const fork = m.querySelector('button.fork.msg-actions');
     const btn = (b) => (b && !b.hidden ? { rect: rect(b), position: getComputedStyle(b).position, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor,
       arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none',
-      focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset } : null);
+      focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
+      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath } : null);
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
@@ -122,6 +123,10 @@ async function run(t) {
         const ol = o.long;
         check(ol.box.height <= Math.max(o.height * 0.4, 224) + 0.5 && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is at most two fifths of the window high (${ol.box.height.toFixed(1)}px of ${o.height}px), its words scrolling in it`, ol);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
+        /* The words beside it fade out under two shadows of its fill, as the panel's Show less. */
+        const fill = ol.less.bg;
+        check(ol.less.shadow.includes(`${fill} -8px 0px 6px 0px`) && ol.less.shadow.includes(`${fill} -20px 0px 12px 0px`) && ol.less.clipPath === 'inset(0px 0px 0px -40px)',
+          `${tag}: Show less fades out the words to its left under two shadows of its fill ${fill}, 8px and 20px out`, ol.less);
         if (tag === 'dark') {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });

@@ -106,6 +106,12 @@ body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
   position: sticky;
   bottom: -3px;
 }
+/* Opened, Show less fades out the words beside it, as the panel's: two shadows of its fill to its left, 8px out and
+   blurred 6px, 20px out and blurred 12px, cut 40px from its left edge. A high contrast theme draws it as a link. */
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .fold-less {
+  box-shadow: inset 0 0 0 1px transparent, -8px 0 6px var(--own-fill), -20px 0 12px var(--own-fill);
+  clip-path: inset(0 0 0 -40px);
+}
 
 /* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
    at 7% in a light theme; a high contrast theme gives it the theme's own colours for code in text, which a light one
