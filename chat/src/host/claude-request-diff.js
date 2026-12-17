@@ -53,4 +53,18 @@ async function openActive(vscode, left, right, title, opts) {
   }
 }
 
-module.exports = { ACTIVATE, PRESERVE, groupColumn, workbenchArgs, openActive };
+/*
+ * VS Code may give the conversation's group the active place back a moment after the diff's group took it, as the
+ * conversation's web view takes again the focus VS Code gave it just before (a command that focused that group, a
+ * reveal of the conversation): the diff's title bar then shows the conversation's actions. reactivate() makes the
+ * diff's group the active one again, the focus kept where it is, as Claude Code's panel does once a bar of its diff is
+ * pressed: an editor opened with the focus kept in a group that is not the active one makes that group the active one.
+ * `tab` is the diff's tab, `left` and `right` its sides.
+ */
+function reactivate(vscode, tab, left, right) {
+  if (!tab || !tab.group || !Number.isInteger(tab.group.viewColumn) || tab.group.viewColumn < 1) return Promise.resolve(false);
+  return Promise.resolve(vscode.commands.executeCommand('vscode.diff', left, right, tab.label,
+    { preview: false, override: true, preserveFocus: true, viewColumn: tab.group.viewColumn })).then(() => true, () => false);
+}
+
+module.exports = { ACTIVATE, PRESERVE, groupColumn, workbenchArgs, openActive, reactivate };

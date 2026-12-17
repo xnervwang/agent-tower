@@ -60,7 +60,7 @@ function editorArea(vscode, panel, { sidebar = false, files = 1, workbench = tru
   const place = (left, right, title, column, front) => {
     const g = column > 0 ? groups.find((x) => x.viewColumn === column) || group() : current;
     let tab = g.tabs.find((t) => t.input instanceof TabInputTextDiff && t.input.modified.toString() === right.toString());
-    if (!tab) { tab = { label: title, input: new TabInputTextDiff(left, right), group: g }; g.tabs.push(tab); }
+    if (!tab) { tab = { label: title, input: new TabInputTextDiff(left, right), group: g, get isActive() { return g.activeTab === tab; } }; g.tabs.push(tab); }
     if (front) g.activeTab = tab;
     return g;
   };
@@ -74,7 +74,9 @@ function editorArea(vscode, panel, { sidebar = false, files = 1, workbench = tru
       calls.push({ id, opts });
       await turnOver();
       const g = place(left, right, title, opts.viewColumn, !opts.background);
-      if (!opts.preserveFocus) { current = g; focus = 'editor'; }
+      /* With the focus kept, an editor opened in a numbered group that is not the active one makes it the active one. */
+      if (!opts.preserveFocus || (opts.viewColumn > 0 && !opts.background && g !== current)) current = g;
+      if (!opts.preserveFocus) focus = 'editor';
     }
     if (id === '_workbench.diff') {
       calls.push({ id, opts });
@@ -96,7 +98,10 @@ function editorArea(vscode, panel, { sidebar = false, files = 1, workbench = tru
   /* The group showing the diff whose right side is in request `id`, and whether VS Code draws its title bar's answers:
      it draws editor actions in the active group alone. */
   const diffGroup = (id) => groups.find((g) => g.tabs.some((t) => t.input instanceof TabInputTextDiff && t.input.modified.path.split('/')[1] === id));
-  return { groups, calls, focus: () => focus, active: () => current, diffGroup, answersShown: (id) => !!diffGroup(id) && diffGroup(id) === current };
+  /* VS Code giving the conversation's group the active place back, the focus left in the page, as it may a moment after
+     the diff's group took it; the page's view state changes with it. */
+  const takeBack = () => { current = groups[0]; panel.show(); };
+  return { groups, calls, focus: () => focus, active: () => current, diffGroup, takeBack, answersShown: (id) => !!diffGroup(id) && diffGroup(id) === current };
 }
 
 const edit = (file) => ({ kind: 'edit', tool: 'Edit', title: 'Allow Edit?', path: file, diff: { path: file, before: 'version = 1\n', after: 'version = 2\n' } });
@@ -169,6 +174,32 @@ test('in its tab, with the conversation in front, a Claude Code edit\'s diff in 
     assert.ok(c.ui.answersShown('k3m2'), 'its group is the active one, where its title bar has the answers');
     assert.equal(c.vscode.rec.commands.filter((x) => /^workbench\.action\.focus\w+EditorGroup$/.test(x[0])).length, 0, 'no group is focused');
   } finally { c.chat.dispose(); }
+});
+
+test('should VS Code give the conversation\'s group the active place back a moment later, the diff\'s group is made the active one again, once', async () => {
+  const c = open({ files: 1 });
+  try {
+    c.ask('k3m5', '/w/file0.txt');
+    assert.ok(await until(() => c.ui.calls.length === 1 && c.ui.answersShown('k3m5')), 'it opens by itself, its group the active one');
+    c.ui.takeBack();
+    assert.equal(c.ui.answersShown('k3m5'), false, 'the conversation\'s group is the active one');
+    assert.ok(await until(() => c.ui.calls.length === 2 && c.ui.answersShown('k3m5')), 'the diff\'s group is the active one again');
+    assert.deepEqual([c.ui.calls[1].id, c.ui.calls[1].opts.preserveFocus, c.ui.calls[1].opts.viewColumn, c.ui.calls[1].opts.preview], ['vscode.diff', true, 2, false]);
+    assert.equal(c.ui.focus(), 'page', 'the focus still in the conversation');
+    /* Once only: a second time is the user's own. */
+    c.ui.takeBack();
+    for (let i = 0; i < 5; i++) await turnOver();
+    assert.equal(c.ui.calls.length, 2);
+    assert.equal(c.ui.answersShown('k3m5'), false);
+  } finally { c.chat.dispose(); }
+});
+
+test('the watch for that ends once the request is answered, and a bar of the diff pressed makes its group the active one again', () => {
+  const src = require('fs').readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(src, /else if \(keeps && ahead\) this\.keepDiffAhead\(right\);/);
+  assert.match(src, /if \(this\.disposed \|\| !openDiffs\.has\(right\.path\)\) \{ stop\(\); return; \}/);
+  assert.match(src, /timer = this\.setTimer\(stop, KEEP_AHEAD_MS\);/);
+  assert.match(src, /if \(thread && v\.panel && typeof v\.panel\.reactivateDiff === 'function'\) v\.panel\.reactivateDiff\(v\.uri\);/);
 });
 
 test('without _workbench.diff, the diff opens through vscode.diff and its group takes the focus, so that its answers still show', async () => {
