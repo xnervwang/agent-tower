@@ -10403,7 +10403,7 @@
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
   /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
      working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
-  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m)) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');

@@ -11,8 +11,9 @@
  *   (span[data-command-name], claude-map-states.css). null for any other message.
  * - idleTip(map): the pill's hover once nothing of the map runs: "No agents are working", or "N agents, none working"
  *   for more than one subagent, then "Click to open the agent map".
- * - meDot(me, entries): the dot of the conversation's own row in the map: working while its turn runs (waiting on you
- *   included), a ring while only work it started runs (`entries`, the map's rows), else stopped.
+ * - meDot(me, entries, subs): the dot of the conversation's own row in the map: a ring while a subagent it started runs
+ *   (`subs`), its turn running or not, and while only other work it started runs (`entries`, the map's rows); working
+ *   while its turn runs alone (waiting on you included); else stopped.
  * - finished(e): whether a subagent ended by finishing, neither failed nor stopped, which the map marks in the success
  *   green (dot-done).
  *
@@ -46,8 +47,9 @@
   }
 
   const runs = (e) => !!e && typeof e === 'object' && e.ended !== true && e.dot !== 'stopped';
-  function meDot(me, entries) {
+  function meDot(me, entries, subs) {
     const d = me && typeof me === 'object' ? me.dot : '';
+    if (d === 'working' && (Array.isArray(subs) ? subs : []).some(runs)) return 'background';
     if (d === 'working' || d === 'waiting') return 'working';
     return (Array.isArray(entries) ? entries : []).some(runs) ? 'background' : 'stopped';
   }

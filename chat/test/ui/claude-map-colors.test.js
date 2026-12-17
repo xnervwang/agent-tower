@@ -43,7 +43,7 @@ test("this conversation's dot is the running mark while its turn runs, waiting o
   assert.deepEqual(['working', 'waiting', 'background', 'stopped', undefined].map((dot) => meDot({ dot })), ['working', 'working', 'stopped', 'stopped', 'stopped']);
   /* A Claude Code page: the ring while a row of the map runs (claude-map-states.js meDot). */
   const S = require('../../media/claude-map-states.js');
-  const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows });
+  const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows, listOf: (v) => (Array.isArray(v) ? v : []) });
   assert.deepEqual(['working', 'waiting', 'stopped'].map((dot) => ccDot({ dot }, { rows: [{ dot: 'working' }] })), ['working', 'working', 'background']);
   assert.equal(ccDot({ dot: 'stopped' }, { rows: [{ ended: true }] }), 'stopped');
   assert.match(PAGE, /const c = mapCard\('me', AGENT !== 'Codex' \? meDot\(me, m\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');

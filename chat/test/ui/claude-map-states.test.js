@@ -47,6 +47,10 @@ test('the conversation row is ringed while only work it started runs', () => {
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', dot: 'working' }]), 'background');
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', ended: true }, { key: 'b', dot: 'stopped' }]), 'stopped');
   assert.equal(S.meDot({}, []), 'stopped');
+  /* Its turn runs while a subagent it started runs: the work is the subagent's, a ring. */
+  assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }], [{ dot: 'working' }]), 'background');
+  assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }], [{ ended: true }]), 'working');
+  assert.equal(S.meDot({ dot: 'waiting' }, [], [{ dot: 'working' }]), 'working');
 });
 
 test('a subagent that finished is told from one that failed or was stopped', () => {
@@ -82,7 +86,7 @@ test('the page loads the sheet and the script where their rules and calls apply'
   assert.ok(at('claude-map-states.css') > at('agent-map-detail.css'));
   assert.ok(at('claude-map-states.css') > at('claude-look.css'));
   assert.ok(at('claude-map-states.js') >= 0 && at('claude-map-states.js') < at('chat.js'));
-  assert.match(CHAT, /MS\.meDot\(me, entriesOf\(m\)\)/);
+  assert.match(CHAT, /MS\.meDot\(me, entriesOf\(m\), m \? listOf\(m\.subagents\) : \[\]\)/);
   assert.match(CHAT, /MS && dot === 'idle' \? MS\.idleTip\(m\)/);
   assert.match(CHAT, /MS\.commandParts\(item\.text, commands\)/);
 });
