@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
+const { topLevel } = require('./css-rules');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const LOOK = read('claude-look.css');
 const ROW = read('claude-row-look.css');
@@ -42,7 +43,8 @@ function rulesOf(css) {
           const c = part.indexOf(':');
           if (c > 0) decl[part.slice(0, c).trim()] = part.slice(c + 1).trim();
         }
-        out.push({ selector: head.replace(/\s+/g, ' '), decl, media: media || '' });
+        /* One for each selector of the rule: a Codex page's shell call's row shares some of these rules' tokens. */
+        for (const sel of topLevel(head)) out.push({ selector: sel.trim().replace(/\s+/g, ' '), decl, media: media || '' });
       }
       i = j;
     }

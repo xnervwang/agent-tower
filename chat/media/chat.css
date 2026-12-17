@@ -101,11 +101,13 @@ body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
 /* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box, the box of a
    call's change (an edit's or a write's lines) and a code block are the page's well (--cc-well, media/claude-look.css),
    darker than the side bar's background, as the panel's new look draws them there. In a light theme's side bar a
-   command's box is that well too, the editor's background, inside the thin line the panel draws round it there. */
-:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre) {
+   command's box is that well too, the editor's background, inside the thin line the panel draws round it there. On a
+   Codex page only the command's box is (its well is given in a shell call's row alone, claude-look.css). */
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre),
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-agent="Codex"] .tool.cc-shell > .tool-body {
   background: var(--cc-well);
 }
-:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast)[data-agent] .tool.cc-shell > .tool-body {
   border-color: var(--at-hairline);
   background: var(--cc-well);
 }
@@ -9357,8 +9359,8 @@ body .tool-head .chev {
 body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
-/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), without a frame on a
-   Codex page; a Claude Code or OpenCode page gives it the Claude Code panel's edge (claude-row-look.css). */
+/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), here without a
+   frame; every agent's page then gives it the Claude Code panel's edge, fill and room (claude-row-look.css). */
 body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);

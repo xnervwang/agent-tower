@@ -83,10 +83,11 @@ test('Request is 12px at the usual font size and underlined in a high contrast t
 test('a row too narrow for its words wraps them: a failed command\'s under themselves, an MCP call\'s under the name', () => {
   const wrap = { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' };
   /* The words are in the row's lead, not a child of the row's head. */
-  assert.deepEqual(decls(`${PAGE} .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary`), wrap);
+  /* A failed command's row on every agent's page, its box being every page's shell call's box. */
+  assert.deepEqual(decls('body[data-agent] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary'), wrap);
   assert.deepEqual(decls(`${PAGE} .tool:is(.mcp-row, .diag-row) > .tool-head .tool-summary`), wrap);
   assert.ok(!/> \.tool-summary/.test(SHEET));
-  assert.equal(decls(`${PAGE} .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code`)['align-self'], 'baseline');
+  assert.equal(decls('body[data-agent] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code')['align-self'], 'baseline');
   assert.deepEqual(decls(`${PAGE} .tool.mcp-row:not(.diag-row) > .tool-head > .tool-lead`),
     { display: 'flex', flex: '0 1 auto', 'flex-wrap': 'wrap', 'align-items': 'baseline', 'column-gap': '6px', 'min-width': '0' });
   assert.deepEqual(decls(`${PAGE} .tool.diag-row > .tool-head`), { 'flex-wrap': 'wrap', 'row-gap': '0' });

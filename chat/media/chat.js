@@ -2797,9 +2797,9 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
-  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
-     the programs of a command of several parts marked (claude-shell-words.js). */
-  const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code or Codex page: its odd
+     characters boxed, the programs of a command of several parts marked (claude-shell-words.js). */
+  const SW = (AGENT === 'Claude Code' || AGENT === 'Codex') && window.ClaudeShellWords ? window.ClaudeShellWords : null;
   /* A Monitor's row as the Claude Code panel's new look draws it on a Claude Code page (claude-monitor-row.js). */
   const MR = AGENT === 'Claude Code' && window.ClaudeMonitorRow ? window.ClaudeMonitorRow : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
@@ -7672,10 +7672,10 @@
         }
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made && !failed;
-        /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
-           them, but not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or
-           Don't ask mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
-        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        /* On every agent's page a shell command of one row has its output follow it with no line between them, but
+           not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or Don't ask
+           mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
+        if (window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
         if (monitorCmd) entry.inBox.classList.toggle('one-row', !blocked && MR.oneRow(monitorCmd));
         /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
         if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
@@ -7696,8 +7696,8 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
-          /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
-             and a Monitor's box has its fields under its command (MR). */
+          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), a PowerShell's without
+             its programs, and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
         }

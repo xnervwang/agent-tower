@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The ink of a shell call's command on its row on a Claude Code or OpenCode page (media/claude-row-look.css), as the
+ * The ink of a shell call's command on its row on every agent's page (media/claude-row-look.css), as the
  * Claude Code panel draws a Bash row's command: the panel's reading ink (claude-look.css --cc-ink-read), worked out
  * from the theme's text colour. In a dark theme that colour at a lightness of at least .79 (when it is over .45), then
  * .07 lighter up to .9; in a light one at most .5 (when it is under .73), then .04 darker down to .24; in a high
  * contrast one the text colour itself. The rule comes after chat.css, whose rules for the row leave the command in the
- * text colour, reaches no Codex page and leaves the "$ " and what the command printed alone; no sheet after it draws
+ * text colour, reaches every agent's page and leaves the "$ " and what the command printed alone; no sheet after it draws
  * the command in another colour. The inks it gives are worked out here from the formulas the sheet declares.
  */
 const test = require('node:test');
@@ -68,7 +68,7 @@ function rulesOf(css) {
 const of = (css, selector) => Object.assign({}, ...rulesOf(css).filter((r) => r.selector === selector).map((r) => r.decl));
 
 const NOT_CODEX = ':not([data-agent="Codex"])';
-const COMMAND = `body${NOT_CODEX} .tool.cc-shell .tool-in pre`;
+const COMMAND = 'body[data-agent] .tool.cc-shell .tool-in pre';
 
 /* ---------- the inks, worked out from the sheet's formulas for a grey text colour ---------- */
 
@@ -111,9 +111,11 @@ const TOKENS = {
 /* The sRGB level of the command's ink in theme kind `kind` for a grey text colour of level `fg`. */
 const ink = (kind, fg) => levelOf(resolve(TOKENS[kind], '--cc-ink-read', lightnessOf(fg)));
 
-test('a shell call\'s command is drawn in the panel\'s reading ink, on any page but a Codex one', () => {
+test('a shell call\'s command is drawn in the panel\'s reading ink, on every agent\'s page', () => {
   const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && r.decl.color !== undefined);
-  assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, on a page that is not Codex\'s');
+  assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, a Codex page\'s too');
+  assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-agent="Codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
+    'whose ink a Codex page has in a shell call\'s row');
   assert.deepEqual(of(ROW, COMMAND), { color: 'var(--cc-ink-read, var(--vscode-foreground))' }, 'its colour alone, the reading ink');
 });
 

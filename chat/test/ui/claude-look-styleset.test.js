@@ -65,7 +65,9 @@ function rulesOf(css) {
   read(text, '');
   return out;
 }
-const RULES = rulesOf(CSS);
+/* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const RULES = rulesOf(CSS).filter((r) => !SHELL_ROW.test(r.selector));
 /* What the rules for `selector` (in `media`) set, the later over the earlier. */
 const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
 const P = 'body:not([data-agent="Codex"])';

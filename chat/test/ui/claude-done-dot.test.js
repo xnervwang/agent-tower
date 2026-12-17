@@ -19,7 +19,9 @@ const { rulesOf, of } = require('./css-rules');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CHAT = rulesOf(read('chat.css'));
-const LOOK = rulesOf(read('claude-look.css'));
+/* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
 
 const DONE = ['.tl.state-done::before', '.tl.decision-allowOnce::before', '.tl.decision-allowSession::before', '.tl.decision-answered::before'];
 const CC = 'body[data-agent="Claude Code"] .tl::before';

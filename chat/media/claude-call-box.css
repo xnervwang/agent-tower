@@ -61,14 +61,15 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request >
 /* A row too narrow for its words wraps them rather than cutting them, as the panel does. A failed command's words wrap
    under themselves, its exit code staying at the end of the first line. An MCP call's tool's words go under its name as
    a whole and wrap there, Request staying at the end of the first line; the editor's problems' words go under the name
-   as a whole too, and the state after them. The name and the words are in the row's lead (tool-file-row.js). */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary,
+   as a whole too, and the state after them. The name and the words are in the row's lead (tool-file-row.js). A failed
+   command's row wraps so on a Codex page too, its box being the shell call's box of every page (claude-row-look.css). */
+body[data-agent] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary,
 body:not([data-agent="Codex"]) .tool:is(.mcp-row, .diag-row) > .tool-head .tool-summary {
   white-space: normal;
   overflow: visible;
   overflow-wrap: break-word;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code {
+body[data-agent] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code {
   align-self: baseline;
 }
 body:not([data-agent="Codex"]) .tool.mcp-row:not(.diag-row) > .tool-head > .tool-lead {
