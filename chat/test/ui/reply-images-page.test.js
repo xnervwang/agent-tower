@@ -28,7 +28,7 @@ test('a loading image and one that cannot be shown get Claude Code Plus\'s box: 
   assert.match(PAGE, /box\.append\(el\('span', 'image-note-text', text\)\);\n\s*if \(src\) box\.append\(el\('span', 'image-note-path', src\)\);/);
   const draw = PAGE.slice(PAGE.indexOf('function drawImage('), PAGE.indexOf('function imageLate('));
   assert.match(draw, /img\.hidden = true;\n\s*if \(!loadingNote\(img\)\) img\.before\(imageNote\(src, IMAGE_LOADING, 'image-loading'\)\);/, 'the box stands in while it loads');
-  assert.match(draw, /if \(got\.state === 'ok'\) \{ img\.hidden = false; img\.src = got\.url; img\.title = img\.alt \|\| src; \}/);
+  assert.match(draw, /if \(got\.state === 'ok'\) \{ img\.hidden = false; img\.src = got\.url; img\.title = img\.alt \|\| src; whenLaidOut\(img\); \}/);
   assert.match(draw, /else img\.replaceWith\(imageNote\(src, got\.reason\)\);/, 'the reason the extension gave, then the path, on every agent\'s page');
   assert.match(PAGE, /setTimeout\(\(\) => imageLate\(id\), IMAGE_WAIT_MS\);/, 'an unanswered image is given up on');
   assert.match(rule('.md img.reply-image[hidden]'), /display: none;/);
