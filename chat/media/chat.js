@@ -4174,9 +4174,9 @@
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
-    /* On a Claude Code page it also folds as the panel's new look folds it: a listing's first lines over the count of
-       the rest, any other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
-    const CF = OL && AGENT === 'Claude Code' ? OL : null;
+    /* There it also folds as the panel's new look folds it: a listing's first lines over the count of the rest, any
+       other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
+    const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
     const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
