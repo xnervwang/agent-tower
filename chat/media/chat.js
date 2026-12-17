@@ -9192,7 +9192,7 @@
      them, every row starts with its agent's mark (chat-panel.js #agentMarks), as the Conversations view starts its
      rows, and a screen reader is told the agent of another agent's row. */
   const RECENT_SHOWN = 3;
-  /* Stops the clock that keeps the rows' times current (recent-ages.js), which a Codex page has not. */
+  /* Stops the clock that keeps the rows' times current (recent-ages.js). */
   let recentClock = null;
   function paintRecent(items) {
     const box = $('recent');
@@ -9230,7 +9230,7 @@
       box.append(b);
     }
     const RA = typeof window === 'object' && window ? window.RecentAges : null;
-    if (AGENT !== 'Codex' && RA && ages.length) {
+    if (RA && ages.length) {
       recentClock = RA.keep(ages, { age: (at) => KIT.age(at, hostNow()), focused: (row) => document.hasFocus() && document.activeElement === row });
     }
   }

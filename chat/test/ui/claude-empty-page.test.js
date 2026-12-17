@@ -163,7 +163,7 @@ function pageOf(agent) {
 }
 const metaOf = (row) => row.children.find((x) => x.className === 'recent-meta');
 
-test('the empty page keeps its rows\' times current, but for one that waits for you, and a Codex page has no clock', () => {
+test('the empty page keeps its rows\' times current on every agent\'s page, but for one that waits for you', () => {
   const p = pageOf('Claude Code');
   const items = [{ id: 'a', title: 'Mine', agent: 'Claude Code', at: p.state.now - 6 * 60e3 }, { id: 'b', title: 'Theirs', agent: 'OpenCode', at: p.state.now - 7 * 60e3 },
     { id: 'c', title: 'Waits', agent: 'Claude Code', at: p.state.now - 60e3, waiting: true }];
@@ -181,5 +181,5 @@ test('the empty page keeps its rows\' times current, but for one that waits for 
   assert.deepEqual(p.c.timers.map((t) => t.on), [false, false], 'and an empty one none');
   const cx = pageOf('Codex');
   cx.paint(items);
-  assert.equal(cx.c.timers.length, 0, 'a Codex page keeps its list as it was drawn');
+  assert.equal(cx.c.timers.length, 1, 'a Codex page\'s list too, as its rows are drawn alike');
 });
