@@ -3522,11 +3522,11 @@ async function main() {
             return (await chat10.evaluate(() => document.body.dataset.status)) === 'idle' ? true : null;
           }, real ? 180000 : 30000, 500);
         }
-        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(!after.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n', 'sending a message saves the edited file first, so OpenCode reads what the editor shows', after);
         /* With agentTower.chat.autosave off a message goes with the edited file left unsaved. */
         await setting('agentTower.chat.autosave', false);
-        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false });
           await e.edit((b) => b.replace(new vscode.Range(0, 0, d.lineCount, 0), "edited and not saved\\n"));
           return d.isDirty;`, unsaved);
@@ -3538,12 +3538,12 @@ async function main() {
           await until(async () => (await chat10b.evaluate(() => document.body.dataset.status)) === 'idle'
             && await chat10b.evaluate(() => /Sent with the file unsaved\./.test(document.getElementById('log').textContent)) || null, real ? 180000 : 30000, 500);
         }
-        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(dirtyAgain === true && unsavedAfter.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n',
           'with agentTower.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
         await setting('agentTower.chat.autosave', undefined);
         /* Put back as on disk, so that no window is left with an unsaved file. */
-        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           if (d) { await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false }); await vscode.commands.executeCommand("workbench.action.files.revert"); }
           return true;`, unsaved).catch(() => {});
         if (process.platform !== 'win32') {
