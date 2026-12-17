@@ -25,6 +25,7 @@
 const common = require('./t3-replies-common');
 const { counter } = require('./focus-back');
 const { LIT } = require('../helper/stand-in-turns/claude-deny-box-lit');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const CARD = '.permission:not(.settled)';
@@ -125,7 +126,7 @@ async function run(t) {
     };
     const noneFilled = (x) => x.lit.length === 0 && x.fills.every((f) => !same(f, x.want.fill));
 
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.send(`[turn:claude-deny-box-lit] Read the problems.`);
     const asked = await read((r) => !r.settled, 30000);
     if (!check(!!asked, `the turn asks to call ${LIT.tool}, its card with the box for other words`, asked || await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;
@@ -139,7 +140,7 @@ async function run(t) {
 
       /* The focus in the empty box: the box lit, no answer. */
       await box.click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const empty = await read((r) => r.at === 'box');
       if (!check(!!empty, `${name}: a click puts the focus in the box`, brief(empty))) continue;
       check(noneFilled(empty) && empty.rowLit, `${name}: with the focus in the empty box none of the three answers is lit, the box is`, { ...brief(empty), fills: empty.fills, fill: empty.want.fill });
@@ -180,7 +181,7 @@ async function run(t) {
       await answer(1).focus();
       await read((r) => r.at === 'answer allowSession');
       await box.click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const inEmpty = await read((r) => r.at === 'box' && r.value === '');
       check(!!inEmpty && inEmpty.rowLit && noneFilled(inEmpty), `${name}: from the second answer into the empty box, the box lit`, brief(inEmpty));
       const gone = await leave();

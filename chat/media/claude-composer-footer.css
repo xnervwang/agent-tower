@@ -219,3 +219,55 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .
 body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
 }
+
+/* The box over the context ring, drawn as the panel's new look draws the box over its ring: the menu's background, an
+   edge of the quiet ink at 75%, its large corner radius and the menu's shadow, 5px by 10px around the words; its first
+   line in the reading ink at the chat's secondary size (12/13 of it), the line under it in the quiet ink at 0.85 of it,
+   2px below; a lighter shadow in a light theme. In a high contrast theme the edge is the contrast border, both lines
+   are in the text colour and there is no shadow. Before anything is in use
+   it has only those two lines and is at most 286px wide (ctx-brief). */
+body:not([data-agent="Codex"]) #ctxBox {
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--cc-quiet, var(--muted)) 75%, transparent);
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--at-raised));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+body.vscode-light:not([data-agent="Codex"]) #ctxBox {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox {
+  border-color: var(--vscode-contrastBorder);
+  box-shadow: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) #ctxBox.ctx-brief {
+  width: min(286px, 100%);
+}
+body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child {
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+  margin-top: 2px;
+  color: var(--cc-quiet, var(--muted));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 1.4;
+}
+
+/* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
+   (the text colour at 14%, 11% in a light theme); in a high contrast theme, which has no fills, a dashed outline of the
+   accent, as the panel's new look outlines a hovered button there. */
+body:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}

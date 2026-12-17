@@ -27,6 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { CARD, ROWS, REPORT, TABLE, DONE } = require('../helper/stand-in-turns/claude-diff-copy');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-copy] Double the area, change the factor and write the report and the table.';
 const DARK = 'Default Dark Modern';
@@ -289,7 +290,7 @@ async function run(t) {
     const onRows = { where: 'row', has: ROWS.new.trim() };
     const spokenRows = await readWhen(onRows, (v) => v.lines.length === 4 && v.lines.every((l) => l.role === 'paragraph'));
     await f.evaluate(bringIn, ROWS.new.trim());
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-diff-copy-02-spoken-dark', { features: ['claude-diff-copy'], part: C.EDITOR,
       expect: 'The row "Edit rows.py" open in a dark theme: four numbered lines, the red and the green line each with its number and sign together at the left, "2 −" and "2 +", the text of all four lines starting in one column, in plain text without the colours of their code. Not: a line\'s text pushed right of the others.' });
     await reader(readerWas === undefined ? null : readerWas);
@@ -340,7 +341,7 @@ async function run(t) {
         `${tag}: the self of "def grow(self, size):" is coloured as the self of "self.width = size", unlike size`, c);
       if (tag === 'light') {
         await f.evaluate(bringIn, 'def area(self):');
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('claude-diff-copy-03-self-light', { features: ['claude-diff-copy'], part: C.EDITOR,
           expect: 'The row "Write report.py" open in a light theme on its first lines: in "def grow(self, size):" the word self the same blue as the self of "self.width = size" below it, and size a darker navy. Not: the first self black like the brackets.' });
       }

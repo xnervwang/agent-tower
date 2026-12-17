@@ -212,3 +212,23 @@ test('no sheet after it draws a shell call\'s box\'s edge, or the line over its 
   }
   assert.deepEqual(over, []);
 });
+
+test('outside a high contrast theme the line over a longer command\'s output is drawn: no rule that takes it away wins', () => {
+  const DRAW = `${BASE} .tool.cc-shell > .tool-body > .tool-row + .tool-row`;
+  assert.equal(of(ROW, DRAW)['border-top'], '1px solid var(--cc-box-divider)');
+  assert.ok(!atLeast(specificity(DRAW), specificity(ONE_ROW)), `${ONE_ROW} over ${DRAW}, which comes after it`);
+  const drawAt = [pageAt('claude-row-look.css'), rulesOf(ROW).findIndex((r) => r.selector === DRAW)];
+  const removes = (d) => ['border-top', 'border'].some((k) => /^(?:none|0(?:px)?)\b/.test(d[k] || ''))
+    || /^(?:none|hidden)$/.test(d['border-top-style'] || '') || /^0(?:px)?$/.test(d['border-top-width'] || '');
+  const beats = [];
+  for (const f of ORDER.filter((x) => x.endsWith('.css') && !/^codex-/.test(x) && fs.existsSync(path.join(ROOT, 'media', x)))) {
+    rulesOf(read(f)).forEach((r, i) => {
+      if (!/\.cc-shell\b.*\.tool-row$/.test(r.selector) || /one-row|data-agent="Codex"\]|\.cx-tl\b/.test(r.selector) || /^body\.vscode-high-contrast\b/.test(r.selector) || !removes(r.decl)) return;
+      const a = specificity(r.selector), b = specificity(DRAW);
+      const higher = atLeast(a, b) && !atLeast(b, a);
+      const later = atLeast(a, b) && atLeast(b, a) && (pageAt(f) > drawAt[0] || (pageAt(f) === drawAt[0] && i > drawAt[1]));
+      if (higher || later) beats.push(`${f}: ${r.selector}`);
+    });
+  }
+  assert.deepEqual(beats, []);
+});

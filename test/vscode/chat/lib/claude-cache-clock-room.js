@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { pointerAway } = require('./pointer-away');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -119,7 +120,9 @@ async function run(t) {
     const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: false, preview: false });
     ed.selection = new vscode.Selection(2, 0, 4, 10); return true;`, file);
   const unselect = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;');
-  const picture = async (name, expect) => { await page.mouse.move(2, 450); await shot(name, { part: PART, features: ['claude-cache-clock-room'], expect }); };
+  /* The side bar's page, once found: where the pointer goes before a picture. */
+  let view = null;
+  const picture = async (name, expect) => { await pointerAway(page, view, until); await shot(name, { part: PART, features: ['claude-cache-clock-room'], expect }); };
   const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
 
   try {
@@ -128,6 +131,7 @@ async function run(t) {
     await setEngine('claude');
     const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
     const f = standby ? await inView(30000) : null;
+    view = f;
     if (!check(!!f, 'with Claude Code for new conversations, the side bar shows a Claude Code page', await state())) return;
     const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
     if (await until(async () => ((await trustBox.count()) > 0) || null, 8000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});

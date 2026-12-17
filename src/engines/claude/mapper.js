@@ -689,6 +689,9 @@ function failedCall(msg) {
   return m.model === '<synthetic>' && typeof msg.error === 'string' && msg.error !== '';
 }
 
+/* The words of a model call that failed in its connection: refused, reset, timed out, or with no answer. */
+const CONNECTION_FAILED = /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)\b|\bConnection (?:refused|error|reset|closed)\b|\brequest timed out\b/i;
+
 /* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
   /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
@@ -699,6 +702,9 @@ function errorOf(result) {
   if (status === 429) return { kind: 'throttled', message: words };
   if (/prompt is too long|context (?:length|window)|too many tokens/i.test(words)) return { kind: 'contextTooLong', message: words };
   if (status === 400 || status === 404 || status === 422) return { kind: 'badRequest', message: words };
+  /* A call that never reached the provider or got no answer from it may pass when sent again, as Claude Code's panel
+     offers Try again for a failure of the connection ("Connection refused" is not the model refusing). */
+  if (!status && CONNECTION_FAILED.test(words)) return { kind: 'unavailable', message: words };
   if (/refus/i.test(words)) return { kind: 'refused', message: words };
   return { kind: 'unavailable', message: words };
 }
@@ -1624,9 +1630,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 }
 
 /* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
-   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. */
+   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. A built-in
+   command whose name starts with "__" is the program's own and is left out, as Claude Code's panel lists none of them. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
+    .filter((c) => !(c.builtin === true && c.name.startsWith('__')))
     .map((c) => {
       const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
       return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };

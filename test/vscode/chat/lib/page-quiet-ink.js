@@ -168,8 +168,8 @@ function readQuiet() {
     return { words: time.textContent.trim(), colour: paint4(cs.color), opacity: Number(cs.opacity), size: parseFloat(cs.fontSize), want: want(time), shown: shownOf(time, cs) };
   };
   const stamps = {
-    call: stamp(first('.tool.tl > .meta > .time'), (t) => paint4(getComputedStyle(t.closest('.tool')).color)),
-    reply: stamp(first('.msg.reply > .meta > .time'), (t) => inkIn(t.parentElement, 'var(--at-ink-read)')),
+    call: stamp(first('.tool.tl > .meta .time'), (t) => paint4(getComputedStyle(t.closest('.tool')).color)),
+    reply: stamp(first('.msg.reply > .meta .time'), (t) => inkIn(t.parentElement, 'var(--at-ink-read)')),
     yours: stamp(first('.msg.user .meta > .time'), (t) => inkIn(t.parentElement, 'var(--own-text, var(--at-ink-strong))')),
   };
   /* The page's quiet ink worked out again by the page's formula from the colour shown under the log. */
