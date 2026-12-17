@@ -97,6 +97,26 @@ async function run(t) {
     if (!check(!!second, 'the second Edit of total.js asks with its card', await f.evaluate(C.readCards))) return;
     const stopShown = await f.evaluate(() => { const b = document.getElementById('stop'); return !!b && !b.hidden && b.getClientRects().length > 0; });
     check(stopShown, 'the Stop button shows while the card waits');
+    /* In either high contrast theme the Stop button stays in Claude's clay with an ivory mark and a clay edge, as the
+       Claude Code panel's new look draws it there. */
+    const stopLook = () => f.evaluate(() => {
+      const b = document.getElementById('stop');
+      const s = getComputedStyle(b);
+      return { hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-high-contrast-light'),
+        background: s.backgroundColor, edge: s.borderTopColor, mark: getComputedStyle(b.querySelector('.stop-mark')).backgroundColor };
+    });
+    for (const [name, light, tag] of [['Default High Contrast', false, 'hc'], ['Default High Contrast Light', true, 'hcl']]) {
+      await theme(name);
+      const v = await until(async () => { const x = await stopLook(); return x.hc && x.light === light ? x : null; }, 15000, 200) || await stopLook();
+      check(v.background === 'rgb(198, 97, 63)' && v.edge === 'rgb(198, 97, 63)' && v.mark === 'rgb(250, 249, 245)',
+        `${name}: the Stop button is clay, rgb(198, 97, 63), edge included, with an ivory mark, rgb(250, 249, 245)`, v);
+      await page.mouse.move(5, 5);
+      const expect = `${name}: the Edit of total.js asks with its card, and the square Stop button at the message box's lower right is filled in an orange clay with a pale square mark and no white or blue edge. Not: a black or dark blue Stop button, or a white edge round it.`;
+      if (tag === 'hc') await shot('stopped-request-00-stop-hc', { features: ['claude-stop-high-contrast'], part: C.EDITOR, expect });
+      else await shot('stopped-request-00-stop-hcl', { features: ['claude-stop-high-contrast'], part: C.EDITOR, expect });
+    }
+    await theme(DARK);
+    await until(async () => { const x = await stopLook(); return x.hc ? null : x; }, 15000, 200);
     await C.tap(f, '#stop');
 
     /* The two rows' words, names and end words' look, in a theme. */
