@@ -118,7 +118,7 @@ test('the round × shows in the icon\'s place only while the button is hovered o
   assert.equal(value(show, 'visibility'), 'visible');
 });
 
-test('IDE context with its icon alone is 28px wide, as Codex\'s, both when the row\'s fitting hides its words and at 325px', () => {
+test('IDE context with its icon alone is 28px wide, as Codex\'s, both when the row\'s fitting hides its words and where the row is no wider than 325px', () => {
   const marked = rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx');
   assert.equal(value(marked, 'width'), '28px');
   assert.equal(value(marked, 'padding'), '0');

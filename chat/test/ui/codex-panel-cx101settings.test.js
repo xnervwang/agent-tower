@@ -9,10 +9,10 @@
  * column has no room for a row's words and its control side by side, the control goes under the words rather than
  * past the page's edge, so that the page never scrolls sideways and no button is cut: a row and its buttons, a
  * segmented choice, a group's head, a form's buttons, and a section's head, whose buttons go under the title in a
- * column under 360px, and which at 360px and wider stays on one line, its right side at most half the head. A page too
- * narrow for the list and 160px of section beside it has the list give way, down to its icons' width. A choice's list
- * that would stick out past the page's left or right edge is moved into view. The window step cx-chrome-settings
- * measures the page in groups 390 and 250 pixels wide.
+ * column under 360px, and which at 360px and wider keeps the title and its right side on one line, the right side at
+ * most half the head. A page too narrow for the list and 160px of section beside it has the list give way, down to its
+ * icons' width. A choice's list that would stick out past the page's left or right edge is moved into view. The window
+ * step cx-chrome-settings measures the page in groups 390 and 250 pixels wide.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

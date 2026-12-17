@@ -10,8 +10,8 @@
  * ends. Nothing here starts Codex itself, signs in or reaches OpenAI.
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
- *                       first message; the Local row in Work locally's menu, with Codex's tooltip at the row's right,
- *                       and the row with Codex's laptop at its start and Codex's check at its end;
+ *                       first message; the Local row in Work locally's menu, with Codex's tooltip at its right,
+ *                       Codex's laptop at its start and Codex's check at its end;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -25,8 +25,8 @@
  *                       and the others folded, Usage & billing as Codex's page has it; in groups 390 and 250 pixels
  *                       wide the list of sections still unfolded, narrowing in the narrower one, and no section
  *                       scrolling sideways or with a button past its column, Review delivery's Inline and Detached
- *                       under its label; the banner for a model being retired, with the old and new names as Codex's
- *                       composer has them; and the tab opened from the Settings menu of a conversation whose group is
+ *                       under its label; the banner for a model being retired, naming it and its replacement as Codex's
+ *                       composer does; and the tab opened from the Settings menu of a conversation whose group is
  *                       locked, in that group and as wide as it
  */
 const fs = require('fs');

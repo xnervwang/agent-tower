@@ -73,7 +73,7 @@ test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s
   assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the text colour, not the description colour');
   const key = rule(CHROME, 'body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip');
   assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the text colour');
-  /* In a dark theme the box keeps the dropdowns' background colour. */
+  /* In a dark theme the box's own background is the dropdowns' background colour. */
   assert.match(value(rule(CHROME, '.cx-tip.cx-tip-codex'), 'background'), /^var\(--vscode-dropdown-background/);
 });
 
@@ -318,7 +318,7 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     assert.equal(doc.body.querySelector('.cx-fa'), null, 'gone once answered');
     p.hear({ type: 'cxChromeFullAccess', id: 'f2', words: HOME.FULL_ACCESS_WORDS, cyber: true });
     assert.equal(doc.body.querySelector('.cx-fa-title').textContent, 'Enable Full Access for Cyber model?');
-    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'the Cyber model\'s dialog with its red line');
+    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'the Cyber model\'s dialog with its red warning line');
     doc.body.querySelector('.cx-fa-cancel').click();
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f2', ok: false });
     p.hear({ type: 'cxChromeFullAccess', id: 'f3', words: { title: 'x' }, cyber: false });

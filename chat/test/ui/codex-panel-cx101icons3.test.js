@@ -10,7 +10,7 @@
  *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and at
  *                        full opacity, the way Codex's slash menu marks a submenu's row
  *                        (media/codex-chrome.js reasoningRows, REASONING_TICK; media/codex-chrome.css .cx-reasoning)
- *   Work in's menu       its Local row led by Codex's laptop and checked with the approval mode menu's checkmark, both
+ *   Work in's menu       its Local row led by Codex's laptop and checked with Codex's large checkmark, both
  *                        16px and at 75% opacity until the row is hovered or focused (LOCAL_MARK, TICK_MARK;
  *                        .cx-where-pop)
  *   the home page's      each mode with its icon first and the mode in use checked, as a conversation's page draws its

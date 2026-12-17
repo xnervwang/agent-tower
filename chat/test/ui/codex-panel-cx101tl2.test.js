@@ -78,7 +78,7 @@ test('a hook\'s feedback keeps to Codex\'s bubble: 70% of its column less 25px, 
   has(HOOK, 'margin-right', '6px');
   has('.cx-hook-label', 'margin-right', '-6px');
   /* The bubble's column is 10px wider than the reply's and its words 16px in: on a page 541px wide (a 471px reply
-     column) the words are 304.7px wide, as on Codex's page. */
+     column) the words are at most 304.7px wide, as on Codex's page. */
   const words = 0.7 * (471 + 10) - 2 * 16;
   assert.ok(Math.abs(words - (0.7 * 471 - 25)) < 0.01 && Math.abs(words - 304.7) < 0.01);
 });

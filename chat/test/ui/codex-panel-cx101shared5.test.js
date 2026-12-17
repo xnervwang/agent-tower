@@ -126,9 +126,9 @@ test('the rest of claude-call-marks.css reaches a Codex page, with the exit code
     assert.ok(ruleOf(css, s), s);
   }
   const left = rules(css).flatMap((r) => r.sels).filter((s) => s.includes(NOT_CODEX));
-  /* Besides the exit code items, the link token sits on the other pages' row heads, where claude-page-inks.css has
-     already lifted the link colour, and the other pages write a shell call's name and its summary as one run of text.
-     */
+  /* Besides the exit code items, the --cm-link token sits on the other pages' row heads, where claude-page-inks.css
+     has already lifted the link colour, and the other pages write a shell call's name and its summary as one run of
+     text. */
   assert.deepEqual(left, ['body:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code',
     'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-dark:not([data-agent="Codex"]) .tool-head',
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead',

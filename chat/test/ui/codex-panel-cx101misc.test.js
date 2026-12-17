@@ -8,7 +8,7 @@
  *   the rail's list   a row's hover holds the first 220 characters of its message, cut there with no ellipsis
  *                     (media/composer.js railRowTip)
  *   a speed           turned on or off by its / command or from the Speed rows shows no note, as in Codex's composer; a
- *                     refusal shows one (src/host/codex-composer.js setSpeed)
+ *                     refusal from Codex shows one (src/host/codex-composer.js setSpeed)
  *   MCP servers       in the Codex Settings tab a server's row shows its name and state and no command line, the rows
  *                     sorted by name, and Add server is Codex's secondary button in its toolbar size
  *                     (media/codex-settings.js and .css)
