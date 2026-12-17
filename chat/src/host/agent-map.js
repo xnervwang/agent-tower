@@ -37,7 +37,8 @@
  *              and `ended`
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
- *   subagents  also the background subagents that ended with a report: `ended` true, `status`, `summary`, `endMs`, and
+ *   subagents  also the subagents that ended, each one it waited for too: `ended` true, `status`, `summary` (its report,
+ *              '' for none), `endMs`, and
  *              `tokens` when the engine counted them; a running one has its `tokens` so far when the engine counts them,
  *              and `parked` true while it has handed back its report and a command of its own still runs, when the
  *              snapshot says so (its `parked`); either has `transcript`, the file of its own transcript, when the engine
@@ -198,12 +199,13 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
       ...(str(b.command, MAX_LINE) ? { commandLine: str(b.command, MAX_LINE) } : {}), ...outputOf(b) }))
     .sort(order);
   /* A Codex conversation that lists its subagents gives them all, the finished ones too; otherwise those that run, and
-     the background subagents that ended with a report. */
+     those that ended which the snapshot keeps: the background subagents that ended with a report, and every one of a
+     Claude Code conversation's (src/host/session-manager.js keepsEveryEnd()), its `summary` '' without a report. */
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops),
       ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b), ...(b.parked === true ? { parked: true } : {}) })).sort(order),
-      ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
-        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt),
+      ...ended.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
+        ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT).trim(), endMs: num(b.endedAt),
         ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b) })).sort(newestLast)];
   const reported = withPid(own.filter((b) => b.kind === 'detached'))
     .map((b) => ({ ...entryOf('detached', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since },

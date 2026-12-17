@@ -37,9 +37,9 @@ test('the list goes to its end when its last row is lit, and not for another row
 });
 
 test('the page scrolls its command menu to its end once the lit row is placed, where the module says so', () => {
-  const at = CHAT.indexOf("if (menu.kind === 'slash' && VR && VR.toEnd(menuEl, active)) menuEl.scrollTop = menuEl.scrollHeight - menuEl.clientHeight;");
+  const at = CHAT.indexOf("if (menu.kind === 'slash' && VR && VR.toEnd(pane, active)) pane.scrollTop = pane.scrollHeight - pane.clientHeight;");
   assert.ok(at > 0, 'the line is in chat.js');
-  const least = CHAT.lastIndexOf('else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight;', at);
+  const least = CHAT.lastIndexOf('else if (bottom > pane.scrollTop + pane.clientHeight) pane.scrollTop = bottom - pane.clientHeight;', at);
   assert.ok(least > 0 && at - least < 200, 'right after the lit row is brought into view the least way');
   assert.match(CHAT, /const VR = AGENT !== 'Codex' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/, 'a Codex page has no VR, its menu as before');
 });

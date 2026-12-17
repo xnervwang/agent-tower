@@ -16,8 +16,9 @@
  *   A read of a whole file, or of fewer lines than its limit, says nothing there. A read of an empty file says
  *   "Empty file" there instead, where the call asked for no range of its own after the file's name.
  * - The lines its file's name selects in the editor when clicked (linkLines), as the panel opens a read's file: those
- *   from the offset, or the first, to the last its limit asks for; none for a read with no limit, whose file's name
- *   puts the cursor on the line of its offset, or the first.
+ *   from the offset, or the first, to the last its limit asks for; with an offset and no limit (or a limit of 0) the
+ *   cursor goes to the start of the offset's line, the first for an offset of 0, also in an editor already open on the
+ *   file; a read with neither leaves the cursor of an open editor where it is.
  */
 (function (root, factory) {
   const api = factory();
@@ -73,12 +74,15 @@
     return count === 1 ? `line ${from}` : `lines ${from}-${from + count - 1}`;
   }
 
-  /* The lines Read call `item`'s file's name selects, { line, end } from 1, both read; null for none and for any other
-     call. */
+  /* The lines Read call `item`'s file's name selects: { line, end } from 1, both read, for a limit; { line } for an
+     offset alone or a limit of 0, the cursor at the start of `line`; null for a read with neither offset nor limit and
+     for any other call. */
   function linkLines(item) {
     if (!isRead(item)) return null;
-    const range = rangeOf(item.input);
-    return range.end === undefined ? null : { line: range.start, end: range.end };
+    const input = inputOf(item.input);
+    if (whole(input.offset) === undefined && whole(input.limit) === undefined) return null;
+    const range = rangeOf(input);
+    return range.end === undefined ? { line: range.start } : { line: range.start, end: range.end };
   }
 
   return { rangeOf, headWords, endWords, linkLines };

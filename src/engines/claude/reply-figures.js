@@ -132,14 +132,15 @@ const figuresOf = (r) => ({ contextUsed: r[1], contextWindow: r[2], costUsd: r[3
  * Gives conversation `to` the replies of conversation `from` that `rows` (a Map of uuid to uuid) maps, under their new
  * uuids, after the ones it has, and the times `from` kept for the records it maps. `times`, a Map of a uuid in `to` to
  * ms, gives the time a record of the copy had where it was copied from, for those `from` kept none for; whether the
- * file was written.
+ * file was written. With `figures` false only the times are given: a copy that does not take the original's place shows
+ * no figures of the original's replies, as Claude Code Plus shows a copy's, since the copy made none of those calls.
  */
-function copy(dir, from, to, rows, { times = null, max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
+function copy(dir, from, to, rows, { times = null, figures = true, max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   const file = fileOf(dir, to);
   if (!file || !(rows instanceof Map)) return false;
   const lower = new Map([...rows].map(([k, v]) => [String(k).toLowerCase(), String(v).toLowerCase()]));
   const source = fileOf(dir, from);
-  const moved = read(source).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
+  const moved = !figures ? [] : read(source).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
   const timed = new Map();
   for (const [k, ms] of readTimes(source)) if (lower.has(k) && ID.test(lower.get(k))) timed.set(lower.get(k), ms);
   for (const [k, ms] of times instanceof Map ? times : []) {
@@ -164,9 +165,9 @@ function copy(dir, from, to, rows, { times = null, max = MAX_REPLIES, maxFiles =
  *                    costUsd, turnCostUsd }, each null when not kept, and `at`, the time a copy's record had in the
  *                    original, for the records it was kept for (with no figures when only that was kept)
  *   keep(id, f)      keeps reply f, { id: uuid, contextUsed, contextWindow, costUsd, turnCostUsd }, for conversation id
- *   copy(from, to, rows, times)   gives a copy `to` the replies of `from` it holds and their times, `rows` mapping
- *                    their uuids to the copy's, and `times` (optional, a Map of the copy's uuid to ms) the time a record
- *                    the copy stamped had in `from`
+ *   copy(from, to, rows, times, { figures })   gives a copy `to` the replies of `from` it holds and their times, `rows`
+ *                    mapping their uuids to the copy's, and `times` (optional, a Map of the copy's uuid to ms) the time a
+ *                    record the copy stamped had in `from`; with `figures` false (a fork) the times only
  *   forget(id)       deletes conversation id's file
  *   measure(id)      { path, files: 1, bytes } for its file, null when it has none
  */
@@ -183,7 +184,7 @@ function create({ dir = '', log = () => {} } = {}) {
       return out;
     },
     keep(id, f) { try { return keep(dir, id, f); } catch (e) { say(e); return false; } },
-    copy(from, to, rows, times) { try { return copy(dir, from, to, rows, { times }); } catch (e) { say(e); return false; } },
+    copy(from, to, rows, times, { figures = true } = {}) { try { return copy(dir, from, to, rows, { times, figures }); } catch (e) { say(e); return false; } },
     forget(id) {
       const file = fileOf(dir, id);
       if (!file) return;

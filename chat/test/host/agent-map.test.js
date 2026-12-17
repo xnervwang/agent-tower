@@ -242,7 +242,7 @@ test('a Claude Code conversation\'s detached commands, workers, claude --bg sess
   for (const e of [...m.detached, ...m.workers, ...m.sessions, ...m.scheduled]) assert.equal(find(m, e.key), e, `find() looks up ${e.key}`);
 });
 
-test('ended claude --bg sessions, a scheduled prompt or a subagent that ended with a report show the map on their own', () => {
+test('ended claude --bg sessions, a scheduled prompt or a subagent that ended show the map on their own', () => {
   assert.equal(mapOf(snap({ ended: [{ kind: 'session', id: 'aa11bb22', title: 's', state: 'stopped', endedAt: T0 }] })).sessions.length, 1);
   assert.equal(mapOf(snap({ scheduled: [{ id: '401c2133', prompt: 'p' }] })).scheduled.length, 1);
   const sub = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_1', title: 'Look for the bug', since: T0, status: 'done', summary: 'REPORT-OK', endedAt: T0 + 5 }] }), null,
@@ -251,7 +251,10 @@ test('ended claude --bg sessions, a scheduled prompt or a subagent that ended wi
     status: 'done', summary: 'REPORT-OK', endMs: T0 + 5 }], 'with its report, and nothing to stop');
   const counted = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_3', title: 'y', since: T0, status: 'done', summary: 'R', endedAt: T0 + 5, tokens: 12100 }] }));
   assert.equal(counted.subagents[0].tokens, 12100, 'its tokens when the engine counted them');
-  assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
+  /* The snapshot keeps one without a report only for a Claude Code conversation (session-manager.js keepsEveryEnd()). */
+  const quiet = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '', endedAt: T0 + 45000, tokens: 13700 }] }));
+  assert.deepEqual(quiet.subagents.map((x) => [x.key, x.ended, x.status, x.summary, x.startMs, x.endMs, x.tokens, x.stop]),
+    [['subagent:0:toolu_2', true, 'done', '', T0, T0 + 45000, 13700, '']], 'one the snapshot keeps without a report shows the map on its own, with no report');
   assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });
 

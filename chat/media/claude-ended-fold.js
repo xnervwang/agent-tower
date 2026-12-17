@@ -22,6 +22,9 @@
  *   Command and expanded while the row shows the command, as the panel draws its button that shows the command
  *   (commands).
  * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
+ * - Nor is the row's head a button of its own then, as the panel's head is none: it leaves the tab order and says
+ *   nothing of being open, so that Tab goes from the element before the row to the button and on to the change's box,
+ *   and the button alone says whether the row is open (headOf). A click on the head still opens and shuts the row.
  * - A press on the button starts no selection off its words (on the caret or the room round them that takes the
  *   pointer), nor as the second of a double click, which folds the box twice, as the panel's buttons there; its words
  *   are selected as any of the row's. Command's words take no part in a selection (claude-ended-fold.css).
@@ -166,6 +169,18 @@
     });
   }
 
+  /* Head `head` of a row whose state `state`, in it, is such a button: no button of its own, out of the tab order and
+     with no aria-expanded. The page calls this after paint and after claude-row-waits.js, which gives every head that
+     is not held its button back, so that a head is a button again once its state no longer is one. Whether it took
+     them; nothing for any other state. */
+  function headOf(head, state) {
+    if (!head || typeof head.removeAttribute !== 'function' || !state || !state.classList || !state.classList.contains(ON) || state.parentNode !== head) return false;
+    head.removeAttribute('role');
+    head.removeAttribute('tabindex');
+    head.removeAttribute('aria-expanded');
+    return true;
+  }
+
   /* That button's state of being open, `open`, once the row is opened or folded; nothing for any other state. */
   function expand(state, open) {
     if (!state || !state.classList || !state.classList.contains(ON)) return;
@@ -173,5 +188,5 @@
     if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
   }
 
-  return { folds, counts, commands, label, caret, paint, expand, startsNoSelection, ON, COUNT, NAMED, COMMAND, CARET, CARET_LINE };
+  return { folds, counts, commands, label, caret, paint, headOf, expand, startsNoSelection, ON, COUNT, NAMED, COMMAND, CARET, CARET_LINE };
 }));

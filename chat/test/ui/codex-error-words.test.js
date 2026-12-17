@@ -37,7 +37,8 @@ test('a retry in a Codex conversation carries no label either, and the Codex pag
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1000 }, 1000);
   s = vm.reduce(s, { type: 'retry', attempt: 1, waitMs: 0, error: { kind: 'unavailable', message: 'stream disconnected' } }, 1100);
   assert.equal(vm.head(s).retry.error, 'stream disconnected');
-  assert.match(PAGE, /const r = AGENT === 'Codex' \? null : head\.retry;\n\s*statusEl\.hidden = head\.status === 'waiting' && !r;\n\s*if \(r\) \{/);
+  assert.match(PAGE, /const r = AGENT === 'Codex' \|\| !RN \|\| !head\.retry \|\| RN\.lapsed\(head\.retry, now\) \? null : head\.retry;/);
+  assert.match(PAGE, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
 });
 
 test('a Codex retry keeps what Codex says of its reconnects for the page', () => {

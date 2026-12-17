@@ -21,6 +21,14 @@ body:not([data-agent="Codex"]) #welcome {
 body:not([data-agent="Codex"]) #welcome .wordmark {
   --wordmark: var(--wordmark-h);
 }
+/* A Claude Code page's wordmark is the panel's drawn one (chat-panel.js wordmarkOf), as high as the wordmark and as
+   wide as its drawing, its letters in the wordmark's strong ink as the panel has them in its own. */
+body:not([data-agent="Codex"]) #welcome .wordmark-graphic {
+  display: block;
+  flex: none;
+  width: auto;
+  height: var(--wordmark);
+}
 body:not([data-agent="Codex"]) #welcome .welcome-words > .wordmark {
   margin-bottom: calc(var(--wordmark-h) + 14px - var(--wordmark));
 }

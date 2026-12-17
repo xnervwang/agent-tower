@@ -4959,6 +4959,86 @@ async function main() {
        light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
        stand-in claude program (lib/claude-footer-marks.js). */
     if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A quote in a Claude Code reply as the Claude Code panel's new look draws one: no fill, a 2px bar in the control
+       edge colour, the words 10px in and one quoted line one line high, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-reply-quote.js). */
+    if (!real && step('claude-reply-quote')) await require('./lib/claude-reply-quote').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
+       conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
+    if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
+       turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
+    if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What a Claude Code request card says, as the Claude Code panel's new look says it: more than two rules named one
+       by one in the second answer while that takes five of its lines, and read out in full; a switch to plan mode alone
+       not named; a file's name in the title's lines, a backslash part of it on Linux and macOS; no View diff line; a
+       Read headed by its file, its folder in full under it; the box of the input's fields of a Monitor, a WebSocket
+       Monitor and an MCP tool's call, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-card-asks.js). */
+    if (!real && step('claude-card-asks')) await require('./lib/claude-card-asks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The dialog of the change a Claude Code call proposes while its request waits with its card folded to its title,
+       opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
+       a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
+    if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
+       it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
+       held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
+       and a high contrast theme, where the box is edged in the error ink, on the stand-in claude program; then an
+       OpenCode page drawn the same, and a Codex page keeping its own box (lib/claude-failed-out.js). */
+    if (!real && step('claude-failed-out')) await require('./lib/claude-failed-out').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* /clear with words in a Claude Code conversation with no reply yet: a new conversation, none of the words sent, and
+       only "The text after /clear wasn’t sent." on its page, in Dark Modern and Light Modern, on the stand-in claude
+       program (lib/claude-clear-empty.js). */
+    if (!real && step('claude-clear-empty')) await require('./lib/claude-clear-empty').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* /fork on a Claude Code page in the side bar: the copy shows there in place of the original, with what a /rename
+       printed after the reply, no figures of the original's under the reply it copied, and the original's time on its
+       first message, on the stand-in claude program (lib/claude-side-fork.js). */
+    if (!real && step('claude-side-fork')) await require('./lib/claude-side-fork').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* A background command's row, hover text and details on the Agent map have the whole description its Bash call was
+       given, as the Claude Code panel shows them, the details' title at most three lines, on the stand-in claude
+       program (lib/claude-map-task-title.js). */
+    if (!real && step('claude-map-task-title')) await require('./lib/claude-map-task-title').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The foot of a Claude Code command's whole output where no other fold draws one, a short listing's and a failed
+       command's: Show less with the focus where its count of more lines or Show more was, its arrow up and read out as
+       its words, Open in editor at its right, in the quiet ink, its words underlined in a high contrast theme; Show less
+       folds the box again, the button kept where it was in the view, and Show more is back at once under the short
+       listing; from the keyboard too, a held key's repeat doing nothing, in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-out-less.js). */
+    if (!real && step('claude-out-less')) await require('./lib/claude-out-less').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code turn's duration counted from the time the program recorded its message at, and the MCP tools row of
+       the Context usage table, on the stand-in claude program, slow to start (lib/claude-mcp-row-turn-time.js). */
+    if (!real && step('claude-mcp-row-turn-time')) await require('./lib/claude-mcp-row-turn-time').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The working line of a Claude Code turn whose model call is retried: the reason on the row and "Retrying in 15s ·
+       attempt 7 of 15" under it, in a dark and a light theme, on the stand-in claude program (lib/claude-retry-note.js). */
+    if (!real && step('claude-retry-note')) await require('./lib/claude-retry-note').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The header of a Claude Code conversation in the secondary side bar as the Claude Code panel's new look draws it
+       there: the title and Bookmarks alone, 28px high with no hairline, not drawn before a title; the title renamed in
+       its box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-side-head.js). */
+    if (!real && step('claude-side-head')) await require('./lib/claude-side-head').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The command menu the / button opens on a Claude Code page: a Filter commands… field at its top that has the
+       keyboard and filters the list, the box left as it was and the button drawn pressed, in a dark, a light and a high
+       contrast theme, with its keys, on the stand-in claude program (lib/claude-filter-commands.js). */
+    if (!real && step('claude-filter-commands')) await require('./lib/claude-filter-commands').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The keys the message box hands to a Claude Code question's card over it: the next question after one answered over
+       the box's unchanged draft, Up and Down in the empty box into its answers or to Submit answer, Esc there cancelling
+       it, on the stand-in claude program (lib/claude-ask-over-keys.js). */
+    if (!real && step('claude-ask-over-keys')) await require('./lib/claude-ask-over-keys').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The lists and fenced code of a message you typed on a Claude Code page as the Claude Code panel's new look draws
+       them: each list item's mark a dot, the block filled with its language at its top right and its fences taking no
+       room, every character kept, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-user-marks.js). */
+    if (!real && step('claude-user-marks')) await require('./lib/claude-user-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The agent map of a Claude Code conversation once a subagent its turn waited for has ended: listed while only a command
+       left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
+       (lib/claude-ended-subagents.js). */
+    if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
+       the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
+    if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
     if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
