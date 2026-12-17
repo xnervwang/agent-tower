@@ -307,11 +307,11 @@ async function run(t) {
       const tipped = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? x : null; }, 10000, 200);
       if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {
         const tp = tipped.tip, sl = tipped.slider;
-        /* Under the slider, or over it where the page has no room for it under (claude-page-tip.js spot). */
-        const roomUnder = sl.bottom + 6 + tp.height <= tipped.view - 8;
-        check(tp.text === 'Click or drag to set effort level' && (roomUnder ? near(tp.top, sl.bottom + 6) : near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && tp.border === '1px'
+        /* 6px under the slider or over it: claude-page-tip.js spot puts a tip over its element where the page has no
+           room under it, or where the place under it is not free (freeAt). */
+        check(tp.text === 'Click or drag to set effort level' && (near(tp.top, sl.bottom + 6) || near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && tp.border === '1px'
           && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= 8 - 0.5),
-        'the tip says Click or drag to set effort level, 6px under the slider (over it where the page has no room under it), its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);
+        'the tip says Click or drag to set effort level, 6px under the slider or over it, its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);
         await shot('menu-words-04-effort-tip', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The model popup open, the pointer on the Effort slider, and a small rounded box with a thin edge just under the slider saying "Click or drag to set effort level". No second, square system tooltip.' });
       }
