@@ -5168,6 +5168,11 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* A reply's code blocks copied without the line break that ends their last line on a Claude Code page and an
+       OpenCode page, and the images a Claude Code page does not load drawn as the Claude Code panel draws them: a
+       relative image file a link that opens it, any other one blocked, a web image a link to the browser, on the
+       stand-in claude program and the fake backend (lib/claude-copy-image.js). */
+    if (!real && step('claude-copy-image')) await require('./lib/claude-copy-image').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

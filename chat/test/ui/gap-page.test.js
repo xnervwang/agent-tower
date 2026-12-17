@@ -357,7 +357,7 @@ test('a click on a file link opens the file beside the chat at its line, after c
 test('the page links files only once the extension says so, asks in batches, and opens one on a click', () => {
   assert.match(PAGE, /setTimeout\(askFiles, 120\)/, 'paths are batched for a moment, then checked together');
   assert.match(PAGE, /linkConversations\(target\);\n\s*linkFiles\(target\);/, 'every rendered reply');
-  assert.match(PAGE, /closest\('a, pre, code, \.image-missing'\)/, 'code blocks, links and the box of an image not shown stay as they are');
+  assert.match(PAGE, /closest\('a, pre, code, \.image-missing, \.image-blocked'\)/, 'code blocks, links and the box of an image not shown stay as they are');
   assert.match(PAGE, /closest\('\.file-link'\)[\s\S]{0,200}type: 'openFile', path: file\.dataset\.path/);
   assert.match(PAGE, /getAttribute\('href'\) !== `http:\/\/\$\{text\}`/, 'a file name that markdown-it turned into a web link is handled as a file');
   assert.match(PAGE, /paintToolFile\(entry, !!prev && prev\.state === 'running' && item\.state !== 'running'\)/, 'the file of a call that has just ended is checked again');

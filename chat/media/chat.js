@@ -2307,6 +2307,7 @@
   const X = window.ChatExtras;
   /* The lists and fenced code of a message you typed (claude-user-marks.js, userWords). */
   const UM = window.ClaudeUserMarks || null;
+  const BI = document.body.dataset.agent === 'Claude Code' ? window.ClaudeBlockedImage || null : null;
   const T = window.ChatTurn;
   const PN = window.ChatPlanNotes;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
@@ -3099,7 +3100,7 @@
     /* Codex's page makes no link of a path in the reply's words. */
     if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
-      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing, .image-blocked') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
     for (const node of texts) {
@@ -8709,6 +8710,9 @@
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
       if (kind === 'link') {
+        /* On a Claude Code page only a web image is a link to the browser; any other is drawn as the panel draws an
+           image it does not load (claude-blocked-image.js). */
+        if (BI && !/^https?:\/\//i.test(src)) { img.replaceWith(BI.draw(document, BI.shape(raw, src, img.alt))); continue; }
         const a = el('a', 'image-link', img.alt || raw);
         a.setAttribute('href', raw);
         a.title = P.WEB_IMAGE_TIP;
@@ -14705,7 +14709,10 @@
     const copy = target.closest('button.copy');
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
-      api.postMessage({ type: 'copy', text: pre ? pre.textContent : '' });
+      /* The block's text ends in the line break that closes its last line; the Claude Code panel copies it without
+         that break, so a pasted command is not run as it lands in a terminal. Codex's page copies it as it is. */
+      const code = pre ? pre.textContent : '';
+      api.postMessage({ type: 'copy', text: AGENT === 'Codex' ? code : code.replace(/\n$/, '') });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';

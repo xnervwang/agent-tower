@@ -335,6 +335,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* An image a reply gives that a Claude Code page does not load, drawn as the panel draws one
+     (claude-blocked-image.js), after claude-look.css, whose strong hairline it edges its box with. */
+  ['media', 'claude-blocked-image.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -518,6 +521,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* How a Claude Code page draws an image a reply gives that it does not load, which chat.js reads as
+     window.ClaudeBlockedImage as it starts. */
+  ['media', 'claude-blocked-image.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

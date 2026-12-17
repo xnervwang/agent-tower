@@ -1,0 +1,51 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* An image in a reply that a Claude Code page does not load (claude-blocked-image.js), as the Claude Code panel's new
+   look draws one: its mark and its words in a box a little smaller than the reply's words, with a dashed edge in the
+   strong hairline (claude-look.css), solid when the box is a link that opens the image's file. The brackets round the
+   words are for a copy and a screen reader and take no room. --image-mark is the panel's small mark: the chat font's
+   size less a pixel, down to an even number, from 10 to 24px. */
+body[data-agent="Claude Code"] .md .image-blocked {
+  --image-mark: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 5px 0 4px;
+  border: 1px dashed var(--at-hairline-strong);
+  border-radius: 6px;
+  font-size: .9em;
+  line-height: 1.5;
+  cursor: default;
+}
+body[data-agent="Claude Code"] .md .image-blocked > span {
+  font-size: 0;
+}
+body[data-agent="Claude Code"] .md .image-blocked > .image-blocked-mark {
+  width: var(--image-mark);
+  height: var(--image-mark);
+  margin-inline: 1px 4px;
+  vertical-align: round(.3em - var(--image-mark) / 2, 1px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body[data-agent="Claude Code"] .md a.image-file > .image-blocked {
+  border-style: solid;
+  text-decoration: inherit;
+  cursor: inherit;
+}
+body[data-agent="Claude Code"] .md a.image-file:hover {
+  text-decoration: underline;
+}
+/* The keyboard's ring is the box's, just inside its edge. */
+body[data-agent="Claude Code"] .md a.image-file:focus-visible {
+  outline: none;
+}
+body[data-agent="Claude Code"] .md a.image-file:focus-visible > .image-blocked {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
+}

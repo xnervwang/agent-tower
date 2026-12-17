@@ -37,6 +37,12 @@ its paths unchanged, its orange given as the colour the extension names for it (
 currentColor where the extension uses its foreground colour. Claude, Claude Code and the Claude logo are trademarks
 of Anthropic, PBC; the wordmark is shown to mark Claude Code conversations as Claude Code's own panel does.
 
+Claude Code image marks
+
+The two marks in chat/media/claude-blocked-image.js, a picture and a crossed-out picture drawn before an image that a
+Claude Code conversation does not load, are the "Image" and "ImageSlash" icons of Anthropic's Claude Code extension
+for Visual Studio Code (anthropic.claude-code, version 2.1.347, webview/index.js), their paths unchanged.
+
 Codicons
 
 node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code,

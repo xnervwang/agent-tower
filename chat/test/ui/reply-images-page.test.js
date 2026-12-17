@@ -34,7 +34,7 @@ test('a loading image and one that cannot be shown get Claude Code Plus\'s box: 
   assert.match(rule('.md img.reply-image[hidden]'), /display: none;/);
   assert.match(rule('.image-note-path'), /font-family: var\(--vscode-editor-font-family, monospace\);/);
   assert.match(rule('.image-note-path'), /color: var\(--muted\);/);
-  assert.match(PAGE, /closest\('a, pre, code, \.image-missing'\) \? NodeFilter\.FILTER_REJECT/, 'a path in the box is not made a link, which would colour it');
+  assert.match(PAGE, /closest\('a, pre, code, \.image-missing, \.image-blocked'\) \? NodeFilter\.FILTER_REJECT/, 'a path in the box is not made a link, which would colour it');
   assert.match(rule('.image-missing'), /border: 1px dashed var\(--vscode-input-border, var\(--rule\)\);/);
 });
 
