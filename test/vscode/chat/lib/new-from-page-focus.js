@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Ctrl+N (Cmd+N on macOS) with a chat tab in front and the keyboard outside its page, in the window for
- * test/vscode/chat/run.js on the stand-in claude program: with agentTower.chat.enableNewConversationShortcut on, a Claude
- * Code tab in front and the keyboard in the Explorer, then in the bottom panel, each press opens a new chat tab and no
- * Untitled editor, as Claude Code's binding for its panel in a tab, which looks at no focus, does.
+ * test/vscode/chat/run.js on the stand-in claude program: with agentTower.chat.enableNewConversationShortcut on, a
+ * Claude Code tab in front and the keyboard in the Explorer, then in the bottom panel's Output, each press opens a new
+ * chat tab and no Untitled editor, as Claude Code's binding for its panel in a tab, which looks at no focus, does. (In
+ * the terminal the key goes to the shell, there as with Claude Code's.)
  *
  * The channels, the engine for new conversations and the shortcut's setting are put back as they were.
  */
@@ -39,10 +40,12 @@ async function run(t) {
     if (c.id) made.push(c.id);
     if (!check(!!c.f && (await c.f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code page in a tab', c.id)) return;
     let front = c.f;
-    for (const [where, command, look] of [['the Explorer', 'workbench.files.action.focusFilesExplorer', 1],
-      ['the bottom panel', 'workbench.action.focusPanel', 2]]) {
+    /* The Output view of the bottom panel takes the keyboard as a channel of it is shown. */
+    const OUTPUT = 'const ch = globalThis.__newFromPageFocus || (globalThis.__newFromPageFocus = vscode.window.createOutputChannel("Ctrl+N step")); ch.appendLine("Ctrl+N with the keyboard here"); ch.show(false); return true;';
+    for (const [where, code, look] of [['the Explorer', 'await vscode.commands.executeCommand("workbench.files.action.focusFilesExplorer"); return true;', 1],
+      ['the bottom panel\'s Output', OUTPUT, 2]]) {
       const known = ((await k.tabs()) || []).map((x) => x.id);
-      await call(`await vscode.commands.executeCommand("${command}"); return true;`);
+      await call(code);
       const away = await until(async () => ((await front.evaluate(() => document.hasFocus())) === false) || null, 10000, 100);
       check(!!away, `the keyboard leaves the chat tab's page for ${where}, the tab still in front`, { where });
       await page.keyboard.press(`${mod}+n`);
@@ -61,7 +64,7 @@ async function run(t) {
       await (look === 1 ? shot('new-from-page-focus-01-explorer', opts) : shot('new-from-page-focus-02-panel', opts));
     }
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+    await call('if (globalThis.__newFromPageFocus) { globalThis.__newFromPageFocus.dispose(); globalThis.__newFromPageFocus = undefined; } await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
     for (const id of made) await k.close(id);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
     await k.setting('agentTower.chat.enableNewConversationShortcut', keyWas).catch(() => {});

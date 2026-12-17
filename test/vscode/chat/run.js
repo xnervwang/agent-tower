@@ -4923,8 +4923,8 @@ async function main() {
        the empty box with the caret at the end of the message brought back, and Ctrl+N in the side bar's page starting a
        new conversation there while a chat tab's opens a tab, on the stand-in claude program (lib/claude-h3-composer.js). */
     if (!real && step('claude-h3-composer')) await require('./lib/claude-h3-composer').run({ page, call, ext, check, shot, until, folder: p.folder, root });
-    /* Ctrl+N with a Claude Code tab in front and the keyboard in the Explorer, then in the bottom panel, opening a new
-       chat tab and no Untitled editor, on the stand-in claude program (lib/new-from-page-focus.js). */
+    /* Ctrl+N with a Claude Code tab in front and the keyboard in the Explorer, then in the bottom panel's Output,
+       opening a new chat tab and no Untitled editor, on the stand-in claude program (lib/new-from-page-focus.js). */
     if (!real && step('new-from-page-focus')) await require('./lib/new-from-page-focus').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A long command output folded between its first 3 and last 5 lines, and a change's long lines cut to 500
        characters with the words after them counted from the line's own length, as the Claude Code panel's new look
