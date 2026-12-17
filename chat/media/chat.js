@@ -2849,8 +2849,9 @@
      count, nor the queue while it is empty, as :empty has it (no element and no text). Only the log's and the queue's
      own children are watched. On a Claude Code page requests that wait for their answer do not count either while the
      log holds nothing else, as the Claude Code panel keeps its requests out of its messages (claude-command-cap.js
-     asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and goes once one is
-     answered and stays as a row, which the page watches too (watchRows). */
+     asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and over an answered one
+     that leaves no row of its own, as an answered request on a Claude Code page does; it goes once the log has another
+     row, and the page watches the cards being answered, hidden or shown too (watchRows). */
   const welcomeEl = $('welcome');
   /* After the first message sent from a Claude Code page, the line under its wordmark is one of the panel's tips. */
   const TIPS = AGENT === 'Claude Code' ? window.ClaudeEmptyTips || null : null;
