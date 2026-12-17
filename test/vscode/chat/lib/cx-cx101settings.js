@@ -12,7 +12,9 @@
  *                     the information and sound buttons and the context ring under the card at its left edge; the
  *                     card's words as Codex's page words them; in the log "codex_settings requests information" while
  *                     it waits and "codex_settings requested information" once answered, as Codex's page draws a line
- *                     for each MCP server's form
+ *                     for each MCP server's form; then an MCP server's own form (docs) in the same place with the same
+ *                     row under it, and two forms waiting at once: one card over the box, the latest, the other's line
+ *                     in the log until the first is answered
  */
 const cx = require('./cx-timeline-rows');
 
@@ -67,6 +69,47 @@ function events(at, action) {
   return out;
 }
 
+/* In the page: the request cards over the message box, Work locally, the box and its row, the forms' lines in the log
+   and how many forms' cards the log shows. */
+function readForms() {
+  const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return { left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right), height: Math.round(r.height), width: Math.round(r.width), shown: s.display !== 'none' && s.visibility !== 'hidden' && r.height > 0 && !n.hidden }; };
+  const dock = document.getElementById('dock');
+  const cards = dock ? [...dock.children].filter((n) => n.classList.contains('question') && box(n).shown) : [];
+  const card = cards[0] || null;
+  const where = dock ? dock.querySelector(':scope > .cx-where') : null;
+  const composer = document.getElementById('composer');
+  const tools = document.getElementById('tools');
+  const inRow = (id) => { const n = document.getElementById(id); return n ? { id, hidden: n.hidden, ...box(n) } : null; };
+  const heading = card ? card.querySelector('.perm-heading, .cx-settings-title') : null;
+  return {
+    cards: cards.map((n) => ({ cls: String(n.className), ...box(n) })), card: box(card), where: box(where), composer: box(composer),
+    input: box(document.getElementById('input')), heading: heading ? heading.textContent.trim() : null,
+    order: dock ? [...dock.children].filter((n) => n === card || n === where || n === composer).map((n) => (n === card ? 'card' : n === where ? 'where' : 'box')) : [],
+    kept: ['infoBtn', 'sound', 'ring'].map(inRow),
+    others: tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [],
+    lines: [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim()),
+    inLog: [...document.querySelectorAll('#log .question.cx-form, #log .question.cx-settings')].filter((n) => box(n).shown && !n.classList.contains('cx-form-done')).length,
+    sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
+  };
+}
+
+/* A turn that asks with an MCP server's form (docs); `two`, with Codex's suggestion of settings asked before it;
+   `answered`, the form answered. */
+function formEvents(at, { two = false, answered = false } = {}) {
+  const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
+    max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
+  const out = [
+    { type: 'userMessage', text: 'Open the page on settings in the docs.', at: at(1) }, { type: 'turnStart', turnId: 'f1', at: at(1) },
+    { type: 'text', delta: 'I’ll ask the docs server.', at: at(2) },
+  ];
+  if (two) out.push({ type: 'question', requestId: 'set2', server: 'codex_settings', message: 'Update my settings?\n\nSubagent limit · 3 → 3',
+    schema: { type: 'object', required: Object.keys(fields), properties: fields }, at: at(3) });
+  out.push({ type: 'question', requestId: 'doc1', server: 'docs', message: 'Which page should I open?',
+    schema: { type: 'object', required: ['page'], properties: { page: { type: 'string', title: 'Page' } } }, at: at(4) });
+  if (answered) out.push({ type: 'questionSettled', requestId: 'doc1', action: 'decline', at: at(5) });
+  return out;
+}
+
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
   const { call, check, shot, until } = t;
@@ -115,10 +158,46 @@ async function run(t) {
     await cx.pointerAway(chat);
     await shot('cxst-2-settings-answered', { features: ['codex settings card'], part: EDITOR,
       expect: 'The same conversation: under the reply line a grey row "codex_settings requested information"; the card is gone and the message box is back under Work locally with its row of buttons. Not there: the line "codex_settings requests information".' });
+
+    /* An MCP server's own form: the same place over the box, the same row under it. */
+    await post(cx.viewOf(formEvents(at), now));
+    const f = await until(async () => { const s = await chat.evaluate(readForms); return s && s.card && s.card.shown && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
+    check(f.cards.length === 1 && /\bcx-form\b/.test(f.cards[0].cls) && f.order.join(' ') === 'where card box' && !!f.where && f.card.top > f.where.top + f.where.height / 2 && f.card.top <= f.where.bottom + 1,
+      'an MCP server\'s form waits under Work locally, in the message box\'s place, as the settings card does', { order: f.order, cards: f.cards, where: f.where });
+    check(f.inLog === 0 && f.lines.includes('docs requests information'), 'in the log only its line: docs requests information', { lines: f.lines, inLog: f.inLog });
+    const fk = f.kept.filter((k) => k && !k.hidden);
+    check(!!f.input && !f.input.shown && f.others.every((o) => !o.shown) && fk.some((k) => k.id === 'ring')
+      && fk.every((k) => k.shown && k.height === 20 && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140),
+      'under the form only the information and sound buttons and the context ring, at its left edge, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
+    check(!!w.card && Math.abs(f.card.left - w.card.left) <= 1 && Math.abs(f.card.right - w.card.right) <= 1 && f.sideways <= 0,
+      'the form is as wide as the settings card was, the page not scrolling sideways', { form: f.card, settings: w.card, sideways: f.sideways });
+    console.log(`  note  MCP form waiting ${JSON.stringify(f)}`);
+    await cx.pointerAway(chat);
+    await shot('cxst-3-form-waiting', { features: ['codex settings card'], part: EDITOR,
+      expect: 'A Codex conversation: your message, "I’ll ask the docs server.", then a grey line "docs requests information". At the foot: Work locally, under it the form card headed MCP server “docs” asks for your input with "Which page should I open?", a Page box, Send and Decline; under the card at its left edge only the ℹ and ♪ buttons and the context ring. Not there: the message box\'s text area, its + and / buttons, the model pill and the send button, and any form card in the log.' });
+
+    /* Two waiting at once: one card over the box, the latest; the other's line in the log; the next once it is answered. */
+    await post(cx.viewOf(formEvents(at, { two: true }), now));
+    const two = await until(async () => { const s = await chat.evaluate(readForms); return s && s.lines.includes('codex_settings requests information') && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
+    check(two.cards.length === 1 && /\bcx-form\b/.test(two.cards[0].cls) && !/\bcx-settings\b/.test(two.cards[0].cls) && two.inLog === 0,
+      'two forms waiting: one card over the box, the latest (docs), none in the log', { cards: two.cards, inLog: two.inLog });
+    check(two.lines.indexOf('codex_settings requests information') >= 0 && two.lines.indexOf('codex_settings requests information') < two.lines.indexOf('docs requests information'),
+      'each has its line in the log where it was asked, in order', two.lines);
+    console.log(`  note  two forms waiting ${JSON.stringify(two)}`);
+    await cx.pointerAway(chat);
+    await shot('cxst-4-two-waiting', { features: ['codex settings card'], part: EDITOR,
+      expect: 'The log shows two grey lines, "codex_settings requests information" then "docs requests information". At the foot one card only, the docs form (MCP server “docs” asks for your input), with ℹ, ♪ and the context ring under it. Not there: the settings card, two cards stacked, or a form card in the log.' });
+    await post(cx.viewOf(formEvents(at, { two: true, answered: true }), now));
+    const next = await until(async () => { const s = await chat.evaluate(readForms); return s && s.lines.includes('docs requested information') && s.card && s.card.shown ? s : null; }, 8000) || await chat.evaluate(readForms);
+    check(next.cards.length === 1 && /\bcx-settings\b/.test(next.cards[0].cls) && next.heading === 'Update settings for better results?' && next.order.join(' ') === 'where card box',
+      'the docs form answered: the settings card takes the box\'s place', { cards: next.cards, heading: next.heading, order: next.order });
+    check(next.lines.includes('docs requested information') && next.lines.includes('codex_settings requests information') && !next.lines.includes('docs requests information') && next.inLog === 0,
+      'the log says docs requested information, and codex_settings requests information still', { lines: next.lines, inLog: next.inLog });
+    console.log(`  note  next form over the box ${JSON.stringify(next)}`);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
   }
 }
 
-module.exports = { run, readSettings };
+module.exports = { run, readSettings, readForms };
