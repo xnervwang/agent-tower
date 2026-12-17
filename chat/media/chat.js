@@ -4306,6 +4306,8 @@
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest } : undefined);
     }
+    /* A Claude Code page draws a folded output whole once its count is pressed, under Show less (ClaudeOutLines.less). */
+    if (window.ClaudeOutLines) window.ClaudeOutLines.less(entry, !!CF && !!entry.outAll && !live && !!foldOf(result));
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -13913,6 +13915,20 @@
         if (AGENT !== 'OpenCode') sayToReader('Copied to clipboard');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
+      return;
+    }
+    /* Show less over a whole output folds it again, the focus going to its count when the button had it. */
+    const outLess = target.closest('button.out-less');
+    if (outLess) {
+      const entry = nodes.get(outLess.closest('[data-id]').dataset.id);
+      if (entry && entry.item) {
+        const focused = outLess.ownerDocument.activeElement === outLess;
+        entry.outAll = false;
+        const declined = P.outcomeOf(AGENT, entry.item);
+        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        if (focused && !entry.outMore.hidden) entry.outMore.focus({ preventScroll: true });
+        entry.outBox.scrollIntoView({ block: 'nearest' });
+      }
       return;
     }
     const more = target.closest('button.out-more');

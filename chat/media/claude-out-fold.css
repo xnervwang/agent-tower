@@ -57,3 +57,50 @@ body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-mor
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* A folded output shown whole, once its count is pressed (claude-out-lines.js less), as the panel's new look draws it:
+   all of its lines, the box as tall as they are and not scrolling; Show less floats at the right of its first line,
+   in the chat's font at the size of the fold's row, with the up arrow, reaching 3px over the box's line and 6px out
+   to its right as the panel's does, its words in the quiet ink, the text's under the pointer, the focus ring 2px inside
+   it. A high contrast theme underlines it. */
+body[data-agent="Claude Code"] .tool.cc-shell .tool-out.out-whole pre {
+  max-height: none;
+  overflow: visible;
+}
+body[data-agent="Claude Code"] .tool-out .out-less {
+  float: right;
+  position: relative;
+  margin: -3px -6px -8px 6px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+body[data-agent="Claude Code"] .tool-out .out-less::before {
+  content: "Show less" / "";
+}
+body[data-agent="Claude Code"] .tool-out .out-less::after {
+  content: '\eab7' / "";
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+  margin-inline: 3px 1px;
+  vertical-align: -2px;
+}
+body[data-agent="Claude Code"] .tool-out .out-less:hover {
+  color: var(--vscode-foreground);
+}
+body[data-agent="Claude Code"] .tool-out .out-less:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+body[data-agent="Claude Code"].vscode-high-contrast .tool-out .out-less {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

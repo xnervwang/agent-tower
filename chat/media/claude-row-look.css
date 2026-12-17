@@ -353,6 +353,14 @@ body:not([data-agent="Codex"]) .tool.cc-shell .out-more {
 body:not([data-agent="Codex"]) .tool.cc-shell .out-more::after {
   line-height: 1;
 }
+/* Under the pointer the count's words take the text's colour and nothing is drawn behind them; its focus ring is 2px
+   inside its edge; as the panel draws its buttons of more lines. */
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:focus-visible {
+  outline-offset: -2px;
+}
 body:not([data-agent="Codex"]) .tool.cc-shell .out-open {
   margin-top: 3px;
   line-height: 1.5;
