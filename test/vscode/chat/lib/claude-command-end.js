@@ -252,6 +252,10 @@ async function run(t) {
     const command = END.steps(plan.n, plan.pad, plan.wide);
     const given = await until(async () => { const y = await f.evaluate(readEnd); return y && y.text === command && y.steps.length === plan.n ? y : null; }, 30000, 300);
     if (!check(!!given, `the turn asks to run a chain of ${plan.n} steps of ${20 + plan.wide} characters and ${plan.pad} short lines`, await f.evaluate(readEnd))) return;
+    /* The program asks for a chain of six commands or more with no suggestion, so its card has no second answer. */
+    const answers = await f.evaluate(() => [...document.querySelectorAll('#log .permission:not(.settled) .perm-actions button[data-decision]')]
+      .filter((x) => x.getClientRects().length).map((x) => x.dataset.decision));
+    check(answers.join() === 'allowOnce,deny', 'the chain\'s card has Yes and No and no "don\'t ask again", as for the program\'s own request', answers);
     const settled = await until(async () => { const y = await f.evaluate(readEnd); return y && y.takes ? y : null; }, 5000, 100) || given;
     check(settled.takes === 'room top rows' && settled.steps.every((v) => v === 'pre-wrap') && !settled.full && !settled.row && settled.scroll.height <= settled.scroll.client + 1,
       `with its steps whole ${plan.whole + plan.pad * x.line}px, over the box given room, the command is given its rows, every step wrapping, and shows whole with no row`,

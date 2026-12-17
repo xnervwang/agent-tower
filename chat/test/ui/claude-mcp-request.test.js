@@ -189,10 +189,10 @@ test('Request is small and quiet after the state, shows with the row\'s box, its
   assert.match(CSS, /body \.tool\.mcp-bare > \.tool-head \{\n\s*cursor: default;/);
 });
 
-test('on a Claude Code page a reply\'s table box starts 0.6em under a paragraph and 0.45em under a heading, as the panel\'s does', () => {
+test('on a Claude Code or OpenCode page a reply\'s table box starts 0.6em under a paragraph and 0.45em under a heading, as the panel\'s does', () => {
   assert.match(CSS, /body \.md :is\(p, h1, h2, h3, h4, h5, h6\):has\(\+ \.md-table\.boxed\) \{\n\s*margin-bottom: 0;/, 'the line above keeps no room of its own under it');
   assert.match(CSS, /body \.md p \+ \.md-table\.boxed \{\n\s*margin-top: 0\.6em;/);
   assert.match(CSS, /body \.md :is\(h1, h2, h3, h4, h5, h6\) \+ \.md-table\.boxed \{\n\s*margin-top: 0\.45em;/);
   assert.match(CSS, /body \.md \.md-table\.boxed \{[^}]*margin: 0\.85em 0 4px;/, 'after anything else as before');
-  assert.match(PAGE, /const box = el\('div', AGENT === 'Claude Code' \? 'md-table boxed' : 'md-table'\);/, 'only a Claude Code page\'s table is in that box');
+  assert.match(PAGE, /const box = el\('div', AGENT !== 'Codex' \? 'md-table boxed' : 'md-table'\);/, 'a Claude Code or OpenCode page\'s table is in that box, not a Codex one\'s');
 });

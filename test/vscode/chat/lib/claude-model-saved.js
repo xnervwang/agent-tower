@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { readModel } = require('./claude-default-label');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-model-saved';
 const KEY = 'agentTower.chat.rememberModelPerConversation';
@@ -99,7 +100,7 @@ async function run(t) {
   /* The page's model state once `ok` holds for it, or null after 20 s. */
   const when = (c, ok, ms = 20000) => until(async () => { const r = await c.f.evaluate(readModel).catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const openMenu = async (c) => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.f.click('#model');
     return when(c, (r) => r.open && [DEFAULT, OPUS, SONNET, HAIKU].every((id) => r.rows.some((x) => x.id === id)));
   };
@@ -114,7 +115,7 @@ async function run(t) {
   };
   /* Leaves the list open with the pointer off it, for a picture. */
   const picture = async (c, name, expect) => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const opts = { features: ['claude-model-saved'], part: common.EDITOR, expect };
     if (name === 'kept') await shot('claude-model-saved-01-kept-dark', opts);
     else await shot('claude-model-saved-02-saved-light', opts);

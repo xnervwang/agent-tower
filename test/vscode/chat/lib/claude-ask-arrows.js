@@ -21,6 +21,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const CARD = '.question.cc-ask.docked:not(.settled)';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
@@ -102,7 +103,7 @@ async function run(t) {
 
       /* From the Drink header Down goes to the first answer: ringed, nothing picked. */
       await c.f.locator(`${CARD} .q-tab`, { hasText: ASK.questions[0].header }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await press('ArrowDown');
       const down = await card((r) => r.question === Q0 && r.focused === 0);
       check(!!down && down.focusOn === 'INPUT:radio' && none(down), `${name}: Down from the Drink header puts the focus on Tea, the first answer, and picks nothing`, down || await c.f.evaluate(readArrows));

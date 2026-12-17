@@ -13,6 +13,7 @@
  * Contrast; the theme is put back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-context] Raise the version, the rate and the limit, update the notes and rename the plan.';
 const DARK = 'Default Dark Modern';
@@ -103,7 +104,7 @@ async function run(t) {
         judge(kind === 'hc' ? 'high contrast' : kind, arg, await readIn(arg, kind));
       }
       await f.evaluate(bringIn, ['plan.py', 'RATE']);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const look = { features: ['claude-row-numbers'], part: C.EDITOR };
       if (kind === 'dark') {
         await shot('row-numbers-01-dark', { ...look,

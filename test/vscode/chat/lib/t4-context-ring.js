@@ -17,6 +17,7 @@
  */
 const path = require('path');
 const { openClaude, hoverRing, openDialog, closeDialog, EDITOR } = require('./t4-context');
+const { pointerAway } = require('./pointer-away');
 
 const USED = 26000;
 const PROFILE = 't4-context-models';
@@ -73,7 +74,7 @@ async function run(t) {
       '/context typed in the message box opens the same Context usage dialog, and no message goes to the program', { again, received: conv.received().slice(sent) });
     await closeDialog(t, f);
   } finally {
-    await t.page.mouse.move(2, 2).catch(() => {});
+    await pointerAway(t.page, conv.f, t.until).catch(() => {});
     await conv.close();
   }
 }

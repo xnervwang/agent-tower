@@ -22,6 +22,7 @@ const { kit } = require('./t1-menu');
 const { inks } = require('./claude-styleset');
 const { FORMULAS } = require('./claude-effort-slider');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
 
@@ -89,13 +90,13 @@ async function run(t) {
       await theme(idOf);
       await when((x) => x.theme === kind.replace('vscode-', ''));
       await shut();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await f.click('#model');
       const opened = await when((x) => x.open && x.slider);
       if (!check(!!opened && opened.keys === 'model', `(${name}) a click on the model button opens the menu with Effort's slider under the models, the button keeping the keys`, opened || await read())) continue;
       check(!!opened.list && opened.list.scrolls && opened.list.tab === -1 && !!opened.label && opened.label.tag === 'BUTTON' && opened.label.tab === -1,
         `(${name}) the list scrolls, and neither it nor the Effort label, still a button, is a stop of Tab`, { list: opened.list, label: opened.label });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await page.keyboard.press('Tab');
       const on = await when((x) => x.keys !== 'model');
       const accent = (await f.evaluate(inks, FORMULAS[name])).accent;
@@ -134,12 +135,12 @@ async function run(t) {
     if (check(!!o, 'New Conversation opens an OpenCode page', oid)) {
       const ready = await until(async () => (await o.evaluate(() => (document.querySelector('#model .model-effort') || {}).textContent || '')) || null, 30000, 300);
       check(!!ready, 'the OpenCode page\'s model button names an effort', await o.evaluate(() => (document.querySelector('#model') || {}).textContent));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, o, until);
       await o.click('#model');
       const op = await when((x) => x.open && x.slider, o);
       check(!!op && op.keys === 'filter' && !!op.label && op.label.tab === -1 && !!op.list && op.list.tab === -1,
         'a click on its model button opens the menu with the slider, its filter box having the keys, the list and the Effort label no stops of Tab', op || await read(o));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, o, until);
       await page.keyboard.press('Tab');
       const oOn = await when((x) => x.keys !== 'filter', o);
       check(!!oOn && oOn.keys === 'slider' && oOn.open && !!oOn.ring, 'one Tab from the filter box puts the keys on the slider, ringed', oOn || await read(o));

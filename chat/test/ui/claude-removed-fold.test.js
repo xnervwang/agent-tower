@@ -166,6 +166,7 @@ function standIn(width) {
     }
   }
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = text;
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 800, innerHeight: 900, navigator: { userAgent: 'Linux' },
@@ -213,7 +214,7 @@ test('the row in place of removed lines is a button saying how many, which shows
   const btn = fold.children[0];
   assert.deepEqual([btn.tagName, btn.type, btn.textContent], ['BUTTON', 'button', '12 more removed lines']);
   assert.equal(btn.getAttribute('aria-label'), 'Show 12 more removed lines');
-  assert.equal(btn.children[0].className, 'codicon codicon-chevron-down');
+  assert.equal(btn.children[0].getAttribute('class'), 'diff-fold-caret', "the new look's caret after its words (claude-fold-caret.test.js)");
   assert.deepEqual(r.words(), ['11 more lines']);
   btn.fire('click');
   assert.equal(r.shown.at(-1), '-'.repeat(14) + '+'.repeat(14));
@@ -318,10 +319,10 @@ test('the row is drawn as the panel draws it, between two hairlines, its words t
   assert.deepEqual([b.flex, b['max-width'], b.margin, b['padding-block'], b['line-height'], b['text-align'], b['white-space'], b['text-wrap']],
     ['none', '100%', '-1px -7px', '0', 'inherit', 'start', 'normal', 'balance']);
   assert.equal(declOf(`${FOLDED} > .diff-fold-more::before`).inset, 'min(-4px, 50% - 12px) 0', 'found 4px over and under its words');
-  const light = declOf(`body.vscode-light:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more`,
-    ['@media (forced-colors: none)', '@supports (writing-mode: sideways-lr)']);
-  assert.equal(light['-webkit-text-fill-color'], 'oklab(from currentColor min(l, .48) a b / alpha)', 'a light theme\'s words at a lightness of at most .48');
-  for (const r of RULES) assert.ok(r.selector.startsWith(P) || r.selector.startsWith('body.vscode-light:not([data-agent="Codex"])'), r.selector);
+  /* A light theme draws the row's words darker by the rule of the change's lines (claude-card-diff.css), which the row
+     is in and the words inherit, as the panel's one rule for those lines: the sheet has none of its own. */
+  assert.ok(!RULES.some((r) => r.decl['-webkit-text-fill-color']), 'no fill colour of the words\' own');
+  for (const r of RULES) assert.ok(r.selector.startsWith(P), r.selector);
 });
 
 test('the style sheet comes after the fold\'s, once', () => {

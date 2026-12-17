@@ -118,6 +118,15 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-time-n { display: inline-block; min-width: 2.8em; }
 /* The warning colour for 7d left or less (SOON_MS in session-rules.js). */
 .sl-row .sl-time.sl-time-soon { opacity: 1; color: var(--vscode-list-warningForeground, var(--vscode-editorWarning-foreground)); }
+/* A row waiting for you (a red dot or ring) that is not the current one shows Needs input in a pill where its time goes,
+   as the Claude Code panel's session row does; the current row keeps its time. */
+.sl-needs { display: none; font-size: .9em; font-weight: 500; white-space: nowrap; padding: 0 .5em; border-radius: 1em;
+  outline: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 25%, transparent)); outline-offset: -1px;
+  background: color-mix(in srgb, var(--vscode-foreground) 17%, transparent); }
+.vscode-light .sl-needs { background: color-mix(in srgb, var(--vscode-foreground) 15%, transparent); }
+.vscode-high-contrast .sl-needs, .vscode-high-contrast-light .sl-needs { background: none; outline-color: var(--vscode-contrastBorder); }
+.sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: inline-block; }
+.sl-row.sl-needs-input:not(.sl-current) .sl-time { display: none; }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }
@@ -130,6 +139,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    row, so the title can use that space the rest of the time. */
 .sl-actions { display: none; gap: 1px; }
 .sl-row:hover .sl-time, .sl-row.sl-hl .sl-time, .sl-row:hover .sl-away, .sl-row.sl-hl .sl-away,
+.sl-row.sl-needs-input:hover .sl-needs, .sl-row.sl-needs-input.sl-hl .sl-needs,
 .sl-row:hover .sl-meta .sl-mail, .sl-row.sl-hl .sl-meta .sl-mail { display: none; }
 .sl-row:hover .sl-actions, .sl-row.sl-hl .sl-actions { display: flex; }
 .sl-row:hover .sl-pinned, .sl-row.sl-hl .sl-pinned { visibility: hidden; }

@@ -29,6 +29,8 @@ const READ = Object.freeze({
   words: 'Yes, allow //tmp/grant-check/x<U+2066>y/** for this session',
   names: [{ text: '//tmp/grant-check/x<U+2066>y/**', title: null }],
 });
+/* Where the page keeps the place last chosen for a grant (media/chat.js keptPlace). */
+const PLACE_KEY = 'agent-tower-claude-permission-destination';
 
 /* In the page: the open card's second answer, what it allows and where each of those characters is left. */
 function readGrant() {
@@ -76,14 +78,19 @@ async function run(t) {
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const log = path.join(root, 'claude-grant-hidden.jsonl');
   let id = '';
+  let f = null;
+  let placeWas;
   try {
     await k.standIn('Stand-in grant hidden', '', log);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     const c = await k.open();
     id = c.id;
-    const f = c.f;
+    f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    /* No place chosen yet, whatever an earlier step chose: each grant is kept where its request suggests, the
+       command's in this project, the read's for this session. */
+    placeWas = await f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.removeItem(key); return v; }, PLACE_KEY);
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
     for (let i = 0; i < 3; i++) {
@@ -140,6 +147,7 @@ async function run(t) {
       await decline();
     }
   } finally {
+    if (f && placeWas !== undefined) await f.evaluate(([key, v]) => { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); }, [PLACE_KEY, placeWas]).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (id) await k.close(id);

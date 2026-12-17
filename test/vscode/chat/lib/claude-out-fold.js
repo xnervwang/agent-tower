@@ -18,11 +18,16 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
+/* The key that copies a selection, and how a copy ends its lines: Chromium puts a copied selection on the clipboard
+   with CRLF line breaks on Windows. */
+const COPY_KEY = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
+const COPIED_EOL = process.platform === 'win32' ? '\r\n' : '\n';
 const call = (key) => OUT.calls.find((c) => c.key === key);
 const linesOf = (key) => call(key).output.split('\n');
 
@@ -136,7 +141,7 @@ async function run(t) {
         `${tag}: a script's 1234 lines show three, "1,226 more lines" and the last five`, many && { text: many.text, fold: many.fold && many.fold.more });
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const expect = `A Claude Code conversation in ${tag}. The row "Bash Run the long script" and its box: "$ sh long.sh", then "line 1 of 12 prints a few words" to "line 3 of 12 …", then a row with "4 more lines" and a small down arrow at the left, a faint line across, and "Open in editor" underlined at the right, then "line 8 of 12 …" to "line 11 of 12 …" and "line 12 of 12: the quick brown fox…" on two rows, the second set in by two characters. Under it "Bash Run the eleven script" with eleven lines and no count. Not: lines 4 to 7, a count or Open in editor under the script's box, the row's words in the lines' font.`;
       if (cls === 'vscode-dark') await shot('claude-out-fold-01-dark', { features: ['claude-out-fold'], part: common.EDITOR, expect });
       else if (cls === 'vscode-light') await shot('claude-out-fold-02-light', { features: ['claude-out-fold'], part: common.EDITOR, expect });
@@ -155,9 +160,9 @@ async function run(t) {
       getSelection().addRange(range);
     }, call('long').command);
     await api('await vscode.env.clipboard.writeText(""); return true;');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press(COPY_KEY);
     const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
-    check(copied === long.join('\n'), 'a copy of the folded box has its twelve lines whole, none of the row\'s words', copied);
+    check(copied === long.join(COPIED_EOL), 'a copy of the folded box has its twelve lines whole, none of the row\'s words', JSON.stringify(copied));
     const rehidden = await until(() => c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); const e = r.querySelector('.out-rest'); return e && e.hidden ? true : null; }, call('long').command), 5000, 50);
     check(!!rehidden, 'and the lines left out are hidden again after it', rehidden);
     await c.f.evaluate(() => getSelection().removeAllRanges());
@@ -175,7 +180,7 @@ async function run(t) {
     check(!!shownLong && shownLong.text.join('\n') === long.join('\n'), 'going to it shows the script\'s twelve lines', shownLong && shownLong.text);
     await page.keyboard.press('Escape');
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-out-fold-04-shown', { features: ['claude-out-fold'], part: common.EDITOR,
       expect: 'The Dark Modern conversation after Find in session went to "line 5 of 12": the long script\'s box shows its twelve lines, "line 1 of 12 prints a few words" to "line 12 of 12: the quick brown fox…" wrapping onto more rows, with no row of a fold and no count in it, Open in editor under the box. Not: "4 more lines", lines 4 to 7 left out.' });
 

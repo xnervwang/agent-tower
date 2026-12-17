@@ -1239,7 +1239,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* Add to Group from a chat page's menu (src/host.js addToGroup): the groups but one the conversation is in already,
-     and New Group last, which asks for a name and makes a group of the conversation as New Group from Conversation does. */
+     and New group… last, which asks for a name and makes a group of the conversation as New Group from Conversation does.
+     The words are the Claude Code panel's Add Session Tab to Group's, with conversation for session tab. */
   const NEW_GROUP = '\0new';
   async function addToGroupFrom(sourceId, sessionId) {
     const k = keyOf(sourceId, sessionId);
@@ -1248,11 +1249,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (host.trusted && !host.trusted()) return 'refused';
     const rec = store.record(sourceId, sessionId);
     if (rec.archived) return 'archived';
-    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: '$(add) New Group...', id: NEW_GROUP }];
-    const pick = await vscode.window.showQuickPick(items, { title: `Add "${r.title || r.sessionId}" to Group`, placeHolder: 'Pick a group' });
+    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: 'New group\u2026', id: NEW_GROUP }];
+    const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Add this conversation to a group' });
     if (!pick) return 'cancelled';
     if (pick.id !== NEW_GROUP) return act('addToGroup', [k], pick.id);
-    const name = await vscode.window.showInputBox({ title: 'New Group', prompt: 'Name of the new group', value: 'New group',
+    const name = await vscode.window.showInputBox({ prompt: 'New group name', value: 'New group',
       validateInput: (v) => (String(v || '').trim() ? null : 'Enter a name.') });
     if (name === undefined || !String(name).trim()) return 'cancelled';
     const made = await act('newGroupFrom', [k]);

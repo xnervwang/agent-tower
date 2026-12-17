@@ -183,8 +183,8 @@ function wrapOne(agent) {
   return { box: put, table };
 }
 
-test('on a Claude Code page a reply\'s table is in the Claude Code panel\'s box: the edge, corners and fill on it, a scrolling group named Table inside', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/);
+test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code panel\'s box: the edge, corners and fill on it, a scrolling group named Table inside', () => {
+  assert.match(PAGE, /\n    wrapTables\(target\);\n/);
   const { box, table } = wrapOne('Claude Code');
   assert.equal(box.className, 'md-table boxed');
   assert.equal(box.children.length, 1);
@@ -194,6 +194,7 @@ test('on a Claude Code page a reply\'s table is in the Claude Code panel\'s box:
   assert.equal(scroll.getAttribute('aria-label'), 'Table');
   assert.equal(scroll.tabIndex, 0);
   assert.deepEqual(scroll.children, [table]);
+  assert.equal(wrapOne('OpenCode').box.className, 'md-table boxed', 'an OpenCode page\'s as a Claude Code one\'s');
   assert.equal(wrapOne('Codex').box.className, 'md-table', 'a Codex page\'s as before');
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');
@@ -227,12 +228,12 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   assert.match(PAGE, /act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/, 'two seconds');
 });
 
-test('on a Claude Code page Copy and Bookmark show under the last reply while no turn follows it, and under another only on pointing, focus or a bookmark', () => {
-  const at = CSS.indexOf('\nbody[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
+test('on a Claude Code or OpenCode page Copy and Bookmark show under the last reply while no turn follows it, and under another only on pointing, focus or a bookmark', () => {
+  const at = CSS.indexOf('\nbody:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,'), 'the last reply, a queued message not counting (sibling-rules.test.js)');
-  assert.ok(shown.includes('body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'pointing or the focus');
-  assert.ok(shown.includes('body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'a bookmarked one');
-  assert.ok(!/body\[data-agent="(Codex|OpenCode)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'the other pages show them always');
+  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,'), 'the last reply, a queued message not counting (sibling-rules.test.js)');
+  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'pointing or the focus');
+  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'a bookmarked one');
+  assert.ok(!/body\[data-agent="(Codex|OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'a Codex page shows them always, an OpenCode page as a Claude Code one');
 });

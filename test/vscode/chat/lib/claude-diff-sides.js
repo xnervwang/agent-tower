@@ -23,6 +23,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-sides] Raise the limit and keep ALPHA alone.';
 /* How far two lengths that should be the same may differ, in pixels; how far two colour channels, out of 1. */
@@ -183,7 +184,7 @@ async function run(t) {
     drawnAs(check, dark[0], 'the first Edit', 'dark', 'left');
     drawnAs(check, dark[1], 'the second Edit', 'dark', 'right');
     await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('diff-sides-01-dark', { features: ['claude-diff-sides'], part: C.EDITOR,
       expect: 'A Claude Code conversation alone in the window, a dark theme. Two Edit rows of limits.js, open, each in two columns of the same width with one thin faint line between them from the top of the box to its bottom. In the first, "const LIMIT = 10;" on red on the left across from "const LIMIT = 12;" on green, then "const FLOOR = 2;" and "const CEILING = 40;" on green on the right with grey diagonal stripes on the left across from them. In the second, "const ALPHA = 1;", "const BETA = 2;" and "const GAMMA = 3;" on red on the left, "const ALPHA = 7;" on green on the right across from the first, then grey diagonal stripes on the right across from the other two. Not: a blank dark cell where the stripes should be, a bright or thick line between the columns, or the right column starting further right than its half of the box.' });
 
@@ -197,7 +198,7 @@ async function run(t) {
       drawnAs(check, lit[1], 'the second Edit', 'light', 'right');
       check(!!lit[0] && !!dark[0] && !sameInk(lit[0].want.hatch, dark[0].want.hatch), "the light theme's stripes are not the dark theme's", { light: lit[0] && lit[0].want, dark: dark[0] && dark[0].want });
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-02-light', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in a light theme: a thin faint dark line between the two columns of each, pale grey diagonal stripes on the left of the first Edit across from "const FLOOR = 2;" and "const CEILING = 40;", and on the right of the second across from "const BETA = 2;" and "const GAMMA = 3;". Not: light stripes or a light line on the white page, or a blank cell where the stripes should be.' });
     }
@@ -211,7 +212,7 @@ async function run(t) {
       drawnAs(check, high[0], 'the first Edit', 'high contrast', 'left');
       drawnAs(check, high[1], 'the second Edit', 'high contrast', 'right');
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-03-high-contrast', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in a high contrast theme, on black: between the two columns of each a thin line in the contrast border\'s colour, the same as the box\'s edge, from the top of the box to its bottom; faint white diagonal stripes in the empty cells, on the left of the first Edit and on the right of the second. Not: no line between the columns, or a blank cell where the stripes should be.' });
     }
@@ -237,7 +238,7 @@ async function run(t) {
           cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a 2px bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
     }

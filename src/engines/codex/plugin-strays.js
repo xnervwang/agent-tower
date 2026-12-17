@@ -30,6 +30,11 @@
  *   offStrays(config, installed)  the ids of the other copies config.toml registers with enabled = false that no
  *                    installed extension keeps, in order: Codex loads none of them, and their plans are taken over too
  *                    (plugin.js install)
+ *   dropOffStrays({ server, installed, readConfig })
+ *                    takes those copies' registration out of config.toml as dropStrays does, once this copy's install
+ *                    has written whether Codex loads it (plugin.js install): that install reads the copy set not to be
+ *                    loaded first and keeps this one from loading too, so only the setting outlives the copy. Resolves
+ *                    to { dropped: [id], left: [{ id, said }] }.
  *   leftStrays(home, config, installed)  the ids of the copies the extension this one replaces installed under an
  *                    earlier name (EARLIER), whose data folder in CODEX_HOME `home` is still a folder while config.toml
  *                    does not register them and the extension that installed them is not installed: an uninstall took
@@ -179,11 +184,9 @@ function dropOldLinks(home, config, { now = Date.now() } = {}) {
   return gone;
 }
 
-/* `readConfig` and `otherCopies` are plugin.js's. `home` is the CODEX_HOME the app-server uses, for the plans. */
-async function dropStrays({ server, home = '', installed = installedHere, readConfig, otherCopies }) {
-  const before = await readConfig(server);
-  const ids = strays(before, otherCopies(before), installed);
-  if (!ids.length) return { dropped: [], left: [], moved: [] };
+/* Takes the [plugins."<id>"] entry of each of `ids` out of config.toml, with the [marketplaces.<name>] entry of each
+   marketplace no other plugin in `before` comes from, and reads config.toml back: { dropped, left }. */
+async function takeOut(server, readConfig, before, ids) {
   const gone = new Set(ids);
   const markets = [...new Set(ids.map(marketOf))].filter((m) => before.marketplaces[m] !== undefined
     && !Object.keys(before.plugins).some((p) => !gone.has(p) && marketOf(p) === m));
@@ -192,11 +195,25 @@ async function dropStrays({ server, home = '', installed = installedHere, readCo
   let said = '';
   try { await server.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true }); } catch (e) { said = msgOf(e); }
   const after = await readConfig(server);
-  const still = ids.filter((id) => after.plugins[id] !== undefined && after.plugins[id] !== null);
-  const dropped = ids.filter((id) => !still.includes(id));
-  return { dropped, left: still.map((id) => ({ id, said: said || 'config.toml still registers it after the write' })),
-    moved: home ? takeOverPlans(home, dropped) : [] };
+  const still = ids.filter((id) => registered(after, id));
+  return { dropped: ids.filter((id) => !still.includes(id)),
+    left: still.map((id) => ({ id, said: said || 'config.toml still registers it after the write' })) };
 }
 
-module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere,
+/* `readConfig` and `otherCopies` are plugin.js's. `home` is the CODEX_HOME the app-server uses, for the plans. */
+async function dropStrays({ server, home = '', installed = installedHere, readConfig, otherCopies }) {
+  const before = await readConfig(server);
+  const ids = strays(before, otherCopies(before), installed);
+  if (!ids.length) return { dropped: [], left: [], moved: [] };
+  const { dropped, left } = await takeOut(server, readConfig, before, ids);
+  return { dropped, left, moved: home ? takeOverPlans(home, dropped) : [] };
+}
+
+async function dropOffStrays({ server, installed = installedHere, readConfig }) {
+  const before = await readConfig(server);
+  const ids = offStrays(before, installed);
+  return ids.length ? takeOut(server, readConfig, before, ids) : { dropped: [], left: [] };
+}
+
+module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere,
   LINK_MS, movedFile };
