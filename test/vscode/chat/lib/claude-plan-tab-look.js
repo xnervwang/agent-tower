@@ -6,7 +6,8 @@
 /*
  * A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview, for test/vscode/chat/run.js
  * on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js, media/plan-preview.css): the
- * tab's body marked for the new look, the plan in VS Code's markdown font 1px over the chat's size on lines 1.6 high
+ * tab's body marked for the new look, on the editor's background, the plan in VS Code's markdown font 1px over the
+ * chat's size on lines 1.6 high
  * in a column 4% of the tab in from each side (16px to 28px) with 72px under it; "Ready for review" a strip at the top
  * with only a hairline under
  * it, its hint on the same line in the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6
@@ -103,6 +104,7 @@ function readTab(last) {
       return { pad: [qs.paddingTop, qs.paddingRight, qs.paddingBottom, qs.paddingLeft].map(parseFloat), width: parseFloat(qs.borderLeftWidth), line: rgba(qs.borderLeftColor),
         bg: rgba(qs.backgroundColor), ink: rgba(qs.color), firstTop: first ? parseFloat(getComputedStyle(first).marginTop) : NaN };
     })(),
+    ground: rgba(bs.backgroundColor),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
@@ -115,7 +117,7 @@ function readTab(last) {
     h1: { size: parseFloat(getComputedStyle(h1).fontSize), weight: getComputedStyle(h1).fontWeight }, h2: { size: parseFloat(getComputedStyle(h2).fontSize), weight: getComputedStyle(h2).fontWeight },
     code: { size: parseFloat(cs.fontSize), pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), radius: parseFloat(cs.borderTopLeftRadius), bg: rgba(cs.backgroundColor), color: rgba(cs.color) },
     cut: content.scrollHeight > content.clientHeight + 0.5, contentHeight: content.getBoundingClientRect().height, lastShown: !!lastLi && lastLi.getClientRects().length > 0,
-    want: { hairline: resolve('background-color', 'var(--at-hairline)'), fg: resolve('color', 'var(--at-fg)'), border: resolve('background-color', 'var(--vscode-contrastBorder)'),
+    want: { hairline: resolve('background-color', 'var(--at-hairline)'), editor: resolve('background-color', 'var(--vscode-editor-background)'), fg: resolve('color', 'var(--at-fg)'), border: resolve('background-color', 'var(--vscode-contrastBorder)'),
       quoteLine: resolve('background-color', 'color-mix(in srgb, var(--at-ink-quiet) 75%, transparent)'), strongLine: resolve('background-color', 'var(--at-hairline-strong)'), strong: resolve('color', 'var(--at-ink-strong)'), edge: resolve('background-color', 'var(--at-box-border)'), well: resolve('background-color', 'var(--cc-well)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
       text: rgba(getComputedStyle(content.querySelector('p')).color),
       hcFill: resolve('background-color', 'var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15))'),
@@ -155,6 +157,7 @@ async function run(t) {
       const x = await f.evaluate(readTab, LAST);
       const hc = name === 'high contrast';
       check(x.look === 'new', `the tab of a Claude Code page is marked for the new look (${name})`, x.look);
+      check(same(x.ground, x.want.editor), `the tab is on the editor's background, not the side bar's (${name})`, { ground: x.ground, want: x.want.editor });
       check(!!x.font && x.font === x.wantFont, `the plan is in VS Code's markdown font, not the chat's (${name})`, { font: x.font, want: x.wantFont });
       const L = x.lists;
       check(near(L.olPad, x.size * 1.7) && near(L.ulPad, x.size * 1.7), `lists are 1.7em in (${name})`, L);

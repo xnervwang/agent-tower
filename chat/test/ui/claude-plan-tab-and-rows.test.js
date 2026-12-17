@@ -99,7 +99,7 @@ test("the new look's plan tab: the column, the banner a strip with a hairline, h
   const css = read('plan-preview.css');
   const mine = css.slice(css.indexOf('/* ---------- the tab of a Claude Code or OpenCode page'));
   const rules = rulesOf(mine);
-  assert.ok(rules.length > 10 && rules.every((r) => r.selector.startsWith('body.plan-preview[data-look]')), 'every rule only on a marked tab');
+  assert.ok(rules.length > 10 && rules.every((r) => r.selector.startsWith('body.plan-preview[data-look]') || r.selector === ':root:has(> body.plan-preview[data-look])'), 'every rule only on a marked tab');
   const { '--at-page-font': font, '--cc-well': well, ...column } = of(rules, 'body.plan-preview[data-look]');
   assert.ok(font && well, 'the font and the well are checked on their own (below)');
   assert.deepEqual(column, { 'box-sizing': 'border-box', 'max-width': '54em', 'margin-inline': 'auto',
@@ -248,4 +248,13 @@ test("the new look's plan tab draws a quote as the panel's preview: a 2px line i
   assert.ok(compare(specificity('body.plan-preview[data-look] #content blockquote'), specificity('.md blockquote')) > 0);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content blockquote > :first-child'), specificity('body.plan-preview[data-look] #content :is(p, ul, ol, blockquote)')) > 0,
     "its first paragraph's 0.7em taken off");
+});
+
+test("the new look's plan tab is on the editor's background, set on the root as a chat page in a tab sets it", () => {
+  const css = read('plan-preview.css');
+  assert.match(css, /:root:has\(> body\.plan-preview\[data-look\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
+  const chat = read('chat.css');
+  assert.match(chat, /:root\[data-place="tab"\]:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);/, "the chat page's own in a tab");
+  assert.match(chat, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'over the side bar\'s the root takes otherwise');
+  assert.ok(compare(specificity(':root:has(> body.plan-preview[data-look])'), specificity(':root')) > 0);
 });

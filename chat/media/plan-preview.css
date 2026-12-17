@@ -386,3 +386,8 @@ body.plan-preview[data-look].vscode-high-contrast #content blockquote {
 body.plan-preview[data-look] #content blockquote > :first-child {
   margin-top: 0;
 }
+/* On the editor's background, as an editor tab of the panel's is and as a chat page in a tab takes it (chat.css): set on
+   the root, so that the inks and the raised surface worked out from it follow. */
+:root:has(> body.plan-preview[data-look]) {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
