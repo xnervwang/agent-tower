@@ -8,7 +8,8 @@
  * with Claude Code Plus's time line (media/claude-reply-tail.css), for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js). One turn, READY; in a dark and a light theme:
  *   Copy and Bookmark   24x24 with a 16px icon, the first 5px left of the words, the second right after it with no gap,
- *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row 22px high
+ *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row under the turn's
+ *                       last reply 24px high (media/claude-reply-room.css, as the panel's max(24px, 1.2em))
  *   time line           at the start of the words' line: its top on that line, the word starting after it, with the
  *                       log 600px wide and again 500px wide (where it used to take a line of its own)
  *   a heading first     a reply in the page starting with a heading has its time in the strong ink
@@ -88,7 +89,7 @@ async function run(t) {
       check(near(copy.box.left, reply.p.left - 5) && near(mark.box.left, copy.box.right),
         `${tag}: Copy is 5px left of the words and Bookmark right after it with no gap (${(copy.box.left - reply.p.left).toFixed(1)}px, ${(mark.box.left - copy.box.right).toFixed(1)}px)`, reply);
       check(reply.buttons.every((b) => b.color === r.quiet), `${tag}: Copy and Bookmark are in the quiet ink, ${r.quiet}`, reply.buttons);
-      check(near(reply.acts.height, 22), `${tag}: the row of Copy and Bookmark stays 22px high (${reply.acts.height.toFixed(1)}px)`, reply.acts);
+      check(near(reply.acts.height, 24), `${tag}: under the last reply of the turn the row of Copy and Bookmark is 24px high, as the panel's (max(24px, 1.2em)) (${reply.acts.height.toFixed(1)}px)`, reply.acts);
       for (const width of [0, 500]) {
         const x = width ? await c.f.evaluate(readTail, width) : r;
         const y = x.reply;

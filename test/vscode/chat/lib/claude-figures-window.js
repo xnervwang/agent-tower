@@ -10,9 +10,11 @@
  * Amazon Bedrock for a model whose own window is a million, the settings naming it with the [1m] mark), as Claude Code
  * Plus writes them over the panel's calls and under its replies:
  *   the share       of the model's whole window (chat/src/ui/view-model.js shareWindow), not of the 400,000 the
- *                   program counts in to compact sooner, which the ring shows: "ctx 2%" for 21,146 tokens, before the
- *                   first turn (the program's account gives the model's window beside the lower one) and after it (the
- *                   account gives the lowered one alone; the turn's result gave the million)
+ *                   program counts in to compact sooner, which the ring shows: "ctx 2%" for 21,146 tokens, in the first
+ *                   turn, whose call waits for the window the turn's result gives rather than take the 200,000 the
+ *                   model list gives a model it knows no window of (callWindow), and after it (the account gives the
+ *                   lowered one alone; the turn's result gave the million). Before the first turn the ring says 0% and
+ *                   its box asks the program nothing, as the Claude Code panel's (chat.js ctxAsksOnOpen)
  *   the model       "stand-in-1", without the [1m] mark the engine gives the reply's model, since the pick resolves to
  *                   the model without it in the program's list (figureModel, chat-panel.js pickResolves)
  * and the line drawn in the ink of the row's words (--vscode-foreground), at the stamp's size and opacity (--at-stamp-size,
@@ -73,7 +75,8 @@ async function run(t) {
     const lines = () => c.f.evaluate(() => window.__readFigureLines());
     const ringName = () => c.f.evaluate(() => (document.getElementById('ring') || { getAttribute: () => '' }).getAttribute('aria-label') || '');
     /* The ring's box, opened by pointing at the ring as the panel asks for the program's account then, until the ring
-       names `share`, the account's count of the 400,000 the program counts in: the account has come. Then the pointer
+       names `share`, the account's count of the 400,000 the program counts in: the account has come (0 before the first
+       turn, when the box asks for none). Then the pointer
        moves to the page's top corner, over neither the ring nor its box, which on a page this narrow lies over the
        middle of the message box; a pointer leaving the page keeps the ring pointed at in it. The box closes, so that
        pointing at the ring again opens it again. */
@@ -110,8 +113,8 @@ async function run(t) {
 
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
-    const before = await account(3);
-    check(!!before, "before the first turn the program's account counts its 13,035 tokens in the 400,000 it will lower the window to: the ring says 3%", before || await ringName());
+    const before = await account(0);
+    check(!!before, "before the first turn the ring says 0% and its box asks the program nothing, as the Claude Code panel's on a new conversation", before || await ringName());
 
     const first = await turn(1);
     check(!!first, 'the first turn ends', first && first.log.slice(-300));
