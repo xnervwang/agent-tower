@@ -305,10 +305,12 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
  * The part for one chat page. `conversation` is the page's Codex conversation; `engine()` the Codex engine (or null
  * while it has not started); `undo` the Undo of a turn's change card (src/host/codex-undo.js), which hears the page's
  * messages first; `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
- * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation.
+ * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation; `onModel(model)`
+ * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill.
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
-function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null } = {}) {
+function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null,
+  onModel = () => {} } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -544,7 +546,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
 
   /* Persistent mode, as Codex's composer has it: straight on when the conversation's own model takes the persistent
      effort, else the page lists the models that do, by their names, in the slash menu's place, and the one picked is
-     put on (usePersistent with it). Nothing is said once it is on; only a failure is. */
+     put on (usePersistent with it). Nothing is said once it is on; only a failure is. The model it is on then is named
+     to the tab (onModel), whose model pill names it at once, as Codex's composer shows the model it picks. */
   async function usePersistent(model) {
     if (typeof conversation.usePersistent !== 'function') return;
     const list = persistent;
@@ -552,11 +555,15 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       say({ type: 'codexPersistentModels', models: list.map((m) => ({ model: str(m.model, 200), name: str(m.displayName, 200) || str(m.model, 200) })) });
       return;
     }
+    let on;
     try {
-      await (model ? conversation.usePersistent(model) : conversation.usePersistent());
+      on = await (model ? conversation.usePersistent(model) : conversation.usePersistent());
     } catch (err) {
       say({ type: 'note', text: messageOf(err) });
+      return;
     }
+    if (disposed) return;
+    try { onModel(str(on, 200) || str(model, 200)); } catch (err) { log(`naming the model of ${sid()}: ${messageOf(err)}`); }
   }
 
   /* Retry of a reply Codex holds back for a safety check, as Codex's panel has it: once the user says yes, the turn

@@ -5225,6 +5225,9 @@ async function main() {
     /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
        Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
     if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Codex conversation's code blocks, whose copy buttons copy the code with no line break at its end, and Persistent
+       mode from "/persist" with a model that takes the persistent effort, on the stand-in app-server (lib/cx-judge.js). */
+    if (!real && step('cx-judge')) await require('./lib/cx-judge').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
