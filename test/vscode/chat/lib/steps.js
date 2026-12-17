@@ -384,6 +384,12 @@ const NEEDS = {
   'cx-subrow': [],
   'cx-cardfold': [],
   'cx-cxreview': [],
+  'claude-hook-blocked': [],
+  'claude-map-states': [],
+  'claude-empty-line': [],
+  'claude-out-more': [],
+  'claude-call-rows': [],
+  'claude-footer-marks': [],
   'claude-card-asks': [],
   'claude-diff-preview': [],
 };

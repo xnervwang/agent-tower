@@ -45,6 +45,12 @@ function node(tag = 'div', cls = '', text) {
     return k;
   };
   e.matches = (sel) => matches(e, sel);
+  /* The page's marks of a reply's room (markLines): attributes with no value. */
+  if (!e.hasAttribute) {
+    const marks = new Set();
+    e.hasAttribute = (k) => marks.has(k);
+    e.toggleAttribute = (k, on) => { if (on) marks.add(k); else marks.delete(k); return !!on; };
+  }
   Object.defineProperty(e, 'nextSibling', { get() { return e.nextElementSibling; } });
   Object.defineProperty(e, 'firstElementChild', { get() { return e.children[0] || null; } });
   Object.defineProperty(e, 'lastChild', { get() { return e.children[e.children.length - 1] || null; } });
@@ -101,12 +107,12 @@ function page(agent) {
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
     'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
     'renderMarkdown', 'filesSeen', 'linksSeen', 'convLinksHere', 'unlinked', 'repaintPlanMarks', 'frame', 'requestAnimationFrame', 'drawFrame',
-    'held', 'paintFolds', 'letGo', 'schedulePin'];
+    'held', 'paintFolds', 'letGo', 'schedulePin', 'statusEl', 'queuedEl'];
   const values = [new Map(), [], [], new Map(), toRender, new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
     { postMessage: () => {} }, { error: () => {} }, agent, document, node('div', 'earlier'), P, head, null, null,
     renderMarkdown, null, null, true, new Set(), () => {}, 0, () => 1, () => {},
-    null, () => {}, () => {}, () => {}];
+    null, () => {}, () => {}, () => {}, node('div', 'status'), node('div', 'queued')];
   const rows = new Function(...names, `${code}
 return { upsert, markLines, drawEntry, scheduleRender,
   reset: (items) => { resetting = true; try { for (const it of items) upsert(it); } finally { resetting = false; } showStaged(); } };`)(...values);

@@ -57,3 +57,24 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-mor
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* Under a box, its count of more lines, Show more and Open in editor in the row's font, a row and a half of it high, as
+   the panel draws the foot of a listing; where they stand, 3px under the box's last line with the count's button
+   reaching out of the row, is the shell box's (claude-row-look.css). */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot {
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot > :is(.out-more, .out-open) {
+  font-size: inherit;
+  line-height: inherit;
+}
+/* A count under the pointer only takes the text colour, in the row of a fold or under the box; in a high contrast
+   theme a dashed line 1px inside it too, while it is not marked as focused. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-more:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
+}

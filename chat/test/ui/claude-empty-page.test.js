@@ -183,3 +183,16 @@ test('the empty page keeps its rows\' times current on every agent\'s page, but 
   cx.paint(items);
   assert.equal(cx.c.timers.length, 1, 'a Codex page\'s list too, as its rows are drawn alike');
 });
+
+test("the line under the wordmark is at most 280px wide, as the panel's, with each page's own room at its sides", () => {
+  assert.deepEqual(of(`${NOT_CODEX} #welcome .welcome-words > p`), { 'max-width': 'min(280px, calc(100% - 40px))' });
+  assert.deepEqual(of(`${NOT_CODEX}[data-agent="Claude Code"] #welcome .welcome-words > p`), { 'max-width': 'min(280px, calc(100% - 8px))' });
+  const START = fs.readFileSync(path.join(ROOT, 'media', 'claude-start-scroll.css'), 'utf8');
+  assert.match(CHAT_CSS, /#welcome p \{[^}]*max-width: min\(520px, calc\(100% - 40px\)\)/, 'the side room an OpenCode page keeps');
+  assert.match(START, /body\[data-agent="Claude Code"\] #welcome p \{[^}]*max-width: min\(520px, calc\(100% - 8px\)\)/, 'the side room a Claude Code page keeps');
+  /* Both rules outweigh the ones they replace (#welcome p, body[data-agent="Claude Code"] #welcome p: one id, one or
+     two classes, two or three tags) and the Claude Code page's comes last among equals. */
+  const order = RULES.map(([s]) => s);
+  assert.ok(order.indexOf(`${NOT_CODEX}[data-agent="Claude Code"] #welcome .welcome-words > p`) > order.indexOf(`${NOT_CODEX} #welcome .welcome-words > p`));
+  assert.ok(at('claude-empty-page.css') > at('claude-start-scroll.css'), 'after the sheet whose line width it narrows');
+});
