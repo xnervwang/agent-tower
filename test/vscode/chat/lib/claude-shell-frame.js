@@ -23,6 +23,10 @@
  *              foot the card's edge, its lower corners round, its fill the card's; twelve lines high at most,
  *              scrolled to its end, where half a line fades at its top, and back at its top 16px fades at its foot; once
  *              the command ends, no box; a log at its end stays there as the box grows
+ *   bars       the page's probe of the system's scroll bars (chat/media/claude-standing-bars.js) turned to a bar that
+ *              floats, to one that takes room and back, as a change of the system's setting turns it, the log narrower
+ *              with the body's data-standing-bars as its lane is where the bars float: the body follows the probe each
+ *              way, and the page reports no ResizeObserver loop for the log's width changing with it
  *
  * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
@@ -35,11 +39,15 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { FRAME } = require('../helper/stand-in-turns/claude-shell-frame');
 const { BOX } = require('../helper/stand-in-turns/claude-shell-box');
 const { CHAT } = require('./window');
 
 const SLACK = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out, an edge a whole number
+   of screen pixels (screen-px.js). */
+let PX = 1;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 
 /* In the page: the theme's kind, the colours the panel's formulas give from the theme's (want), and each shell call's
@@ -120,11 +128,21 @@ function same(a, b) {
   if (!a || !b) return false;
   return a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 }
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
+/* Whether a border's width `w` (a number of pixels) is the screen's 1px edge. */
+const hairline = (w) => SP.isEdge(w, 1, PX);
+/* The height of a folded output's count of more lines, its line `lh` high: 8px more, 3px over and under its words
+   inside a 1px edge that shows nothing (claude-row-look.css), the edge as a screen of pixel `px` draws it. */
+const moreHigh = (lh, px) => lh + 6 + 2 * SP.edge(1, px);
+/* The height of the box of a folded output of lines `line` high: its seven lines and 23px, the box's edge over and
+   under them, the count's two edges and 19px; in a high contrast theme (`hc`) 30px, with the line over the output, an
+   edge, and 6px more. */
+const foldedHigh = (line, hc, px) => 7 * line + (hc ? 25 + 5 * SP.edge(1, px) : 19 + 4 * SP.edge(1, px));
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
   /* Whether the side bar the conversation opens in is shown, read before it is opened, so that the step leaves it as it
@@ -165,10 +183,10 @@ async function run(t) {
           check(!!end, `${name}: the log stays at its end as the box grows under the card`, end ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAtEnd);
         }
         check(near(b.live.top, 0), `${name}: the box starts right where the card ends`, b.live.top);
-        check(lined ? b.bottom.width === 1 && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
+        check(lined ? hairline(b.bottom.width) && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
           `${name}: ${lined ? 'the card\'s lower edge is the box\'s divider, a 1px line in the panel\'s colour for it' : 'no line parts the card from the box under a command of one row'}`, { bottom: b.bottom, want: v.want.line });
         check(b.bottomRadius.every((r) => parseFloat(r) === 0) && b.marginBottom === 0, `${name}: the card's lower corners are square and nothing parts it from the box`, { radius: b.bottomRadius, margin: b.marginBottom });
-        check(b.live.top0.width === 0 && b.live.edge.every((e) => e.width === 1 && same(e.color, v.want.edge)),
+        check(b.live.top0.width === 0 && b.live.edge.every((e) => hairline(e.width) && same(e.color, v.want.edge)),
           `${name}: the box has the card's edge at its sides and foot and none at its top`, { top: b.live.top0, edge: b.live.edge, want: v.want.edge });
         check(b.live.radius.map(parseFloat).join(' ') === '0 0 8 8' && b.live.marginBottom === 4 && same(b.live.fill, b.fill) && same(b.live.fill, v.want.well),
           `${name}: its lower corners are round, 4px under it the next row, and its fill the card's, the page's well`, { radius: b.live.radius, margin: b.live.marginBottom, fill: b.live.fill, card: b.fill, want: v.want.well });
@@ -216,16 +234,16 @@ async function run(t) {
       const long = v.boxes.find((b) => b.command === FRAME.long.command);
       if (check(!!long && !!long.more && !!long.open, `${name}: the box of "${FRAME.long.command}" shows its count of more lines and Open in editor`, long)) {
         check(long.moreText.trim() === `${FRAME.long.more} more lines`, `${name}: the count says ${FRAME.long.more} more lines`, long.moreText);
-        check(near(long.more.h, long.more.lh + 8) && near(long.more.lh, long.line), `${name}: the count's button is its line, the output's, and 8px high`, long.more);
+        check(near(long.more.h, moreHigh(long.more.lh, PX)) && near(long.more.lh, long.line), `${name}: the count's button is its line, the output's, and 8px high`, long.more);
         check(near(long.more.top, long.lastLine - 1) && near(long.open.top, long.lastLine + 3) && near(long.open.h, long.line),
           `${name}: the button starts 1px over the line after the output, Open in editor 3px under it, on a line of the output's`, { more: long.more, open: long.open, last: long.lastLine });
-        const h = 7 * long.line + (hc ? 30 : 23);
+        const h = foldedHigh(long.line, hc, PX);
         check(near(long.h, h), `${name}: the box is its seven lines and ${hc ? '30px, the line over its output among them' : '23px'} high`, { h: long.h, want: h, line: long.line });
       }
       const parted = v.boxes.find((b) => b.command === FRAME.parted.command);
       if (check(!!parted && parted.rows.length === 2, `${name}: the box of the 41-character command has its output's row`, parted)) {
-        check(near(parted.rows[1].top, 1 + parted.line + 12), `${name}: the line over its output is as far under the box's top as the command's row is high`, { line: parted.rows[1].top, row: parted.rows[0].h });
-        check(parted.rows[1].line.width === 1 && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, 1px in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
+        check(near(parted.rows[1].top, SP.edge(1, PX) + parted.line + 12), `${name}: the line over its output is as far under the box's top as the command's row is high`, { line: parted.rows[1].top, row: parted.rows[0].h });
+        check(hairline(parted.rows[1].line.width) && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, 1px in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
       }
       const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name} with four Bash boxes: "ls src" with five lines of output and under them, a little apart, "7 more lines" with an arrow at the left and Open in editor at the right; the 41-character "ls -la src && echo ..." with a line between it and its output; "sleep 30" and the "for" loop each with their ticks. Each command 6px under its box's top. Not: a count of more lines pressed against the last line of output, a box with a live part under it.` };
@@ -233,6 +251,56 @@ async function run(t) {
       else if (tag === 'light') await shot('claude-shell-frame-06-light', opts);
       else if (tag === 'high-contrast') await shot('claude-shell-frame-07-high-contrast', opts);
       else await shot('claude-shell-frame-08-high-contrast-light', opts);
+    }
+
+    /* ---------- the system's bars turning ---------- */
+    await theme('Dark 2026');
+    await read(c.f, 'dark', 'Dark 2026', (x) => x.boxes.length >= 2 + FRAME.live.length);
+    /* The page's probe (a hidden block 50px wide that scrolls) turned as a change of the system's setting turns it, the
+       same on every system: its bar taken away and its inner box 2px narrower than its own for a bar that takes room
+       (`turn` 'stand'), as wide for one that floats ('float'), as the page made it (null); while it is turned, the log
+       2px narrower with the body's attribute, as the log's lane changes with it where the system's bars float (a
+       page's style of the step's own, gone with the probe's). The body's attribute, the log's width and the
+       ResizeObserver loops the page has reported; the log's width that of its content box, which the page's observer
+       watches. */
+    const bars = (turn) => c.f.evaluate((how) => {
+      const probe = [...document.body.children].find((e) => e.getAttribute('aria-hidden') === 'true' && /overflow-y: scroll/.test(e.style.cssText) && /width: 50px/.test(e.style.cssText));
+      if (!probe) return null;
+      if (how !== undefined) {
+        probe.dataset.testWas = probe.dataset.testWas || probe.style.cssText;
+        let lane = document.getElementById('test-bars-turn');
+        if (how === null) { probe.style.cssText = probe.dataset.testWas; delete probe.dataset.testWas; if (lane) lane.remove(); } else {
+          if (!lane) { lane = document.createElement('style'); lane.id = 'test-bars-turn'; lane.textContent = 'body[data-standing-bars] #log { padding-right: 2px !important; }'; document.head.append(lane); }
+          probe.style.scrollbarWidth = 'none';
+          probe.style.boxSizing = 'border-box';
+          probe.style.borderRight = how === 'stand' ? '2px solid transparent' : '0';
+        }
+      }
+      const log = document.getElementById('log');
+      const ls = log ? getComputedStyle(log) : null;
+      return { attr: document.body.hasAttribute('data-standing-bars'), width: log ? Math.round((log.clientWidth - parseFloat(ls.paddingLeft) - parseFloat(ls.paddingRight)) * 100) / 100 : null,
+        loops: (window.__t3Errors || []).filter((x) => /ResizeObserver loop/.test(x)) };
+    }, turn).catch(() => null);
+    const barsAre = (attr) => until(async () => { const x = await bars(); return x && x.attr === attr ? x : null; }, 5000, 50);
+    /* Two frames, for a loop the last one met to be reported. */
+    const frames = () => c.f.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
+    const barsWere = await bars();
+    if (check(!!barsWere, 'the page has its probe of the system\'s scroll bars', barsWere)) {
+      await bars('float');
+      const floated = await barsAre(false);
+      await frames();
+      await bars('stand');
+      const stood = await barsAre(true);
+      await frames();
+      await bars(null);
+      const put = await barsAre(barsWere.attr);
+      await frames();
+      const after = await bars();
+      check(!!floated && !!stood && !!put, 'the body loses data-standing-bars as the probe\'s bar floats, has it as the bar takes room, and is as it was once the probe is', { was: barsWere, floated, stood, put });
+      check(!!floated && !!stood && stood.width !== floated.width, 'the log\'s width changes with the attribute', { floated: floated && floated.width, stood: stood && stood.width });
+      check(!!after && after.loops.length === 0, 'as the system\'s bars turn, the page reports no ResizeObserver loop', after && after.loops);
+      await shot('claude-shell-frame-10-bars-turned', { features: ['claude-standing-bars-turn'], part: common.EDITOR,
+        expect: 'The Claude Code conversation in Dark 2026 with its four Bash boxes, after the system\'s scroll bars were turned to float over the page, to take room and back: the log\'s scroll bar at its right edge where it was, the boxes where they were. Not: an error box or "Something went wrong", a box moved sideways or cut at its right.' });
     }
 
     /* ---------- the fill in the side bar ---------- */
@@ -300,4 +368,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readFrame };
+module.exports = { run, readFrame, moreHigh, foldedHigh };
