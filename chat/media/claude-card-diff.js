@@ -16,7 +16,9 @@
  *   when they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the
  *   pieces of one that the other lacks are marked, the marks between which only spaces lie joined. A single word
  *   changed into another that keeps most of its letters marks the letters that differ. Two lines that keep less than
- *   half of what they say are not alike enough, and none of theirs is marked.
+ *   half of what they say are not alike enough, and none of theirs is marked. A line a call's row cuts short is told by
+ *   what it shows and what its end lost that it keeps (media/claude-line-cut.js), so that the same line can be marked on
+ *   a narrow row and not on a wide one, as the panel's new look marks it.
  * - Its code in colour (codeOf): the lines of each side, the old one without the added lines and the new one without
  *   the removed ones, are coloured by highlight.js in the language the file's name gives (languageOf), as one text so
  *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), the names and
@@ -144,14 +146,18 @@
     return 2 * (o + r) >= (2 / 3) * (e + t).length ? [o, r - back] : null;
   }
 
-  /* The characters row `row` changed against its partner `partner` (both { k, t, o?, n? }), as [start, end] ranges of
-     its text in order; [] for two lines not alike enough. */
+  /* The characters row `row` changed against its partner `partner` (both { k, t, o?, n?, follows? }), as [start, end]
+     ranges of its text in order; [] for two lines not alike enough. A line cut short (media/claude-line-cut.js) is told
+     with the characters its end lost that it keeps (`follows`), and its ranges stop at its text: two such lines are
+     alike enough when they keep half of what they say with those, or half of what each of them shows. */
   function changedIn(row, partner) {
     if (!row || !partner || (row.k !== '-' && row.k !== '+')) return [];
-    const mine = textOf(row);
+    const own = textOf(row);
     const theirs = textOf(partner);
-    const del = row.k === '-' ? mine : theirs;
-    const add = row.k === '-' ? theirs : mine;
+    const [was, now] = row.k === '-' ? [row, partner] : [partner, row];
+    const del = textOf(was) + (was.follows || '');
+    const add = textOf(now) + (now.follows || '');
+    const mine = row.k === '-' ? del : add;
     const parts = diffPieces(piecesOf(del), piecesOf(add));
     if (!parts) return [];
     const changes = parts.filter((x) => x.added || x.removed);
@@ -184,7 +190,7 @@
     /* A line of a file that only gained or lost indentation marks what it has more, not its whole indentation. */
     if (numbered(row) && numbered(partner) && out.length && out[0][0] === 0) {
       const lead = (t) => /^[ \t]*/.exec(t)[0];
-      const M = lead(mine);
+      const M = lead(own);
       const D = lead(theirs);
       if (out[0][1] <= M.length) {
         if (D.startsWith(M)) out.shift();
@@ -196,17 +202,28 @@
       if (n > 0 && r[1] < mine.length) r[1] = r[0] + n;
     }
     const solid = (t) => t.replace(/\s/g, '').length;
-    if (!(kept >= 0.5 * Math.max(solid(del), solid(add)) || !!trimmed)) return [];
-    return out.filter(([a, b]) => a < mine.length && b > a).map(([a, b]) => [a, Math.min(b, mine.length)]);
+    const half = (...texts) => 0.5 * Math.max(...texts.map(solid));
+    /* Whether the lines as shown keep half of what they show, for two of which either is cut short. */
+    const shownAlike = () => {
+      const p = diffPieces(piecesOf(textOf(was)), piecesOf(textOf(now)));
+      return !!p && p.filter((x) => !x.added && !x.removed).reduce((n, x) => n + x.value.join('').trim().length, 0) >= half(textOf(was), textOf(now));
+    };
+    if (!(kept >= half(del, add) || !!trimmed || (!!(was.follows || now.follows) && shownAlike()))) return [];
+    return out.filter(([s, e]) => s < own.length && e > s).map(([s, e]) => [s, Math.min(e, own.length)]);
   }
 
-  /* The characters each changed row of `rows` changed, by index: { index: [[start, end], …] }. */
-  function marksOf(rows) {
+  /* The characters each changed row of `rows` changed, by index: { index: [[start, end], …] }. `drawn(i)`, where it
+     gives one, is row i as a call's row draws it, cut short (media/claude-line-cut.js): the row is paired as it is, its
+     characters told from what is drawn of it and given as ranges of its whole text. */
+  function marksOf(rows, drawn) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();
+    const as = (i) => (drawn && drawn(i)) || list[i];
     for (const [i, j] of partners(list)) {
-      const r = changedIn(list[i], list[j]);
-      if (r.length) out.set(i, r);
+      const row = as(i);
+      const from = row !== list[i] && row.cut ? row.cut[0] : 0;
+      const r = changedIn(row, as(j));
+      if (r.length) out.set(i, from ? r.map(([s, e]) => [s + from, e + from]) : r);
     }
     return out;
   }
@@ -451,18 +468,19 @@
   }
 
   /* What draws the rows of a change of file `path` (media/chat.js drawChange): given the change's rows, a function that
-     fills the text span of row `i`, in the coloured pieces `tokens` where given (colorsOf's) and else its own. */
+     fills the text span of row `i`, in the coloured pieces `tokens` where given (colorsOf's) and else its own, with the
+     characters `marked` marked where given (changePainter's marksOf) and else those marksOf gives. */
   function painter(hl, path, doc) {
     const language = languageOf(hl, path);
     return (rows) => {
       const list = Array.isArray(rows) ? rows : [];
       const marks = marksOf(list);
       let code = null;
-      return (i, span, tokens) => {
+      return (i, span, tokens, marked) => {
         const r = list[i];
         if (!r) return;
         if (!tokens && !code) code = language ? codeOf(hl, list, language) : new Map();
-        paintText(doc, span, textOf(r), tokens || code.get(i) || [], marks.get(i) || [], r.k);
+        paintText(doc, span, textOf(r), tokens || code.get(i) || [], marked || marks.get(i) || [], r.k);
       };
     };
   }
@@ -516,19 +534,29 @@
   /* What draws the rows of change `change` ({ path, rows }) on a call's row or a request card (media/chat.js
      drawChange), as painter does those of one file: each stretch of the rows (stretchesOf), as the Claude Code panel's
      new look colours each stretch between those of a diff by itself, coloured and marked by itself, in the language of
-     its file. The function it gives for the rows fills the text span of row `i`, in the coloured pieces `tokens` where
-     given; its colorsOf(shown) gives those of rows `shown` as a call's row draws them (colorsOf above). */
+     its file. The function it gives for the rows fills the text span of row `i`, in the coloured pieces `tokens` and
+     with the characters `marked` marked where given; its colorsOf(shown) gives those of rows `shown` as a call's row
+     draws them (colorsOf above), and its marksOf(shown, index) the characters each of the rows changed, by index, told
+     as rows `shown` draw rows `index` of them (marksOf above, as the panel's new look tells a line it cuts short). */
   function changePainter(hl, change, doc) {
     const path = change && typeof change.path === 'string' ? change.path : '';
     return (rows) => {
       const list = Array.isArray(rows) ? rows : [];
       const at = new Map();
-      for (const [file, start, end] of stretchesOf(list, path)) {
+      const stretches = stretchesOf(list, path);
+      for (const [file, start, end] of stretches) {
         const paint = painter(hl, file, doc)(list.slice(start, end));
         for (let i = start; i < end; i++) at.set(i, [paint, i - start]);
       }
-      const paint = (i, span, tokens) => { const x = at.get(i); if (x) x[0](x[1], span, tokens); };
+      const paint = (i, span, tokens, marked) => { const x = at.get(i); if (x) x[0](x[1], span, tokens, marked); };
       paint.colorsOf = (shown) => colorsOf(hl, change, shown);
+      paint.marksOf = (shown, index) => {
+        const drawnAt = new Map();
+        (Array.isArray(index) ? index : []).forEach((x, k) => { if (x >= 0 && shown && shown[k]) drawnAt.set(x, shown[k]); });
+        const out = new Map();
+        for (const [, start, end] of stretches) for (const [j, m] of marksOf(list.slice(start, end), (k) => drawnAt.get(start + k))) out.set(start + j, m);
+        return out;
+      };
       return paint;
     };
   }

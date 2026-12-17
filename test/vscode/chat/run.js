@@ -5327,6 +5327,12 @@ async function main() {
     /* The keyboard's focus on a Claude Code page's call rows: a head's and No problems reported's ring, a file name's
        reach, Request's ink and underline, and no Open diff while the focus is on an edit's count (lib/claude-call-focus.js). */
     if (!real && step('claude-call-focus')) await require('./lib/claude-call-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long line a Claude Code page's call row cuts short, marked as the Claude Code panel's new look marks it: by what the
+       row shows of it, so on a narrow page and not on a wide one (lib/claude-long-word-marks.js). */
+    if (!real && step('claude-long-word-marks')) await require('./lib/claude-long-word-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code turn stopped by refusing an MCP call with arguments: the MCP row's Declined clear of its name, the
+       Interrupted row, the next message, and what each width draws written out as a note (lib/claude-mcp-stopped.js). */
+    if (!real && step('claude-mcp-stopped')) await require('./lib/claude-mcp-stopped').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
