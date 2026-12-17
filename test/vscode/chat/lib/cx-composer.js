@@ -16,7 +16,8 @@
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it.
- *   cx-composer-page   another new conversation: a 6000-character paste stays in the box as words; the page's notes in
+ *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
+ *                      its first words and Show in text field, which puts the words back, and × takes it away; the page's notes in
  *                      one place of toasts, the newest first and three shown; the button back to the end of a long log,
  *                      marked with a dot once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
@@ -346,14 +347,33 @@ async function pageStep(t) {
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
   const read = () => chat.evaluate((n) => {
     const box = document.getElementById('input');
-    const cards = [...document.querySelectorAll('#dock .att-card, #dock .att-paste, #composer .att-card, #composer .att-paste')].filter((c) => c.getBoundingClientRect().width > 0);
-    return { chars: box.value.length, whole: box.value.length === n, cards: cards.length };
+    const shown = (c) => c.getBoundingClientRect().width > 0;
+    const cards = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].filter(shown);
+    const card = cards[0];
+    const show = card && card.querySelector('.cx-paste-show');
+    const x = card && card.querySelector('.att-remove');
+    return { chars: box.value.length, whole: box.value.length === n, cards: cards.length,
+      name: card ? (card.querySelector('.att-name') || {}).textContent || '' : '', show: show && shown(show) ? show.textContent.trim() : '',
+      sub: card ? ((card.querySelector('.cx-paste-sub') || {}).textContent || '') : '', remove: x ? x.getAttribute('aria-label') : '',
+      above: card ? card.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1 : false };
   }, words.length);
-  const pasted = await until(() => read().then((r) => (r.chars ? r : null)), 8000);
-  check(!!pasted && pasted.whole && pasted.cards === 0,
-    'a 6000-character paste goes into the message box as its words, with no card of its own, as on the other agents\' pages', pasted || await read());
+  const pasted = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
+  check(!!pasted && pasted.chars === 0 && pasted.cards === 1,
+    'a 6000-character paste leaves the message box empty and becomes one card of its own, as on Codex\'s page', pasted || await read());
+  check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
+    && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
+    'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box holds many lines of pasted words ("line 0118 of a long paste...." and the lines before it, one under the other), the box taller and scrolled to its end with a scroll bar, so its top line may be cut by the box\'s edge. No "Pasted text" card or any attachment card above or in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it: a note icon, "Reply with exactly: PASTED. The lines below are filler. line 0000 of a long paste…" on one line cut with "…", and under it "Show in text field ›" underlined, and a × at the card\'s right. No pasted words in the box.' });
+  await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
+  const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
+  check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
+  await chat.fill('#input', '');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
+  const again = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
+  if (again) await chat.click('#dock .att-paste .att-remove, #composer .att-paste .att-remove');
+  const taken = await until(() => read().then((r) => (!r.cards ? r : null)), 5000);
+  check(!!again && !!taken && taken.chars === 0, 'its × takes the card away and puts nothing in the box', taken || await read());
   await chat.fill('#input', '');
 
   /* The page's notes, as the host and the page give them: three by their words, one with its level. */

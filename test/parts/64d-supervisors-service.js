@@ -29,7 +29,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const world = (name) => {
     done();
     const dir = tmp(`sup-service-${name}`);
-    const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]) };
+    const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]), typed: new Map() };
     w.add = (key, over = {}) => { w.sessions = w.sessions.filter((c) => c.key !== key).concat([Object.assign({ key, title: key, activity: 'stopped', open: true, running: true }, over)]); };
     worlds.push(w);
     w.svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => w.sessions, actsFor: (k) => w.acts.has(k),
@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       close: async (k, confirmed) => { w.closed.push([k, confirmed]); return confirmed ? { outcome: 'closed', reason: '' } : { outcome: 'busy', reason: 'it is working' }; },
       resume: async () => ({ outcome: 'opened', reason: '', opened: true }),
       open: async () => ({ outcome: 'submitted', reason: '' }), setModel: async () => ({ outcome: 'set', reason: '' }),
-      draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [],
+      draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [], lastTyped: (k) => w.typed.get(k) || null,
       confirm: async (...a) => { w.confirms.push(a); return w.yes; } });
     return w;
   };
@@ -135,6 +135,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['submitted', OBS, ['From your lead supervisor "Codex supervisor": from now on your lead supervisor is "Night supervisor".', 'Night supervisor takes over.']],
       'the hand-over note reaches the conversation and the other supervisor leads it');
     eq(w.delivered.some(([k, t]) => k === OBS && /you now lead "Fix the build"/.test(t)), true, 'the new lead is told that it leads the conversation');
+  }
+
+  /* ── The user's yes counts as soon as it reaches the supervisor, before its source writes it into its record ── */
+  {
+    const w = world('take-lead-fresh-yes');
+    w.add(SUP, { title: 'Codex supervisor' }); w.add(OBS, { title: 'Night supervisor', lastUserAt: clock - 60000 }); w.add(M, { title: 'Fix the build' });
+    table.setManaged(SUP, [M], {}, { dir: w.dir, now: 1 });
+    table.setManaged(OBS, [M], {}, { dir: w.dir, now: 2 });
+    const takeLead = (ask) => ({ action: 'take-lead', to: M, text: '', steward: OBS, ask, caller: OBS, via: 'tool', call: { tool: 'supervise_take_lead', key: M, ask } });
+    const asked = request(w, takeLead(true));
+    await w.svc.pass();
+    clock += 2000;
+    const early = request(w, Object.assign(takeLead(false), { at: clock }));
+    await w.svc.pass();
+    clock += 2000;
+    w.typed.set(OBS, { text: 'Yes, take it over.', at: clock - 1000 });
+    const yes = request(w, Object.assign(takeLead(false), { at: clock }));
+    await w.svc.pass();
+    eq([answer(w, asked).outcome, answer(w, early).outcome, /has not answered since you asked/.test(answer(w, early).reason), answer(w, yes).outcome,
+      table.state(w.dir).leads[M].pending && table.state(w.dir).leads[M].pending.to],
+    ['ask', 'refused', true, 'pending', OBS],
+    'a yes typed after the question counts while the supervisor\'s listed time still names the message before it');
   }
 
   /* ── Close, a handoff, and a move ── */

@@ -795,14 +795,17 @@ a.relay-name:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
+/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them: its highlight's words, and
+   the fill it shows, which is its highlight (24% purple) over its message's purple fill (10%, 6% in a light theme) over
+   the page, so here one fill of the page with 31.6% of that purple (18.2% in a light theme) on top of your message's
+   own fill. */
 .msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #a855f7 21%, var(--page-bg));
-  --sup-own-fg: #d8b4fe;
+  --sup-own-bg: color-mix(in srgb, #c084fc 31.6%, var(--page-bg));
+  --sup-own-fg: #e9d5ff;
 }
 body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #7c3aed 13%, var(--page-bg));
-  --sup-own-fg: #5b21b6;
+  --sup-own-bg: color-mix(in srgb, #7c3aed 18.2%, var(--page-bg));
+  --sup-own-fg: #4c1d95;
 }
 /* In a high contrast theme the supervisor's sentences keep a purple fill, as Claude Code Plus highlights them there; a
    high contrast light theme takes the fill and words of a light one. */
@@ -1290,8 +1293,7 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
-   has more. */
+/* A reply's table (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that has more. */
 .md-table {
   display: flex;
   flex-direction: column;
@@ -1316,9 +1318,9 @@ body.vscode-high-contrast .md table {
 .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-/* On a Claude Code page the box is what has the table's edge, rounded corners and fill, as the Claude Code panel's new
-   look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it, which has
-   none of them. */
+/* On a Claude Code or OpenCode page the box is what has the table's edge, rounded corners and fill, as the Claude Code
+   panel's new look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it,
+   which has none of them. */
 body .md .md-table.boxed {
   display: block;
   box-sizing: border-box;
@@ -1442,22 +1444,22 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply on a Codex or OpenCode page (a Claude Code page's below); a Codex reply has its … and Branch
+   pointer is on the reply on a Codex page (a Claude Code or OpenCode page's below); a Codex reply has its … and Branch
    in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
 }
-/* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
-   conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the pointer
-   or the focus is on it or it is bookmarked, and else not, keeping their place. */
-body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
+/* On a Claude Code or OpenCode page they show as the Claude Code panel's new look shows them: under the last reply of
+   the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the
+   pointer or the focus is on it or it is bookmarked, and else not, keeping their place. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
 }
 .reply-act {
@@ -8870,9 +8872,10 @@ body .msg.reply.tl > .reply-acts {
     height: auto;
     margin: 0;
   }
-  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
-     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
-  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+  /* On a Claude Code or OpenCode page a row of words' line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its
+     stamp's. */
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl > .meta:not(.with-figures) {
     line-height: 16px;
   }
 }

@@ -11,14 +11,15 @@
  *
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
- *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser? } } }
+ *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, standby? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.
  * `lastTurnByUser` is false, and only then given, when the turn that ended last had no message from the user and one
  * from another conversation or a notice (chat/src/host/turn-owner.js). `quietAt`, given only then, is when the turn
  * that ended last ended, when it answered with quiet replies only (chat/src/host/quiet-turn.js); `lastReplyAt` then
- * leaves that reply out.
+ * leaves that reply out. `standby` is true, and only then given, for one made for a page that waits for its first
+ * message, with no thread (host.js standsBy): no conversation yet, which the windows' lists leave out (alive.js).
  */
 const fs = require('fs');
 const path = require('path');

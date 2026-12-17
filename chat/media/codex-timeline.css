@@ -1389,7 +1389,7 @@ body.cx-tl #log .changes-card .changes-head.cx-changes-head {
   z-index: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
 }
@@ -1420,6 +1420,82 @@ body.cx-tl #log .changes-card .cx-changes-head:focus-within .changes-counts {
 body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
+}
+/* The card as Codex's page draws it, in every theme, high contrast too: on the page's own ground (the editor's
+   background at half strength over it) in a 1px edge of the words' colour at 8%, rounded 10px; its head 64px high, 12px
+   in at either side; the icon 24px, in the words' colour at 65%, in the middle of a 40px cell with no block under it;
+   the title 13px and medium; the counts 12px, on one line under it, 4px apart; Undo and View changes 28px high, rounded
+   10px, in 12px words, Undo's arrow 14px, View changes on a 2.5% fill in a 1px edge at 8% of the words' colour. Where the
+   card is narrow the title and the counts give up their room first, cut at the edge, and are gone before Undo and View
+   changes give up any. */
+body.cx-tl #log .changes-card .changes-box {
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 50%, transparent);
+}
+body.cx-tl #log .changes-card .changes-head {
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 12px;
+}
+body.cx-tl #log .changes-card .changes-icon {
+  width: 40px;
+  height: 24px;
+  border-radius: 0;
+  background: none;
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+body.cx-tl #log .changes-card .changes-icon .codicon {
+  font-size: 24px;
+}
+body.cx-tl #log .changes-card .changes-words {
+  overflow: hidden;
+}
+body.cx-tl #log .changes-card .changes-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19.5px;
+}
+body.cx-tl #log .changes-card .changes-counts,
+body.cx-tl #log .changes-card .cx-changes-hover {
+  height: 18px;
+  font-size: 12px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+body.cx-tl #log .changes-card .changes-counts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+body.cx-tl #log .changes-card .changes-undo,
+body.cx-tl #log .changes-card .changes-view {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 10px;
+}
+body.cx-tl #log .changes-card .changes-undo {
+  border: 1px solid transparent;
+}
+body.cx-tl #log .changes-card .changes-undo .codicon {
+  font-size: 14px;
+}
+body.cx-tl #log .changes-card .changes-view {
+  margin-left: -2px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  background: color-mix(in srgb, var(--vscode-foreground) 2.5%, transparent);
+  color: var(--vscode-foreground);
+}
+body.cx-tl #log .changes-card .changes-view:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+body.cx-tl #log .changes-card .changes-view[hidden],
+body.cx-tl #log .changes-card .changes-undo[hidden] {
+  display: none;
 }
 /* The card stands at the log's edge, under the reply's words, with no dot of its own, as on Codex's page: it is a card
    only Codex's page has, not one of the rows the other pages share, which keep their dots. Its file rows run from the

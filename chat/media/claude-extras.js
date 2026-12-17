@@ -1509,6 +1509,32 @@
     return `${countText(x.inputTokens || 0)} input, ${countText(x.outputTokens || 0)} output, ${countText(x.cacheReadInputTokens || 0)} cache read, `
       + `${countText(x.cacheCreationInputTokens || 0)} cache write${Number(x.webSearchRequests) > 0 ? `, ${countText(x.webSearchRequests)} web search` : ''}`;
   }
+  /* A model as the panel's Usage by model names it: a Claude model by its family and version, with " Fast" for a fast
+     one and " (1M)" for its 1M context window (global.anthropic.claude-opus-5-5[1m] is "Opus 5.5 (1M)"); any other id,
+     or one with more after its date and version than the panel reads, as reported. */
+  function usageModelName(id) {
+    const s = String(id || '');
+    const one = /\[1m\]$/i.test(s);
+    const m = /(?:^|[^a-z0-9])claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:-(\d{1,2}))?((?:[-@].*)?)$/i.exec(s.replace(/\[[12]m\]$/i, ''));
+    if (!m) return s;
+    const rest = m[4].toLowerCase();
+    if (!/^(?:-fast|-latest)?(?:-v\d{1,3}@\d{8}|[-@]\d{8})?(?:-v\d{1,3}(?::\d{1,3})?)?$/.test(rest) && !/^[-@]\d{8}-fast$/.test(rest)) return s;
+    const family = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    return `${family} ${m[2]}${m[3] ? `.${m[3]}` : ''}${/-fast(?![a-z0-9])/.test(rest) ? ' Fast' : ''}${one ? ' (1M)' : ''}`;
+  }
+  /* The models of a session's usage under the panel's names, those of one name added up into one, in the order first
+     reported. */
+  function usageModels(list) {
+    const by = new Map();
+    for (const m of list) {
+      const label = usageModelName(m.model);
+      const had = by.get(label);
+      if (!had) { by.set(label, { ...m, label }); continue; }
+      for (const k of ['inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens', 'webSearchRequests']) had[k] = (Number(had[k]) || 0) + (Number(m[k]) || 0);
+      if (m.costUsd != null) had.costUsd = (Number(had.costUsd) || 0) + Number(m.costUsd);
+    }
+    return [...by.values()];
+  }
   /* A plan's name: as given when it has capitals or spaces, else each word of max_5x capitalized ("Max 5x"). */
   function planName(p) {
     const v = String(p || '');
@@ -1569,9 +1595,9 @@
       const n = (v) => (Number(v) || 0).toLocaleString('en-US');
       const rows = [...(f.costUsd == null ? [] : [['Estimated cost', costText(total)]]), ['API time', durationText(f.apiMs)], ['Elapsed time', durationText(f.wallMs)],
         ['Lines changed', `${n(f.added)} added, ${n(f.removed)} removed`]];
-      const models = (d && Array.isArray(d.models) ? d.models : []).filter((m) => m && typeof m.model === 'string').map((m) => {
+      const models = usageModels((d && Array.isArray(d.models) ? d.models : []).filter((m) => m && typeof m.model === 'string')).map((m) => {
         const c = Number(m.costUsd);
-        return { label: m.model, cost: m.costUsd == null ? '' : costText(c, total > 0.5 && (c === 0 || c >= 0.005) ? 2 : 4), tokens: tokensLine(m) };
+        return { label: m.label, cost: m.costUsd == null ? '' : costText(c, total > 0.5 && (c === 0 || c >= 0.005) ? 2 : 4), tokens: tokensLine(m) };
       });
       usage = { kind: 'session', rows, models };
     } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
@@ -2233,12 +2259,16 @@
     /* ---------- Account and usage ---------- */
 
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
-       and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. */
+       and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
+       Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. */
     function drawUsage(d) {
       const v = usageView(d, at());
       const acct = section('Account');
-      acct.append(rowsOf(v.account.map(([label, value]) => ({ label, value }))));
+      const acctRows = rowsOf(v.account.map(([label, value]) => ({ label, value })));
+      acctRows.classList.add('cl-usage-account');
+      acct.append(acctRows);
       const use = section('Usage');
+      for (const s of [acct, use]) s.querySelector('.cl-section-title').classList.add('cl-spoken');
       if (v.usage.kind === 'limits') {
         for (const b of v.usage.bars) {
           const bar = el('div', `cl-usage-bar${b.percent >= 100 ? ' full' : ''}`);
@@ -2256,10 +2286,15 @@
           use.append(bar);
         }
       } else if (v.usage.kind === 'session') {
-        use.append(el('h4', 'cl-usage-sub', 'Session'), rowsOf(v.usage.rows.map(([label, value]) => ({ label, value }))));
+        const rows = rowsOf(v.usage.rows.map(([label, value]) => ({ label, value })));
+        rows.classList.add('cl-usage-session');
+        use.append(el('h4', 'cl-usage-sub', 'Session'), rows);
         if (v.usage.models.length) {
           const list = el('div', 'cl-usage-models');
-          list.append(el('span', 'cl-label', 'Usage by model'));
+          const title = el('span', 'cl-label cl-usage-models-title', 'Usage by model');
+          title.setAttribute('role', 'heading');
+          title.setAttribute('aria-level', '6');
+          list.append(title);
           for (const m of v.usage.models) {
             const row = el('div', 'cl-usage-model');
             row.append(el('span', 'cl-value', m.label));
@@ -4913,5 +4948,5 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
 }));

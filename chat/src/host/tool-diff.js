@@ -151,6 +151,9 @@ function rowSides(item) {
 /* `asked`: the diff of the request the call waits on, if it does (waitingSides()). */
 function toolDiffSides(item, now, asked = null) {
   if (!item || item.kind !== 'tool') return null;
+  /* A call that ended in an error, as one you declined, left the file as it was: the diff is what it asked for, not
+     the file read now. */
+  if (item.state === 'error') now = null;
   let input = null;
   try { input = JSON.parse(String(item.input || '')); } catch (_) { input = null; }
   if (input && typeof input !== 'object') input = null;
