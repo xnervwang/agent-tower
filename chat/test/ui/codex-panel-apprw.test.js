@@ -70,16 +70,15 @@ test('where the row is no wider than 440px, the approval mode shows only its ico
   assert.doesNotMatch(CHROME, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'its icon shows at every width');
 });
 
-test('only there and where the row has no room for every part whole: in a wider row its words show, the send button staying in the box', () => {
-  const given = 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {\n  display: none;\n}';
-  assert.ok(CHROME.includes(given), 'its words given up whole where the row has no room (codex-panel-idewidth.test.js)');
-  const rest = CHROME.replace(atRule(CHROME, NARROW) || '', '').replace(given, '');
+test('only there: in a wider row its words show whatever else gives way, the send button staying in the box', () => {
+  assert.doesNotMatch(CHROME, /data-cx-icons~="mode"/, 'not given up for room (codex-panel-cxtoolbar2.test.js)');
+  const rest = CHROME.replace(atRule(CHROME, NARROW) || '', '');
   assert.doesNotMatch(rest, /\.cx-mode-words[^{]*\{[^}]*display:\s*none/, 'no other rule hides its words');
   assert.deepEqual(['min-width', 'overflow', 'text-overflow'].map((p) => value(rule(CHROME, '.cx-mode .cx-mode-words'), p)), ['0', 'hidden', 'ellipsis']);
   const wide = atRule(CHROME, '@container composer (min-width: 401px)');
   assert.ok(wide, 'a rule for a box wider than the narrow one');
-  assert.deepEqual(['flex', 'min-width'].map((p) => value(rule(wide, 'body.cx-chrome #tools .send-group'), p)), ['0 1 auto', '54px'],
-    "the send button's group gives way down to the approval mode's icon and the send button");
+  assert.deepEqual(['flex', 'min-width'].map((p) => value(rule(wide, 'body.cx-chrome #tools .send-group'), p)), ['none', '54px'],
+    "the send button's group keeps the approval mode's width, its words whole or its icon alone");
 });
 
 test('its hover is Change permissions at every width, and a screen reader is given its name', () => {
@@ -102,8 +101,8 @@ test('in a side bar 240 pixels wide the buttons stay on one line under the model
   const gap = px(value(tools, 'gap'));
   const button = px(value(rule(CSS, '.tool-btn'), 'width'));
   const margin = 2 * px(value(rule(CSS, '.pill'), 'margin'), 1);
-  /* IDE context its icon alone, as in a row no wider than 440px. */
-  const ide = value(rule(atRule(CHROME, '@container tools (max-width: 440px)'), 'body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display') === 'none'
+  /* IDE context its icon alone, as in a row no wider than 325px. */
+  const ide = value(rule(atRule(CHROME, '@container tools (max-width: 325px)'), 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display') === 'none'
     ? px(value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'min-width')) + margin : Infinity;
   const narrow = atRule(CHROME, NARROW);
   const mode = value(rule(narrow, WORDS), 'display') === 'none'

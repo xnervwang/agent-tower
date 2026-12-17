@@ -47,7 +47,7 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
 const SWITCHES = 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx';
 const WORDS = 'body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon)';
 
-test('Plan and IDE context keep their icons and take for their words only the room the row has left, up to their own width', () => {
+test('Plan and IDE context keep their width, their icons and their words whole, the model\'s name giving way first', () => {
   const box = rule(CHROME, SWITCHES);
   assert.ok(box, 'a rule for the two switches on a Codex page');
   /* Their icon alone: the pill's padding on both sides and the switch's 12px icon. */
@@ -55,7 +55,7 @@ test('Plan and IDE context keep their icons and take for their words only the ro
   const ico = px(value(rule(CSS, '#tools .turn-toggle .codicon'), 'font-size'));
   assert.equal(2 * pad + ico, 28, "the pills' padding and the switches' icon");
   assert.equal(value(box, 'box-sizing'), 'border-box');
-  assert.equal(value(box, 'flex'), `100 1 ${2 * pad + ico}px`, 'from their icon alone, taking nearly all the room left');
+  assert.equal(value(box, 'flex'), 'none', 'not squeezed: codex-chrome.js has their words given up whole where the row has no room');
   assert.equal(value(box, 'min-width'), `${2 * pad + ico}px`, 'never narrower than their icon');
   assert.equal(value(box, 'max-width'), 'max-content', 'never wider than their words');
   assert.equal(value(rule(CHROME, 'body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon'), 'flex'), 'none', 'the icon does not shrink');
@@ -65,12 +65,14 @@ test('Plan and IDE context keep their icons and take for their words only the ro
     'the words shrink to nothing, cut short with an ellipsis on the way');
 });
 
-test("where the row is no wider than 440px, as Codex's footer hides its Plan label there, the two show their icons alone", () => {
+test("where the row is no wider than 440px, as Codex's footer hides its Plan label there, Plan shows its icon alone; IDE context where it is no wider than 325px", () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
-  assert.equal(value(rule(narrow, WORDS), 'display'), 'none');
-  assert.ok(!/\n\s*body\.cx-chrome #tools #(?:planToggle|ideCtx)[^{]*\{[^}]*display:\s*none/.test(CHROME.replace(narrow, '')),
-    'and only there: wider, their words take the room left');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools #planToggle > span:not(.codicon)'), 'display'), 'none');
+  const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
+  assert.equal(value(rule(narrower, 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
+  assert.ok(!/\n\s*body\.cx-chrome #tools #(?:planToggle|ideCtx)[^{]*\{[^}]*display:\s*none/.test(CHROME.replace(narrow, '').replace(narrower, '')),
+    'and only there: wider, their words are given up only where they do not fit (data-cx-icons)');
 });
 
 test("narrower still, the sub-agent filter's words are cut short, and only there", () => {
@@ -94,10 +96,10 @@ test('the least width of the row, with plan mode, IDE context and the sub-agent 
   const modelPad = 2 * px(value(rule(CSS, '.model-pill'), 'padding'), 1);
   const model = px(value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width')) + modelPad + margin;
   const send = px(value(rule(atRule(CHROME, '@container composer (min-width: 401px)'), 'body.cx-chrome #tools .send-group'), 'min-width'));
-  /* A switch at its least is its icon alone where the row is no wider than 440px; a switch with no rule for that keeps
-     its words, whose width no rule bounds. */
-  const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
-  const iconOnly = !!narrow && value(rule(narrow, WORDS), 'display') === 'none';
+  /* A switch at its least is its icon alone where its words are given up for room (codex-chrome.js data-cx-icons); a
+     switch with no rule for that keeps its words, whose width no rule bounds. */
+  const given = rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),\nbody.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon)');
+  const iconOnly = value(given, 'display') === 'none';
   const sw = iconOnly ? px(value(rule(CHROME, SWITCHES), 'min-width')) + margin : Infinity;
   const narrower = atRule(CHROME, '@container tools (max-width: 400px)');
   const subRule = narrower ? rule(narrower, 'body.cx-chrome #tools #subBtn') : null;
