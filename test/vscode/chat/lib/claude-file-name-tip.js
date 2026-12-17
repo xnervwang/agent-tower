@@ -9,7 +9,8 @@
  * (chat/media/claude-file-name-link.js tipOf, chat.js paintToolFile), in Dark 2026 and Light 2026:
  *   a file in a folder of the conversation's folder, its top, and one outside it
  *                        the name a link with an empty title, so that no hover shows on it, the row's own title
- *                        ("Show the input and result") not reaching it either; the rest of the path in the grey folder
+ *                        ("Show the input and result" on an Edit's and a Write's; a Read's row is a line that opens
+ *                        nothing and has none, chat/media/claude-read-row.js) not reaching it either; the rest of the path in the grey folder
  *                        after the name, its hover that folder: relative inside the conversation's folder, from the root
  *                        outside it, none at its top; what a screen reader hears of the row has the name and the folder
  *   Claude's plan file   written and edited: the row's words "plan", a link whose hover is the plan file's whole path,
@@ -19,7 +20,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { TIPS } = require('../helper/stand-in-turns/claude-file-name-tip');
-const { samePath, unquoted, opensPath } = require('./file-path-match');
+const { samePath, opensPath, heardWords } = require('./file-path-match');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-file-name-tip] Look at the notes, change them and plan the rest.';
@@ -87,7 +88,9 @@ async function run(t) {
         const r = row(tool, p);
         check(!!r && r.linked && r.words === path.basename(p) && r.titled && r.title === '' && r.plain && r.hover === '',
           `(${name}) ${label} of ${path.relative(folder, p)}: ${path.basename(p)} is a link with an empty title, so no hover shows on it`, r);
-        check(!!r && !!r.rowTitle && r.hover !== r.rowTitle, `(${name}) nor the row's own title "${r ? r.rowTitle : ''}"`, r);
+        /* A Read's row is a line that opens nothing, with no title of its own; an Edit's and a Write's open, and say so. */
+        if (tool === 'Read') check(!!r && r.rowTitle === '' && r.hover === '', `(${name}) nor the row's own: a Read's row opens nothing and has no hover`, r);
+        else check(!!r && !!r.rowTitle && r.hover !== r.rowTitle, `(${name}) nor the row's own title "${r ? r.rowTitle : ''}"`, r);
         check(!!r && !!r.folder && r.folder.words === 'tips' && r.folder.title === 'tips' && !r.folder.whole,
           `(${name}) the rest of its path, "tips", is the grey folder after the name, its hover the same`, r && r.folder);
       }
@@ -112,8 +115,8 @@ async function run(t) {
         else {
           const trees = [];
           for (let i = 0; i < await heads.count(); i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));
-          check(trees.some((s) => unquoted(s).includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
-          check(trees.some((s) => outside && unquoted(s).includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
+          check(trees.some((s) => heardWords(s).includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
+          check(trees.some((s) => outside && heardWords(s).includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
           check(trees.every((s) => !opensPath(s)), 'with no "Open <path>" in any of them', trees);
         }
       }

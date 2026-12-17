@@ -26,4 +26,10 @@ module.exports = ({ eq, root }) => {
   eq([opensPath('- button "Open /w/ws/tips/notes.txt"'), opensPath('- button "Open C:\\\\w\\\\ws\\\\notes.txt"'), opensPath('- button "Open \\\\\\\\host\\\\share\\\\a.txt"'),
     opensPath('- button "Read notes.txt tips"'), opensPath('- button "Open settings"')],
   [true, true, true, false, false], 'an "Open <path>" is caught with a path from the root on any system, and not in a row\'s own words');
+  const { heardWords } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'file-path-match.js'));
+  eq([heardWords('- text: Read\n- link "notes.txt"\n- text: tips'), heardWords('- button "Read notes.txt tips "'),
+    heardWords('- text: Read\n- link "outside.txt"\n- text: C:\\w\\a\\home\\tips-outside'), heardWords('- text: Read\n- link "tips-top.txt"'),
+    heardWords('- text: "Read: \\"a\\""\n- link "b.txt":\n  - /url: "#"')],
+  ['Read notes.txt tips', 'Read notes.txt tips', 'Read outside.txt C:\\w\\a\\home\\tips-outside', 'Read tips-top.txt', 'Read: "a" b.txt'],
+  'what a screen reader hears of a row is its words in order, whether the row is a line of text and a link or one button');
 };

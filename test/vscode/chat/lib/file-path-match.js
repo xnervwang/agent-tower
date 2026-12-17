@@ -29,4 +29,20 @@ function opensPath(heard) {
   return /Open (?:\/|[A-Za-z]:[\\/]|\\\\)/.test(unquoted(heard));
 }
 
-module.exports = { samePath, unquoted, opensPath };
+/* The words an accessibility tree (ariaSnapshot) reads out, in order and joined by single spaces: each node's name
+   ('- link "notes.txt"') and each run of text ('- text: tips'), whether the row is one button named by all of them or
+   a line of text and a link. */
+function heardWords(tree) {
+  const words = String(tree).split('\n').map((line) => {
+    const text = /^\s*- text: (.*)$/.exec(line);
+    if (text) {
+      const v = text[1].trim();
+      return v.length > 1 && v.startsWith('"') && v.endsWith('"') ? unquoted(v.slice(1, -1)) : v;
+    }
+    const named = /^\s*- '?[\w-]+ "((?:[^"\\]|\\.)*)"/.exec(line);
+    return named ? unquoted(named[1]) : '';
+  });
+  return words.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+module.exports = { samePath, unquoted, opensPath, heardWords };
