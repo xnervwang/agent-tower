@@ -31,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-cap] Write the list, grow the plan and fetch the page.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -211,7 +212,7 @@ async function run(t) {
     const listReq = v.request;
     judgeBox('the Write, dark', v);
     judgeRow('the Write, dark', v);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-diff-cap-01-card-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
       expect: 'The card "Allow write to list.txt?" with "Creates the file." under it, then a box of the new file\'s lines, "item 1" to about "item 8" with their numbers, darker than the card and no taller than about 11 lines, cut at its foot; right under it, joined to it, a row of the same dark well with a light grey edge at its sides and its rounded foot: "16 more lines" (or about that many) in a medium weight with a small arrow down at its left. Then the answers. Not: the box showing all 24 lines, a box scrolled inside the box with no row, or a gap between the box and the row.' });
     /* The focus from the keyboard: Shift+Tab from the row's button. */
@@ -255,7 +256,7 @@ async function run(t) {
         const h = await cardIn('hc', (y) => isList(y) && y.active && y.diff.focusVisible);
         check(!!h && h.diff.border === h.inks.contrast && outlineIs(h.diff.outline, 2, h.inks.accent), 'in high contrast the focused box keeps the contrast border, the outline 2px of the ring',
           h && { border: h.diff.border, outline: h.diff.outline, inks: h.inks });
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('claude-diff-cap-02-card-focus-hc', { features: ['claude-diff-cap'], part: C.EDITOR,
           expect: 'The window in the high contrast theme, black with white edges. The card "Allow write to list.txt?", its box of the file\'s lines with a 2px focus ring of the theme\'s focus colour drawn inside its white edge, and the row under it, its sides and foot in the focus colour, "N more lines" underlined with a small arrow down. Not: the box with no ring, or a coloured fill behind the lines.' });
       }
@@ -299,7 +300,8 @@ async function run(t) {
         'the address is at most 40% of the view and 1.85 lines more while it fits, 40% once it does not', { address: fits, view: fetch.view });
       const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
       await layout(area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.3);
-      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450);
+      /* Read once the card has the narrow page's view too, which it is given after its width. */
+      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450 && near(x.viewSet, x.view));
       const a = held && held.address;
       check(!!a && a.full && near(a.max, held.view * 0.4) && a.height <= a.max + 0.5 && a.sizing === 'border-box' && a.overflowY === 'auto' && a.scroll.height > a.scroll.client + 1,
         `on a narrow page the address is held to 40% of the view, ${held ? Math.round(held.view * 40) / 100 : '?'}px with its padding, and scrolls`, held ? { address: a, view: held.view } : await f.evaluate(readCard));
@@ -310,7 +312,7 @@ async function run(t) {
     check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'the turn ends with its reply, and the page logs no error', ended && { broken: ended.broken, errors: ended.errors });
     await f.evaluate(bringIn, 'item 1');
     await rowIn('item 1', 'list', (x) => x.rows === 6);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-diff-cap-03-row-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
       expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down and "Open diff" underlined at the far right; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
 
@@ -332,7 +334,7 @@ async function run(t) {
       await f.evaluate(bringIn, 'part 1');
       const n = await rowIn('part 1', 'plan', (x) => x.width < 448 && x.rows === 6);
       check(!!n && n.rows === 6 && n.buttons[0].text === `${total - 6} more lines`, 'once the page narrows the box under 448px, the row shows its first 6 lines', n && { width: n.width, rows: n.rows, buttons: n.buttons });
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('claude-diff-cap-04-row-narrow', { features: ['claude-diff-cap'], part: C.EDITOR,
         expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down and "Open diff" underlined at the right. Not: more than six lines, or a scroll bar beside them.` });
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

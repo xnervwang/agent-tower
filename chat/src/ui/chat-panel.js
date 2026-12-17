@@ -175,6 +175,7 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
@@ -591,7 +592,7 @@ function decideChange(thread, accept) {
      Claude Code's card does (media/claude-request-card.js reviewOf). */
   const total = createReview(v.review.before, v.review.proposal).changes().length;
   const rejected = Math.max(0, total - v.review.changes().length);
-  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text, v.panel.state && v.panel.state.engine) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';
@@ -1051,7 +1052,9 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js). */
+    const pageHead = engine === 'claude' ? claudePageHead.html()
+      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */

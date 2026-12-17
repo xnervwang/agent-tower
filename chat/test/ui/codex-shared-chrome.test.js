@@ -175,7 +175,8 @@ test("a Codex page in a tab has the header the other agents' pages have there, B
   const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
-  assert.equal(codex, head('claude'), 'the same header');
+  /* A Claude Code page's header is the Claude Code panel's own (claude-page-head.test.js). */
+  assert.equal(codex, head('opencode'), 'the same header');
   assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
