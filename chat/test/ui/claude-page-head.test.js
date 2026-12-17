@@ -49,8 +49,8 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
   const codex = pageOf('codex');
-  assert.match(codex, /<header id="pageHead"><h1 class="page-title"><\/h1>/, 'a Codex page keeps its header');
-  assert.match(codex, /title="Open another conversation of this folder"/);
+  assert.match(codex, /<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/, "a Codex page's has the same buttons, its title a heading");
+  assert.doesNotMatch(codex, /title="Open another conversation of this folder"/);
 });
 
 test('an OpenCode page in a tab has the same buttons and marks, its title a heading where the title button\'s words start', () => {
@@ -59,23 +59,23 @@ test('an OpenCode page in a tab has the same buttons and marks, its title a head
   const acts = (h) => h.slice(h.indexOf('<div class="page-acts">'), h.indexOf('</header>'));
   assert.equal(acts(html), acts(pageOf('claude')), 'the buttons, their words and marks as on a Claude Code page');
   assert.doesNotMatch(acts(html), /codicon|Open another conversation/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/);
+  assert.match(CSS, /\nbody\[data-agent\] #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/);
 });
 
 test('the header is 35px high with the buttons 3px from its top, 2px apart, as large as the words make them', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
-  const h = rule('body:not([data-agent="Codex"]) #pageHead.cc-head');
+  const h = rule('body[data-agent] #pageHead.cc-head');
   for (const decl of ['--cc-head-button: max(28px, round(var(--vscode-chat-font-size, 13px) * 1.1 + 6px, 2px));',
     '--cc-head-icon: max(16px, min(round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px), round(down, var(--vscode-chat-font-size, 13px), 2px));',
     'min-height: 35px;', 'gap: 2px;',
     'padding: 3px calc(max(var(--chat-edge), (100% - var(--dock)) / 2) - 7px) 3px calc(max(var(--chat-edge), (100% - var(--dock)) / 2) - 6px);']) {
     assert.ok(h.includes(decl), decl);
   }
-  assert.match(CSS, /@media \(max-height: 350px\) \{\n {2}body:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head \{\n {4}height: auto;\n {4}min-height: 31px;\n {4}padding-top: 1px;\n {4}padding-bottom: 1px;/);
-  const b = rule('body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn');
+  assert.match(CSS, /@media \(max-height: 350px\) \{\n {2}body\[data-agent\] #pageHead\.cc-head \{\n {4}height: auto;\n {4}min-height: 31px;\n {4}padding-top: 1px;\n {4}padding-bottom: 1px;/);
+  const b = rule('body[data-agent] #pageHead.cc-head .head-btn');
   for (const decl of ['width: var(--cc-head-button);', 'height: var(--cc-head-button);', 'padding: 0;', 'border-radius: 6px;']) assert.ok(b.includes(decl), decl);
-  assert.match(rule('body:not([data-agent="Codex"]) #pageHead.cc-head .page-acts'), /gap: 2px;\n {2}margin-right: 0;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:is(:hover:not(:disabled), :focus-visible, [aria-expanded="true"], [aria-pressed="true"])'),
+  assert.match(rule('body[data-agent] #pageHead.cc-head .page-acts'), /gap: 2px;\n {2}margin-right: 0;/);
+  assert.match(rule('body[data-agent] #pageHead.cc-head .head-btn:is(:hover:not(:disabled), :focus-visible, [aria-expanded="true"], [aria-pressed="true"])'),
     /background: var\(--cc-ghost-hover\);\n {2}color: var\(--cc-ink-strong\);/);
   assert.match(rule('#pageHead.cc-head .head-mark'), /width: var\(--cc-head-icon\);\n {2}height: var\(--cc-head-icon\);[^}]*stroke-width: 1\.25;/);
   assert.match(rule('#pageHead.cc-head .head-btn[aria-pressed="true"] .head-mark .mark-fill'), /display: inline;/, 'the bookmark filled while the panel is open');

@@ -16,7 +16,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+const HEAD = require(path.join(ROOT, 'src', 'ui', 'claude-page-head.js'));
 
 const ruleOf = (selector) => {
   const at = CSS.indexOf(`\n${selector} {`);
@@ -25,7 +25,7 @@ const ruleOf = (selector) => {
 };
 
 test('an empty heading in the header is not drawn, and the buttons keep to the right without it', () => {
-  assert.match(PANEL, /<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">/, 'the header starts with an empty heading');
+  assert.match(HEAD.heading(), /^<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/, 'the header starts with an empty heading');
   assert.match(ruleOf('#pageHead .page-title:empty'), /display: none;/);
   assert.match(ruleOf('#pageHead .page-acts'), /margin-left: auto;/);
   assert.match(ruleOf('#pageHead .page-title'), /flex: 1 1 auto;/, 'with a title the heading takes the room before the buttons, as before');

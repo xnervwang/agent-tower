@@ -229,11 +229,14 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
 });
 
 test('on a Claude Code or OpenCode page Copy and Bookmark show under the last reply while no turn follows it, and under another only on pointing, focus or a bookmark', () => {
-  const at = CSS.indexOf('\nbody:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
+  const at = CSS.indexOf('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,'), 'the last reply, a queued message not counting (sibling-rules.test.js)');
-  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'pointing or the focus');
-  assert.ok(shown.includes('body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'a bookmarked one');
-  assert.ok(!/body\[data-agent="(Codex|OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'a Codex page shows them always, an OpenCode page as a Claude Code one');
+  assert.ok(shown.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'), 'the last reply, a queued message not counting (sibling-rules.test.js)');
+  assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'pointing or the focus');
+  assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'a bookmarked one');
+  assert.ok(!/body\[data-agent="(OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'an OpenCode page as a Claude Code one');
+  assert.deepEqual([...CSS.matchAll(/^\s*body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
+    ['body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {'],
+    "a Codex page as they do, and while its … menu is open or with no pointer to hover, as Codex's page");
 });

@@ -128,12 +128,12 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,\n'
-    + 'body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
-    + 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
+  const shown = rule(CSS, 'body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
+    + 'body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');
   assert.deepEqual(shown.split(';').map((d) => d.trim()).filter(Boolean), ['opacity: 1'], 'it only shows them');
-  assert.deepEqual(rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
+  assert.deepEqual(rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
     ['opacity: 0'], 'at rest they are only hidden');
   /* No sheet changes the row's or its buttons' size, place or display on the pointer, the focus or a bookmark. */
   const LAYOUT = /(?:^|;)\s*(display|visibility|height|min-height|max-height|width|margin[\w-]*|padding[\w-]*|position|top|bottom|inset[\w-]*|flex[\w-]*|line-height|font-size|border-width|border)\s*:/;

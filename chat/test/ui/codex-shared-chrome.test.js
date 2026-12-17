@@ -172,10 +172,10 @@ const ids = (box) => box.children.filter((c) => c.nodeType === 1).map((c) => c.i
 /* ---- the header ---- */
 
 test("a Codex page in a tab keeps its header, the title a heading and Bookmarks in it; in the sidebar it has none", () => {
-  const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
+  const head = (engine, opts) => (/<header id="pageHead"[^>]*>[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
-  assert.match(codex, /^<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">/, 'its title a heading, before its buttons');
+  assert.match(codex, /^<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/, 'its title a heading, before its buttons');
   assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');

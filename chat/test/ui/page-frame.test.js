@@ -51,15 +51,15 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
-test('a page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
-  /* A Claude Code page's is the panel's new look's, and an OpenCode page's has its buttons (claude-page-head.test.js). */
+test('a page in a tab has a header over the conversation with its title, Bookmarks, Session history and New session', () => {
+  /* A Claude Code page's is the panel's new look's, and an OpenCode or Codex page's has its buttons (claude-page-head.test.js). */
   for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
-    assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
+    assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><svg class="head-mark" [^>]*>.*?<\/svg><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
-    const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"[^>]*><i class="codicon codicon-([\w-]+)"/g)].map((m) => [m[1], m[2], m[3]]);
-    assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
+    const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(buttons, [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
     chat.dispose();
   }
   for (const engine of ['claude', 'opencode', 'codex']) {
