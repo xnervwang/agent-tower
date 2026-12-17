@@ -32,9 +32,13 @@ function layout(w) {
   const read = (row) => {
     if (!row) return null;
     const head = row.querySelector(':scope > .tool-head');
-    const name = head.querySelector(':scope > .tool-name');
-    const sum = head.querySelector(':scope > .tool-summary');
-    const state = head.querySelector(':scope > .tool-state');
+    const name = head && head.querySelector(':scope > .tool-name');
+    const sum = head && head.querySelector(':scope > .tool-summary');
+    const state = head && head.querySelector(':scope > .tool-state');
+    if (!name || !sum || !state) {
+      return { missing: { row: row.className, parts: [...row.children].map((x) => `${x.tagName.toLowerCase()}.${x.className}`),
+        head: head ? [...head.children].map((x) => `${x.tagName.toLowerCase()}.${x.className}`) : null } };
+    }
     const hs = getComputedStyle(head);
     const hb = head.getBoundingClientRect();
     const nb = name.getBoundingClientRect();
@@ -51,7 +55,7 @@ function layout(w) {
 
 /* A row laid out in the line of its name: its title starts on the name's line, after it, and every line after the
    first starts at the row's start, where the name does (0.5px). */
-const runsOn = (r) => !!r && r.lines.length >= 2 && Math.abs(r.lines[0].top - r.name.top) <= 0.5 && r.lines[0].left > r.name.left
+const runsOn = (r) => !!r && Array.isArray(r.lines) && r.lines.length >= 2 && Math.abs(r.lines[0].top - r.name.top) <= 0.5 && r.lines[0].left > r.name.left
   && r.lines.slice(1).every((l) => Math.abs(l.left - r.name.left) <= 0.5);
 
 /* t: { page, call, ext, check, shot, until, folder, root } */
@@ -81,7 +85,7 @@ async function run(t) {
         /* Reading the boxes lays the log out at the width just set, so one reading is the layout at that width. */
         const n = await c.evaluate(layout, w).catch((e) => ({ error: String(e && e.message || e) }));
         check(!!n && !n.error && Math.abs(n.width - w) <= 0.5, `${tag}: the log is ${w}px wide for the reading`, n);
-        const e = n && n.ended;
+        const e = n && n.ended && n.ended.lines ? n.ended : null;
         const s = e && e.state;
         check(runsOn(e), `${tag}, log ${w}px: the ended plan row's title runs on after "Claude's plan" and its next lines start at the row's start, not under the title`, n);
         check(!!s && e.words === 'Stayed in plan mode' && Math.abs(s.right - e.inner.right) <= 0.5 && s.top >= e.lines[e.lines.length - 1].top - 0.5,
@@ -97,7 +101,7 @@ async function run(t) {
         }
       }
       const wide = await c.evaluate(layout, 700).catch((e) => ({ error: String(e && e.message || e) }));
-      const we = wide && wide.ended;
+      const we = wide && wide.ended && wide.ended.lines ? wide.ended : null;
       check(!!we && we.display === 'flex' && !!we.state && we.state.top < we.name.bottom && we.lines.length >= 1 && we.lines[0].left > we.name.left,
         `${tag}, log 700px: the ended plan row keeps its title beside "Claude's plan" and "Stayed in plan mode" on the title's first line`, wide);
     }
