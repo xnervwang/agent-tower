@@ -72,6 +72,8 @@ test('the box over the ring is drawn as the panel draws the box over its own', (
   assert.match(hc, /border-color: var\(--vscode-contrastBorder\);/);
   assert.match(hc, /box-shadow: none;/);
   assert.match(rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox.ctx-brief'), /width: min\(286px, 100%\);/);
+  assert.match(rule(FOOTER, 'body.vscode-light:not([data-agent="Codex"]) #ctxBox'), /box-shadow: 0 1px 3px rgba\(0, 0, 0, 0\.08\), 0 8px 24px rgba\(0, 0, 0, 0\.1\);/);
+  assert.match(rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click'), /color: var\(--vscode-foreground\);/);
   const first = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child');
   assert.match(first, /color: var\(--at-ink-read, var\(--vscode-foreground\)\);/);
   assert.match(first, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
