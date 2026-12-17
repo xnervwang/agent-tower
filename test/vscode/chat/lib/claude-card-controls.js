@@ -18,8 +18,8 @@
  *       the contrast border
  *   the pointer over where the second answer is kept   the answer itself unlit and the arrow's strip at its end lit, at
  *       12% of the answer's ink; over the answer's number instead the answer is lit (in Dark Modern) and the strip not
- *   the question card's fold and cancel buttons under the pointer   then, on the question card of the turn of
- *       helper/stand-in-turns/claude-ask-count.js, in the two high contrast themes: framed 1px inside their edge by a
+ *   the question card's fold and cancel buttons under the pointer then, on the card of the turn of
+ *   helper/stand-in-turns/claude-ask-count.js, in the two high contrast themes: framed 1px inside their edge by a
  *       dashed line of the focus colour, with no fill; the card cancelled afterwards
  * Colours are compared as the page resolves the theme's variables, within one step of a byte and of alpha; lengths
  * within half a device pixel of what the page draws for them at its zoom. The theme, the channel setting and the tab are put back as they were.
@@ -207,7 +207,7 @@ async function run(t) {
       x = await read();
       if (check(!!x && x.first.focus, `${name}: the keyboard's focus is on the first answer`, x && x.first) && hc) {
         check(same(x.first.bg, x.v.mainFill) && same(x.first.color, x.v.mainText),
-          `${name}: the focused answer is filled as the main button is in this theme, in its ink`, { bg: x.first.bg, color: x.first.color, fill: x.v.mainFill, text: x.v.mainText });
+          `${name}: the focused answer has the main button's fill and ink for this theme`, { bg: x.first.bg, color: x.first.color, fill: x.v.mainFill, text: x.v.mainText });
         check(same(x.shadowRgb, x.v.contrast), `${name}: the focused answer is framed inside its edge by the contrast border`, { shadow: x.first.shadow, contrast: x.v.contrast });
         if (name === 'high contrast light') {
           await shot('claude-card-controls-03-answer-focus-hcl', { features: ['claude-card-controls'], part: EDITOR,

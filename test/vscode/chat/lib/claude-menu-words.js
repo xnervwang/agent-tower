@@ -71,7 +71,7 @@ function readFades(to) {
   return { scrolls: menu.scrollHeight > menu.clientHeight + 1, top: menu.scrollTop, max: menu.scrollHeight - menu.clientHeight, before: end('::before'), after: end('::after') };
 }
 
-/* In the page: the box's mark of the command its text starts with, and the colour it is worked out from. */
+/* In the page: the box's mark on the command at the start of its text, and the colour it is worked out from. */
 function readCommandMark() {
   const m = document.querySelector('.input-marks .mention.command-mark');
   if (!m) return null;

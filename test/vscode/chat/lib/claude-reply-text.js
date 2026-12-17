@@ -18,8 +18,8 @@
  *   Copy's icon is the code block's two squares; under the pointer it has the hover fill, and in a high contrast theme
  *       a dashed frame 1px inside, in the theme's focus colour;
  *   Copy and Bookmark are 24px wide, the row 5px out from the words; on a page 346px wide, under the panel's 380px
- *       size step, they are 20px wide and the row 3px out;
- *   in place of a .png that is no picture, a 9 MB .png and a .txt named as an image, the page says why in Claude Code
+ *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
+ *   named as an image, the page says why in Claude Code
  *       Plus's words.
  * Colours are compared as the page resolves the theme's variables; every length within half a pixel. The theme, the
  * editor layout and the tab are put back as they were.
@@ -28,7 +28,7 @@ const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
 
-/* The narrow page, under the panel's (max-width: 380px) size step. */
+/* The narrow page, under the panel's (max-width: 380px) breakpoint. */
 const NARROW = 346;
 const { LAST_LINE, NOISE, BIG, TEXT } = require('../helper/stand-in-turns/claude-reply-text');
 
