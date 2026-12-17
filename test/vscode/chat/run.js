@@ -4992,6 +4992,10 @@ async function main() {
        Show more on the message's fill, a message of as many lines as a fold shows whole; the well, edge and room of a
        shell call's box and its programs' names (lib/cx-cx101shared3.js). */
     if (!real && step('cx-cx101shared3')) await require('./lib/cx-cx101shared3').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A shell call's row on a Codex page with a Claude Code page's marks: a failed command's exit code pill, the arrows on
+       the rows a wrapped command runs onto, and the box of a character that turns the text's direction
+       (lib/cx-cx101shared4.js). */
+    if (!real && step('cx-cx101shared4')) await require('./lib/cx-cx101shared4').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

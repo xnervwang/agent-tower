@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * An open command request on a Codex conversation's page, for test/vscode/chat/run.js, its fold button at the right end
- * of the title's first line as on the Claude Code panel, with the page 262 and 400 pixels wide: the button keeps no
- * line of its own under "Allow this command?" (media/codex-timeline.css). The conversation is a new Codex conversation
+ * An open command request on a Codex conversation's page, for test/vscode/chat/run.js, its fold button level with the
+ * title's first line in the card's top right corner as on the Claude Code panel, with the page 262 and 400 pixels wide:
+ * the button keeps no line of its own under "Allow this command?" (media/claude-look.css, the request card). The conversation is a new Codex conversation
  * on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the extension
  * posts one.
  */
@@ -47,7 +47,7 @@ function readCard() {
   const first = lines.filter((r) => Math.abs(r.top - firstTop) < 2);
   const count = new Set(lines.map((r) => Math.round(r.top))).size;
   return {
-    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold),
+    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold), foldFont: parseFloat(getComputedStyle(fold).fontSize),
     words: label.textContent, line: parseFloat(getComputedStyle(label).lineHeight) || label.getBoundingClientRect().height / Math.max(1, count),
     firstRight: first.length ? Math.max(...first.map((r) => r.right)) : 0,
     lineCount: count,
@@ -79,10 +79,13 @@ async function run(t) {
       if (!check(!!got && Math.abs(got.innerWidth - width) <= 4, `the Codex page is brought to about ${width} pixels wide`, got)) continue;
       const lineMid = got.label.top + got.line / 2;
       const foldMid = (got.fold.top + got.fold.bottom) / 2;
-      check(Math.abs(foldMid - lineMid) <= 1.5, `${at}: the fold button is centred on the first line of "Allow this command?", not on a line of its own`,
-        { foldMid, lineMid, fold: got.fold, label: got.label, line: got.line });
-      check(Math.abs(got.fold.right - got.title.right) <= 1 && got.fold.left >= got.firstRight, `${at}: the fold button is at the right end of the title, right of the question's first line`,
-        { fold: got.fold, title: got.title, firstRight: got.firstRight });
+      /* As on the other pages: .8em less 2px under the card's edge, level with the title's first line. */
+      const foldTop = got.card.top + 1 + got.foldFont * 0.8 - 2;
+      check(Math.abs(got.fold.top - foldTop) <= 1 && Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?", .8em less 2px under the card's edge, not on a line of its own`,
+        { foldMid, lineMid, foldTop, fold: got.fold, card: got.card, label: got.label, line: got.line });
+      check(Math.abs(got.fold.right - (got.card.right - 1 - 8)) <= 1 && got.fold.left >= got.firstRight, `${at}: the fold button is 8px in from the card's right edge, right of the question's first line`,
+        { fold: got.fold, card: got.card, firstRight: got.firstRight });
+      check(Math.abs(got.fold.width - 24) <= 0.5 && Math.abs(got.fold.height - 24) <= 0.5, `${at}: the fold button is 24px square, as on the other pages`, got.fold);
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);
