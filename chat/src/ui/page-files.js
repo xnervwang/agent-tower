@@ -335,6 +335,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* "Esc to stop" at the end of a Claude Code page's working line while the box holds words (chat.js paintStopHint),
+     after chat.css, whose rules for the line it adds to, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-stop-hint.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

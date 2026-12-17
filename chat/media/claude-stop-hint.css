@@ -1,0 +1,61 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* "Esc to stop" at the right end of a Claude Code page's working line while the box holds words (chat.js
+   paintStopHint), as the Claude Code panel's new look writes it at its spinner row's end: in the line's quiet ink at
+   the secondary type size, 12px clear of the line's words, cut at the line's end, Esc drawn as a key with a hairline
+   border; fading in after a moment; left out of a box narrower than 340px or 20em. */
+body[data-agent="Claude Code"] #status.working .stop-hint {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: clip;
+  height: calc(var(--vscode-chat-font-size, 13px) * 1.5);
+  line-height: calc(var(--vscode-chat-font-size, 13px) * 1.5);
+  padding-right: 8px;
+  text-align: end;
+  color: var(--at-ink-quiet, var(--vscode-descriptionForeground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  user-select: none;
+}
+body[data-agent="Claude Code"] #status.working .stop-hint[hidden] {
+  display: none;
+}
+body[data-agent="Claude Code"] #status.working .stop-hint::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+}
+body[data-agent="Claude Code"] #status.working .stop-hint > span {
+  display: inline-block;
+  white-space: nowrap;
+  animation: stop-hint-appear 0.2s 0.4s backwards;
+}
+body[data-agent="Claude Code"] #status.working .stop-hint kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--at-ink-quiet, var(--vscode-descriptionForeground)) 75%, transparent);
+  border-radius: 4px;
+  box-shadow: none;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-weight: 500;
+  line-height: 1.35;
+  vertical-align: baseline;
+}
+@keyframes stop-hint-appear {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-agent="Claude Code"] #status.working .stop-hint > span {
+    animation: none;
+  }
+}
+@container (width < 20em) or (width < 340px) {
+  body[data-agent="Claude Code"] #status.working .stop-hint {
+    display: none;
+  }
+}

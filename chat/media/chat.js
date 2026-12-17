@@ -9974,11 +9974,16 @@
 
   /* What the user attached to the message: images, PDF and text files, and selections added with their button. */
   const attached = () => images.length > 0 || documents.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
+  /* The working line's "Esc to stop" (paintStopHint), set once the line's parts are there. */
+  let paintStopHintNow = () => {};
   function paintSend() {
     const busy = running();
     const typed = !!input.value.trim() || attached();
-    stopBtn.hidden = !busy;
+    /* On a Claude Code page a box with words in it while a turn runs has the send button alone, as the Claude Code
+       panel's has, and the working line says Esc stops the turn (paintStopHint). */
+    stopBtn.hidden = !busy || (typed && AGENT === 'Claude Code');
     sendBtn.hidden = busy && !typed;
+    paintStopHintNow();
     sendBtn.classList.toggle('empty', !typed);
     /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
        or Steer when messages join the turn in progress; its hover stays. */
@@ -10211,7 +10216,8 @@
         return b;
       };
       acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
-      if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+      /* A Claude Code page's row has Remove from queue and Send now only, as the Claude Code panel's has. */
+      if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
       if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {
         const label = changeable.length > 1 ? 'Send all now' : 'Send now';
         acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
@@ -12109,6 +12115,7 @@
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
       paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
       paintFocusClock(right);
+      paintStopHint();
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
     }
@@ -12165,6 +12172,38 @@
     const w = workingParts;
     const words = (w.tail.hidden ? (w.time.hidden ? w.word : w.time) : w.tail).getBoundingClientRect();
     FV.fitClock(c.end, c.long, c.short, words.right + 12, statusEl.getBoundingClientRect().right - 8);
+  }
+  /* "Esc to stop" at the working line's right end, Esc drawn as a key, on a Claude Code page while a turn runs and the
+     box holds words and has the keyboard, as the Claude Code panel's new look writes it at its spinner row's end: the
+     send button then stands alone in the stop button's place (paintSend). Not while the conversation is compacted,
+     nor where Esc does not stop the turn (escapeStops), nor while words are being composed in the box. */
+  let stopHint = null;
+  let composingInBox = false;
+  function paintStopHint() {
+    if (AGENT !== 'Claude Code') return;
+    const typed = !!input.value.trim() || attached();
+    const shows = typed && running() && composerSet.escapeStops !== false && !composingInBox
+      && !!workingParts && workingParts.dots.parentNode === statusEl && statusEl.classList.contains('working')
+      && !statusEl.hidden && workingParts.word.textContent !== 'Compacting…'
+      && document.hasFocus() && document.activeElement === input;
+    if (!shows) { if (stopHint) stopHint.hidden = true; return; }
+    if (!stopHint) {
+      stopHint = el('span', 'stop-hint');
+      stopHint.setAttribute('aria-hidden', 'true');
+      const words = el('span');
+      words.append(el('kbd', null, 'Esc'), ' to stop');
+      stopHint.append(words);
+    }
+    if (stopHint.parentNode !== statusEl) statusEl.appendChild(stopHint);
+    stopHint.hidden = false;
+  }
+  if (AGENT === 'Claude Code') {
+    paintStopHintNow = paintStopHint;
+    for (const ev of ['focus', 'blur']) window.addEventListener(ev, paintStopHint);
+    input.addEventListener('focus', paintStopHint);
+    input.addEventListener('blur', paintStopHint);
+    input.addEventListener('compositionstart', () => { composingInBox = true; paintStopHint(); });
+    input.addEventListener('compositionend', () => { composingInBox = false; paintStopHint(); });
   }
   /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, such as "Pontificating…", picked
      anew for each turn and again at each of the turn's slots (P.verbSlot), as the panel's new look picks another as the
