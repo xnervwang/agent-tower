@@ -229,6 +229,9 @@ const STYLES = Object.freeze([
   /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
      rules for them it replaces. */
   ['media', 'claude-empty-page.css'],
+  /* The figure on the top edge of an open request card, after chat.css, whose rule for the card's place in the log it
+     adds to. */
+  ['media', 'claude-perch.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -323,6 +326,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-groups.js'],
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
+  /* After claude-command-cap.js, whose view it uses. */
+  ['media', 'claude-perch.js'],
   ['media', 'claude-pointer-leads.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
