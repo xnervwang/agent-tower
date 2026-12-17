@@ -1239,7 +1239,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* Add to Group from a chat page's menu (src/host.js addToGroup): the groups but one the conversation is in already,
-     and New Group last, which asks for a name and makes a group of the conversation as New Group from Conversation does. */
+     and New group… last, which asks for a name and makes a group of the conversation as New Group from Conversation does.
+     The words are the Claude Code panel's Add Session Tab to Group's, with conversation for session tab. */
   const NEW_GROUP = '\0new';
   async function addToGroupFrom(sourceId, sessionId) {
     const k = keyOf(sourceId, sessionId);
@@ -1248,11 +1249,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (host.trusted && !host.trusted()) return 'refused';
     const rec = store.record(sourceId, sessionId);
     if (rec.archived) return 'archived';
-    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: '$(add) New Group...', id: NEW_GROUP }];
-    const pick = await vscode.window.showQuickPick(items, { title: `Add "${r.title || r.sessionId}" to Group`, placeHolder: 'Pick a group' });
+    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: 'New group\u2026', id: NEW_GROUP }];
+    const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Add this conversation to a group' });
     if (!pick) return 'cancelled';
     if (pick.id !== NEW_GROUP) return act('addToGroup', [k], pick.id);
-    const name = await vscode.window.showInputBox({ title: 'New Group', prompt: 'Name of the new group', value: 'New group',
+    const name = await vscode.window.showInputBox({ prompt: 'New group name', value: 'New group',
       validateInput: (v) => (String(v || '').trim() ? null : 'Enter a name.') });
     if (name === undefined || !String(name).trim()) return 'cancelled';
     const made = await act('newGroupFrom', [k]);
@@ -1290,32 +1291,34 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const o of capsOf(e.source).own) {
         if (ownIds.has(o.id)) continue;
         ownIds.add(o.id);
-        own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && own_${o.id}` });
+        own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && single && own_${o.id}` });
       }
     }
     return [
       /* As the Claude Code panel's Sessions view: Switch to Session for one open in a VS Code window, Resume Session for
-         one that is not, for one row at a time (the page's `single`); both do what a click on the row does. */
+         one that is not, for one row at a time (the page's `single`); both do what a click on the row does. An item for
+         one conversation, as Open in Tab, Rename, Title Color, Copy Session ID or an agent's own action, is there for one
+         row alone too, and an item for a selection keeps its title, with no count, as in that view. */
       { name: 'switchTo', title: 'Switch to Session', group: '1_open', when: 'row && single && opened' },
       { name: 'resume', title: 'Resume Session', group: '1_open', when: 'row && single && !opened && canOpen' },
-      { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
-      { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
-      { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && !here && chatOpen' },
-      { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && renamable' },
-      { name: 'color', title: 'Title Color', group: '2_edit', when: 'row', submenu: 'color' },
-      { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable', plural: 'Pin {n} Conversations' },
-      { name: 'unpin', title: 'Unpin', group: '3_pin', when: 'row && pinned', rows: 'pinned', plural: 'Unpin {n} Conversations' },
-      { name: 'newGroupFrom', title: 'New Group from Conversation', group: '4_group', when: 'row && !archived', plural: 'New Group from {n} Conversations', rows: 'groupable' },
+      { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && single && !here && canTab' },
+      { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && single && !here && canSidebar' },
+      { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && single && !here && chatOpen' },
+      { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && single && renamable' },
+      { name: 'color', title: 'Title Color', group: '2_edit', when: 'row && single', submenu: 'color' },
+      { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable' },
+      { name: 'unpin', title: 'Unpin', group: '3_pin', when: 'row && pinned', rows: 'pinned' },
+      { name: 'newGroupFrom', title: 'New Group from Conversation', group: '4_group', when: 'row && !archived', plural: 'New Group from Conversations', rows: 'groupable' },
       { name: 'addToGroup', title: 'Add to Group', group: '4_group', when: 'row && !archived', submenu: 'group' },
-      { name: 'removeFromGroup', title: 'Remove from Group', group: '4_group', when: 'row && grouped', rows: 'grouped', plural: 'Remove {n} Conversations from Group' },
+      { name: 'removeFromGroup', title: 'Remove from Group', group: '4_group', when: 'row && grouped', rows: 'grouped' },
       { name: 'markUnread', title: 'Mark as Unread', group: '5_read', when: 'row && !unread' },
       { name: 'markRead', title: 'Mark as Read', group: '5_read', when: 'row && unread' },
-      { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row', rows: 'copyable', plural: 'Copy {n} Session IDs' },
+      { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row && single', rows: 'copyable' },
       ...own,
-      { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable', plural: 'Make {n} Conversations Temporary...' },
-      { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable', plural: 'Archive {n} Conversations' },
-      { name: 'unarchive', title: 'Unarchive', group: '8_archive', when: 'row && archived', rows: 'archived', plural: 'Unarchive {n} Conversations' },
-      { name: 'delete', title: 'Delete...', group: '9_delete', when: 'row', rows: 'deletable', plural: 'Delete {n} Conversations...' },
+      { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable' },
+      { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable' },
+      { name: 'unarchive', title: 'Unarchive', group: '8_archive', when: 'row && archived', rows: 'archived' },
+      { name: 'delete', title: 'Delete...', group: '9_delete', when: 'row', rows: 'deletable' },
       { name: 'newInGroup', title: 'New Conversation in This Group', group: '1_new', when: 'group && made', submenu: 'agent' },
       { name: 'newGroup', title: 'New Group', group: '1_new', when: 'group' },
       { name: 'renameGroup', title: 'Rename Group', group: '2_group', when: 'group && made' },
@@ -1447,6 +1450,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       notices: entries().map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       front: look.front, restricted: !!(host.trusted && !host.trusted()), menu: menuItems(),
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
+      /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
+         panel's list says Loading sessions... until its first list arrives. */
+      loading: visible.length === 0 && entries().some((e) => !!gated(e.source, 'sessions', 'listSessions') && !(lists.get(e.id) || {}).at),
     };
   }
 

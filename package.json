@@ -240,7 +240,7 @@
       },
       {
         "command": "agentTower.chat.tabBarOpenCodexSidebar",
-        "title": "Agent Tower: Open Codex in Side Bar",
+        "title": "Agent Tower: Open Codex Sidebar",
         "icon": {
           "light": "chat/images/editor-title-codex-light.svg",
           "dark": "chat/images/editor-title-codex-dark.svg"
@@ -2029,7 +2029,7 @@
           "enum": ["tab", "sidebar", "off"],
           "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex in Side Bar, which shows the Codex conversation the sidebar holds, or starts one there."
+          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",
@@ -2303,7 +2303,7 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",

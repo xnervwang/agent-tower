@@ -30,6 +30,7 @@ const pixels = require('../../lib/pixels');
 const { kit, sentIn } = require('./t1-menu');
 const { expected } = require('./claude-export-marks');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:echo] Ready to switch.';
@@ -186,7 +187,7 @@ async function run(t) {
       return y;
     };
     const close = async () => {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await page.keyboard.press('Escape');
       await until(async () => !(await read()).open || null, 5000, 100);
     };
@@ -200,7 +201,7 @@ async function run(t) {
     for (const [name, idOf, kind, shown] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((y) => document.body.classList.contains(y) && (y.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const exp = await f.evaluate(expected, { kind, success: '#000' });
       const x = await ask(name);
       if (!x) continue;
@@ -266,7 +267,7 @@ async function run(t) {
     for (const [name, idOf, kind, shown] of [THEMES[0], THEMES[2]]) {
       await theme(idOf);
       await until(async () => (await f.evaluate((y) => document.body.classList.contains(y) && (y.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await f.fill('#input', '/feedback');
       await f.press('#input', 'Enter');
       const fb = await until(async () => {
