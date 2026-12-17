@@ -8,7 +8,7 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-call-box.js;
  * chat/media/claude-call-box.css), in Dark Modern, Light Modern and Default High Contrast, in an editor tab:
  *   CB1 the MCP call's box and the problems' box have the 1px edge the shell box has (--cc-well-border as the page
- *       resolves it) and start 6px under their row.
+ *       resolves it), start 6px under their row and have no line across their top over the result.
  *   CB2 the MCP call's result has no OUT column in sight and no fill, is in the page's font at the text's size on lines
  *       1.5 high, 6px and 10px inside the edge; the tool's words are in weight 500; Request is 12px at the usual
  *       13px, underlined in high contrast only.
@@ -60,7 +60,7 @@ function readRows() {
       wordLines: lines(words), cut: words ? words.scrollWidth > words.clientWidth + 1 : null,
       edge: bs ? { top: parseFloat(bs.borderTopWidth), left: parseFloat(bs.borderLeftWidth), style: bs.borderTopStyle, color: rgba(bs.borderTopColor), margin: parseFloat(bs.marginTop) } : null,
       weight: words ? getComputedStyle(words).fontWeight : '',
-      out: out ? { padding: getComputedStyle(out).padding, rect: rect(out) } : null,
+      out: out ? { padding: getComputedStyle(out).padding, line: parseFloat(getComputedStyle(out).borderTopWidth), rect: rect(out) } : null,
       label: label ? { rect: rect(label), clip: getComputedStyle(label).clipPath, text: label.textContent } : null,
       pre: ps ? { family: ps.fontFamily, size: parseFloat(ps.fontSize), line: parseFloat(ps.lineHeight), fill: rgba(ps.backgroundColor), text: pre.textContent } : null,
       textLeft,
@@ -118,6 +118,7 @@ async function run(t) {
         check(near(r.edge.top, 1) && near(r.edge.left, 1) && r.edge.style === 'solid' && same(r.edge.color, v.well),
           `${kind}: ${what} has a 1px solid edge in the shell box's colour (--cc-well-border), as the panel's`, { edge: r.edge, well: v.well });
         check(near(r.edge.margin, 6) && near(r.body.top - r.head.bottom, 6, 1.5), `${kind}: ${what} starts 6px under its row`, { margin: r.edge.margin, head: r.head, body: r.body });
+        check(!!r.out && r.out.line === 0, `${kind}: no line runs across the top of ${what} over its result`, r.out);
       }
       // CB2. The MCP call's result, its words and Request.
       const m = v.mcp;
@@ -133,7 +134,7 @@ async function run(t) {
       }
       if (kind === 'dark') {
         await shot('claude-call-box-01-boxes-dark', { features: ['claude-call-box'], part: EDITOR,
-          expect: 'A Claude Code chat tab after one turn in Dark Modern: a Bash row "Import a missing module" with a red "Exit code 1" at its right and a box under it with the command and the Python traceback; then a row "Rates MCP · lookup rate" with "Request" at its right and a box under it listing "category: groceries", "rate: 0.07", "currency: USD", "updated: 2026-12-01" in the same proportional font as the reply text, set in a little from the box\'s left edge; then "Claude-vscode MCP · get diagnostics" and a box with "bad.ts" and "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322". Every box has the same thin dark edge as the Bash box. No grey "OUT" column and no darker block inside the MCP box.' });
+          expect: 'A Claude Code chat tab after one turn in Dark Modern: a Bash row "Import a missing module" with a red "Exit code 1" at its right and a box under it with the command and the Python traceback; then a row "Rates MCP · lookup rate" with "Request" at its right and a box under it listing "category: groceries", "rate: 0.07", "currency: USD", "updated: 2026-12-01" in the same proportional font as the reply text, set in a little from the box\'s left edge; then "Claude-vscode MCP · get diagnostics bad.ts" and a box with "bad.ts" and "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322". Every box has the same edge as the Bash box, which does not show against Dark Modern\'s page. No grey "OUT" column and no darker block inside the MCP box, and no line across the top inside the MCP box or the problems\' box.' });
       }
       // CB3. Narrowed, the words wrap rather than being cut.
       await f.evaluate(narrow, NARROW);

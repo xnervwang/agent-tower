@@ -66,6 +66,7 @@ test('in a dark theme\'s side bar an MCP call\'s box is the page\'s well', () =>
 test('an MCP call\'s result has no OUT column and no fill, in the page\'s font 1.5 high, 6px and 10px inside the edge', () => {
   const box = `${PAGE} .tool.mcp-call:not(.req-open) > .tool-body > .tool-out`;
   assert.equal(decls(box).padding, '6px 10px');
+  assert.equal(decls(box)['border-top'], 'none');
   const label = decls(`${box} > .tool-row-label`);
   assert.equal(label.position, 'absolute');
   assert.equal(label['clip-path'], 'inset(50%)');
