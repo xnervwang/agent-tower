@@ -129,7 +129,7 @@ async function run(t) {
           check(!!second && second.mark === mark, 'cx-firstsend: in a tab, the second message runs on the same page, in the new conversation', second);
           await page.mouse.move(2, 450);
           await shot('cx-firstsend-1-tab', { features: ['codex first message in place'], part: EDITOR,
-            expect: 'A Codex conversation tab after two messages: the user\'s "First message in a tab" with the stand-in\'s reply under it (thinking, a command, a changed file and its text), then "Second message in a tab" and its reply; the message box at the bottom, empty and ready. One chat tab only, the one New Codex Conversation opened.' });
+            expect: 'A Codex conversation tab after two messages: the user\'s "First message in a tab" with the stand-in\'s reply under it (thinking, a command, a changed file and its text), then "Second message in a tab" and its reply; the message box at the bottom, empty and ready. The tab is titled with the name the stand-in gives the thread; beside it is only the OpenCode tab of the step before, no second Codex tab.' });
         }
       }
       await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
