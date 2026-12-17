@@ -1011,6 +1011,34 @@ function createOpenCode(opts = {}) {
       for (const q of questions.values()) { q.resolve({ action: 'cancel' }); const k = h.turnAsks.get(q.rpcId); if (k) k.cancelled = true; }
       questions.clear();
     }
+    /* Answers the requests subagent `cid` asked and still waits on as cancelled, as a client answers those of a turn it
+       cancels, and settles their cards. OpenCode 2.4.1 interrupts a subagent on session/close but waits on the client's
+       answer to a request it asked (it takes cancelled as a rejection), so until then the subagent still runs. */
+    function cancelAsksOf(cid) {
+      let any = false;
+      for (const [requestId, a] of [...asks]) {
+        if (a.child !== cid) continue;
+        asks.delete(requestId);
+        a.resolve({ outcome: { outcome: 'cancelled' } });
+        const k = h.turnAsks.get(a.rpcId);
+        if (k) { k.cancelled = true; k.decision = 'cancelled'; }
+        emit(m.settled(requestId, 'cancelled'));
+        any = true;
+      }
+      for (const [requestId, q] of [...questions]) {
+        if (q.child !== cid) continue;
+        questions.delete(requestId);
+        q.resolve({ action: 'cancel' });
+        const k = h.turnAsks.get(q.rpcId);
+        if (k) { k.cancelled = true; k.action = 'cancel'; }
+        emit([{ type: 'questionSettled', requestId, action: 'cancel' }]);
+        any = true;
+      }
+      if (!any) return;
+      settleStatus();
+      ownArm();
+      saveAfter();
+    }
 
     /* contracts.js ConfigOption[] of the shown options. */
     function publicOptions() {
@@ -1635,9 +1663,10 @@ function createOpenCode(opts = {}) {
         const c = proc && proc.info ? sessionCaps(proc) : knownSessionCaps;
         return !!(c && c.close);
       },
-      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session. It counts as
-         stopped once OpenCode says it no longer runs (its child_update status), given STOP_WAIT_MS. Promise of
-         { ok, said }, `said` a sentence for the user when nothing was stopped. */
+      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session, and then
+         answers the requests it waits on as cancelled (cancelAsksOf()). It counts as stopped once OpenCode says it no
+         longer runs (its child_update status), given STOP_WAIT_MS. Promise of { ok, said }, `said` a sentence for the
+         user when nothing was stopped. */
       async stopSubagent(childId) {
         const c = children.get(String(childId || ''));
         if (!c || c.status !== 'running') return { ok: false, said: 'It has already ended.' };
@@ -1649,6 +1678,7 @@ function createOpenCode(opts = {}) {
         } catch (e) {
           return { ok: false, said: `OpenCode could not stop it: ${(e && e.message) || e}` };
         }
+        cancelAsksOf(String(childId));
         for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
         return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
       },
@@ -1677,7 +1707,7 @@ function createOpenCode(opts = {}) {
           const r = m.permission(requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
           if (from) for (const ev of r.events) if (ev.type === 'permission' || ev.type === 'toolCall') ev.subagent = from;
-          asks.set(requestId, { resolve, rpcId, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq });
+          asks.set(requestId, { resolve, rpcId, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq, child: from ? from.childId : '' });
           if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'permission' });
           ownArm();
           setStatus('waiting', r.tool, 'permission');
@@ -1691,13 +1721,13 @@ function createOpenCode(opts = {}) {
           if (h.running && h.running.sent) taken(h.running);
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `q${seq}`;
-          questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq });
+          const from = subagentOf(params.toolCallId);
+          questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq, child: from ? from.childId : '' });
           if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'question' });
           ownArm();
           setStatus('waiting', 'question', 'question');
           const ev = { type: 'question', requestId, message: String(params.message || ''), schema: params.requestedSchema };
           if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
-          const from = subagentOf(params.toolCallId);
           if (from) ev.subagent = from;
           emit([ev]);
           save();

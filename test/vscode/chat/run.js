@@ -5189,6 +5189,9 @@ async function main() {
        tab of that group, as Codex's settings page opens it in its own group, with no new group beside it
        (lib/cx-configopen.js). */
     if (!real && step('cx-configopen')) await require('./lib/cx-configopen').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
+       the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
+    if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
