@@ -2866,9 +2866,9 @@
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
      (rowPainter) and a reply's code blocks there; the theme's colours are asked for once the first of them is drawn. */
   const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
-  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on a
-     Claude Code or OpenCode page (claude-row-sides.js). */
-  const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
+  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on any
+     agent's page (claude-row-sides.js): a Codex page's patch rows are the shared rows. */
+  const SIDES = window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
   const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
   /* What a selection of a change's lines takes, and the text a Write's row copies as when all of it is selected, as the
@@ -5296,7 +5296,9 @@
   const PLAN_COPY = 'Copy the plan';
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
-     where Codex first sent it. */
+     where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its Copy
+     and the buttons after it (replyActions appends those after the card when they come later), as Codex's page puts a
+     turn's card right under the reply's words and the turn's actions under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -5306,7 +5308,11 @@
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
       const host = spot ? nodes.get(spot) : null;
-      if (host && host.el && host.el.parentNode && host.el.nextElementSibling !== c.el) host.el.after(c.el);
+      if (!host || !host.el || !host.el.parentNode) continue;
+      if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
+        const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+      } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
 
@@ -7553,15 +7559,15 @@
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
-           removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
-           OpenCode page (SIDES); whenever it removes lines on a Codex page. What fills the lines, with the characters
+           removes some and its box is wide enough, drawn again as the box's width crosses that (SIDES); in one
+           column where the page has no SIDES. What fills the lines, with the characters
            a changed line changed, is made once and kept for drawing it again; the colours are worked out again each
            time from the lines drawn (DF.painterOf). Its first lines only, with a button under them for the rest, on a
            Claude Code or OpenCode page (DF, which drawChange asks), the fewer of them while the change is not applied,
            drawn again once that changes; DF is undeclared where a check runs this on its own. */
         if (entry.change !== change) {
           entry.change = change;
-          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
+          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => false;
           if (typeof DF !== 'undefined' && DF) DF.hold(entry.diffBox, () => !!change && CD.rowNotApplied(entry.item));
           const painter = rowPainter(change);
           let paint = null;
