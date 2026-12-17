@@ -4785,6 +4785,11 @@ async function main() {
        lines, every line hung 2 columns past its indent, as the Claude Code panel's new look draws them, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-card-long-lines.js). */
     if (!real && step('claude-card-long-lines')) await require('./lib/claude-card-long-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code question cancelled from its card's close button, its row in the log as the Claude Code panel's new
+       look draws it: "Declined" as a pill at the end of its title's line, its dot an empty ring in the quiet ink, its box
+       framed and filled as a call's box with only the questions in it, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-ask-declined-row.js). */
+    if (!real && step('claude-ask-declined-row')) await require('./lib/claude-ask-declined-row').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
