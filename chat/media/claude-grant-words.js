@@ -188,12 +188,15 @@
     const list = Array.isArray(parts) ? parts : [];
     const at = list.findIndex((p) => p.k === 'b');
     const next = at >= 0 ? list[at + 1] : null;
-    const m = next && !next.k ? /^ and (\d+) more/.exec(next.t) : null;
+    /* "N more" a piece of its own after " and " (chat.js grantParts, k 'n'), or still in the words after the rule. */
+    const count = next && !next.k && next.t === ' and ' && list[at + 2] && list[at + 2].k === 'n' ? /^(\d+) more$/.exec(list[at + 2].t) : null;
+    const m = count || (next && !next.k ? /^ and (\d+) more/.exec(next.t) : null);
     if (!m || !Array.isArray(rules) || rules.length < 3) return list;
     const others = described(rules).slice(1).map((d) => `\u2022 ${d.full.replace(NEW_LINE, '\u23ce')}`).join('\n');
     const names = namesOf(rules, ruleName);
-    return [...list.slice(0, at), ...(names ? [{ k: 'names', items: names }] : []), { ...list[at], grants: 'count' },
-      { t: ' and ', grants: 'count' }, { t: `${m[1]} more`, grants: 'count', title: others }, ...(next.t.length > m[0].length ? [{ t: next.t.slice(m[0].length) }] : []),
+    const head = [...list.slice(0, at), ...(names ? [{ k: 'names', items: names }] : []), { ...list[at], grants: 'count' }, { t: ' and ', grants: 'count' }];
+    if (count) return [...head, { ...list[at + 2], grants: 'count', title: others }, ...list.slice(at + 3)];
+    return [...head, { t: `${m[1]} more`, grants: 'count', title: others }, ...(next.t.length > m[0].length ? [{ t: next.t.slice(m[0].length) }] : []),
       ...list.slice(at + 2)];
   }
 

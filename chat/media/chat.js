@@ -7158,7 +7158,7 @@
          (namesFit). */
       if (p.k === 'names') return typeof namesNode === 'function' ? namesNode(p.items) : document.createTextNode('');
       if (p.grants) {
-        const s = p.k === 'b' ? el('b', '', p.t) : el('span', '', p.t);
+        const s = p.k === 'b' ? el('b', '', p.t) : el('span', p.k === 'n' ? 'perm-count' : '', p.t);
         if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
         if (p.title) s.title = p.title;
         if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';

@@ -109,6 +109,7 @@ test('the answer of more than two rules has the names before the count, the coun
   assert.ok(names, 'the rules one by one');
   assert.deepEqual(grant.parts.filter((p) => p.grants === 'count').map((p) => p.t), ['mkdir -p notes/q/a00', ' and ', '4 more']);
   assert.equal(grant.parts.find((p) => p.t === '4 more').title, FIVE.slice(1).map((c) => `• ${c}`).join('\n'));
+  assert.equal(grant.parts.find((p) => p.t === '4 more').k, 'n', '"4 more" stays the piece of its own the page draws as perm-count');
   assert.ok(grant.parts.indexOf(names) < grant.parts.findIndex((p) => p.grants === 'count'), 'the names come first');
   assert.deepEqual(grant.parts.filter((p) => !p.k && !p.grants).map((p) => p.t), ['Yes, allow ', ' for ']);
   assert.equal(grant.readOut, `${KEYS}. Rules and folders, 5 in all: ${FIVE.map((c, i) => `(${i + 1}) "${c}"`).join(' ')}`);
