@@ -26,10 +26,10 @@ const LEVELS = Object.freeze({ file: 'oc-levels.py', before: '# Levels of the ga
 const NEW = Object.freeze({ file: 'oc-levels2.py', content: 'BONUS = 1\nSTAGES = 8\n' });
 const DONE = 'Raised the level and added the second file.';
 const TITLE = `${LEVELS.file} (OpenCode’s edit)`;
-/* The page's width: about that of the Claude Code page in lib/claude-folded-open-diff.js, beside the change its request
-   opens there. Where the log is 700px wide or more the button is drawn only while its box overflows nothing
-   (claude-row-look.css position-visibility), which a row this high does not give it. */
-const WIDTH = 540;
+/* The page's width: a log 700px wide or more, where the button is drawn only while its box overflows nothing
+   (claude-row-look.css position-visibility) and so needs the room below the row that rule gives it; the Claude Code
+   page in lib/claude-folded-open-diff.js is narrower. The editor group takes at most 0.9 of the editor area. */
+const WIDTH = 800;
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
 
