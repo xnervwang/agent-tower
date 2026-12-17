@@ -234,6 +234,61 @@ test("a heading that is the official wordmark is 1.5 times the page's text size 
   assert.match(rule('.signin-logo'), /color: var\(--signin-ink-strong\);/, 'the name in the strong ink, which the drawing\'s letters take as their colour');
 });
 
+/* The two files of the Claude Code panel's welcome art as a Claude Code page names them (chat-panel.js WELCOME_ART). */
+const ART = { dark: 'x://chat/images/welcome-art-dark.svg', light: 'x://chat/images/welcome-art-light.svg' };
+
+test("Claude Code's sign-in page has the panel's welcome art over its heading, the dark theme's unless the page is in a light theme, changed as the theme changes", () => {
+  const doc = domOf();
+  const kept = new Node(doc, 'template');
+  kept.id = 'welcomeArt';
+  kept.dataset = { ...ART };
+  doc.getElementById = (id) => (id === 'welcomeArt' ? kept : null);
+  doc.body.className = 'vscode-dark';
+  const watchers = [];
+  const was = globalThis.MutationObserver;
+  globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; watchers.push(this); } observe(node, opts) { this.node = node; this.opts = opts; } disconnect() {} };
+  try {
+    const middle = new Node(doc, 'div');
+    const input = new Node(doc, 'textarea');
+    middle.append(input);
+    doc.body.append(middle);
+    const part = Claude.create({ api: { postMessage() {} }, doc, input });
+    part.onMessage({ type: 'claudeSignIn', needed: true });
+    const head = byCls(doc.body.find((n) => n.id === 'clSignIn'), 'signin-head');
+    assert.deepEqual(head.children.map((c) => c.className), ['signin-art', 'signin-logo'], 'the art, then the heading, as the panel\'s head');
+    const img = head.children[0].children[0];
+    assert.deepEqual([head.children[0].children.length, img.tagName, img.alt], [1, 'IMG', 'Welcome to Claude Code'], "one picture, named as the panel's");
+    assert.equal(img.getAttribute('src'), ART.dark, 'a dark theme\'s');
+    assert.equal(watchers.length, 1, 'the page\'s theme is watched');
+    assert.equal(watchers[0].node, doc.body);
+    assert.deepEqual(watchers[0].opts, { attributes: true, attributeFilter: ['class'] });
+    for (const [theme, want] of [['vscode-light', ART.light], ['vscode-high-contrast-light vscode-high-contrast', ART.light], ['vscode-high-contrast', ART.dark], ['vscode-dark', ART.dark]]) {
+      doc.body.className = theme;
+      watchers[0].fn();
+      assert.equal(img.getAttribute('src'), want, theme);
+    }
+  } finally { globalThis.MutationObserver = was; }
+  const bare = claudePage();
+  bare.part.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.equal(byCls(bare.box(), 'signin-art'), null, 'none on a page that names no art');
+});
+
+test("only a Claude Code page names the welcome art, the Claude Code panel's own two files packed with Agent Tower, in a folder its webview may load from", () => {
+  const sha = (f) => require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'images', f))).digest('hex');
+  assert.equal(sha('welcome-art-dark.svg'), '9d8924739e3a7395a868789319e80e7304a6766a30e6958218cca9390cedd930', "the panel's resources/welcome-art-dark.svg");
+  assert.equal(sha('welcome-art-light.svg'), '5d148dc07670e92ea2cec55cf6a1b39215140fddca4c7fc4b35c74dcf2379f61', "the panel's resources/welcome-art-light.svg");
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  const html = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+  const named = `<template id="welcomeArt" data-dark="x://${path.join(ROOT, 'images', 'welcome-art-dark.svg')}" data-light="x://${path.join(ROOT, 'images', 'welcome-art-light.svg')}"></template>`;
+  assert.ok(html('claude').includes(`\n${named}\n`), 'a Claude Code page names both files');
+  for (const engine of ['codex', 'opencode']) assert.doesNotMatch(html(engine), /welcomeArt|welcome-art/, `a ${engine} page names none`);
+  const pageFiles = require('../../src/ui/page-files');
+  assert.deepEqual(pageFiles.FOLDERS.images, ['images']);
+  for (const bundled of [false, true]) assert.ok(pageFiles.roots(bundled).includes('images'), `the page's webview may load from the chat pages' images${bundled ? ' with the bundle' : ''}`);
+});
+
 test('Claude.ai subscription and Anthropic Console ask the host and say "Signing in…", then where to finish once the terminal is open; Bedrock, Foundry, or Vertex opens the guide', () => {
   const p = claudePage();
   p.part.onMessage({ type: 'claudeSignIn', needed: true });

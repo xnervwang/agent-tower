@@ -66,7 +66,8 @@ const TERMINAL_LINE = 'Complete the sign-in in the terminal.';
 
 /* What the page shows of its sign-in page, and where its keyboard is. The heading's title is its official wordmark's
    name for a screen reader where it is that drawing, else its words; `wordmark` is that drawing's box and inks, the
-   column's left and the page's text size, and how far under it the step starts. */
+   column's left and width and the page's text size, and how far under it the step starts; `art` the welcome art's box,
+   file, whether it is drawn and loaded and how it is cut. */
 function readSignIn() {
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = document.getElementById('clSignIn');
@@ -82,11 +83,19 @@ function readSignIn() {
   const strong = () => { const e = document.createElement('span'); e.style.color = 'var(--signin-ink-strong)'; box.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
   const wordmark = art && (() => {
     const b = art.getBoundingClientRect(), step = box.querySelector('.signin-page'), head = box.querySelector('.signin-head');
-    return { h: r2(b.height), w: r2(b.width), x: r2(b.left), column: head ? r2(head.getBoundingClientRect().left) : null, under: step ? r2(step.getBoundingClientRect().top - b.bottom) : null,
+    return { h: r2(b.height), w: r2(b.width), x: r2(b.left), y: r2(b.top), column: head ? r2(head.getBoundingClientRect().left) : null,
+      columnW: head ? r2(head.getBoundingClientRect().width) : null, under: step ? r2(step.getBoundingClientRect().top - b.bottom) : null,
       fs: parseFloat(getComputedStyle(box).fontSize), vw: document.documentElement.clientWidth, ink: getComputedStyle(art).color, strong: strong(),
       fills: [...art.querySelectorAll('path')].map((x) => x.getAttribute('fill')) };
   })();
-  return { ...base, made: true, shown: !box.hidden && box.getBoundingClientRect().height > 0, wordmark,
+  const frame = box.querySelector('.signin-art'), img = frame && frame.querySelector('img');
+  const pic = frame && img && (() => {
+    const b = frame.getBoundingClientRect();
+    return { shown: getComputedStyle(frame).display !== 'none' && b.height > 0, x: r2(b.left), y: r2(b.top), w: r2(b.width), h: r2(b.height),
+      src: img.getAttribute('src') || '', loaded: img.complete && img.naturalWidth === 440 && img.naturalHeight === 189, alt: img.alt, cut: getComputedStyle(img).clipPath,
+      light: document.body.classList.contains('vscode-light') || document.body.classList.contains('vscode-high-contrast-light'), vh: innerHeight };
+  })();
+  return { ...base, made: true, shown: !box.hidden && box.getBoundingClientRect().height > 0, wordmark, art: pic,
     title: art ? art.getAttribute('aria-label') || '' : t(logo), label: logo ? logo.getAttribute('aria-label') || '' : '', onLogo: !!logo && document.activeElement === logo,
     question: t(box.querySelector('.signin-question')), preselected: t(box.querySelector('.signin-preselected')),
     ways: [...box.querySelectorAll('.signin-method')].map((m) => ({ label: t(m.querySelector('.signin-way')), note: t(m.querySelector('.signin-note')), main: m.classList.contains('main') })),
@@ -196,7 +205,7 @@ function kit(t) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function signIn(t) {
-  const { call, check, shot, until, sleep, root } = t;
+  const { page, call, check, shot, until, sleep, root } = t;
   if (process.platform === 'win32') {
     console.log('  note  claude-signin runs on Linux and macOS: its channel needs a program named claude, which on Windows would be a .cmd launcher');
     return;
@@ -233,7 +242,45 @@ async function signIn(t) {
       && wm.ink === wm.strong && wm.fills.length === 11 && wm.fills[0] === '#D97757' && wm.fills.slice(1).every((x) => x === 'currentColor'),
       `the heading is Claude Code's official wordmark, ${Math.round(high * 100) / 100} by ${Math.round(high * 172 / 24 * 100) / 100}px at the column's left with 14px under it, its starburst orange and its name in the strong ink, as the Claude Code panel's`, wm);
     await shot('claude-signin-01-page', { features: ['claude-signin-page'], part: EDITOR,
-      expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
+      expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
+
+    /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer): as wide as the column, 440 by 189
+       in shape, 8px over the heading, the theme's file, loaded; on a page at most 600px high a strip 440 by 74 in shape
+       (at least 5.2 times the text size high) cut to the figure and the ground; on one at most 400px high none. */
+    const artOk = (v, tall) => {
+      const a = v && v.art, w = v && v.wordmark;
+      if (!a || !w || !a.loaded || !a.src.endsWith(a.light ? '/welcome-art-light.svg' : '/welcome-art-dark.svg') || a.alt !== 'Welcome to Claude Code') return false;
+      if (tall === 'none') return !a.shown;
+      const high = tall ? a.w * 189 / 440 : Math.max(a.w * 74 / 440, Math.min(5.2 * w.fs, 0.168 * w.vw - 5));
+      return a.shown && Math.abs(a.w - w.columnW) <= 0.5 && Math.abs(a.x - w.column) <= 0.5 && Math.abs(a.h - high) <= 0.5 && Math.abs(w.y - a.y - a.h - 8) <= 0.5
+        && (tall ? a.cut === 'none' : /^polygon\(/.test(a.cut));
+    };
+    check(artOk(s, true), `over the heading the Claude Code panel's welcome art, ${s.art ? `${s.art.w} by ${s.art.h}px` : 'none'}, the column's width and 440 by 189 in shape, 8px over the heading, the theme's file`, s.art);
+    {
+      const stack = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 1, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
+      /* The tab's page about `want` px high, the top group's share of the editor area set again from what it took. */
+      const tallAs = async (want) => {
+        let share = Math.min(0.95, want / 800), g = null;
+        for (let tries = 0; tries < 8; tries++) {
+          await stack(share);
+          g = await frameWith(page, '#input', 10000, id);
+          const h = g ? await until(() => g.evaluate(() => window.innerHeight).catch(() => 0), 5000) : 0;
+          if (!h) return null;
+          if (Math.abs(h - want) <= 6) return g;
+          share = Math.min(0.97, Math.max(0.05, share * want / h));
+        }
+        return null;
+      };
+      for (const [want, tall] of [[560, false], [380, 'none']]) {
+        const g = await tallAs(want);
+        if (!check(!!g, `the sign-in page about ${want}px high`)) continue;
+        const r = await until(async () => { const x = await g.evaluate(readSignIn).catch(() => null); return artOk(x, tall) ? x : null; }, 5000) || await g.evaluate(readSignIn).catch(() => null);
+        check(artOk(r, tall), tall === 'none' ? `on a page ${r && r.art ? r.art.vh : '?'}px high no welcome art, as the Claude Code panel shows none under 400px`
+          : `on a page ${r && r.art ? r.art.vh : '?'}px high the welcome art a strip ${r && r.art ? r.art.h : '?'}px high cut to the figure and the ground, as the Claude Code panel's under 600px`, r && r.art);
+      }
+      await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{}] }); return true;').catch(() => {});
+      await until(async () => { const g = await frameWith(page, '#input', 10000, id); const h = g ? await g.evaluate(() => window.innerHeight).catch(() => 0) : 0; return h > 600 || null; }, 10000);
+    }
 
     // CS2. Anthropic Console: "Signing in…" with Back while the terminal runs the program's Console sign-in.
     const signing = async (label, args, where) => {
@@ -331,7 +378,7 @@ async function switchAccount(t) {
     'Switch account shows the sign-in page over the conversation, its ways in and Cancel', shown || await read());
     await k.still(f);
     await shot('claude-switch-01-page', { features: ['claude-switch-account'], part: EDITOR,
-      expect: 'A Claude Code chat tab covered by its sign-in page: the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), "How do you want to sign in?", the filled card "Claude.ai subscription" with "Individual, Team, or Enterprise", the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex" (an arrow-out-of-a-box icon at its right end), and the outlined "Cancel" button under them. No red text, no command menu and no message box.' });
+      expect: 'A Claude Code chat tab covered by its sign-in page: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), "How do you want to sign in?", the filled card "Claude.ai subscription" with "Individual, Team, or Enterprise", the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex" (an arrow-out-of-a-box icon at its right end), and the outlined "Cancel" button under them. No red text, no command menu and no message box.' });
 
     // CA3. Cancel shows the conversation again.
     await f.locator('#clSignIn .signin-button', { hasText: 'Cancel' }).first().click();

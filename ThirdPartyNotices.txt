@@ -90,7 +90,13 @@ Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copie
 
 Claude Code wordmark
 
-The wordmark that chat/images/logos/claude-code-wordmark.svg holds, the one on a Claude Code conversation's empty page,
-is the Claude Code wordmark drawn in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code)
-version 2.1.346, its shapes copied unchanged and its two colours written as #D97757 and currentColor. Copyright
-Anthropic PBC.
+The wordmark that chat/images/logos/claude-code-wordmark.svg holds, the one on a Claude Code conversation's empty page
+and sign-in page, is the Claude Code wordmark drawn in webview/index.js of the Claude Code extension for VS Code
+(anthropic.claude-code) version 2.1.346, its shapes copied unchanged and its two colours written as #D97757 and
+currentColor. Copyright Anthropic PBC.
+
+Claude Code welcome art
+
+The welcome art that chat/images/welcome-art-dark.svg and chat/images/welcome-art-light.svg hold, the picture over a
+Claude Code conversation's sign-in page, is resources/welcome-art-dark.svg and resources/welcome-art-light.svg of the
+Claude Code extension for VS Code (anthropic.claude-code) version 2.1.346, copied unchanged. Copyright Anthropic PBC.

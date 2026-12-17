@@ -99,7 +99,7 @@ test('the bundle holds the scripts and the style sheets in the order the page lo
   assert.doesNotThrow(() => new vm.Script(made.script), 'it compiles as one script');
 });
 
-test('in the package the page loads only the bundle\'s two files, its webview reaching only their folder, the icons and mermaid', () => {
+test('in the package the page loads only the bundle\'s two files, its webview reaching only their folder, the icons, mermaid and the pictures it shows', () => {
   const pkg = packaged();
   for (const engine of ['opencode', 'claude', 'codex']) {
     const page = pageOf(pkg.chat, pkg.ext, engine);
@@ -111,7 +111,7 @@ test('in the package the page loads only the bundle\'s two files, its webview re
     assert.match(page.html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:\/\/fake\.webview data:; style-src https:\/\/fake\.webview 'unsafe-inline'; font-src https:\/\/fake\.webview; script-src https:\/\/fake\.webview 'nonce-[^']+';">/,
       'the policy as before');
     assert.deepEqual(page.roots, [path.posix.join(slash(pkg.chat), 'bundle'), path.posix.join(slash(pkg.ext), 'node_modules/@vscode/codicons/dist'),
-      path.posix.join(slash(pkg.ext), 'node_modules/@mermaid-js/tiny/dist')], `${engine}: the folders`);
+      path.posix.join(slash(pkg.ext), 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(slash(pkg.chat), 'images')], `${engine}: the folders`);
   }
   assert.equal(pageFiles.bundled(pkg.chat), true);
 });
