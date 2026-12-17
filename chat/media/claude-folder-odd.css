@@ -1,0 +1,18 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A character of a request card's folder line written by its code (claude-request-card.js drawFolder: <U+2066>, or an
+   escape such as \u202E), boxed as the Claude Code panel's new look boxes it on its folder line: a hairline in the
+   colour of an odd character (command-odd.css), set into the code's room, corners of 2px, 3px inside at either side and
+   1px outside; the folder 3px short of the line's right edge while it has one. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-dir .cc-file-odd {
+  outline: 1px solid var(--cc-odd-character-border);
+  outline-offset: -1px;
+  border-radius: 2px;
+  margin-inline: 1px;
+  padding-inline: 3px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-dir:has(.cc-file-odd) {
+  padding-right: 3px;
+}

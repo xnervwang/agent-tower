@@ -213,8 +213,8 @@ test('Enter with the message box empty answers the request with its highlighted 
 });
 
 test("a write's request is headed as the panel heads it, and the card is drawn from RC.fileCard on a Claude Code page", () => {
-  assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{P\.pathParts\(req\.path\)\.name\}\?`/);
-  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) : null;/);
+  assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{name\}\?`/);
+  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) \|\| RC\.readCard\(req, winCwds\.length > 0\) : null;/);
   assert.match(PAGE, /entry\.cardDiff\.hidden = !shown \|\| \(!!file && file\.hidesChange\);/);
   assert.match(PAGE, /if \(decided\) \{ diffReviews\.delete\(item\.requestId\);/, "a review's words go once the request is answered");
   assert.match(CSS, /\.cc-file-line\.has-words \.cc-file-effect \{\n\s*margin-left: 0;\n\}/, "a write's words stay beside its folder while they fit, and start at the left under it");

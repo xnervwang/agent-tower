@@ -652,6 +652,9 @@
      (claude-grant-shown.js), loaded the same way. */
   const grantShower = () => (typeof module === 'object' && module.exports ? require('./claude-grant-shown.js')
     : typeof self !== 'undefined' && self.ClaudeGrantShown ? self.ClaudeGrantShown : null);
+  /* What the answer says of more than two rules and what a screen reader hears after it (claude-grant-words.js). */
+  const grantWorder = () => (typeof module === 'object' && module.exports ? require('./claude-grant-words.js')
+    : typeof self !== 'undefined' && self.ClaudeGrantWords ? self.ClaudeGrantWords : null);
   /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
      rule by its content, shortened as the panel shortens it with the content in full for a tooltip, and each folder by
      its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
@@ -696,6 +699,8 @@
       const rules = Array.isArray(g.rules) ? g.rules.filter((x) => typeof x === 'string') : [];
       const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
       if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
+      /* A switch to a mode other than these two alone is not named, as on the panel. */
+      if (!rules.length && !folders.length && g.mode && g.mode !== 'acceptEdits') return { text: "Yes, and don't ask again", title: '' };
       let label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
       let where = text(g.where), file = text(g.file);
       const chosen = place && CLAUDE_PLACES[place] && grantPlaces(r).includes(place) ? place : '';
@@ -713,7 +718,16 @@
          (claude-grant-shown.js). */
       const GS = grantShower();
       const s = GS ? GS.grant(label, rules, folders, oneRow) : { label, rules, folders };
-      if (label) return { text: `Yes, allow ${cut(s.label, 120)}`, title: [...s.rules, ...s.folders, file || where].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${s.label}`, s.rules, s.folders, where, file) };
+      /* More than two rules are named one by one where the panel names them so, and what a screen reader hears after
+         the answer names each rule and folder in full where its words do not (claude-grant-words.js). */
+      const GW = grantWorder();
+      const RN = ruleNamer();
+      const parts = grantParts(`Yes, allow ${s.label}`, s.rules, s.folders, where, file);
+      if (label) {
+        return { text: `Yes, allow ${cut(s.label, 120)}`, title: [...s.rules, ...s.folders, file || where].filter(Boolean).join('\n'),
+          parts: GW ? GW.withNames(parts, s.rules, RN ? (tool, content) => RN.ruleName(oneRow(tool), oneRow(content)) : null) : parts,
+          ...(GW && (s.rules.length || s.folders.length) ? { readOut: GW.readOut(s.rules, s.folders, text(r.tool)) } : {}) };
+      }
     }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
@@ -2707,6 +2721,12 @@
   const RC = AGENT === 'Claude Code' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* A Claude Code command the user can change on its card before allowing it (claude-command-edit.js). */
   const CE = AGENT === 'Claude Code' && window.ClaudeCommandEdit ? window.ClaudeCommandEdit : null;
+  /* The box of the fields of a Claude Code request's input, for a tool the Claude Code panel has no card of its own for
+     (claude-input-box.js). */
+  const IB = AGENT === 'Claude Code' && window.ClaudeInputBox ? window.ClaudeInputBox : null;
+  /* The dialog of a change a Claude Code call proposes while its request waits with its card folded
+     (claude-diff-preview.js). */
+  const DPV = AGENT === 'Claude Code' && window.ClaudeDiffPreview ? window.ClaudeDiffPreview : null;
   /* How a call's row marks and counts the lines of its change on a Claude Code or OpenCode page, as the Claude Code
      panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
      those removed (claude-request-card.js signOf, countParts). */
@@ -5869,6 +5889,8 @@
         entry.diffAct.hidden = true;
         entry.diffAct.addEventListener('click', (e) => {
           e.stopPropagation();
+          /* A change not made yet, its request waiting with its card folded, opens in a dialog over the page (previewChange). */
+          if (entry.previews) { previewChange(entry); return; }
           if (WO && entry.item && entry.item.id && entry.diffAct.classList.contains(WO.OPENS_TEXT)) { api.postMessage({ type: 'openToolText', itemId: entry.item.id }); return; }
           if (entry.item && entry.item.id) api.postMessage({ type: 'openToolDiff', itemId: entry.item.id });
         });
@@ -6618,6 +6640,28 @@
     if (named) toolName.append(el('span', 'perm-file', lines.file), document.createTextNode('?'));
     return toolName;
   }
+  /* The change call row `entry` proposes, in a dialog over the page (DPV): the file by its name and the change's counts
+     over it, its lines as the call's row draws them, without numbers; the focus back on the row's change once it
+     closes. */
+  function previewChange(entry) {
+    const item = entry.item;
+    const change = item && item.change;
+    if (!DPV || !change) return;
+    const ask = item.permissionItem ? nodes.get(item.permissionItem) : null;
+    const asked = (ask && ask.item && ask.item.request && ask.item.request.path) || change.path || '';
+    const name = RC ? RC.nameOfFile(asked, CWDS.length ? winCwds.length > 0 : null) : P.pathParts(asked).name;
+    const counts = RC ? RC.countParts({ added: change.added || 0, removed: change.removed || 0 }) : [];
+    entry.previewOpen = true;
+    DPV.open({ doc: document, name, icon,
+      counts: counts.map((p) => ({ t: p.t, k: p.k })), said: RC ? RC.countLabel(change) : '',
+      draw: (box) => {
+        const rows = el('div', 'tool-diff cc-row');
+        box.append(rows);
+        drawChange(rows, change, false, MARKS ? MARKS.signOf : null, null);
+      },
+      back: entry.diffBox && entry.diffBox.getAttribute('tabindex') === '0' ? entry.diffBox : entry.head,
+      onClose: () => { entry.previewOpen = false; } });
+  }
   /* How Claude Code's edit or write request `entry` shows its change (RC.fileCard), worked out again only when the
      request, its change, the review of its diff tab or Show Claude's version changed. An Edit shows the change of its
      own strings (the item's editChange). */
@@ -6689,11 +6733,22 @@
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
-    const key = JSON.stringify([grant.parts, places.length > 1]);
+    const key = JSON.stringify([grant.parts, places.length > 1, grant.readOut || '']);
     if (b.partsKey === key) return;
     b.partsKey = key;
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
+      /* More than two rules one by one, and the count they are in place of, which the page shows as they fit
+         (namesFit). */
+      if (p.k === 'names') return typeof namesNode === 'function' ? namesNode(p.items) : document.createTextNode('');
+      if (p.grants) {
+        const s = p.k === 'b' ? el('b', '', p.t) : el('span', '', p.t);
+        if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
+        if (p.title) s.title = p.title;
+        if (p.k === 'b' && p.t.length > 30) s.dataset.long = '';
+        s.dataset.grants = p.grants;
+        return s;
+      }
       if (!p.k) return document.createTextNode(p.t);
       const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
       /* What it allows may wrap where the panel breaks a name: after each "__" of an MCP tool's (NB.ruleNodes). */
@@ -6716,10 +6771,46 @@
       more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, more); });
     }
     b.replaceChildren(words, ...(more ? [more] : []));
-    if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
+    /* The keys that change the place, and then the rules and folders in full where the answer's words do not name
+       them so (ClaudeGrantWords.readOut), as the panel's answer is described. */
+    if (places.length > 1) b.setAttribute('aria-description', grant.readOut || PLACE_KEYS);
     else b.removeAttribute('aria-description');
+    /* namesFit is undeclared where a check runs putGrant on its own. */
+    if (typeof namesFit === 'function') namesFit(entry);
   }
   const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
+  /* The rules one by one (ClaudeGrantWords.namesOf): each name in bold, the comma after it kept on its line. */
+  function namesNode(items) {
+    const out = el('span', 'perm-names');
+    out.dataset.grants = 'names';
+    for (const it of items) {
+      if (it.lead) out.append(document.createTextNode(it.lead));
+      const name = el('b', '', it.t);
+      if (NB) name.replaceChildren(...NB.ruleNodes(document, it.t));
+      if (it.title) name.title = it.title;
+      out.append(it.comma ? (() => { const s = el('span', 'perm-listed'); s.append(name, ','); return s; })() : name);
+      if (it.after) out.append(document.createTextNode(it.after));
+    }
+    return out;
+  }
+  /* The second answer of open request `entry` names its rules one by one, in place of "a and N more", while that takes
+     at most five of its lines and the card does not overflow, as the panel's does (data-names-rules,
+     claude-grant-names.css); looked at again as the answer changes size. */
+  function namesFit(entry) {
+    const b = entry.decide[1];
+    const fit = () => {
+      if (!b.querySelector(':scope > .perm-words > [data-grants="names"]')) { b.removeAttribute('data-names-rules'); return; }
+      b.setAttribute('data-names-rules', '');
+      const line = parseFloat(getComputedStyle(b).lineHeight) || 0;
+      const card = entry.el;
+      if ((line && b.clientHeight > 5 * line) || (card && card.scrollHeight - card.clientHeight > 1)) b.removeAttribute('data-names-rules');
+    };
+    fit();
+    if (!b.namesWatch && typeof ResizeObserver === 'function') {
+      b.namesWatch = new ResizeObserver(fit);
+      b.namesWatch.observe(b);
+    }
+  }
   const PLACE_KEY = 'agent-tower-claude-permission-destination';
   /* The place last chosen for a grant, shared with the permission rules box (claude-extras.js). */
   function keptPlace() {
@@ -7057,7 +7148,13 @@
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
-        if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
+        /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
+           Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
+           While the card is open the row has neither, as the panel's. */
+        entry.previews = !!DPV && NEW_LOOK && item.state === 'running' && !!item.permissionItem && !!HR && HR.freed(item, card)
+          && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+        if (!entry.previews && DPV && entry.previewOpen) { entry.previewOpen = false; DPV.close(); }
+        if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT) && !entry.previews;
         if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF });
         if (DF) DF.recheck(entry.diffBox);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
@@ -7175,7 +7272,16 @@
           const tool = String(req.tool || '');
           mcpAsk = O.mcpAsk(tool);
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
-          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
+          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) {
+            /* The file by the name the panel gives it (RC.nameOfFile): on Linux and macOS a backslash is part of it. */
+            const name = RC ? RC.nameOfFile(req.path, CWDS.length ? winCwds.length > 0 : null) : P.pathParts(req.path).name;
+            Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${name}?`, file: name });
+          } else if (tool === 'Read' && req.kind === 'other' && req.path) {
+            /* A Read is headed by the file it reads, its folder in full on the line under it (RC.readCard), with nothing of
+               its input besides, as on the panel's card. */
+            const name = RC ? RC.nameOfFile(req.path, CWDS.length ? winCwds.length > 0 : null) : P.pathParts(req.path).name;
+            Object.assign(lines, { label: 'Allow reading from', tool: `${name}?`, file: name, what: '', detail: '' });
+          }
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
@@ -7188,6 +7294,10 @@
         if (question) Object.assign(lines, { label: question, tool: '' });
         const boxes = AGENT === 'Claude Code' && !decided ? P.askedBoxes(req, NEW_LOOK) : null;
         if (boxes) Object.assign(lines, { what: '', detail: '' });
+        /* A call of a tool the panel has no card of its own for shows its input as the panel's box of fields, in place of
+           its summary and the input's text (ClaudeInputBox). */
+        const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines.headed && !lines.file && IB.shows(req);
+        if (inputs) lines.what = '';
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
@@ -7229,9 +7339,28 @@
         const reason = decided ? '' : P.requestReason(req);
         put(entry.reason, reason);
         entry.reason.hidden = !reason;
-        entry.detail.textContent = lines.detail;
-        entry.detail.hidden = !lines.detail;
-        entry.detail.classList.toggle('cmd', !!req.command && lines.detail === req.command);
+        if (inputs) {
+          if (!entry.inputsCaution) { entry.inputsCaution = el('div', 'cc-inputs-caution'); entry.detail.before(entry.inputsCaution); }
+          const key = JSON.stringify(req.input);
+          if (entry.inputsKey !== key || !entry.detail.classList.contains('cc-inputs')) {
+            entry.inputsKey = key;
+            entry.detail.classList.add('cc-inputs');
+            IB.paint(document, entry.detail, req.input, entry.inputsCaution);
+          }
+          entry.detail.hidden = false;
+          entry.detail.classList.remove('cmd');
+        } else {
+          if (entry.detail.classList.contains('cc-inputs')) {
+            entry.detail.classList.remove('cc-inputs');
+            entry.detail.removeAttribute('role');
+            entry.detail.removeAttribute('aria-label');
+            entry.inputsKey = '';
+          }
+          if (entry.inputsCaution) entry.inputsCaution.hidden = true;
+          entry.detail.textContent = lines.detail;
+          entry.detail.hidden = !lines.detail;
+          entry.detail.classList.toggle('cmd', !!req.command && lines.detail === req.command);
+        }
         /* The file by its name, then the folder it is in. */
         const asked = P.pathParts(inFolder(req.path || ''));
         entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
@@ -7265,7 +7394,7 @@
           const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
           /* All edits and deletes for this session alone is plain words on the panel, with no place to choose. */
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
-          else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
+          else { entry.decide[1].partsKey = ''; entry.decide[1].removeAttribute('data-names-rules'); put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
           /* What it allows in full is the answer's tooltip, but a Claude Code page's new look gives the answer none, as
              the Claude Code panel's does: there each shortened name in it has its own. */
@@ -7277,7 +7406,10 @@
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
         paintPlanNotes(entry, req, decided);
-        entry.diffBtn.hidden = !req.hasDiff;
+        /* View diff, under the answers of a request that brings its change; not on a Claude Code page's open card in the
+           new look, which the Claude Code panel draws with no such line: there the change opens by itself, in the order
+           the requests came (chat-panel.js followQueue()). */
+        entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
         /* The row of a plan call names the plan its request brings (planRow). */
@@ -7286,7 +7418,7 @@
         /* A Claude Code edit or write, in the new look: its folder, what it does to the file, and what a review in its
            diff tab left of it (fileCardOf). */
         if (decided) { diffReviews.delete(item.requestId); if (entry.placeMenu) entry.placeMenu.close(); }
-        const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) : null;
+        const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) || RC.readCard(req, winCwds.length > 0) : null;
         const shown = file ? file.change : change;
         /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
         entry.cardDiff.classList.toggle('cc-card', !!file);

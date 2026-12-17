@@ -4644,6 +4644,17 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a Claude Code request card says, as the Claude Code panel's new look says it: more than two rules named one
+       by one in the second answer while that takes five of its lines, and read out in full; a switch to plan mode alone
+       not named; a file's name in the title's lines, a backslash part of it on Linux and macOS; no View diff line; a
+       Read headed by its file, its folder in full under it; the box of the input's fields of a Monitor, a WebSocket
+       Monitor and an MCP tool's call, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-card-asks.js). */
+    if (!real && step('claude-card-asks')) await require('./lib/claude-card-asks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The dialog of the change a Claude Code call proposes while its request waits with its card folded to its title,
+       opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
+       a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
+    if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

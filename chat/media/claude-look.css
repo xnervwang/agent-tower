@@ -180,6 +180,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name 
   display: inline-block;
   text-wrap: balance;
 }
+/* A file the title names runs on in the title's lines after the words before it, as the panel's does: only a tool's
+   name is a block of balanced lines of its own. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name:has(> .perm-file) {
+  display: inline;
+  text-wrap: inherit;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title :is(.perm-file, .perm-mono) {
   font-weight: 700;
 }
