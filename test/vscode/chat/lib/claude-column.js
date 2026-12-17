@@ -67,6 +67,22 @@ function readColumn(has) {
   const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+  /* The pinned message's look: its shadows, the band under it (its ::after) and its arrow's size, colour and frame, with
+     the theme's page background, text colour and contrast border painted for comparing. The arrow is read as styled
+     whether or not it shows. */
+  function pinLook(pin, paint, probe) {
+    const s = getComputedStyle(pin);
+    const band = getComputedStyle(pin, '::after');
+    const more = pin.querySelector('.pin-more');
+    const m = more ? getComputedStyle(more) : null;
+    const lead = (x) => (String(x).match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0];
+    return {
+      shadow: s.boxShadow, pageBg: paint(probe('var(--page-bg)')), shadowInk: paint(lead(s.boxShadow) || 'transparent'),
+      band: { image: band.backgroundImage, height: band.height },
+      more: m ? { width: m.width, height: m.height, ink: paint(m.color), frame: m.boxShadow, frameInk: /inset/.test(m.boxShadow) ? paint(lead(m.boxShadow)) : null } : null,
+      fg: paint(probe('var(--vscode-foreground)')), contrast: paint(probe('var(--vscode-contrastBorder)')),
+    };
+  }
   const head = document.getElementById('pageHead');
   const title = head ? head.querySelector('.page-title') : null;
   return {
@@ -80,23 +96,6 @@ function readColumn(has) {
     card: box(document.querySelector('#log .permission:not(.settled)')),
     look: pin && !pin.hidden ? pinLook(pin, paint, probe) : null,
     head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight) } : null,
-  };
-}
-
-/* The pinned message's look: its shadows, the band under it (its ::after) and its arrow's size, colour and frame, with
-   the theme's page background, text colour and contrast border painted for comparing. The arrow is read as styled
-   whether or not it shows. */
-function pinLook(pin, paint, probe) {
-  const s = getComputedStyle(pin);
-  const band = getComputedStyle(pin, '::after');
-  const more = pin.querySelector('.pin-more');
-  const m = more ? getComputedStyle(more) : null;
-  const lead = (x) => (String(x).match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0];
-  return {
-    shadow: s.boxShadow, pageBg: paint(probe('var(--page-bg)')), shadowInk: paint(lead(s.boxShadow) || 'transparent'),
-    band: { image: band.backgroundImage, height: band.height },
-    more: m ? { width: m.width, height: m.height, ink: paint(m.color), frame: m.boxShadow, frameInk: /inset/.test(m.boxShadow) ? paint(lead(m.boxShadow)) : null } : null,
-    fg: paint(probe('var(--vscode-foreground)')), contrast: paint(probe('var(--vscode-contrastBorder)')),
   };
 }
 
