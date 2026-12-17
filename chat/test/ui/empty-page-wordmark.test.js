@@ -23,7 +23,7 @@ function pageHtml(engine) {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   return ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
-    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+    conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
 }
 const welcomeOf = (html) => (/\n<div id="welcome">[^\n]*\n/.exec(html) || [''])[0].trim();
 
