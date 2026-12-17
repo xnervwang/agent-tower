@@ -48,18 +48,20 @@ body:not([data-agent="Codex"]) .notice.prompt-blocked {
 }
 
 /* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
-   each side, 1px edge, 12px corners on a ground a step under the page's, its words at 12/13 of the chat's size; the
-   tree's name in code type on a faint fill with 4px corners; Open a bordered button at weight 500. */
+   each side, 8px under the header and 4px over the log, 1px edge, 12px corners on the page's own ground, its words at
+   12/13 of the chat's size in an ink between the quiet and the strong one, three parts quiet to one strong; the tree's
+   name in code type on a faint fill with 4px corners; Open a bordered button at weight 500 with 6px corners, 8px of
+   room at its sides, on the controls' faint fill in the reading ink, 5px in from the card's inner edge. */
 body:not([data-agent="Codex"]) #worktreeBar {
   box-sizing: border-box;
   min-height: 36px;
-  margin: 4px 16px;
-  padding: 5px 5px 5px 12px;
+  margin: 8px 16px 4px;
+  padding: 5px 5px 5px 11px;
   border: 1px solid var(--at-hairline-strong);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--at-fg) 4%, var(--vscode-editor-background, transparent));
+  background: var(--page-bg, var(--vscode-editor-background, transparent));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  color: var(--at-ink-read, var(--vscode-foreground));
+  color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));
 }
 body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
   padding: 1px 3px;
@@ -73,11 +75,12 @@ body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
 body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
   box-sizing: border-box;
   height: 24px;
-  padding: 0 12px;
+  margin-right: 5px;
+  padding: 0 8px;
   border: 1px solid var(--at-hairline-strong);
-  border-radius: 4px;
-  background: var(--at-fill-hover);
-  color: var(--at-ink-strong);
+  border-radius: 6px;
+  background: var(--at-fill-control, var(--at-fill-hover));
+  color: var(--at-ink-read, var(--at-ink-strong));
   font-weight: 500;
 }
 body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
@@ -153,4 +156,25 @@ body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact {
 }
 body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact:hover {
   text-decoration: underline;
+}
+
+/* The line /copy leaves (chat.js fillOther, a note the host writes itself), as the panel's new look draws a note of its
+   own: no time, at 12/13 of the chat's size on lines 1.5 high in the quiet ink, 20px in from the log's column, 3px over
+   and 5px under its words, close under the reply; a 7px dash in the column of the dots, level with the middle of its
+   first line's capitals. */
+body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note {
+  position: relative;
+  margin: 4.75px 0 0;
+  padding: 3px 0 5px 20px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  color: var(--at-ink-quiet, var(--muted));
+}
+body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 3px;
+  width: 7px;
+  border-top: 1px solid currentColor;
 }

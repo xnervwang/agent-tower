@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ ok, bad, eq, root }) => {
+module.exports = async ({ ok, bad, eq, root, tmp }) => {
   const { STYLES } = require(path.join(root, 'chat', 'src', 'ui', 'page-files'));
   const order = STYLES.map((e) => e[1]);
   const at = (f) => order.indexOf(f);
@@ -70,10 +70,15 @@ module.exports = async ({ ok, bad, eq, root }) => {
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
   has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start' },
     'its warning sign stands on the title\'s line');
-  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '4px 16px', 'border-radius': '12px', 'min-height': '36px' },
-    'the worktree bar is a card 16px in from each side with 12px corners');
-  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500' },
-    'its Open is a button 24px high');
+  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
+    background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
+    'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');
+  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
+    background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
+    'its Open is a button 24px high with 6px corners on the controls\' faint fill');
+  if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
+    ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
+  else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));
@@ -127,7 +132,21 @@ module.exports = async ({ ok, bad, eq, root }) => {
       'two /copy runs leave two grey lines in the log');
     const O = require(path.join(root, 'chat', 'media', 'agent-own.js'));
     eq(O.otherStyle(lines[0]), 'line', 'drawn as the grey line of a command the program ran itself');
+    eq(lines.map((it) => it.panelNote), [true, true], 'each kept as a note the host writes itself');
+    const cost = vm.reduce(s, { type: 'other', kind: 'localCommand', id: 'cost-1', title: 'Total cost: $0.01', text: 'Total cost: $0.01', status: 'done', at: 2000 });
+    eq(cost.items.filter((it) => it.otherKind === 'localCommand' && it.panelNote).length, 2, 'what a command of the program said is no such note');
   } else bad('the view model has an initial state');
+  if (a.panelNote === true) ok('the /copy line is marked as a note the host writes itself');
+  else bad('the /copy line is marked as a note the host writes itself');
+  /* On the page, such a note has no time and is marked for its dash; a line of the program's keeps its time. */
+  if (/const noted = NEW_LOOK && item\.panelNote === true;\s+if \(noted\) entry\.lineTime\.hidden = true;\s+entry\.el\.classList\.toggle\('panel-note', noted\);\s+return;/.test(page))
+    ok('the /copy note has no time and is marked panel-note');
+  else bad('the /copy note has no time and is marked panel-note');
+  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note', { margin: '4.75px 0 0', padding: '3px 0 5px 20px',
+    'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'line-height': '1.5', color: 'var(--at-ink-quiet, var(--muted))' },
+    'the /copy note is at 12/13 of the chat\'s size in the quiet ink, 20px in, close under the reply');
+  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before', { content: "''", position: 'absolute', top: '9px', left: '3px', width: '7px', 'border-top': '1px solid currentColor' },
+    'and has a 7px dash in the column of the dots');
 
   /* A /compact the program refuses ("Not enough messages to compact."): its words are a reply, as the Claude Code panel
      draws them, not the grey line of a command's output; another command's output stays a line. */
@@ -153,4 +172,30 @@ module.exports = async ({ ok, bad, eq, root }) => {
   const r = await ide.executeCode(vscode, 'print(1)', { removals: { current: Promise.resolve() }, jupyter: () => Promise.reject(new Error('not installed')) });
   eq(r.content[0].text, 'Unable to request Jupyter extension API. It is either not installed or not activated.',
     'executeCode says what the Claude Code panel says when the Jupyter extension cannot be asked');
+  /* A conversation opened again from its transcript: the words a refused /compact got are a reply in the turn of the
+     command, as they were while it ran and as the panel draws them again, whether the program kept them as a command's
+     record (with or without the command it ran) or, as an older one did, as a user record; /cost's output stays a line. */
+  const { historyOf } = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
+  const HID = (n) => `00000000-5555-4555-8555-${String(n).padStart(12, '0')}`;
+  let hat = Date.parse('2026-12-15T09:00:00.000Z');
+  const rec = (o) => `${JSON.stringify({ isSidechain: false, cwd: '/w', sessionId: HID(1), timestamp: new Date(hat += 1000).toISOString(), ...o })}\n`;
+  const typed = (uuid, parent, name) => rec({ type: 'user', uuid, parentUuid: parent,
+    message: { role: 'user', content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args></command-args>` } });
+  const caveat = (uuid, parent) => rec({ type: 'user', uuid, parentUuid: parent, isMeta: true,
+    message: { role: 'user', content: '<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request.</local-command-caveat>' } });
+  const output = (uuid, parent, text, run) => rec({ type: 'system', subtype: 'local_command', uuid, parentUuid: parent, level: 'info', isMeta: false,
+    content: `<local-command-stdout>${text}</local-command-stdout>`, ...(run ? { commandRun: run } : {}) });
+  const COST = 'Total cost: $0.0000';
+  const kinds = (evs) => evs.filter((e) => (e.type === 'text' && e.delta === said) || (e.type === 'other' && e.kind === 'localCommand')).map((e) => (e.type === 'text' ? 'reply' : `line:${e.title}`));
+  const cases = [
+    ['a command\'s record naming /compact', caveat(HID(10), null) + typed(HID(11), HID(10), 'compact') + output(HID(12), HID(11), said, { command: 'compact', args: '' })],
+    ['a command\'s record of an older program, after a typed /compact', caveat(HID(10), null) + typed(HID(11), HID(10), 'compact') + output(HID(12), HID(11), said)],
+    ['a user record of an older program, after a typed /compact', typed(HID(11), null, 'compact')
+      + rec({ type: 'user', uuid: HID(12), parentUuid: HID(11), message: { role: 'user', content: `<local-command-stdout>${said}</local-command-stdout>` } })],
+  ];
+  for (const [what, body] of cases) {
+    const file = path.join(tmp(`log-gaps-replay-${cases.findIndex((c) => c[0] === what)}`), `${HID(1)}.jsonl`);
+    fs.writeFileSync(file, body + typed(HID(21), HID(12), 'cost') + output(HID(22), HID(21), COST, { command: 'cost', args: '' }));
+    eq(kinds(await historyOf(file)), ['reply', `line:${COST}`], `replayed from ${what}, the refused /compact's words are a reply and /cost's output a line`);
+  }
 };

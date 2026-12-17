@@ -922,6 +922,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The command of the record before this one when that record is of a command the program ran without its being typed
      (noCommandRan): { command, args }, commandRunOf(); null otherwise. */
   let carriedOut = null;
+  /* The command the last typed record named ('compact' for /compact), until a reply of the model's comes. */
+  let typedCommand = '';
 
   for (const { r, offset } of records) {
     const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
@@ -933,7 +935,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
         flushCompaction();
         lastAt = at;
-        localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
+        /* What /compact said when the program refused it (a compaction that ran leaves its compact_boundary instead):
+           a reply in the turn of the command, as it came while the program ran (mapper.js refusedCompaction) and as the
+           Claude Code panel draws it again. */
+        const refused = open && (run.command || typedCommand) === 'compact' && /^\s*<local-command-stdout>/.test(String(r.content || ''))
+          ? String(r.content).replace(/<\/?local-command-stdout>/g, '').trim() : '';
+        typedCommand = '';
+        if (refused) { out.push({ type: 'text', delta: refused, at }); answered = true; } else localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
       } else if (r.subtype === 'informational' && r.isSidechain !== true) {
         /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
         const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });
@@ -1023,11 +1031,16 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (o === 'typed') {
       const said = userText(contentOf(r));
       const shown = shownText(said);
+      if (shown.trim()) typedCommand = (commandRunOf(said) || {}).command || '';
       if (!shown.trim() && !imagesOf(r).length && !documentsOf(r).length) {
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();
-          if (ran) {
+          /* A refused /compact's words, as an older program kept them: a reply, as above. */
+          const refused = open && (ran ? ran.command : typedCommand) === 'compact' && /^\s*<local-command-stdout>/.test(said)
+            ? said.replace(/<\/?local-command-stdout>/g, '').trim() : '';
+          typedCommand = '';
+          if (refused) { out.push({ type: 'text', delta: refused, at }); answered = true; } else if (ran) {
             /* It ends a turn that is over at that turn's last record, and goes into one still at work. */
             if (open && answered && !working) end('endTurn', before);
             const ev = localCommandOf(said, { command: ran.command, args: ran.args, id: r.uuid, at });
@@ -1074,6 +1087,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       lineUp(last.at);
     } else if (!open) { start(at, offset, '', !within); lineUp(at); }
     if (r.type === 'assistant') {
+      typedCommand = '';
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
       if (model && model !== '<synthetic>' && !open.modelId) open.modelId = `${PROVIDER}/${model}`;

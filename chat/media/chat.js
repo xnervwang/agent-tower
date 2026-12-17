@@ -5414,6 +5414,10 @@
       }
       entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
+      /* A note the host writes itself (/copy's), as the new look draws the panel's own notes: a dash, no time. */
+      const ownNote = NEW_LOOK && item.panelNote === true;
+      if (ownNote) entry.lineTime.hidden = true;
+      entry.el.classList.toggle('panel-note', ownNote);
       return;
     }
     if (entry.line === 'blocked') {
@@ -16380,7 +16384,8 @@
           open.title = `Open ${m.name} in a new window`;
           open.setAttribute('aria-label', 'Open worktree');
           open.addEventListener('click', () => api.postMessage({ type: 'openWorktree' }));
-          bar.append(icon('repo-forked'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
+          /* The Claude Code panel's new look marks the bar with its branch icon. */
+          bar.append(icon(AGENT === 'Codex' ? 'repo-forked' : 'git-branch'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
         }
       }
     } else if (m.type === 'attachPicked') {

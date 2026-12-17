@@ -54,11 +54,12 @@ function copyPick(items, arg, { perMessage = false } = {}) {
 }
 
 /* The line /copy leaves in a Claude Code conversation's log, as the panel leaves one each time: the event of a command
-   the program ran itself (kind 'localCommand', drawn as a grey line), saying `notice`. Each has an id of its own. */
+   the program ran itself (kind 'localCommand', drawn as a grey line), saying `notice`, marked `panelNote` as a note the
+   panel writes itself, which its new look draws with a dash and no time. Each has an id of its own. */
 let copiedSeq = 0;
 function copiedLine(notice, at = Date.now()) {
   const text = String(notice || '').slice(0, 300);
-  return { type: 'other', kind: 'localCommand', id: `copied-${at}-${++copiedSeq}`, title: text, text, status: 'done', at };
+  return { type: 'other', kind: 'localCommand', id: `copied-${at}-${++copiedSeq}`, title: text, text, status: 'done', at, panelNote: true };
 }
 
 function exportPath(name, folder) {

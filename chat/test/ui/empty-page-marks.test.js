@@ -63,7 +63,7 @@ test('a conversation in another working tree has the bar, and Open opens that fo
   assert.deepEqual(inTree.opened[0][2], { forceNewWindow: true });
   const own = await run(null);
   assert.deepEqual([own.posted, own.opened.length], [[{ type: 'worktree' }], 0], 'none for the window\'s own tree');
-  assert.match(PAGE, /bar\.append\(icon\('repo-forked'\), el\('span', 'worktree-words', 'In worktree'\), el\('span', 'worktree-name', m\.name\), open\);/);
+  assert.match(PAGE, /bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\), el\('span', 'worktree-name', m\.name\), open\);/);
   /* The innermost linked worktree that holds the folder and not the window's own folder, a worktree made inside the
      folder (Claude Code's .claude/worktrees/<name>) included (chat/src/host/worktree-in.js, its own test in
      chat/test/host/worktree-in.test.js); the list read again once on a miss. */
