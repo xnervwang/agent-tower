@@ -20,7 +20,8 @@
  * The view is worked out here from the page as the panel works out a card's over its message box, and is the one the
  * card has: the log's height and the 35px over it, at most the page's, less the blocks the bar under the log shows in
  * its flow and the panel's 26px for its button to the latest message; not the bar's own height, which takes in its
- * fade over the log and the room under the message box. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
+ * fade over the log and the room under the message box. Every length within half a pixel. The channel setting, the
+ * theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
