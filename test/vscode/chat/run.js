@@ -5168,6 +5168,10 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* A Claude Code reply's time line at the start of its first line, as Claude Code Plus writes its stamp there: the first
+       word of a heading or a paragraph 0.7 of the time line's type after it, the time line in a heading's ink, and a
+       heading's second line from the column's edge on a narrow reply (lib/claude-time-line-prefix.js). */
+    if (!real && step('claude-time-line-prefix')) await require('./lib/claude-time-line-prefix').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

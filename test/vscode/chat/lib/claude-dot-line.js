@@ -6,13 +6,13 @@
 /*
  * Where the dot of a Claude Code page's call and answered question sits, for test/vscode/chat/run.js on the stand-in
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-dot-line.js; chat/media/chat.css), as the
- * Claude Code panel's new look puts a row's dot half a line below the row's top padding, in Dark 2026 and Light 2026:
+ * Claude Code panel's new look puts a row's dot half a line below the row's top padding, on the middle of the row's
+ * first line, in Dark 2026 and Light 2026:
  *   two Read calls one after the other, then an answered question, each with its time and figures over its name
- *                        each dot's middle on the middle of its name's line, below that time line however high it is,
- *                        and the line down the three rows 7px clear of each dot's middle on either side, on the second
- *                        call in two parts, the row's and its time line's
+ *                        each dot's middle on the middle of the time line's first line, the row's first, above the
+ *                        name's line, and the line down the three rows 7px clear of each dot's middle on either side
  *   agentTower.chat.timestamps off
- *                        the same, under the figures left on the time line, or on the first line where none are
+ *                        the same, on the line of the figures left on the time line
  *   agentTower.chat.turnFigures off too
  *                        the time line shows nothing and each dot is on its row's first line, the name's
  * Lengths are allowed half a pixel. The theme and the settings are put back as they were.
@@ -26,9 +26,8 @@ const NEAR = 0.5;
 const SETTINGS = ['agentTower.chat.timestamps', 'agentTower.chat.turnFigures'];
 
 /* The page's theme and settings off, and for each call row and answered question shown: its name, the middle of the
-   name's line and of its dot from the row's top, the dot's size, the time line's height, the row's line height and
-   its top padding, and where the line down the rows stops around the dot, its part under the dot of a step between
-   two others drawn by the time line's box. */
+   name's line and of its dot from the row's top, the dot's size, the time line's top and height, the row's line
+   height and its top padding, and where the line down the rows stops around the dot. */
 function readDots() {
   const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
   const rows = [...document.querySelectorAll('#log .tool.tl:not(.subagent), #log .question.settled.tl')]
@@ -46,8 +45,10 @@ function readDots() {
         nameMid: nb ? nb.top - box.top + nb.height / 2 : null, nameLeft: nb ? nb.left - box.left : null,
         dot: { mid: dotMid, left: n(d.left), width: n(d.width), height: n(d.height), shown: !!hit && hit.closest('.tl') === row },
         stamp: meta ? meta.getBoundingClientRect().height : null, stampText: meta ? meta.innerText.trim() : '',
+        metaTop: meta ? meta.getBoundingClientRect().top - box.top : null,
         lh: n(getComputedStyle(row).lineHeight), pad: n(getComputedStyle(row).paddingTop),
-        rail: { display: a.display, top: n(a.top), height: n(a.height) },
+        rail: { display: a.display, top: n(a.top), height: n(a.height), rowHeight: box.height,
+          stops: (String(a.backgroundImage).match(/-?\d+(?:\.\d+)?px/g) || []).map((x) => parseFloat(x)) },
         low: (() => { const l = meta ? getComputedStyle(meta, '::after') : null; return l ? { display: l.display, position: l.position, top: n(l.top), left: n(l.left), width: n(l.width) } : null; })(),
       };
     });
@@ -79,17 +80,21 @@ async function run(t) {
     check(names.join(',') === ['Read', 'Read', 'Question'].join(','), `${what}: the log shows the two Read calls and the answered question`, got.rows);
     for (const [i, r] of got.rows.entries()) {
       const label = `${what}: the ${r.question ? 'answered question' : `Read call ${i + 1}`}`;
-      check(near(r.dot.mid, r.nameMid), `${label}'s dot is on the middle of its name's line`, { dot: r.dot, nameMid: r.nameMid, stamp: r.stamp, lh: r.lh });
-      if (withLine === true) check(r.stamp > 0 && near(r.dot.mid, r.pad + r.stamp + r.lh / 2), `${label}'s dot is half a line below its time line, which shows`, { dot: r.dot, stamp: r.stamp, text: r.stampText, pad: r.pad, lh: r.lh });
-      if (withLine === false) check(r.stamp === 0 && near(r.dot.mid, r.pad + r.lh / 2), `${label}'s time line shows nothing and its dot is half a line below the row's top padding`, { dot: r.dot, stamp: r.stamp, pad: r.pad, lh: r.lh });
+      check(near(r.dot.mid, r.pad + r.lh / 2), `${label}'s dot is half a line below the row's top padding, on the middle of its first line`, { dot: r.dot, pad: r.pad, lh: r.lh, stamp: r.stamp });
+      if (withLine === true) check(r.stamp > 0 && near(r.metaTop, r.pad) && near(r.dot.mid, r.metaTop + r.lh / 2) && r.dot.mid < r.nameMid - r.lh / 2,
+        `${label}'s dot is on the middle of the first line of its time line, which shows, above its name's line`, { dot: r.dot, metaTop: r.metaTop, stamp: r.stamp, text: r.stampText, nameMid: r.nameMid, lh: r.lh });
+      if (withLine === false) check(r.stamp === 0 && near(r.dot.mid, r.nameMid), `${label}'s time line shows nothing and its dot is on the middle of its name's line`, { dot: r.dot, stamp: r.stamp, nameMid: r.nameMid, lh: r.lh });
       check(near(r.dot.width, 7) && near(r.dot.height, 7) && r.dot.left < r.nameLeft && r.dot.shown, `${label}'s dot is a 7px dot left of its name, with nothing over it`, { dot: r.dot, nameLeft: r.nameLeft });
     }
     const [first, mid, last] = got.rows;
     check(!!first && first.steps === 'first' && first.rail.display === 'block' && near(first.rail.top, first.dot.mid + 7),
       `${what}: the line down the rows starts 7px under the first call's dot`, first && { steps: first.steps, rail: first.rail, dot: first.dot });
-    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && near(mid.rail.top, 0) && near(mid.rail.height, mid.dot.mid - 7)
-      && !!mid.low && mid.low.position === 'absolute' && near(mid.low.top, mid.dot.mid + 7) && near(mid.low.left, 6) && near(mid.low.width, 1),
-      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, low: mid.low, dot: mid.dot });
+    /* On the second call the line runs down the whole row, a gradient leaving it out from 7px over the dot's middle to
+       7px under it (its stops: the line's end, the gap's start, the gap's end, the line's start again). */
+    const gap = mid && mid.rail.stops.length >= 3 ? [mid.rail.stops[0], mid.rail.stops[2]] : null;
+    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && near(mid.rail.top, 0) && near(mid.rail.height, mid.rail.rowHeight)
+      && !!gap && near(gap[0], mid.dot.mid - 7) && near(gap[1], mid.dot.mid + 7),
+      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, dot: mid.dot });
     check(!!last && last.steps === 'last' && last.rail.display === 'block' && near(last.rail.top, 0) && near(last.rail.height, last.dot.mid - 7),
       `${what}: it ends 7px over the answered question's dot`, last && { steps: last.steps, rail: last.rail, dot: last.dot });
   };
@@ -103,7 +108,7 @@ async function run(t) {
     const ended = await c.ended(DOT.done);
     check(!!ended, `the turn ends with "${DOT.done}" once the question is answered`, ended || await c.state().catch(() => null));
 
-    // DL1. Each row's time and figures over its name: the dot on the name's line, below it.
+    // DL1. Each row's time and figures over its name: the dot on the time line's first line, above the name.
     for (const [name, tag] of THEMES) {
       await setting('workbench.colorTheme', name);
       for (const k of SETTINGS) await setting(k, undefined);
@@ -112,12 +117,12 @@ async function run(t) {
       dotsOn(name, got, true);
       await c.f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
       const opts = { features: ['claude-dot-line'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}", then the answered question's row "Question" with its answer ${DOT.question.options[0].label}; over each row's name a small grey line with the time and the figures. Each row's green dot is level with the row's name, on the name's line, not on the grey time line over it; the thin line down the left joins the three dots with a gap around each. Not: a dot level with the grey time line, a dot under or over its name's words, or the line running through a dot.` };
+        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}", then the answered question's row "Question" with its answer ${DOT.question.options[0].label}; over each row's name a small grey line with the time and the figures. Each row's green dot is level with the grey time line over the row's name, on the middle of that line, not level with the name under it; the thin line down the left joins the three dots with a gap around each. Not: a dot level with the row's name, a dot between the two lines, or the line running through a dot.` };
       if (tag === 'dark') await shot('claude-dot-line-01-dark', opts);
       else await shot('claude-dot-line-02-light', opts);
     }
 
-    // DL2. The times off: the figures stay on the line over the calls' names, and the dots stay on the names' lines.
+    // DL2. The times off: the figures stay on the line over the calls' names, and the dots are on that line.
     await setting('workbench.colorTheme', THEMES[0][0]);
     await setting('agentTower.chat.timestamps', false);
     const noTime = await settled('dark', 'timestamps', () => true);

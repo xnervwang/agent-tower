@@ -710,8 +710,10 @@ function createConversation(opts) {
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
-  /* The effort a turn runs with: the one chosen here, else the program's own. */
-  const effortNow = () => effort || applied.effort;
+  /* The effort a turn names while it runs: the one chosen here, which the program is given and writes on each reply's
+     record. With none chosen, none: Claude Code Plus writes a reply's effort only where its record names one, and the
+     program's own level is not written there; the turn's end names the record's (replyEffort). */
+  const effortNow = () => effort;
   let filed = existing && opts.unsent !== true;
   /* The channel the conversation keeps (channel-pin.js), '' while it follows the first one: the one given, else for a
      conversation with a transcript the first one now; and the Claude Code folder it last ran in, for a kept channel the
@@ -1059,7 +1061,7 @@ function createConversation(opts) {
     /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
     if (ev.type === 'userMessage' && ev.synthetic !== true && !ev.held && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
-      /* The effort the turn runs with, for the line under its reply: the one chosen here, else the program's own. */
+      /* The effort the turn names while it runs, for its rows' time lines: the one chosen here (effortNow). */
       if (effortNow() && !ev.effort) ev.effort = effortNow();
       /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
       if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
