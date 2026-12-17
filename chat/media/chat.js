@@ -4098,7 +4098,8 @@
     entry.qBox.append(entry.form, entry.allBtn);
     entry.askState = el('button', 'q-state');
     entry.askState.type = 'button';
-    entry.askState.append(el('span', null, 'Answered'), el('span', 'chev'));
+    entry.askWords = el('span', null, 'Answered');
+    entry.askState.append(entry.askWords, el('span', 'chev'));
     entry.askState.setAttribute('aria-expanded', 'true');
     entry.askState.title = 'Fold the answer';
     entry.heading.addEventListener('click', () => {
@@ -7591,7 +7592,7 @@
              as the Claude Code panel's new look marks it (claude-row-look.css). */
           const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item.decision !== 'answered';
           entry.el.classList.toggle('q-declined', declined);
-          if (entry.askState) put(entry.askState.firstChild, declined ? 'Declined' : 'Answered');
+          if (entry.askWords) put(entry.askWords, declined ? 'Declined' : 'Answered');
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           /* Answered, its row in the log shows every question with its answer. */

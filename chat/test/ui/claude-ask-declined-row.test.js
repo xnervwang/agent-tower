@@ -30,7 +30,7 @@ function rule(selector) {
 test('a declined question is marked on a Claude Code page in the new look only, and says Declined', () => {
   assert.match(PAGE, /const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item\.decision !== 'answered';/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-declined', declined\);/);
-  assert.match(PAGE, /put\(entry\.askState\.firstChild, declined \? 'Declined' : 'Answered'\)/);
+  assert.match(PAGE, /put\(entry\.askWords, declined \? 'Declined' : 'Answered'\)/);
 });
 
 test('its title folds its box as an answered one does', () => {
@@ -38,38 +38,38 @@ test('its title folds its box as an answered one does', () => {
 });
 
 test('no line under its title, and no Show all options in its box', () => {
-  const sel = 'body[data-agent="Claude Code"] .question.settled.q-declined > .perm-result,\nbody[data-agent="Claude Code"] .question.settled.q-declined .q-box > .q-show-all';
+  const sel = 'body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-result,\nbody:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-show-all';
   assert.match(rule(sel), /display: none;/);
 });
 
 test('Declined is a pill: the reading ink on 17% of itself, 15% of the strong ink in a light theme, the contrast border in a high contrast one', () => {
-  const pill = rule('body[data-agent="Claude Code"] .question.settled.q-declined .q-state > span:first-child');
+  const pill = rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child');
   assert.match(pill, /--cc-outcome-share: 17%;/);
   assert.match(pill, /background: color-mix\(in srgb, var\(--cc-outcome-ink\) var\(--cc-outcome-share\), transparent\);/);
   assert.match(pill, /border-radius: 1em;/);
   assert.match(pill, /font-weight: 500;/);
-  assert.match(rule('body[data-agent="Claude Code"].vscode-light .question.settled.q-declined .q-state > span:first-child'), /--cc-outcome-share: 15%;/);
-  assert.match(rule('body[data-agent="Claude Code"].vscode-high-contrast .question.settled.q-declined .q-state > span:first-child'), /outline-color: var\(--vscode-contrastBorder\);/);
-  assert.match(rule('body[data-agent="Claude Code"] .question.settled.q-declined .q-state'), /margin-left: auto;/);
+  assert.match(rule('body:not([data-agent="Codex"]).vscode-light .question.settled.q-declined .q-state > span:first-child'), /--cc-outcome-share: 15%;/);
+  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast .question.settled.q-declined .q-state > span:first-child'), /outline-color: var\(--vscode-contrastBorder\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-state'), /margin-left: auto;/);
 });
 
 test('its dot is the quiet ring, not the red of a failure', () => {
-  const dot = rule('body[data-agent="Claude Code"] .question.tl.settled.q-declined::before');
+  const dot = rule('body:not([data-agent="Codex"]) .question.tl.settled.q-declined::before');
   assert.match(dot, /border: 1\.5px solid var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(dot, /background: transparent;/);
 });
 
 test('its box has the edge and the fill of a call\'s box, the fill not in a high contrast theme', () => {
-  const box = rule('body[data-agent="Claude Code"] .question.settled.q-declined .q-box');
+  const box = rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-box');
   assert.match(box, /padding: 8px 10px;/);
   assert.match(box, /border: 1px solid var\(--cc-well-border\);/);
-  assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .question.settled.q-declined .q-box'), /background: var\(--cc-well\);/);
-  assert.match(rule('body[data-agent="Claude Code"] .question.settled.q-declined .q-box legend'), /padding-bottom: 0;/);
+  assert.match(rule('body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-declined .q-box'), /background: var\(--cc-well\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend'), /padding-bottom: 0;/);
 });
 
 test('no rule of it reaches a Codex page', () => {
   for (const line of SHEET.split('\n').filter((l) => l.includes('q-declined') && /\{\s*$|,\s*$/.test(l))) {
-    assert.ok(line.startsWith('body[data-agent="Claude Code"]'), line);
+    assert.ok(line.startsWith('body:not([data-agent="Codex"])'), line);
   }
 });
 

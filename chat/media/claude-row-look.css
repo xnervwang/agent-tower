@@ -421,14 +421,14 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
    new look draws that row: Declined at the row's end as the pill above, with the arrow that folds its box after it; its
    dot the quiet ring; no line under its title; and its box framed and filled as a call's box is (the Bash box above),
    8px by 10px inside its edge, holding only the questions, without Show all options. */
-body[data-agent="Claude Code"] .question.settled.q-declined > .perm-result,
-body[data-agent="Claude Code"] .question.settled.q-declined .q-box > .q-show-all {
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-result,
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-show-all {
   display: none;
 }
-body[data-agent="Claude Code"] .question.settled.q-declined > .perm-title {
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-title {
   cursor: pointer;
 }
-body[data-agent="Claude Code"] .question.settled.q-declined .q-state {
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -442,7 +442,7 @@ body[data-agent="Claude Code"] .question.settled.q-declined .q-state {
   font-weight: 400;
   cursor: pointer;
 }
-body[data-agent="Claude Code"] .question.settled.q-declined .q-state > span:first-child {
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child {
   --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
   --cc-outcome-share: 17%;
   padding-inline: .5em;
@@ -454,27 +454,27 @@ body[data-agent="Claude Code"] .question.settled.q-declined .q-state > span:firs
   font-weight: 500;
   line-height: normal;
 }
-body[data-agent="Claude Code"].vscode-light .question.settled.q-declined .q-state > span:first-child {
+body:not([data-agent="Codex"]).vscode-light .question.settled.q-declined .q-state > span:first-child {
   --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
   --cc-outcome-share: 15%;
 }
-body[data-agent="Claude Code"].vscode-high-contrast .question.settled.q-declined .q-state > span:first-child {
+body:not([data-agent="Codex"]).vscode-high-contrast .question.settled.q-declined .q-state > span:first-child {
   padding-block: 1px;
   outline-color: var(--vscode-contrastBorder);
   background: none;
 }
-body[data-agent="Claude Code"] .question.tl.settled.q-declined::before {
+body:not([data-agent="Codex"]) .question.tl.settled.q-declined::before {
   box-sizing: border-box;
   border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
   background: transparent;
 }
-body[data-agent="Claude Code"] .question.settled.q-declined .q-box {
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box {
   padding: 8px 10px;
   border: 1px solid var(--cc-well-border);
 }
-body[data-agent="Claude Code"]:not(.vscode-high-contrast) .question.settled.q-declined .q-box {
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-declined .q-box {
   background: var(--cc-well);
 }
-body[data-agent="Claude Code"] .question.settled.q-declined .q-box legend {
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend {
   padding-bottom: 0;
 }
