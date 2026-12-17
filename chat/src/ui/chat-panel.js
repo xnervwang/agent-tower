@@ -1406,9 +1406,7 @@ ${files.scripts}
       return;
     }
     if (ev && ev.type === 'commands') {
-      this.commands = Array.isArray(ev.commands) ? ev.commands : [];
-      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
-      if (this.ready) this.postCommands();
+      this.takeCommands(ev.commands);
       return;
     }
     const now = this.now();
@@ -2228,6 +2226,24 @@ ${files.scripts}
       const v = typeof this.conversation[name] === 'function' ? this.conversation[name]() : fallback;
       return v == null ? fallback : v;
     } catch (_) { return fallback; }
+  }
+
+  /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
+  takeCommands(list) {
+    this.commands = Array.isArray(list) ? list : [];
+    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.ready) this.postCommands();
+  }
+
+  /* The page's / menu has opened: a conversation that can say its commands again (Codex's, whose /review follows
+     whether its folder is a repository) is asked once, and the page hears of the list only when it changed. */
+  refreshCommands() {
+    if (typeof this.conversation.refreshCommands !== 'function') return;
+    let list;
+    try { list = this.conversation.refreshCommands(); } catch (_) { return; }
+    if (!Array.isArray(list)) return;
+    const names = (l) => JSON.stringify((Array.isArray(l) ? l : []).map((c) => [c && c.name, c && c.description]));
+    if (names(list) !== names(this.commands)) this.takeCommands(list);
   }
 
   postCommands() {
@@ -3300,6 +3316,9 @@ ${files.scripts}
         this.models = null;
         this.modelsError = '';
         this.loadModels();
+        break;
+      case 'refreshCommands':
+        this.refreshCommands();
         break;
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));

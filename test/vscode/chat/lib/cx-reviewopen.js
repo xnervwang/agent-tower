@@ -10,7 +10,10 @@
  * conversation /review was typed in keeps the row Code review started in a new chat, with no details to open, and a
  * click on it brings the review's tab to the front again. The page is opened as New Codex Conversation in a Tab opens
  * one, its channel the stand-in app-server the engine's checks run against (test/fake-codex-app-server.js), in the
- * window's folder made a git repository with a file changed since its commit.
+ * window's folder made a git repository with a file changed since its commit. Then git init with a page open: on a
+ * new Codex page opened while the folder is no repository again, the / menu has no Code review, and once git init has
+ * made the folder one, the menu opened again lists it with no message sent, as Codex's page offers /review as soon as
+ * the folder is a repository.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -83,7 +86,7 @@ async function run(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-reviewopen-'));
   const log = path.join(dir, 'fake-codex.jsonl');
   const made = !!t.folder && !fs.existsSync(path.join(t.folder, '.git'));
-  const undo = t.folder ? makeRepo(t.folder) : () => {};
+  let undo = t.folder ? makeRepo(t.folder) : () => {};
   /* The step before may have opened a Codex page in this folder while it was none, and a page made while the engine
      still keeps that answer is given a / list without /review, which it keeps until a turn ends: the page is opened
      only once that answer has run out. */
@@ -152,6 +155,8 @@ async function run(t) {
     }, 10000);
     const still = back ? await back.evaluate(readRow, STARTED).catch(() => null) : null;
     check(!!again && !!still && !still.open && !still.detailShown && !still.named, "a click on the row brings the review's tab to the front, and opens no details", { again, still });
+
+    if (made) await gitInitWithPageOpen(t, undo).then((u) => { undo = u; });
   } finally {
     if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
@@ -159,6 +164,48 @@ async function run(t) {
     await setting(QUIET, undefined).catch(() => {});
     undo();
   }
+}
+
+/* The folder made no repository again, a new Codex page is opened once the engine's answer about it has run out (so
+   that the page starts knowing it is none), and its / menu has no Code review; git init then, and the menu opened again
+   without a message sent lists Code review, the page asking the engine again as the menu opens. Gives the function
+   that undoes the repository made. */
+async function gitInitWithPageOpen(t, undo) {
+  const { page, call, check, until, sleep } = t;
+  undo();
+  const goneAt = Date.now();
+  await call(`await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});
+  await sleep(Math.max(0, goneAt + REPO_KEPT_MS + 250 - Date.now()));
+  const known = new Set();
+  for (const f of page.frames()) known.add(f);
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+  await sleep(1500);
+  const fresh = await until(async () => {
+    for (const f of page.frames()) {
+      if (known.has(f)) continue;
+      const ok = await f.evaluate(() => !!document.querySelector('body[data-agent="Codex"] #input') && !!document.body.dataset.status
+        && !document.querySelector('#log .tool, #log .user')).catch(() => false);
+      if (ok) return f;
+    }
+    return null;
+  }, 30000);
+  if (!check(!!fresh, 'a new Codex page opens in the folder while it is no git repository', null)) return () => {};
+  const menuOf = async (typed) => {
+    await fresh.fill('#input', '');
+    await fresh.click('#input');
+    await fresh.type('#input', typed);
+  };
+  const close = async () => { await fresh.fill('#input', '').catch(() => {}); await fresh.press('#input', 'Escape').catch(() => {}); };
+  await menuOf('/');
+  const none = await until(() => fresh.evaluate(readMenu).then((r) => (r && r.some((x) => x.item) ? r : null)), 8000);
+  check(!!none && !listsReview(none), 'the / menu has no Code review while the folder is no git repository', none);
+  await close();
+  const again = makeRepo(t.folder);
+  await menuOf('/');
+  const rows = (await until(() => fresh.evaluate(readMenu).then((r) => (listsReview(r) ? r : null)), 3000)) || await fresh.evaluate(readMenu).catch(() => null);
+  check(listsReview(rows), 'git init with the page open: the / menu opened again lists Code review with no message sent', rows);
+  await close();
+  return again;
 }
 
 module.exports = { run, listsReview };
