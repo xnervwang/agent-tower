@@ -94,12 +94,13 @@ test('Show less folds the box, keeps the focus on the button and the button wher
   b.tops = [400, 85];
   let folded = 0;
   const measured = [];
-  globalThis.ClaudeOutLines = { foot: (e) => measured.push(e) };
+  globalThis.ClaudeOutLines = { foot: (e) => measured.push(['lines', e]) };
+  globalThis.ClaudeFailedOut = { measure: (e) => measured.push(['failed', e]) };
   try {
     const log = fakeScroller();
     F.fold(entry, b, false, () => { folded += 1; F.foot(entry, false); }, log);
     assert.equal(folded, 1, 'the page folds the box');
-    assert.deepEqual(measured, [entry], 'its foot is measured at once, for Show more where a line is cut');
+    assert.deepEqual(measured, [['lines', entry], ['failed', entry]], 'its foot is measured at once, a command\'s box or a failed one\'s, for Show more where a line is cut');
     assert.deepEqual(b.calls, [['focus', { preventScroll: true }]], 'the focus stays on the button, nothing scrolled into view for a pointer');
     assert.deepEqual(log.calls, [{ top: -315, behavior: 'instant' }], 'the log scrolled up by as much as the box shrank');
     /* From the keyboard, the button is then scrolled into the view if it left it. */
@@ -112,6 +113,7 @@ test('Show less folds the box, keeps the focus on the button and the button wher
     assert.deepEqual(log2.calls, [], 'not scrolled when the button did not move');
   } finally {
     delete globalThis.ClaudeOutLines;
+    delete globalThis.ClaudeFailedOut;
   }
 });
 
