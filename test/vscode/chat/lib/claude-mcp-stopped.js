@@ -46,7 +46,10 @@ function readRows(mcp) {
   const state = words.find((e) => /^Declined$/.test(e.textContent.trim()));
   const ask = head && head.querySelector('.tool-request');
   const name = words.filter((e) => e !== state && !/Request/.test(e.textContent));
-  const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  /* Two boxes meet where they share more than a screen pixel in a window zoomed out (screen-px.js), where edges lie
+     on whole screen pixels and two that touch can read as sharing a part of one; elsewhere where they share any. */
+  const px = 1 / window.devicePixelRatio, slack = px > 1 ? px : 0;
+  const meet = (a, b) => a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
   const round = (x) => Math.round(x * 100) / 100;
   /* The Grep row: from its name's end to its pattern's box, and the width of a space in its words' font. */
   const gName = grep && grep.querySelector('.tool-head .tool-name');
