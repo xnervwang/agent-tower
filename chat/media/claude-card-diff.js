@@ -25,6 +25,9 @@
  *   that far, one with a line over LINE_CHARS characters not at all. Notes and plain text stay plain. A stretch of a
  *   call's row that begins after lines left out, inside a string running over several lines, is coloured from the
  *   quotes that open it, told from its first line and the line above that (openingOf).
+ * - A call's row colours its lines as it draws them (colorsOf), as the panel's new look does: only the lines it shows,
+ *   each line it cuts short (media/claude-line-cut.js) in a stretch of its own and from the characters it keeps, so that
+ *   a line is over LINE_CHARS only when what is drawn of it is; a line whose start it cuts off stays plain.
  * - The theme's colours for those kinds (followThemeColors): asked of the extension for the theme the page is drawn in
  *   (src/host/claude-code-colors.js), again whenever the theme changes, and set on the page, each first taken to one
  *   that stands out enough from the page's ground (fitted).
@@ -354,22 +357,25 @@
     return quotes;
   }
 
+  /* Whether row `r` is a line a call's row drew with its start cut off (claude-line-cut.js, its `cut`). */
+  const startCut = (r) => !!r && Array.isArray(r.cut) && r.cut[0] > 0;
+
   /* The coloured pieces of each row of `rows` ({ k, t }) with text, by index, in language `language` (languageOf's),
-     coloured by highlight.js `hl`: a removed row from the old side, any other from the new one. When the first row
-     carries the line above it (`above`, as the card's rows and a call's row keep it, claude-request-card.js cardRows),
-     a side that begins inside a string running over several lines is coloured from the quotes that open it
-     (openingOf). */
+     coloured by highlight.js `hl`: a removed row from the old side, any other from the new one, a line whose start was
+     cut off from neither (startCut). When the first row of those carries the line above it (`above`, as the card's
+     rows and a call's row keep it, claude-request-card.js cardRows), a side that begins inside a string running over
+     several lines is coloured from the quotes that open it (openingOf). */
   function codeOf(hl, rows, language) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();
     if (!hl || !language || typeof hl.highlight !== 'function') return out;
     let name = '';
     try { const l = hl.getLanguage(language); name = (l && l.name) || ''; } catch (_) { return out; }
-    const first = list.find((r) => r && (r.k === ' ' || r.k === '-' || r.k === '+'));
+    const first = list.find((r) => r && (r.k === ' ' || r.k === '-' || r.k === '+') && !startCut(r));
     const above = first && typeof first.above === 'string' ? first.above : null;
     for (const side of ['-', '+']) {
       const at = [];
-      list.forEach((r, i) => { if (r && (r.k === ' ' || r.k === side)) at.push(i); });
+      list.forEach((r, i) => { if (r && (r.k === ' ' || r.k === side) && !startCut(r)) at.push(i); });
       const shown = at.slice(0, SIDE_LINES);
       const text = shown.map((i) => textOf(list[i]).replaceAll('\r', ' ')).join('\n').slice(0, SIDE_CHARS);
       if (!text.trim() || text.split('\n').some((l) => l.length > LINE_CHARS)) continue;
@@ -445,14 +451,19 @@
   }
 
   /* What draws the rows of a change of file `path` (media/chat.js drawChange): given the change's rows, a function that
-     fills the text span of row `i`. */
+     fills the text span of row `i`, in the coloured pieces `tokens` where given (colorsOf's) and else its own. */
   function painter(hl, path, doc) {
     const language = languageOf(hl, path);
     return (rows) => {
       const list = Array.isArray(rows) ? rows : [];
       const marks = marksOf(list);
-      const code = language ? codeOf(hl, list, language) : new Map();
-      return (i, span) => { const r = list[i]; if (r) paintText(doc, span, textOf(r), code.get(i) || [], marks.get(i) || [], r.k); };
+      let code = null;
+      return (i, span, tokens) => {
+        const r = list[i];
+        if (!r) return;
+        if (!tokens && !code) code = language ? codeOf(hl, list, language) : new Map();
+        paintText(doc, span, textOf(r), tokens || code.get(i) || [], marks.get(i) || [], r.k);
+      };
     };
   }
 
@@ -461,32 +472,64 @@
   const FILE_HEAD = /^(?:(?:Add|Update|Delete) |Move to )/;
   const headPath = (r) => textOf(r).replace(FILE_HEAD, '').trim();
 
+  /* The stretches rows `rows` of a change of file `path` are coloured in, as the Claude Code panel's new look takes those
+     of a diff, each [file, start, end] (rows start to end, the end not in it): a row naming a file, starting a hunk or
+     standing for unchanged lines left out ends one and is in none, and a line a call's row cut short (its `cut`) is a
+     stretch of its own; `file` the file the change names or, after a row naming another, that one. */
+  function stretchesOf(rows, path) {
+    const list = Array.isArray(rows) ? rows : [];
+    const out = [];
+    let file = String(path || '');
+    let start = 0;
+    const close = (end, next) => {
+      if (end > start) out.push([file, start, end]);
+      start = next;
+    };
+    list.forEach((r, i) => {
+      if (!r) return;
+      if (r.k === 'f' || r.k === '@' || r.k === '~') {
+        close(i, i + 1);
+        if (r.k === 'f' && headPath(r)) file = headPath(r);
+      } else if (r.cut) {
+        close(i, i);
+        close(i + 1, i + 1);
+      }
+    });
+    close(list.length, list.length);
+    return out;
+  }
+
+  /* The coloured pieces of each of rows `rows` of change `change` ({ path }), by index, as a call's row draws them
+     (media/claude-diff-fold.js painterOf): each stretch (stretchesOf) coloured by itself from its rows' text as drawn,
+     in its file's language; a row of no stretch, or of one in no language highlight.js knows, has none. */
+  function colorsOf(hl, change, rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const out = new Map();
+    for (const [file, start, end] of stretchesOf(list, change && typeof change.path === 'string' ? change.path : '')) {
+      const language = languageOf(hl, file);
+      if (!language) continue;
+      for (const [j, tokens] of codeOf(hl, list.slice(start, end), language)) out.set(start + j, tokens);
+    }
+    return out;
+  }
+
   /* What draws the rows of change `change` ({ path, rows }) on a call's row or a request card (media/chat.js
-     drawChange), as painter does those of one file: the rows are taken in stretches, a row naming a file, starting a
-     hunk or standing for unchanged lines left out ending one, as the Claude Code panel's new look colours each stretch
-     between those of a diff by itself, and each stretch is coloured and marked by itself, in the language of the file
-     the change names or, after a row naming another, of that one. */
+     drawChange), as painter does those of one file: each stretch of the rows (stretchesOf), as the Claude Code panel's
+     new look colours each stretch between those of a diff by itself, coloured and marked by itself, in the language of
+     its file. The function it gives for the rows fills the text span of row `i`, in the coloured pieces `tokens` where
+     given; its colorsOf(shown) gives those of rows `shown` as a call's row draws them (colorsOf above). */
   function changePainter(hl, change, doc) {
     const path = change && typeof change.path === 'string' ? change.path : '';
     return (rows) => {
       const list = Array.isArray(rows) ? rows : [];
       const at = new Map();
-      let file = path;
-      let start = 0;
-      const close = (end) => {
-        if (end > start) {
-          const paint = painter(hl, file, doc)(list.slice(start, end));
-          for (let i = start; i < end; i++) at.set(i, [paint, i - start]);
-        }
-        start = end + 1;
-      };
-      list.forEach((r, i) => {
-        if (!r || (r.k !== 'f' && r.k !== '@' && r.k !== '~')) return;
-        close(i);
-        if (r.k === 'f' && headPath(r)) file = headPath(r);
-      });
-      close(list.length);
-      return (i, span) => { const x = at.get(i); if (x) x[0](x[1], span); };
+      for (const [file, start, end] of stretchesOf(list, path)) {
+        const paint = painter(hl, file, doc)(list.slice(start, end));
+        for (let i = start; i < end; i++) at.set(i, [paint, i - start]);
+      }
+      const paint = (i, span, tokens) => { const x = at.get(i); if (x) x[0](x[1], span, tokens); };
+      paint.colorsOf = (shown) => colorsOf(hl, change, shown);
+      return paint;
     };
   }
 
@@ -698,6 +741,6 @@
   }
 
   return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, openingOf, codeOf, pieces, paintText,
-    painter, changePainter, whenSeen, rowNotApplied, blockHtml, channelsOf, contrastOf, fitted, groundOf, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS,
+    painter, stretchesOf, colorsOf, changePainter, whenSeen, rowNotApplied, blockHtml, channelsOf, contrastOf, fitted, groundOf, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS,
     DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES, READABLE, VISIBLE };
 }));
