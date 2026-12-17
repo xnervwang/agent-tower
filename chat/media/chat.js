@@ -7214,6 +7214,13 @@
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
           /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold). */
           entry.body.replaceChildren(...userWords(item.text));
+          /* A slash command's name in the command style, as the Claude Code panel draws a message that runs one. */
+          const cmd = MS ? MS.commandParts(item.text, commands) : null;
+          if (cmd) {
+            const name = el('span', null, cmd.name);
+            name.dataset.commandName = '';
+            entry.body.replaceChildren(name, ...userWords(cmd.rest));
+          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -10131,6 +10138,8 @@
   let mapTicker = null;
   /* The parts drawn as the Claude Code panel draws them (agent-map-detail.js): without it the cards keep the look below. */
   const MX = window.ChatMapDetail || null;
+  /* A Claude Code conversation's states as the Claude Code panel draws them (claude-map-states.js). */
+  const MS = AGENT === 'Claude Code' ? window.ClaudeMapStates || null : null;
   /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
      clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
   const stopFailed = new Set();
@@ -10383,6 +10392,7 @@
       const waiting = !e.ended && subWaiting(e);
       const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
       const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      if (MS && MS.finished(e)) c.querySelector('.map-dot').classList.add('dot-done');
       /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
       if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
       /* A row, as on the panel: how it is doing at the left, how long it has run and its tokens at the right. One that
@@ -10654,7 +10664,7 @@
     else if (head && head.contextUsed > 0 && KIT) bits.push(`${KIT.kfmt(head.contextUsed)} tokens in context`);
     const meta = el('span', 'map-meta');
     metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
-    const c = mapCard('me', AGENT !== 'Codex' ? meDot(me) : me.dot || 'stopped', me.title || ME_NAME, meta, AGENT !== 'Codex' ? 'Click for its details.' : '');
+    const c = mapCard('me', AGENT !== 'Codex' ? meDot(me, m) : me.dot || 'stopped', me.title || ME_NAME, meta, AGENT !== 'Codex' ? 'Click for its details.' : '');
     if (AGENT === 'Codex') return c;
     const go = el('span', 'map-go');
     go.append(icon('chevron-right'));
@@ -10668,7 +10678,7 @@
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
   /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
      working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
-  const meDot = (me) => (me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
@@ -10775,7 +10785,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', `map-dot dot-${subDot(shown)}`), el('h3', 'map-title', shown.title || 'Subagent'), shut);
+      top.append(back, el('span', `map-dot dot-${subDot(shown)}${MS && MS.finished(shown) ? ' dot-done' : ''}`), el('h3', 'map-title', shown.title || 'Subagent'), shut);
       body.append(subDetail(shown));
       dlg.append(top, body);
       return dlg;
@@ -10788,7 +10798,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', `map-dot dot-${meDot(me)}`), el('h3', 'map-title', me.title || ME_NAME), shut);
+      top.append(back, el('span', `map-dot dot-${meDot(me, m)}`), el('h3', 'map-title', me.title || ME_NAME), shut);
       body.append(meDetail(m));
       dlg.append(top, body);
       return dlg;
@@ -10896,7 +10906,7 @@
     if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
-    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || PILL_TITLE[dot] : PILL_TITLE[dot];
+    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
     bgSum.title = `${bgSum.textContent}\n${tip}`;
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');

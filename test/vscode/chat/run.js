@@ -4923,6 +4923,10 @@ async function main() {
     /* A message a UserPromptSubmit hook blocked, in three lines in the Claude Code panel's inks and warning colour, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-hook-blocked.js). */
     if (!real && step('claude-hook-blocked')) await require('./lib/claude-hook-blocked').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code conversation's compaction line and plan bar under the pointer, a slash command's name in a message
+       and the Agent map's running marks, as the Claude Code panel's new look draws them, in a dark, a light and the high
+       contrast theme, on the stand-in claude program (lib/claude-map-states.js). */
+    if (!real && step('claude-map-states')) await require('./lib/claude-map-states').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
