@@ -167,8 +167,10 @@ module.exports = async ({ eq, tmp, root }) => {
       'without its time kept, the copy\'s last reply would end at the time of the copy and take until then; with it, the reply ends when it did and took 2s');
     const handed = [];
     await H.historyOf(whole.file, { figures: copied, onNewest: (f) => handed.push(f) });
+    /* The copy's records as the conversation's own (no forkedFrom): a copy works out nothing for replies it copied. */
+    const own = readLines(whole.file).map(({ forkedFrom, ...r }) => JSON.stringify(r)).join('\n');
     const costed = path.join(proj, 'costed.jsonl');
-    fs.writeFileSync(costed, `${fs.readFileSync(whole.file, 'utf8')}${JSON.stringify({ type: 'cost-state', sessionId: whole.id, totalCostUSD: 0.02,
+    fs.writeFileSync(costed, `${own}\n${JSON.stringify({ type: 'cost-state', sessionId: whole.id, totalCostUSD: 0.02,
       modelUsage: { 'claude-x': { inputTokens: 1000, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.002 } } })}\n`);
     await H.historyOf(costed, { figures: copied, onNewest: (f) => handed.push(f) });
     eq(handed.map((f) => f.id), [leaf.uuid], 'a reply kept only for its time counts as having no figures: the newest one\'s figures are still worked out and handed over for keeping');

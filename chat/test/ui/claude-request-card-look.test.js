@@ -130,7 +130,7 @@ test("a file's request names the file in the editor's font in bold, its question
   assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines\.headed && req\.command && P\.isShell\(req\.tool\)\) \{\n\s*Object\.assign\(lines, \{ label: `Allow this \$\{\/\^bash\$\/i\.test\(String\(req\.tool\)\) \? 'bash' : 'shell'\} command\?`, tool: '' \}\);/,
     "an OpenCode page's command request: \"Allow this bash command?\" or \"Allow this shell command?\"");
   assert.ok(P.isShell('shell') && P.isShell('bash'), "OpenCode's shell tools are shells");
-  assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{P\.pathParts\(req\.path\)\.name\}\?`, file: P\.pathParts\(req\.path\)\.name \}/,
+  assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{name\}\?`, file: name \}/,
     'on a Claude Code page in the new look');
   assert.match(PAGE, /entry\.heading\.replaceChildren\(el\('span', lines\.headed \? 'perm-label perm-heading' : 'perm-label', lines\.label\), toolNameOf\(lines\),/, 'the title is drawn with it');
   assert.match(CSS, /\n\.perm-title \.perm-file \{\n\s*font-family: var\(--mono\);\n\s*font-size: inherit;\n\}/);
@@ -250,7 +250,7 @@ test("the place's hover says what the place means and no more, the arrow's the s
   const more = second.querySelector('.perm-more');
   assert.deepEqual([place.textContent, place.title], ['this session', 'Only for this session (not saved)'], 'the place, without the keys that change it');
   assert.equal(more.title, 'Only for this session (not saved)', 'the arrow beside it');
-  assert.equal(second.getAttribute('aria-description'), PLACE_KEYS, 'the keys are told to a screen reader');
+  assert.equal(second.getAttribute('aria-description'), P.allowLabel(COMMAND, 'Claude Code', 'session').readOut, 'the keys are told to a screen reader, and the rule and the folder in full');
   assert.equal(second.querySelector('b').title, '', 'a rule shown whole has no hover');
 
   /* The lines of the permission fill that give the second answer its tooltip, run for a page of `agent` and look. */

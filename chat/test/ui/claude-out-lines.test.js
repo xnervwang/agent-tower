@@ -9,7 +9,8 @@
  * on one row cut short with "…" and not scrolled sideways, the words whole for a copy; the last line of a command's
  * output, or all of a short one, wrapping with its rows set in; every line kept for a command that lists what it found
  * and for an output folded behind its count; Show more under a box with something cut; every line wrapping once the
- * whole output shows. A Codex page and a failed command's output keep the box's text as one run.
+ * whole output shows. A Codex page keeps the box's text as one run; a failed command's output is not drawn here
+ * (claude-failed-out.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -192,14 +193,14 @@ test('the page draws a command\'s output line by line on a Claude Code or OpenCo
   assert.ok(m, 'showOutput is found');
   const body = m[0];
   assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/);
-  assert.match(body, /if \(!OL\) \{\n\s*if \(window\.ClaudeOutLines\) window\.ClaudeOutLines\.clear\(entry\);\n\s*setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}/,
+  assert.match(body, /if \(!OL\) \{\n\s*if \(window\.ClaudeOutLines\) window\.ClaudeOutLines\.clear\(entry\);\n\s*(?:if \(!FO\) )?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}/,
     'any other box gets its text as one run, its lines cleared');
   /* The lines are painted after the page has set the box's foot, which paint may show Show more in. */
   assert.ok(body.indexOf('OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,') > body.indexOf("entry.outMore.title = 'Show the whole output';"),
     'painted, with whether it is the whole output, after the page has set its foot');
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\]/, 'a line cut short makes the box open in an editor on a click');
   /* Show more is the page's out-more button, whose click shows the whole output. */
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/);
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,1400}entry\.outAll = true;/);
 });
 
 test('the page loads the lines\' style after chat.css and their script before chat.js', () => {

@@ -4304,9 +4304,6 @@ body:not([data-agent="Codex"]) #dropCover span {
   animation: none;
   color: var(--vscode-charts-red, var(--vscode-errorForeground));
 }
-#status.retry {
-  color: var(--vscode-editorWarning-foreground);
-}
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -7945,6 +7942,30 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 }
 #recent .recent-needs {
   color: var(--vscode-foreground);
+}
+/* Needs input in a row of the Claude Code and OpenCode pages' list is the Claude Code panel's pill there, the one its
+   ended calls have: the reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half
+   its size wide, its weight 500; in a high contrast theme the theme's contrast border instead of the fill. */
+body:not([data-agent="Codex"]) #recent .recent-needs {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
+  font-weight: 500;
+  box-decoration-break: clone;
+}
+body:not([data-agent="Codex"]).vscode-light #recent .recent-needs {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast #recent .recent-needs {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
 }
 
 /* The empty page's latest conversations, in the sizes, inks and box of the Claude Code panel's list of recent

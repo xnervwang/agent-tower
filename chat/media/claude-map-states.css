@@ -39,3 +39,10 @@ body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
   opacity: 1;
   scale: 1.71429;
 }
+
+/* The pill's dot once nothing runs and only work that ended is left, as the Claude Code panel's new look draws its idle
+   status dot there: the quiet ink at three quarters. */
+body[data-agent="Claude Code"] #background[data-dot="idle"] > summary::before {
+  background: var(--cc-quiet);
+  opacity: .75;
+}

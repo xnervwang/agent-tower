@@ -68,7 +68,8 @@ test('a grant the user may keep in one of several places ends in the arrow, whic
     assert.deepEqual(kinds(second), ['perm-words', 'perm-more opens-places'], `${name}: the words, then the arrow at the answer's end`);
     const more = second.children[1];
     assert.equal(more.title, (P.allowLabel(req, 'Claude Code', entry.place).parts.find((p) => p.k === 'u') || {}).title, `${name}: the arrow's hover is the place's`);
-    assert.equal(second.getAttribute('aria-description'), PLACE_KEYS, `${name}: the keys that change the place are told to a screen reader`);
+    assert.equal(second.getAttribute('aria-description'), P.allowLabel(req, 'Claude Code', entry.place).readOut, `${name}: the keys that change the place are told to a screen reader, and the folder in full where the answer shortens it`);
+    assert.ok(second.getAttribute('aria-description').startsWith(PLACE_KEYS), `${name}: the keys first`);
     const ev = fire(more, 'click');
     assert.deepEqual(opened, [[entry, more]], `${name}: a click on the arrow opens the menu under it`);
     assert.deepEqual([ev.prevented, ev.stopped], [true, true], `${name}: and goes no further, so it does not answer`);
@@ -79,7 +80,6 @@ test('a grant with no choice of place is words alone, with no arrow', () => {
   for (const [name, req] of [
     ['one place offered', { ...RULE, places: [RULE.places[3]] }],
     ['no places from the engine', { ...RULE, places: undefined }],
-    ['a mode the panel keeps for this session alone', MODE],
   ]) {
     assert.deepEqual(P.grantPlaces(req), [], `${name}: nothing to choose`);
     const grant = P.allowLabel(req, 'Claude Code', '');
@@ -92,6 +92,8 @@ test('a grant with no choice of place is words alone, with no arrow', () => {
     assert.equal(second.getAttribute('aria-description'), null, `${name}: and no keys to change it are told`);
   }
   assert.ok(RC.plainGrant(EDITS), 'all edits and deletes for this session alone is plain words, painted without putGrant');
+  /* A switch to plan mode alone the panel does not name: its words alone, with no parts to paint (claude-grant-words.test.js). */
+  assert.deepEqual(P.allowLabel(MODE, 'Claude Code', ''), { text: "Yes, and don't ask again", title: '' }, 'a mode the panel keeps for this session alone is not named');
 });
 
 test('the arrow goes once the choice does, and comes back with it', () => {

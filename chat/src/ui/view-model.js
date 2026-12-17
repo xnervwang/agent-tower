@@ -1161,6 +1161,25 @@ function hushTurn(s, id) {
   return s;
 }
 
+/*
+ * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
+ * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn),
+ * as Claude Code Plus times a reply from the latest prompt before it. A Claude Code message shows the time the program
+ * recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the moment the turn
+ * began here; a conversation drawn again from its transcript begins the turn at that recorded time, so the duration
+ * reads the same before and after. A turn no message of its own began, and a Codex turn, count from when it began.
+ */
+function turnFrom(s, turn, end) {
+  if (s.engine === 'codex') return turn.startedAt;
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it) continue;
+    if (it.kind === 'figures' && it.turn !== turn.id) break;
+    if (it.kind === 'user' && it.turn === turn.id && it.at > 0 && it.at <= end) return it.at;
+  }
+  return turn.startedAt;
+}
+
 function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
@@ -1219,7 +1238,7 @@ function endTurn(s, ev, at) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const figures = {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
-    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
+    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turnFrom(s, turn, at)),
     contextUsed: used || 0,
     contextWindow: shareWindow(s, turn),
     contextPct: contextPct(used, shareWindow(s, turn)),
@@ -2717,12 +2736,16 @@ function reduce(s, ev, now) {
           waitMs: typeof ev.waitMs === 'number' ? ev.waitMs : 0,
           error: errorText(ev.error, s.engine),
           at,
-          /* What Codex says of its reconnects, for its page's line in the timeline: of how many attempts, whether its
-             server is busy, the details it gave and its own words. */
+          /* Of how many attempts, which Claude Code says too; and what Codex says of its reconnects, for its page's
+             line in the timeline: whether its server is busy, the details it gave and its own words. */
           ...('maxAttempts' in ev ? { maxAttempts: Number.isFinite(ev.maxAttempts) ? ev.maxAttempts : null } : {}),
           ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
           ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
           ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
+          /* Why Claude Code retries, and whether it says when the retried request goes out, for the page's spinner
+             row and its note under it (media/retry-note.js). */
+          ...(typeof ev.reason === 'string' && ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.hears === true ? { hears: true } : {}),
         },
       };
 

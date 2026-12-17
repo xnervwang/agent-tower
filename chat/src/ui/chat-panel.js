@@ -264,6 +264,21 @@ function packedMark(engine) {
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
 const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+/* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
+   see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
+   agent's name. Other agents keep their mark beside their name. */
+function wordmarkOf(engine, agent) {
+  if (engine === 'claude') {
+    let svg = '';
+    try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'claude-code-wordmark.svg'), 'utf8'); } catch (_) { svg = ''; }
+    const open = /<svg\b[^>]*>/.exec(svg);
+    if (open) {
+      const drawing = svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/\s*\n\s*/g, '').trim();
+      return `<svg class="wordmark-graphic" role="img" aria-label="${String(agent).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" width="172" height="24" viewBox="0 0 172 24" fill="none">${drawing}</svg>`;
+    }
+  }
+  return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
+}
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
@@ -1063,14 +1078,16 @@ class ChatPanel {
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
        conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a new
-       conversation. In the sidebar the view's title bar has those buttons, and a Codex page there draws Codex's own
+       conversation. In the sidebar the view's title bar has the last two, and a Codex page there draws Codex's own
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
     /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
-       same buttons, its title a heading. */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
-      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+       same buttons, its title a heading. In the sidebar theirs is the panel's there: the title and Bookmarks. */
+    const sideBar = place === 'sidebar';
+    const pageHead = engine === 'claude' ? claudePageHead.html({ sideBar }) : engine === 'opencode' ? claudePageHead.heading({ sideBar })
+      : sideBar ? ''
+        : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1087,10 +1104,10 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
-${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
+${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span></div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>

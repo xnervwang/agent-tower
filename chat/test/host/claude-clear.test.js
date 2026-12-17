@@ -71,6 +71,29 @@ test('a new conversation that did not open leaves the tab as it is', async () =>
 
 test('the extension gives a Claude Code page alone its /clear, standing in for the program\'s', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true \}\);/);
-  assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel\);/);
+  assert.match(index, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: \['reset'\] \}\);/);
+  assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel, text\);/);
+});
+
+test('with words after /clear they are not sent: the old conversation is named after them, and the new page says so', async () => {
+  const calls = [];
+  const vscode = { window: { showWarningMessage: async () => ANSWER } };
+  const c = createClaudeClear({ vscode, snapshot: () => ({ activity: 'stopped' }), create: async (o) => { calls.push(['create', o.where]); return 'conv-42'; },
+    rename: async (id, t) => { calls.push(['rename', id, t]); }, noteOn: (id, t) => { calls.push(['note', id, t]); } });
+  assert.equal(await c.clear(conversation(), tab(), '  hello there '), true);
+  assert.deepEqual(calls, [['rename', 'conv-41', 'hello there'], ['create', 'tab'],
+    ['note', 'conv-42', 'The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.']]);
+  calls.length = 0;
+  assert.equal(await c.clear(conversation(), tab()), true);
+  assert.deepEqual(calls, [['create', 'tab']], 'without words nothing is renamed and nothing said');
+});
+
+test('a Claude Code page takes /clear with words after it as Clear session with those words, and the host passes them on', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(page, /const clearWords = AGENT === 'Claude Code' \? \/\^\\\/clear\\s\+\(\\S\[\\s\\S\]\*\)\$\/\.exec\(text\.trim\(\)\) : null;/);
+  assert.match(page, /api\.postMessage\(\{ type: 'pageCommand', name: 'clear', text: clearWords\[1\] \}\);/);
+  assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel, text\);/);
+  assert.match(index, /rename: \(id, t\) => renameConversation\(id, t\),/);
+  assert.match(index, /if \(chat\) chat\.post\(\{ type: 'note', text \}\);/);
 });

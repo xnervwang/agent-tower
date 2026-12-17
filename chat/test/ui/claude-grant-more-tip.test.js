@@ -24,7 +24,9 @@ test('"N more" is a piece of its own with the rules it counts for a tooltip', ()
   const more = got.parts.filter((p) => p.k === 'n');
   assert.equal(more.length, 1);
   assert.equal(more[0].t, '2 more');
-  assert.equal(more[0].title, `${RULES[1]}\n${RULES[2]}`);
+  /* On a Claude Code page each counted rule is its description after a bullet, as the panel's tooltip has it
+     (claude-grant-words.js withNames). */
+  assert.equal(more[0].title, '• touch notes/q/a01\n• touch notes/q/a02');
   assert.match(got.parts.map((p) => p.t).join(''), / and 2 more for this project \(just you\)$/, 'the words are as before');
   const at = got.parts.indexOf(more[0]);
   assert.match(got.parts[at - 1].t, / and $/, '"and" before it stays plain');
