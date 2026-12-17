@@ -26,7 +26,8 @@
  * Then an OpenCode and a Codex page, the same width, are drawn a turn whose commands fail, as the view model gives it
  * (pages): on the OpenCode page, whose program ends a failed command's output with "Exit code: N", the five long lines
  * are held and the missing file's words are in the error ink as on the Claude Code page, its box edged in that ink in
- * Default High Contrast; the Codex page keeps its own box, the output's text as one run with nothing in the error ink.
+ * Default High Contrast; the Codex page keeps its own box, with none of the Claude Code page's held or failed parts,
+ * the output drawn a line at a time as the other pages draw a failed command's (chat.js ClaudeShellFailure).
  * Each page is laid out to its width once the layout under it is done, the secondary side bar shown first, as a step
  * before may leave it, and closed while the pages are laid out (lib/editor-room.js). The theme, the layout, the side
  * bar and the tabs are put back as they were.
@@ -332,12 +333,12 @@ async function pages(t) {
               const outs = [...document.querySelectorAll('#log .tool-out pre')].filter((e) => e.getClientRects().length > 0);
               return { classes: [...document.body.classList], rows: document.querySelectorAll('#log .tool').length,
                 drawn: document.querySelectorAll('#log .out-failed, #log .out-held, #log .out-fail, #log .out-error').length,
-                outs: outs.map((e) => ({ text: e.textContent.slice(0, 80), kids: e.children.length })) };
+                outs: outs.map((e) => ({ text: e.textContent.slice(0, 80), kids: e.children.length, lines: e.querySelectorAll(':scope > .fail-line').length })) };
             };
             const x = await until(async () => { const r = await chat.evaluate(readCodex).catch(() => null); return r && r.classes.includes(cls) && r.rows >= 2 ? r : null; }, 20000, 200)
               || await chat.evaluate(readCodex).catch(() => null);
-            check(!!x && x.classes.includes(cls) && x.rows >= 2 && x.drawn === 0 && x.outs.every((o) => o.kids === 0),
-              `${p.agent}, ${name}: the page keeps its own box, the output's text as one run, nothing in the error ink`, x);
+            check(!!x && x.classes.includes(cls) && x.rows >= 2 && x.drawn === 0 && x.outs.every((o) => o.kids > 0 && o.kids === o.lines),
+              `${p.agent}, ${name}: the page keeps its own box, none of the Claude Code page's held or failed parts, the output a line at a time as the other pages draw a failed command's`, x);
             if (kind === 'dark') {
               await pointerAway(page, chat, until);
               await shot('claude-failed-out-07-codex', { features: ['claude-failed-out'], part: common.EDITOR,
