@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A long output of a command that does not only list what it found (claude-out-lines.js listsOnly), on a Claude Code
- * page, as the Claude Code panel's new look folds it (claude-out-tail.css):
+ * or OpenCode page, as the Claude Code panel's new look folds it (claude-out-tail.css):
  *
  * - Its lines are its text without the blank lines it starts with and the spaces it ends with. Its last TAIL lines are
  *   its tail, from where that starts on past any blank line; the HEAD lines before them, the blank lines at their end
