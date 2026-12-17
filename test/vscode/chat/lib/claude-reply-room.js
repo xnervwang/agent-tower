@@ -109,8 +109,8 @@ async function run(t) {
       check(near(ready.after.top - ready.p.bottom, 37), `${tag}: the box of your message after READY is 37px under its words, as on the panel (${(ready.after.top - ready.p.bottom).toFixed(1)}px)`, ready);
       // RR2. NEXT's reply, the switch line right after it.
       check(next.room === 'in-turn' && !next.last && next.afterKind === 'switch', `${tag}: NEXT's reply is marked in-turn, the switch line right after it`, next);
-      check(near(next.acts.top - next.p.bottom, -3) && near(next.acts.height, 20) && near(next.reply.bottom - next.acts.bottom, 3),
-        `${tag}: NEXT's Copy and Bookmark are a row 20px high 3px into its words' line, its reply 3px under them`, next);
+      check(near(next.acts.top - next.p.bottom, -3) && near(next.acts.height, 20) && near(next.reply.bottom - next.acts.bottom, 5),
+        `${tag}: NEXT's Copy and Bookmark are a row 20px high 3px into its words' line, its reply 5px under them (3px, and 2px for the switch line's room over it)`, next);
       check(next.buttons.every((b) => near(b.width, 24) && near(b.height, 20)), `${tag}: NEXT's buttons are 24 by 20`, next.buttons);
       check(near(next.after.top - next.p.bottom, 22), `${tag}: the switch line after NEXT is 22px under its words, as on the panel (${(next.after.top - next.p.bottom).toFixed(1)}px)`, next);
       check(next.opacity.every((o) => o === '0'), `${tag}: NEXT's Copy and Bookmark are hidden at rest`, next);
