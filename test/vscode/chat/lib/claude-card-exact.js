@@ -9,13 +9,13 @@
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-card-exact.js).
  *
  * The turn asks to call an MCP tool, suggesting a rule for the whole tool. Its card's second answer reads "Yes, allow
- * this tool for this project (just you)": no name in bold, "this tool" a span in the answer's own weight whose tooltip is
- * the rule. Open, then with two lines typed in the message box, then folded to its title, in Dark 2026 and Light 2026,
- * the card's bottom is 6px over the box's top within a twentieth of a pixel, whatever fraction of a pixel the bar under
- * the log is high: the card takes in what the bar has over the whole pixels of the log's padding. Allowed, the turn asks
- * one question and then two on one card; each card open has its cancel button at the end of its row, and folded its
- * fold button stands where that button stood, within half a pixel, with no cancel button. Cancelled from its ×, the turn
- * ends with its reply, the page logging no error. The theme is put back as it was.
+ * this tool for this project (just you)": no name in bold, "this tool" a span in the answer's own weight whose tooltip
+ * is the rule. In Dark 2026 and Light 2026 the card's bottom is 6px over the box's top within a twentieth of a pixel
+ * (open, with two lines typed in the message box, and folded to its title), whatever fraction of a pixel the bar under
+ * the log is high: the card takes up the part of the bar's height beyond the whole pixels of the log's padding.
+ * Allowed, the turn asks one question and then two on one card; each card open has its cancel button at the end of its
+ * row, and folded its fold button stands where that button stood, within half a pixel, with no cancel button. Cancelled
+ * from its ×, the turn ends with its reply, the page logging no error. The theme is put back as it was.
  */
 const C = require('./t2-cards');
 
@@ -79,7 +79,8 @@ async function run(t) {
   /* The card's bottom 6px over the box's top, to the browser's fraction of a pixel. */
   const stands = (x) => !!x.card && within(x.boxTop - x.card.bottom, GAP, EXACT);
   const gapOf = (x) => ({ gap: x.card && Math.round((x.boxTop - x.card.bottom) * 1000) / 1000, bar: x.bar, rest: x.card && x.card.rest });
-  /* The bar's height and the whole pixels it is laid out at, said in the check so that the log shows the fraction. */
+  /* The bar's height and the whole pixels it is laid out at, put in the check's text so that the log shows the
+     fraction. */
   const barSaid = (x) => `the bar ${x.bar.height}px, laid out at ${x.bar.whole}px`;
   let changedTheme = false;
   try {
@@ -87,14 +88,14 @@ async function run(t) {
 
     // CX1. The MCP tool's card: its second answer names the whole tool "this tool", the rule its tooltip.
     const first = await once((x) => !!x.card && !x.card.folded, 30000);
-    if (!check(!!first.card, 'the MCP tool\'s call asks with its card, open', first)) return;
+    if (!check(!!first.card, 'the MCP tool\'s call asks for permission with its card, open', first)) return;
     const c1 = first.card;
     check(c1.words === 'Yes, allow this tool for this project (just you)' && !c1.bold.length,
       'the second answer reads "Yes, allow this tool for this project (just you)", no name in bold', { words: c1.words, bold: c1.bold });
     check(!!c1.tool && c1.tool.title === TURN.tool && c1.tool.weight === c1.weight,
       '"this tool" has the rule for its tooltip and the answer\'s own weight', { tool: c1.tool, weight: c1.weight });
 
-    // CX2. Open, with two lines in the message box and folded, the card stands exactly 6px over the box, in each theme.
+    // CX2. In each theme the card stands exactly 6px over the box: open, with two lines in the message box, and folded.
     for (const [themeName, tag] of THEMES) {
       changedTheme = true;
       await setTheme(themeName);

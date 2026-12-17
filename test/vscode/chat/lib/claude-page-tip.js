@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The tips a Claude Code page draws for anything with a title, as the Claude Code panel's new look draws them
+ * The tips a Claude Code page draws for anything with a title, as in the Claude Code panel's new look
  * (chat/media/claude-page-tip.js), on a page 373px wide, the width the panel's own page was measured at, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-page-tip.js) with the profile
  * claude-look-sizes, which offers efforts; and on an OpenCode page behind the fake backend:
@@ -50,8 +50,8 @@ const COPY = '#log .msg.reply .code > .copy';
 const MONITOR = '#log .tool[data-tool="Monitor"] .tool-head .tool-name';
 const SLIDER = '#modelMenu .model-effort-steps[role="slider"]';
 
-/* In the page: from now on the time of the pointer's last move and of the moment the page's tip shows; and, kept from
-   one call to the next, when the tip last went. */
+/* In the page: from now on the time of the pointer's last move and the time the page's tip shows; and, kept from one
+   call to the next, when the tip last went. */
 function recordTip() {
   const rec = window.__pageTip || { move: 0, shown: 0, gone: 0 };
   window.__pageTip = rec;
@@ -70,7 +70,7 @@ function recordTip() {
 }
 
 /* In the page: whether the box of the page's tip covers anything to click but the element `sel` and what is in or
-   around it, at its corners, the middles of its sides and its middle. */
+   around it, at its four corners, the midpoints of its sides and its centre. */
 function tipCovers(sel) {
   const all = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
   const el = all[all.length - 1];
@@ -151,12 +151,13 @@ async function run(t) {
   const r1 = (n) => Math.round(n * 10) / 10;
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
   const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
-  /* The chat's group the share of the editor area that leaves its page `px` wide, read once the layout under the page
-     is done (lib/editor-room.js), the page found again where VS Code built it again meanwhile. */
+  /* Sets the chat's group to the share of the editor area that leaves its page `px` wide and reads once the layout
+     under the page settles (lib/editor-room.js); if VS Code rebuilt the page meanwhile, the page is found again. */
   const live = async () => (c.f && !c.f.isDetached() ? c.f : c.again(5000));
   const sizeTo = async (px) => (await widthTo({ page, call, until }, live, px, { most: 0.8, least: 0.1, tries: 6 })).width || await pageWidth();
-  /* The pointer onto `sel` of page `f` (its last one, at `pos` in it), waiting for the page's tip: the reading once it
-     shows and half a second has gone since the pointer's last move, or the last reading after 5 seconds. */
+  /* Moves the pointer onto `sel` in page `f` (the last match, at `pos` within it), waiting for the page's tip: the
+     reading once it shows and half a second has gone since the pointer's last move, or the last reading after 5
+     seconds. */
   const tipOf = async (f, sel, pos, wantShown = true) => {
     await pointerAway(page, f, until);
     await f.evaluate(recordTip);
@@ -166,11 +167,12 @@ async function run(t) {
     await f.locator(sel).last().hover(pos ? { position: pos } : {});
     const read = () => f.evaluate(readTip, sel);
     if (wantShown) return (await until(async () => { const x = await read(); return x && x.el && x.tip && x.tip.shown && x.waited !== null ? x : null; }, 5000, 50)) || read();
-    /* Not to show: read once the page has had longer than its wait since the pointer's last move. */
+    /* When the tip should not show, the test reads once the page has waited longer than its delay since the pointer's
+       last move. */
     await until(() => f.evaluate((ms) => { const r = window.__pageTip; return r && r.move && performance.now() - r.move > ms ? true : null; }, WAIT_MS + 200), 5000, 50);
     return read();
   };
-  /* The tip drawn as the panel draws a tip, in the page's resolved colours. */
+  /* The tip drawn as in the panel, in the page's resolved colours. */
   const looks = (x, what) => check(!!x && !!x.tip && x.tip.shown && x.tip.bg === x.want.bg && x.tip.edge === x.want.edge && x.tip.edgeWidth === '1px' && x.tip.ink === x.want.ink
     && x.tip.shadow === x.want.shadow && x.tip.radius === '8px' && x.tip.pad === '5px 10px' && near(x.tip.size, x.want.size) && near(x.tip.line, x.tip.size * 1.4) && x.tip.events === 'none',
   `${what}: drawn as the panel's tip, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
@@ -218,7 +220,7 @@ async function run(t) {
       taken(s, 'Send message', `${tag}: Send`);
       overBox(s, `${tag}: Send's tip`);
       looks(s, `${tag}: Send's tip`);
-      check(!!s && !!s.el && s.el.label === 'Send message' && s.el.described === null, `${tag}: Send keeps its name and gains no description from words the same as it`, s && s.el);
+      check(!!s && !!s.el && s.el.label === 'Send message' && s.el.described === null, `${tag}: Send keeps its name and gets no description from text identical to its name`, s && s.el);
       if (tag === 'dark') await shot('claude-page-tip-01-send-dark', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: `An empty Claude Code conversation in Dark Modern, its page ${WIDTH} pixels wide on the left. The pointer is on the send arrow at the right end of the row under the message box, and over the message box, 6px above its top edge and ending at the box's right side, a small box with corners rounded 8px and a thin grey edge reads "Send message" in light text on a raised dark surface. Not: the browser's yellow or system tooltip, a tip under the button, or two tips at once.` });
       if (tag === 'light') await shot('claude-page-tip-02-send-light', { features: ['claude-page-tip'], part: common.EDITOR,
@@ -229,7 +231,8 @@ async function run(t) {
     await theme('Default Dark Modern');
     await c.again(5000);
 
-    // PT1b. Tab from the message box onto a button under it with no words of its own: its tip, for the keys.
+    // PT1b. Tab from the message box onto a button under it that has no text of its own: its tip shows for the
+    // keyboard.
     await pointerAway(page, c.f, until);
     await c.f.focus('#input');
     const focusOf = () => c.f.evaluate(() => { const a = document.activeElement; const t = document.querySelector('body > .cc-page-tip');

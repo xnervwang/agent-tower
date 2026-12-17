@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Claude Code plan call's row whose title does not fit on one line, as the Claude Code panel's new look lays it out,
+ * A Claude Code plan call's row whose title does not fit on one line, laid out as in the Claude Code panel's new look,
  * for test/vscode/chat/run.js on the stand-in claude program (lib/t6-asks-claude.js), in a dark and a light theme
  * (media/claude-plan-states.css):
  *   - on a narrow log the title goes on after "Claude's plan" on its first line, and the lines it wraps onto start at
@@ -24,7 +24,8 @@ const KEPT = 'The user doesn\'t want to proceed with this tool use. The tool use
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
 
 /* In the page: the layout of the two plan rows, the ended one and the waiting one, with the log `w` px wide, its sides
-   included as a view of that width has it (or 0 to leave the log as it is). Each title line's left and top, the name's, the ending's box and the head's inner edges. */
+   included as a view of that width has it (or 0 to leave the log as it is). The left and top of each title line and of
+   the name, the ending's box, and the head's inner edges. */
 function layout(w) {
   const log = document.getElementById('log');
   if (w) { log.style.flex = 'none'; log.style.boxSizing = 'border-box'; log.style.width = `${w}px`; } else { for (const k of ['flex', 'box-sizing', 'width']) log.style.removeProperty(k); }
@@ -53,8 +54,8 @@ function layout(w) {
   return { theme: document.body.className, width: log.getBoundingClientRect().width, ended: read(ended), waiting: read(waiting) };
 }
 
-/* A row laid out in the line of its name: its title starts on the name's line, after it, and every line after the
-   first starts at the row's start, where the name does (0.5px). */
+/* A row laid out on its name's line: its title starts after the name, on the same line, and every line after the first
+   starts at the row's start, where the name does (0.5px). */
 const runsOn = (r) => !!r && Array.isArray(r.lines) && r.lines.length >= 2 && Math.abs(r.lines[0].top - r.name.top) <= 0.5 && r.lines[0].left > r.name.left
   && r.lines.slice(1).every((l) => Math.abs(l.left - r.name.left) <= 0.5);
 
@@ -82,9 +83,9 @@ async function run(t) {
       await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
       await until(() => c.evaluate((dark) => document.body.classList.contains(dark ? 'vscode-dark' : 'vscode-light'), tag === 'dark'), 15000);
       for (const w of [262, 346, 393]) {
-        /* Reading the boxes lays the log out at the width just set, so one reading is the layout at that width. */
+        /* Reading the boxes forces a layout at the width just set, so one read gives the layout at that width. */
         const n = await c.evaluate(layout, w).catch((e) => ({ error: String(e && e.message || e) }));
-        check(!!n && !n.error && Math.abs(n.width - w) <= 0.5, `${tag}: the log is ${w}px wide for the reading`, n);
+        check(!!n && !n.error && Math.abs(n.width - w) <= 0.5, `${tag}: the log is ${w}px wide when read`, n);
         const e = n && n.ended && n.ended.lines ? n.ended : null;
         const s = e && e.state;
         check(runsOn(e), `${tag}, log ${w}px: the ended plan row's title runs on after "Claude's plan" and its next lines start at the row's start, not under the title`, n);

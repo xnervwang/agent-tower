@@ -6,8 +6,9 @@
 /*
  * A Claude Code conversation's agent map pill, rows and a subagent's details as the Claude Code panel's new look draws
  * them, for test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/claude-map-look.js, on the
- * background profile of lib/t7-bg-kit.js): a background subagent that finished after three tool calls, one of them
- * failed, and handed back a report, and a Monitor and a command left running in the background. In a dark, a light and a high contrast theme:
+ * background profile of lib/t7-bg-kit.js): a background subagent that made three tool calls, one of which failed, and
+ * handed back a report; and a Monitor and a command left running in the background. In a dark, a light and a high
+ * contrast theme:
  *   - the pill's hover text is the panel's sentence alone, "Background tasks are running · Click to open the agent
  *     map", with no line of the pill's own words before it, and its name the whole line;
  *   - this conversation's row says "Main agent", the model and the context on one line, cut short at its edge;
@@ -115,8 +116,8 @@ async function run(t) {
   const back = async () => { await c.f.click('#background .map-back'); return when((r) => r.view === 'list'); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   const row = (r, name) => r.rows.find((x) => x.name === name) || null;
-  /* The chat's group the share of the editor area that leaves its page about `px` wide, an empty group beside it, read
-     once the layout under the page is done (lib/editor-room.js). */
+  /* Sets the chat's group to the share of the editor area that leaves its page about `px` wide, with an empty group
+     beside it, and reads once the layout under the page settles (lib/editor-room.js). */
   const sizeTo = async (px) => (await widthTo({ page, call, until }, () => c.f, px, { most: 0.8, least: 0.1, tries: 6,
     hit: (w) => Math.abs(w - px) <= 2 })).width;
   try {
@@ -154,7 +155,7 @@ async function run(t) {
         `${tag}: the subagent's details say "Finished" in the strong ink, ${s && s.strong}, and a semibold weight`, s && s.state);
       check(!!s && !!s.report && s.report.paras === 2 && !s.report.pre && !/mono/i.test(s.report.font),
         `${tag}: its report is the text of a reply in two paragraphs, not a code box`, s && s.report);
-      check(!!s && s.promptOpen === false, `${tag}: its prompt is shut until it is opened`, s && s.promptOpen);
+      check(!!s && s.promptOpen === false, `${tag}: its prompt stays folded until it is opened`, s && s.promptOpen);
       const names = s ? s.calls.map((x) => x.name) : [];
       check(names.join('|') === 'Bash|Search tools|Send report', `${tag}: its tool calls by the names the panel gives them: Bash, Search tools, Send report`, names);
       const [done, failed, sent] = s ? s.calls : [];
@@ -169,7 +170,8 @@ async function run(t) {
       if (tag === 'dark') await shot('claude-map-look-02-subagent-dark', subShot);
       else if (tag === 'light') await shot('claude-map-look-03-subagent-light', subShot);
 
-      // The subagent of the foreground: "foreground", its Read by its file's name, and the ends the program gave.
+      // The subagent of the foreground: "foreground", its Read named by its file's name, and the end state the program
+      // gave each call.
       await back();
       await c.f.click(`#background .map-card.map-row:has(.map-name[data-full="${RUN.front.description}"])`);
       const fr = await when((r) => r.view === 'sub' && r.calls.length === 6);
@@ -192,7 +194,7 @@ async function run(t) {
       await closeMap();
     }
 
-    // The narrow box: the pill goes up after the model's name, or is squeezed to its mark, its dot and its count.
+    // The narrow box: the pill moves up after the model's name, or shrinks to its mark, dot and count.
     await theme(THEMES[0][1]);
     await pointerAway(page, c.f, until);
     const w = await sizeTo(NARROW);

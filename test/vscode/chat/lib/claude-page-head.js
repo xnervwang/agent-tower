@@ -93,7 +93,7 @@ async function run(t) {
         `${b.label}: its mark a 16px square in its middle, drawn in lines 1.25px wide`, b);
     }
     const [m, hi, nw] = r.buttons;
-    /* The marks are the panel's new look's own drawings: its bookmark on a 20px grid seen through the square at 2,2,
+    /* The marks are the drawings of the panel's new look: its bookmark on a 20px grid seen through the square at 2,2,
        its clock with the arrow turning back, a plus whose arms run from 2.625 to 13.375, and the rename pencil. */
     check(m.view === '2 2 16 16' && !!m.paths[0] && m.paths[0].d === 'M12.175 3.625L7.825',
       'Bookmarks: the panel\'s bookmark, drawn on its 20px grid', { view: m.view, paths: m.paths });

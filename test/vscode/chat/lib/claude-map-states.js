@@ -4,16 +4,18 @@
 
 'use strict';
 /*
- * A Claude Code conversation's states as the Claude Code panel's new look draws them (media/claude-map-states.css), for
+ * A Claude Code conversation's states, drawn as in the Claude Code panel's new look (media/claude-map-states.css), for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js), in a dark, a light and a high
  * contrast theme:
  *   - a compaction's line under the pointer in the primary ink (--cc-primary), in the quiet ink otherwise;
  *   - the plan bar under the pointer outlined in the theme's focus colour, in every theme;
- *   - a slash command's name in a message you sent semibold, in the editor's font at nine tenths of the words' size;
- *   - in the Agent map (opened with /tasks), what runs marked in the tab marks' green, and the conversation's row ringed
+ *   - a slash command's name in a message you sent semibold, in the editor's font at 9/10 of the words' size; - in the
+ *   Agent map (opened with /tasks), running work marked in the green of the tab marks, and the conversation's row
+ *   ringed
  *     in it while only work it started runs, and a subagent that finished in the success green (--cc-success-mark).
- * The line, the bar and the message are put on the page as the page draws them (chat.js), so that their styles are read
- * without a compaction, a plan or a command run by the program; the theme and the tab are put back as they were.
+ * The test adds the line, the bar and the message to the page the way the page draws them (chat.js), so that their
+ * styles can be read without the program running a compaction, a plan or a command; the theme and the tab are put back
+ * as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -156,7 +158,7 @@ async function run(t) {
       check(!!bar, `${tag}: under the pointer the plan bar's border takes the theme's focus colour, as the plan bar's own sheet draws it`, bar || await now());
       const n = bar && bar.name;
       check(!!n && n.weight === '600' && Math.abs(n.size - bar.chatSize * 0.9) <= 0.5 && n.family === bar.editorFamily,
-        `${tag}: a slash command's name in a message is semibold, in the editor's font at nine tenths of the words' size`, bar || await now());
+        `${tag}: a slash command's name in a message is semibold, in the editor's font at 9/10 of the words' size`, bar || await now());
       await pointerAway(page, c.f, until);
       await c.f.fill('#input', '/tasks');
       await c.f.press('#input', 'Enter');

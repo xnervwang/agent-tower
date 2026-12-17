@@ -7,8 +7,8 @@
  * A part of lib/agent-logos.js, on the new Claude Code conversation's empty page of its AL7, about WIDTH pixels wide,
  * with the folder's latest conversations under Recent sessions, as the Claude Code panel's new look draws its own
  * (chat/media/claude-empty-page.css, chat/media/recent-ages.js):
- *   the wordmark Claude Code's official one, in the page's strong ink, 1.6 times the chat's text size high, 1.9 times
- *   it on a page about WIDE pixels wide, as wide as its 172 by 24 drawing at that height, the heading of Recent
+ *   the wordmark is Claude Code's official one, in the page's strong ink, 1.6 times the chat's text size high, 1.9
+ *   times it on a page about WIDE pixels wide, as wide as its 172 by 24 drawing at that height, the heading of Recent
  *   sessions lower by what the wordmark grew, the 14px under the wordmark kept;
  *   a row under the pointer on the page's primary ink at 14% (11% in Light 2026), its time in that ink; in Default
  *   High Contrast no fill and a dashed 1px edge of the focus colour inside the row; in Default High Contrast Light
@@ -82,7 +82,8 @@ async function run(t) {
     `claude empty page: the wordmark is Claude Code's official one, ${Math.round(first.fs * 1.6 * 172 / 24 * 10) / 10} by ${first.fs * 1.6}px, its name in the strong ink, as the Claude Code panel's`, first && first.art);
 
   /* Learn Claude Code under the wordmark: the panel's wordmark over its checklist is as high as over Recent sessions,
-     with 20px under it and its block's 1px end before the checklist. The card is made to show and put back. */
+     with 20px under it and its block's 1px end before the checklist. The test makes the card show, then hides it
+     again. */
   const learn = await f.evaluate(() => {
     const l = document.getElementById('learn'), mark = document.querySelector('#welcome .wordmark');
     if (!l || !mark) return null;

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A call's row and box on a Claude Code page as the Claude Code panel's new look writes them, for
+ * A call's row and box on a Claude Code page, drawn as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-call-heads.js;
  * chat/media/claude-call-heads.js, claude-call-heads.css, tool-file-row.js), in Dark Modern and Light Modern, in an
  * editor tab:
@@ -14,17 +14,18 @@
  *       of the odd character's colour, its hover the same; the PowerShell call is open on its command after "> ",
  *       its output under it and Copy command on its row, as a Bash call is.
  *   CH2 narrowed to 214px, the failed command's words wrap from the row's left with its exit code at the end of the
- *       first line only; the MCP call's and the problems' tool's words go whole to the next line, the dot staying at
- *       the end of the name's line, what the call works on after them; Request stays at the end of the first line.
+ *       first line only; the words of the MCP call's tool and of the problems' tool go whole to the next line, the dot
+ *       staying at the end of the name's line, what the call works on after them; Request stays at the end of the first
+ *       line.
  *   CH3 Request opened: no IN and no OUT in sight, both still read out; the input a field to a line, the names in the
  *       page's font and the quiet ink, the values in one column 2ch past the longest name, in the panel's primary ink,
  *       no colon; a copy of the input has a name, a space and its value on a line; Request's caret 2px under the row's
  *       words' top.
  *   CH4 a second turn (helper/stand-in-turns/claude-call-fields.js): a name of 17 to 28 plain ASCII characters stands
  *       in the column on a wide page, a longer one and one not plain ASCII run into their value's line; an input of 62
- *       fields shows its first 4 over "56 more fields" and Open in editor, each value on one row, the second's new line
- *       and tab written as their pictures (" \u2424 ", "\u2409"), the count unfolding the first 60 and an ellipsis,
- *       then reading Show less, which folds them again.
+ *       fields shows its first 4 over "56 more fields" and Open in editor, each value on one row, the second value's
+ *       new line and tab written as control pictures (" \u2424 ", "\u2409"), the count unfolding the first 60 and an
+ *       ellipsis, then reading Show less, which folds them again.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the rows' widths
  * and the channel setting are put back.
  */
@@ -73,7 +74,7 @@ function readHeads() {
     };
   };
   const shell = row('.tool.cc-shell.state-error');
-  /* The first turn's MCP call, the one the second turn's calls (CH4) come after. */
+  /* The first turn's MCP call; the second turn's calls (CH4) come after it. */
   const mcp = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].filter((r) => r.getClientRects().length)[0] || null;
   const diag = row('.tool.diag-row');
   const readRow = row('.tool[data-tool="Read"]');
@@ -95,8 +96,8 @@ function readHeads() {
   };
 }
 
-/* In the page: the input and result under the Request of the `at`-th MCP call's row of the log (the last for -1), once
-   it is open. Null until it is. */
+/* In the page: the input and result under the Request of the `at`-th MCP call row in the log (the last for -1), once it
+   is open. Null until it is. */
 function readRequest(at = -1) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -166,7 +167,7 @@ async function run(t) {
       // CH1. The rows' words on a wide page.
       const m = v.mcp;
       check(m.dot.content.includes('·') && same(m.dot.ink, v.quiet), `${kind}: the MCP call's dot ends the name's run, in the quiet ink`, m.dot);
-      check(m.summaryText === 'lookup rate' && m.together, `${kind}: the MCP call's tool's words are its words alone, kept together`, { text: m.summaryText, together: m.together });
+      check(m.summaryText === 'lookup rate' && m.together, `${kind}: the words of the MCP call's tool are a run of their own, kept together`, { text: m.summaryText, together: m.together });
       check(!!m.about && m.about.text === HEADS.mcpInput.query && near(m.about.size, v.em * 12 / 13, 0.05) && m.about.weight === '400' && same(m.about.ink, m.nameInk) && same(m.about.ink, v.quiet),
         `${kind}: what the MCP call works on is a part of its own, 12px at 13px, weight 400, in the name's quiet ink`, { about: m.about, name: m.nameInk, quiet: v.quiet });
       check(!!m.about && near(m.about.rect.left - m.summary.right, 3 + v.space), `${kind}: it starts 3px and a space after the tool's words`, { about: m.about && m.about.rect, words: m.summary, space: v.space });
@@ -193,7 +194,7 @@ async function run(t) {
         check(!!s.exit && sl.length >= 2 && s.exit.bottom <= sl[1].top + 1 && s.exit.left > sl[0].right && sl[1].right > s.exit.left,
           `${kind}: its exit code is at the end of the first line only, the lines under it reaching past it`, { exit: s.exit, lines: sl });
         for (const [what, r] of [['the MCP call\'s', n.mcp], ['the problems\'', n.diag]]) {
-          /* The name's boxes on one line: its words and the dot after them may be boxes of their own there. */
+          /* The name's boxes are on one line (its words and the dot after them may each have a box of their own). */
           check(r.nameBoxes.length >= 1 && r.nameBoxes.every((b) => near(b.top, r.nameBoxes[0].top)) && r.summary.top > r.name.top + 5 && near(r.summary.left, r.name.left) && r.summaryLines.length === 1,
             `${kind}: ${what} tool's words go whole to the next line, from the row's left, the dot left at the end of the name's line`, { name: r.nameBoxes, words: r.summary, lines: r.summaryLines });
           check(!!r.about && near(r.about.rect.top, r.summary.top, 4) && r.about.rect.left > r.summary.right, `${kind}: what ${what === 'the MCP call\'s' ? 'it works on' : 'they are asked for'} follows the tool's words on their line`, { about: r.about, words: r.summary });
@@ -230,7 +231,7 @@ async function run(t) {
           await shot('claude-call-heads-03-request-dark', { features: ['claude-call-heads'], part: EDITOR,
             expect: 'The MCP row "Rates MCP · lookup rate groceries" with "Request" and a caret turned down at its right; under it one box: three lines "query groceries", "region us-west", "limit 3" with the names in grey proportional type and the values in brighter monospace lined up in one column, a thin line, then "category: groceries", "rate: 0.07", "currency: USD" in the reply\'s proportional font. No grey "IN" or "OUT" on the box\'s left, no colon after the names.' });
         }
-        // CH4. Names too long for the column, and an input of more fields than the panel lists.
+        // CH4. Names too long for the column, and an input with more fields than the panel lists.
         const before = await f.evaluate(() => document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)').length);
         const sent = await k.send(f, log, '[turn:claude-call-fields] fields');
         const all = await until(async () => { const x = await f.evaluate(() => ({ n: document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)').length, idle: document.body.dataset.status === 'idle' })); return sent && x.idle && x.n >= before + 4 ? x.n : null; }, 60000, 300);
@@ -252,7 +253,7 @@ async function run(t) {
               `${kind}: it shows the first 4 over "56 more fields" and Open in editor`, { shown: lots.fields.filter((x) => x.shown).map((x) => x.name), foot: lots.foot });
             const two = lots.fields[1];
             check(lots.fields.every((x) => x.one) && two.value === FIELDS.lots.field2.replace('\n', ' \u2424 ').replace('\t', '\u2409') && two.height <= two.row + 0.5,
-              `${kind}: each value on one row, the second's new line and tab written as their pictures`, { value: two.value, height: two.height, row: two.row });
+              `${kind}: each value on one row, the second value's new line and tab written as control pictures`, { value: two.value, height: two.height, row: two.row });
             await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop(); r.scrollIntoView({ block: 'start' }); });
             await pointerAway(page, f, until);
             await shot('claude-call-heads-05-fields-dark', { features: ['claude-call-heads'], part: EDITOR,

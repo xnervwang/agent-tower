@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Where the keys go in a Claude Code or OpenCode page's model menu, for test/vscode/chat/run.js, as in the Claude Code
- * panel's model menu, on the stand-in claude program with the profile whose models are more than the menu shows at once,
- * each taking the five efforts, Medium applied, with Ultracode available and off
+ * panel's model menu, on the stand-in claude program with the profile that has more models than the menu shows at once,
+ * each taking the five efforts, with Medium applied, with Ultracode available and off
  * (helper/stand-in-profiles/claude-look-sizes.js), and on an OpenCode page of the fake backend:
  *   opened with Enter   in Dark Modern, Light Modern and Default High Contrast the model button keeps the keys: a
  *                       combobox named Switch model or effort, expanded, naming the list (named Model) and the checked
@@ -23,8 +23,8 @@
  *                       button, the menu open; Shift+Tab again to the stop before the button, the menu closed
  *   an OpenCode page    its filter box keeps the keys, a combobox naming the lit row; Shift+Tab back to the model
  *                       button with the menu open, Tab to the filter box, to the slider, then out, the menu closed;
- *                       after keys typed in the message box, a click no key made (a script's) opens the menu with no
- *                       ring round the lit row until a key moves it
+ *                       after keys typed in the message box, a scripted click, not a key, opens the menu with no ring
+ *                       round the lit row until a key moves it
  * The theme and the channel setting are put back as they were, and the tabs opened closed.
  */
 const path = require('path');
@@ -265,7 +265,7 @@ async function run(t) {
       const oo = await when((x) => x.keys !== 'slider', o);
       check(!!oo && !oo.open && !!oout && oo.keys === oout, `and Tab from the slider out of the menu (${oout}), which closes`, oo || await read(o));
       await shut(o);
-      /* MF5. Keys typed in the message box, then a click no key made: the lit row with no ring until a key moves it. */
+      /* MF5. Keys typed in the message box, then a scripted click: the lit row has no ring until a key moves it. */
       await o.focus('#input');
       await page.keyboard.type('x');
       await page.keyboard.press('Backspace');
@@ -273,7 +273,7 @@ async function run(t) {
       await o.evaluate(() => document.getElementById('model').click());
       const sc = await when((x) => x.open && !!x.lit, o);
       check(!!sc && sc.keys === 'filter' && sc.lit.ring.style === 'none',
-        'a click no key made opens the menu with no ring round the lit row, whatever keys were typed in the message box before, as the panel\'s menu after a click', sc || await read(o));
+        'a scripted click opens the menu with no ring round the lit row, whatever keys were typed in the message box before, as the panel\'s menu after a click', sc || await read(o));
       await page.keyboard.press('ArrowDown');
       const sk = await when((x) => !!x.lit && x.lit.ring.style === 'solid', o);
       check(!!sk && sk.keys === 'filter', 'and Down, moving the lit row, rings it', sk || await read(o));

@@ -146,7 +146,7 @@ async function run(t) {
       const r = await both(cls);
       if (!check(!!r, `${tag}: the command runs in the background and the subagent works, each row drawn`, r || await read())) return;
       const b = r.bash, a = r.agent;
-      // RR1. The command's Running pill at the row's right end, in the outcome pill's inks.
+      // RR1. The Running pill at the right end of the command's row, in the outcome pill's inks.
       const fill = tag === 'light' ? b.strongFill : tag === 'hc' ? 'rgba(0, 0, 0, 0)' : b.readFill;
       check(b.pill.text === 'Running' && near(b.pill.right, b.headEnd) && near(b.pill.size, b.small) && b.pill.weight === '500' && b.pill.color === (tag === 'light' ? b.strong : b.read) && b.pill.fill === fill && b.pill.radius === `${b.pill.size}px`,
         `${tag}: "Running" sits at the right end of the command's row, ${b.small}px at weight 500, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
@@ -158,14 +158,15 @@ async function run(t) {
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
-      // RR4. The subagent's call on one line: its title, what it is at and its icon at the right, its start under it.
+      // RR4. The subagent's call on one line: its title, its current step and its icon at the right, its start time
+      // under it.
       check(a.row && a.title === RUN.agent.description && a.end.text === `Bash · ${RUN.step.description}` && near(a.end.size, b.small) && a.end.color === a.quiet
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,
         `${tag}: the subagent's call is "Agent ${RUN.agent.description}", "Bash · ${RUN.step.description}" at its right in the quiet ink, then a 24px icon named for opening its transcript`, a);
       check(a.headH <= 24.5 && /^\d\d:\d\d:\d\d$/.test(a.times) && a.child === 'none', `${tag}: one line, its start time under it, no box`, { h: a.headH, times: a.times, child: a.child });
       check(a.dot.shadow.includes(a.mark) && a.markRgb === want && /inset/.test(a.dot.shadow) && /1\.5px/.test(a.dot.shadow) && a.dot.fill === 'rgba(0, 0, 0, 0)',
         `${tag}: while it works its dot is a ring 1.5px wide in the mark of work, ${want}`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
-      check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button, the head none`, a);
+      check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button and the head is not`, a);
       // RR5. The keyboard's focus on the title: the page's ring 2px inside its room, the arrow shown.
       await page.keyboard.press('Shift');
       await f.evaluate(() => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].pop(); r.querySelector('.tool-summary').focus(); });

@@ -5,16 +5,16 @@
 'use strict';
 /*
  * The marks on a Claude Code call's row, for test/vscode/chat/run.js on the stand-in claude program
- * (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-marks.js), as the Claude Code panel's new look draws them
- * (chat/media/claude-call-marks.css, claude-shell-failure.js; the failed output, which starts with its exit code, by
- * claude-failed-out.js, whose error part here is the whole last line): a Python command that fails and a command of
- * one long line. In Dark Modern, Light Modern and Default High Contrast: the failed row's "Exit code 1" is a pill of weight 500,
- * its ends round, 12/13 of the chat's text, in the panel's failure label on its error mark (a ring of the error text in
- * high contrast); its output is three lines, the last in the error text's colour and the others not; in high contrast
- * its box's edge is the error text's colour. The long command's rows after its first start under its first word, with an
- * arrow before each; its row's "Bash" is followed by 3px and a space before "Count lines", the two one run of words from
- * the row's start, whose second line would start under "Bash". Colours as the theme's
- * variables resolve, sizes within half a pixel. The theme and the tab are put back.
+ * (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-marks.js), as the Claude Code panel's new look draws
+ * them (chat/media/claude-call-marks.css, claude-shell-failure.js; the failed output, which starts with its exit code,
+ * by claude-failed-out.js; here its error part is the whole last line): a Python command that fails and a command of
+ * one long line. In Dark Modern, Light Modern and Default High Contrast: the failed row's "Exit code 1" is a pill of
+ * weight 500, its ends round, 12/13 of the chat's text, in the panel's failure label on its error mark (a ring of the
+ * error text in high contrast); its output is three lines, the last in the error text's colour and the others not; in
+ * high contrast its box's edge is the error text's colour. The long command's rows after its first start under its
+ * first word, with an arrow before each; its row's "Bash" is followed by 3px and a space before "Count lines", the two
+ * one run of words from the row's start, whose second line would start under "Bash". Colours as the theme's variables
+ * resolve, sizes within half a pixel. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-call-marks');
@@ -136,8 +136,9 @@ async function run(t) {
       check(L.wordsLeft != null && near(L.wordsLeft - L.nameRight, 3 + L.space),
         `${tag}: "Bash" is followed by 3px and a space in the chat's font before what the command does`, { gap: L.wordsLeft - L.nameRight, space: L.space });
       check(!!L.lead && L.lead.display === 'block' && L.lead.words === 'inline' && near(L.lead.left, L.lead.nameLeft),
-        `${tag}: "Bash" and what the command does are one run of words from the row's start, so that their second line starts under "Bash"`, L.lead);
-      /* The row held narrow for a moment, so that what the command does wraps: its second line starts under "Bash". */
+        `${tag}: "Bash" and the command's description are one run of words from the row's start, so that their second line starts under "Bash"`, L.lead);
+      /* The row held narrow for a moment so that the command's description wraps: its second line starts under
+         "Bash". */
       if (cls === 'vscode-dark') {
         const wrap = await c.f.evaluate((cmd) => {
           const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd);
@@ -151,7 +152,7 @@ async function run(t) {
           return { nameLeft: Math.round(name.left * 100) / 100, nameTop: Math.round(name.top * 100) / 100, lines };
         }, OUT.long.command);
         const second = wrap.lines.filter((x) => x.top > wrap.nameTop + 2);
-        check(second.length > 0 && second.every((x) => near(x.left, wrap.nameLeft)), `${tag}: held narrow, what the command does wraps onto lines that start under "Bash"`, wrap);
+        check(second.length > 0 && second.every((x) => near(x.left, wrap.nameLeft)), `${tag}: held narrow, the command's description wraps onto lines that start under "Bash"`, wrap);
         await pointerAway(page, c.f, until);
         await shot('claude-call-marks-04-wrapped', { features: ['claude-bash-row-run'], part: common.EDITOR,
           expect: `A Claude Code conversation in Dark Modern with a call row held narrow: "Bash ${OUT.long.description}" on two or more short lines, every line after the first starting right under the B of "Bash", at the row's left edge. Not: the lines after the first starting under the first word after "Bash", indented.` });

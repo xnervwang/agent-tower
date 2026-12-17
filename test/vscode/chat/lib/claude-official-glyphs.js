@@ -6,13 +6,13 @@
 /*
  * The Claude Code panel's own icons on a Claude Code page, on the stand-in claude program (lib/t3-replies-common.js),
  * in Dark 2026 and Light 2026: the commands button's SlashShortcutCommand and the send button's ArrowUp under the
- * message box, each a mark of a mark's size (--cc-icon); Manual's Hand on the mode pill and in the mode menu, and Accept
- * edits' Code there, each 16px square in its own box and lines of 1.25px; the @ list's File and Folder in the middle
- * of a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the arrow of a held
- * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for
- * the check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read,
- * the panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the
- * panel's icon table word for word.
+ * message box, each drawn at the icon size (--cc-icon); Manual's Hand on the mode pill and in the mode menu, and Accept
+ * edits' Code there, each 16px square in its own box and lines of 1.25px; the @ list's File and Folder in the middle of
+ * a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the arrow of a held
+ * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
+ * check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read, the
+ * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
+ * icon table word for word.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -75,7 +75,7 @@ function readGlyphs() {
     copy: mark(document.querySelector('.turn-error .error-copy > .codicon-copy'), '::before'), queued, side };
 }
 
-/* In the page: the mode menu's rows, each its mode and its icon. */
+/* In the page: the mode menu's rows, each with its mode and its icon. */
 function readModeMenu() {
   const menu = document.querySelector('.mode-menu');
   if (!menu || menu.hidden) return null;
@@ -87,7 +87,7 @@ function readModeMenu() {
   });
 }
 
-/* In the page: the @ list's rows, each its name and its mark. */
+/* In the page: the @ list's rows, each with its name and its mark. */
 function readFiles() {
   const menu = document.getElementById('menu');
   if (!menu || menu.hidden || menu.dataset.kind !== 'at') return { open: false, rows: [] };
@@ -104,7 +104,7 @@ function readFiles() {
 
 const has = (text, parts) => !!text && parts.every((p) => text.includes(p));
 const near = (a, b) => Math.abs(a - b) <= NEAR;
-/* The name of the file Agent Tower draws a Claude Code tab's icon in, in `state` and `theme`. */
+/* The name of the file in which Agent Tower draws a Claude Code tab's icon for `state` and `theme`. */
 const iconName = (state, theme) => `claude-tab-${state}-${theme}-${crypto.createHash('sha256').update(tabDrawings(path.join(ROOT, 'chat'), 'claude')[state][theme]).digest('hex').slice(0, 10)}.svg`;
 const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])[1] || '');
 
@@ -169,7 +169,7 @@ async function run(t) {
       await page.keyboard.press('Escape');
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
-      /* The @ list: a folder's row and a file's. */
+      /* The @ list: a folder's row and a file's row. */
       await c.f.fill('#input', '');
       await c.f.fill('#input', '@glyph');
       const list = await until(async () => {

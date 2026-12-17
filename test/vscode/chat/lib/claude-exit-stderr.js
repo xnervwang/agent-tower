@@ -6,12 +6,12 @@
 /*
  * The box over the log of a Claude Code page once the claude program quits with exit code 1 having written words of its
  * own to its error output, for test/vscode/chat/run.js on the stand-in claude program
- * (helper/stand-in-turns/claude-exit-stderr.js): as the Claude Code panel's new look tells of it, an ordinary error in
- * that box, "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a
- * row, its log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show
- * logs and Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no "stopped unexpectedly", no "Send a message to continue this session." and
- * no Details; in a dark and a light theme, the well's background the theme's as its variables give it. The theme is put
- * back.
+ * (helper/stand-in-turns/claude-exit-stderr.js): as in the Claude Code panel's new look, an ordinary error in that box,
+ * "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a row, its
+ * log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show logs and
+ * Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no "stopped
+ * unexpectedly", no "Send a message to continue this session." and no Details; in a dark and a light theme, the well's
+ * background is the theme's, as its variables give it. The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');

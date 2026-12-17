@@ -6,11 +6,12 @@
 /*
  * A new Claude Code conversation's context ring and the box over it, for test/vscode/chat/run.js on the fake backend,
  * as the Claude Code panel's new look draws them before anything is in use: the ring named "0% context used, see usage
- * or compact" before and after a hover; hovered, a box of only "100% of context remaining until auto-compact." and
+ * or compact" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact." and
  * "Click to see usage or compact.", at most 286px wide, from the ring's left edge, ending 8px above the message box,
  * with 8px corners and the menu's background, its first line at 12/13 of the chat's size and the second at 0.85; the
  * ring hovered with the 14% fill (--at-fill-hover) in Dark Modern, and in Default High Contrast with no fill and a 1px
- * dashed outline of the accent (a whole screen pixel in a zoomed-out window, lib/screen-px.js). The theme is put back as it was.
+ * dashed outline of the accent (a whole screen pixel in a zoomed-out window, lib/screen-px.js). The theme is put back
+ * as it was.
  */
 const { openClaude, hoverRing, EDITOR } = require('./t4-context');
 const { pointerAway } = require('./pointer-away');
@@ -71,7 +72,7 @@ async function run(t) {
     const l = await f.evaluate(look);
     const b = l.box;
     check(!!b && b.brief && b.width <= 286.5 && near(b.left, l.ring.left) && near(b.bottom, l.composer.top - 8),
-      'the box is at most 286px wide, starts at the ring\'s left edge and ends 8px above the message box, as the panel\'s new look places it', l);
+      'the box is at most 286px wide, starts at the ring\'s left edge and ends 8px above the message box, as in the panel\'s new look', l);
     check(!!b && b.radius === '8px' && b.background === l.want.menu, 'its corners are 8px and its background is the theme\'s menu background', { radius: b && b.radius, background: b && b.background, want: l.want.menu });
     check(!!b && near(parseFloat(b.first), (l.chat * 12) / 13) && near(parseFloat(b.second), l.chat * 0.85),
       'its first line is at 12/13 of the chat\'s font size and the second at 0.85 of it', { first: b && b.first, second: b && b.second, chat: l.chat });

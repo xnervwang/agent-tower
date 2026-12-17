@@ -4,18 +4,19 @@
 
 'use strict';
 /*
- * Rows of a Claude Code page's log placed as the Claude Code panel's new look places them (chat/media/claude-log-gaps.css),
- * for test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). First an Edit is declined with
- * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box of
- * your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
- * reader only, and not in its OUT box. Then, after a first reply, an Artifact call (stand-in-turns/claude-log-gaps-artifact.js)
- * reads "Created: Open artifact ↗" in its body over its output, the link in code type, not in the row's head; a /compact
- * the program refuses (stand-in-turns/claude-log-gaps-compact.js) says "Not enough messages to compact." as a reply, its
- * time row first and a copy button, not as a grey line; and /copy
+ * Rows of a Claude Code page's log, placed as in the Claude Code panel's new look (chat/media/claude-log-gaps.css), for
+ * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). First an Edit is declined with
+ * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box
+ * of your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
+ * reader only, and not in its OUT box. Then, after a first reply, an Artifact call
+ * (stand-in-turns/claude-log-gaps-artifact.js) reads "Created: Open artifact ↗" in its body over its output, the link
+ * in code type, not in the row's head; a /compact the program refuses (stand-in-turns/claude-log-gaps-compact.js) says
+ * "Not enough messages to compact." as a reply, its time row first and a copy button, not as a grey line; and /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, a dash before it and no time, nothing
- * over the message box. Then, in
- * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
- *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
+ * over the message box. Then, in Dark 2026 and Light 2026, rows built as the page builds them are put in the log after
+ * a message of yours, and read:
+ *   the switched-model line 2px further under the row above, its words cut short; it is a button 26px high in a 34px
+ *   line,
  *                            lit to the chat's ink under the pointer; two such lines 4px apart
  *   a background command     5px under its open box before a reply (20px for any other call)
  *   the working line         10.5px under your message while it retries, 11px while it compacts
@@ -90,7 +91,7 @@ function lgRead() {
   const lines = [...document.querySelectorAll('#log .switch-line.lg-probe')];
   const label = lines[0] && lines[0].querySelector('.switch-label');
   const status = q('#status');
-  /* The working line's room while it retries and while it compacts, the mark put on and taken off again. */
+  /* The working line's room while it retries and while it compacts; the mark is put on, then taken off. */
   const marks = {};
   if (status) {
     const hid = status.hidden;
@@ -248,13 +249,14 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
-  // LG0. A call declined with words: the words a box of their own under the call, in the text's type; not its output.
+  // LG0. A call declined with words: the words get a box of their own under the call, in the text's type, and are not
+  // shown as its output.
   const d = await common.open(t, 'log-gaps-deny', { CLAUDE_STAND_IN_PROFILE: 'claude-stopped-request', CLAUDE_STAND_IN_TRANSCRIPT: '1' });
   if (d) {
     try {
       await d.send('[turn:claude-stopped-request] Count each item in the total.');
       const card = await until(async () => ((await d.f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-deny')).catch(() => false)) ? true : null), 30000, 300);
-      if (check(!!card, 'the Edit asks with its card, with a box for other words', await d.state().catch(() => null))) {
+      if (check(!!card, 'the Edit asks for permission with its card, which has a box for another answer', await d.state().catch(() => null))) {
         await d.f.fill('.permission:not(.settled) .perm-deny', DENY_WORDS);
         await d.f.press('.permission:not(.settled) .perm-deny', 'Enter');
         const r = await until(async () => { const x = await d.f.evaluate(lgDeclined).catch(() => null); return x && x.words === DENY_WORDS ? x : null; }, 30000, 300);
@@ -338,7 +340,7 @@ async function run(t) {
         await pointerAway(page, c.f, until);
       }
       // LG3. A background command and another call.
-      /* Another call's box keeps the 14.5px claude-box-foot.css leaves before a reply's words (b403). */
+      /* Another call's box keeps the 14.5px gap that claude-box-foot.css leaves before a reply's words. */
       check(r.bg === '5px' && r.other === '14.5px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 14.5px (${r.other})`, r);
       // LG4. The working line.
       check(r.marks.retryAfterUser && r.marks.retry === '10.5px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
@@ -366,7 +368,7 @@ async function run(t) {
         check(near(b.open.height, 24) && px(b.openWeight) === 500 && b.openEdge === '1px' && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
           `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
         check(b.bgColor === b.page && b.ink === b.wantInk,
-          `${tag}: the card is on the page's own ground (${b.bgColor}), its words three parts quiet ink to one strong (${b.ink})`, b);
+          `${tag}: the card is on the page's own ground (${b.bgColor}), its words 75% quiet ink and 25% strong ink (${b.ink})`, b);
         check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 11),
           `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, its right edge 11px in from the card's, as the panel's (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
         const g = b.sign;
@@ -388,8 +390,8 @@ async function run(t) {
     await c.close();
   }
 
-  // LG11. A conversation opened again from its transcript: the words of a refused /compact a reply, as they were while it
-  // ran and as the panel draws them again; /cost's output a grey line.
+  // LG11. A conversation reopened from its transcript: the words of a refused /compact are a reply, as they were while
+  // it ran and as the panel draws them again; /cost's output is a grey line.
   const o = await common.open(t, 'log-gaps-replay');
   if (o) {
     try {

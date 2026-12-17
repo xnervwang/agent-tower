@@ -89,7 +89,7 @@ function readRun() {
   const q = (sel) => (dlg ? dlg.querySelector(sel) : null);
   const main = q('.map-tree > .map-card.map-main');
   const sub = q('.map-children .map-card.map-row');
-  /* A dot's ring: an inset shadow as claude-map-states.css draws this conversation's, or else its border. */
+  /* A dot's ring: an inset shadow (as claude-map-states.css draws this conversation's ring), or else its border. */
   const ringOf = (c) => { const m = c && /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(c.boxShadow);
     return m ? { border: `${m[2]}px`, ring: m[1] } : { border: c ? c.borderTopWidth : '', ring: c ? c.borderTopColor : '' }; };
   const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
@@ -104,7 +104,7 @@ function readRun() {
     dialog: dlg ? { fill: dc.backgroundColor, edge: dc.borderTopColor, edgeWidth: dc.borderTopWidth, shadow: dc.boxShadow } : null,
     close: (cs(q('.map-top > .map-close')) || {}).color,
     main: main ? { name: text(main.querySelector('.map-name')), ink: cs(main.querySelector('.map-name')).color, dot: dot(main), go: (cs(main.querySelector(':scope > .map-go')) || {}).color } : null,
-    /* The time and the tokens as one box: on a Claude Code page they lie on the row's two lines, their holder drawn as
+    /* The time and the tokens as one box: on a Claude Code page they sit on the row's two lines, and their holder draws
        no box of its own (claude-sub-rows.css). */
     sub: sub ? { name: text(sub.querySelector('.map-name')), ink: cs(sub.querySelector('.map-name')).color, dot: dot(sub), card: box(sub), nums: unionBox([...sub.querySelectorAll('.map-nums > .map-part')]),
       numsText: text(sub.querySelector('.map-nums')), step: text(sub.querySelector('.map-meta:not(.map-nums)')), go: box(sub.querySelector(':scope > .map-go')),

@@ -7,12 +7,12 @@
  * The room under a Claude Code page's call boxes and the edge of a declined command's box, as the Claude Code panel's
  * new look draws them, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-box-foot.js; chat/media/claude-box-foot.css, claude-call-marks.css), in an editor tab
- * with the rows' times and figures off, as the panel has none over its rows:
+ * with the times and figures over the rows turned off, since the panel shows none:
  *   BF1 in Dark 2026, under the edit's box the next row starts 9.5px down, its name's line 14.5px down (its words 16.5px
  *       down where the name's font is the panel's) and its dot's middle 24px down; under the declined command's box the
  *       next row starts 9.5px down too; under the failed command's box the reply's row starts 14.5px down and its first
- *       paragraph 24.5px down (its words 26.5px). Lengths are read from the layout, not from the words' boxes, whose
- *       height is the machine's font's.
+ *       paragraph 24.5px down (its words 26.5px). Lengths are read from the layout, not from the words' boxes, which
+ *       take their height from the machine's font.
  *   BF2 in Default High Contrast, the declined command's box has the theme's contrast border as its edge and the failed
  *       command's (exit code 1) the error text's colour; in Dark 2026 both have the shell box's edge (--cc-well-border).
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the times and
@@ -29,8 +29,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
-/* In the page: the four call rows of the turn and its reply, each row's box (the change's box where it draws the
-   edge), its edge, its name's text and its dot, and the values the page resolves its variables to; null until they are
+/* In the page: the four call rows of the turn and its reply, for each row the box (the change's box where it draws the
+   edge), the edge, the name's text and the dot; and the values the page resolves its variables to; null until they are
    all drawn, the turn has ended and the rows show no times or figures. */
 function readFoot(words) {
   const cv = document.createElement('canvas');
@@ -104,7 +104,7 @@ async function run(t) {
       await theme(name);
       await pointerAway(page, f, until);
       const v = await until(async () => { const x = await f.evaluate(readFoot, words); return x && x.theme === kind && x.edit && x.declined && x.failed ? x : null; }, 60000, 300);
-      if (!check(!!v, `${kind}: the turn draws the edit, the read, the declined and the failed command and the reply`, v || await f.evaluate(readFoot, words))) continue;
+      if (!check(!!v, `${kind}: the turn draws the edit, the read, the declined command, the failed command and the reply`, v || await f.evaluate(readFoot, words))) continue;
       check([v.edit, v.declined, v.failed].every((r) => r.meta === 0), `${kind}: the rows show no time line, as the panel's rows have none`, [v.edit.meta, v.declined.meta, v.failed.meta]);
       if (kind === 'dark') {
         // BF1. The room under an open call's box.
@@ -118,14 +118,14 @@ async function run(t) {
         check(v.failed.next === 'reply' && near(v.reply.top - v.failed.boxBottom, 14.5) && near(v.reply.first - v.failed.boxBottom, 24.5),
           "dark: the reply after the failed command's box starts 14.5px under the box, its first paragraph 24.5px under it, so its words 26.5px under it as on the panel",
           { boxBottom: v.failed.boxBottom, reply: v.reply, next: v.failed.next });
-        // BF2, outside high contrast: both boxes have the shell box's edge.
+        // BF2, outside high contrast: the declined and the failed command share the shell box's edge.
         check(same(v.declined.edge.color, v.well) && same(v.failed.edge.color, v.well) && near(v.declined.edge.width, 1),
           "dark: the declined and the failed command's boxes have the shell box's 1px edge (--cc-well-border)", { declined: v.declined.edge, failed: v.failed.edge, well: v.well });
         await pointerAway(page, f, until);
         await shot('claude-box-foot-01-dark', { features: ['claude-box-foot'], part: EDITOR,
           expect: 'A Claude Code chat tab in Dark 2026 after one turn, no times or figures over the rows: "Edit colors.txt" with its change (red, green struck to teal, blue) in a box, and right under that box, as close as the rows above it are to one another, "Read animals.txt"; then "Bash Create an empty flag file" marked Declined with "$ touch foot/flag.txt" in its box, and close under it "Bash Show the missing file" with a red "Exit code 1" and its box; then the reply "The boxes are drawn." a little further under that box. Not: a gap under a box taller than the gap between the two rows above the Edit, or the reply pressed against the box.' });
       } else {
-        // BF2. In high contrast only the command that failed has the error text's edge.
+        // BF2. In high contrast only the failed command's edge has the error text's colour.
         check(same(v.declined.edge.color, v.contrast) && /\bdeclined\b/.test(v.declined.state), "high-contrast: the declined command's box has the theme's contrast border, as the panel's, not the error text's colour",
           { edge: v.declined.edge, contrast: v.contrast, error: v.error, state: v.declined.state });
         check(same(v.failed.edge.color, v.error) && !same(v.error, v.contrast), "high-contrast: the failed command's box (exit code 1) has the error text's colour",

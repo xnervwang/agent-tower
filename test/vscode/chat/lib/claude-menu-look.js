@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The / and @ lists of a Claude Code conversation as the Claude Code panel's new look draws its menus
+ * The / and @ lists of a Claude Code conversation, drawn as in the Claude Code panel's new look
  * (media/claude-menu-look.css), measured in the window for test/vscode/chat/run.js on the stand-in claude program
  * (helper/claude-stand-in.js) with the profile claude-look-sizes, in Dark Modern, Light Modern and Default High
  * Contrast. Every length within half a pixel (a screen pixel in a zoomed-out window, which draws a ring in whole screen
- * pixels); each colour compared with the theme's variables it is worked out from, both resolved in the page.
+ * pixels); each colour is compared with what the page resolves from the theme variables it is worked out from.
  *
  *   "/"       the menu's corners 8px and its shadow the menu shadow (none in a high contrast theme); every row's name
  *             in the menu's ink and the words beside it in the menu's quiet ink at full strength (the theme's text

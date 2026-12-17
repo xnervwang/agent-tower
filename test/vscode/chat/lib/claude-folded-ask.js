@@ -4,21 +4,22 @@
 
 'use strict';
 /*
- * A Claude Code question's card folded to its row of headers, as the Claude Code panel's new look folds it, for
+ * A Claude Code question's card folded to its row of headers, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-folded-ask.js).
  *
  * The turn asks one question under the header "Rates". Its card, open, keeps 10px above and below; the question fits,
  * so its header is cut to nothing and the row of the fold and cancel buttons stands 8px in from the card's top right
- * corner, the header in the card's quiet ink. Folded with its fold button, in Dark
- * 2026, Light 2026, Default High Contrast and Default High Contrast Light, the card keeps 4px above and below and the
- * row is the header's own height, so the card is its two borders, 4px, the header's height (28.4px) and 4px high, the
- * header at the row's top and nothing of the card under it; the header is in the strong ink, which is the panel's
- * formula for it from the theme's text colour; the fold button stands at the row's end, where the open card's × stood.
- * The question's row over the card, its name alone, is in the panel's text colour and a medium weight. Opened again the card's spacing and the header's quiet ink come back.
- * Answered, the turn asks two questions on one card, open with its row of headers 1px over and 3px under them, which
- * folded is the same height with both headers in its row; opened and cancelled from its × the turn ends. Colours are
- * compared as the page resolves them, lengths within half a pixel, or a screen pixel in a zoomed-out window, where the
- * edges and the rows are laid on whole screen pixels (lib/screen-px.js). The theme is put back as it was.
+ * corner, the header in the card's quiet ink. Folded with its fold button, in Dark 2026, Light 2026, Default High
+ * Contrast and Default High Contrast Light, the card keeps 4px above and below and the row is the header's own height,
+ * so the card's height is its two borders plus 4px, the header's height (28.4px) and 4px, the header at the row's top
+ * and nothing of the card under it; the header is in the strong ink, which is the panel's formula for it from the
+ * theme's text colour; the fold button stands at the row's end, where the open card's × stood. The question's row over
+ * the card, its name alone, is in the panel's text colour and a medium weight. Opened again the card's spacing and the
+ * header's quiet ink come back. Answered, the turn asks two questions on one card, open with its row of headers 1px
+ * over and 3px under them, which folded is the same height with both headers in its row; opened and cancelled from its
+ * ×, it ends the turn. Colours are compared as the page resolves them, lengths within half a pixel, or a screen pixel
+ * in a zoomed-out window, where the edges and the rows are laid on whole screen pixels (lib/screen-px.js). The theme is
+ * put back as it was.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
@@ -115,7 +116,7 @@ async function run(t) {
     check(sameColour(q1.tabs[0].color, q1.quiet) && !sameColour(q1.tabs[0].color, q1.strong) && q1.tabs[0].weight === '600', 'open, "Rates" is in the card\'s quiet ink, in bold', q1 && { tab: q1.tabs[0], quiet: q1.quiet, strong: q1.strong });
     const row = asked.row;
     check(!!row && /^(Question|\d+ questions)$/.test(row.words) && sameColour(row.color, row.primary) && row.weight === '500',
-      'the question\'s row over its card, its name alone, is in the text\'s colour and a medium weight, as the panel writes a row that is its name alone', row);
+      'the question\'s row over its card, which shows only its name, is in the text\'s colour and a medium weight, as the panel writes such a row', row);
 
     // FA2. Folded with its fold button: 4px above and below the header, which is in the strong ink, in each theme.
     await C.tap(f, '.question.cc-ask.docked .q-card-fold');

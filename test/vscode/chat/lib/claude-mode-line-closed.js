@@ -13,8 +13,8 @@
  *   keepFile(call, { clear })  reads the file, and empties it with `clear`; resolves with a function that puts it back
  *                              as it was, removed again where there was none
  *   keepPage(f, { clear })     the same for the pages' storage of the lines, on frame `f` of a chat page; the function it
- *                              resolves with takes the frame of any chat page, the storage being theirs in common
- *   closedKinds(call)          the kinds the file holds closed ('fromDefault', 'on')
+ *                              resolves with takes the frame of any chat page, since all chat pages share that storage
+ *   closedKinds(call)          the kinds the file marks as closed ('fromDefault', 'on')
  *
  * `call` is run.js's: it runs its code in the extension host, `arg` its second argument.
  */
@@ -55,7 +55,7 @@ function readStore({ keys, clear }) {
   return out;
 }
 
-/* In the page: the keys holding `values` again, removed where a value is null. */
+/* In the page: puts `values` back into the keys, removing a key whose value is null. */
 function putStore(values) {
   for (const [k, v] of Object.entries(values)) {
     if (v === null) localStorage.removeItem(k);

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The words and marks of a Claude Code conversation's menus as the Claude Code panel's new look has them, in the
- * window for test/vscode/chat/run.js on the stand-in claude program (helper/claude-stand-in.js) with the profile
- * claude-menu-words, in Dark Modern and Light Modern. Lengths within half a pixel; each colour compared with the theme's
- * variables it is worked out from, both resolved in the page.
+ * The words and marks of a Claude Code conversation's menus, as in the Claude Code panel's new look, in the window for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/claude-stand-in.js) with the profile
+ * claude-menu-words, in Dark Modern and Light Modern. Lengths within half a pixel; each colour compared with the
+ * theme's variables it is worked out from, both resolved in the page.
  *
  *   "/" button   its tooltip Show command menu (/)
  *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
@@ -17,7 +17,8 @@
  *   the box      "/review keep it short": /review marked as a picked file is, on 13% of the link colour spread 2px to
  *                the left and the right only, with corners of 4px
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
- *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
+ *   scrolled     the list faded 16px at an end it can still scroll past: at its foot when it is at the top, at its top
+ *                when it is at the end
  *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
  *                its line beside it where the list is 40em wide or more, its line under it where it is narrower; a
  *                command's row 4px over and under its words and 8px at its sides with no room between the rows, the
@@ -44,7 +45,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
-/* In the page: the lit row of the open list, its words' colour, and the colour the page works them out from. */
+/* In the page: the lit row of the open list, the colour of its words, and the colour the page works it out from. */
 function readLit() {
   const menu = document.getElementById('menu');
   const row = menu && menu.querySelector('.menu-item.active');
@@ -116,8 +117,8 @@ function readDialog() {
     rowH: wb.height, padY: [getComputedStyle(row).paddingTop, getComputedStyle(row).paddingBottom], padX: getComputedStyle(row).paddingRight,
     listGap: getComputedStyle(row.closest('.cl-skill-list')).rowGap, nameLine: getComputedStyle(row.querySelector('.cl-skill-name')).lineHeight,
     nameEnd: getComputedStyle(row.querySelector('.cl-skill-name')).paddingRight, descLines: Math.round(db.height / parseFloat(getComputedStyle(d).lineHeight)),
-    /* The height of the first command's row with a line of one line and no source under it, whose height the panel's
-       rows of that kind have. */
+    /* The height of the first command's row whose words fit on one line, with no source under them; the panel's rows of
+       that kind have this height. */
     plainH: (() => {
       const plain = [...content.querySelectorAll('.cl-skill-words.cl-option')].find((w) => {
         const x = w.querySelector('.cl-skill-desc');
@@ -175,7 +176,8 @@ function readMode() {
 }
 
 /* In the page: whether the rail's first button is drawn over whatever opens in the bar under the log, tried with a
-   layer laid over the whole page from inside the bar; the rail shown for the try and put back as it was. */
+   layer laid over the whole page from inside the bar; the rail is shown for the measurement, then put back as it
+   was. */
 function readStack() {
   const rail = document.getElementById('rail'), bottom = document.getElementById('bottom');
   const btn = rail && rail.querySelector('.rail-btn');
@@ -226,7 +228,7 @@ async function run(t) {
     const cr = clear ? rowsOf(clear) : [];
     check(cr[0] === 'Slash commands: /clear' && cr.indexOf('Session: Clear session') > 0, '"/clear" lists the program\'s /clear first, then Clear session under Session', cr);
 
-    // MW3. A command's shorter words for the menu.
+    // MW3. The shorter description the program gives a command for the menu.
     const review = await k.menuFor(f, '/review', (m) => m.open && rowsOf(m).some((r) => r.endsWith('/review')));
     const rv = review && review.sections.flatMap((s) => s.rows).find((r) => r.name === '/review');
     check(!!rv && rv.note === 'Review a pull request', 'the command menu shows the program\'s shorter words for /review', rv);
@@ -239,7 +241,7 @@ async function run(t) {
         'the row ends with a 16px prompt at its right, drawn in 1.25px strokes', p);
     }
 
-    // MW4b. The command the box's text starts with, marked.
+    // MW4b. The command at the start of the box's text, marked.
     await f.fill('#input', '/review keep it short');
     const mark = await until(() => f.evaluate(readCommandMark), 10000, 200);
     check(!!mark && mark.text === '/review' && mark.bg === mark.want && mark.radius === '4px' && /-2px 0px 0px/.test(mark.shadow) && /\) 2px 0px 0px/.test(mark.shadow),
@@ -289,7 +291,7 @@ async function run(t) {
           `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name on its baseline, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
         check(dlg.padY[0] === '4px' && dlg.padY[1] === '4px' && dlg.padX === '8px' && dlg.listGap === '0px' && near(parseFloat(dlg.nameLine), 1.5 * dlg.em) && dlg.nameEnd === '12px'
           && (dlg.under || (dlg.plainH !== null && near(dlg.plainH, 28, 1))),
-        `a command's row with a line of one line and no source under it is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide, 28px as the panel's: 4px over and under its words and 8px at its sides, no room between the rows, the name on lines 1.5 high and 12px clear of its line`, dlg);
+        `a command's row whose words fit on one line, with no source under them, is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide, 28px as the panel's: 4px over and under its words and 8px at its sides, no room between the rows, the name on lines 1.5 high and 12px clear of its line`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
         await f.press('.cl-slash-box .cl-search', 'Escape');
@@ -308,7 +310,7 @@ async function run(t) {
       if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {
         const tp = tipped.tip, sl = tipped.slider;
         /* 6px under the slider or over it: claude-page-tip.js spot puts a tip over its element where the page has no
-           room under it, or where the place under it is not free (freeAt). */
+           room under the element or that room is taken (freeAt). */
         check(tp.text === 'Click or drag to set effort level' && (near(tp.top, sl.bottom + 6) || near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && tp.border === '1px'
           && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= 8 - 0.5),
         'the tip says Click or drag to set effort level, 6px under the slider or over it, its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);

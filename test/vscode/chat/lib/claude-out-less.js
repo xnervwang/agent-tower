@@ -33,7 +33,7 @@ const SLACK = 0.5;
    held to whole screen pixels there (screen-px.js). */
 let PX = 1;
 const call = (key) => OUT.calls.find((c) => c.key === key);
-/* The arrow after the button, as the page's style computes it: a caret drawn as a shape (claude-out-fold.css), with no
+/* The arrow after the button, as the page's style computes it: a caret drawn in CSS (claude-out-fold.css), with no
    glyph and no words for a screen reader, pointing up after Show less and down after a count. */
 const NO_WORDS = '"" / ""';
 const isUp = (m) => !!m && m.after === NO_WORDS && /M4 10l4-4 4 4|M4 10L8 6L12 10/.test(m.afterMask);

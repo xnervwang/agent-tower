@@ -150,7 +150,7 @@ async function run(t) {
       'the box has the panel\'s words and its Trust folder, Cancel and Don’t trust', box);
     const under = await f.evaluate(readLine);
     check(under.welcome.shown && under.welcome.mark && !!under.welcome.words && under.welcome.words.visibility === 'visible' && /\S/.test(under.welcome.words.text),
-      'under the box the page is the empty page, its mark and its line of words shown ("What to do first?" or, once a message has been sent, one of the panel\'s tips), as the panel\'s is then', under.welcome);
+      'under the box the page is the empty page, showing its mark and its line of text ("What to do first?" or, once a message has been sent, one of the panel\'s tips), as the panel\'s is then', under.welcome);
     check(!under.rows && !under.input && !under.line && !under.inLog, 'nothing in the log, nothing in the message box and no trust line yet', under);
     check(startsIn(log).length === 0, 'the program has not started', startsIn(log).length);
     await pointerAway(page, f, until);

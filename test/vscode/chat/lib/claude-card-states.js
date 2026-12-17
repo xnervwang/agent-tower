@@ -7,13 +7,14 @@
  * The states of the Claude Code request that waits first, as the Claude Code panel's new look shows its card, for
  * test/vscode/chat/run.js on the stand-in claude program (the turn of helper/stand-in-turns/claude-card-states.js):
  *   the first request, the box empty   over the box: a group, the box saying Shift+Tab goes to it, which it does, to
- *       its answer lit, 1 Yes, and on to its command box, its fold button and out of the card; its
- *       view the page less the blocks under the log and the panel's 26px; folded with the pointer, the card is its
- *       title, 39px high, its view the whole page, and the focus goes to the box; opened with the keys, the card stands
- *       in the box's place, its foot 16px over the page's, no group but its details, its view the whole page, the box
- *       out of the page and the bar under the log fading nothing, the focus kept on its fold button, Collapse; answered
- *       with 1, the box is back with its words, its caret where it was and the focus.
- *   the second, the box's words changed  folded as it comes in, the focus left in the box; 1 typed in the box types,
+ *       its answer lit, 1 Yes, and on to its command box, its fold button and out of the card; its view the page less
+ *       the blocks under the log and the panel's 26px; folded with the pointer, the card is its title, 39px high, its
+ *       view the whole page, and the focus goes to the box; opened with the keys, the card stands in the box's place,
+ *       its foot 16px over the page's foot, no group but its details, its view the whole page, the box out of the page
+ *       and the bar under the log fading nothing, the focus kept on its fold button, Collapse; answered with 1, the box
+ *       is back with its words, its caret where it was and the focus.
+ *   the second, the box's words changed folded as it comes in, the focus left in the box; 1 typed in the box is typed
+ *   as text,
  *       Shift+Tab goes to its fold button, Expand, a letter typed there goes to the box, and Enter in the emptied box does
  *       nothing; in Light Modern the same.
  *   the third and fourth at once  the third over the box's unchanged words, a request having been answered since they
@@ -125,15 +126,15 @@ async function run(t) {
       'over the box the card is the group Waiting for permission, its details a group of their own', over.card);
     check(over.box.shown && over.box.underFold === 'open' && over.box.description === 'Waiting for permission. Shift+Tab goes to the request.',
       'the box under it says Shift+Tab goes to the request', over.box);
-    /* The stop button alone at the end of the empty box's row, 32px from the mode before it, as the panel's beside a card
-       over its box. */
+    /* The stop button alone at the end of the empty box's row, 32px from the mode before it, as in the panel when a
+       card is over its box. */
     const stopAt = await f.evaluate(() => {
       const stop = document.getElementById('stop'), send = document.getElementById('send'), mode = stop && stop.parentElement.querySelector('.mode-pick');
       if (!stop || stop.hidden || !mode) return null;
       return { margin: getComputedStyle(stop).marginLeft, send: send.hidden, gap: stop.getBoundingClientRect().left - mode.getBoundingClientRect().right, column: getComputedStyle(stop.parentElement).columnGap };
     });
     check(!!stopAt && stopAt.send && stopAt.margin === '32px' && near(stopAt.gap, 32 + (parseFloat(stopAt.column) || 0)),
-      'beside the card over the box, the stop button alone at the row\'s end keeps 32px before it', stopAt);
+      'beside the card over the box, the stop button alone at the row\'s end has 32px before it', stopAt);
     await shot('claude-card-states-00-over-stop', { features: ['claude-stop-beside-card'], part: EDITOR,
       expect: 'A Claude Code chat tab with the card "Allow this bash command?" over the empty message box. In the box\'s bottom row the mode button ("Manual" or the like) stands well in from the orange stop button at the right end, a gap about as wide as a button between them. Not: the mode button right beside the stop button.' });
     check(near(over.card.view, overView(over)), `its view is the page less the ${round(over.under)}px of the blocks under the log and ${PANEL_JUMP}px, ${round(overView(over))}px`,
@@ -221,7 +222,7 @@ async function run(t) {
       'under the folded card the command\'s row is open on its command, with no Command word at its right, as the panel\'s Bash row', freed.row2);
     await page.keyboard.press('1');
     const digit = await once((y) => y.box.value.endsWith('1'));
-    check(digit.box.value === `${DRAFT} more1` && !!digit.card && digit.card.state === 'folded', '1 typed in the box types, the folded card left waiting', digit);
+    check(digit.box.value === `${DRAFT} more1` && !!digit.card && digit.card.state === 'folded', '1 typed in the box is typed as text, the folded card left waiting', digit);
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Shift+Tab');
     const toFold = await once((y) => y.active === 'fold');

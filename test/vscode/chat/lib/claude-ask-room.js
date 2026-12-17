@@ -8,18 +8,17 @@
  * (media/claude-ask-room.js and .css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
  *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
- *       end; the card's view is the column it stands in less the blocks of the bar under the log but the card, the same
- *       however tall the card is, and its room and the box's height the panel's sums of it, within half a pixel (a
- *       screen pixel in a zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels,
- *       lib/screen-px.js)
+ *       end; the card's view is its column's height minus the bar's other blocks under the log, the same however tall
+ *       the card is, and its room and the box's height the panel's sums of it, within half a pixel (a screen pixel in a
+ *       zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels, lib/screen-px.js)
  *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
- *       from a screen reader; the box's foot hairline is in the quiet ink; a click on the row's button scrolls the box
- *       on to the first answer cut, 16px under its top, the focus staying where it was
+ *       from a screen reader; the hairline at the box's foot is in the quiet ink; a click on the row's button scrolls
+ *       the box on to the first answer cut, 16px under its top, the focus staying where it was
  *   R3  in Light Modern the same, the box at its end: its top hairline in the quiet ink
  *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them; in
  *       windows whose view is under 360, 330 and 300 it is 8px over and under what is in it, its height at most the
  *       panel's sum for each step, its hint 6px under the main button or, under 330 while the questions' box scrolls,
- *       left out for the box, which takes the room less 5.8 of its lines then; under 330 a card at least 868px wide
+ *       left out for the box, which then takes the room minus 5.8 of its lines. Under 330 a card at least 868px wide
  *       has its answers' words beside their names, in one column, and takes its room: under 300 it leaves the panel's
  *       64px less what the chat's lines leave unused around it and reaches 6px less the room under the message box
  *       (16px, 8px on a page at most 350px high) nearer the box; narrowed under 868px it keeps its words under the
@@ -27,9 +26,8 @@
  *   R5  answered, the card goes back to the log with no row, no view and no marks
  * While it holds the card the page's body is marked (cc-ask-held) and the page itself does not scroll, so that the
  * window shrinking to 600px shows no scroll bar of the page's own for a frame and the page logs no error; answered, the
- * mark goes.
- * Each scroll, click or resize is followed by waiting for what it changes; the theme, the window's size and the channel
- * setting are put back as they were.
+ * mark goes. After each scroll, click or resize the test waits until the page shows its effect; the theme, the window's
+ * size and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -83,9 +81,9 @@ function readRoom() {
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
     low: lowOf(),
   };
-  /* How the card is narrowed on a low view, as the panel narrows its card under 360, 330 and 300: its padding, its
-     hint, whether it left the hint out for its box, its height at most and its box's, and how far its foot is over the
-     message box's top edge, with what the panel's sums give for them. */
+  /* How the panel narrows the card on a low view (under 360, 330 and 300): its padding, its hint, whether the hint was
+     left out to give the box room, the card's and the box's greatest heights, and how far its foot is over the message
+     box's top edge, with what the panel's sums give for them. */
   function lowOf() {
     const hint = card.querySelector('.prompt-hint');
     const hs = hint ? getComputedStyle(hint) : null;
@@ -197,7 +195,7 @@ async function run(t) {
     const over = (await now()).low.gap;
     const offset = at[1] - first.view;
     let shotLow = false;
-    /* The last, narrow, the window narrowed until the card is about 760px wide, under the 868px of a wide card. */
+    /* The last case: the window narrowed until the card is about 760px wide, under the 868px of a wide card. */
     let cardWidth = 0;
     for (const [aim, step, narrow] of [[345, 360], [315, 330], [285, 300], [285, 300, true]]) {
       const width = narrow ? at[0] - Math.max(0, cardWidth - 760) : at[0];
@@ -207,7 +205,7 @@ async function run(t) {
       const L = y.low;
       cardWidth = L.width;
       check(near(L.pad[0], 8) && near(L.pad[1], 8) && near(y.cardMax, L.maxWant) && !!L.hint && (L.noHint ? L.hint.display === 'none' : L.hint.top === '6px'),
-        `at the view ${y.view}px the card is 8px over and under what is in it, at most ${Math.round(L.maxWant * 10) / 10}px high, its hint ${L.noHint ? 'left out' : '6px under the main button'}`,
+        `at the view ${y.view}px the card has 8px of padding over and under its contents, at most ${Math.round(L.maxWant * 10) / 10}px high, its hint ${L.noHint ? 'left out' : '6px under the main button'}`,
         { pad: L.pad, max: y.cardMax, want: L.maxWant, hint: L.hint, noHint: L.noHint, under: y.under });
       if (step <= 330) {
         check(L.noHint || !y.boxScrolls, `at the view ${y.view}px the hint is left out for the questions' box while it scrolls`, { noHint: L.noHint, scrolls: y.boxScrolls });

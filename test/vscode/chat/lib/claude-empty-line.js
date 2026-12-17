@@ -31,8 +31,9 @@ function readLine(mode) {
   if (!p) return null;
   if (mode === 'back') { if (words.dataset.testRecent) { delete words.dataset.testRecent; words.classList.add('has-recent'); } return true; }
   if (mode === 'show' && words.classList.contains('has-recent')) { words.dataset.testRecent = '1'; words.classList.remove('has-recent'); }
-  /* A step before may have sent a message from a Claude Code page, after which the line is one of the panel's tips
-     (chat/media/claude-empty-tips.js); the page is put back to before the first message, which shows this line. */
+  /* An earlier step may have sent a message from a Claude Code page, and after that the line shows one of the panel's
+     tips (chat/media/claude-empty-tips.js); the page is put back to its state before the first message, when it shows
+     this line. */
   if (mode === 'show' && window.ClaudeEmptyTips) {
     localStorage.removeItem('agentTower.claude.messageSent');
     window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: document.body.dataset.agent });

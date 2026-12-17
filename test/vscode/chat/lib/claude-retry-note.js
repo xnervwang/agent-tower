@@ -6,12 +6,12 @@
 /*
  * The working line of a Claude Code turn whose model call is retried, as the Claude Code panel's new look writes its
  * spinner row and the note under it (media/retry-note.js, retry-note.css), for test/vscode/chat/run.js on the stand-in
- * claude program (lib/t6-asks-claude.js). The step gives the page the retries the mapper makes of the program's
+ * claude program (lib/t6-asks-claude.js). The step sends the page the retries that the mapper builds from the program's
  * api_retry messages (api.test.dispatchTo): one with no answer from the server, attempt 7 of 15 in 15 s, whose row
- * reads "No answer from the server" in the strong ink with its dots in the warning colour and standing still, with no
- * time after it, and whose note under it reads "Retrying in 15s · attempt 7 of 15" in the quiet ink at 12/13 of the
- * chat's size, starting where the row's words start, the row keeping 0.175 of the chat's size over its words and under
- * the note as the panel pads a spinner row that wraps; one for an overloaded server, its dots in the quiet ink; and one
+ * reads "No answer from the server" in the strong ink with its dots in the warning colour and not moving, with no time
+ * after it, and whose note under it reads "Retrying in 15s · attempt 7 of 15" in the quiet ink at 12/13 of the chat's
+ * size, starting where the row's words start, the row keeping 0.175 of the chat's size over its words and under the
+ * note as the panel pads a spinner row that wraps; one for an overloaded server, its dots in the quiet ink; and one
  * that names no reason, the turn's usual verb on the row and the note under it. It does so in a dark and in a light
  * theme, the colours compared with the theme's tokens as the page resolves them, then ends the turn and closes the
  * conversation.

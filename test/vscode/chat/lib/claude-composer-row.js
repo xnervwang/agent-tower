@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Claude Code page's message box and its row of buttons as the Claude Code panel's new look has them, for
+ * A Claude Code page's message box and its row of buttons, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js), in Dark Modern and Light Modern:
  * the / button's tooltip is "Show command menu (/)"; with nothing to send, the send button is in Plan the theme's
  * accent at 18% with its arrow the accent 70% over the box's raised background, and in Accept edits the text's ink at
@@ -19,8 +19,8 @@ const { kit } = require('./t1-menu');
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 
 /* In the page: the send button's fill and ink, and the fill of the mask its arrow is drawn with, with the mode `mode`
-   named on the body, the mixes the panel's new look gives them worked out from the theme's variables beside it, and
-   the fill without the mode, as Manual has it. */
+   named on the body, and beside them the mixes the panel's new look gives them, worked out from the theme's variables,
+   and the fill without the mode, as Manual has it. */
 function sendIn(mode) {
   const send = document.getElementById('send');
   if (!send || send.hidden || !send.classList.contains('empty')) return { shown: false };
@@ -56,7 +56,7 @@ function modeRing() {
   select.blur();
   return out;
 }
-/* In the page: the / button's tooltip and the first recent session's tooltips, the row's, its title's and its time's. */
+/* In the page: the / button's tooltip and the tooltips of the first recent session's row, title and time. */
 function tips() {
   const row = document.querySelector('#recent .recent-row');
   const t = (e) => (e ? e.getAttribute('title') : undefined);

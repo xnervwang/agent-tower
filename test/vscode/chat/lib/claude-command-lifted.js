@@ -5,13 +5,13 @@
 'use strict';
 /*
  * A Bash row over its permission request's card folded to its title, as the Claude Code panel's new look shows it, for
- * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-command-lifted.js,
- * chat/media/claude-command-fold.js lifted). On a page about 541 pixels wide the command of one line asks with its card,
- * its row shut; the card folded to its title, the row shows the command again held to one row, "python3 -c " alone on
- * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows and Show
- * less one again. The card
- * unfolded, the row is shut again. Declined, the command is held to four rows again, which it takes whole at this
- * width, its first row again "python3 -c ". The width and the layout are put back.
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
+ * helper/stand-in-turns/claude-command-lifted.js, chat/media/claude-command-fold.js lifted). On a page about 541 pixels
+ * wide, the one-line command asks for permission with its card, its row shut; the card folded to its title, the row
+ * shows the command again held to one row, "python3 -c " alone on it as the panel's words wrap it, with Show more and
+ * Open in editor under it; Show more shows all its rows and Show less one again. The card unfolded, the row is shut
+ * again. Declined, the command is held to four rows again, which it takes whole at this width, its first row again
+ * "python3 -c ". The width and the layout are put back.
  */
 const C = require('./t2-cards');
 const { widthTo } = require('./editor-room');
@@ -21,8 +21,8 @@ const WIDTH = 541;
 
 /* In the page: the open card's fold button and whether the card is folded, and the Bash row named `what` (its
    description, as its head says it; a shut row has no command written in its box yet): whether it is open, its
-   command's --rows, the rows it shows (each row's text, from the characters drawn inside the box), its
-   line height, and the buttons under it that show. */
+   command's --rows, the rows it shows (the text of each, read from the characters drawn inside the box), its line
+   height, and the buttons under it that show. */
 function readRow(what) {
   const card = document.querySelector('.permission:not(.settled)');
   const fold = card && card.querySelector('button.perm-fold');
@@ -77,7 +77,7 @@ async function run(t) {
 
     // CL1. The card asks; the row of its command is shut.
     const asked = await until(async () => { const x = await read(); return x && x.card && x.fold === 'Collapse' && x.row ? x : null; }, 30000, 200) || await read();
-    if (!check(!!asked && asked.card && asked.row && asked.shell && asked.waiting && !asked.open, 'the Bash command asks with its card, its row shut while the card is open', asked)) return;
+    if (!check(!!asked && asked.card && asked.row && asked.shell && asked.waiting && !asked.open, 'the Bash command asks for permission with its card, its row shut while the card is open', asked)) return;
 
     // CL2. The card folded to its title: the row shows the command again, held to one row with Show more under it.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
@@ -90,7 +90,7 @@ async function run(t) {
         expect: 'A Claude Code chat tab in a dark theme about 541 pixels wide: the row "Bash Print two test lines" with its box of one row "$ python3 -c" ending in "…", under it "Show more" with a small down caret and "Open in editor" at the right; at the bottom the card folded to its title "Allow this bash command?". Not: the command on four rows or more, the row shut with no box, the card open.' });
     }
 
-    // CL3. Show more shows all of it.
+    // CL3. Show more shows the whole command.
     await C.tap(f, '#log .tool.cc-shell .cmd-foot button.cmd-more:not(.cmd-less)');
     const all = await until(async () => { const x = await read(); return x && x.rows && x.rows.length > 1 && x.buttons.includes('Show less') ? x : null; }, 10000, 100) || await read();
     check(!!all && all.rows.length > 1 && all.rows.join('') === CMD, 'Show more shows all of the command\'s rows, under Show less', all);
@@ -104,13 +104,13 @@ async function run(t) {
     check(!!held && held.fold === 'Collapse' && !held.open, 'the card unfolded, the row is shut again', held);
 
     // CL5. Declined: the command is held to four rows again, its first row "python3 -c " as the panel wraps it; this
-    // one takes four rows at this width, so no row is hidden and nothing is under it.
+    // one takes four rows at this width, so no row is hidden and no Show more is under it.
     await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 200);
     check(!!ended && !ended.cards.length && !ended.errors.length, 'declined, the card goes and the turn ends with its reply, the page logging no error', ended && { cards: ended.cards.length, errors: ended.errors });
     const after = await until(async () => { const x = await read(); return x && x.open && x.rows && x.rows.length && !x.waiting ? x : null; }, 10000, 100) || await read();
     check(!!after && after.rowsVar === '4' && after.rows.length === 4 && after.rows[0] === 'python3 -c ' && after.rows.join('') === CMD && !after.buttons.includes('Show more'),
-      'the declined command is held to four rows again, "python3 -c " alone on the first, all of it in them with no Show more', after);
+      'the declined command is held to four rows again, "python3 -c " alone on the first, the whole command fits in them, with no Show more', after);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});

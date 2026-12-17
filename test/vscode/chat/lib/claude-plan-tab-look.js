@@ -4,22 +4,23 @@
 
 'use strict';
 /*
- * A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview, for test/vscode/chat/run.js
- * on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js, media/plan-preview.css): the
- * tab's body marked for the new look, on the editor's background, the plan in VS Code's markdown font 1px over the
- * chat's size on lines 1.6 high in a column 4% of the tab in from each side (16px to 28px) with 72px under it; "Ready
- * for review" a strip at the top with only a hairline under it, its hint on the same line in the quiet ink at 12/13 of
- * the chat's size; the headings at weight 600, the first 1.6 and the second 1.3 of the plan's size; inline code at 0.9
- * of it with 1px over and under, 4px at the sides and 4px corners on the control fill, a high contrast theme keeping
- * its own pair of colours; lists 1.7em in with their items and a list inside an item 0.3em apart; a code block on the
- * page's well in the box edge with 8px corners, 10px by 12px of room, its code at the chat's code size on lines 1.5
- * high; a table the column's width in the same box at the chat's size, its cells 6px by 7px of room and 12px at a row's
- * ends; a link underlined 1px, 2px under its words, in three quarters of its colour off the pointer and its whole
- * colour on it; a quote 12px in after a 2px line in the quiet ink at 75% (the border colour in high contrast) on no
- * fill; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of the
- * page. In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the tab's own variable resolves
- * to, compared a channel off by one at most; each length within half a pixel. The step gives the page a plan request as
- * the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the conversation closed.
+ * A Claude Code page's plan tab, drawn like the plan preview of the Claude Code panel's new look, for
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js,
+ * media/plan-preview.css): the tab's body marked for the new look, on the editor's background, the plan in VS Code's
+ * markdown font 1px over the chat's size on lines 1.6 high in a column 4% of the tab in from each side (16px to 28px)
+ * with 72px under it; "Ready for review" a strip at the top with only a hairline under it, its hint on the same line in
+ * the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6 and the second 1.3 of the plan's
+ * size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px corners on the control fill, a high
+ * contrast theme keeping its own pair of colours; lists 1.7em in with their items and a list inside an item 0.3em
+ * apart; a code block on the page's well in the box edge with 8px corners, 10px by 12px of room, its code at the chat's
+ * code size on lines 1.5 high; a table the column's width in the same box at the chat's size, its cells 6px by 7px of
+ * room and 12px at a row's ends; a link underlined 1px, 2px under its words, at 75% of its colour, and its full colour
+ * under the pointer; a quote 12px in after a 2px line in the quiet ink at 75% (the border colour in high contrast) on
+ * no fill; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of
+ * the page. In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the tab's own variable
+ * resolves to, compared a channel off by one at most; each length within half a pixel. The step gives the page a plan
+ * request as the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the conversation
+ * closed.
  */
 const { open } = require('./t6-asks-claude');
 
@@ -180,7 +181,7 @@ async function run(t) {
         const frameBox = await (await f.frameElement()).boundingBox();
         await page.mouse.move(frameBox.x + A.at.x, frameBox.y + A.at.y);
         const on = await until(async () => { const y = await f.evaluate(readTab, LAST); return y.link.hover ? y.link : null; }, 5000, 100);
-        check(!!on && same(on.deco, on.color), 'under the pointer the link\'s line is in its whole colour', on);
+        check(!!on && same(on.deco, on.color), 'under the pointer the link\'s underline is in its full colour', on);
         await page.mouse.move(frameBox.x + 2, frameBox.y + 2);
       }
       const Q = x.quote;
@@ -193,7 +194,7 @@ async function run(t) {
         `Ready for review is a strip at the top of the column with only a hairline under it (${name})`, { banner: x.banner, want: x.want.hairline });
       check(near(x.banner.size, x.chat) && x.strong.weight === '600' && x.hint.display === 'inline-block' && x.hint.top < x.strong.bottom && x.hint.bottom > x.strong.top && x.hint.left > x.strong.right
         && near(x.hint.size, x.chat * 12 / 13) && same(x.hint.color, x.want.quiet), `its words at the chat's size, the hint after them on their line in the quiet ink at 12/13 of it (${name})`, { strong: x.strong, hint: x.hint, want: x.want.quiet });
-      check(x.bannerText === 'Ready for review Select text to add comments on the plan', `the strip reads its two sentences apart, as the panel's page has a space between them (${name})`, x.bannerText);
+      check(x.bannerText === 'Ready for review Select text to add comments on the plan', `the strip has a space between its two sentences, as the panel's page does (${name})`, x.bannerText);
       check(near(x.h1.size, x.size * 1.6) && x.h1.weight === '600' && near(x.h2.size, x.size * 1.3) && x.h2.weight === '600', `the headings at weight 600, 1.6 and 1.3 of the plan's size (${name})`, { h1: x.h1, h2: x.h2 });
       check(near(x.code.size, x.size * 0.9) && x.code.pad.every((v, i) => near(v, [1, 4, 1, 4][i])) && near(x.code.radius, 4), `inline code at 0.9 of the plan's size, 1px by 4px of room, 4px corners (${name})`, x.code);
       check(hc ? same(x.code.bg, x.want.hcFill) && same(x.code.color, x.want.hcInk) : same(x.code.bg, x.want.fill) && same(x.code.color, x.want.text),

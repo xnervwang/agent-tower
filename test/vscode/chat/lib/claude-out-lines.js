@@ -81,8 +81,8 @@ async function run(t) {
   const { page, call: api, check, shot, until } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  /* The page as wide as the editor area lets it be: the secondary side bar a step before this one may leave shown
-     (cx-chrome-signin opens the chat view there) is closed while the box is read, and shown again after. */
+  /* The page as wide as the editor area lets it be: an earlier step may leave the secondary side bar shown
+     (cx-chrome-signin opens the chat view there); it is closed while the box is read and shown again after. */
   const putSide = await sideBarAway(t);
   const c = await common.open(t, 'out-lines');
   if (!c) { await putSide().catch(() => {}); return; }

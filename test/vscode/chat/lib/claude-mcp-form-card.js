@@ -8,13 +8,14 @@
  * on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-mcp-form-card.js).
  *
  * The turn calls an MCP tool whose server asks for the statement's currency. In Dark 2026, Light 2026 and the dark high
- * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's read
- * ink rather than a request note's grey, and Send and Decline side by side on one line at the card's left, 8px apart,
- * each at least 91px wide and 28px high with its words in the middle at the regular weight; Send in the main button's
- * colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; the field's name
- * in the primary ink at a weight of 500, a pixel under the chat's text. A currency picked and Send pressed, the card goes and the turn ends with
- * the currency the server was given. Colours are compared with what the page's own names for them resolve to on the
- * card, lengths within half a pixel. The theme is put back as it was.
+ * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's
+ * read ink rather than a request note's grey, and Send and Decline side by side on one line at the card's left, 8px
+ * apart, each at least 91px wide and 28px high with its words in the middle at the regular weight; Send in the main
+ * button's colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; the
+ * field's name in the primary ink at a weight of 500, a pixel under the chat's text. Once a currency is picked and Send
+ * is pressed, the card goes away and the turn ends with the currency the server was given. Colours are compared with
+ * what the page's own names for them resolve to on the card, lengths within half a pixel. The theme is put back as it
+ * was.
  */
 const C = require('./t2-cards');
 
@@ -75,7 +76,7 @@ async function run(t) {
     const middle = (b) => !!b.words && near(b.words.left - b.left, b.right - b.words.right);
     return send.text === 'Send' && send.primary && no.text === 'Decline' && near(send.top, no.top) && near(send.left, c.words.left) && near(no.left - send.right, 8)
       && c.buttons.every((b) => b.width >= 91 - NEAR && near(b.height, 28) && b.weight === 400 && middle(b))
-      /* In a light theme Decline is on the card's raised ground, as b407 measured every MCP card's other answers there. */
+      /* In a light theme Decline is on the card's raised surface, where every MCP card's other answers are. */
       && send.color === c.main.color && send.bg === c.main.bg && no.color === c.second.color && no.bg === (x.theme === 'light' ? c.second.raised : c.second.bg) && no.border === c.second.edge;
   };
   const readInk = (x) => !!x.card && !!x.card.words && x.card.words.color === x.card.read && (x.theme.startsWith('high-contrast') || x.card.read !== x.card.quiet);
@@ -86,7 +87,7 @@ async function run(t) {
     // MF1. The form's card, in each theme.
     const first = await until(async () => { const x = await read(); return x.card ? x : null; }, 30000, 200) || await read();
     if (!check(!!first.card && first.card.title.includes(`MCP server “${FORM.server}” asks for your input`) && !!first.card.words && first.card.words.text === FORM.message,
-      'the MCP tool\'s server asks with its form\'s card, its title naming the server, its words under it', first.card && { title: first.card.title, words: first.card.words })) return;
+      'the MCP tool\'s server asks with its form card, whose title names the server, with its message under it', first.card && { title: first.card.title, words: first.card.words })) return;
     for (const [themeName, tag] of THEMES) {
       changedTheme = true;
       await setTheme(themeName);
@@ -110,7 +111,7 @@ async function run(t) {
     await setTheme('Dark 2026');
     await until(async () => { const v = await read(); return v.theme === 'dark' && laidOut(v) ? v : null; }, 20000, 200);
 
-    // MF2. A currency picked and sent: the card goes and the server is given it.
+    // MF2. A currency picked and sent: the card goes away and the server gets the currency.
     await f.selectOption(`${CARD} select`, FORM.choices[0]).catch(() => {});
     await C.tap(f, `${CARD} > .perm-actions > button.primary`);
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(`${FORM.done} ${FORM.choices[0]}.`) ? r : null; }, 30000, 300);
