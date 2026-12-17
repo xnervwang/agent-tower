@@ -57,12 +57,13 @@ async function run(t) {
         `${kind}: the quote has no fill, a 2px bar in the control edge colour and its words in the primary ink`, q);
       check(!!q && q.padding === '0px 0px 0px 10px' && Math.abs(q.words - 12) <= 0.5 && Math.abs(q.height - q.line) <= 0.5,
         `${kind}: its words 10px in from the bar, nothing over or under them, one quoted line one line high`, q);
-      if (kind !== 'light') {
-        await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); if (r) r.scrollIntoView({ block: 'start' }); });
-        await shot(kind === 'dark' ? 'claude-reply-quote-01-dark' : 'claude-reply-quote-02-hc', { features: ['claude-reply-quote'], part: common.EDITOR,
-          expect: kind === 'dark'
-            ? `A Claude Code chat tab in a dark theme with one reply: "Here is what it said:", then "${QUOTED}" with a thin grey bar at its left and the words a little in from it, on the page's own background, then "${LAST}". Not: the quoted line on a lighter or darker band, a thick or blue bar, or extra room above and below the quoted line.`
-            : `The same reply in the high contrast theme, black: "${QUOTED}" with a thin bar at its left in the theme's light blue contrast colour, the words white, no band behind them. Not: a fill behind the quote or a grey bar.` });
+      if (kind !== 'light') await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); if (r) r.scrollIntoView({ block: 'start' }); });
+      if (kind === 'dark') {
+        await shot('claude-reply-quote-01-dark', { features: ['claude-reply-quote'], part: common.EDITOR,
+          expect: `A Claude Code chat tab in a dark theme with one reply: "Here is what it said:", then "${QUOTED}" with a thin grey bar at its left and the words a little in from it, on the page's own background, then "${LAST}". Not: the quoted line on a lighter or darker band, a thick or blue bar, or extra room above and below the quoted line.` });
+      } else if (kind === 'hc') {
+        await shot('claude-reply-quote-02-hc', { features: ['claude-reply-quote'], part: common.EDITOR,
+          expect: `The same reply in the high contrast theme, black: "${QUOTED}" with a thin bar at its left in the theme's light blue contrast colour, the words white, no band behind them. Not: a fill behind the quote or a grey bar.` });
       }
     }
     common.drewCleanly(check, await c.state(), 'the reply with a quote');
