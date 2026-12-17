@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The box of a program that quit on a Claude Code page (media/claude-exit-look.css), laid out as the Claude Code
- * panel's new look lays out its error banner: the error mark 16px across 11px in from the box's edge, level with the
- * words' first line; × in its 24px button 6px in from the box's right edge and 6px after the words, half a line of the
- * panel's 12/13 text less 4px under the box's edge; Show logs and Troubleshooting at the panel's secondary size, in its
- * quiet ink on a notice, underlined 2px under the words in 75% of that ink, on a line of their size 3px under Details
- * or 7px under an open output; Details right under the words, at that size. The sheet comes after chat.css and
- * claude-row-look.css, whose rules for the box it adds to, and only reaches a Claude Code page: an OpenCode page and a
- * Codex page keep chat.css's.
+ * The box of a program that quit on a Claude Code or OpenCode page (media/claude-exit-look.css), laid out as the Claude
+ * Code panel's new look lays out its error banner: the error mark 16px across 11px in from the box's edge, level with
+ * the words' first line; × in its 24px button 6px in from the box's right edge and 6px after the words, half a line of
+ * the panel's 12/13 text less 4px under the box's edge; Show logs and Troubleshooting at the panel's secondary size, in
+ * its quiet ink on a notice, underlined 2px under the words in 75% of that ink, on a line of their size 3px under
+ * Details or 7px under an open output; Details right under the words, at that size. The sheet comes after chat.css and
+ * claude-row-look.css, whose rules for the box it adds to, and reaches a Claude Code and an OpenCode page, the Claude
+ * Code panel's look for both: a Codex page keeps chat.css's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,18 +66,18 @@ function rulesOf(css) {
 const RULES = rulesOf(CSS);
 /* What the rules for `selector` in `rules` set, the later over the earlier, outside any at-rule. */
 const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
-const P = 'body[data-agent="Claude Code"]';
+const P = 'body:not([data-agent="Codex"])';
 const LINKS = `${P} .exit-acts > :is(.exit-logs, .exit-help)`;
 /* The chat's text size, the page's 13px when VS Code gives none. */
 const CHAT = 'var(--vscode-chat-font-size, 13px)';
 
-test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code page only', () => {
+test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code or OpenCode page', () => {
   assert.ok(pageAt('claude-exit-look.css') >= 0, 'the page loads it');
   assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose rules for the box it adds to');
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
   assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
   assert.ok(RULES.length > 0);
-  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `)).map((r) => r.selector), [], 'an OpenCode page and a Codex page keep chat.css\'s box');
+  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `)).map((r) => r.selector), [], 'a Codex page keeps chat.css\'s box');
   assert.deepEqual(RULES.filter((r) => r.at).map((r) => r.selector), [], 'no rule only in some pages or widths');
 });
 
@@ -108,7 +108,7 @@ test('Show logs and Troubleshooting at the panel\'s secondary size, in its quiet
   assert.equal(links['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(links['text-underline-offset'], '2px');
   assert.equal(of(`${P} .exit-acts > :is(.exit-logs, .exit-help):hover`).color, 'var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)))');
-  /* chat.css's rule they override, which an OpenCode page keeps: the page's small size and its quiet ink. */
+  /* chat.css's rule they override, which a Codex page keeps: the page's small size and its quiet ink. */
   assert.match(CHAT_CSS, /\n\.exit-logs,\n\.exit-help \{[^}]*\n {2}color: var\(--at-ink-quiet, var\(--muted\)\);[^}]*\n {2}font-size: var\(--small\);/);
 });
 
@@ -120,7 +120,7 @@ test('Details right under the words; the line of links 1.4 of its own size high,
      between them is the gap: 7px under an open output; with the output hidden, the links' own 3px under Details. The
      box's line height is 1.4, which the links' line takes at their size. */
   assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}line-height: 1\.4;/);
-  /* chat.css's spacing they replace on a Claude Code page, which an OpenCode page keeps. */
+  /* chat.css's spacing they replace on a Claude Code or OpenCode page, which a Codex page keeps. */
   assert.match(CHAT_CSS, /\n\.exit-fold \{[^}]*\n {2}margin: 2px 0 0 -4px;/);
   assert.match(CHAT_CSS, /\n\.exit-detail \{\n {2}margin: 0 0 4px;/);
   assert.match(CHAT_CSS, /\n\.exit-acts \{\n {2}margin-top: 4px;\n\}/);
