@@ -61,7 +61,7 @@ test('a plan request opens its plan beside the conversation without the focus, a
   const tab = tabs[0];
   assert.deepEqual([tab.viewType, tab.title, tab.show], [VIEW_TYPE, 'Add CSV export to the report…', { viewColumn: -2, preserveFocus: true }]);
   assert.equal(tab.options.retainContextWhenHidden, true);
-  assert.match(tab.webview.html, /<strong>Ready for review<\/strong><div class="banner-hint">Select text to add comments on the plan<\/div>/);
+  assert.match(tab.webview.html, /<strong>Ready for review<\/strong> <div class="banner-hint">Select text to add comments on the plan<\/div>/);
   assert.match(tab.webview.html, /chat\.js[\s\S]*plan-notes\.js[\s\S]*plan-preview\.js/, "the plan drawn with the chat page's code, its comments with the card's");
   tab.fromPage({ type: 'ready' });
   await settle();

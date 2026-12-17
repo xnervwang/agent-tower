@@ -181,7 +181,7 @@ ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet
 <button type="button" title="Next match" aria-label="Next match" aria-disabled="true"><i class="codicon codicon-arrow-down" aria-hidden="true"></i></button>
 <button type="button" title="Close" aria-label="Close"><i class="codicon codicon-close" aria-hidden="true"></i></button>
 </div>
-<div id="banner"><strong>Ready for review</strong><div class="banner-hint">Select text to add comments on the plan</div></div>
+<div id="banner"><strong>Ready for review</strong> <div class="banner-hint">Select text to add comments on the plan</div></div>
 <div id="holder"><div id="content" class="md plan-md"></div></div>
 ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
 <script src="${media('chat.js')}"></script>
