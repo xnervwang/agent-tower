@@ -17,10 +17,15 @@
  * twelve shows them all under Show less, which keeps the focus, and Show less folds them, the focus back on the count;
  * the count of the two hundred shows forty more and still counts the others, with Show less after it; the count in
  * the script shows its lines, the row between them goes and Show less is under the box; Show more on the long line
- * shows all its rows; Open in editor opens the script alone in an editor tab titled command. The theme is put back.
+ * shows all its rows; Open in editor opens the script alone in an editor tab titled command. On an OpenCode page, from a
+ * turn posted to it: the twelve lines and the script fold the same way, and the count shows the twelve under Show less.
+ * The theme is put back.
  */
+const path = require('path');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
+const { frameWith } = require('./window');
+const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { LINES } = require('../helper/stand-in-turns/claude-command-lines');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -31,7 +36,7 @@ const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number'
 
 /* In the page: each shell call's box by the words of its row, its rows, the row between them and the row under them;
    the theme and the inks resolved. */
-function read(names) {
+function read({ names, firsts }) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = (e) => { const b = e.getBoundingClientRect(); return { top: r2(b.top), bottom: r2(b.bottom), left: r2(b.left), right: r2(b.right), h: r2(b.height) }; };
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -52,10 +57,12 @@ function read(names) {
   const chat = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
   const rows = {};
   for (const t of document.querySelectorAll('#log .tool.cc-shell')) {
-    const words = ((t.querySelector('.tool-summary') || {}).textContent || '').trim();
-    if (!names.includes(words)) continue;
     const pre = t.querySelector('.tool-in pre');
     if (!pre) continue;
+    const said = ((t.querySelector('.tool-summary') || {}).textContent || '').trim();
+    const first = ((pre.querySelector(':scope > .cmd-row') || pre).textContent || '').split('\n')[0];
+    const words = names.includes(said) ? said : (Object.entries(firsts).find(([line]) => first === line) || [])[1];
+    if (!words) continue;
     const c = getComputedStyle(pre);
     const line = parseFloat(c.lineHeight);
     const all = [...pre.querySelectorAll(':scope > .cmd-row')];
@@ -86,6 +93,24 @@ function read(names) {
   };
 }
 
+/* The view of an OpenCode conversation with one turn that runs the twelve lines and the script with its bash tool. */
+function openCodeView(now) {
+  const at = (s) => now - 60000 + s * 1000;
+  const events = [
+    { type: 'userMessage', text: 'Run the two commands.', at: at(1) },
+    { type: 'turnStart', turnId: 'cl1', at: at(1) },
+    ...['twelve', 'script'].flatMap((k, i) => [
+      { type: 'toolCall', id: `cl-call-${i + 1}`, name: 'bash', input: { command: LINES[k].command, description: LINES[k].description }, at: at(2 + i * 2) },
+      { type: 'toolResult', id: `cl-call-${i + 1}`, content: LINES.printed, at: at(3 + i * 2) },
+    ]),
+    { type: 'text', delta: LINES.done, at: at(7) },
+    { type: 'turnEnd', turnId: 'cl1', reason: 'endTurn', at: at(8) },
+  ];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  s = vm.reduceAll(events, s, now);
+  return vm.toView(s);
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -95,19 +120,22 @@ async function run(t) {
   const c = await kit.conversation(t, 'command-lines');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const names = KEYS.map((k) => LINES[k].description);
-  const now = () => c.f.evaluate(read, names);
+  const firsts = Object.fromEntries(KEYS.map((k) => [LINES[k].command.split('\n')[0], LINES[k].description]));
+  let frame = c.f;
+  const now = () => frame.evaluate(read, { names, firsts });
   const when = (ok, ms = 20000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 100);
   const all = (r) => names.every((n) => !!r.rows[n] && r.rows[n].lines);
   const row = (key) => (r) => r.rows[LINES[key].description];
-  const into = (key) => c.f.evaluate((w) => { const x = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => ((e.querySelector('.tool-summary') || {}).textContent || '').trim() === w); if (x) x.scrollIntoView({ block: 'center' }); }, LINES[key].description);
-  const press = (key, sel) => c.f.evaluate(({ words, sel: s }) => {
-    const x = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => ((e.querySelector('.tool-summary') || {}).textContent || '').trim() === words);
+  const into = (key) => frame.evaluate((w) => { const x = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => ((e.querySelector('.tool-summary') || {}).textContent || '').trim() === w); if (x) x.scrollIntoView({ block: 'center' }); }, LINES[key].description);
+  const press = (key, sel) => frame.evaluate(({ words, first, sel: s }) => {
+    const x = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => ((e.querySelector('.tool-summary') || {}).textContent || '').trim() === words
+      || ((e.querySelector('.tool-in pre > .cmd-row') || {}).textContent || '') === first);
     const b = x && x.querySelector(s);
     if (!b) return false;
     b.scrollIntoView({ block: 'center' });
     b.click();
     return true;
-  }, { words: LINES[key].description, sel });
+  }, { words: LINES[key].description, first: LINES[key].command.split('\n')[0], sel });
   const FOOT = '.tool-in > .cmd-foot';
   const MID = '.tool-in pre > .cmd-mid';
   const text = (key) => LINES[key].command.split('\n');
@@ -218,6 +246,35 @@ async function run(t) {
       return e && /^command\\b/.test(require("path").basename(e.document.uri.path)) ? { name: require("path").basename(e.document.uri.path), text: e.document.getText() } : null;`), 15000, 200);
     check(!!tab && tab.text === LINES.script.command, 'it opens the script alone in an editor tab titled command', tab && { name: tab.name, text: tab.text.slice(0, 80) });
     if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
+
+    // On an OpenCode page, from a turn posted to it: the same folds.
+    const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+    const was = await activeId();
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const id = await until(async () => { const x = await activeId(); return x && x !== was ? x : null; }, 30000);
+    const oc = id && await frameWith(page, '#input', 30000, id);
+    if (check(!!oc, 'a new OpenCode conversation opens in a tab', { id })) {
+      try {
+        frame = oc;
+        await oc.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), openCodeView(Date.now()));
+        const o = await when((r) => !!row('twelve')(r) && !!row('script')(r) && !!row('twelve')(r).foot && !!row('script')(r).mid, 20000) || await now();
+        const ot = row('twelve')(o);
+        const os = row('script')(o);
+        check(await oc.evaluate(() => document.body.dataset.agent) === 'OpenCode', 'the page is an OpenCode page');
+        check(!!ot && ot.lines && ot.shown.map((x) => x.text).join('|') === text('twelve').slice(0, 3).join('|') && !!ot.foot && ot.foot.words.join('|') === '9 more lines|Open in editor',
+          'OpenCode: the twelve lines show their first three, "9 more lines" and Open in editor under them', ot && { shown: ot.shown.map((x) => x.text), foot: ot.foot });
+        check(!!os && os.shown.map((x) => x.text).join('|') === [...text('script').slice(0, 3), text('script')[12]].join('|') && !!os.mid && os.mid.words.join('|') === '9 more lines|Open in editor' && os.shown[3].starts,
+          'OpenCode: the script shows its first three lines, the count between them and the python3 line under it', os && { shown: os.shown.map((x) => x.text), mid: os.mid });
+        await into('script');
+        await shot('claude-command-lines-05-opencode', { features: ['claude-command-lines'], part: kit.EDITOR,
+          expect: 'An OpenCode chat tab in Dark Modern: a shell call\'s box shows "$ cat > /tmp/check.py << \'EOF\'" and two print lines, then a row "9 more lines" with a faint line across the box and "Open in editor", then "$ python3 /tmp/check.py"; above it twelve echo lines folded to three with "9 more lines" under them. Not: a scroll bar in a box, all the lines of a command.' });
+        check(await press('twelve', `${FOOT} .cmd-more:not(.cmd-less)`), 'OpenCode: the count of the twelve lines is pressed');
+        const oo = await when((r) => { const x = row('twelve')(r); return !!x && x.shown.length === 12 && !!x.foot && !!x.foot.less; });
+        check(!!oo && row('twelve')(oo).foot.words.join('|') === 'Show less|Open in editor' && row('twelve')(oo).foot.less.focused, 'OpenCode: all twelve show under Show less, which has the focus', oo && row('twelve')(oo).foot);
+      } finally {
+        await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
+      }
+    }
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
