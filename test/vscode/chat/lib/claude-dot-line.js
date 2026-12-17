@@ -60,7 +60,7 @@ function readDots() {
 async function run(t) {
   const { call, check, shot, until } = t;
   const get = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
-  const set = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const themeWas = await get('workbench.colorTheme');
   const settingsWere = {};
   for (const k of SETTINGS) settingsWere[k] = await get(k);
@@ -105,32 +105,34 @@ async function run(t) {
 
     // DL1. Each row's time and figures over its name: the dot on the name's line, below it.
     for (const [name, tag] of THEMES) {
-      await set('workbench.colorTheme', name);
-      for (const k of SETTINGS) await set(k, undefined);
+      await setting('workbench.colorTheme', name);
+      for (const k of SETTINGS) await setting(k, undefined);
       const got = await settled(tag, '', (v) => v.rows.every((r) => r.stamp > 0));
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
       dotsOn(name, got, true);
       await c.f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
-      await shot(tag === 'dark' ? 'claude-dot-line-01-dark' : 'claude-dot-line-02-light', { features: ['claude-dot-line'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}", then the answered question's row "Question" with its answer ${DOT.question.options[0].label}; over each row's name a small grey line with the time and the figures. Each row's green dot is level with the row's name, on the name's line, not on the grey time line over it; the thin line down the left joins the three dots with a gap around each. Not: a dot level with the grey time line, a dot under or over its name's words, or the line running through a dot.` });
+      const opts = { features: ['claude-dot-line'], part: common.EDITOR,
+        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}", then the answered question's row "Question" with its answer ${DOT.question.options[0].label}; over each row's name a small grey line with the time and the figures. Each row's green dot is level with the row's name, on the name's line, not on the grey time line over it; the thin line down the left joins the three dots with a gap around each. Not: a dot level with the grey time line, a dot under or over its name's words, or the line running through a dot.` };
+      if (tag === 'dark') await shot('claude-dot-line-01-dark', opts);
+      else await shot('claude-dot-line-02-light', opts);
     }
 
     // DL2. The times off: the figures stay on the line over the calls' names, and the dots stay on the names' lines.
-    await set('workbench.colorTheme', THEMES[0][0]);
-    await set('agentTower.chat.timestamps', false);
+    await setting('workbench.colorTheme', THEMES[0][0]);
+    await setting('agentTower.chat.timestamps', false);
     const noTime = await settled('dark', 'timestamps', () => true);
     dotsOn(`${THEMES[0][0]}, the times off`, noTime, undefined);
 
     // DL3. The times and the figures off: the time line shows nothing, each dot on its row's first line.
-    await set('agentTower.chat.turnFigures', false);
+    await setting('agentTower.chat.turnFigures', false);
     const noLine = await settled('dark', 'timestamps turnFigures', (v) => v.rows.every((r) => r.stamp === 0));
     dotsOn(`${THEMES[0][0]}, the times and the figures off`, noLine, false);
     await shot('claude-dot-line-03-no-time-line-dark', { features: ['claude-dot-line'], part: common.EDITOR,
       expect: `A Claude Code conversation in ${THEMES[0][0]} with the times and the figures turned off: the two Read rows and the answered question's row "Question", no grey time line over any of them. Each row's green dot is level with its name; the thin line down the left joins the three dots with a gap around each. Not: a dot over its name, a grey line of times or figures, or the line running through a dot.` });
     common.drewCleanly(check, await c.state().catch(() => null), 'the rows and their dots');
   } finally {
-    await set('workbench.colorTheme', themeWas === undefined ? null : themeWas).catch(() => {});
-    for (const k of SETTINGS) await set(k, settingsWere[k]).catch(() => {});
+    await setting('workbench.colorTheme', themeWas === undefined ? null : themeWas).catch(() => {});
+    for (const k of SETTINGS) await setting(k, settingsWere[k]).catch(() => {});
     await c.close();
   }
 }
