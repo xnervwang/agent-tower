@@ -570,7 +570,7 @@ async function main() {
     if (part) {
       const el = await pg.$(part);
       if (el) {
-        const cut = await shotPlace.cutPart(pg, el, path.join(shots, `${name}.png`));
+        const cut = await shotPlace.cutPart(pg, el, path.join(shots, `${name}.png`), { full });
         if (cut.image) image = cut.image;
         if (cut.note) { console.log(`  note  ${name}: ${cut.note}`); notes.push(cut.note); }
       }
