@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, held to the 8 MB of the Claude
- * Code and OpenCode pages: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no
- * image at all, the page says it is over the 8 MB limit in the OpenCode page's words, the size judged before the
- * contents. The conversation is a new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a
- * made-up turn posted to its page the way the extension posts one.
+ * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, as the Claude Code and OpenCode
+ * pages show them: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no image at
+ * all, the page says it is over the 8 MB limit, the size judged before the contents. The conversation is a new Codex
+ * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
+ * extension posts one.
  */
 const fs = require('fs');
 const path = require('path');
