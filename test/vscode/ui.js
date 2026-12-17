@@ -5938,8 +5938,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   /* A project folder of its own, so the session list imports its Claude Code conversations afresh, with the chat pages'
      sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
      window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
-     Code's archive and the project's group into its global state in VS Code's state database. Nothing of Claude Code
-     Plus is installed: only its files are there. */
+     Code's archive, the project's groups (one folded) and its unread marks into its global state in VS Code's state
+     database. Nothing of Claude Code Plus is installed: only its files are there. */
   if (!picked || picked.has('cc-earlier-lists')) {
     const ccEarlier = require('./lib/cc-earlier');
     const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
@@ -5950,12 +5950,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await showSessions('agentTower.sessions');
       const { ids, titles } = seeded;
       const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
-        color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
-      const want = (r) => {
+        color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, unread: !!r._row.unread,
+        group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
+      const sections = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section')].map((x) => ({ label: (x.querySelector('.sl-head-label') || {}).textContent || '',
+        open: x.classList.contains('sl-open') }))).catch(() => []);
+      const foldedOf = (secs) => secs.find((x) => x.label === seeded.folded) || null;
+      const want = (r, secs) => {
         const by = (k) => r.find((x) => x.s === 'claude-code' && x.id === ids[k]) || {};
-        return by('coloured').color === 'charts.red' && by('pinned').pinned && by('archived').archived && by('grouped').group === seeded.group && by('renamed').title === titles.renamed;
+        return by('coloured').color === 'charts.red' && by('pinned').pinned && by('archived').archived && by('grouped').group === seeded.group && by('renamed').title === titles.renamed
+          && by('unread').unread && !!foldedOf(secs) && !foldedOf(secs).open;
       };
-      const got = await until(async () => { const r = await rows(); return want(r) ? r : null; }, 30000, 500) || await rows();
+      const read = async () => ({ r: await rows(), secs: await sections() });
+      const seen = await until(async () => { const x = await read(); return want(x.r, x.secs) ? x : null; }, 30000, 500) || await read();
+      const got = seen.r;
       const of = (k) => got.find((x) => x.s === 'claude-code' && x.id === ids[k]) || null;
       check(!!of('coloured') && of('coloured').color === 'charts.red', 'a conversation Claude Code Plus coloured red has the red title colour in the session list', of('coloured'));
       check(!!of('pinned') && of('pinned').pinned, 'one it pinned is pinned', of('pinned'));
@@ -5963,13 +5970,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       else {
         check(!!of('archived') && of('archived').archived, 'one archived in Claude Code\'s panel is archived', of('archived'));
         check(!!of('grouped') && of('grouped').group === seeded.group, `one in the panel's group ${seeded.group} is in a group of that name`, of('grouped'));
+        check(!!foldedOf(seen.secs) && !foldedOf(seen.secs).open, `the group ${seeded.folded}, folded in Claude Code's panel, starts folded`, seen.secs);
+        check(!!of('unread') && of('unread').unread, 'one Claude Code\'s panel showed unread is unread', of('unread'));
+        check(!!of('coloured') && !of('coloured').unread, 'and one whose id is marked unread only as a cloud conversation\'s key is not', of('coloured'));
       }
       check(!!of('renamed') && of('renamed').title === titles.renamed, 'one renamed in Claude Code Plus\'s list has its new title', of('renamed'));
       check(!!of('renamed') && !of('renamed').color, 'and a colour name that is no title colour is not taken', of('renamed'));
       const changed = ccEarlier.unchanged(seeded.files);
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
       await page.mouse.move(5, 5);
-      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with five Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
+      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; a group named ${seeded.folded} is folded, its conversation not shown; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark, ${titles.unread} has the unread envelope and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
     });
     await shut();
   }
