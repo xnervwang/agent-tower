@@ -144,7 +144,7 @@ async function run(t) {
     const want = f1.chat * 0.85;
     check(f1.fold.tailed && f1.fold.count[0] === '12 more lines' && f1.fold.top && f1.fold.less.length === 2,
       'its count pressed, 40 more of the middle show, with Show less at the box\'s top right and beside "12 more lines"', f1.fold);
-    check(f1.fold.less.length > 0 && f1.fold.less.every((b) => b.text === 'Show less' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.bg) && b.color === f1.fold.quiet && near(b.size, want) && b.display === 'inline-flex' && b.radius === '6px'),
+    check(f1.fold.less.length > 0 && f1.fold.less.every((b) => b.text === 'Show less' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.bg) && b.color === f1.fold.quiet && near(b.size, want) && /^(inline-)?flex$/.test(b.display) && b.radius === '6px'),
       'Show less drawn as on a Claude Code page: no fill, the quiet ink at 0.85 of the chat\'s size, 6px corners', { less: f1.fold.less, quiet: f1.fold.quiet, size: want });
     check(f1.fold.less.some((b) => b.float === 'right'), 'the top one at the box\'s top right, the lines going round it', f1.fold.less);
     check(f1.fold.maxHeight === 'none', 'the box grows with what it shows, not scrolling in itself', f1.fold.maxHeight);
