@@ -346,8 +346,21 @@ function wordsWhole(r) {
   const own = ['ide', 'plan', 'mode'].filter((k) => r[k]);
   const each = own.every((k) => !r[k].cut && (r[k].words === '' || r[k].words === WHOLE[k]));
   const allIcons = own.every((k) => r[k].words === '');
-  return each && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
+  const cut = r.cutParts.filter((x) => x !== 'model-pill' && x !== 'ctx-pill');
+  return each && (!cut.length || allIcons) && r.sendIn && !r.pageScroll;
 }
+/* The words Codex's composer footer, with Codex Plus, shows at a page `page` pixels wide: the approval mode its icon
+   alone at 440 and below and its words from 500, IDE context its icon alone at 346 and below and its words from 393.
+   A row that also holds the context ring, the information, Focus view and sound buttons, which Codex Plus puts on a
+   line of its own, gives IDE context's words up first where it has no room even with the model's name cut short, as
+   at 500 in an editor tab (wordsOff): `ideLoose` leaves IDE context to wordsWhole there. */
+function officialWords(r, ideLoose) {
+  if (!r || !r.mode) return false;
+  const mode = r.page <= 440 ? r.mode.words === '' : r.page >= 500 ? r.mode.words === WHOLE.mode : true;
+  const ide = !r.ide || ideLoose ? true : r.page <= 346 ? r.ide.words === '' : r.page >= 393 ? r.ide.words === WHOLE.ide : true;
+  return mode && ide;
+}
+const ROW_WIDTHS = [346, 393, 440, 500, 541, 566, 786];
 
 /* The row under the message box of a Codex page NARROW_PAGE pixels wide, with plan mode on and the sub-agent filter
    shown, as when an editor is opened beside the conversation: it stays in the box, the send button in sight, and the
@@ -431,7 +444,7 @@ async function narrowFoot(t) {
 
 /* The widths of a Codex conversation's page in an editor tab beside an editor where, before, IDE context's words were
    cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."). */
-const TAB_WIDTHS = [541, 500];
+const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500)];
 
 /* A new Codex conversation in an editor tab, a turn in it, an empty editor group beside it, its page TAB_WIDTHS
    pixels wide: each of IDE context, Plan and the approval mode shows its words whole or its icon alone (wordsWhole). */
@@ -463,10 +476,12 @@ async function tabWords(t) {
         if (w) share = Math.min(0.85, Math.max(0.15, share * want / w));
       }
       await pointerAway(chat);
-      got = (await until(async () => { const r = await chat.evaluate(readWords); return r && Math.abs(r.page - want) <= 3 && wordsWhole(r) ? r : null; }, 8000))
+      const loose = want === 500;
+      got = (await until(async () => { const r = await chat.evaluate(readWords); return r && Math.abs(r.page - want) <= 3 && wordsWhole(r) && officialWords(r, loose) ? r : null; }, 8000))
         || await chat.evaluate(readWords);
-      check(!!got && Math.abs(got.page - want) <= 3 && wordsWhole(got),
-        `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, the send button in the box`, got);
+      check(!!got && Math.abs(got.page - want) <= 3 && wordsWhole(got) && officialWords(got, loose),
+        `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, the send button in the box; the approval mode its icon alone at 440 and below and its words from 500, IDE context its icon alone at 346 and below and its words from 393, as Codex's`, got);
+      if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box one row: +, /, the context ring, the model's name, IDE context where it is on, the information, Focus view and sound buttons, then the approval mode and the round send button at the right end, inside the box. IDE context is its icon followed by its whole words "IDE context", or its icon alone; the approval mode is its person icon followed by its whole words "Ask for approval", or its person icon alone. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
@@ -615,6 +630,17 @@ async function sideFoot(t) {
         await shot('cx-tl-plan-side-240', { features: ['codex-narrow-approval-icon'], part: AUX,
           expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, and the context ring where it went up after it; under it one line of buttons, + at the left, then IDE context as its icon alone and the other buttons that have room, and the round send button at the right end with the approval mode right before it as its person icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
       }
+    }
+    /* Wider, the widths at which Codex's composer footer has its approval mode and IDE context give their words up or
+       write them whole, as far as the window lets the side bar go. */
+    for (const want of ROW_WIDTHS) {
+      const got = await widthTo(want);
+      if (Math.abs(got - want) > 2) { check(true, `the secondary side bar does not go to ${want} pixels in this window (${got})`); continue; }
+      await pointerAway(f);
+      const r = (await until(async () => { const x = await f.evaluate(readWords); return x && Math.abs(x.page - want) <= 4 && wordsWhole(x) && officialWords(x, false) ? x : null; }, 8000))
+        || await f.evaluate(readWords);
+      check(!!r && wordsWhole(r) && officialWords(r, false),
+        `the side bar's new Codex conversation ${want} pixels wide: IDE context and the approval mode each show their words whole or their icon alone, none cut short; the approval mode its icon alone at 440 and below and its words from 500, IDE context its icon alone at 346 and below and its words from 393, as Codex's`, r);
     }
   } finally {
     if (widthWas) await widthTo(widthWas);

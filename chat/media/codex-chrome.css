@@ -477,21 +477,20 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 /* A Codex page's row under the message box holds more than the other pages' (Plan, IDE context, the approval mode), so
    in a box with no room for all of it, wider than where the model's name takes a line of its own (chat.css), the
-   approval mode's button may shrink down to its icon and the send button, which stays in the box; its words then go
-   whole (#tools data-cx-icons, below). */
+   approval mode and the send button keep their width: the mode's words are whole in a row wider than 440px, as Codex's
+   composer footer keeps the words of its permissions down to a fixed width, and its icon alone below (#tools, below). */
 @container composer (min-width: 401px) {
   body.cx-chrome #tools .send-group {
-    flex: 0 1 auto;
+    flex: none;
     min-width: 54px;
   }
 }
-/* Plan and IDE context, Codex's own switches, give their words up before anything else in the row gives way, as
-   Codex's composer footer gives up the words of its lesser controls: each keeps its icon and takes for its words only
-   the room the row has left, up to its own width, so that the model keeps its name as on the other pages. Where that
-   room is short of their words, codex-chrome.js has them give their words up whole (below), never cut short. */
+/* Plan and IDE context, Codex's own switches, keep their width, words and all, and the model's name is cut short first
+   where the row has no room, as on the other pages; where it has none even so, codex-chrome.js has Plan then IDE
+   context give their words up whole (below), never cut short. */
 body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx {
   box-sizing: border-box;
-  flex: 100 1 28px;
+  flex: none;
   min-width: 28px;
   max-width: max-content;
 }
@@ -505,8 +504,9 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode, Plan and IDE context show their icons alone, the approval mode in a
-   button as wide as the row's others; its hover and the name a screen reader gives it are the same at every width. */
+   permissions and of its Plan, the approval mode and Plan show their icons alone, the approval mode in a button as wide
+   as the row's others; its hover and the name a screen reader gives it are the same at every width. IDE context keeps
+   its words there where they fit (below), as Codex's footer shows them by the room it has. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode {
     padding: 0 5px;
@@ -514,21 +514,24 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
   }
-  body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
+  body.cx-chrome #tools #planToggle > span:not(.codicon) {
     display: none;
   }
 }
-/* In a wider row with no room for all of its parts whole, Codex's own buttons show their words whole where they fit,
-   the approval mode's first, then Plan's, then IDE context's in the room left (codex-chrome.js wordsOff, which marks
-   #tools data-cx-icons with the words given up): each other one shows its icon alone, as Codex's composer footer
-   shows a control's words whole or not at all, and none is left as a letter or two and an ellipsis. */
-body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),
-body.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon),
-body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {
-  display: none;
+/* Where the row is no wider than 325px, on a page about 370px wide, between the 346px at which Codex's composer footer
+   shows IDE context's icon alone and the 393px at which it writes its words, IDE context shows its icon alone. */
+@container tools (max-width: 325px) {
+  body.cx-chrome #tools #ideCtx > span:not(.codicon) {
+    display: none;
+  }
 }
-body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode {
-  padding: 0 5px;
+/* In a row with no room for all of its parts whole even with the model's name cut short, Plan shows its words whole
+   where they fit, then IDE context in the room left (codex-chrome.js wordsOff, which marks #tools data-cx-icons with the
+   words given up): each other one shows its icon alone, as Codex's composer footer shows a control's words whole or
+   not at all, and none is left as a letter or two and an ellipsis. */
+body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),
+body.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon) {
+  display: none;
 }
 /* Narrower still, where the row has no room for the sub-agent filter's words even once those two show their icons
    alone, the filter's words are cut short too, as Codex cuts short the value of a control in its footer, rather than

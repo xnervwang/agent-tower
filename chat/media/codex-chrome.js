@@ -582,17 +582,16 @@
   /* The button's word: the mode's name, and Custom for config.toml's, as Codex's button names them. */
   const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
   /*
-   * The words Codex's own buttons in the row under the message box give up where the row has no room for every part of
-   * it whole. The approval mode keeps its words where they fit with the others' given up, then Plan where its words
-   * fit beside those kept, then IDE context in the room left: Codex's composer footer keeps the words of its
-   * permissions and of its Plan down to a fixed width, and shows IDE context's by the room it has after them, the mode
-   * first as the other pages' mode keeps its words longest. A button whose words do not fit shows its icon alone,
-   * never its words cut short. `fits(off)` lays the row out with the words `off` given up and says whether every part
-   * of it fits on its line whole; `shown(word)` whether that button shows its words now (WORDS_GIVE_WAY's names).
-   * Returns the words given up: none where the row fits as it is, and all that show where none of them fits, the
-   * model's name then cut short as on the other pages.
+   * The words Codex's own switches in the row under the message box give up where the row has no room for every part
+   * of it whole, the model's name cut short as on the other pages. The approval mode keeps its words in a row wider than
+   * 440px whatever else gives way (codex-chrome.css), as Codex's composer footer keeps the words of its permissions
+   * down to a fixed width; Plan keeps its words where they fit beside the mode's, then IDE context in the room left, as
+   * Codex's footer shows IDE context's by the room it has after them. A switch whose words do not fit shows its icon
+   * alone, never its words cut short. `fits(off)` lays the row out with the words `off` given up and says whether every
+   * part of it fits on its line whole; `shown(word)` whether that switch shows its words now (WORDS_GIVE_WAY's names).
+   * Returns the words given up: none where the row fits as it is, and all that show where none of them fits.
    */
-  const WORDS_GIVE_WAY = Object.freeze(['ide', 'plan', 'mode']);
+  const WORDS_GIVE_WAY = Object.freeze(['ide', 'plan']);
   function wordsOff(fits, shown = () => true) {
     if (fits([])) return [];
     const off = WORDS_GIVE_WAY.filter((w) => shown(w));
@@ -2219,11 +2218,10 @@
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
     }
-    /* Codex's own buttons' words in a row wider than the narrow box, whole or not at all (wordsOff): worked out again
-       from none whenever the row's width or its parts change, and marked on #tools (data-cx-icons), which
-       codex-chrome.css draws. In the narrow box the row is laid out by the rules every page shares (composer-fit.js)
-       and these show their icons alone by their width (codex-chrome.css), so nothing is marked there. Only where the
-       page lays itself out. */
+    /* Codex's own switches' words, whole or not at all (wordsOff): worked out again from none whenever the row's width
+       or its parts change, and marked on #tools (data-cx-icons), which codex-chrome.css draws. In the narrow box, whose
+       model's name has a line of its own (chat.css), the buttons' line is the one fitted. Only where the page lays
+       itself out. */
     const row = $('tools');
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
@@ -2262,24 +2260,29 @@
       /* Every shown part whole and the last ending inside the row's padding, allowing for the 64ths of a device pixel
          the page is laid out in (composer-fit.js lineFits). */
       const GRAIN = 2 / 64;
+      /* The model's name and the selection's pill are cut short as on the other pages, and in the narrow box they have
+         a line of their own over the buttons' one, which is all the lines the row may take. */
       const rowFits = () => {
         const s = getComputedStyle(row);
         const edge = row.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
+        const lines = getComputedStyle(row, '::before').content !== 'none' ? 2 : 1;
+        const mids = [];
         let end = -Infinity;
         for (const e of row.children) {
           if (!shownEl(e) || e.classList.contains('spacer')) continue;
           const c = getComputedStyle(e);
           if (c.position === 'absolute' || c.position === 'fixed') continue;
-          if (cutBy(e) > 0) return false;
-          end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
+          const r = e.getBoundingClientRect();
+          if (!mids.some((m) => Math.abs(m - (r.top + r.height / 2)) <= 6)) mids.push(r.top + r.height / 2);
+          if (!e.classList.contains('model-pill') && !e.classList.contains('ctx-pill') && cutBy(e) > 0) return false;
+          end = Math.max(end, r.right + px(c.marginRight));
         }
-        return end <= edge + GRAIN / (window.devicePixelRatio || 1);
+        return mids.length <= lines && end <= edge + GRAIN / (window.devicePixelRatio || 1);
       };
       let queued = false;
       const fitWords = () => {
         queued = false;
         mark([]);
-        if (getComputedStyle(row, '::before').content !== 'none') return;
         mark(wordsOff((off) => { mark(off); return rowFits(); }, (w) => shownEl(wordsOf[w]())));
       };
       const later = () => {
