@@ -2757,9 +2757,9 @@
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
-  /* The new text a click on an Edit's file selects in it on a Claude Code page, as the panel opens that file
-     (claude-edit-search.js). */
-  const EQ = AGENT === 'Claude Code' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
+  /* The new text a click on an Edit's file selects in it on a Claude Code or OpenCode page, as the panel opens that
+     file (claude-edit-search.js). */
+  const EQ = AGENT !== 'Codex' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
