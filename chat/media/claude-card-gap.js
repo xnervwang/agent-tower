@@ -14,6 +14,11 @@
  *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
  *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
  *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here.
+ *   It also gives the held card and the button REST: the bar's height less the whole pixels of it that the page made
+ *   the log's bottom padding of (media/chat.js floatH, the bar's offsetHeight), which the card stands on. The bar's
+ *   box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so without it
+ *   the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the bar, when
+ *   the page is already laid out.
  */
 (function (root, factory) {
   const api = factory();
@@ -26,6 +31,7 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const HOLDS = 'cc-holds-card';
   const HEIGHT = '--cc-held-card';
+  const REST = '--cc-bar-rest';
 
   const isCard = (e) => !!e && e.nodeType === 1 && !!e.classList && e.classList.contains('permission');
 
@@ -43,6 +49,14 @@
     return size && typeof size.blockSize === 'number' ? size.blockSize : null;
   }
 
+  /* What the bar of `height` (its border box) has over `whole`, the whole pixels it is laid out at, as a length, '' for
+     none or for a height not known. */
+  function restOf(height, whole) {
+    if (typeof height !== 'number' || typeof whole !== 'number' || !Number.isFinite(height - whole)) return '';
+    const r = Math.round((height - whole) * 1000) / 1000;
+    return r ? `${r}px` : '';
+  }
+
   /* Follows page `doc`'s log with `Mutations` (a MutationObserver) and `Sizes` (a ResizeObserver). Returns { card, stop },
      or null on a page without a log or a bar. */
   function follow(doc, Mutations, Sizes) {
@@ -51,6 +65,12 @@
     if (!log || !bar || !bar.classList) return null;
     const jump = doc.getElementById('toBottom');
     let card = null;
+    let rest = '';
+    const put = (e, name, v) => {
+      if (!e || !e.style || e.style.getPropertyValue(name) === v) return;
+      if (v) e.style.setProperty(name, v);
+      else e.style.removeProperty(name);
+    };
     const putHeight = (h) => {
       if (!jump || !jump.style) return;
       const v = typeof h === 'number' ? `${h}px` : '';
@@ -59,17 +79,29 @@
       else jump.style.removeProperty(HEIGHT);
     };
     const sizes = typeof Sizes === 'function' ? new Sizes((entries) => {
-      const last = Array.from(entries || []).filter((e) => e.target === card).pop();
+      const all = Array.from(entries || []);
+      const foot = all.filter((e) => e.target === bar).pop();
+      if (foot) {
+        rest = restOf(heightOf(foot), bar.offsetHeight);
+        put(jump, REST, rest);
+        if (card) put(card, REST, rest);
+      }
+      const last = all.filter((e) => e.target === card).pop();
       const h = heightOf(last);
       if (card && h !== null) putHeight(h);
     }) : null;
+    if (sizes) sizes.observe(bar);
     const sync = () => {
       const now = heldCard(log);
       if (now !== card) {
         if (sizes && card) sizes.unobserve(card);
+        put(card, REST, '');
         card = now;
         if (!card) putHeight(null);
-        else if (sizes) sizes.observe(card);
+        else {
+          put(card, REST, rest);
+          if (sizes) sizes.observe(card);
+        }
       }
       if (bar.classList.contains(HOLDS) !== !!card) bar.classList.toggle(HOLDS, !!card);
     };
@@ -95,6 +127,8 @@
       stop: () => {
         if (marks) marks.disconnect();
         if (sizes) sizes.disconnect();
+        put(card, REST, '');
+        put(jump, REST, '');
         card = null;
         putHeight(null);
         bar.classList.remove(HOLDS);
@@ -102,5 +136,5 @@
     };
   }
 
-  return { HOLDS, HEIGHT, heldCard, heightOf, follow };
+  return { HOLDS, HEIGHT, REST, heldCard, heightOf, restOf, follow };
 }));

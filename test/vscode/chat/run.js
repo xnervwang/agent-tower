@@ -5466,6 +5466,25 @@ async function main() {
        its two items; and the terminal Open Claude Code in Terminal opens with Claude Code's logo on its tab, in a dark and
        a light theme, on the stand-in claude program (lib/claude-page-menu.js). */
     if (!real && step('claude-page-menu')) await require('./lib/claude-page-menu').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The states of a Claude Code request card's controls as the Claude Code panel's new look draws them: the fold button
+       with the keys' focus ringed inside its edge on the faint fill, under the pointer in a high contrast theme framed by a
+       dashed line; the answer with the keys' focus in a high contrast theme filled as the main button; the pointer over
+       where the second answer is kept lighting the arrow's strip and not the answer; on the stand-in claude program
+       (lib/claude-card-controls.js). */
+    if (!real && step('claude-card-controls')) await require('./lib/claude-card-controls').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* An MCP server's form on a Claude Code page, as the Claude Code panel's new look draws it: the server's words in the
+       card's read ink, Send and Decline side by side at the card's left, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-mcp-form-card.js). */
+    if (!real && step('claude-mcp-form-card')) await require('./lib/claude-mcp-form-card').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* A Claude Code request card exactly 6px over the message box whatever fraction of a pixel the bar is high, an MCP
+       tool's grant named "this tool", and a folded question card's fold button where its cancel button stood, in Dark
+       2026 and Light 2026, on the stand-in claude program (lib/claude-card-exact.js). */
+    if (!real && step('claude-card-exact')) await require('./lib/claude-card-exact').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* A Claude Code plan call's row whose title does not fit on one line: on a narrow log the title runs on after
+       "Claude's plan" and wraps to the row's start, its "Stayed in plan mode" at the row's right end; on a wide log the
+       ended row keeps its title beside the name, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-plan-row-wrap.js). */
+    if (!real && step('claude-plan-row-wrap')) await require('./lib/claude-plan-row-wrap').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

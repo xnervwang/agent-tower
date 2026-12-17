@@ -406,6 +406,9 @@ const STYLES = Object.freeze([
      claude-reply-prose.css, claude-reply-room.css and claude-reply-tail.css, whose rules for these parts it replaces
      there. */
   ['media', 'claude-reply-body.css'],
+  /* An MCP server's form on a Claude Code page, its words and its Send and Decline side by side, after claude-look.css
+     and claude-extras.css, whose rules for a request card's note and answers it replaces on that card. */
+  ['media', 'claude-mcp-form-card.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

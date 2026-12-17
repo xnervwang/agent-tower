@@ -522,9 +522,28 @@ body:not([data-agent="Codex"]) .question.settled.q-declined .q-state {
   background: transparent;
   color: var(--at-ink-quiet);
   font: inherit;
-  font-size: var(--small);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   font-weight: 400;
   cursor: pointer;
+}
+/* The row's name and the questions in its box are in a medium weight, as the panel's are. Its box is that row's folded
+   view there, so its arrow points right while the box shows and down once it is put away. */
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-title .perm-label {
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined:not(.q-shut) .q-state .chev::before {
+  content: '\eab6';
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-state .chev::before {
+  content: '\eab4';
+}
+/* Opened from there (chat.js marks it q-shut), the box stays and shows each question with all its answers, none
+   picked, as the panel's row opens to them; Other only where it was written in. */
+body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut > .q-box {
+  display: block;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other)) {
+  display: grid;
 }
 body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child {
   --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
@@ -561,4 +580,12 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-de
 }
 body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend {
   padding-bottom: 0;
+  font-weight: 500;
+}
+/* Inside the box only its 8px by 10px: nothing more over the first question or under the last, and 8px between two. */
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-form {
+  margin: 0;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box .q-field:last-of-type {
+  margin-bottom: 0;
 }

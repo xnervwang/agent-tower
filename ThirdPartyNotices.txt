@@ -155,3 +155,9 @@ is resources/claude-logo.svg from the Claude Code extension for VS Code (anthrop
 unchanged. Agent Tower shows it where Claude Code's panel shows it: on a Claude Code conversation's tab, beside its
 conversations, and on the tab of the terminal Open Claude Code in Terminal opens. Copyright Anthropic PBC; Claude and
 the Claude logo are trademarks of Anthropic, PBC.
+
+Claude Code plan icon
+
+chat/images/tabs/claude-plan.svg, the icon of the tab a Claude Code plan opens in, is the "Scroll" icon (its 20px
+drawing, in the viewBox and the orange #D97757 the extension draws it with) from Anthropic's Claude Code extension for
+Visual Studio Code (anthropic.claude-code, version 2.1.347, extension.js), its paths unchanged. Copyright Anthropic PBC.
