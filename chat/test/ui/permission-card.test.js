@@ -175,7 +175,7 @@ test('the deny box: Enter denies with its words, Escape leaves it (on Claude Cod
   assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
     'the words, except for a denial by Esc on Claude Code\'s card (claude-stop-kinds.test.js)');
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
-  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
+  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
   assert.match(PAGE, /denyMessage: m\.denyMessage === true(?:, compact: m\.compact === true)?[^}\n]* \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
   assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
@@ -375,7 +375,7 @@ test("a Claude Code request's second answer keeps its grant where the user picks
   assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
   assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
   assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");
-  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/, 'the answer names it');
+  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/, 'the answer names it');
   const { panel, chat, answers } = setup('claude');
   panel.fromPage({ type: 'ready' });
   await settle();

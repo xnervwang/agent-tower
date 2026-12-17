@@ -15,7 +15,9 @@
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
  * and the scrollbar from the right, as Claude Code Plus keeps beside the panel's; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
  * theme at every width and in a light and a high contrast theme at two, the pinned message's words in the page's strong
- * ink, as the panel writes a message; then, with agentTower.chat.conversationNavigation
+ * ink, as the panel writes a message, with no drop shadow, the page's background over the strip above it and beside it,
+ * a 12px fade under it (none in a high contrast theme) and, in a high contrast theme, its arrow 24px square framed 1px
+ * inside in the contrast border; then, with agentTower.chat.conversationNavigation
  * off, the rail is gone and the column ends at the margin at a narrow width too. While the Edit's request waits, its card
  * is as wide as the message box and over it. The side bars, the layout, the zoom, the theme and the setting are put back
  * as they were.
@@ -26,6 +28,7 @@ const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-column] Give the limit a floor and a ceiling, then list some fruit.';
 /* The question an earlier step's Codex conversation can leave for later in the run, a dialog over the window that keeps
@@ -65,8 +68,25 @@ function readColumn(has) {
   const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+  /* The pinned message's look: its shadows, the band under it (its ::after) and its arrow's size, colour and frame, with
+     the theme's page background, text colour and contrast border painted for comparing. The arrow is read as styled
+     whether or not it shows. */
+  function pinLook(pin, paint, probe) {
+    const s = getComputedStyle(pin);
+    const band = getComputedStyle(pin, '::after');
+    const more = pin.querySelector('.pin-more');
+    const m = more ? getComputedStyle(more) : null;
+    const lead = (x) => (String(x).match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0];
+    return {
+      shadow: s.boxShadow, pageBg: paint(probe('var(--page-bg)')), shadowInk: paint(lead(s.boxShadow) || 'transparent'),
+      band: { image: band.backgroundImage, height: band.height },
+      more: m ? { width: m.width, height: m.height, ink: paint(m.color), frame: m.boxShadow, frameInk: /inset/.test(m.boxShadow) ? paint(lead(m.boxShadow)) : null } : null,
+      fg: paint(probe('var(--vscode-foreground)')), contrast: paint(probe('var(--vscode-contrastBorder)')),
+    };
+  }
   const head = document.getElementById('pageHead');
-  const title = head ? head.querySelector('.page-title') : null;
+  /* A Claude Code page's title is the words of its title button (chat/media/claude-page-head.css). */
+  const title = head ? head.querySelector('.title-inner, .page-title') : null;
   return {
     vw: q(document.documentElement.getBoundingClientRect().width), body: document.body.className, off: document.body.dataset.off || '',
     column: { left: q(lb.left + pl), right: q(lb.left + log.clientWidth - pr) }, sb: log.offsetWidth - log.clientWidth,
@@ -76,7 +96,8 @@ function readColumn(has) {
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
     ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
-    head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight) } : null,
+    look: pin && !pin.hidden ? pinLook(pin, paint, probe) : null,
+    head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight), cc: head.classList.contains('cc-head') } : null,
   };
 }
 
@@ -110,9 +131,30 @@ function columnAs(check, v, tag) {
   check(!!v.reply && near(v.reply.left, m) && near(v.reply.right, end), `${tag}: the reply is as wide as the column`, detail);
   check(!v.pinned || (near(v.pinned.left, m) && near(v.pinned.right, end)), `${tag}: the pinned message, while it shows, is over the column`, detail);
   check(near(v.composer.left, m) && near(v.vw - v.composer.right, m), `${tag}: the message box keeps ${m}px from both sides`, detail);
-  check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, m) && near(v.head.padRight, m)), `${tag}: the header's title starts at the column and its buttons keep the margin`, detail);
+  /* The panel's header reaches 6px past the column on the left, where its title's button starts, and 7px past it on
+     the right, where its last button ends. */
+  check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, v.head.cc ? m - 6 : m) && near(v.head.padRight, v.head.cc ? m - 7 : m)),
+    `${tag}: the header's title starts at the column and its buttons end 7px past it`, detail);
   if (rail) check(v.rail.left >= end + 8 - NEAR, `${tag}: no line of the column runs under the rail`, detail);
   if (v.pinned) check(!!v.ink && v.ink.words.every((x, i) => Math.abs(x - v.ink.strong[i]) <= 1), `${tag}: the pinned message's words in the page's strong ink, as the panel writes a message`, v.ink);
+  if (v.pinned) pinLookAs(check, v, tag);
+}
+
+/* The pinned message drawn as the panel's sticky message is: no drop shadow, the page's background above and beside it
+   only, and under it a 12px fade of that background (none in a high contrast theme); in a high contrast theme its arrow
+   24px square in the text's colour, framed 1px inside in the contrast border. */
+function pinLookAs(check, v, tag) {
+  const L = v.look;
+  if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;
+  const same = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+  const hc = /\bvscode-high-contrast\b/.test(v.body);
+  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
+    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it and beside it, not under it`, L);
+  if (hc) check(L.band.image === 'none', `${tag}: nothing fades under the pinned message in a high contrast theme`, L.band);
+  else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && near(parseFloat(L.band.height), 12),
+    `${tag}: the rows under the pinned message fade out over 12px`, L.band);
+  if (hc) check(!!L.more && near(parseFloat(L.more.width), 24) && near(parseFloat(L.more.height), 24) && same(L.more.ink, L.fg) && same(L.more.frameInk, L.contrast) && /0px 0px 0px 1px inset/.test(L.more.frame),
+    `${tag}: the pinned message's arrow is 24px square in the text colour, framed 1px inside in the contrast border`, L.more);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -229,7 +271,7 @@ async function run(t) {
       check(Math.abs(vw - want) <= FIT, `the page is laid out about ${want} pixels wide`, { vw, want });
       const v = await both();
       columnAs(check, v, `dark, ${v ? v.vw : '?'}px`);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const m = v ? marginOf(v.vw) : EDGE;
       const r = v ? rightOf(v.vw, true, v.sb) : RAIL_ROOM;
       await dark(want, { features: ['claude-column'], ...partFor(want),
@@ -252,9 +294,9 @@ async function run(t) {
         const v = await both();
         columnAs(check, v, `${which}, ${v ? v.vw : vw}px`);
         const narrow = marginOf(want) < RAIL_ROOM + (v ? v.sb : 0);
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await other(which, want, { features: ['claude-column'], ...partFor(want),
-          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}. Not: a pinned message past the message box's right edge, or under the rail.` });
+          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}; the pinned message casts no shadow, ${which === 'high contrast' ? 'and nothing faded under it' : 'and a line of the list just under it shows faded'}. Not: a pinned message past the message box's right edge, or under the rail, or a dark shadow under it.` });
       }
     }
     await update('workbench', 'colorTheme', themeWas);
@@ -267,7 +309,7 @@ async function run(t) {
     const v = await both();
     columnAs(check, v, `navigation off, ${v ? v.vw : vw}px`);
     check(!!v && !v.rail && near(v.column.right, v.vw - marginOf(v.vw)), `navigation off, ${v ? v.vw : vw}px: the column ends ${EDGE}px from the right, as the panel's`, v);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('column-10-463-no-rail', { features: ['claude-column'], part: C.EDITOR,
       expect: 'The same conversation about 463 pixels wide in a dark theme with conversation navigation off, scrolled to its end: no rail at the right edge, and the pinned message at the top ends as far from the right side as it starts from the left, about 16 pixels, level with the message box\'s right edge. Not: an empty strip wider than the message box\'s margin at the right of the pinned message.' });
   } finally {

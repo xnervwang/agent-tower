@@ -99,7 +99,7 @@ test('the message box has no line over its buttons and the model\'s name has no 
 test('a click in the log\'s empty room focuses the log, and a failed or stopped turn ends with the new look\'s rows', () => {
   assert.match(PAGE, /\n  log\.tabIndex = 0;\n  log\.setAttribute\('role', 'region'\);\n  log\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Conversation' :/, "the log, Conversation as on Codex's panel");
   assert.match(PAGE, /if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);/);
-  assert.match(PAGE, /if \(item\.reason !== 'aborted'\) \{/);
+  assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
   assert.match(PAGE, /const x = exited && typeof exited === 'object' \? exited : null;/, 'the box of a program that quit');
   assert.ok(!TL_CSS.includes('cx-error-card'), 'no card of Codex\'s for a failed turn');
 });

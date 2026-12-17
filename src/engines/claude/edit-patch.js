@@ -13,7 +13,9 @@
  * in order, { k: ' ', t, o, n } for an unchanged one, { k: '-', t, o } for one removed and { k: '+', t, n } for one
  * added, `o` and `n` being 1-based line numbers in the file before and after, with { k: '@', t: '' } between two hunks.
  * `added` and `removed` count all the lines added and removed. At most MAX_ROWS rows are given, and `more` then counts
- * the lines left out; a line longer than MAX_LINE characters is cut. null for any other tool's call; for a Write that
+ * the lines left out; a line longer than MAX_LINE characters keeps that many, not half of a pair of code units, and
+ * `gone`, the characters left off its end (the page cuts it as Claude Code's panel does, media/claude-line-cut.js).
+ * null for any other tool's call; for a Write that
  * made the file (an account whose `type` is 'create'), whatever hunks the account gives: Claude Code's panel draws such
  * a call as the whole file it made, and its row has that from the call's input; and for an account with no hunks: a
  * declined edit, or a transcript written by a program that kept none.
@@ -31,7 +33,7 @@
  */
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 const MAX_ROWS = 2000;
-const MAX_LINE = 1000;
+const MAX_LINE = 4000;
 const MAX_WRITTEN = 20000;
 
 /* Endings of a file's name that Claude Code's panel takes to mean the file may hold secrets, and whole names. */
@@ -84,11 +86,19 @@ function keptHunks(hunks, text) {
   return changing.every((p) => has(p, /^[ -]./) && has(p, /^[ +]./)) ? changing : null;
 }
 
+/* Line `t` as a row keeps it: { t } with at most MAX_LINE characters of it, and `gone` for those left off its end. */
+function lineKept(t) {
+  if (t.length <= MAX_LINE) return { t };
+  let head = t.slice(0, MAX_LINE);
+  if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
+  return { t: head, gone: t.length - head.length };
+}
+
 /* The whole text `text` a Write wrote over a file, for patchOf(), counted by its hunks `hunks` where they tell. */
 function wholeText(path, text, hunks) {
   const lines = text.split(/\r?\n/);
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-  const rows = lines.slice(0, MAX_ROWS).map((l, i) => ({ k: ' ', t: l.length > MAX_LINE ? `${l.slice(0, MAX_LINE)}…` : l, o: i + 1, n: i + 1 }));
+  const rows = lines.slice(0, MAX_ROWS).map((l, i) => ({ k: ' ', ...lineKept(l), o: i + 1, n: i + 1 }));
   const out = { path, rows, added: 0, removed: 0, whole: true, lines: lines.length };
   if (lines.length > MAX_ROWS) out.more = lines.length - MAX_ROWS;
   const crlf = text.includes('\n') && !/(^|[^\r])\n/.test(text);
@@ -117,11 +127,11 @@ function hunkRows(h) {
   for (const line of h.lines) {
     if (typeof line !== 'string' || !line) continue;
     const k = line[0];
-    const t = line.length > MAX_LINE + 1 ? `${line.slice(1, MAX_LINE + 1)}…` : line.slice(1);
+    const t = lineKept(line.slice(1));
     /* "\ No newline at end of file" says something of the line before it and is no line of the file. */
-    if (k === ' ') rows.push({ k, t, o: o++, n: n++ });
-    else if (k === '-') rows.push({ k, t, o: o++ });
-    else if (k === '+') rows.push({ k, t, n: n++ });
+    if (k === ' ') rows.push({ k, ...t, o: o++, n: n++ });
+    else if (k === '-') rows.push({ k, ...t, o: o++ });
+    else if (k === '+') rows.push({ k, ...t, n: n++ });
   }
   return rows;
 }

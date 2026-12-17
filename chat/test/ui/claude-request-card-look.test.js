@@ -126,6 +126,10 @@ test("a file's request names the file in the editor's font in bold, its question
   const other = head(el, doc, { label: 'Allow', tool: 'mcp__notes__read' });
   assert.deepEqual([other.textContent, other.children.length], ['mcp__notes__read', 0], 'any other request names its tool as before');
   assert.equal(head(el, doc, { label: 'Allow this bash command?', tool: '' }).textContent, '');
+  /* An OpenCode page asks about a command in the same words, by its shell tool's name. */
+  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines\.headed && req\.command && P\.isShell\(req\.tool\)\) \{\n\s*Object\.assign\(lines, \{ label: `Allow this \$\{\/\^bash\$\/i\.test\(String\(req\.tool\)\) \? 'bash' : 'shell'\} command\?`, tool: '' \}\);/,
+    "an OpenCode page's command request: \"Allow this bash command?\" or \"Allow this shell command?\"");
+  assert.ok(P.isShell('shell') && P.isShell('bash'), "OpenCode's shell tools are shells");
   assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{name\}\?`, file: name \}/,
     'on a Claude Code page in the new look');
   assert.match(PAGE, /entry\.heading\.replaceChildren\(el\('span', lines\.headed \? 'perm-label perm-heading' : 'perm-label', lines\.label\), toolNameOf\(lines\),/, 'the title is drawn with it');

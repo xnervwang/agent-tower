@@ -17,6 +17,7 @@
  * back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-folds] Raise the level and add the second file.';
 /* How far two lengths may be apart and still be the same. */
@@ -95,7 +96,7 @@ async function run(t) {
   const { f } = conv;
   const row = (tool) => f.evaluate(readRow, tool);
   const rowWhen = (tool, pred, ms = 15000) => until(async () => { const x = await row(tool); return pred(x) ? x : null; }, ms, 200);
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   const fold = () => C.tap(f, '#log .permission:not(.settled) button.perm-fold');
   const headOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head`;
   const nameOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head .tool-name`;

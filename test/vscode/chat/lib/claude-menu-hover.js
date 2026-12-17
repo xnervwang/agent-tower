@@ -16,7 +16,8 @@
  *                              border while another row is lit, and the @ list's row on the list's fill of the
  *                              selection; a key then lights the row after the one the pointer lit, the mark goes and
  *                              that row is ringed 2px wide 2px inside its edge in the focus colour. In Dark Modern the
- *                              row the pointer lit is filled and not framed, the @ list's without its ring; the model
+ *                              row the pointer lit is filled, the / list's inside a 1px ring of the accent and the @
+ *                              list's without its ring; the model
  *                              list's row a key lit then ringed 1px inside its edge in the panel's accent
  *                              (model-menu-focus.css).
  *   the mode menu              opened with the pointer, the mode in use has the focus with no ring of the keys and, in a
@@ -176,8 +177,11 @@ async function run(t) {
         const over = await rowsWhen(LIST, '#menu', (x) => x.marked && x.rows[1].lit);
         const lit = over.rows[1];
         const fill = kind === 'at' && high ? same(lit.bg, want.selected) : true;
-        check(over.marked && lit.lit && over.rows.filter((r) => r.lit).length === 1 && dashed(lit) && fill && (high || !clear(lit.bg)),
-          `the ${kind === 'at' ? '@' : '/'} list in ${label}, the pointer on "${lit.name}": that row lit${high ? ', framed by the dashed line of the focus colour' : ', filled and not framed'}${kind === 'at' && high ? ', on the list\'s fill of the selection' : ''}, the list marked`, { lit, want });
+        /* Outside a high contrast theme the / list's lit row keeps its 1px ring of the accent under the pointer too, as the
+           panel's command menu frames its lit row (claude-menu-look.css). */
+        const framed = kind === 'slash' && !high ? line(lit.outline, 'solid', 1, want.accent, -1) : dashed(lit);
+        check(over.marked && lit.lit && over.rows.filter((r) => r.lit).length === 1 && framed && fill && (high || !clear(lit.bg)),
+          `the ${kind === 'at' ? '@' : '/'} list in ${label}, the pointer on "${lit.name}": that row lit${high ? ', framed by the dashed line of the focus colour' : kind === 'slash' ? ', filled inside a 1px ring of the accent' : ', filled and not framed'}${kind === 'at' && high ? ', on the list\'s fill of the selection' : ''}, the list marked`, { lit, want });
         if (name === 'hc' && kind === 'slash') {
           await shot('claude-menu-hover-02-commands', { features: ['claude-menu-hover-high-contrast'],
             expect: 'Default High Contrast: the command menu open over the message box with its sections. The pointer is on the second row, which is inside a thin dashed orange line and has no fill; no other row is framed or filled.' });

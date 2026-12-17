@@ -5,8 +5,11 @@
 'use strict';
 /*
  * The three ways a Claude Code page shows the request that waits first, as the Claude Code panel's new look shows its
- * card (media/chat.js wires them to its request cards; the look is media/claude-card-states.css). The tests require
- * this file; the page loads it as window.ClaudeCardStates before chat.js.
+ * card (media/chat.js wires them to its request cards and to its question card, which waits in the same line when no
+ * request waits; the look is media/claude-card-states.css). The tests require this file; the page loads it as
+ * window.ClaudeCardStates before chat.js. A number key in the box under a card over it answers while the box is empty
+ * or holds what it held when a card was last answered (numberAnswers); a message sent from the box under a request
+ * over it, by whichever key sends, leaves Up in the empty box to the box (sent).
  *
  * - over: the card over the message box, which stays. A request comes in over while the box is empty.
  * - folded: the card folded to its title over the message box. A request comes in folded while the box holds text or
@@ -67,9 +70,15 @@
     if (e.metaKey || (e.ctrlKey && !altGr)) return false;
     return typeof e.key === 'string' && /^[^\s\d]$/u.test(e.key);
   }
-  /* Where Shift+Tab in the message box puts the focus on card `card`: its first part that opens something and is shut
-     (the fold button of a folded card, the arrow of an answer's list on an over one), else the card itself. */
-  const shiftTabTo = (card) => (card && typeof card.querySelector === 'function' && card.querySelector('[aria-expanded="false"]')) || card || null;
+  /* Where Shift+Tab in the message box puts the focus on card `card`: its first part shown that opens something and is
+     shut (the fold button of a folded card, the arrow of an answer's list on an over one), else the card itself. */
+  const drawn = (e) => !e.hidden && (typeof e.getClientRects !== 'function' || e.getClientRects().length > 0);
+  function shiftTabTo(card) {
+    if (!card) return null;
+    const all = typeof card.querySelectorAll === 'function' ? [...card.querySelectorAll('[aria-expanded="false"]')] : [];
+    const one = !all.length && typeof card.querySelector === 'function' ? card.querySelector('[aria-expanded="false"]') : null;
+    return all.find(drawn) || one || card;
+  }
   /* Whether key event `e` is Shift+Tab alone. */
   const shiftTab = (e) => !!e && e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
 
@@ -121,6 +130,8 @@
         o.say(sitWords(o.waits(entry), onCard));
         if (onCard && pointer && o.box) o.box.focus();
       } else if (state === OPENED && (!active || active === o.doc.body || active === o.box || fromBefore)) {
+        /* A question's card takes the focus too, as the panel's whole card does. */
+        if (!entry.el.hasAttribute('tabindex')) entry.el.setAttribute('tabindex', '-1');
         entry.el.focus({ preventScroll: true });
       }
     }
@@ -218,7 +229,6 @@
         }
         if (arrow && !(e.key === 'ArrowUp' && sentUnder.has(first))) { if (step(firstEntry, -1, e.key)) routed(e); return; }
       }
-      if (state === OVER && e.target === o.box && e.key === 'Enter' && plain && String(o.box.value || '').trim()) sentUnder.add(first);
       /* On an open card the arrows go round its answers from its fold button, the card itself or an answer. */
       if ((state === OVER || state === OPENED) && arrow && plain && firstEntry.el.contains(e.target)) {
         const list = answersOf(firstEntry);
@@ -236,7 +246,23 @@
       }
       if (firstEntry.el.contains(e.target) && !inTextField(e.target) && typesToBox(e) && o.box) o.box.focus();
     }, true);
-    return { sync, paint, folded, stateOf, shownOf, keepsKeys, edited: () => { answered = false; } };
+    /* A message sent from the box, by Enter or by Ctrl+Enter, while the request that waits first is over the box: Up in
+       the empty box is the box's own after it, as the panel's counts a send under its card, a question's aside. */
+    function sent() {
+      if (!first || stateOf(first) !== OVER) return;
+      if (firstEntry && firstEntry.item && firstEntry.item.kind === 'question') return;
+      sentUnder.add(first);
+    }
+    /* Whether a number key with the focus `active` answers the card waiting first, as the panel's while its card is over
+       the box: from the box, once no list of it is open, while it is empty, or while it holds what it held when a card
+       was last answered; null while no card is over the box or the focus is out of the box, the page's own rule then
+       deciding. */
+    function numberAnswers(active, listOpen) {
+      if (!first || stateOf(first) !== OVER || active !== o.box) return null;
+      if (listOpen) return false;
+      return o.holds() ? answered : true;
+    }
+    return { sync, paint, folded, stateOf, shownOf, keepsKeys, sent, numberAnswers, edited: () => { answered = false; } };
   }
 
 

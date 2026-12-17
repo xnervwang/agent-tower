@@ -187,7 +187,10 @@ const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause 
 /* Fork Conversation on a row, as the OpenCode conversations' rows have it, while deps.fork is given. */
 const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
 /* The first place of `open` is where the list opens a row that names none and has no last place (src/session-list.js). */
-const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES, create: PLACES,
+/* A Claude Code conversation picked in the list opens where agentTower.chat.preferredLocation says (`openAsSet`), as
+   Claude Code's session list opens one; a Codex one also where it was last closed in this window. */
+const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES,
+  ...(agent.engine === 'codex' ? {} : { openAsSet: true }), create: PLACES,
   temporary: temporaryPlaces(agent), rename: true, delete: true, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */

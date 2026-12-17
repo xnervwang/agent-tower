@@ -57,6 +57,11 @@ const VIEWS = Object.freeze([VIEW, VIEW_SECONDARY]);
 const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
+/* True while the view is on the screen, for Ctrl+N there (package.json), as Claude Code's claude-vscode.sideBarActive:
+   VS Code sets no focusedView for a webview view's page. */
+const ACTIVE = 'agentTower.chat.sideBarActive';
+/* True while the view's page is the chat page that took the focus last (setAhead), so that Ctrl+N there is the view's. */
+const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
@@ -549,6 +554,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   const setAhead = (on) => {
     if (ahead === on) return;
     ahead = on;
+    /* For Ctrl+N (package.json): VS Code's part focus keys do not tell a webview view's page from a chat tab's. */
+    Promise.resolve(vscode.commands.executeCommand('setContext', AHEAD, on)).catch(() => {});
     lookChanged.fire();
   };
 
@@ -572,6 +579,13 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (on === flagged) return;
     flagged = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', SHOWS, on)).catch(() => { flagged = null; });
+  };
+  let shownFlag = null;
+  const markShown = () => {
+    const on = !!view && view.visible === true;
+    if (on === shownFlag) return;
+    shownFlag = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', ACTIVE, on)).catch(() => { shownFlag = null; });
   };
   /* Whether the history list is open on the view's page, as the page says (src/host/history-list.js); the context key
      is set once it opens, and closed again after. */
@@ -793,9 +807,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (view && view !== v) drop();
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       view = v;
-      viewSubs = [v.onDidChangeVisibility(() => lookChanged.fire()), v.onDidDispose(() => {
+      viewSubs = [v.onDidChangeVisibility(() => { markShown(); lookChanged.fire(); }), v.onDidDispose(() => {
         if (view !== v) return;
         view = null;
+        markShown();
         markHistory(false);
         offBlank();
         /* The conversation leaves the view as with a closed tab, and opens again when the view is shown again: the
@@ -804,6 +819,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         drop();
         shown = keep;
       })];
+      markShown();
       if (shown) attach(shown);
       else blank();
       for (const w of [...builtWaiters]) w(v.webview);
@@ -895,6 +911,12 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     refreshHome() {
       if (view && !holder && !making && standbyKey()) { blank(); return; }
       tellHome();
+    },
+    /* Codex wants a sign-in now, as after Log out: the empty view is drawn again, a new conversation's page that has
+       had no first message let go of, so that it shows the home page, Codex's sign-in page while one is wanted. */
+    signInWanted() {
+      if (!view || making) return;
+      if (standing) { drop(); shown = ''; blank(); } else if (!holder) blank();
     },
     /* The conversation made for the empty view while the view shows it before its first message, or ''. */
     standbyOne: () => (holder && standing ? shown : ''),

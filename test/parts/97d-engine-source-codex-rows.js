@@ -415,8 +415,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const side = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.tabBarOpenCodexSidebar') || {};
     const sideCmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.tabBarOpenCodexSidebar') || {};
     eq([side.when, /^navigation@/.test(side.group || ''), sideCmd.title, ['light', 'dark'].every((t) => sideCmd.icon && fs.existsSync(path.join(root, sideCmd.icon[t])))],
-      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'", true, 'Agent Tower: Open Codex in Side Bar', true],
-      'with the setting on sidebar, the button with Codex\'s mark is Agent Tower: Open Codex in Side Bar, named as Claude Code names its buttons, '
+      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'", true, 'Agent Tower: Open Codex Sidebar', true],
+      'with the setting on sidebar, the button with Codex\'s mark is Agent Tower: Open Codex Sidebar, named as Claude Code names its buttons, '
       + 'not as the Codex extension\'s own button beside it');
   }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});

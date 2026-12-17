@@ -23,6 +23,7 @@ const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const C = require('./claude-scrollbar-colors');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const BOX = '#welcome';
 const ROOM = 'start-scroll-room';
@@ -144,7 +145,7 @@ async function run(t) {
         `(${name}) the block stays in the middle of the page between the two lanes`, s && { room: s.room, page: s.page, lanes: s.lanes });
       check(!!s && /calc\(100% - 24px\)/.test(s.mask) && /rgb\(0, 0, 0\) 0px/.test(s.mask),
         `(${name}) at its top the empty page's bottom ${PANEL.fade.bottom}px fade out and its top does not`, s && s.mask);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const top = s ? await thumbOf() : null;
       check(!!top && top.found && near(top.width, PANEL.thumb.width) && near(top.right, PANEL.thumb.right),
         `(${name}) the empty page's thumb is drawn ${PANEL.thumb.width}px wide, ${PANEL.thumb.right}px from the page's right, as the panel's column's`, top);
@@ -164,7 +165,7 @@ async function run(t) {
       check(ended && !!e && e.top > 0, `(${name}) a turn of the wheel over the empty page scrolls it to its end`, e && { top: e.top, end: e.end });
       check(!!e && /rgb\(0, 0, 0\) 16px/.test(e.mask) && /rgb\(0, 0, 0\) 100%/.test(e.mask),
         `(${name}) at its end the empty page's top ${PANEL.fade.top}px fade out and its bottom does not`, e && e.mask);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const end = ended ? await thumbOf() : null;
       check(!!end && end.found && near(end.bottom, PANEL.thumb.bottom) && near(end.width, PANEL.thumb.width),
         `(${name}) at its end the thumb stops ${PANEL.thumb.bottom}px over the empty page's bottom, as the panel's`, end);

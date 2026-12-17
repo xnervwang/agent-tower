@@ -517,7 +517,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
   /* With sidebar the Codex button runs a command of its own, named as Claude Code names its title bar buttons: Codex's
      extension always has a button named Open Codex Sidebar on that bar. The Command Palette keeps Open Codex Sidebar. */
-  assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex in Side Bar');
+  assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex Sidebar');
   assert.equal(palette('agentTower.chat.tabBarOpenCodexSidebar').when, 'false', 'the button\'s command is not in the Command Palette');
   assert.deepEqual(title.map((m) => command(m.command)).filter((x) => x && x.title === 'Open Codex Sidebar'), [],
     'no button on the title bar has the name of the Codex extension\'s own');

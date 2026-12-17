@@ -136,7 +136,12 @@ for (const host of [true, false]) {
       const conv = await standby(w);
       assert.ok(conv && conv.id, 'a conversation for the sidebar');
       if (!host) assert.equal(conv.standsBy(), true, 'which waits for its first message, with no thread');
-      if (host) assert.deepEqual(await w.hostOpen(), [conv.id], 'open in the host');
+      /* The host holds it but does not list it as an open conversation: one that waits for its first message, with no
+         thread, is listed as none (src/agent-host/host.js standsBy). */
+      if (host) {
+        assert.ok(w.hosts[0].moduleApi().record(`codex:${conv.id}`), 'held in the host');
+        assert.deepEqual(await w.hostOpen(), [], 'and not listed as one of its open conversations, as it waits with no thread');
+      }
       conv.dispose();
     } finally { await w.close(); }
   });

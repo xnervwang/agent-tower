@@ -29,5 +29,5 @@ test('Mark as Unread is in the Command Palette with a chat tab in front', () => 
 
 test('run with no argument, as from the Command Palette, both take the conversation of the chat tab in front', () => {
   assert.match(INDEX, /if \(arg !== undefined && !\(arg && arg\.webview === ap\.VIEW_TYPE\)\) return '';\n\s*const tab = activeTab\(\);\n\s*return ap\.isChatTab\(tab\) \? ap\.sessionOfUri\(tab\.input\.uri\) : '';/);
-  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.renameConversation`, async \(arg\) => \{\n\s*const id = conversationOf\(arg\);/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.renameConversation`, async \(arg, given\) => \{\n\s*const id = conversationOf\(arg\);/);
 });

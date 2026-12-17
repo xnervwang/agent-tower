@@ -67,7 +67,8 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more.less > .diff-fo
 }
 
 /* The text of the lines left out, which the page's find reveals: then a box of its own between two hairlines, in the
-   lines' font and size, scrolling past 21 of its lines. */
+   lines' font and in their size as chat.css gives it by the box's width, left to right, scrolling past 21 of its lines
+   with an 8px scrollbar whose thumb is 2px in. */
 body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest[hidden] {
   user-select: none;
 }
@@ -77,10 +78,30 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
   padding: 6px 10px;
   border-block: 1px solid var(--at-box-border);
   font-family: var(--mono);
-  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * .85));
   line-height: 1.5;
   white-space: pre;
   tab-size: 2;
+  direction: ltr;
+  scrollbar-color: auto;
+}
+@container cc-diff (width >= 448px) {
+  body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
+    font-size: var(--cc-chosen-code-size, max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13)));
+  }
+  body:not([data-agent="Codex"]) .tool-diff.cc-row.not-applied > .diff-rest:not([hidden]) {
+    font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
+  }
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
 }
 
 /* A high contrast theme underlines the buttons, with a dashed outline under the pointer, and draws a focused one's ring
