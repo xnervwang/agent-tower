@@ -46,12 +46,12 @@ test('in plan mode the stop button is filled in the plan mode colour: the button
   assert.match(chat, /function paintModePill\(\) \{\n {4}if \(!ownModeMenu\(\)\) return;\n[^]*?document\.body\.dataset\.clMode = value;/);
 });
 
-test('plan mode\'s pill has its own drawn icon, a page with a bar down its left side', () => {
+test('plan mode\'s pill has its own drawn icon, the panel\'s page with three lines', () => {
   assert.match(chat, /plan: 'plan', auto: 'auto',/);
   assert.doesNotMatch(chat, /plan: 'file-text'/);
   const m = /\n {4}plan: \[('[^']+'(?:, )?)+\],\n/.exec(chat);
   assert.ok(m, 'no drawn plan icon');
-  assert.match(m[0], /'M5\.6 2\.2v11\.6'/);
+  assert.match(m[0], /'M4\.4 2\.2h7\.2a1 1 0 0 1 1 1v9\.6a1 1 0 0 1-1 1H4\.4a1 1 0 0 1-1-1V3\.2a1 1 0 0 1 1-1z'/, 'the panel\'s page, its lines in it');
 });
 
 test('a plan row\'s title wraps whole, and is underlined in a high contrast theme', () => {
