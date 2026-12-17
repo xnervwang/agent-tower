@@ -42,7 +42,7 @@ Right-click a read conversation and choose **Mark as Unread**. For an unread con
 
 A conversation counts as read after it's been in front for 1.5 seconds while your VS Code window has focus. The same timing applies to a conversation showing in the [Agent Tower Chat view](chat.md#open-a-conversation-in-the-sidebar) beside the one in front.
 
-You can also mark a conversation unread from its chat tab. Right-click the tab or the chat page and choose **Mark as Unread**, or run **Agent Tower: Mark as Unread** in the Command Palette.
+You can also mark a conversation unread from its chat tab. Right-click the tab or the chat page and choose **Mark as Unread**, or run **Agent Tower: Mark as Unread** in the Command Palette. With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked.
 
 Marking the conversation in front as unread keeps it unread until you switch to another conversation, leave the VS Code window or open the conversation from the list. With another conversation in front, you can mark the one in the **Agent Tower Chat** view unread. It stays unread until you open it from the list, the view stops showing it or the window loses focus.
 
@@ -52,7 +52,7 @@ Ctrl+click a row (Cmd+click on macOS) to add it to the selection or take it out.
 
 Right-click any selected row to open the menu for the selection. That row decides which items you see: a pinned row offers **Unpin** instead of **Pin**.
 
-An item shows a count only if it applies to more than one selected row. For example, with three rows selected and one already pinned, right-clicking an unpinned row shows **Pin 2 Conversations**.
+An item acts on each selected row it applies to. Items for one conversation, such as **Rename** and **Copy Session ID**, aren't in the menu while several rows are selected.
 
 Drag any selected row onto a group or onto **Ungrouped** to move the selection there. Selected archived rows stay where they are.
 
@@ -102,9 +102,9 @@ Choose **Archive Conversations** from the header's menu to archive the conversat
 
 ### Add a conversation from its chat page
 
-From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, titled `Add "<title>" to Group`, lists all groups except the conversation's current group, followed by `New Group...`. Picking `New Group...` prompts you for a name, starting with `New group`.
+From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
 
-If you try to add an archived conversation from its chat page, you'll see `An archived conversation cannot go into a group. Unarchive it first.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
+If you try to add an archived conversation from its chat page, you'll see `This conversation is archived. Unarchive it to add it to a group.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
 
 ## The row menu
 
@@ -118,17 +118,17 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | --- | --- |
 | **Switch to Session** | One row is selected, and its conversation is open in this window or another VS Code window. The conversation comes to the front there |
 | **Resume Session** | One row is selected, its conversation isn't open in a VS Code window, and its agent can open conversations from the list |
-| **Open in Tab**, **Open in Sidebar** | The conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
-| **Open in Agent Tower Chat** | It is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
-| **Rename** | Its agent can rename conversations |
-| **Title Color** | Always, except in Restricted Mode |
+| **Open in Tab**, **Open in Sidebar** | One row is selected, the conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
+| **Open in Agent Tower Chat** | One row is selected, and it is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
+| **Rename** | One row is selected, and its agent can rename conversations |
+| **Title Color** | One row is selected, except in Restricted Mode |
 | **Pin**, **Unpin** | **Pin** when it is neither pinned nor archived; **Unpin** when it is pinned |
-| **New Group from Conversation** | It isn't archived |
+| **New Group from Conversation** | It isn't archived. With several rows selected, it is **New Group from Conversations** |
 | **Add to Group** | It isn't archived, and there is a group to add it to |
 | **Remove from Group** | It is in a group |
 | **Mark as Unread**, **Mark as Read** | Whichever it isn't |
-| **Copy Session ID** | Always, except in Restricted Mode. With several rows selected, it copies each one's ID, one per line |
-| **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | The conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
+| **Copy Session ID** | One row is selected, except in Restricted Mode |
+| **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | One row is selected, and the conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
 | **Make Temporary...** | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | **Archive**, **Unarchive** | **Archive** when it isn't archived; **Unarchive** when it is |
 | **Delete...** | It isn't pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |

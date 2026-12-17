@@ -86,3 +86,34 @@ test('the panel names its conversation to the page, quotes words into it, and re
     fs.rmSync(dir, { recursive: true, force: true });
   } finally { panel.dispose(); }
 });
+
+test('words selected in a reply as the right button went down are in the context even where the selection is gone by the contextmenu event, as on Windows once the page took the focus back', () => {
+  const from = PAGE.indexOf("  /* The words selected in a reply, or ''. */");
+  const to = PAGE.indexOf('  /* Words put into the message box as a quote', from);
+  assert.ok(from > 0 && to > from, 'the page has its menu block');
+  class Element { closest() { return null; } }
+  const listeners = {};
+  const document = { body: { dataset: {} }, addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); } };
+  const fire = (type, ev) => { for (const fn of listeners[type] || []) fn({ type, ...ev }); };
+  const reply = { nodeType: 1, closest: (s) => (s === '.msg.reply' ? {} : null) };
+  let words = '';
+  const window = { getSelection: () => ({ rangeCount: words ? 1 : 0, getRangeAt: () => ({ commonAncestorContainer: reply }), toString: () => words }) };
+  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', PAGE.slice(from, to))(document, window, P, Element, 's', () => false);
+  const context = () => JSON.parse(document.body.dataset.vscodeContext);
+  words = 'describes the project';
+  fire('pointerdown', { button: 2 });
+  words = '';
+  fire('contextmenu', { target: new Element() });
+  assert.deepEqual(context(), P.menuContext({ selected: 'describes the project', session: 's' }), 'the words the right button went down on');
+  fire('contextmenu', { target: new Element() });
+  assert.equal(context().agentTowerChatReplySelected, undefined, 'a menu opened after, with nothing selected, has none');
+  words = 'describes the project';
+  fire('pointerdown', { button: 0 });
+  words = '';
+  fire('contextmenu', { target: new Element() });
+  assert.equal(context().agentTowerChatReplySelected, undefined, 'nor one opened after a left press that dropped them');
+  words = 'holds notes';
+  fire('pointerdown', { button: 2 });
+  fire('contextmenu', { target: new Element() });
+  assert.equal(context().text, 'holds notes', 'words still selected are read as they are');
+});

@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Open diff in the head of a change's row while its permission request waits with its card folded to its title, on a
- * Claude Code page, as the Claude Code panel's new look has it then (media/claude-row-waits.js opensDiff, wired in
- * media/chat.js fill): there with the card folded, not with it open, as before; an OpenCode or Codex page's row as it
- * was; 6px before a write's count of its lines as before a change's counts (claude-row-waits.css). What it opens is the
+ * Claude Code or OpenCode page, as the Claude Code panel's new look has it then (media/claude-row-waits.js opensDiff,
+ * wired in media/chat.js fill): there with the card folded, not with it open, as before; a Codex page's row as it was;
+ * 6px before a write's count of its lines as before a change's counts (claude-row-waits.css). What it opens is the
  * request's change, the file not having been changed yet (src/host/tool-diff.js, the panel's openToolDiff). The rows
  * come from the view model as the engine's events make them. Ids are made up.
  */
@@ -73,7 +73,8 @@ test('opensDiff: a Claude Code page\'s row of an edit or a write, freed by its f
     assert.equal(HR.opensDiff(callOf(made), cardIn(made, true), 'Claude Code'), false, `${tool}: not before the request comes`);
     assert.equal(HR.opensDiff(callOf(settled), cardIn(settled, true), 'Claude Code'), false, `${tool}: nor once answered, which P.opensDiff then has`);
     assert.equal(HR.opensDiff(callOf(done), cardIn(done, true), 'Claude Code'), false, `${tool}: nor once run`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'OpenCode'), false, `${tool}: an OpenCode page's row as it was`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'OpenCode'), true, `${tool}: an OpenCode page's row too`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'OpenCode'), false, `${tool}: there not with the card open either`);
     assert.equal(HR.opensDiff(call, cardIn(asked, true), 'Codex'), false, `${tool}: and a Codex page's`);
   }
   const [, bash] = steps('claude', 'Bash', { command: 'ls' });
@@ -81,7 +82,7 @@ test('opensDiff: a Claude Code page\'s row of an edit or a write, freed by its f
   assert.equal(HR.opensDiff(null, null, 'Claude Code'), false);
 });
 
-test('fill hides Open diff on a waiting row only while its card is open, on a Claude Code page', () => {
+test('fill hides Open diff on a waiting row only while its card is open, on a Claude Code or OpenCode page', () => {
   assert.ok(hiddenOf, 'the line that sets it');
   const [, asked, settled, done] = steps('claude', 'Edit', { file_path: '/w/a.py', ...EDIT }, {
     after: [{ type: 'permissionSettled', requestId: 'p-583', decision: 'allow' }, { type: 'toolResult', id: 'c-583', content: 'The file has been updated successfully.' }],
@@ -92,7 +93,8 @@ test('fill hides Open diff on a waiting row only while its card is open, on a Cl
   assert.equal(hiddenOf(P, HR, call, null, 'Claude Code'), true, 'hidden before the card is drawn');
   assert.equal(hiddenOf(P, HR, callOf(settled), cardIn(settled, false), 'Claude Code'), false, 'shown once answered, as before');
   assert.equal(hiddenOf(P, HR, callOf(done), cardIn(done, false), 'Claude Code'), false, 'and once run');
-  assert.equal(hiddenOf(P, HR, call, cardIn(asked, true), 'OpenCode'), true, 'an OpenCode page\'s waiting row has none, as before');
+  assert.equal(hiddenOf(P, HR, call, cardIn(asked, true), 'OpenCode'), false, 'an OpenCode page\'s waiting row has it with the card folded');
+  assert.equal(hiddenOf(P, HR, call, cardIn(asked, false), 'OpenCode'), true, 'and not with it open');
   assert.equal(hiddenOf(P, HR, call, cardIn(asked, true), 'Codex'), true, 'nor a Codex page\'s');
   assert.equal(hiddenOf(P, null, call, null, 'Claude Code'), true, 'without the module, as before');
 });
@@ -162,4 +164,27 @@ test('the panel opens a waiting edit\'s request\'s change, worked out by the eng
     assert.deepEqual([doc(shown[0][1]), doc(shown[0][2])], [NOW, MADE]);
     assert.equal(fs.readFileSync(file, 'utf8'), NOW, 'the file is left as it is');
   } finally { chat.dispose(); }
+});
+
+test('an OpenCode edit or write waiting with its card folded has Open diff, which opens the request\'s whole file', () => {
+  const FILE = path.join(os.tmpdir(), 'levels.py');
+  const edited = { path: FILE, before: NOW, after: NOW.replace('LEVEL = 3  # was 2', 'LEVEL = 4') };
+  const made = { path: FILE, before: '', after: 'LEVEL = 4\n' };
+  for (const [tool, input, kind, whole] of [
+    ['edit', { filePath: FILE, oldString: 'LEVEL = 3  # was 2', newString: 'LEVEL = 4' }, 'edit', edited],
+    ['write', { filePath: FILE, content: made.after }, 'write', made],
+  ]) {
+    const [, asked] = steps('opencode', tool, input, { diff: whole });
+    const call = callOf(asked);
+    assert.equal(call.change && call.change.kind, kind, `${tool}: the call has its change`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'OpenCode'), true, `${tool}: Open diff with the card folded`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'OpenCode'), false, `${tool}: none with the card open`);
+    assert.equal(hiddenOf(P, HR, call, cardIn(asked, true), 'OpenCode'), false, `${tool}: fill shows it`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'Codex'), false, `${tool}: a Codex page's row has none`);
+    /* OpenCode's request gives the whole file before and after, which is what opens. */
+    assert.deepEqual(toolDiffSides(call, NOW, whole), { before: whole.before, after: whole.after, whole: true }, `${tool}: the request's whole file`);
+  }
+  /* A request with no diff of its own opens what the call's own strings say. */
+  const [, bare] = steps('opencode', 'edit', { filePath: FILE, oldString: 'A', newString: 'B' });
+  assert.deepEqual(toolDiffSides(callOf(bare), NOW, null), { before: 'A', after: 'B', whole: false });
 });

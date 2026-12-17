@@ -52,8 +52,8 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
-  /* A Claude Code page's is the panel's new look's (claude-page-head.test.js). */
-  for (const engine of ['opencode', 'codex']) {
+  /* A Claude Code page's is the panel's new look's, and an OpenCode page's has its buttons (claude-page-head.test.js). */
+  for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
     assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,

@@ -235,7 +235,7 @@ On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside 
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
-Right-click elsewhere on the page and select **Add to Group...** to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New Group...** and name it.
+Right-click elsewhere on the page and select **Add to Group...** to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it.
 
 Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. Press Esc or click anywhere except a button to close it. In Codex, this view also shows **Download image**, zoom buttons and the alt text, plus **Previous image** and **Next image** when the reply has several images.
 
@@ -261,7 +261,7 @@ When a tab shows a conversation's history, its requests don't open diffs. Select
 
 ## Images in replies
 
-You can view local PNG, JPEG, GIF, WebP and SVG images in a reply when the agent uses an absolute path or a `file://` URL. Replies can also show images from `data:` URLs. The chat page can't resolve a relative path because it doesn't know which folder the path starts in. The limit per image is 8 MB for OpenCode and Claude Code, and 32 MB for Codex.
+You can view local PNG, JPEG, GIF, WebP and SVG images in a reply when the agent uses an absolute path or a `file://` URL. Replies can also show images from `data:` URLs. The chat page can't resolve a relative path because it doesn't know which folder the path starts in. The limit per image is 8 MB.
 
 When you use Remote-SSH, the chat page reads the file on the remote machine where the agent wrote it. If the page can't read an image, it shows the reason and the path instead.
 

@@ -427,3 +427,65 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
   color: var(--cc-quiet, var(--at-ink-quiet));
   font-size: var(--small);
 }
+
+/* A question cancelled, or left without an answer by a stopped turn (chat.js marks its row `q-declined`), as the panel's
+   new look draws that row: Declined at the row's end as the pill above, with the arrow that folds its box after it; its
+   dot the quiet ring; no line under its title; and its box framed and filled as a call's box is (the Bash box above),
+   8px by 10px inside its edge, holding only the questions, without Show all options. */
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-result,
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-show-all {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-title {
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  font-weight: 400;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
+  font-weight: 500;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]).vscode-light .question.settled.q-declined .q-state > span:first-child {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .question.settled.q-declined .q-state > span:first-child {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+body:not([data-agent="Codex"]) .question.tl.settled.q-declined::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box {
+  padding: 8px 10px;
+  border: 1px solid var(--cc-well-border);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-declined .q-box {
+  background: var(--cc-well);
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend {
+  padding-bottom: 0;
+}

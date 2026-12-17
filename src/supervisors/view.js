@@ -29,6 +29,7 @@ const titleMarks = require('../title-marks');
 const envelope = require('../envelope');
 const processLines = require('../process-lines');
 const path = require('path');
+const fs = require('fs');
 const notices = require('./notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const noticeTime = require('../notice-time');
@@ -235,11 +236,11 @@ function body(m) {
   }
   const lockWhy = m.stale ? STALE_WHY : m.why === 'managed' ? MANAGED_WHY : '';
   const locked = !!lockWhy;
-  const wrap = (why, html) => (why ? `<span class="box" title="${esc(why)}">${html}</span>` : html);
+  const wrap = (why, html) => (why ? `<span class="box" data-why="${esc(why)}">${html}</span>` : html);
   const named = (e) => `<a href="#" data-open="${esc(e.key)}">${esc(e.name)}</a>`;
-  const role = (r) => (r.role ? `<span class="role ${r.role}" title="${esc(r.role === 'lead' ? LEAD_WHY : observerWhy(r))}">${r.role === 'lead' ? 'Lead' : 'Observer'}</span>`
+  const role = (r) => (r.role ? `<span class="role ${r.role}" data-why="${esc(r.role === 'lead' ? LEAD_WHY : observerWhy(r))}">${r.role === 'lead' ? 'Lead' : 'Observer'}</span>`
     : '<span class="role"></span>');
-  const take = (r) => `<span class="take" title="${esc(locked ? lockWhy : takeWhy(r))}"><button data-lead="${esc(r.key)}"${r.pending || locked ? ' disabled' : ''}>Lead it from here</button></span>`;
+  const take = (r) => `<span class="take" data-why="${esc(locked ? lockWhy : takeWhy(r))}"><button data-lead="${esc(r.key)}"${r.pending || locked ? ' disabled' : ''}>Lead it from here</button></span>`;
   const eyeList = (eyes) => {
     const lead = eyes.find((e) => e.lead), rest = eyes.filter((e) => !e.lead);
     return (lead ? `<span class="poplead">${named(lead)}<span class="tag">lead</span></span>` : '')
@@ -258,27 +259,27 @@ function body(m) {
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
       + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
-      + `${r.supervisor ? `<span class="by" title="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
+      + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
     const why = !free ? 'Every conversation here is a supervisor' : lockWhy;
     const box = `<input type="checkbox" data-group="${esc(g.key)}"${on && on === free ? ' checked' : ''}${m.all || !free || locked ? ' disabled' : ''}${on && on < free ? ' data-mixed="1"' : ''}`
       + `${why ? '' : ` title="${esc(`Every conversation in ${g.name} that is not a supervisor`)}"`}>`;
-    return `<div class="group"><label class="ghead"${why ? ` title="${esc(why)}"` : ''}>${box}<span class="gname">${esc(g.name)}</span>`
+    return `<div class="group"><label class="ghead"${why ? ` data-why="${esc(why)}"` : ''}>${box}<span class="gname">${esc(g.name)}</span>`
       + `<span class="count">${on}/${g.rows.length}</span></label><ul>${g.rows.map(row).join('')}</ul></div>`;
   };
   const lines = pick ? [pick] : [];
   if (m.ledBy) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
-  const notOpen = m.closed ? `, <span class="not-open" title="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
+  const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
   const crown = m.count || m.all || m.newer ? `<span class="crown"> ${titleMarks.CROWN}</span>` : '';
-  const sw = (which, on, label, why) => `<label class="every" title="${esc(locked ? lockWhy : why)}"><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
+  const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
-    + `<span class="acts"${locked ? ` title="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
+    + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
     + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></span></div>`);
   if (m.stale) {
     lines.push('<p class="stale">This window runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so ticks made here cannot be saved '
@@ -290,7 +291,7 @@ function body(m) {
       + `greyed out. To make it one, untick it in the Supervisor panel of ${by.length > 1 ? 'each of them' : 'that supervisor'}, or ask a supervisor, in its own `
       + 'conversation, to move conversations to it.</p>');
   }
-  if (m.full) lines.push(`<p class="full" title="${esc(FULL_WHY)}">This list is full at ${table.MAX_MANAGED} conversations, all of them in use; untick one first.</p>`);
+  if (m.full) lines.push(`<p class="full" data-why="${esc(FULL_WHY)}">This list is full at ${table.MAX_MANAGED} conversations, all of them in use; untick one first.</p>`);
   if (m.closed) {
     lines.push(`<p class="away">${m.closed} ticked conversation${m.closed === 1 ? ' is' : 's are'} not open, so ${m.closed === 1 ? 'it is' : 'they are'} not listed below. `
       + wrap(lockWhy, `<button data-act="untickClosed"${locked ? ' disabled' : ''}>Untick ${m.closed === 1 ? 'it' : 'them'}</button>`) + '</p>');
@@ -326,7 +327,7 @@ color:var(--vscode-checkbox-disabled-foreground,var(--vscode-checkbox-foreground
 input[type=checkbox]:checked:not(:indeterminate)::before,input[type=checkbox]:indeterminate::before{content:'';position:absolute;left:0;top:0;width:16px;height:16px;background:currentColor}
 input[type=checkbox]:checked:not(:indeterminate)::before{clip-path:path('${CHECK}')}input[type=checkbox]:indeterminate::before{clip-path:path('${DASH}')}
 input[type=checkbox]:focus{outline:none}input[type=checkbox]:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
-.box{display:inline-flex}.box input:disabled,.ghead[title] input:disabled{opacity:.4}
+.box{display:inline-flex}.box input:disabled,.ghead[data-why] input:disabled{opacity:.4}
 .role{flex:0 0 4.6em;font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .role.lead{font-weight:600;color:var(--vscode-charts-orange,#d18616)}.role.observer{color:var(--vscode-charts-green,#89d185)}
 body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:color-mix(in srgb,var(--vscode-charts-orange,#d18616) 70%,#000)}
@@ -348,12 +349,40 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 @container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
+/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page, as Claude Code
+   Plus's Supervisor panel draws the explanations it puts on data-why. */
+let kit = null;
+const kitScript = () => {
+  if (kit === null) {
+    try { kit = fs.readFileSync(path.join(__dirname, '..', '..', 'chat', 'media', 'kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { kit = ''; }
+  }
+  return kit;
+};
+
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>${STYLE}</style></head><body><div id="body">${content}</div>
+<script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
+/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on, as Claude
+   Code Plus's Supervisor panel shows it; a list drawn anew takes it away. */
+const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-sup-why', '1'],
+  css: 'z-index:10;padding:6px 8px;border-radius:4px;font-size:.92em;'
+    + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
+    + 'border:1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, #454545));'
+    + 'color:var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground, #ccc));' }) : { show() {}, hide() {} };
+let under = null;
+document.addEventListener('mouseover', (e) => {
+  const t = e.target && e.target.closest ? e.target.closest('[data-why]') : null;
+  if (t === under) return;
+  under = t;
+  if (t) tips.show(t, t.dataset.why); else tips.hide();
+});
+const away = () => { under = null; tips.hide(); };
+document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) away(); });
+window.addEventListener('blur', away);
 /* A group's box shows a part of its conversations ticked as neither ticked nor clear, which only a property can say. */
 const mixed = () => { for (const b of document.querySelectorAll('input[data-mixed]')) b.indeterminate = true; };
 /* The heading's title, cut short where the line has no room for it: the letters that fit and an ellipsis, the colon
@@ -379,7 +408,7 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-const apply = (html) => { document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
+const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
 window.addEventListener('resize', fitTitle);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
    close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */

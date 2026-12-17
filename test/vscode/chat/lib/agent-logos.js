@@ -140,8 +140,9 @@ function readLook() {
 }
 
 /* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the right edge of the
-   log's column and the scrollbar's width, the edges of your message's row and of the reply's, the header's left
-   padding, and the message box's two edges. `vw` is the page's width as clientWidth rounds it and `width` as it is
+   log's column and the scrollbar's width, the edges of your message's row and of the reply's, where the header's
+   title starts its words (inside the title button's padding on a page with the panel's header, inside the header's
+   padding where the title is not shown), and the message box's two edges. `vw` is the page's width as clientWidth rounds it and `width` as it is
    laid out: in a window zoomed out, as on a macOS runner, a page is a whole number of device pixels wide, which is a
    fraction of a CSS pixel more or less than clientWidth says; `dpr` the size of a device pixel in CSS pixels' terms. */
 function readSides() {
@@ -153,7 +154,13 @@ function readSides() {
     dpr: window.devicePixelRatio || 1, logPad: log ? getComputedStyle(log).paddingLeft : '',
     logRight, sb: log ? log.offsetWidth - log.clientWidth : 0,
     user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
-    headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
+    headWords: headWords(head), composer: box(document.getElementById('composer')) };
+  function headWords(h) {
+    if (!h || !h.getClientRects().length) return null;
+    const inside = (e) => { const c = getComputedStyle(e); return r1(e.getBoundingClientRect().left + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.paddingLeft) || 0)); };
+    const title = h.querySelector('.title-text, .page-title');
+    return title && title.getClientRects().length ? inside(title) : inside(h);
+  }
 }
 
 /* Your message's words, its time, the page's strong ink and the theme's foreground, as a canvas paints them. */
@@ -548,7 +555,7 @@ async function run(t) {
     }, label);
     const bars = [
       ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'editor-title'],
-      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex in Side Bar', 'editor-title'],
+      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex Sidebar', 'editor-title'],
     ];
     for (const [where, ours, codex] of bars) {
       await setting('agentTower.chat.tabBarButton', where === 'tab' ? undefined : where);
@@ -829,8 +836,8 @@ async function run(t) {
           const near = v ? Math.max(0.5, 0.5 / v.dpr) : 0.5;
           const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= near;
           const pad = (x) => typeof x === 'string' && Math.abs(parseFloat(x) - side) < 0.05;
-          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
-          check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || pad(v.headPad))
+          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; the header's title at ${v.headWords}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
+          check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headWords === null || at(v.headWords, side))
             && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
           /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the

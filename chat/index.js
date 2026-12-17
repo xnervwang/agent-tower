@@ -2594,9 +2594,13 @@ function start(context, log, gate, channel, core) {
      once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
      The title is the one this window knows, else the one the record of its chat tabs kept. */
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
-  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.nameOfUri(u),
-    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t) => ap.tabName(t),
-    uriOf: (id, t) => ap.uriOf(id, t), viewType: ap.VIEW_TYPE, log });
+  /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
+     is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
+  const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
+  const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
+  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
+    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t, id) => restoredName(id, t),
+    uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
   let namesStarted = false;
   let namesSoon = null;
   const nameRestoredSoon = () => {
@@ -2790,11 +2794,14 @@ function start(context, log, gate, channel, core) {
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
-      /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
-      const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
+      /* A Codex conversation's box asks as Codex Plus's does, the others' as Claude Code's Rename Session Tab; the title
+         it starts with is selected whole. */
+      const codexBox = backend.engineOf(id) === 'codex';
+      const prompt = codexBox ? 'A new title for this Codex conversation' : 'Rename session tab';
+      const empty = codexBox ? 'Enter a title.' : 'Enter a session name';
       const title = typeof given === 'string' && plainTitle(given).trim() ? given
         : await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
-          validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
+          validateInput: (v) => (plainTitle(v).trim() ? null : empty) });
       if (title === undefined || !plainTitle(title).trim()) return false;
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */
@@ -2856,7 +2863,7 @@ function start(context, log, gate, channel, core) {
       const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
       const r = await core.addToGroup(source, id);
       if (r === 'gone') tell('This conversation is not in the Conversations list.');
-      else if (r === 'archived') tell('An archived conversation cannot go into a group. Unarchive it first.');
+      else if (r === 'archived') tell('This conversation is archived. Unarchive it to add it to a group.');
       else if (r === 'refused') tell('Groups change only in a trusted workspace.');
       return r === 'done';
     }),

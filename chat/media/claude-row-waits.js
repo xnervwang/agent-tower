@@ -9,9 +9,9 @@
  * nothing, so it is no button, takes no focus, says nothing of being open or shut and has no arrow, and the change under
  * it is not shown while the card shows it (claude-row-waits.css). The card folded to its title, or answered, gives the
  * row back as it was. With the card folded and the request still waiting, the row opens on its own, once, on its change,
- * a count and an arrow at its right, as the panel's does (freed), and on a Claude Code page with Open diff in its head
- * (opensDiff); unfolded, the card holds it again. Once the request is answered, the row of a call whose card was drawn
- * opens the same way at once, before the call's result comes, as the panel's does (answered). The page paints a row
+ * a count and an arrow at its right, as the panel's does (freed), and with Open diff in its head for an edit or a
+ * write (opensDiff); unfolded, the card holds it again. Once the request is answered, the row of a call whose card was
+ * drawn opens the same way at once, before the call's result comes, as the panel's does (answered). The page paints a row
  * with it in fill (media/chat.js) and draws the row again as the card folds, unfolds or is answered; the tests require
  * this file; the page loads it as window.ClaudeRowWaits before chat.js.
  */
@@ -56,11 +56,12 @@
   }
 
   /* Whether that row, on page `agent`, has Open diff in its head while it is so freed, as the Claude Code panel's row of
-     an edit or a write has it then: on a Claude Code page, for a change that is an edit or a write, the button being
-     shown as on any other row of a change (claude-open-diff.css), there only while the row's change is open under it.
+     an edit or a write has it then: on a Claude Code or OpenCode page, for a change that is an edit or a write, the
+     button being shown as on any other row of a change (claude-open-diff.css), there only while the row's change is
+     open under it.
      It opens the request's change, the file being as it was (src/host/tool-diff.js). */
   function opensDiff(item, ask, agent) {
-    return agent === 'Claude Code' && freed(item, ask) && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && freed(item, ask) && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* Whether row `entry` of call `item` shows its change as a freed row does once the request its call waited on is

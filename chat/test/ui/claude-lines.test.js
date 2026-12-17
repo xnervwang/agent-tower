@@ -32,9 +32,31 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.deepEqual(O.blockedPrompt({ text: two }), { reason: '[a.sh]: first\n  [b.sh]: second', source: 'UserPromptSubmit' }, 'two scripts keep their names in the reason');
   assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message: no tokens' }), { reason: 'no tokens', source: '' });
   assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message.' }), { reason: '', source: '' });
-  assert.match(PAGE, /`A hook blocked the prompt\$\{b\.reason \? `: \$\{b\.reason\}` : ''\}`/);
+  assert.match(PAGE, /words\.append\(el\('span', 'blocked-title', `A hook blocked the prompt\$\{b\.reason \? ':' : ''\}`\)\);\n\s*if \(b\.reason\) words\.append\(' ', el\('span', 'blocked-reason', b\.reason\)\);/,
+    'the title, then the reason in an element of its own');
   assert.match(CSS, /\.notice\.level-local \{[^}]*color: var\(--muted\);/);
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
+});
+
+test('on a Claude Code page a blocked message is three lines, in the inks and the warning colour of the Claude Code panel', () => {
+  const rule = (sel) => {
+    const at = CSS.indexOf(`${sel} {`);
+    assert.ok(at >= 0, `${sel} has a rule`);
+    return CSS.slice(at, CSS.indexOf('}', at));
+  };
+  const P = 'body:not([data-agent="Codex"]) .notice.level-warning';
+  assert.match(rule(`${P} .blocked-head .codicon`), /color: var\(--cc-warning-mark, var\(--vscode-editorWarning-foreground\)\);/);
+  const title = rule(`${P} .blocked-title`);
+  assert.match(title, /color: var\(--at-ink-strong\);/);
+  assert.match(title, /font-weight: 500;/);
+  const reason = rule(`${P} .blocked-reason`);
+  assert.match(reason, /display: block;/, 'the reason under the title');
+  assert.match(reason, /color: var\(--at-fg\);/);
+  const source = rule(`${P} .blocked-source`);
+  assert.match(source, /color: var\(--at-ink-quiet\);/);
+  assert.match(source, /font-size: 1em;/, "the hook at the chat's size");
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-warning-mark: #e1c08d;/,
+    'the warning colour is defined for these pages');
 });
 
 test("a Claude Code pill says Ultracode while it is on, and the command menu's Model section has Thinking and Switch models with their switches", () => {
@@ -184,11 +206,11 @@ test("a Claude Code reply's figures are Claude Code Plus's: cost to three places
   };
   assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 medium');
   assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 medium');
-  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
+  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · sonnet-5-5 medium', 'an OpenCode reply names its model as the Claude Code panel does, its cost its own');
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tl\.state-running\.waiting::before, body\[data-agent="Claude Code"\] \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:not\(\[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');

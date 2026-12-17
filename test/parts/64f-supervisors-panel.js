@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
-  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" title="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
+  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
   'the heading names the supervisor with its crown and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
@@ -81,10 +81,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const h1 = view.body(m1);
   const hs1 = view.body(view.model({ ...svc(tbl1), sessions: () => [list[0], list[5]] }, front, { windows }));
   eq([/<input type="checkbox" data-group="s:Codex" data-mixed="1" title="Every conversation in Codex that is not a supervisor"><span class="gname">Codex<\/span><span class="count">1\/4<\/span>/.test(h1),
-    /<label class="ghead" title="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
+    /<label class="ghead" data-why="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
-  eq([/<span class="box" title="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
-    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" title="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
+  eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
+    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
 
   /* ── A ticked row ── */
@@ -94,16 +94,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const a1 = m2.groups[0].rows.find((r) => r.key === 'codex:A1'), a2 = m2.groups[0].rows.find((r) => r.key === 'codex:A2');
   eq([a1.role, a1.doing, a1.questions, a2.role, m2.observed], ['lead', ['Port the lexer'], 1, 'observer', 1], 'a ticked row has its role, its plan\'s doing row and how many questions it asks');
   const h2 = view.body(m2);
-  eq([/<span class="role lead" title="This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it">Lead<\/span>/.test(h2),
+  eq([/<span class="role lead" data-why="This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it">Lead<\/span>/.test(h2),
     /<span class="doing">Port the lexer<\/span><span class="questions">1 question for you<\/span>/.test(h2),
-    /<span class="role observer" title="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
-    /<span class="take" title="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
+    /<span class="role observer" data-why="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
+    /<span class="take" data-why="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
     /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'its words and hovers are Claude Code Plus\'s');
   eq(/<span class="eyes"[^>]*>.*<span class="pophead">Also managed by 1 other supervisor<\/span><span class="poplead"><a href="#" data-open="codex:O2">Other supervisor<\/a><span class="tag">lead<\/span><\/span>/.test(h2), true,
     'the eye lists the other supervisors, the lead first and marked, each a link');
   const pending = view.model(svc({ 'codex:S1': sup(['codex:A2']), 'codex:O2': sup(['codex:A2']) }, { 'codex:A2': { lead: 'codex:O2', term: 1, pending: { to: 'codex:S1', at: NOW } } }), front, { windows });
   const hp = view.body(pending);
-  eq([/title="Being handed over to this supervisor; it leads it once &quot;Other supervisor&quot; has sent its hand-over note">Observer/.test(hp), /<button data-lead="codex:A2" disabled>/.test(hp)], [true, true],
+  eq([/data-why="Being handed over to this supervisor; it leads it once &quot;Other supervisor&quot; has sent its hand-over note">Observer/.test(hp), /<button data-lead="codex:A2" disabled>/.test(hp)], [true, true],
     'while it is being handed over to this supervisor the hover says so and the button is greyed out');
 
   /* ── An unread reply as the session list has it ── */
@@ -139,7 +139,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/This window runs an earlier build of Agent Tower than the one that wrote the supervisors' list.*<button data-act="reload">Reload Window<\/button>/.test(stale), /data-act="selectAll" disabled/.test(stale)], [true, true],
     'a window of an earlier build than the one that wrote the list says so, greys the list out and offers Reload Window');
   const full = view.body(Object.assign(view.model(svc({ 'codex:S1': sup([]) }), front, { windows }), { full: true }));
-  eq(/<p class="full" title="In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour\.">This list is full at 100 conversations, all of them in use; untick one first\.<\/p>/.test(full), true,
+  eq(/<p class="full" data-why="In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour\.">This list is full at 100 conversations, all of them in use; untick one first\.<\/p>/.test(full), true,
     'a full list says so, with what counts as in use');
 
   /* ── Empty states ── */
@@ -226,4 +226,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const page = view.shell('', 'n0nce', 'csp');
   eq([/select\[data-subject\]'\)\) \{[^}]*vscode\.postMessage\(\{ type: 'subject', key: t\.value \}\)/.test(page), /if \(picking\(\)\) held = e\.data\.html/.test(page)], [true, true],
     'the page sends the choice, and keeps a new list back while the box is open so that it does not close under the pointer');
+  eq([/var agentTowerKit = \(function/.test(page), /agentTowerKit\.labels\(\{ mark: \['data-sup-why', '1'\]/.test(page),
+    /background:var\(--vscode-editorHoverWidget-background/.test(page), /border:1px solid var\(--vscode-editorHoverWidget-border/.test(page),
+    /closest\('\[data-why\]'\)[\s\S]*tips\.show\(t, t\.dataset\.why\)/.test(page), /const apply = \(html\) => \{ away\(\);/.test(page)],
+  [true, true, true, true, true, true],
+  'an explanation on data-why shows in a box the page draws in VS Code\'s hover colours, as Claude Code Plus\'s panel shows it, and a new list takes it away');
 };

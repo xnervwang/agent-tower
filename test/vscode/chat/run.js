@@ -216,6 +216,7 @@ const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
 const stepGuard = require('./lib/step-guard');
+const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
@@ -552,18 +553,31 @@ async function main() {
     const pg = on || page;
     await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
+    /* The webview's frame put back where VS Code draws it, and the part cut out even where the element's own screenshot
+       misses it (lib/shot-place.js); either one is said in the step's note. */
+    const notes = note ? [note] : [];
+    const scrolled = await shotPlace.overlayScroll(pg);
+    if (scrolled.length) {
+      const said = `the webview's frame was scrolled by ${scrolled.map((s) => `${s.top}px down, ${s.left}px right`).join(' and ')} and is put back at 0 for this picture`;
+      console.log(`  note  ${name}: ${said}`);
+      notes.push(said);
+    }
     const full = path.join(shots, `${name}-full.png`);
     await pg.screenshot({ path: full });
     let image = full;
     if (part) {
       const el = await pg.$(part);
-      if (el) { image = path.join(shots, `${name}.png`); await el.screenshot({ path: image }); }
+      if (el) {
+        const cut = await shotPlace.cutPart(pg, el, path.join(shots, `${name}.png`));
+        if (cut.image) image = cut.image;
+        if (cut.note) { console.log(`  note  ${name}: ${cut.note}`); notes.push(cut.note); }
+      }
     }
     /* The size of `image`, from its PNG header. */
     const head = fs.readFileSync(image);
     const size = { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
     steps.push({ name, features: features || [name], expect, unchanged, image: path.basename(image), full: path.basename(full),
-      previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(note ? { note } : {}) });
+      previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(notes.length ? { note: notes.join('; ') } : {}) });
     previous = full;
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
     void frame;
@@ -945,19 +959,22 @@ async function main() {
           const shown = (e) => !!e && e.getClientRects().length > 0;
           return think && reply && tool && words && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
             ? { userToThink: dot(think) - at(user.querySelector('.user-box')).bottom, thinkToRemark: dot(reply) - dot(think), thinkToWords: at(words).top - at(think).bottom,
-              wordsToTool: dot(tool) - at(words).bottom,
+              wordsToTool: at(tool).top + 14.5 - at(words).bottom,
+              toolDot: dot(tool), toolName: (() => { const n = tool.querySelector(':scope > .tool-head .tool-name'); return n ? at(n).top + at(n).height / 2 : null; })(),
               replyDot: getComputedStyle(reply, '::before').display,
               timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
         /* The panel's new look puts a thinking row's dot 29.25px below your message's box. The reply's one line before
            its first call is a remark, a step with a dot (chat.js remarkRows), whose panel draws that dot 40px below the
-           thinking row's, its words 15px below the thinking row and the call's dot 30.25px below them. */
+           thinking row's, its words 15px below the thinking row and the call's dot 30.25px below them, where its row's
+           first line is, which here is the line of the row's time; the dot itself is level with the call's name under
+           that line, as on a Claude Code page (chat.css). */
         check(!!spacing && Math.abs(spacing.userToThink - 29.25) <= 1.5 && Math.abs(spacing.thinkToRemark - 40) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2
-          && Math.abs(spacing.wordsToTool - 30.25) <= 3
+          && Math.abs(spacing.wordsToTool - 30.25) <= 3 && spacing.toolName !== null && Math.abs(spacing.toolDot - spacing.toolName) <= 1
           && spacing.replyDot === 'block' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
+          "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's row's first line about 30px below the words, its dot level with the call's name; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
            Plus writes them. */
@@ -4313,6 +4330,9 @@ async function main() {
     /* A Claude Code conversation whose transcript is over 5 MiB opened from it: from its last compaction, the turns
        before it coming in above the compaction's line once the log is scrolled to its top (lib/claude-older-pages.js). */
     if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
+    /* The same conversation with its compaction inside a turn: the page opens with the rest of that turn's reply alone
+       under the compaction's line (lib/claude-older-half.js). */
+    if (!real && step('claude-older-half')) await require('./lib/claude-older-half').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
     /* The line across a Claude Code page's log once Default is picked again from the model menu, which names the model
        the program set, and the menu's foot on the inside of the message box's edge, in a dark and a light theme, on the
        stand-in claude program (lib/claude-switch-default.js). */
@@ -4789,6 +4809,13 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
+    if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
+    if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
+    /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
+       it, as Codex Plus's rail on Codex's page, on the stand-in app-server (lib/cx-jumpbar.js). */
+    if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });
     /* The header of a Claude Code conversation in a tab as the panel's new look draws it: its 28px buttons 2px apart
        with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
        the title's box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-page-head.js). */
@@ -4875,6 +4902,27 @@ async function main() {
        the row folds; the removed lines folded into "N more removed lines" among them; a box of 40 lines scrolled to
        its last; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-find-rest.js). */
     if (!real && step('claude-find-rest')) await require('./lib/claude-find-rest').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code question cancelled from its card's close button, its row in the log as the Claude Code panel's new
+       look draws it: "Declined" as a pill at the end of its title's line, its dot an empty ring in the quiet ink, its box
+       framed and filled as a call's box with only the questions in it, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-ask-declined-row.js). */
+    if (!real && step('claude-ask-declined-row')) await require('./lib/claude-ask-declined-row').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* /review with agentTower.chat.codex.reviewDelivery at 'detached' on a Codex page: the review's conversation opens
+       in a tab of its own, and the row left where /review was typed brings it to the front (lib/cx-reviewopen.js). */
+    if (!real && step('cx-reviewopen')) await require('./lib/cx-reviewopen').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* The approval mode menu on a Codex page drawn as Codex's permissions dropdown (lib/cx-apprmenu.js). */
+    if (!real && step('cx-apprmenu')) await require('./lib/cx-apprmenu').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex sub-agent with no spawning call, which ran no step, drawn as the shared Agent row (lib/cx-subrow.js). */
+    if (!real && step('cx-subrow')) await require('./lib/cx-subrow').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
+       (lib/cx-cardfold.js). */
+    if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A code review on a Codex page, in a tab and in the side bar: its prompt drawn as a message of yours, and the review's
+       work folded into Worked under it, on the stand-in app-server (lib/cx-cxreview.js). */
+    if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A message a UserPromptSubmit hook blocked, in three lines in the Claude Code panel's inks and warning colour, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-hook-blocked.js). */
+    if (!real && step('claude-hook-blocked')) await require('./lib/claude-hook-blocked').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

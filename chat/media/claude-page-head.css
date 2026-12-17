@@ -135,6 +135,12 @@ body.vscode-high-contrast #pageHead.cc-head .title-group:has(> .title-text:enabl
   color: var(--cc-ink-strong);
 }
 
+/* An OpenCode conversation's title is a heading (src/ui/claude-page-head.js heading()), its words where the title
+   button's start, 6px in from the header's padding. */
+body:not([data-agent="Codex"]) #pageHead.cc-head > .page-title {
+  padding-left: 6px;
+}
+
 /* ---------- the buttons ---------- */
 
 body:not([data-agent="Codex"]) #pageHead.cc-head .page-acts {
