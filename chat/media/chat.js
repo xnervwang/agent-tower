@@ -5677,8 +5677,10 @@
      key and written by it; without, the key it had. */
   function planDenyKey(entry, commented) {
     if (!entry.denyRow) return;
-    if (commented && !('keyBeforeNotes' in entry)) { entry.keyBeforeNotes = entry.denyKey; entry.denyKey = '2'; }
-    else if (!commented && 'keyBeforeNotes' in entry) {
+    if (commented) {
+      if (!('keyBeforeNotes' in entry)) entry.keyBeforeNotes = entry.denyKey;
+      entry.denyKey = '2';
+    } else if ('keyBeforeNotes' in entry) {
       if (entry.keyBeforeNotes === undefined) delete entry.denyKey; else entry.denyKey = entry.keyBeforeNotes;
       delete entry.keyBeforeNotes;
     }

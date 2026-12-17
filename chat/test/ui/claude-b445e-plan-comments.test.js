@@ -83,7 +83,8 @@ test("the card lists the comments as the panel's new look: no title shown, numbe
 test('the page lists them so in the new look, and with comments the box for other words is 2', () => {
   assert.match(PAGE, /entry\.notesBox\.classList\.toggle\('numbered', NEW_LOOK\);\n\s*if \(NEW_LOOK\) entry\.notesBox\.replaceChildren\(\.\.\.PN\.cardList\(document, notes, \(n\) => noteRemove\(entry\.item\.requestId, n\.id\)\)\.childNodes\);/);
   assert.match(PAGE, /planDenyKey\(entry, notes\.length > 0\);/);
-  assert.match(PAGE, /if \(commented && !\('keyBeforeNotes' in entry\)\) \{ entry\.keyBeforeNotes = entry\.denyKey; entry\.denyKey = '2'; \}/, 'numbered 2 with comments');
+  assert.match(PAGE, /if \(commented\) \{\n\s*if \(!\('keyBeforeNotes' in entry\)\) entry\.keyBeforeNotes = entry\.denyKey;\n\s*entry\.denyKey = '2';/,
+    'numbered 2 with comments, each time the card is drawn, after the answers were numbered for a command (commandKeys)');
   assert.match(PAGE, /const shown = entry\.denyKey \|\| '4';\n\s*if \(key && key\.textContent !== shown\) key\.textContent = shown;/, 'and back to 4 without');
   assert.match(PAGE, /if \(entry && entry\.denyKey === '2' && \/\^\[2-4\]\$\/\.test\(e\.key\)\) \{ if \(e\.key === '2' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); \} return; \}/,
     '2 takes the focus to the box, 3 and 4 answer nothing');
