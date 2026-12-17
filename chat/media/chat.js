@@ -10710,7 +10710,7 @@
     /* Only what is left and what a click does, as the panel's box over its ring has them before anything is in use. */
     ctxBox.classList.toggle('ctx-brief', AGENT !== 'Codex' && out.length <= 2);
   }
-  /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
+  /* 7px above the message box, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
      (agentTower.chat.contextUsageThreshold), as when /context opens the box. */
   function placeCtxBox() {
     const d = dock.getBoundingClientRect();
