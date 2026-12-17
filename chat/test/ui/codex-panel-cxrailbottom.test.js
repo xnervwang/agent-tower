@@ -168,3 +168,12 @@ test('the bar keeps its width with the request in the log, or the rail hidden', 
     done();
   }
 });
+
+test("the settings card's box to change a setting is 7rem wide at most, narrower in a card too narrow for it", () => {
+  const TL = read('media', 'codex-timeline.css');
+  assert.equal(value(rule(TL, '.cx-settings-row'), 'grid-template-columns'), 'minmax(0, 1fr) auto auto minmax(0, 7rem)',
+    'the last column, the box, shrinks with the card rather than running past its side and under the rail');
+  const boxRule = rule(TL, '.cx-settings-effort, .cx-settings-limit');
+  assert.equal(value(boxRule, 'width'), '100%', 'the box fills its column');
+  assert.equal(value(boxRule, 'min-width'), '0', 'and a select or number box gives up its own least width');
+});

@@ -524,9 +524,11 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A setting's name, what it is now, an arrow and the box to change it: the box 7rem wide, narrower in a card too
+   narrow for it, so that it stays inside the card. */
 .cx-settings-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 7rem);
   align-items: center;
   gap: 4px 8px;
 }
@@ -539,7 +541,8 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   color: var(--muted);
 }
 .cx-settings-effort, .cx-settings-limit {
-  width: 7rem;
+  width: 100%;
+  min-width: 0;
 }
 .cx-settings-error {
   color: var(--vscode-errorForeground);
