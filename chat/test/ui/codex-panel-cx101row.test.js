@@ -343,7 +343,7 @@ test("the page keeps the host's last word on the sub-agents for its placeholder"
   assert.equal(asks(), 'Ask for follow-up changes', 'before the host says anything, the log alone: stopped');
   p.hear({ type: 'codexAgents', agents: [MINE], canStop: true });
   assert.equal(asks(), 'Ask for follow up changes or @ to tag an agent', 'the host says it runs again, as the panel shows it');
-  assert.equal(CH.agentsShown(p.state.items), true, 'chat.js\'s own agentsShown() call agrees, by the host\'s word');
+  assert.equal(CH.agentsShown(p.state.items), true, 'agentsShown(items), as chat.js calls it, agrees, by the host\'s word');
   p.hear({ type: 'codexAgents', agents: [], canStop: false });
   assert.equal(asks(), 'Ask for follow-up changes');
 }));

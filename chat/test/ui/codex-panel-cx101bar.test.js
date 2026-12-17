@@ -74,9 +74,9 @@ const NARROW_BOX = '@container composer (max-width: 400px)';
  * +, /, the context ring and the information, Focus view and sound buttons 26px each; the model's name 106px; IDE
  * context 96px with its words and 28px as its icon alone; the approval mode 122px and 26px; Plan 60px and 28px; the
  * send button 30px; the agent map's pill ("goal blocked") 90px. Parts are 2px apart and the row is 45px narrower than
- * the page. `fits(line, off)` answers rowLayout: do the parts left in the row (with `line`, also those moved to the
- * line under it) fit on one line once the words in `off`
- * are given up? In a row no wider than 440px the approval mode shows only its icon (codex-chrome.css).
+ * the page. `fits(line, off)` answers rowLayout: once the words in `off` are given up, do the parts fit, all on one
+ * line or, with `line`, the row's parts and the moved ones each on their own line? In a row no wider than 440px the
+ * approval mode shows only its icon (codex-chrome.css).
  */
 const GAP = 2;
 function rowAt(page, { plan = false, pill = false } = {}) {
@@ -141,7 +141,7 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order'),
     'on the model\'s line, as the editor selection\'s chip (.ctx-pill) is on the other pages');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill'), 'order'),
-    'after the ring when the ring has gone up to the model\'s line too, as the selection\'s chip does');
+    'after the ring when the ring has gone up to the model\'s line too, where the selection\'s chip goes then');
   /* The buttons' line of a new conversation then: +, /, the spacer, the information, Focus view and sound buttons, and
      the send button's group with the approval mode as its icon; the row is the side bar less its frame, the page's
      sides, the box's border and the row's padding. */

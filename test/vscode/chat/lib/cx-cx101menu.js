@@ -15,9 +15,10 @@
  *                          the mode in use; Cancel and a click beside the dialog leave the mode as it was, Confirm
  *                          turns Full access on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground as
- *   theme                  its background and the dropdowns' background colour as its text
+ *   theme                  its background and the theme's dropdown background colour as its text
  *
- * The unit check chat/test/ui/codex-panel-cx101menu.test.js reads the same CSS rules and the page's code for them.
+ * The unit check chat/test/ui/codex-panel-cx101menu.test.js checks the same behaviour in the CSS rules and the page's
+ * code.
  */
 const cx = require('./cx-timeline-rows');
 
@@ -152,7 +153,7 @@ async function run(t) {
     await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
     const tip = await until(() => chat.evaluate(readTip), 5000);
     check(!!tip && tip.light && tip.bg === tip.fg && tip.colour === tip.dd,
-      'in Light 2026 the approval mode\'s hover has the theme\'s foreground as its background and the dropdowns\' background colour as its text, as Codex\'s tooltip does in that theme', tip);
+      'in Light 2026 the approval mode\'s hover has the theme\'s foreground as its background and the theme\'s dropdown background colour as its text, as Codex\'s tooltip does in that theme', tip);
     await shot('cx101menu-3-light-hover', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A Codex conversation in a tab in a light theme; over the approval mode\'s button in the row under the message box a small rounded hover box, dark with light words, "Change permissions".' });
   } finally {

@@ -8,8 +8,8 @@
  *  - of a turn, a question of Codex's own (request_user_input) comes before an approval, and an approval before an
  *    MCP server's form, the latest of each kind first;
  *  - the others wait out of sight in the log: an approval hidden where it was asked, and a question's card moved from
- *    the dock over the message box (where chat.js puts it) back to its hidden place in the log, so that no key
- *    answers a request that is not shown;
+ *    the dock over the message box (where chat.js puts it) back to its hidden place (its askSlot) in the log, so that
+ *    no key answers a request that is not shown;
  *  - once the one shown is answered, the next appears; a request answered while it waited is left to chat.js.
  */
 const test = require('node:test');

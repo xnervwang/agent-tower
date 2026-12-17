@@ -14,8 +14,8 @@
  *   - for a change of one file, the line under the question with the file's folder and the counts of lines added and
  *     removed (chat.js OCFILE and paintOcFileLine, claude-look.css .cc-file-line and .cc-file-effect,
  *     claude-file-named.css);
- *   - the marks and line numbers of its change (claude-diff-colors.css), through selector items for the card beside
- *     the rules it shares with a call's row (.tool-diff.cc-row);
+ *   - the marks and line numbers of its change (claude-diff-colors.css), through selector items for the Codex card
+ *     added to the rules that the other pages' cards share with their call rows (.tool-diff.cc-row);
  *   - the card narrowed on a low view (claude-view-under.css).
  *
  * On Claude Code and OpenCode pages each rule keeps its specificity: `[data-agent]` weighs the same as
@@ -149,15 +149,15 @@ test('claude-card-diff.css draws the lines of a request card\'s change box on a 
   for (const { s, r } of codex) {
     assert.ok(s.includes('.perm-diff'), `${s} is a request card's`);
     assert.ok(!s.includes('.cc-row') && !/\.tool-diff\b/.test(s), `${s} is not a call row's`);
-    /* It weighs the same as the other pages' item it pairs with in the same rule; the Codex items and the other
-       pages' items are in the same order. */
+    /* This Codex item weighs the same as the other pages' item it pairs with in the same rule; the Codex items and the
+       other pages' items are in the same order. */
     const other = r.sels.filter((x) => x.includes(NOT_CODEX))[r.sels.filter(codexItem).indexOf(s)];
     assert.ok(other, `${s} sits beside the other pages' item`);
     assert.deepEqual(weight(s), weight(other), s);
   }
   assert.ok(ruleOf(css, 'body[data-agent] .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines 10px in');
   assert.ok(ruleOf(css, 'body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines lifted in a dark theme');
-  assert.ok(ruleOf(css, 'body:not([data-agent="Codex"]) .md pre code'), 'a Codex page\'s reply code keeps its own rules');
+  assert.ok(ruleOf(css, 'body:not([data-agent="Codex"]) .md pre code'), 'the rule for reply code leaves a Codex page out');
 });
 
 test('claude-diff-colors.css draws the marks and line numbers of a request card\'s change on a Codex page, but not its call rows', () => {
@@ -175,7 +175,7 @@ test('claude-diff-colors.css draws the marks and line numbers of a request card\
     'body[data-agent] .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign', 'body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n']) {
     assert.ok(ruleOf(css, sel), `${sel} on every page's card`);
   }
-  assert.ok(!all.some((r) => r.sels.some((x) => x.includes(CODEX) && !x.includes(NOT_CODEX) && /\.tool-state|\.focus-line/.test(x))), 'a Codex page\'s call rows keep their own .tool-state and .focus-line rules');
+  assert.ok(!all.some((r) => r.sels.some((x) => x.includes(CODEX) && !x.includes(NOT_CODEX) && /\.tool-state|\.focus-line/.test(x))), 'no Codex item touches a call row\'s .tool-state or .focus-line');
 });
 
 test('claude-box-cap.css, claude-view-under.css and claude-file-named.css apply on every page', () => {

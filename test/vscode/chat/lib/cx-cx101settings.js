@@ -35,7 +35,8 @@ function readSettings() {
   const kept = ['infoBtn', 'sound', 'ring'].map(inRow);
   const others = tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [];
   const lines = [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim());
-  /* Where the line's text starts compared with the reply's text, and whether the line's row has a timeline dot. */
+  /* Where the line's text starts compared with the text of Codex's reply, and whether the line's row has a timeline
+     dot. */
   const lineAt = (() => { const n = [...document.querySelectorAll('#log .cx-form-wait .cx-line-label, #log .cx-form-line .cx-line-label')].find((x) => box(x).shown); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const replyAt = (() => { const n = [...document.querySelectorAll('#log .msg.reply .md')].pop(); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const done = document.querySelector('#log .question.cx-form-done');
