@@ -82,7 +82,9 @@ async function quiet(t, chat) {
   check(loud.length === 1 && loud[0].text.includes('Noted, nothing to do.'), 'of the four replies only the one in words shows: "-", [[quiet]] and [[quiet]] after a command are hidden, as on the other pages', log.replies);
   check(!log.replies.some((r) => r.shown && (/\[\[quiet\]\]/.test(r.text) || r.text === '-' || r.text === '')),
     'no dash, no empty list and no "[[quiet]]" in words on the page', log.replies);
-  check(log.figures.length === 4 && log.figures.filter((r) => r.shown).length <= 1, "the three quiet turns' figures are hidden with their replies", log.figures);
+  /* A Codex page draws the figures of a turn that answered in words inside its reply; each quiet turn's are a row of
+     their own, hidden with the reply. */
+  check(log.figures.filter((r) => !r.shown).length >= 3, "the three quiet turns' figures are hidden with their replies", log.figures);
   check(log.tools.length >= 1 && log.tools.every((r) => !r.shown), 'the command run before a [[quiet]] reply is hidden with it', log.tools);
   await CTR.pointerAway(chat);
   await shot('cx-mapquiet-quiet', { features: ['codex-quiet-reply-hidden'], part: '#workbench\\.parts\\.editor',
