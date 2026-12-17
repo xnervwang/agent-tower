@@ -75,8 +75,9 @@
  * Its work left running in the background shows on its page: the row of a command run in the background has a hollow
  * ring until the command ends, then how it ended, and a turn goes on across a reload of the window with
  * agentTower.chat.runInBackground off (lib/t7-bg-ring.js); the Agent map lists that command and a claude --bg session, with the
- * command's details and Output (lib/t7-bg-map.js); and Focus view's folded row says Thinking…, Started a command and why
- * Run in background did not move a call (lib/t7-bg-focus.js).
+ * command's details and Output (lib/t7-bg-map.js); a claude -p worker's Stop ends its process, and a claude --bg
+ * session that fails turns its card's dot and tells the conversation in a notice (lib/t7-bg-ends.js); and Focus view's
+ * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -3848,6 +3849,7 @@ async function main() {
     if (!real && step('claude-find')) await require('./lib/claude-find').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('t7-bg-ends')) await require('./lib/t7-bg-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
