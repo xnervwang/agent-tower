@@ -1825,7 +1825,13 @@
       if (link) { paintLink(entry, item, link, open); return; }
       const asks = everydayRequest(req, prose());
       for (const b of entry.decide || []) if (b && b.dataset && b.dataset.decision === 'acceptWithExecpolicyAmendment' && asks.command) b.hidden = true;
-      if (entry.cardDiff && asks.edit) entry.cardDiff.hidden = true;
+      if (entry.cardDiff && asks.edit) {
+        entry.cardDiff.hidden = true;
+        /* chat.js held the box in the card before this (claude-box-cap.js); hidden here, it lets go of it and of the
+           row under it. */
+        const cap = typeof window !== 'undefined' ? window.ClaudeBoxCap : null;
+        if (cap && entry.el.ownerDocument) cap.paint(entry.el, entry.el.ownerDocument);
+      }
       const kind = childOf(entry.heading, 'perm-label');
       const risk = open && highRisk(req);
       if (kind) {

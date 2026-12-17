@@ -231,6 +231,19 @@ test('a Codex change of one file has the folder line with its lines added and re
   assert.equal(command.fileLine, undefined, 'a command has no such line');
 });
 
+test('a change box Codex hides in the everyday detail mode lets go of the row under it, held a moment before', () => {
+  const timeline = read('codex-timeline.js');
+  const at = timeline.indexOf('    function paintPermission(entry, item) {');
+  const body = timeline.slice(at, timeline.indexOf('\n    }\n', at));
+  assert.match(body, /if \(entry\.cardDiff && asks\.edit\) \{\n\s*entry\.cardDiff\.hidden = true;[\s\S]*?if \(cap && entry\.el\.ownerDocument\) cap\.paint\(entry\.el, entry\.el\.ownerDocument\);\n\s*\}/);
+  /* That paint lets the hidden box go: its row is removed (claude-box-cap.js paint, releaseBox). */
+  const cap = read('claude-box-cap.js');
+  assert.match(cap, /const list = box && !box\.hidden \? box\.querySelector\(':scope > \.diff-rows'\) : null;\n\s*const shown = list \? box : null;\n\s*if \(shown !== s\.box\) \{ releaseBox\(s\);/);
+  assert.match(cap, /function releaseBox\(s\) \{[\s\S]*?s\.row\.remove\(\);/);
+  /* chat.js paints the request with Codex's painter after it held the box. */
+  assert.ok(PAGE.indexOf('if (window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);') < PAGE.indexOf('    if (CT) CT.paintItem(entry, item);'));
+});
+
 test('Codex\'s own sheets and timeline draw no change box of their own on the request card', () => {
   for (const sheet of fs.readdirSync(MEDIA).filter((f) => /^codex-.*\.css$/.test(f))) {
     const css = read(sheet).replace(/\/\*[\s\S]*?\*\//g, '');
