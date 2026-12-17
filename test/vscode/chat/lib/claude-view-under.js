@@ -13,8 +13,11 @@
  * 64px under 300), its height at most from that room, its padding over and under (8px under 360), its command box 1px
  * over and under its lines and 2px higher under 360, the row under the box 2px over what follows it under 400 and the
  * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
- * higher under 360. The same in Dark Modern and Light Modern. Every length within half a pixel. The channel setting, the
- * theme, the layout and the tab are put back as they were.
+ * higher under 360. The same in Dark Modern and Light Modern. Then a write's card (the turn of
+ * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
+ * and then two, its change keeping 3.4 em of the panel's box under 400, and no margin under the change, its last block,
+ * there. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
+ * were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -22,6 +25,8 @@ const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
+/* The turn that asks to write a file and then to edit it (helper/stand-in-turns/claude-card-diffbox.js). */
+const DIFF_TURN = '[turn:claude-card-diffbox]';
 const WIDTH = 346;
 /* The views aimed at, one in each step and one over them all. */
 const AIMS = [640, 540, 440, 380, 345, 315, 285];
@@ -50,6 +55,20 @@ function readCard() {
     fold: fold && px(cs(fold).marginTop),
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
   };
+}
+
+/* In the page: the open write's card, its folder and its change. */
+function readWrite() {
+  const diff = document.querySelector('.permission:not(.settled) > .perm-diff:not([hidden])');
+  if (!diff || !diff.getClientRects().length) return null;
+  const card = diff.closest('.permission');
+  const dir = card.querySelector('.cc-file-dir');
+  const px = (v) => parseFloat(v) || 0;
+  const m = getComputedStyle(diff).minHeight.match(/min\(size,\s*([\d.]+)px\)/);
+  return { page: innerHeight, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'), size: px(getComputedStyle(card).fontSize),
+    chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
+    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
 }
 
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -153,25 +172,60 @@ async function run(t) {
       check(!!seen[want], `the card was laid out under the steps "${want || 'none'}"`, Object.keys(seen));
     }
 
-    /* Light Modern, under 360: the same measures. */
+    /* Light Modern, under 360: the same measures, at the same view. */
     const lowest = Object.values(seen).find((y) => y.under === '600 480 400 360');
     if (lowest) {
       await layout(share, Math.min(1, Math.max(0.12, (lowest.view + less) / groupPage)));
-      await settle((y) => listed(y) && near(y.view, lowest.view, 2));
+      const dark = await settle((y) => listed(y) && y.under === lowest.under && y.dark);
       await theme('Default Light Modern');
-      const lit = await settle((y) => listed(y) && y.light);
-      check(!!lit && lit.light && lit.under === lowest.under && near(lit.around, lowest.around) && near(lit.max, lowest.max) && near(lit.padTop, lowest.padTop)
-        && near(lit.box.padTop, lowest.box.padTop) && near(lit.desc && lit.desc.bottom, lowest.desc && lowest.desc.bottom),
+      const lit = await settle((y) => listed(y) && y.light && near(y.view, dark.view));
+      check(!!lit && lit.light && near(lit.view, dark.view) && lit.under === dark.under && near(lit.around, dark.around) && near(lit.max, dark.max) && near(lit.padTop, dark.padTop)
+        && near(lit.box.padTop, dark.box.padTop) && near(lit.desc && lit.desc.bottom, dark.desc && dark.desc.bottom),
       'in Light Modern the card under 360 lists the same steps and has the same margin, height at most and paddings as in Dark Modern',
-      lit && { under: [lowest.under, lit.under], around: [lowest.around, lit.around], max: [lowest.max, lit.max] });
+      lit && { view: [dark.view, lit.view], under: [dark.under, lit.under], around: [dark.around, lit.around], max: [dark.max, lit.max] });
       await shot('claude-view-under-02-light', { features: ['claude-view-under'], part: EDITOR,
         expect: `A Claude Code chat tab ${WIDTH} pixels wide in Light Modern, low, with the card "Allow this bash command?" over the message box, its padding over the title and under the answers a little less than in the first screenshot. Its command box starts "$ echo" with the letters abcdefghij over a few lines only, its lines close to its top and foot, then the row with "More" and "End of command", "Write a long run of letters" right over the answers 1 to 4 with no gap left under it. The card may scroll; nothing of it is drawn over the message box.` });
+      await theme('Default Dark Modern');
+      await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     }
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
     await until(async () => { const y = await f.evaluate(readCard); return y && y.text.includes(CAP.midFile) ? true : null; }, 30000, 300);
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+
+    /* A write's card: over 400 and under it, its folder line and its change. */
+    await layout(share, 1);
+    const sentWrite = await k.send(f, log, DIFF_TURN);
+    check(sentWrite && !!(await k.readIn(log, (w) => w.startsWith(DIFF_TURN))), 'the second message goes to the stand-in program', sentIn(log));
+    const isWrite = (y) => !!y && y.view > 0 && y.under !== null && y.under === stepsFor(y.view, y.size).filter((v) => v !== 360 || y.view < 360).join(' ');
+    const wrote = await until(async () => (isWrite(await f.evaluate(readWrite)) ? true : null), 30000, 300);
+    if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
+      const chatSize = (await f.evaluate(readWrite)).chat;
+      for (const aim of [440, 380]) {
+        await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
+        const y = (await until(async () => { const x = await f.evaluate(readWrite); return isWrite(x) && Math.abs(x.page - (aim + less)) < groupPage * 0.15 ? x : null; }, 8000, 200))
+          || await f.evaluate(readWrite);
+        if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
+        const under400 = y.under.split(' ').includes('400');
+        const least = under400 ? chatSize * 0.99 * 3.4 : null;
+        check(y.whole === (under400 ? '3em' : '6em'), `at the view ${round(y.view)}px the folder over the change shows at most ${under400 ? 'its last two lines' : 'its last four lines'} (--whole ${under400 ? '3em' : '6em'})`, y.whole);
+        if (under400) check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least 3.4 em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
+        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
+      }
+    }
+    /* The write and then the edit, each denied once its card is open. */
+    const settledNow = () => f.evaluate(() => document.querySelectorAll('.permission.settled').length);
+    for (let i = 0; i < 2; i++) {
+      const open = await until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision="deny"]')
+        || document.body.dataset.status === 'idle')) || null, 30000, 200);
+      if (!open || !(await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision="deny"]')))) break;
+      const before = await settledNow();
+      await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+      await until(async () => ((await settledNow()) > before) || null, 15000, 200);
+    }
+    const ended = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
+    check(!!ended, 'the write\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -183,4 +237,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, stepsFor, aroundFor };
+module.exports = { run, readCard, readWrite, stepsFor, aroundFor };
