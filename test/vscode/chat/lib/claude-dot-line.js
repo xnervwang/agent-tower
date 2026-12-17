@@ -123,8 +123,8 @@ async function run(t) {
     const noTime = await settled('dark', 'timestamps', () => true);
     dotsOn(`${THEMES[0][0]}, the times off`, noTime, undefined);
     /* A setting's change writes each row's figures again; the answered question's are its call's, not the question's. */
-    const asked = noTime.rows.find((r) => r.question);
-    check(!!asked && /\S/.test(asked.stampText), `${THEMES[0][0]}, the times off: the answered question's row keeps its call's figures`, asked && { text: asked.stampText, stamp: asked.stamp });
+    const answered = noTime.rows.find((r) => r.question);
+    check(!!answered && /\S/.test(answered.stampText), `${THEMES[0][0]}, the times off: the answered question's row keeps its call's figures`, answered && { text: answered.stampText, stamp: answered.stamp });
 
     // DL3. The times and the figures off: the time line shows nothing, each dot on its row's first line.
     await setting('agentTower.chat.turnFigures', false);
