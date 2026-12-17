@@ -4809,10 +4809,62 @@
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  /* On a Claude Code or OpenCode page, the comments as the Claude Code panel's new look reads them back: under
+     "Comments (N)" in the quiet ink, each its number in a pill of the controls' fill before its words, the quote cut at
+     80 characters with the whole of it in the tooltip; more than four, or two or more running past 400 characters,
+     show the first ones (three at most, one fewer than all) and Show more. Comments that do not each quote the plan
+     are listed without numbers, under "Comments". */
+  const FEEDBACK_SHOWN = 3, FEEDBACK_CHARS = 400;
+  let feedbackLists = 0;
+  function planFeedbackList(entry, comments) {
+    const numbered = comments.every((c) => c.quote);
+    const list = el('div', 'plan-notes plan-feedback numbered');
+    const title = el('div', 'plan-notes-title', numbered ? `Comments (${comments.length})` : 'Comments');
+    title.id = `plan-feedback-${++feedbackLists}`;
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-labelledby', title.id);
+    list.toggleAttribute('data-numbered', numbered);
+    const rows = comments.map((c, i) => {
+      const row = el('div', 'plan-note');
+      const body = el('div', 'plan-note-body');
+      const chars = [...c.quote];
+      const cut = chars.length > 80;
+      if (numbered) body.append(el('span', 'plan-note-n', String(i + 1)));
+      if (c.quote) {
+        const quote = el('div', 'plan-note-quote', cut ? `\u201c${chars.slice(0, 80).join('')}\u2026\u201d` : `\u201c${c.quote}\u201d`);
+        if (cut) quote.title = c.quote;
+        body.append(quote);
+      }
+      body.append(el('div', null, c.comment));
+      row.append(body);
+      return row;
+    });
+    const chars = comments.reduce((n, c) => n + [...c.comment].length, 0);
+    const folds = comments.length > FEEDBACK_SHOWN + 1 || (comments.length > 1 && chars > FEEDBACK_CHARS);
+    const shown = Math.min(FEEDBACK_SHOWN, comments.length - 1);
+    list.append(title, ...rows);
+    if (!folds) return [list];
+    const more = el('button', 'plan-feedback-more', 'Show more');
+    more.type = 'button';
+    const paint = (all) => {
+      rows.forEach((r, i) => { r.hidden = !all && i >= shown; });
+      list.dataset.planFeedback = all ? 'all' : 'some';
+      more.textContent = all ? 'Show less' : 'Show more';
+      more.setAttribute('aria-expanded', all ? 'true' : 'false');
+    };
+    let all = false;
+    more.addEventListener('click', (e) => { e.stopPropagation(); all = !all; paint(all); });
+    paint(false);
+    return [list, more];
+  }
   function showPlanFeedback(entry, parts) {
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outOpen.hidden = true;
+    if (NEW_LOOK) {
+      entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
+      return;
+    }
     const list = el('div', 'plan-notes plan-feedback');
     list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
       const row = el('div', 'plan-note');

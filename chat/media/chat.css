@@ -1788,6 +1788,45 @@ body.vscode-high-contrast .exit-code {
 .tool-out .plan-reason + .plan-feedback {
   margin-top: 8px;
 }
+/* On a Claude Code or OpenCode page, as the Claude Code panel's new look reads the comments back (chat.js
+   planFeedbackList): "Comments (N)" in the quiet ink at 12/13 of the text's size, 6px over the first comment, and each
+   comment's number in a pill of the controls' fill in the text's colour (no fill in a high contrast theme, its edge
+   kept); Show more under them. */
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered {
+  margin-bottom: 0;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-notes-title {
+  margin-bottom: 6px;
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-note[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered:not([data-numbered]) .plan-note-body {
+  padding-left: 0;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+  background: var(--at-fill-control);
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback-more {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
+  color: var(--vscode-foreground);
+}
 /* A long output's middle folds behind a button, with its last lines under it. */
 .out-wrap {
   flex: 1 1 auto;
