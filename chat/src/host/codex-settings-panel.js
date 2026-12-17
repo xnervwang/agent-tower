@@ -620,10 +620,13 @@ function createCodexSettings(deps) {
 
   return {
     VIEW_TYPE,
-    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`. */
+    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`, at section
+       `want`; with none, a tab in front keeps the section it shows and a new tab opens at General, as Codex's settings
+       open. */
     open({ sessionId = '', channel = '', section: want = '', source = '' } = {}) {
       target = { sessionId: typeof sessionId === 'string' ? sessionId : '', channel: typeof channel === 'string' ? channel : '' };
       if (SECTIONS.includes(want)) section = want;
+      else if (!panel) section = 'general';
       layer = want === 'hooks' && Object.values(HOOK_LAYERS).includes(source) ? source : '';
       try { deps.engine(); } catch (_) { /* read when the page asks */ }
       if (panel) {

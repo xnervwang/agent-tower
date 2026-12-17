@@ -335,3 +335,29 @@ test("the Hooks section, shown at a layer, opens that layer's lists and folds th
   p.say({ type: 'show', section: 'hooks' });
   assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'shown with no layer: as the user left it');
 });
+
+test('a new Codex Settings tab opens at General unless it is asked for a section, as after Hook feedback opened one at Hooks', () => {
+  const { vscode } = fake.create();
+  const posts = [];
+  const panels = [];
+  vscode.window.createWebviewPanel = () => {
+    const gone = [];
+    const p = { webview: { html: '', postMessage: async (m) => { posts.push(m); return true; }, onDidReceiveMessage: () => ({ dispose() {} }), asWebviewUri: (u) => u, cspSource: 'x' },
+      onDidDispose: (fn) => { gone.push(fn); return { dispose() {} }; }, reveal() {}, dispose() { for (const fn of gone) fn(); } };
+    panels.push(p);
+    return p;
+  };
+  const s = createCodexSettings({ vscode, extensionUri: vscode.Uri.file('/x'), engine: () => null, channels: () => [], conversation: () => null, folder: () => '', openConfig: async () => {} });
+  const shown = () => posts.filter((m) => m.type === 'show').pop().section;
+  s.open({ section: 'hooks', source: 'user' });
+  assert.equal(shown(), 'hooks');
+  s.open({});
+  assert.equal(shown(), 'hooks', 'the tab in front keeps the section it shows');
+  panels[0].dispose();
+  s.open({});
+  assert.equal(panels.length, 2);
+  assert.equal(shown(), 'general', 'a new tab opens at General');
+  panels[1].dispose();
+  s.open({ section: 'mcp' });
+  assert.equal(shown(), 'mcp', 'or at the section asked for');
+});
