@@ -425,6 +425,8 @@ const NEEDS = {
   'opencode-edit-search': [],
   'opencode-row-figures': [],
   'opencode-folded-open-diff': [],
+  'claude-exit-stderr': [],
+  'claude-copy-nbsp': [],
   'claude-bars-flip': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
