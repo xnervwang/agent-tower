@@ -20,8 +20,8 @@
  * - Under a view of 330px a card at least 868px wide puts each answer's description beside its name
  *   (`data-notes-beside`), gains the room the chat's lines leave unused (`data-takes-room`), and with more than one
  *   question keeps its questions' box at one height (`data-holds-height`); besideMarks sets the three.
- * - In the same view, a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the card
- *   leaves out while that makes the box taller.
+ * - In the same view, a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), and the card
+ *   leaves the hint out whenever that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
  *   scrolling: as the window shrinks, the log keeps the bar's old height as its bottom padding until the page lays the
  *   bar out again, and a scroll bar the page showed for that frame would change the width of all it holds.

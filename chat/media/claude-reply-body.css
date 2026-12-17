@@ -41,7 +41,7 @@ body:not([data-agent="Codex"]) .md pre {
 }
 
 /* A table that scrolls sideways has the panel's thin scroll bar: 4px of its 8px drawn, with round ends, 6px in from
-   each side of the box; and the side that has more fades out over 36px. */
+   each side of the box; and each side with more of the table beyond it fades out over 36px. */
 body:not([data-agent="Codex"]) .md .md-table > .table-scroll {
   scrollbar-color: auto;
 }
