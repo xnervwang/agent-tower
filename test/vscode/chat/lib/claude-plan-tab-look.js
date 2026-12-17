@@ -18,12 +18,17 @@
  * under the pointer; a quote 12px in after a 2px line in the quiet ink at 75% (the border colour in high contrast) on
  * no fill; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of
  * the page. In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the tab's own variable
- * resolves to, compared a channel off by one at most; each length within half a pixel. The step gives the page a plan
+ * resolves to, compared a channel off by one at most; each length within half a pixel, the quote's line and the strip's
+ * hairline on whole screen pixels where the window is zoomed out (screen-px.js). The step gives the page a plan
  * request as the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the conversation
  * closed.
  */
 const { open } = require('./t6-asks-claude');
+const SP = require('./screen-px');
 
+/* One screen pixel in the page's pixels: an edge is drawn on whole screen pixels where the window is zoomed out
+   (screen-px.js). */
+let PX = 1;
 const STEPS = Array.from({ length: 14 }, (_, i) => `${i + 1}. Step ${i + 1} of the plan, which reads \`expenses/cli.py\` and writes a test for it.`).join('\n');
 const PLAN = [
   '# Add a version flag', '', '## Context', '',
@@ -131,6 +136,7 @@ const near = (a, b) => Math.abs(a - b) <= 0.5;
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, ext, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const closeTabs = () => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType)); await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
@@ -185,12 +191,13 @@ async function run(t) {
         await page.mouse.move(frameBox.x + 2, frameBox.y + 2);
       }
       const Q = x.quote;
-      check(!!Q && Q.pad.every((v, i) => near(v, [0, 0, 0, 12][i])) && near(Q.width, 2) && same(Q.line, hc ? x.want.border : x.want.quoteLine) && Q.bg[3] === 0 && same(Q.ink, x.want.fg) && near(Q.firstTop, 0),
+      check(!!Q && Q.pad.every((v, i) => near(v, [0, 0, 0, 12][i])) && SP.isEdge(Q.width, 2, PX) && same(Q.line, hc ? x.want.border : x.want.quoteLine) && Q.bg[3] === 0 && same(Q.ink, x.want.fg) && near(Q.firstTop, 0),
         `a quote is 12px in after a 2px line in ${hc ? "the theme's border colour" : 'the quiet ink at 75%'}, on no fill in the theme's text colour (${name})`, { quote: Q, want: x.want });
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });
-      check(near(x.banner.top, 0) && near(x.banner.left, x.banner.bodyLeft) && x.banner.borders.join() === '0,0,1,0' && same(x.banner.line, x.want.hairline) && x.banner.bg[3] === 0,
+      const [bt, br, bb, bl] = x.banner.borders;
+      check(near(x.banner.top, 0) && near(x.banner.left, x.banner.bodyLeft) && bt === 0 && br === 0 && SP.isEdge(bb, 1, PX) && bl === 0 && same(x.banner.line, x.want.hairline) && x.banner.bg[3] === 0,
         `Ready for review is a strip at the top of the column with only a hairline under it (${name})`, { banner: x.banner, want: x.want.hairline });
       check(near(x.banner.size, x.chat) && x.strong.weight === '600' && x.hint.display === 'inline-block' && x.hint.top < x.strong.bottom && x.hint.bottom > x.strong.top && x.hint.left > x.strong.right
         && near(x.hint.size, x.chat * 12 / 13) && same(x.hint.color, x.want.quiet), `its words at the chat's size, the hint after them on their line in the quiet ink at 12/13 of it (${name})`, { strong: x.strong, hint: x.hint, want: x.want.quiet });

@@ -229,10 +229,14 @@ async function run(t) {
           expect: 'The Sandbox dialog in the high contrast theme, black with a light blue border, scrolled a little: a thin light blue line runs across the top of what is under the title, the words under it in white, with no grey fade at the top or the foot; the last visible line at the foot is cut off sharply by the border.' });
       }
 
-      /* Scrolled to its end: 16px under its last line. */
+      /* Scrolled to its end: 16px under its last line. Its end is within a pixel of its scroll height less its height, and
+         a screen pixel more where the window is zoomed out, as it scrolls by whole screen pixels there. */
+      const END = PX > 1 ? 1 + PX : 1;
       await f.evaluate((s) => { const e = document.querySelector(s); e.scrollTop = e.scrollHeight; }, CONTENT);
-      const z = await until(async () => { const v = await f.evaluate(readStatus, SEL); return v && v.content.scrollTop >= v.content.max - 1 ? v : null; }, 5000, 100);
-      check(!!z && near(z.content.bottom - z.words.lastBottom, 16), `${name}: at its end, 16px from its last line to the box's foot`, z && { bottom: z.content.bottom, last: z.words.lastBottom });
+      const z = await until(async () => { const v = await f.evaluate(readStatus, SEL); return v && v.content.scrollTop >= v.content.max - END ? v : null; }, 5000, 100);
+      const zWas = z || await f.evaluate(readStatus, SEL);
+      check(!!z && near(z.content.bottom - z.words.lastBottom, 16), `${name}: at its end, 16px from its last line to the box's foot`,
+        zWas && { bottom: zWas.content.bottom, last: zWas.words.lastBottom, scrollTop: zWas.content.scrollTop, max: zWas.content.max });
       if (name === 'light') {
         await shot('claude-sandbox-scroll-03-light', { features: ['claude-sandbox-scroll'], part: EDITOR,
           expect: 'The Sandbox dialog in the light theme, white on a dimmed page, scrolled to its end: the section "Restrictions" with grey names ("Denied reads", "Allowed writes", "Allowed domains"…) beside long lists of made-up paths and domains, "Allowed Unix sockets" the last, some room under it before the dialog\'s rounded foot; at the top, under the title, the line scrolled past fades out into the white. The thin scroll bar\'s thumb is at the foot of its lane.' });

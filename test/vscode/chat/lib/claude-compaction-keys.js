@@ -10,11 +10,15 @@
  * focused from the keyboard it has the page's focus ring 1px outside it with 4px corners round the whole line and its
  * two wavy lines; Enter opens the summary and Space closes it. In Dark Modern, Light Modern and Default High Contrast,
  * the ring's colour is what the page's --at-accent resolves to, within one per channel, and its width is 1px (2px in
- * high contrast). The step gives the page a finished compaction (api.test.dispatchTo); the theme is put back and the
+ * high contrast), drawn on whole screen pixels where the window is zoomed out. The step gives the page a finished compaction (api.test.dispatchTo); the theme is put back and the
  * conversation closed.
  */
 const { open } = require('./t6-asks-claude');
+const SP = require('./screen-px');
 
+/* One screen pixel in the page's pixels: the ring is drawn on whole screen pixels where the window is zoomed out
+   (screen-px.js). */
+let PX = 1;
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast']]);
 const SUMMARY = 'The user asked for a two-word greeting, and the reply was given.';
@@ -47,6 +51,7 @@ const near = (a, b) => Math.abs(a - b) <= 0.5;
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, ext, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const conv = await open(t, 'claude-compaction-keys');
@@ -73,7 +78,7 @@ async function run(t) {
       if (!check(!!on, `the page takes ${themeId}`, await c.evaluate(() => document.body.className))) continue;
       const x = await c.evaluate(readLine);
       const width = name === 'high contrast' ? 2 : 1;
-      check(!!x && x.focused && x.visible && x.ring.style === 'solid' && near(x.ring.width, width) && same(x.ring.color, x.accent) && near(x.ring.offset, 1) && near(x.ring.radius, 4),
+      check(!!x && x.focused && x.visible && x.ring.style === 'solid' && SP.isEdge(x.ring.width, width, PX) && same(x.ring.color, x.accent) && near(x.ring.offset, 1) && near(x.ring.radius, 4),
         `the focused line has the page's focus ring, ${width}px of the accent 1px outside it with 4px corners (${name})`, x);
       check(!!x && near(x.height, 26) && x.width >= x.logWidth * 0.8 && x.waves.every((w) => w > 0), `the ring goes round the whole line across the log, 26px high, its two wavy lines in it (${name})`, x);
       if (name === 'dark') {

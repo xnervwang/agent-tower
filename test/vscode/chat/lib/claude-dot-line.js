@@ -148,7 +148,7 @@ async function run(t) {
     for (const k of SETTINGS) await setting(k, undefined);
     for (const px of NARROW) {
       const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
-      check(Math.abs(sized.width - px) <= 2, `the chat's page is about ${px} pixels wide`, sized.width);
+      check(Math.abs(sized.width - px) <= 2, `the chat's page is about ${px} pixels wide`, sized);
       const narrow = await settled('dark', '', (v) => v.rows.every((r) => r.stamp > 0));
       dotsOn(`${THEMES[0][0]}, ${px}px`, narrow, true);
       const wrapped = narrow.rows.filter((r) => r.stamp > r.lh * 1.5).length;

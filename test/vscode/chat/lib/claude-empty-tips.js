@@ -8,10 +8,12 @@
  * Code page, chosen the way the panel picks its own (chat/media/claude-empty-tips.js): before the first message "What
  * to do first? …", and a new conversation opened after one has been sent shows one of the panel's tips instead. The
  * keys a tip names are key caps: in the line's colour, 2px under the chat's text size, framed 1px of that colour and
- * 2px at the foot, 6px apart. In Dark Modern. Lengths within NEAR.
+ * 2px at the foot, 6px apart. In Dark Modern. Lengths within NEAR, the frames' edges on whole screen pixels where the
+ * window is zoomed out.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const TIPS = require('../../../../chat/media/claude-empty-tips.js');
+const SP = require('./screen-px');
 
 const NEAR = 0.5;
 const KEY = TIPS.KEY;
@@ -74,7 +76,9 @@ async function run(t) {
         'claude-empty-tips: the caps\' words and frames are in the line\'s colour', c);
       check(c.caps.every((x) => Math.abs(x.size - (c.chat - 2)) <= NEAR && x.weight === '500'),
         `claude-empty-tips: the caps' words are ${c.chat - 2}px, 2px under the chat's text size, weight 500`, c.caps);
-      check(c.caps.every((x) => x.top === 1 && x.bottom === 2 && x.radius === 2 && x.inset === 1 && x.width >= 16 - NEAR),
+      /* Each frame's edges on whole screen pixels where the window is zoomed out (screen-px.js). */
+      const px = await SP.screenPx(second.f);
+      check(c.caps.every((x) => SP.isEdge(x.top, 1, px) && SP.isEdge(x.bottom, 2, px) && x.radius === 2 && x.inset === 1 && x.width >= 16 - NEAR),
         'claude-empty-tips: each cap is framed 1px and 2px at its foot, its corners 2px, 1px under its top, at least 16px wide', c.caps);
       check(Math.abs(k.left - s.right - 6) <= NEAR, 'claude-empty-tips: the two caps are 6px apart', { shift: s, tab: k });
     }
