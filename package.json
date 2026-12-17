@@ -2295,15 +2295,15 @@
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
-        "args": { "where": "tab" },
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
+        "args": { "where": "sidebar" },
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
-        "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
+        "args": { "where": "tab" },
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
