@@ -2793,11 +2793,14 @@ function start(context, log, gate, channel, core) {
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
-      /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
-      const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
+      /* A Codex conversation's box asks as Codex Plus's does, the others' as Claude Code's Rename Session Tab; the title
+         it starts with is selected whole. */
+      const codexBox = backend.engineOf(id) === 'codex';
+      const prompt = codexBox ? 'A new title for this Codex conversation' : 'Rename session tab';
+      const empty = codexBox ? 'Enter a title.' : 'Enter a session name';
       const title = typeof given === 'string' && plainTitle(given).trim() ? given
         : await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
-          validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
+          validateInput: (v) => (plainTitle(v).trim() ? null : empty) });
       if (title === undefined || !plainTitle(title).trim()) return false;
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */

@@ -6,6 +6,8 @@
 /* Mark as Unread on a chat tab or page: which conversations it marks, and when the mark goes. */
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const { createUnreadMarks, chosen } = require('../../src/host/unread-marks');
 
 const A = 'ses_unreadmarks00000000000a';
@@ -79,4 +81,12 @@ test('clear() takes the mark away, as the session list marking the conversation 
   marks.clear('a');
   marks.clear('a');
   assert.deepStrictEqual([marks.has('a'), fired], [false, ['a', 'a']]);
+});
+
+test('from a tab\'s menu VS Code passes the tab right-clicked and its place, not the selected tabs, so only that tab is marked; the docs say so', () => {
+  const of = (x) => (typeof x === 'string' ? x : '');
+  /* What VS Code 1.147 hands an extension's command in a tab's context menu: the tab's URI, then { groupId, editorIndex }. */
+  assert.deepStrictEqual(chosen(A, { groupId: 1, editorIndex: 2 }, of), [A]);
+  const doc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'organize-conversations.md'), 'utf8');
+  assert.match(doc, /With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked\./);
 });

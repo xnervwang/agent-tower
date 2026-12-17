@@ -2664,6 +2664,17 @@
   let verbsOwn = null;
   /* The conversation the right-click menu acts on (menuOf). */
   let menuSession = '';
+  /* The words selected in a reply, or ''. */
+  function replyWords() {
+    const sel = window.getSelection ? window.getSelection() : null;
+    const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+    const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+    return at && at.closest('.msg.reply') ? String(sel) : '';
+  }
+  /* The words selected in a reply as the right button went down: Windows sends the contextmenu event only once it is
+     let go, by when the page taking the focus back may have put it in the message box and dropped the selection. */
+  let pressedWords = '';
+  document.addEventListener('pointerdown', (e) => { pressedWords = e.button === 2 ? replyWords() : ''; }, true);
   /* The right-click menu's items follow what it is opened on: a link, a link to a file, or words selected in a reply. VS
      Code reads data-vscode-context from the element clicked and those it is in, so it is put on the body first. */
   document.addEventListener('contextmenu', (e) => {
@@ -2672,10 +2683,8 @@
     const a = !fileEl && t ? t.closest('a[href]') : null;
     const href = a ? a.getAttribute('href') || '' : '';
     const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
-    const sel = window.getSelection ? window.getSelection() : null;
-    const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
-    const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
-    const selected = at && at.closest('.msg.reply') ? String(sel) : '';
+    const selected = replyWords() || pressedWords;
+    pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
     document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside() }));
   }, true);
@@ -4373,9 +4382,9 @@
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
-    /* On a Claude Code page it also folds as the panel's new look folds it: a listing's first lines over the count of
-       the rest, any other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
-    const CF = OL && AGENT === 'Claude Code' ? OL : null;
+    /* There it also folds as the panel's new look folds it: a listing's first lines over the count of the rest, any
+       other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
+    const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
     const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
