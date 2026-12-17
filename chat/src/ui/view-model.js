@@ -1062,9 +1062,12 @@ function ensureTurn(s, at) {
 /* The turn a request (a permission, a question, a dialog) belongs to: the one in progress, which it starts when none
    has. A Claude Code request that comes while no turn runs, as one before the conversation's first message or a
    background subagent's once its turn is over, starts none: the Claude Code panel keeps its requests out of its
-   messages and is not busy while one waits on its own (runs()). Its item has no turn. */
-function askTurn(s, at) {
-  return s.engine === 'claude' && !s.turn ? s : ensureTurn(s, at);
+   messages and is not busy while one waits on its own (runs()). Its item has no turn. So does a request a sub-agent
+   sends (`ev.subagent`, a Codex sub-agent's once the turn that started it is over): the sub-agent's own turn asks, and
+   no turn of the conversation's starts or ends for it, as on Codex's page, where the latest turn stays the one that
+   started the sub-agent and the conversation runs nothing. */
+function askTurn(s, at, ev) {
+  return !s.turn && (s.engine === 'claude' || subagentOf(ev)) ? s : ensureTurn(s, at);
 }
 
 /* Whether conversation `s` runs: a turn, or a message on its way to a Claude Code program, which counts from the
@@ -2437,7 +2440,7 @@ function reduce(s, ev, now) {
     }
 
     case 'permission': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       const req = ev.request || {};
       const { diff, ...rest } = req;
       const named = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
@@ -2485,7 +2488,7 @@ function reduce(s, ev, now) {
     }
 
     case 'question': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
       if (!callId && s.turn && asksAlone(s, ev)) {

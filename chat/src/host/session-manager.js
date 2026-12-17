@@ -263,12 +263,17 @@ function createSessionManager(deps) {
      turns of its conversation begin and end): they last until their own settled event. */
   const outliveTurns = (e) => { try { return requestsOutliveTurns(e.conversation && e.conversation.engine); } catch (_) { return false; } };
 
-  /* After a request ended: the one still open, last asked, else the turn at work; with no turn running, as after a
-     Claude Code subagent's request answered once its turn was over, the conversation has stopped. */
-  function stillAsking(e) {
+  /* After request `ended` ended: the one still open, last asked, else the turn at work; with no turn running, as after a
+     Claude Code subagent's request answered once its turn was over, or a sub-agent's (`sub`, a Codex sub-agent's asked
+     once the turn that started it was over), the conversation has stopped. */
+  function stillAsking(e, ended) {
     const last = [...e.asking.values()].pop();
-    if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = outliveTurns(e) && !e.turnRuns ? 'stopped' : 'working'; e.waitingTool = ''; e.waitingKind = ''; }
+    const own = outliveTurns(e) || !!(ended && ended.sub);
+    if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = own && !e.turnRuns ? 'stopped' : 'working'; e.waitingTool = ''; e.waitingKind = ''; }
   }
+
+  /* A request a sub-agent sent (the engine names it, `ev.subagent`): marked `sub` among those open. */
+  const subAsked = (ev) => (ev.subagent && typeof ev.subagent.childId === 'string' && ev.subagent.childId ? { sub: true } : {});
 
   /* The wait for the answer to a question a reply left ends when a message comes or a turn starts; a turn that ends
      with the question still open says so again (turnEnd.waitingFor). */
@@ -328,7 +333,7 @@ function createSessionManager(deps) {
         const r = ev.request || {};
         const kind = typeof r.plan === 'string' ? 'plan' : typeof r.url === 'string' && r.url ? 'choice' : 'permission';
         const tool = kind === 'choice' ? '' : r.tool || '';
-        e.asking.set(ev.requestId, { tool, kind });
+        e.asking.set(ev.requestId, { tool, kind, ...subAsked(ev) });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = kind; break;
       }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
@@ -338,7 +343,7 @@ function createSessionManager(deps) {
         if (ev.settled || ev.blocking === false) break;
         const approval = ev.approval && typeof ev.approval === 'object';
         const tool = approval ? String(ev.approval.tool || '') : 'question';
-        e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
+        e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question', ...subAsked(ev) });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
       /* A box the agent's interface shows and waits on (Claude Code's auto mode Continue / Stop, Session paused, an MCP
@@ -348,16 +353,20 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
         e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
       /* The user answered a question card: the turn is the user's too, as Claude Code Plus counts it. */
-      case 'questionSettled':
+      case 'questionSettled': {
         if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.owner.answered();
+        const ended = e.asking.get(ev.requestId);
         e.asking.delete(ev.requestId);
-        stillAsking(e);
+        stillAsking(e, ended);
         break;
+      }
       case 'permissionSettled':
-      case 'dialogSettled':
+      case 'dialogSettled': {
+        const ended = e.asking.get(ev.requestId);
         e.asking.delete(ev.requestId);
-        stillAsking(e);
+        stillAsking(e, ended);
         break;
+      }
       case 'turnEnd':
         /* The requests still open where they outlive their turn keep the conversation waiting for the user. */
         if (!outliveTurns(e)) e.asking.clear();
