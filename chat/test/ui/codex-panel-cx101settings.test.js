@@ -9,7 +9,7 @@
  * column has no room for a row's words and its control side by side, the control goes under the words rather than
  * past the page's edge, so that the page never scrolls sideways and no button is cut: a row and its buttons, a
  * segmented choice, a group's head, a form's buttons, and a section's head, whose buttons go under the title in a
- * column under 360px, and at 360px and wider stay on one line with its right side at most half the head. A page too
+ * column under 360px, and which at 360px and wider stays on one line, its right side at most half the head. A page too
  * narrow for the list and 160px of section beside it has the list give way, down to its icons' width. A choice's list
  * that would stick out past the page's left or right edge is moved into view. The window step cx-chrome-settings
  * measures the page in groups 390 and 250 pixels wide.
@@ -56,8 +56,8 @@ test("a row's control goes under its words where the row has no room for both, a
   assert.deepEqual([value(seg, 'flex-wrap'), value(seg, 'max-width')], ['wrap', '100%'], 'Inline and Detached wrap where the row is narrower than both');
   const text = rule(CSS, '.row-text');
   assert.deepEqual([value(text, 'flex'), value(text, 'min-width')], ['1 1 0', 'min(40%, 160px)'], 'the words keep their share beside a control');
-  /* Under 300px that share is under 120px: the words keep 120px and the control goes under them, so that they do
-     not wrap at two or three words a line. */
+  /* Where the section's column is under 300px, that share is under 120px: the words keep 120px and the control goes
+     under them, so that they do not wrap at two or three words a line. */
   assert.equal(value(rule(within('(max-width: 299px)'), '.row > .row-text', '  '), 'min-width'), 'min(100%, 120px)');
   assert.match(rule(CSS, '#main') || '', /container-type: inline-size;/, 'the section\'s column is the container those widths are of');
 });
@@ -70,7 +70,7 @@ test("the list of sections stays unfolded at any width, as Codex's does, and giv
   assert.equal(value(rule(CSS, '.nav-item'), 'overflow'), 'hidden', 'a section\'s button narrower than its icon and name keeps them inside it');
   const main = rule(CSS, '#main');
   assert.deepEqual([value(main, 'flex'), value(main, 'min-width'), value(main, 'max-width')], ['1 1 0', 'min(160px, 100% - 52px)', '768px'],
-    'the section takes the width the list leaves, at least 160px, or all the page has beside the folded list and the gap');
+    'the section takes the width the list leaves, at least 160px, or all the page has beside the folded list and the gap between them');
   assert.doesNotMatch(JS, /innerWidth|matchMedia|ResizeObserver/, 'the page does not fold the list by its width, as Codex\'s page does not');
 });
 

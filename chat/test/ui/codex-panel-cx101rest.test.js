@@ -7,15 +7,15 @@
  * Parts of a Codex page that match Codex's own page:
  *
  *   the message box's cards     the × on every card (paste, selection, whole file) is Codex's 12px cross, on a
- *                               16px disc in the colour of descriptions, the cross in the colour of the editor's
- *                               drop-downs (media/codex-messages.js REMOVE_SVG, media/codex-messages.css)
+ *                               16px disc in the colour of descriptions, the cross in the editor's drop-down background
+ *                               colour (media/codex-messages.js REMOVE_SVG, media/codex-messages.css)
  *                               a selection's card and a whole file's square open their file on a click, and under the
  *                               pointer take Codex's shade: the list's hover colour at 30% over a selection's card, the
  *                               text colour at 5% over the square, with the line inside its edge at 12% instead of 8%
- *   the goal bar                its target at 70% of the description colour, its buttons' icons in that colour, as
- *                               bright as the objective; a button pressed while the extension answers turns Codex's
- *                               spinner, 12px, one turn every 2 s in 60 steps, even where motion is reduced; the Goal
- *                               achieved icon is Codex's check in a ring, 16px (media/goal-bar.js)
+ *   the goal bar                its target at 70% of the description colour, its buttons' icons in the full description
+ *                               colour, as bright as the objective; a button pressed while the extension answers turns
+ *                               Codex's spinner, 12px, one turn every 2 s in 60 steps, even where motion is reduced;
+ *                               the Goal achieved icon is Codex's check in a ring, 16px (media/goal-bar.js)
  *   Hook feedback               its link opens the Codex settings at the layer of the hooks that gave the feedback: the
  *                               page sends their sources (media/codex-timeline.js), the host the one layer they are in
  *                               (src/host/codex-hooks.js, codex-commands.js, codex-settings-panel.js), and the Hooks
@@ -103,7 +103,7 @@ test("the × on every card (paste, selection, whole file) is Codex's 12px cross"
   assert.doesNotMatch(src, /x\.append\(icon\('close'\)\)/, 'no codicon close left on a card');
 });
 
-test("the × is a disc in the description colour over the drop-downs' colour, with a 12px cross in the drop-downs' colour", () => {
+test("the × is a disc in the description colour over the drop-downs' colour, with a 12px cross in the drop-downs' background colour", () => {
   const disc = 'linear-gradient(var(--vscode-descriptionForeground, var(--muted)), var(--vscode-descriptionForeground, var(--muted))),\n    var(--vscode-dropdown-background, var(--vscode-editor-background, var(--page-bg)))';
   for (const sel of [`${B} .cx-res-remove`, `${B} .att-paste .att-remove`]) {
     const r = rule(MSG_CSS, sel);
@@ -114,7 +114,7 @@ test("the × is a disc in the description colour over the drop-downs' colour, wi
     assert.deepEqual([value(r, 'width'), value(r, 'height'), value(r, 'border-radius')], ['16px', '16px', '50%'], `${sel}: 16px round`);
   }
   const svg = rule(MSG_CSS, `${B} .cx-res-remove svg,\n${B} .att-paste .att-remove svg`);
-  assert.ok(svg, 'a rule for the cross in each');
+  assert.ok(svg, 'a rule for the cross in each kind of card');
   assert.deepEqual([value(svg, 'display'), value(svg, 'width'), value(svg, 'height')], ['block', '12px', '12px']);
   assert.ok(!rule(MSG_CSS, `${B} .cx-res-remove .codicon`), 'no rule left for a codicon in it');
 });
@@ -226,7 +226,7 @@ test("Hook feedback's link sends the sources of the Stop hooks that gave the fee
     run('stop', 'mdm', [{ kind: 'feedback', text: 'Something else.' }]),
   ])]);
   t.p.paintTimeline();
-  assert.deepEqual(clickHook(t, fb), [{ type: 'codexHooksSettings', sources: ['user'] }], 'a Stop hook\'s feedback of the same words; not a warning, another event\'s or other words');
+  assert.deepEqual(clickHook(t, fb), [{ type: 'codexHooksSettings', sources: ['user'] }], 'a Stop hook\'s feedback with the same text as the clicked entry; not a warning, another event\'s or other words');
 
   const two = feedback('a2', words, 't2');
   const t2 = timeline([two, figures('t2', [run('stop', 'plugin', [{ kind: 'feedback', text: words }]), run('stop', 'plugin', [{ kind: 'feedback', text: words }]),
@@ -267,7 +267,7 @@ test('the host opens the Codex settings at the one layer the sources are in, as 
   assert.deepEqual(['plugin', 'user', 'project', 'sessionFlags', 'legacyManagedConfigMdm', 'whatever'].map(S.layerOf), ['plugin', 'user', 'project', 'sessionFlags', 'admin', 'unknown']);
 });
 
-test('Codex Settings opened with a source sends its page that layer with the Hooks section, and only once', async () => {
+test('Codex Settings opened with a source sends its page that layer with the Hooks section until the page has it', async () => {
   const { vscode, control } = fake.create();
   const posts = [];
   vscode.window.createWebviewPanel = () => ({
@@ -289,7 +289,7 @@ test('Codex Settings opened with a source sends its page that layer with the Hoo
   s.open({ section: 'hooks', source: 'nowhere' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'a layer Codex does not have');
   s.open({ section: 'general', source: 'user' });
-  assert.deepEqual(shows().pop(), { type: 'show', section: 'general' }, 'a layer with Hooks only');
+  assert.deepEqual(shows().pop(), { type: 'show', section: 'general' }, 'a layer goes only with the Hooks section');
 
   const opened = [];
   const backend = { engines: () => [], engine: () => null, engineOf: () => '' };

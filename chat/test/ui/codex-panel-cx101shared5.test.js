@@ -9,12 +9,12 @@
  *
  *   - these reach every page: a request card's command box and the words under its question (claude-look.css), its
  *     command in lines, words and steps (command-lines.css, chat.js CommandLines.fill), the box's scrollbar and the row
- *     under it (claude-command-cap.css, chat.js ClaudeCommandCap.paint), and the boxes of odd characters in it with the
- *     words on them (command-odd.css, which gives the card on a Codex page its tokens);
+ *     under it (claude-command-cap.css, chat.js ClaudeCommandCap.paint), and the boxes of odd characters in the command
+ *     with the words on them (command-odd.css, which gives the card on a Codex page its tokens);
  *   - these reach a Codex page too: a failed command's output a line at a time (chat.js ClaudeShellFailure.paint,
  *     claude-call-marks.css), the words at the end of a row that open something, a file's link in a dark theme, the
- *     space after a shell call's name and the words under a long output (claude-call-marks.css). Its rows compute the
- *     link colour with the lift claude-look.css computes, as the rows have no --cc-lift of their own there.
+ *     space after a shell call's name and the words under a long output (claude-call-marks.css). A Codex page's rows
+ *     compute the link colour with the lift claude-look.css computes, as they have no --cc-lift of their own.
  *
  * A rule for every page selects `[data-agent]`, of the same weight as `:not([data-agent="Codex"])`, so the Claude Code
  * and OpenCode pages match each rule as strongly; a Codex page's own selectors are separate items of a selector list.
@@ -126,8 +126,9 @@ test('the rest of claude-call-marks.css reaches a Codex page, with the exit code
     assert.ok(ruleOf(css, s), s);
   }
   const left = rules(css).flatMap((r) => r.sels).filter((s) => s.includes(NOT_CODEX));
-  /* Besides those, the link token sits on the other pages' row heads, where claude-page-inks.css has already lifted the
-     link colour, and the other pages write a shell call's name and its summary as one run of text. */
+  /* Besides the exit code items, the link token sits on the other pages' row heads, where claude-page-inks.css has
+     already lifted the link colour, and the other pages write a shell call's name and its summary as one run of text.
+     */
   assert.deepEqual(left, ['body:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code',
     'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-dark:not([data-agent="Codex"]) .tool-head',
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead',

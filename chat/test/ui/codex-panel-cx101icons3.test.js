@@ -5,17 +5,17 @@
 'use strict';
 /*
  * The checks and icons in the menus of a Codex page, apart from the approval mode menu, and in the approval menu of the
- * sidebar's home page are the ones Codex's own page draws, with the same paths in the same frames:
+ * sidebar's home page are the ones Codex's own page draws, with the same paths in the same viewBox:
  *
  *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and at
  *                        full opacity, the way Codex's slash menu marks a submenu's row
  *                        (media/codex-chrome.js reasoningRows, REASONING_TICK; media/codex-chrome.css .cx-reasoning)
- *   Work in's menu       its Local row led by Codex's laptop and checked with the approval menu's checkmark, both 16px
- *                        and at 75% opacity until the row is hovered or focused
- *                        (LOCAL_MARK, TICK_MARK; .cx-where-pop)
+ *   Work in's menu       its Local row led by Codex's laptop and checked with the approval mode menu's checkmark, both
+ *                        16px and at 75% opacity until the row is hovered or focused (LOCAL_MARK, TICK_MARK;
+ *                        .cx-where-pop)
  *   the home page's      each mode with its icon first and the mode in use checked, as a conversation's page draws its
- *   approval menu        approval menu: the icon 18px, 11px in and 5px from the name, the check 16px at the row's end,
- *                        both at 75% opacity until the row is hovered or focused, Full access in
+ *   approval menu        approval menu: the icon 18px, 11px from the popup's left edge and 5px from the name, the check
+ *                        16px at the row's end, both at 75% opacity until the row is hovered or focused, Full access in
  *                        Codex's warning colour; no text check (media/codex-home.js openList, MODES_STYLE)
  *
  * Each icon is stored as Codex's viewBox, the number of its paths and a digest of them

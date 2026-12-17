@@ -8,7 +8,7 @@
  *
  *   IDE context, Plan, Goal   plain buttons, not pills: 28px high and round, a 1px clear edge and 8px in from it,
  *                             Codex's own 16px icon 4px before 12px words in the description colour, no fill unless
- *                             hovered or focused; IDE context showing its icon alone 28px wide
+ *                             hovered or focused; the IDE context button 28px wide when it shows its icon alone
  *                             (media/codex-chrome.css); the icons Codex's (a pointer with the rays of a click, a light
  *                             bulb with rays, a target with an arrow), each with the round × in its place while the
  *                             button is hovered or focused (media/codex-chrome.js swapMark; the × is the home page's,
@@ -18,12 +18,12 @@
  *   the placeholder           on one line cut with an ellipsis, a layer the page draws over the empty box in the
  *                             --at-ink-quiet colour, the box's own placeholder unseen
  *   the send button           with nothing to send, as on the other pages: a faint green fill under a dimmed green mark
- *                             (18% and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
- *                             Claude Code panel's dashed edge with no fill (media/chat.css)
- *   the / button              the Claude Code panel's hover, "Show command menu (/)", on a Codex page only
- *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges, its
- *                             top corners round at 16px, reaching under the box by its corners, 40px above it
- *                             (codex-chrome.css)
+ *                             (a fill of 18% of the icon's green, 16% in a light theme, under a mark at 64%), and in a
+ *                             high contrast theme the Claude Code panel's dashed edge with no fill (media/chat.css)
+ *   the / button              the Claude Code panel's hover, "Show command menu (/)", set by the Codex page's script
+ *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges,
+ *                             its top corners round at 16px, reaching under the box by the box's corners, with 40px of
+ *                             it above the box (codex-chrome.css)
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,7 +68,7 @@ test('IDE context, Plan and Goal carry Codex\'s own icons, 16px', () => {
   for (const [mark, key] of [[CH.IDE_MARK, 'ideContext'], [CH.PLAN_MARK, 'planMode'], [CH.GOAL_MARK, 'goalMode']]) {
     assert.ok(OFFICIAL[key], key);
     const got = against(mark, key);
-    assert.equal(got.same, true, `${key}: Codex's frame, paths and digest (${JSON.stringify(got)})`);
+    assert.equal(got.same, true, `${key}: Codex's viewBox, paths and digest (${JSON.stringify(got)})`);
     assert.equal(got.width, '16');
     assert.equal(got.height, '16');
   }
@@ -83,7 +83,7 @@ test('each of the three shows the home page\'s round × in its icon\'s cell; the
   assert.match(CHROME_JS, /const t = \$\('cxClearMark'\); return t && typeof t\.innerHTML === 'string' \? t\.innerHTML\.trim\(\) : '';/);
   assert.match(CHROME_JS, /swapIn\(planBtn, PLAN_MARK\);\n\s*swapIn\(ideBtn, IDE_MARK\);/);
   assert.match(CHROME_JS, /swapIn\(chip, GOAL_MARK\);/);
-  /* The codicon each had is replaced, not kept beside it. */
+  /* Each button's codicon is replaced by the Codex icon, not kept beside it. */
   assert.match(CHROME_JS, /btn\.querySelector\(':scope > \.codicon'\) : null;[\s\S]{0,320}old\.replaceWith\(s\);/);
   assert.doesNotMatch(CHROME_JS, /codicon codicon-lightbulb/);
 });
@@ -118,12 +118,12 @@ test('the round × shows in the icon\'s place only while the button is hovered o
   assert.equal(value(show, 'visibility'), 'visible');
 });
 
-test('IDE context with its icon alone is 28px wide, as Codex\'s, by the row\'s words and at 325px', () => {
+test('IDE context with its icon alone is 28px wide, as Codex\'s, both when the row\'s fitting hides its words and at 325px', () => {
   const marked = rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx');
   assert.equal(value(marked, 'width'), '28px');
   assert.equal(value(marked, 'padding'), '0');
   /* A separate @container block after the one that hides IDE context's words at that width;
-     codex-panel-narrowfoot.test.js checks that the other block holds only that rule. */
+     codex-panel-narrowfoot.test.js checks that the earlier block holds only the rule that hides the words. */
   assert.match(CHROME, /\n@container tools \(max-width: 325px\) \{\n {2}body\.cx-chrome #tools #ideCtx \{\n {4}justify-content: center;\n {4}padding: 0;\n {4}width: 28px;\n {2}\}\n\}\n/);
 });
 
@@ -188,7 +188,7 @@ test('a Codex page\'s / button has the Claude Code panel\'s hover, the other pag
 
 test('Work locally alone over the box is Codex\'s rail with its one row: 5px in, clear edges, 16px corners, 40px over the box', () => {
   const w = rule(CHROME, '.cx-where');
-  assert.equal(value(w, 'margin'), '0 5px -13px', '5px in from the box\'s sides, as the goal bar over it, and reaching under the box by its 12px corners and the 1px edge');
+  assert.equal(value(w, 'margin'), '0 5px -13px', '5px in from the box\'s sides, as the goal bar over it, and reaching under the box by the box\'s 12px corners and its 1px edge');
   assert.equal(value(w, 'border'), '1px solid transparent', 'its edges clear in every theme, so only its fill shows it');
   assert.equal(value(w, 'border-radius'), '16px 16px 0 0', 'its top corners round at 16px, as Codex\'s rail');
   /* 1px edge + 10px + its button's 18px + 24px under it, 13px of which is under the box: 40px over the box, its words

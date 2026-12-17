@@ -10,7 +10,7 @@
  *                               soft, 12% black) around its 90% opaque surface, which blurs what is behind it by 8px;
  *                               its question on 16px lines (media/codex-chrome.css .cx-pop.cx-modes)
  *   Codex's hover boxes         the other way round in a light theme and a high contrast light one: the theme's
- *                               foreground as the background and the dropdowns' colour for the text
+ *                               foreground as the background and the dropdowns' background colour for the text
  *                               (.cx-tip.cx-tip-codex)
  *   the goal bar's buttons      their tooltip 6px above the bar's top edge (media/codex-chrome.js goalTipGap)
  *   the speed menu              moved left where it would end past the page's right edge (speedMenuLeft)
@@ -35,7 +35,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* The value of `prop` in `body` with its lines joined; the last one if `prop` is set more than once. */
+/* The value of `prop` in `body`, joined into one line; the last one if `prop` is set more than once. */
 function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
@@ -62,7 +62,7 @@ test('codex-chrome.css: the approval mode menu\'s question is 12px on 16px lines
 
 /* ---- Codex's hover boxes ---- */
 
-test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s hover box has the foreground colour as its background and the dropdowns\' colour as its text', () => {
+test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s hover box has the foreground colour as its background and the dropdowns\' background colour as its text', () => {
   const LIGHT = 'body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex';
   const body = rule(CHROME, LIGHT);
   assert.ok(body, 'one rule for both light kinds');
@@ -73,13 +73,13 @@ test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s
   assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the text colour, not the description colour');
   const key = rule(CHROME, 'body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip');
   assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the text colour');
-  /* In a dark theme the background stays the dropdowns' colour. */
+  /* In a dark theme the box keeps the dropdowns' background colour. */
   assert.match(value(rule(CHROME, '.cx-tip.cx-tip-codex'), 'background'), /^var\(--vscode-dropdown-background/);
 });
 
 test('the goal bar\'s hover ends 6px above the bar\'s top edge, wherever the button is in the bar', () => {
   assert.equal(CH.GOAL_TIP_GAP, 6);
-  assert.equal(CH.goalTipGap(406, 400), 12, 'a button 6px down the bar: 6px more from its top');
+  assert.equal(CH.goalTipGap(406, 400), 12, 'a button 6px below the bar\'s top: a gap of 12px from the button\'s top');
   assert.equal(CH.goalTipGap(400, 400), 6);
   assert.equal(CH.goalTipGap(410, NaN), 6, 'with no bar, 6px from the button');
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
@@ -306,7 +306,7 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     assert.equal(d.querySelector('.cx-fa-title').textContent, 'Turn on Full Access?');
     const caps = d.querySelectorAll('.cx-fa-cap');
     assert.deepEqual(caps.map((c) => c.querySelector('.cx-fa-cap-title').textContent), ['Files and folders', 'Terminal commands', 'Internet and connected apps']);
-    assert.ok(caps.every((c) => /<svg/.test(c.querySelector('.cx-fa-cap-ico').innerHTML)), 'each with its coloured icon');
+    assert.ok(caps.every((c) => /<svg/.test(c.querySelector('.cx-fa-cap-ico').innerHTML)), 'each row with its coloured icon');
     assert.match(d.querySelector('.cx-fa-risk').textContent, /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/);
     assert.equal(d.querySelector('.cx-fa-cancel').textContent, 'Cancel');
     const ok = d.querySelector('.cx-fa-confirm');
@@ -318,7 +318,7 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     assert.equal(doc.body.querySelector('.cx-fa'), null, 'gone once answered');
     p.hear({ type: 'cxChromeFullAccess', id: 'f2', words: HOME.FULL_ACCESS_WORDS, cyber: true });
     assert.equal(doc.body.querySelector('.cx-fa-title').textContent, 'Enable Full Access for Cyber model?');
-    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'with its red line');
+    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'the Cyber model\'s dialog with its red line');
     doc.body.querySelector('.cx-fa-cancel').click();
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f2', ok: false });
     p.hear({ type: 'cxChromeFullAccess', id: 'f3', words: { title: 'x' }, cyber: false });

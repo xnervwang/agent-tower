@@ -7,14 +7,14 @@
  * Six parts of a Codex page that match Codex's own page or the Claude Code panel:
  *   the rail's list   a row's hover holds the first 220 characters of its message, cut there with no ellipsis
  *                     (media/composer.js railRowTip)
- *   a speed           turned on or off from / or from the Speed rows shows no note, as in Codex's composer; a refusal
- *                     shows one (src/host/codex-composer.js setSpeed)
+ *   a speed           turned on or off by its / command or from the Speed rows shows no note, as in Codex's composer; a
+ *                     refusal shows one (src/host/codex-composer.js setSpeed)
  *   MCP servers       in the Codex Settings tab a server's row shows its name and state and no command line, the rows
  *                     sorted by name, and Add server is Codex's secondary button in its toolbar size
  *                     (media/codex-settings.js and .css)
- *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames it
- *                     through the page's /rename, and a Codex sub-agent's title is a heading (src/ui/chat-panel.js,
- *                     src/ui/claude-page-head.js)
+ *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames the
+ *                     conversation through the page's /rename, and a Codex sub-agent's title is a heading
+ *                     (src/ui/chat-panel.js, src/ui/claude-page-head.js)
  *   /approve's list   each denied action above the reason it was denied, each on one line cut with an ellipsis, the
  *                     action in the page's font (media/codex-composer.css)
  *   the toasts        "Link copied!" with no close button, the other notes with theirs (media/codex-mcp-reauth.js)
@@ -144,7 +144,7 @@ test("MCP servers: each server's row shows its name and state and no command lin
     'by the names\' characters, as Codex\'s page sorts them');
 });
 
-test("MCP servers: Add server is Codex's secondary button in its toolbar size, a 5% shade of the text colour and no edge", () => {
+test("MCP servers: Add server is Codex's secondary button in its toolbar size, the text colour at 5% and no edge", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'mcp' });
   p.say({ type: 'section', section: 'mcp', data: { servers: SERVERS, can: { writeMcpServer: true } } });
@@ -180,7 +180,7 @@ test("a Codex conversation in a tab has the Claude Code panel's title button, \"
   assert.equal(headOf('codex', { parent: () => ({ id: 'thr_parent', title: 'Import the refunds' }) }), claudePageHead.heading(),
     "a sub-agent's page has the sub-agent's name as its heading and no Rename (codex-chrome.js)");
   assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page's as it was");
-  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page's the title button too, as 1.0.0 has it");
+  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page has the title button too");
 });
 
 test("the title button sends the new title to the host as /rename, which renames the Codex conversation through Codex", async () => {
