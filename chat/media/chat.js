@@ -2547,14 +2547,21 @@
   const asksAside = () => !!SQ && caps.sideQuestion === true;
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
-  /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). */
+  /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). The
+     conversation counts as empty while its log holds only requests waiting for their answer, as the panel's requests
+     are not among its messages (claude-command-cap.js asksOnly), so the line stays over a request that comes before
+     the first message, and goes once the log has a row of the conversation. */
+  const CCAP = window.ClaudeCommandCap || null;
   const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
     mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
-    empty: () => drawnOnce && !!welcomeEl && !welcomeEl.classList.contains('log-has-rows'),
+    empty: () => drawnOnce && !!welcomeEl && (!welcomeEl.classList.contains('log-has-rows') || (!!CCAP && CCAP.asksOnly(log))),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), told: (kind) => api.postMessage({ type: 'claudeAutoNoticeClosed', kind }),
     store: (() => { try { return window.localStorage; } catch (_) { return null; } })(),
     media: (q) => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null),
-    observe: (fn) => { if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] }); } }) : null;
+    observe: (fn) => {
+      if (welcomeEl && typeof MutationObserver === 'function') new MutationObserver(fn).observe(welcomeEl, { attributes: true, attributeFilter: ['class'] });
+      if (CCAP) CCAP.watchRows(document, fn);
+    } }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;

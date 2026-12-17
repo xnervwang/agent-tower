@@ -4540,6 +4540,11 @@ async function main() {
        small icon in the row's quiet ink, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-ended-caret-path.js). */
     if (!real && step('claude-ended-caret-path')) await require('./lib/claude-ended-caret-path').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code request that comes before the first message, as the Claude Code panel's new look lays it out: the
+       auto mode line stays over the card, and the card's view takes off the bar's blocks but not the button to the
+       latest message, in a dark and a light theme and in Manual, on the stand-in claude program asking first
+       (lib/claude-ask-first-view.js). */
+    if (!real && step('claude-ask-first-view')) await require('./lib/claude-ask-first-view').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
