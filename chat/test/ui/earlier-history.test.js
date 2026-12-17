@@ -228,36 +228,26 @@ test('a failure leaves the view as it was and tells the page in a short line; on
   } finally { once.chat.dispose(); }
 });
 
-test('the top of the log says what Claude Code\'s panel says: nothing while the older messages come by themselves, then loading, none saved, or a failure to try again', () => {
+test('the top of the log says what Claude Code\'s panel says: Show older messages, Loading older messages… in the same button, then none saved, or a failure to try again', () => {
   const view = (more = {}) => ({ line: '', quiet: true, button: '', reason: '', ...more });
-  assert.deepEqual(P.earlierView({ busy: false, error: '' }), view(), 'no button to press');
-  assert.deepEqual(P.earlierView({ busy: true, error: '' }), view({ line: 'Loading older messages…' }));
+  assert.deepEqual(P.earlierView({ busy: false, error: '' }), view({ button: 'Show older messages' }));
+  assert.deepEqual(P.earlierView({ busy: true, error: '' }), view({ button: 'Loading older messages…' }));
   assert.deepEqual(P.earlierView({ busy: false, error: '', none: true }), view({ line: 'Older messages aren’t saved in this session' }));
-  assert.deepEqual(P.earlierView({ busy: false, error: 'gone' }), view({ line: 'Couldn’t load older messages. Try again.', quiet: false, button: 'Show older messages', reason: 'gone' }),
+  assert.deepEqual(P.earlierView({ busy: false, error: 'gone' }), view({ line: 'Couldn’t load older messages. Try again.', button: 'Show older messages', reason: 'gone' }),
     'after a failure, Show older messages tries again');
   const paint = /function paintEarlier\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /earlierBtn\.hidden = !v\.button;/);
-  assert.match(paint, /earlierNote\.classList\.toggle\('earlier-quiet', v\.quiet\);/);
   assert.match(paint, /earlierEl\.hidden = !v\.line && !v\.button;/);
   assert.match(PAGE, /earlierAsk = m\.ok === false && m\.none === true \? \{ busy: false, error: '', none: true \}/, 'the page takes none from the extension');
   assert.match(PAGE, /if \(shift && earlierAsk\.busy\) sayToReader\('Older messages shown'\);\n\s*earlierAsk = \{ busy: false, error: '' \};/, 'a screen reader hears that they came');
-  assert.match(CSS, /\.earlier-note\.earlier-quiet \{\n  color: var\(--muted\);\n  font-style: italic;\n\}/, 'reading them or finding none is no error');
 });
 
-test('the older messages are asked for near the top, at once while the rows do not fill two screens, and not while some wait or one failed', () => {
-  const at = (more = {}) => P.earlierDue({ offered: true, busy: false, none: false, error: '', staged: false, held: false, top: 5000, height: 20000, view: 800, ...more });
-  assert.equal(at(), false, 'far from the top');
-  assert.equal(at({ top: 799 }), true, 'within a screen of the top');
-  assert.equal(at({ top: 0 }), true);
-  assert.equal(at({ height: 1500 }), true, 'rows that do not fill two screens');
-  for (const k of ['busy', 'none', 'staged', 'held']) assert.equal(at({ top: 0, [k]: true }), false, k);
-  assert.equal(at({ top: 0, error: 'gone' }), false, 'a failure waits for Show older messages');
-  assert.equal(at({ top: 0, offered: false }), false);
-  assert.equal(P.earlierDue(null), false);
-  assert.match(PAGE, /log\.addEventListener\('scroll', askEarlier, \{ passive: true \}\);\n\s*log\.addEventListener\('wheel', \(e\) => \{ if \(e\.deltaY < 0\) askEarlier\(\); \}, \{ passive: true \}\);/,
-    'scrolling up, and the wheel up at the top, ask');
+test('the older messages are read only when Show older messages is pressed, as Claude Code\'s panel reads them', () => {
+  assert.equal(P.earlierDue, undefined);
+  assert.match(PAGE, /: \{ view: P\.earlierView, due: null \};/);
+  assert.match(PAGE, /if \(!OLDER\.due \|\| !OLDER\.due\(\{/, 'scrolling to the top asks nothing');
   assert.match(PAGE, /earlierBtn\.addEventListener\('click', loadEarlier\);/);
-  assert.match(PAGE, /requestAnimationFrame\(askEarlier\);/, 'each time the top is drawn');
+  assert.match(PAGE, /function loadEarlier\(\) \{\n\s*if \(earlierAsk\.busy\) return;/, 'one press at a time');
 });
 
 test('a subagent\'s box whose first steps fell off says Older steps are not shown, as Claude Code\'s panel does; Codex\'s page keeps the count', () => {
@@ -314,19 +304,20 @@ test('the page keeps the row being read in place and moves the bookmarks with th
   assert.match(PAGE, /if \(n === earlierEl \|\| !shown\(n\)\) continue;/, 'the button is not a row of a reply');
 });
 
-test('the button is drawn as the page\'s other quiet controls, in the theme\'s colours', () => {
-  const rules = [...CSS.matchAll(/(\.earlier[\w-]*[^{]*|#log\.holding\s*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
-  assert.deepEqual(rules.map((r) => r[0]), ['.earlier[hidden]', '.earlier', '.earlier-btn', '.earlier-btn:not(:disabled):hover', '.earlier-btn:not(:disabled):hover', '.earlier-btn .codicon', '.earlier-note', '.earlier-note.earlier-quiet', '#log.holding'],
-    'the second hover rule is the high-contrast themes\' outline');
-  assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn:not\(:disabled\):hover \{\n\s*outline: 1px dashed var\(--vscode-contrastActiveBorder/);
-  const body = rules.map((r) => r[1]).join('\n');
-  assert.doesNotMatch(body, /#[0-9a-f]{3,8}\b|rgb|hsl/i, 'no colour of its own');
-  for (const [, v] of body.matchAll(/(?:margin|padding|gap):\s*([^;]+);/g)) {
-    for (const n of v.match(/\d+(?=px)/g) || []) assert.ok(['0', '4', '8', '12', '16', '24'].includes(n), `${v}`);
-  }
-  assert.match(body, /border-radius: 6px;/);
-  assert.match(body, /color: var\(--vscode-errorForeground\);/);
-  assert.match(body, /overflow-anchor: none;/);
+test('the button is drawn as Claude Code\'s panel draws it: the input\'s background, a faint edge, centred, with its line under it', () => {
+  /* Each selector's first rule: the themes' rules after it start with body. */
+  const rules = Object.fromEntries([...CSS.matchAll(/(?:^|\n)(\.earlier[\w-]*[^{]*|#log\.holding\s*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]));
+  assert.match(rules['.earlier'], /display: grid;\n  justify-items: center;/);
+  assert.match(rules['.earlier'], /padding: 2px 0 12px;/);
+  assert.match(rules['.earlier'], /overflow-anchor: none;/);
+  const btn = rules['.earlier-btn'];
+  for (const d of ['padding: 6px 8px;', 'border: 1px solid #ffffff1a;', 'border-radius: 2px;', 'background-color: var(--vscode-input-background);',
+    'color: var(--vscode-foreground);', 'font-weight: 500;']) assert.ok(btn.includes(d), d);
+  assert.match(CSS, /body\.vscode-light \.earlier-btn \{\n  border-color: #00000012;\n\}/);
+  assert.match(CSS, /body\.vscode-high-contrast \.earlier-btn,\nbody\.vscode-high-contrast-light \.earlier-btn \{\n  border-color: var\(--vscode-contrastBorder\);\n\}/);
+  assert.match(rules['.earlier-btn:not(:disabled):hover'], /filter: brightness\(1\.1\);/);
+  assert.match(rules['.earlier-note'], /padding: 3px 14px 0;/);
+  assert.match(rules['#log.holding'], /overflow-anchor: none;/);
 });
 
 test('the model-choice facade passes history()\'s argument on', async () => {

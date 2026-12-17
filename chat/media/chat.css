@@ -534,46 +534,50 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 
-/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
-   centred, with a line under it that says what became of its older messages. */
+/* The top of a long conversation's log: Show older messages, a button as Claude Code's panel draws it (the input's
+   background, a faint edge, centred), and the line that says what became of the older messages. */
 .earlier[hidden] {
   display: none;
 }
 .earlier {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 4px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  overflow-anchor: none;
+  flex-shrink: 0;
+  padding: 2px 0 12px;
 }
 .earlier-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  font-size: var(--small);
-  line-height: 16px;
-  color: var(--muted);
-  border-radius: 6px;
+  display: block;
+  width: auto;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #ffffff1a;
+  border-radius: 2px;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+body.vscode-light .earlier-btn {
+  border-color: #00000012;
+}
+body.vscode-high-contrast .earlier-btn,
+body.vscode-high-contrast-light .earlier-btn {
+  border-color: var(--vscode-contrastBorder);
 }
 .earlier-btn:not(:disabled):hover {
-  color: var(--vscode-foreground);
-  background: var(--pill);
+  filter: brightness(1.1);
 }
-body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
-  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
-}
-.earlier-btn .codicon {
-  font-size: 12px;
+body.vscode-light .earlier-btn:not(:disabled):hover,
+body.vscode-high-contrast-light .earlier-btn:not(:disabled):hover {
+  filter: brightness(.95);
 }
 .earlier-note {
-  font-size: var(--small);
-  color: var(--vscode-errorForeground);
-}
-/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
-.earlier-note.earlier-quiet {
-  color: var(--muted);
-  font-style: italic;
+  padding: 3px 14px 0;
+  color: var(--vscode-foreground);
+  text-wrap: balance;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {
