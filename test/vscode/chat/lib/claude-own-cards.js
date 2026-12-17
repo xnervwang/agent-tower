@@ -74,7 +74,7 @@ function readCards() {
         const label = row.querySelector('.cmd-end-label');
         const ends = [...row.querySelectorAll('.cmd-end')].filter(vis);
         const rs = getComputedStyle(row);
-        return { rect: rect(row), words: more ? more.querySelector('.box-more-words').textContent : '', said: more ? more.getAttribute('aria-label') : '', arrow: !!row.querySelector('.box-more-arrow.codicon-arrow-down'),
+        return { rect: rect(row), words: more ? more.querySelector('.box-more-words').textContent : '', said: more ? more.getAttribute('aria-label') : '', arrow: !!row.querySelector('.box-more-arrow.cc-arrow-down'),
           moreRect: more ? rect(more) : null, label: vis(label) ? { text: label.textContent, rect: rect(label) } : null,
           ends: ends.map((e) => { const s = getComputedStyle(e); return { text: e.textContent, rect: rect(e), size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), color: s.color, font: s.fontFamily }; }),
           border: rs.borderLeftColor, top: rs.borderTopColor };
