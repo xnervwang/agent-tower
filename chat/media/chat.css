@@ -9120,7 +9120,8 @@ body .perm-actions button[data-esc="Esc"]::after {
   font-size: var(--small);
   color: var(--at-ink-quiet);
 }
-/* The second answer: what it allows in bold, where it is kept underlined, an arrow at its end (chat.js putGrant). */
+/* The second answer: what it allows in bold, where it is kept underlined, and an arrow at its end that opens the menu
+   of places when there is more than one (chat.js putGrant). */
 body .perm-actions button .perm-words {
   min-width: 0;
   text-align: left;
@@ -9144,22 +9145,8 @@ body .perm-actions button .perm-more::before {
   font-size: 12px;
   vertical-align: -1px;
 }
-body .perm-actions button.grant-open .perm-more::before {
-  content: '\eab7';
-}
 body .perm-actions button .perm-more:hover {
   color: var(--at-ink-strong);
-}
-.perm-grant {
-  padding: 2px 10px 6px 30px;
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--small);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--at-ink-quiet);
-}
-.perm-grant[hidden] {
-  display: none;
 }
 /* A place the user may change is underlined solid under the pointer, as on the Claude Code panel. */
 body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {

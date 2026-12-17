@@ -449,15 +449,13 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   border-radius: 0 6px 6px 0;
   color: inherit;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more:hover,
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.grant-open[data-decision] > .perm-more {
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more:hover {
   color: inherit;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 /* The arrow itself drawn in lines, as the panel's new look draws its small icons, in place of the icon font's chevron
    (chat.css): 1px less than the chat's text rounded down to an even size, so 12px at its 13px, a caret 1.67 units wide
-   in a 16-unit square with round ends and joins, in the answer's own colour; pointing up while the list it opens is
-   open. */
+   in a 16-unit square with round ends and joins, in the answer's own colour. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
   --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   content: '';
@@ -467,9 +465,6 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   background: currentColor;
   -webkit-mask: var(--cc-more-sign) center / 100% 100% no-repeat;
   mask: var(--cc-more-sign) center / 100% 100% no-repeat;
-}
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.grant-open[data-decision] > .perm-more::before {
-  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4-4 4 4'/%3E%3C/svg%3E");
 }
 /* With the system's colours forced, a background is forced too: the arrow keeps the button's text colour. */
 @media (forced-colors: active) {
