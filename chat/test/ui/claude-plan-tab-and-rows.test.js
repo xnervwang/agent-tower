@@ -161,7 +161,7 @@ test("a hook's warning sign is 15px across on the title's line, its words and th
   assert.ok(compare(specificity('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon'), specificity(".codicon[class*='codicon-']")) > 0, "over the icon font's 16px");
 });
 
-test("a compaction's line with a summary takes the focus, Enter or Space opening it, in the focus ring", () => {
+test("a compaction's line with a summary takes the focus, opens with Enter or Space, and shows the focus ring", () => {
   const CHAT = read('chat.js');
   const fill = CHAT.slice(CHAT.indexOf("      case 'compaction': {\n        entry.el.className"));
   assert.match(fill, /if \(NEW_LOOK && item\.summary\) \{\n\s*entry\.compactLine\.tabIndex = 0;\n\s*entry\.compactLine\.setAttribute\('role', 'button'\);\n\s*entry\.compactLine\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);\n\s*\} else for \(const a of \['tabindex', 'role', 'aria-expanded'\]\) entry\.compactLine\.removeAttribute\(a\);/,

@@ -83,8 +83,8 @@ test('under a shell call\'s box the foot sits on one baseline 3px below the box,
   assert.equal(of(FOLD, `${FOOT} > .out-open`)['margin-top'], '0');
   assert.ok(wins(`${FOOT} > .out-open`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-open`, at('claude-row-look.css')), 'this wins over the shell box\'s rule that puts 3px above Open in editor');
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .out-open')['margin-top'], '3px');
-  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-more`, at('claude-row-look.css')), 'over the shell box\'s count');
-  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .tool-out .out-less', at('claude-out-tail.css')), 'over Show less\'s own padding');
+  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-more`, at('claude-row-look.css')), 'and over the shell box\'s rule for the count');
+  assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .tool-out .out-less', at('claude-out-tail.css')), 'and over Show less\'s own padding');
   assert.equal(of(rulesOf(read('chat.css')), '.out-open').margin, '0 4px 0 auto', 'Open in editor keeps its auto margin at the left');
 });
 

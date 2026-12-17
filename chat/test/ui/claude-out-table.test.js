@@ -96,7 +96,7 @@ test('the line naming the folder may wrap after a part of its path, and two blan
   OT.paint(pre, true);
   const line = pre.children[2];
   assert.deepEqual(line.children.map((c) => (typeof c === 'string' ? c : '|')).join('').split('|'), ['    Directory: C:\\Users\\', 'someone\\', 'projects\\', 'src\n'],
-    'after a separator with three characters before it and three after, so not after the drive');
+    'after a separator with three characters before it and three after, which rules out the one after the drive');
   assert.deepEqual(pre.children.slice(0, 4).map((s) => s.className), ['out-line out-half', 'out-line out-half', 'out-line out-folder', 'out-line'], 'one blank line keeps its row');
 });
 
