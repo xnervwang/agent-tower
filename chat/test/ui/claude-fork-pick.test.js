@@ -40,10 +40,11 @@ test('the host still offers /fork with words, so /fork <prompt> typed in full se
   assert.match(INDEX, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : ''\);/);
 });
 
-test('the page runs the picked /fork as it opens Export session at once, unless picked by Tab or after words', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && \(\(EX && EX\.opensAtOnce\(it\)\) \|\| \(X\.runsWhenPicked\(it, AGENT\) && !viaTab && !fillsAfterWords\)\)\) \{\n {6}input\.value = unslashed\(\);/,
+test('the page runs the picked /fork at once, unless picked by Tab or after words', () => {
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && X\.runsWhenPicked\(it, AGENT\) && !viaTab && !fillsAfterWords\) \{\n {6}input\.value = unslashed\(\);\n {6}input\.setSelectionRange\(menu\.token\.start, menu\.token\.start\);\n {6}closeMenu\(\);\n {6}saveDraft\(\);\n {6}paintSend\(\);\n {6}it\.run\(\);\n {6}return;\n {4}\}/,
     'the box goes back to what it held before the slash, the menu closes and the row runs');
   const at = PAGE.indexOf('X.runsWhenPicked(it, AGENT)');
+  const words = PAGE.indexOf('const fillsAfterWords = ');
   const fills = PAGE.indexOf("if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands) && !fillsAfterWords)");
-  assert.ok(at > 0 && fills > at, 'before the branch that puts a command taking words in the box');
+  assert.ok(words > 0 && at > words && fills > at, 'after the words before the slash are known, before the branch that puts a command taking words in the box');
 });
