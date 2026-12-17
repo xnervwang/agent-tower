@@ -2411,6 +2411,14 @@
         "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sidebarFocus && !editorTextFocus && !terminalFocus)"
       },
       {
+        "command": "agentTower.chat.blurInput",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && !activeEditorGroupEmpty"
+      },
+      {
         "command": "agentTower.chat.insertAtMention",
         "key": "alt+k",
         "mac": "alt+k",

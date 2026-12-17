@@ -42,6 +42,9 @@ test('Cmd+Esc goes back to the editor from a chat tab and from the chat sidebar'
   assert.deepEqual(blur.map((k) => k.when), [
     "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus",
     "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sidebarFocus && !editorTextFocus && !terminalFocus)",
+    /* As the Claude Code panel's blur, whose only condition is !editorTextFocus: wherever none of the focusInput keys
+       is meant (no text editor, terminal, list, text box, welcome page or empty group), as in the sidebar's page. */
+    'isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && !activeEditorGroupEmpty',
   ]);
   /* VS Code sets no focusedView while the sidebar's page has the focus: the page says when it takes and loses it, and
      the host sets agentTower.chat.sidebarFocus for the sidebar's. */
