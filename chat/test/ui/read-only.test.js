@@ -100,3 +100,33 @@ test("the banner's colours are the theme's, its spacing and corners the page's o
   assert.match(CSS, /body\.read-only #composer \{\s*opacity: 0\.5;/);
   assert.match(CSS, /body\.read-only #welcome \{\s*display: none;/);
 });
+
+test("a read-only page whose banner says `live` keeps it and sends what its box sends to the conversation; set without it again, the box sends nothing", async () => {
+  const ro = setup({ readOnly: { text: 'Running in the Agent Tower background process.', retry: true, live: true } });
+  ro.panel.fromPage({ type: 'ready' });
+  await settle();
+  const first = ro.panel.posted.filter((m) => m.type === 'readOnly').pop();
+  assert.deepEqual([first.text, first.live], ['Running in the Agent Tower background process.', true], 'the page is told its box is in use');
+  ro.panel.fromPage({ type: 'send', text: 'hello' });
+  await settle();
+  assert.deepEqual(ro.sent, ['hello']);
+  ro.chat.setReadOnly({ text: 'Running work in the background in the Agent Tower background process.', retry: true });
+  await settle();
+  assert.equal(ro.panel.posted.filter((m) => m.type === 'readOnly').pop().live, undefined);
+  ro.panel.fromPage({ type: 'send', text: 'again' });
+  await settle();
+  assert.deepEqual(ro.sent, ['hello'], 'without `live` it sends nothing');
+  ro.chat.dispose();
+});
+
+test("the page keeps the message box in use under the banner of a `live` one, and out of use for any other", () => {
+  const fn = PAGE.slice(PAGE.indexOf('function applyReadOnly(m)'), PAGE.indexOf('/* ---------- messages from the extension ---------- */'));
+  const live = /if \(m\.live === true && !failed && m\.child !== true\) \{([\s\S]*?)\} else \{([\s\S]*?)\n {4}\}/.exec(fn);
+  assert.ok(live, 'a branch for `live`, never for a conversation that did not open nor a sub-agent');
+  assert.match(live[1], /form\.inert = false;/);
+  assert.match(live[1], /classList\.remove\('read-only'\)/, 'not dimmed');
+  assert.match(live[1], /form\.removeAttribute\('aria-disabled'\)/);
+  assert.match(live[2], /form\.inert = true;/);
+  assert.match(live[2], /classList\.add\('read-only'\)/);
+  assert.ok(fn.indexOf('heldBar.querySelector(\'.held-text\').textContent') < fn.indexOf('m.live === true'), 'the banner is drawn either way');
+});

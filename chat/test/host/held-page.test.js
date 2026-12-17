@@ -105,3 +105,122 @@ test('an engine without readHistory, or none, gives no page; a failed read is lo
   assert.equal(panel.posted.filter((m) => m.type === 'readOnly').length, 1);
   view.dispose();
 });
+
+/* A turn that runs on in the Agent Tower background process, as its peek gives it: no end yet. */
+const RUNNING = [
+  { type: 'turnStart', turnId: 't1', at: 1000 },
+  { type: 'userMessage', messageId: 'u1', text: 'Wait a minute, then reply.', at: 1000 },
+  { type: 'toolCall', id: 'call-1', name: 'bash', input: { command: 'sleep 60' }, at: 1050 },
+  { type: 'foreground', toolId: 'call-1', at: 1060 },
+];
+
+/* A page of a conversation whose turn runs in the background process, reading `events` and doing what it asks with
+   `act`, whose answers are `answers` by method. */
+function livePage({ live = true, takes = true, answers = {}, later = null } = {}) {
+  const s = setup({ engines: { claude: {} }, engineOf: () => 'claude' });
+  const acted = [];
+  const kept = [];
+  const box = { events: RUNNING.slice() };
+  const panel = createFakePanel();
+  const view = s.heldPage(panel, {
+    sessionId: ID, engine: 'claude', banner: { text: 'Running in the Agent Tower background process.', retry: true, busy: false, ...(live ? { live: true } : {}) },
+    retry: () => {}, read: async () => box.events,
+    act: (method, params) => { acted.push([method, params]); const a = answers[method]; return typeof a === 'function' ? a(params) : Promise.resolve(a); },
+    takes: () => takes,
+    later: later || ((text, extra) => kept.push([text, extra])),
+  });
+  return { s, panel, view, acted, kept, box, chat: () => s.made[0].chat };
+}
+const queuedTexts = (chat) => (chat.state.queued || []).map((q) => q.text);
+
+test('while its turn runs in the background process, the page sends a message there, which shows queued until the history has it', async () => {
+  let taken = null;
+  const t = livePage({ answers: { send: () => new Promise((resolve) => { taken = resolve; }) } });
+  t.panel.fromPage({ type: 'ready' });
+  await settle();
+  const banner = t.panel.posted.filter((m) => m.type === 'readOnly').pop();
+  assert.equal(banner.live, true, 'the page gets the banner with its box in use');
+  t.panel.fromPage({ type: 'send', text: 'Then reply heldqueued.' });
+  await settle();
+  assert.deepEqual(t.acted.map(([m, p]) => [m, p.text, typeof p.op]), [['send', 'Then reply heldqueued.', 'string']], 'the message goes to the background process, with an operation id');
+  assert.deepEqual(queuedTexts(t.chat()), ['Then reply heldqueued.'], 'and shows queued behind the turn');
+  t.view.refresh();
+  await settle();
+  assert.deepEqual(queuedTexts(t.chat()), ['Then reply heldqueued.'], 'a history read again that does not have it yet leaves it queued');
+  t.box.events = [...RUNNING, { type: 'userMessage', messageId: 'h1', text: 'Then reply heldqueued.', held: true, at: 1100 }];
+  t.view.refresh();
+  await settle();
+  assert.deepEqual(queuedTexts(t.chat()), [], 'once the history has it, the page shows it as the history does');
+  assert.deepEqual((t.chat().state.held || []).map((h) => h.text), ['Then reply heldqueued.']);
+  taken({ end: { type: 'turnEnd', turnId: 't2', reason: 'endTurn' } });
+  await settle();
+  assert.deepEqual(t.kept, [], 'nothing is kept for later');
+  t.view.dispose();
+});
+
+test("the page's Stop, Esc and Run in background reach the turn in the background process", async () => {
+  const t = livePage({ answers: { abort: true, runInBackground: 'moved' } });
+  t.panel.fromPage({ type: 'ready' });
+  await settle();
+  t.panel.fromPage({ type: 'abort' });
+  t.panel.fromPage({ type: 'runInBackground', toolId: 'call-1', from: 'card' });
+  await settle();
+  assert.deepEqual(t.acted, [['abort', {}], ['runInBackground', { toolId: 'call-1' }]]);
+  const moved = t.panel.posted.filter((m) => m.type === 'runInBackground').pop();
+  assert.deepEqual(moved && { toolId: moved.toolId, outcome: moved.outcome }, { toolId: 'call-1', outcome: 'moved' }, "the background process's answer comes back to the page");
+  t.view.dispose();
+});
+
+test('a message the background process did not take, as it had let go of the conversation, is kept for the tab to send once, and stays queued', async () => {
+  const t = livePage({ answers: { send: () => Promise.reject(Object.assign(new Error('The conversation is not open in the conversation host.'), { code: 'notOpen' })) } });
+  t.panel.fromPage({ type: 'ready' });
+  await settle();
+  t.panel.fromPage({ type: 'send', text: 'Reply heldlater.' });
+  await settle(40);
+  assert.deepEqual(t.kept.map((k) => k[0]), ['Reply heldlater.'], 'kept once for the tab');
+  t.view.refresh();
+  await settle();
+  assert.deepEqual(queuedTexts(t.chat()), ['Reply heldlater.'], 'and still shown queued until the tab opens the conversation');
+  assert.equal(t.panel.posted.filter((m) => m.type === 'unsent').length, 0, 'not given back to the box as unsent');
+  t.view.dispose();
+
+  const none = livePage({ answers: { send: () => Promise.reject(Object.assign(new Error('no host'), { code: 'noHost' })) } });
+  none.panel.fromPage({ type: 'ready' });
+  await settle();
+  none.panel.fromPage({ type: 'send', text: 'Reply heldnone.' });
+  await settle(40);
+  assert.deepEqual(none.kept.map((k) => k[0]), ['Reply heldnone.'], 'as when no background process answers');
+  none.view.dispose();
+});
+
+test('the box sends nothing while no turn runs there, or while the background process takes nothing from the tab; once it does, the box is in use', async () => {
+  const off = livePage({ live: false, answers: { abort: true } });
+  off.panel.fromPage({ type: 'ready' });
+  await settle();
+  off.panel.fromPage({ type: 'send', text: 'hello' });
+  await settle();
+  assert.deepEqual(off.acted, [], 'with no turn there, nothing is sent');
+  assert.notEqual(off.panel.posted.filter((m) => m.type === 'readOnly').pop().live, true);
+  off.view.dispose();
+
+  let takes = false;
+  const s = setup({ engines: { claude: {} }, engineOf: () => 'claude' });
+  const acted = [];
+  const panel = createFakePanel();
+  const view = s.heldPage(panel, { sessionId: ID, engine: 'claude', banner: { text: 'Running there.', retry: true, live: true }, retry: () => {},
+    read: async () => RUNNING, act: async (m, p) => { acted.push([m, p]); return null; }, takes: () => takes });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  panel.fromPage({ type: 'send', text: 'hello' });
+  await settle();
+  assert.deepEqual(acted, [], 'a background process that gives no key takes nothing');
+  assert.notEqual(panel.posted.filter((m) => m.type === 'readOnly').pop().live, true);
+  takes = true;
+  view.refresh();
+  await settle();
+  assert.equal(panel.posted.filter((m) => m.type === 'readOnly').pop().live, true, 'its peek gave a key: the box is in use');
+  view.banner({ text: 'Running work in the background there.', retry: true, busy: false });
+  await settle();
+  assert.notEqual(panel.posted.filter((m) => m.type === 'readOnly').pop().live, true, 'the turn over, with work in the background there: out of use again');
+  view.dispose();
+});

@@ -27,9 +27,12 @@
  *   cx-tl-commands   a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
- *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered; an
- *                    MCP tool's approval with its parameters in a grey box, its call's row waiting with the blue ringed
- *                    dot; an MCP server's link, as the Claude Code panel asks it, with no row once answered
+ *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered, and
+ *                    where the focus goes back to around it (from the message box this page keeps under it, the box;
+ *                    a click on the log's empty room keeping the focus on the log, as Codex's panel's conversation
+ *                    does, a letter typed there staying there too); an MCP tool's approval with its parameters in a grey
+ *                    box, its call's row waiting with the blue ringed dot; an MCP server's link, as the Claude Code panel
+ *                    asks it, with no row once answered
  *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
@@ -44,7 +47,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
-const { awayAndBack } = require('./focus-back');
+const { awayAndBack, awayAndBackByLog, clickLog } = require('./focus-back');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -852,11 +855,28 @@ async function requests(t) {
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const waitsBack = await awayAndBack(t, chat);
   check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
+  /* This page keeps the message box under the request: the focus last in it goes back to it, as Claude Code's panel
+     puts it. A click on the log's empty room leaves the focus on the log, as on Codex's panel. */
+  await chat.evaluate(() => document.getElementById('input').focus());
+  const boxWaits = await awayAndBack(t, chat);
+  check(boxWaits.left && boxWaits.back && boxWaits.at === 'message box', 'from the message box under the request, while it waits: the message box has the focus again', boxWaits);
+  await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
+  const answerByLog = await awayAndBackByLog(t, chat);
+  check(answerByLog.left && answerByLog.clicked && answerByLog.back && answerByLog.at === 'log', "from an answer, back by a click on the log's empty room: the log has the focus, as Codex's panel's conversation takes it", answerByLog);
+  const waitLog = await clickLog(t, chat);
+  check(waitLog.clicked && waitLog.at === 'log', "a click on the log's empty room with the page keeping the focus: the log has it", waitLog);
   await post(chat, viewOf([...perm, { type: 'permissionSettled', requestId: 'rq-perm', decision: 'deny', choice: 'deny', at: at(3) }], now));
   const gone1 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone1, 'denied, it leaves no row of its own', await chat.evaluate(readRequest));
   const settledBack = await awayAndBack(t, chat);
   check(settledBack.left && settledBack.back && settledBack.at === 'message box', 'nothing waits: the message box has the focus once the page has it back, as on Codex\'s panel', settledBack);
+  const idleByLog = await awayAndBackByLog(t, chat);
+  check(idleByLog.left && idleByLog.clicked && idleByLog.back && idleByLog.at === 'log', "nothing waits, from the message box back by a click on the log's empty room: the log, as on Codex's panel", idleByLog);
+  await t.page.keyboard.press('z');
+  await sleep(300);
+  const keyStays = await chat.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value }));
+  check(keyStays.id === 'log' && keyStays.value === '', 'a letter typed on the log stays there, as on Codex\'s panel', keyStays);
+  await chat.evaluate(() => document.getElementById('input').focus());
   await shot('focus-back-03-codex', { features: ['focus-back'], part: '#workbench\\.parts\\.editor',
     expect: 'The Codex conversation after the request for permissions was denied: "Fetch the exchange rates." and Working… under it, no request card above the message box, and the message box with the focus, its border in the focus colour.' });
 

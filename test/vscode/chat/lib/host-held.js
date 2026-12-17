@@ -8,7 +8,8 @@
  * turned off and the window reloaded, on the fake backend, for test/vscode/chat/run.js. With the setting on, two
  * conversations: Held idle, whose turn has ended, and Held busy, whose turn runs on in the host while the setting goes
  * off and the window reloads. Held busy's tab shows its history under a banner that says it runs in the Agent Tower
- * background process and opens here once done, its message box out of use, and the host goes on with its turn. Held
+ * background process and opens here once done, its message box in use while the turn runs there, and the host goes
+ * on with its turn. Held
  * idle's tab opens at once, the host having let go of it, and a message typed there is answered. Once Held busy's turn
  * has run to its end in the host, its tab opens by itself with the turn's reply, the host has let go of it, and a
  * message typed there is answered. No page and no notice says it is open in another VS Code window. The setting stays
@@ -29,6 +30,14 @@
  * Code's Manual mode does. Its restored tab shows the permission request in its history as a card to answer, under a
  * banner that says it waits for an answer there; Allow on that card runs the command in the host, and the tab opens
  * the conversation here by itself once the turn has ended, with its reply.
+ *
+ * Three more run a turn across the reload whose controls the restored tab hands to the host, as a tab does whose
+ * conversation runs here. Held stop's turn runs a command in the foreground: Stop in its tab stops the turn there at
+ * once, the tab shows it Interrupted and opens the conversation here. Held queue's turn runs a command in the
+ * foreground for 110 seconds: a message typed in its tab meanwhile shows Queued, the host sends it once the turn has
+ * ended and it is answered, sent once, and the tab opens the conversation here with both replies. Held move's turn
+ * runs a command in the foreground that can be moved: Run in background on its row moves it to the background there,
+ * the turn goes on at once to its reply, and the tab opens the conversation here once the command has ended.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,6 +53,12 @@ const LONG_TEXT = 'Use the shell tool to start the command "sleep 150" in the ba
 const ASK_TEXT = 'Wait 45 seconds, then run the command `echo heldpermok` with the shell tool, then reply with only the word heldperm.';
 const WAITS_THERE = 'Waiting for an answer in the Agent Tower background process';
 const OPEN_CARD = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
+const STOP_TEXT = 'Use the shell tool to run the command "sleep 600" in the foreground and wait for it.';
+const QUEUE_TEXT = 'Use the shell tool to run the command "sleep 110" in the foreground for 110 seconds, then reply with only the word heldqfirst.';
+const QUEUED_TEXT = 'Reply with only the word heldqueued.';
+const MOVE_TEXT = 'Use the shell tool to run the command "sleep 120" in the foreground for 120 seconds, then reply with only the word heldmoved.';
+const MOVE_BUTTON = '#log .tool-bg:not([hidden])';
+const NOT_MOVED = /Couldn.t move this to the background/;
 const OTHER_WINDOW = /another VS Code window/;
 /* The session list row's dot (src/session-rules.js dotOf) and the tab icon's file (chat/src/host/logo.js tabIcons) for
    what the host says a conversation does. */
@@ -139,9 +154,21 @@ async function run(t) {
     const notice = await fresh('Held notice');
     const long = await fresh('Held long');
     const asker = await fresh('Held ask');
-    ids.push(idle.id, busy.id, notice.id, long.id, asker.id);
+    const stopper = await fresh('Held stop');
+    const queuer = await fresh('Held queue');
+    const mover = await fresh('Held move');
+    ids.push(idle.id, busy.id, notice.id, long.id, asker.id, stopper.id, queuer.id, mover.id);
     if (!check(!!idle.f && !!busy.f && !!notice.f && !!long.f && !!asker.f && new Set([idle.id, busy.id, notice.id, long.id, asker.id]).size === 5,
       'five conversations open in the host, Held idle, Held busy, Held notice, Held long and Held ask', { idle: idle.id, busy: busy.id, notice: notice.id, long: long.id, ask: asker.id })) return;
+    if (!check(!!stopper.f && !!queuer.f && !!mover.f && new Set([...ids]).size === ids.length, 'three more open in the host, Held stop, Held queue and Held move',
+      { stop: stopper.id, queue: queuer.id, move: mover.id })) return;
+    /* Their turns go first, the longest wait before the reload. */
+    for (const [c, text] of [[queuer, QUEUE_TEXT], [mover, MOVE_TEXT], [stopper, STOP_TEXT]]) {
+      await say((await pageOf(c.id)) || c.f, text);
+      const on = await until(async () => { const h = await held(c.id); return h.length === 1 && h[0].state === 'working' ? h : null; }, 15000);
+      check(!!on, `the turn of "${text}" runs in the host`, await held(c.id));
+    }
+    const queueSentAt = Date.now();
     /* Each sent from its tab in front, as the user sends one: a page whose tab is behind another draws a reply's words
        only once it is shown again (chat/media/chat.js scheduleRender), so its reply cannot be waited for there. */
     const inBackground = async (c, text) => {
@@ -170,8 +197,8 @@ async function run(t) {
     let f = await pageOf(busy.id);
     const waiting = f ? await until(async () => { const s = await look(f); return s.banner && s.log.includes(BUSY_TEXT) ? s : null; }, 30000) : null;
     const hostNow = await held(busy.id);
-    check(!!waiting && waiting.banner.startsWith(RUNS_THERE) && waiting.inert && hostNow.length === 1 && hostNow[0].state === 'working',
-      "Held busy's restored tab shows its history under a banner saying it runs in the Agent Tower background process, its message box out of use, and the host goes on with its turn",
+    check(!!waiting && waiting.banner.startsWith(RUNS_THERE) && !waiting.inert && hostNow.length === 1 && hostNow[0].state === 'working',
+      "Held busy's restored tab shows its history under a banner saying it runs in the Agent Tower background process, its message box in use while the turn runs there, and the host goes on with its turn",
       { page: waiting || (f && await look(f)), host: hostNow });
     check(!!waiting && !OTHER_WINDOW.test(waiting.text) && !/could not be opened/.test(waiting.text), 'the tab does not say it is open in another VS Code window, nor that it could not be opened', waiting && waiting.text.slice(0, 600));
     const busyDot = waiting ? await until(async () => { const d = await dotsOf([busy]); return d[0].host === 'working' && agree(d) ? d : null; }, 15000) : null;
@@ -180,7 +207,7 @@ async function run(t) {
     await shot('hh5-held-dots', { features: ['background conversations', 'runs in the background process', 'session list', 'tab icons'],
       expect: `The Conversations list in the side bar beside the chat tab "Held busy" in front, after the window reloaded with agentTower.chat.runInBackground off. In the list, the rows "Held idle", "Held busy", "Held notice" and "Held long" each have the blue stripe of a conversation open here. The logo at the start of "Held busy" has a solid green dot at its top right, as does the logo on its tab; "Held long"'s row logo has a green ring (a hollow green circle) there, and "Held notice"'s has one while its 40-second command still runs. "Held idle" has no dot.` });
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and takes no input. Nothing says "another VS Code window" or "could not be opened".` });
+      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…", is in use (not dimmed) and has the square Stop button at its right. Nothing says "another VS Code window" or "could not be opened".` });
 
     // HH4b. Held notice's and Held long's tabs, opened right after the reload: their history under a banner that says
     // they run work in the background there, the host going on with that work.
@@ -195,6 +222,80 @@ async function run(t) {
     const longDot = await until(async () => { const d = await dotsOf([long]); return d[0].host === 'background' && agree(d) ? d : null; }, 15000);
     check(!!longDot, "while its command runs in the host, Held long's session list row and tab icon have the green ring of background work, as before the reload", longDot || await dotsOf([long]));
 
+    // HH4d. Held queue's tab: a message typed while its turn runs there shows Queued; the host goes on with the turn.
+    {
+      const g = await pageOf(queuer.id);
+      const s = g ? await until(async () => { const x = await look(g); return x && !x.error && x.banner.startsWith(RUNS_THERE) && x.log.includes(QUEUE_TEXT) ? x : null; }, 30000) : null;
+      const before = await held(queuer.id);
+      check(!!s && !s.inert && before.length === 1 && before[0].state === 'working' && Date.now() - queueSentAt < 100000,
+        "Held queue's restored tab shows its turn running in the Agent Tower background process, with its message box in use", { page: s || (g && await look(g)), host: before });
+      /* A box out of use takes no words: that fails here, and the steps go on. */
+      let typed = '';
+      if (s) { try { await g.fill('#input', QUEUED_TEXT, { timeout: 5000 }); await g.press('#input', 'Enter', { timeout: 5000 }); typed = 'typed'; } catch (e) { typed = e.message.split('\n')[0]; } }
+      const queued = typed === 'typed' ? await until(() => g.evaluate((t) => [...document.querySelectorAll('.queued-msg')].some((e) => e.innerText.includes(t) && /Queued/.test(e.innerText)) || null, QUEUED_TEXT).catch(() => null), 15000) : null;
+      const inHost = typed === 'typed' ? await until(() => (recordedOf(queuer.id, 'userMessage').some((e) => e.text === QUEUED_TEXT && e.held === true) ? true : null), 15000) : null;
+      const still = await held(queuer.id);
+      check(!!queued && !!inHost && still.length === 1 && still[0].state === 'working',
+        'a message typed there shows Queued, the host holds it for after the turn, and the turn goes on there', { typed, queued, inHost, host: still, page: g && await look(g) });
+      await page.mouse.move(2, 450);
+      await shot('hh7-held-queued', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'queued messages'],
+        expect: `The chat tab "Held queue" in front. Above its log the banner "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." with Retry. Under it "Reply with only the word heldfirst.", "heldfirst", then "${QUEUE_TEXT}" and a shell row for "sleep 110" still running. After the log the message "${QUEUED_TEXT}" with the word Queued. The message box is in use (not dimmed), says "Queue another message…" and has the square Stop button.` });
+    }
+
+    // HH4e. Held move's tab: Run in background on the row of its command, which runs in the foreground there, moves
+    // it to the background there, and the turn goes on at once to its reply.
+    {
+      const g = await pageOf(mover.id);
+      const s = g ? await until(async () => {
+        const x = await look(g);
+        const b = await g.$(MOVE_BUTTON).catch(() => null);
+        return x && !x.error && x.banner.startsWith(RUNS_THERE) && b ? x : null;
+      }, 30000) : null;
+      const before = await held(mover.id);
+      check(!!s && !s.inert && before.length === 1 && before[0].state === 'working',
+        "Held move's restored tab shows its command running in the foreground in the Agent Tower background process, with Run in background on its row", { page: s || (g && await look(g)), host: before });
+      await page.mouse.move(2, 450);
+      await shot('hh8-held-move', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'run in background'],
+        expect: `The chat tab "Held move" in front. Above its log the banner "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." with Retry. Under it "Reply with only the word heldfirst.", "heldfirst", then "${MOVE_TEXT}" and a shell row for "sleep 120" still running with a "Run in background" button on it. The message box is in use (not dimmed).` });
+      let clickedAt = 0;
+      if (s) { try { await g.locator(MOVE_BUTTON).first().click({ timeout: 10000 }); clickedAt = Date.now(); } catch (_) { clickedAt = 0; } }
+      const went = clickedAt ? await until(() => {
+        const ends = recordedOf(mover.id, 'turnEnd');
+        return recordedOf(mover.id, 'background').some((e) => e.status === 'running') && ends.length && ends[ends.length - 1].reason === 'endTurn' ? Date.now() - clickedAt : null;
+      }, 20000) : null;
+      const after = g ? await look(g) : null;
+      check(!!went && went < 10000 && !!after && !NOT_MOVED.test(after.text || ''),
+        'Run in background there moves the command to the background in the host and the turn goes on to its end at once, with no word that it could not be moved',
+        { clickedAt, wentMs: went, page: after, recorded: recorded(mover.id) });
+      const opened = await settled(mover.id, (x) => !x.banner && !x.inert && x.status === 'idle' && /heldmoved\b/.test(x.log.split(MOVE_TEXT).join('')), 60000);
+      check(!!opened && (await held(mover.id)).length === 0, "once the moved command has ended there, Held move's tab opens it here by itself with the turn's reply",
+        { page: (opened && opened.s) || await lookAt(mover.id), host: await held(mover.id) });
+      await page.mouse.move(2, 450);
+      await shot('hh9-held-moved', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'run in background'],
+        expect: `The chat tab "Held move" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${MOVE_TEXT}", the shell row for "sleep 120" with no Run in background button, and the reply "heldmoved". Nothing says "Couldn’t move this to the background". The message box is in use (not dimmed).` });
+    }
+
+    // HH4f. Held stop's tab: Stop stops its turn there at once; the tab shows the turn Interrupted and opens the
+    // conversation here.
+    {
+      const g = await pageOf(stopper.id);
+      const s = g ? await until(async () => { const x = await look(g); return x && !x.error && x.banner.startsWith(RUNS_THERE) && x.log.includes(STOP_TEXT) ? x : null; }, 30000) : null;
+      const stopShown = g ? await g.evaluate(() => { const b = document.getElementById('stop'); return !!b && !b.hidden && b.getClientRects().length > 0; }).catch(() => false) : false;
+      const before = await held(stopper.id);
+      check(!!s && !s.inert && stopShown && before.length === 1 && before[0].state === 'working',
+        "Held stop's restored tab shows its turn running in the Agent Tower background process, with its Stop button in use", { page: s || (g && await look(g)), stopShown, host: before });
+      let pressedAt = 0;
+      if (s) { try { await g.locator('#stop').click({ timeout: 10000 }); pressedAt = Date.now(); } catch (_) { pressedAt = 0; } }
+      const stoppedIn = pressedAt ? await until(() => (recordedOf(stopper.id, 'turnEnd').some((e) => e.reason === 'aborted') ? Date.now() - pressedAt : null), 15000) : null;
+      check(!!stoppedIn && stoppedIn < 5000, 'Stop there stops the turn in the host at once', { pressedAt, stoppedInMs: stoppedIn, recorded: recorded(stopper.id) });
+      const opened = await settled(stopper.id, (x) => !x.banner && !x.inert && x.status === 'idle' && /Interrupted/.test(x.log), 30000);
+      check(!!opened && (await held(stopper.id)).length === 0, "Held stop's tab then shows the turn Interrupted and opens it here by itself, the host having let go of it",
+        { page: (opened && opened.s) || await lookAt(stopper.id), host: await held(stopper.id) });
+      await page.mouse.move(2, 450);
+      await shot('hh10-held-stopped', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'stop'],
+        expect: `The chat tab "Held stop" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", then "${STOP_TEXT}", a shell row for "sleep 600" that did not finish, and under it a hollow dot and the word "Interrupted". The message box is in use (not dimmed) and says "Ask OpenCode".` });
+    }
+
     // HH4c. Held ask's tab: the turn, still running in the host, asks to run a command there. The request shows in the
     // tab's history as a card, under a banner saying it waits for an answer there; Allow on the card runs the command
     // in the host, and the tab opens the conversation here by itself once the turn has ended, with its reply.
@@ -206,13 +307,13 @@ async function run(t) {
         return x && !x.error && x.banner.startsWith(WAITS_THERE) && card ? x : null;
       }, 90000) : null;
       const askHeld = await held(asker.id);
-      check(!!asked && asked.inert && askHeld.length === 1 && askHeld[0].state === 'waiting',
+      check(!!asked && !asked.inert && askHeld.length === 1 && askHeld[0].state === 'waiting',
         "Held ask's restored tab shows the permission request its turn puts in the host as a card to answer, under a banner saying it waits for an answer in the Agent Tower background process, and the host waits for it",
         { page: asked || (g && await look(g)), host: askHeld, recorded: recorded(asker.id) });
       check(!!asked && !/turn that setting on again/.test(asked.banner), 'the banner does not send the user to the setting to answer it', asked && asked.banner);
       await page.mouse.move(2, 450);
       await shot('hh5-held-ask', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'permission prompts'],
-        expect: `The chat tab "Held ask" in front. Above its log a banner with a lock icon: "${WAITS_THERE}, from when agentTower.chat.runInBackground was on. Answer it below; this tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${ASK_TEXT}", a shell row for "echo heldpermok" and an open permission request for that command with its buttons to allow it or not. The message box below takes no input. Nothing says "another VS Code window" or "could not be opened".` });
+        expect: `The chat tab "Held ask" in front. Above its log a banner with a lock icon: "${WAITS_THERE}, from when agentTower.chat.runInBackground was on. Answer it below; this tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${ASK_TEXT}", a shell row for "echo heldpermok" and an open permission request for that command with its buttons to allow it or not. The message box below is in use (not dimmed). Nothing says "another VS Code window" or "could not be opened".` });
       let clicked = false;
       if (asked) { try { await g.locator(OPEN_CARD).first().click({ timeout: 10000 }); clicked = true; } catch (_) { clicked = false; } }
       const ran = await settled(asker.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldperm\b/.test(s.log.replace(ASK_TEXT, '')), 60000);
@@ -252,6 +353,20 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('hh2-held-opened', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
       expect: `The chat tab "Held busy" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", "${BUSY_TEXT}" and the reply "heldlate", then "Reply with only the word heldnext." and the reply "heldnext". The message box is in use (not dimmed). No notice says "another VS Code window".` });
+
+    // HH6b. Held queue's tab opens by itself once the host has run the queued message after the turn: both replies, the
+    // message sent once.
+    await front(`${SCHEME}${queuer.id}`);
+    const qDone = await settled(queuer.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldqfirst/.test(s.log.split(QUEUE_TEXT).join(''))
+      && /heldqueued/.test(s.log.split(QUEUED_TEXT).join('')), Math.max(30000, 110000 - (Date.now() - queueSentAt) + 60000));
+    const queueHeld = await held(queuer.id);
+    const sentOnce = recordedOf(queuer.id, 'userMessage').filter((e) => e.text === QUEUED_TEXT && e.held !== true).length;
+    check(!!qDone && queueHeld.length === 0 && sentOnce === 1,
+      "the queued message went to the agent once, after the turn, and was answered there; Held queue's tab then opens it here by itself with both replies, and the host has let go of it",
+      { page: (qDone && qDone.s) || await lookAt(queuer.id), host: queueHeld, sentOnce, recorded: recorded(queuer.id) });
+    await page.mouse.move(2, 450);
+    await shot('hh11-held-queue-opened', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'queued messages'],
+      expect: `The chat tab "Held queue" in front, with no banner above its log. Its log: "Reply with only the word heldfirst." and "heldfirst", "${QUEUE_TEXT}", the shell row for "sleep 110" and the reply "heldqfirst", then "${QUEUED_TEXT}" once and the reply "heldqueued". Nothing is left marked Queued. The message box is in use (not dimmed).` });
 
     // HH7. Held notice's tab opens by itself with the reply of the turn the agent began once its command had ended.
     await front(`${SCHEME}${notice.id}`);

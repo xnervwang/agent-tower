@@ -9,7 +9,8 @@
  * (test/fake-codex-app-server.js) with its answers for plugins (test/fake-codex/plugin.js), in a Codex home of this
  * step's, and the Install command installs the work plan plugin there, its own dialog closed unanswered. The token mode
  * set to Interface features and back has the window load the plugin again by itself, and so ask in the dialog that the
- * conversations' messages wait on.
+ * conversations' messages wait on. By then the page open since before the install, with no message waiting, has the
+ * Review hooks button by its box, saying as many need approval as the dialog asks about.
  *
  * With that dialog open, a conversation's second message, sent from its page's box, is in nothing but the line over
  * the message box, "Waiting for your answer to “Trust the work plan hooks in Codex?”": a Codex page shows a message
@@ -71,6 +72,8 @@ const dialogOf = (page) => page.evaluate(() => {
 }).catch(() => null);
 const press = (page, label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${label}$`) }).first()
   .click({ timeout: 5000 }).then(() => true, () => false);
+/* How many hooks the trust dialog's text says wait for trust, or 0. */
+const countIn = (dialog) => { const m = /\b(\d+|One) work plan hooks? needs? your trust/.exec(dialog || ''); return !m ? 0 : m[1] === 'One' ? 1 : Number(m[1]); };
 const pluginTable = (file) => {
   let text = '';
   try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
@@ -125,6 +128,10 @@ async function run(t) {
     if (!check(await askAgain(), 'back from Interface features, the window loads the plugin again and asks in a dialog', { dialog: await dialogOf(page), table: pluginTable(config) })) return;
     const before = await chat.evaluate(readPage, REPLY);
     check(!before.line, 'with no message waiting, the page says nothing of the dialog', before);
+    const asking = countIn(await dialogOf(page));
+    const early = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.shield || null; }, 15000);
+    check(asking > 0 && early === `Review hooks · ${asking} ${asking === 1 ? 'needs' : 'need'} approval`,
+      'and its Review hooks button by the box is there already, saying as many need approval as the dialog asks about', { shield: early || null, dialog: asking });
     await chat.evaluate(sendFromBox, SECOND);
     const waiting = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.line && r.line.shown ? r : null; }, 15000);
     if (!check(!!waiting, 'the message sent from the page waits for the dialog, and the page says so', await chat.evaluate(readPage, REPLY))) return;
@@ -134,7 +141,7 @@ async function run(t) {
       'the line is all there is of the message: it is not in the log nor in the box, and the dialog is still open', { users: waiting.users, box: waiting.box, dialog: await dialogOf(page) });
     await clear();
     await shot('cxhw1-page-message-waits', { features: ['codex hooks wait'], part: EDITOR,
-      expect: `A Codex conversation whose log holds the user's message "${FIRST}" and Codex's answer "${REPLY}" and no second message of the user's, dimmed behind VS Code's dialog "${QUESTION}" with Open Codex settings, Show the hooks, Cancel and a blue Trust them. Over the message box and the "Work locally" row joined to its top, at the left, a small red dot and then "${LINE}" in grey, on one line. The message box is empty. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
+      expect: `A Codex conversation whose log holds the user's message "${FIRST}" and Codex's answer "${REPLY}" and no second message of the user's, dimmed behind VS Code's dialog "${QUESTION}" with Open Codex settings, Show the hooks, Cancel and a blue Trust them. Over the message box and the "Work locally" row joined to its top, at the left, a small red dot and then "${LINE}" in grey, on one line. The message box is empty, and the shield button among its buttons at the bottom has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
     await press(page, 'Cancel');
     const declined = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return !r.line && r.users.length > before.users.length && r.idle && r.replies > before.replies ? r : null; }, 30000);
     check(!!declined && declined.users[declined.users.length - 1].includes(SECOND) && !(await dialogOf(page)),

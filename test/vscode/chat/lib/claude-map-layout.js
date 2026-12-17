@@ -13,9 +13,20 @@
  * with a grey dot and a chevron 7px from its right edge, 8px out to the left of the words but in a high contrast
  * theme, its second line "Main agent", the model and "0 tokens in context" in that same quiet ink and size. Read in a
  * dark, a light and a high contrast theme. A click on the row shows its details: Idle, the model and the context in
- * use, under a back button and its title; the back button goes back to the list. The theme and the tab are put back.
+ * use, under a back button and its title; the back button goes back to the list.
+ *
+ * Then, in a conversation on the stand-in's background profile (lib/t7-bg-kit.js), its turn
+ * (helper/stand-in-turns/claude-map-run.js) starts a subagent in the background and ends while the subagent runs, and
+ * the map is read in the same three themes as the panel's new look draws it then: the dialog on the raised surface of
+ * a dialog inside its edge, with its shadow (none in high contrast); its title and this conversation's title in the
+ * strong ink, the subagent's in the read ink, × and the chevrons in the dialog's quiet ink; this conversation's dot,
+ * on its row and before the title of its details, the quiet ink at .75, not a ring; the subagent's dot the running
+ * mark, 12px across, in Claude's orange (its clay in a light theme); its time and tokens ending 27px from the row's
+ * right edge, the chevron 8px from it. The theme, the channel setting and the tabs are put back.
  */
 const common = require('./t3-replies-common');
+const kit = require('./t7-bg-kit');
+const { RUN } = require('../helper/stand-in-turns/claude-map-run');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']];
 const EMPTY = 'Agents and tasks show here while they run.';
@@ -56,6 +67,110 @@ function readLayout() {
     back: !!q('.map-top > .map-back'), facts: facts ? [...facts.querySelectorAll(':scope > .map-part')].map(partText) : [],
     state: cs(q('.map-me-detail .map-state')).fontWeight || '',
   };
+}
+
+/* In the page: the map while a subagent runs, its dialog's and rows' colours and the places of the subagent row's marks,
+   and the colours they are compared with, as the page resolves them. */
+function readRun() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, width: r.width, height: r.height }; };
+  const cs = (n) => (n ? getComputedStyle(n) : null);
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  const ink = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
+  const fill = (v) => { probe.style.backgroundColor = ''; probe.style.backgroundColor = v; return getComputedStyle(probe).backgroundColor; };
+  const bg = document.getElementById('background');
+  const dlg = bg ? bg.querySelector('.map-dialog') : null;
+  const q = (sel) => (dlg ? dlg.querySelector(sel) : null);
+  const main = q('.map-tree > .map-card.map-main');
+  const sub = q('.map-children .map-card.map-row');
+  const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
+    return d ? { cls: [...d.classList].find((x) => x.startsWith('dot-')) || '', box: box(d), fill: c.backgroundColor, opacity: c.opacity, mask: c.maskImage || c.webkitMaskImage || '',
+      border: c.borderTopWidth } : null; };
+  const headDot = q('.map-top > .map-dot');
+  const hc = cs(headDot);
+  const dc = cs(dlg);
+  const out = {
+    open: !!dlg && !!bg && bg.open, theme: (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '', back: !!q('.map-top > .map-back'),
+    title: text(q('.map-top .map-title')), titleInk: (cs(q('.map-top .map-title')) || {}).color,
+    dialog: dlg ? { fill: dc.backgroundColor, edge: dc.borderTopColor, edgeWidth: dc.borderTopWidth, shadow: dc.boxShadow } : null,
+    close: (cs(q('.map-top > .map-close')) || {}).color,
+    main: main ? { name: text(main.querySelector('.map-name')), ink: cs(main.querySelector('.map-name')).color, dot: dot(main), go: (cs(main.querySelector(':scope > .map-go')) || {}).color } : null,
+    sub: sub ? { name: text(sub.querySelector('.map-name')), ink: cs(sub.querySelector('.map-name')).color, dot: dot(sub), card: box(sub), nums: box(sub.querySelector('.map-nums')),
+      numsText: text(sub.querySelector('.map-nums')), step: text(sub.querySelector('.map-meta:not(.map-nums)')), go: box(sub.querySelector(':scope > .map-go')),
+      goInk: (cs(sub.querySelector(':scope > .map-go')) || {}).color } : null,
+    headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity, border: hc.borderTopWidth } : null,
+    want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
+      icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
+  };
+  probe.remove();
+  return out;
+}
+
+/* The map of a conversation whose turn has ended while a subagent it started in the background runs, in each theme.
+   t: { page, call, check, shot, until, sleep, folder, root }; `theme(name)` sets the theme. */
+async function whileRuns(t, theme) {
+  const { page, check, shot, until } = t;
+  const c = await kit.conversation(t, 'map-run');
+  if (!c) return;
+  const read = () => c.f.evaluate(readRun);
+  const when = (ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
+  const near = (a, b, by = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= by;
+  const MARK = { dark: [217, 119, 87], light: [198, 97, 63], 'high-contrast': [217, 119, 87] };
+  /* The red, green and blue, 0 to 255, of a colour as getComputedStyle gives it: rgb() or color(srgb). */
+  const channels = (c) => {
+    const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(String(c || ''));
+    if (m) return m.slice(1, 4).map(Number);
+    const x = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(String(c || ''));
+    return x ? x.slice(1, 4).map((v) => Math.round(Number(v) * 255)) : null;
+  };
+  const sameRgb = (c, want) => { const got = channels(c); return !!got && got.every((v, i) => Math.abs(v - want[i]) <= 1); };
+  try {
+    check(await c.send(`[turn:claude-map-run] Check the nap in the background.`), 'map while a subagent runs: the message goes to the stand-in program', await c.state());
+    const ended = await until(async () => { const s = await c.state(); return s.status !== 'working' && s.log.includes(RUN.closing) ? s : null; }, 30000, 300);
+    check(!!ended, 'map while a subagent runs: the turn ends after starting the subagent in the background', await c.state());
+    for (const [name, tag] of THEMES) {
+      const hc = tag === 'high-contrast';
+      await theme(name);
+      await page.mouse.move(2, 2);
+      await c.f.fill('#input', '/tasks');
+      await c.f.press('#input', 'Enter');
+      const m = await when((r) => r.open && r.theme === tag && !r.back && !!r.main && !!r.sub && r.sub.step.includes(RUN.step.description) && /\d/.test(r.sub.numsText));
+      const s = m || await read();
+      if (!check(!!m, `${tag}: /tasks opens the map with this conversation's row and the subagent's, which runs ${RUN.step.description}`, s)) continue;
+      check(s.dialog.fill === s.want.raised && s.dialog.edge === s.want.edge && s.dialog.edgeWidth === '1px' && (hc ? s.dialog.shadow === 'none' : s.dialog.shadow !== 'none'),
+        `${tag}: the dialog is on the raised surface of a dialog inside its edge, ${hc ? 'with no shadow in high contrast' : 'with its shadow'}`, { dialog: s.dialog, want: s.want });
+      check(s.titleInk === s.want.strong && s.main.ink === s.want.strong && s.sub.ink === s.want.read,
+        `${tag}: the title and this conversation's title in the strong ink, the subagent's in the read ink`, { title: s.titleInk, main: s.main.ink, sub: s.sub.ink, want: s.want });
+      check(s.close === s.want.quiet && s.main.go === s.want.quiet && s.sub.goInk === s.want.quiet, `${tag}: × and the chevrons in the dialog's quiet ink`,
+        { close: s.close, main: s.main.go, sub: s.sub.goInk, quiet: s.want.quiet });
+      const md = s.main.dot;
+      check(!!md && md.cls === 'dot-stopped' && md.fill === s.want.quiet && near(Number(md.opacity), 0.75, 0.001) && md.border === '0px' && near(md.box.width, 7),
+        `${tag}: with its turn over and a subagent running, this conversation's dot is the quiet ink at .75, 7px, not a ring`, { dot: md, quiet: s.want.quiet });
+      const sd = s.sub.dot;
+      check(!!sd && sd.cls === 'dot-working' && sameRgb(sd.fill, MARK[tag]) && /^url\(/.test(sd.mask) && near(sd.box.width, 12, 0.1) && near(sd.box.height, 12, 0.1),
+        `${tag}: the subagent's dot is the running mark, 12px across, in rgb(${MARK[tag].join(', ')})`, { dot: sd, mark: MARK[tag], got: channels(sd && sd.fill) });
+      check(near(s.sub.card.right - s.sub.nums.right, 1 + s.want.icon + 10) && near(s.sub.card.right - s.sub.go.right, 8),
+        `${tag}: the subagent's time and tokens end ${1 + s.want.icon + 10}px from the row's right edge, the chevron 8px from it`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
+      if (tag === 'dark') {
+        await shot('claude-map-layout-05-running', { features: ['claude-map-layout'], part: common.EDITOR,
+          expect: `A Claude Code chat tab in a dark theme with the Agent map near the top: the title "Agent map" and a grey close cross; "1 agent"; this conversation's row with a small solid grey dot (not a green ring) and a grey chevron; under it, joined by a bent line, the row "${RUN.description}" with a small orange mark of three dots in a row, the middle one larger, before it, "${RUN.step.description}" under it, its time and tokens at the right just before a grey chevron. The dialog is a little lighter than the page and has a soft shadow.` });
+        await c.f.click('#background .map-card.map-main');
+        const d = await when((r) => r.back && !!r.headDot);
+        check(!!d && d.headDot.cls === 'dot-stopped' && d.headDot.fill === d.want.quiet && near(Number(d.headDot.opacity), 0.75, 0.001) && d.headDot.border === '0px',
+          "dark: before the title of this conversation's details the same grey dot at .75", d || await read());
+        await c.f.click('#background .map-back');
+        await when((r) => !r.back && !!r.main);
+      }
+      /* Esc, not ×: the pointer left on × would have it drawn as under the pointer when the map opens again. */
+      await page.keyboard.press('Escape');
+      if (!(await when((r) => !r.open, 5000))) await c.f.click('#background .map-close').catch(() => {});
+      await when((r) => !r.open, 10000);
+    }
+  } finally {
+    c.open(RUN.end, 'done');
+    await c.close();
+  }
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -120,9 +235,13 @@ async function run(t) {
     }
     check(!!inks.dark && !!inks.light && inks.dark !== inks.light, 'the quiet ink follows the theme: the dark and the light one differ', inks);
   } finally {
-    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
+  }
+  try {
+    await whileRuns(t, theme);
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
   }
 }
 
-module.exports = { run, readLayout };
+module.exports = { run, readLayout, readRun };
