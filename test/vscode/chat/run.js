@@ -5171,6 +5171,9 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
+       the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
+    if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
