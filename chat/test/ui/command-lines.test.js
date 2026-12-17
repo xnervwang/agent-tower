@@ -23,7 +23,7 @@ const C = require(MODULE);
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-lines.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-agent]';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
 
 /* ---------- the lines, words and steps of a command ---------- */
@@ -300,7 +300,7 @@ test('a hooked arrow a line high in the 2ch before every row a line wraps onto, 
   assert.equal((svg.match(/<path /g) || []).length, 1);
   /* The control edge's colour is the Claude Code panel's: its quiet ink at 75%, the contrast border in a high contrast theme. */
   const look = rulesOf(LOOK);
-  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === P && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
+  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === 'body:not([data-agent="Codex"])' && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
   assert.ok(look.some((r) => /vscode-high-contrast/.test(r.selector) && r.decl['--cc-control-border'] === 'var(--vscode-contrastBorder)'));
 });
 
@@ -324,7 +324,7 @@ test('the rules reach every page but a Codex one, and leave the box\'s edges, pa
   assert.deepEqual(RULES.filter((r) => ['overflow', 'overflow-x', 'overflow-y', 'scrollbar-gutter', 'max-height', 'border', 'margin'].some((k) => k in r.decl)).map((r) => r.selector), []);
 });
 
-test('the page loads the style after the new look\'s and the script before chat.js, and fills only a command on a page but Codex\'s', () => {
+test('the page loads the style after the new look\'s and the script before chat.js, and fills a command on every page', () => {
   assert.ok(at('claude-look.css') >= 0 && at('command-lines.css') > at('claude-look.css'), 'command-lines.css after claude-look.css');
   assert.deepEqual(ORDER.slice(at('claude-look.css') + 1, at('command-lines.css')), ['claude-command-cap.css'],
     'nothing between them but the sheet that caps the command box, which sets no property this one sets on the same element');
@@ -332,7 +332,7 @@ test('the page loads the style after the new look\'s and the script before chat.
   const lines = PAGE.split('\n');
   const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\)/.test(l));
   assert.ok(fill > 0, 'chat.js fills the box with the command');
-  assert.match(lines[fill], /if \(lines\.mono && AGENT !== 'Codex' && window\.CommandLines\) window\.CommandLines\.fill/);
+  assert.match(lines[fill], /if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill/);
   assert.match(lines[fill + 1], /else entry\.what\.textContent = inFolder\(lines\.what\);/);
   /* A Claude Code page's command, which the user can change on the card (claude-command-edit.js), is filled in the line
      before: with the command as the call has it, and not while the user is typing in the box. */

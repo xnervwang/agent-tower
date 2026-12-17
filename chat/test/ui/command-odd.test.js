@@ -26,9 +26,9 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const RULES = rulesOf(CSS);
 const P = 'body:not([data-agent="Codex"])';
-const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
-const WORDS = `${P} .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
-const READ = `body.vscode-using-screen-reader:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
+const BOX = `body[data-agent] .permission:not(.settled) .perm-what.mono`;
+const WORDS = `body[data-agent] .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
+const READ = `body.vscode-using-screen-reader[data-agent] .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
 
 const c = (...cps) => String.fromCodePoint(...cps);
 /* The odd runs of `line` as the text in them, by code points. */
@@ -241,15 +241,15 @@ test('the card\'s words are for a screen reader alone, and show as a caution whi
   assert.deepEqual(of(RULES, 'body.vscode-high-contrast-light:not([data-agent="Codex"])'), { '--cc-warning-mark': '#8a6408' });
 });
 
-test('the rules reach every page but a Codex one, and the sheet and the script load where they are used', () => {
-  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*:not\(\[data-agent="Codex"\]\)/.test(r.selector)).map((r) => r.selector),
+test('the rules reach every page, a Codex page\'s request card and shell call too, and the sheet and the script load where they are used', () => {
+  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] \.permission[:. ]|\[data-agent="Codex"\] \.permission$)/.test(r.selector)).map((r) => r.selector),
     ['body[data-agent="Codex"] .tool.cc-shell'], 'but the odd characters\' edge for a Codex page\'s shell call');
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);
   const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\);/.test(l));
   assert.ok(line, 'chat.js fills the box with the command');
-  assert.match(line, /if \(lines\.mono && AGENT !== 'Codex' && window\.CommandLines\)/);
+  assert.match(line, /if \(lines\.mono && window\.CommandLines\)/);
   /* The card's words are heard as the rest of the card: the log the cards are in is the page's live region. */
   assert.match(PANEL, /<main id="log" aria-live="polite">/);
 });

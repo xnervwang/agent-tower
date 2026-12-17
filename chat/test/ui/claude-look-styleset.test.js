@@ -76,7 +76,7 @@ const CARD = `${P} .permission:not(.settled)`;
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const ASK = `${P} .question.cc-ask.cc-tabs.docked:not(.settled)`;
 
-test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page but the open request card\'s frame, title and fold button', () => {
+test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page but the open request card\'s frame, title, fold button, command box and words under its question', () => {
   const styles = pageFiles.STYLES.map((s) => s[1]);
   const at = styles.indexOf('claude-look.css');
   assert.ok(at >= 0, 'the page loads it');
@@ -84,7 +84,8 @@ test('the sheet is loaded after the sheets whose rules it replaces, and no rule 
     assert.ok(styles.indexOf(before) >= 0 && styles.indexOf(before) < at, `after ${before}`);
   }
   const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin')
-    && !r.selector.startsWith(`${OPEN}`) && !r.selector.startsWith('body[data-agent] .permission.folded:not(.settled)'));
+    && !r.selector.startsWith(`${OPEN}`) && !r.selector.startsWith('body[data-agent] .permission.folded:not(.settled)')
+    && r.selector !== 'body.vscode-high-contrast[data-agent="Codex"] .permission:not(.settled) .perm-what.mono');
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s, or the Claude Code sign-in page');
 });
 
@@ -189,9 +190,9 @@ test('a file\'s folder line straight under the title in the quiet ink; a command
   assert.equal(of(`${CARD} .cc-file-effect .n-del`).color, 'var(--cc-removed-text)');
   assert.equal(of(`body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add`).color, 'oklab(from var(--cc-added-text) max(l, .76) a b)', 'held to at least .76 on a dark card');
   assert.equal(of(`body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del`).color, 'oklab(from var(--cc-removed-text) min(l, .47) a b)', 'and at most .47 on a light one');
-  const cmd = of(`${CARD} .perm-what.mono`);
+  const cmd = of(`${OPEN} .perm-what.mono`);
   assert.deepEqual([cmd.margin, cmd.padding, cmd['border-radius'], cmd.background, cmd.color], ['2px 0 6px', '5px 0 5px 8px', '8px', 'var(--cc-card-well)', 'var(--at-ink-strong)']);
-  assert.equal(of(`${CARD} .perm-desc`).color, 'var(--cc-quiet)');
+  assert.equal(of(`${OPEN} .perm-desc`).color, 'var(--cc-quiet)');
 });
 
 test('the menu of places: 5px over and under its rows, corners of 8px, each row 26px high and 5px in with corners of 6px', () => {
