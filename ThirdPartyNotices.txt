@@ -115,3 +115,10 @@ Claude Code changes mark
 The mark that stands in for the figures of Review changes in the header of a narrow Claude Code conversation
 (chat/media/claude-page-head.css) is the Changes drawing the Claude Code extension for VS Code (anthropic.claude-code)
 version 2.1.347 shows in its own header there, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code figure on the message box
+
+The figure on the message box of a Claude Code conversation with nothing in it yet (chat/media/claude-perch.js
+BOX_FRAMES, GREET, SLEEP and WAKE), its frames and the moves they make up, standing, greeting, falling asleep and
+waking, are the drawings and steps of the figure webview/index.js of the Claude Code extension for VS Code
+(anthropic.claude-code) version 2.1.347 shows on its own message box, copied unchanged. Copyright Anthropic PBC.
