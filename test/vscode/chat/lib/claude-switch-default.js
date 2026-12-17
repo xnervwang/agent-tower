@@ -10,7 +10,9 @@
  * resolving to Opus 5.5's inference profile) and says "Set model to `<model>`" after each switch, as the program does:
  *   the line across the log on a switch   Sonnet picked from the menu after a reply reads "Switched to Sonnet 5.5";
  *                                         Default picked again reads "Switched to Opus 5.5", the model the program
- *                                         set, as the panel's line does, and no line reads "Switched to Default"
+ *                                         set, as the panel's line does, and no line reads "Switched to Default";
+ *                                         both plain words with no chevron after them, as words that fit on their
+ *                                         line are
  *   where the menu stands                 its foot 8px over the inside of the message box's 1px edge, the inside as
  *                                         high as it is, or as the whole pixels it is laid out at where those are
  *                                         more, as the panel's popup stands 100% of its box's padding box and 8px over
@@ -29,9 +31,11 @@ const LIGHT = 'Default Light Modern';
 const DEFAULT = 'claude/default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
 
-/* In the page: the model button, the lines across the log on a switch of model, and where the open model menu stands
-   over the message box: the box's top, the foot of the inside of its edge and that inside's height as a menu standing
-   100% of it over its foot takes it, and the menu's foot. */
+/* In the page: the model button, the lines across the log on a switch of model, their words as drawn (not the short
+   words a line keeps hidden for a narrow page), whether each is a button with a chevron and its full words fit in the
+   room its waves leave them, and where the open model menu stands over the message box: the box's top, the foot of the
+   inside of its edge and that inside's height as a menu standing 100% of it over its foot takes it, and the menu's
+   foot. */
 function readSwitch() {
   const b = document.getElementById('model');
   const menu = document.getElementById('modelMenu');
@@ -40,11 +44,19 @@ function readSwitch() {
   const box = form.getBoundingClientRect();
   const cs = getComputedStyle(form);
   const edge = parseFloat(cs.borderBottomWidth) || 0;
+  const drawn = [...document.querySelectorAll('#log .switch-line')].filter((e) => e.getClientRects().length);
   return {
     agent: document.body.dataset.agent || '', theme: (document.body.className.match(/vscode-(dark|light|high-contrast)/) || [])[1] || '',
     name: b ? (b.querySelector('.model-name') || b).textContent : '', current: b ? b.dataset.current || '' : '', open,
-    lines: [...document.querySelectorAll('#log .switch-line')].filter((e) => e.getClientRects().length)
-      .map((e) => (e.querySelector('.switch-label') || e).textContent.trim()),
+    lines: drawn.map((e) => (e.querySelector('.switch-label') || e).innerText.replace(/\s+/g, ' ').trim()),
+    marks: drawn.map((e) => {
+      const label = e.querySelector('.switch-label') || e;
+      const full = document.createRange();
+      full.selectNodeContents(label.querySelector('.switch-full') || label);
+      const chevron = label.querySelector('.switch-chevron');
+      return { button: label.getAttribute('role') === 'button', chevron: !!chevron && chevron.getClientRects().length > 0,
+        fits: full.getBoundingClientRect().width + 1 <= e.getBoundingClientRect().width - 2 * (32 + 10) };
+    }),
     rows: open ? [...menu.querySelectorAll('.model-row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.modelId || '') : [],
     boxTop: box.top, boxHeight: box.height, innerFoot: box.bottom - edge, edge,
     innerHeight: Math.max(box.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight),
@@ -108,6 +120,9 @@ async function run(t) {
       await c.f.hover('#input');
       const got = await when((r) => r.theme === tag && !r.open && r.lines.length === 2);
       check(!!got && got.lines.join(' | ') === 'Switched to Sonnet 5.5 | Switched to Opus 5.5', `${tag}: the two lines read "Switched to Sonnet 5.5" and "Switched to Opus 5.5"`, got || await read());
+      const marks = (got || await read()).marks;
+      check(marks.length === 2 && marks.every((m) => m.fits && !m.button && !m.chevron),
+        `${tag}: both lines' words fit on their lines, so both are plain words, with no chevron after them and no button`, marks);
       const logLook = { features: ['claude-switch-default'], part: common.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme: the first message and its one-word reply READY, then two lines across the log, each a short grey name between two grey wavy lines: "Switched to Sonnet 5.5" and under it "Switched to Opus 5.5". No line reads "Switched to Default". The message box at the foot is empty, its model button reads "Opus 5.5" and "Medium", and no menu is open.` };
       if (which === DARK) await shot('claude-switch-default-01-dark', logLook);

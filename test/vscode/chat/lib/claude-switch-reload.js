@@ -10,7 +10,7 @@
  * alias, "sonnet") and says "Set model to `sonnet (claude-sonnet-5-5)`" after a switch to one, as the program does. The
  * conversation runs in the conversation host (agentTower.chat.runInBackground), which keeps its events across a reload:
  *   SR1  Sonnet 5.5 picked from the menu after a reply, then Default: the lines read "Switched to Sonnet 5.5" and
- *        "Switched to Opus 5.5"
+ *        "Switched to Opus 5.5", both plain words with no chevron after them, as words that fit on their line are
  *   SR2  after the window reloads, the page drawn again from the events the host kept reads the same two lines, not
  *        "Switched to sonnet": the page draws its log before the model list comes, and names the line by what the
  *        program said it set, then by the list once it comes
@@ -32,7 +32,9 @@ const SONNET = 'claude/sonnet';
 const WANT = ['Switched to Sonnet 5.5', 'Switched to Opus 5.5'];
 
 /* In the page: the model button, whether the model menu is open and its rows, and the lines across the log on a
-   switch of model, with their label's colour and size as the page resolves its theme's variables. */
+   switch of model: their label's words as drawn (not the short words a line keeps hidden for a narrow page), its colour
+   and size as the page resolves its theme's variables, and whether it is a button with a chevron and its full words
+   fit in the room its waves leave them. */
 function readLines() {
   const b = document.getElementById('model');
   const menu = document.getElementById('modelMenu');
@@ -44,7 +46,12 @@ function readLines() {
     lines: [...document.querySelectorAll('#log .switch-line')].filter((e) => e.getClientRects().length).map((e) => {
       const label = e.querySelector('.switch-label') || e;
       const cs = getComputedStyle(label);
-      return { words: label.textContent.trim(), color: cs.color, size: parseFloat(cs.fontSize) };
+      const full = document.createRange();
+      full.selectNodeContents(label.querySelector('.switch-full') || label);
+      const chevron = label.querySelector('.switch-chevron');
+      return { words: label.innerText.replace(/\s+/g, ' ').trim(), color: cs.color, size: parseFloat(cs.fontSize),
+        button: label.getAttribute('role') === 'button', chevron: !!chevron && chevron.getClientRects().length > 0,
+        fits: full.getBoundingClientRect().width + 1 <= e.getBoundingClientRect().width - 2 * (32 + 10) };
     }),
   };
 }
@@ -108,6 +115,9 @@ async function run(t) {
     check(!!back && words(back)[1] === WANT[1], `Default picked again draws a line that reads "${WANT[1]}"`, { state: back || await read(), moved: moved() });
     const before = await when((r) => reads(r, 'dark'));
     check(!!before, `dark: before the reload the two lines read "${WANT.join('" and "')}"`, before || await read());
+    const lines = (before || await read()).lines;
+    check(lines.length === 2 && lines.every((l) => l.fits && !l.button && !l.chevron),
+      'both lines\' words fit on their lines, so both are plain words, with no chevron after them and no button', lines);
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
     await shot('claude-switch-reload-01-before-dark', { features: ['claude-switch-reload'], part: common.EDITOR,
       expect: `A Claude Code chat tab in a dark theme: the first message and its one-word reply READY, then two lines across the log, each a short grey name between two grey wavy lines: "${WANT[0]}" and under it "${WANT[1]}". The message box at the foot is empty and no menu is open.` });

@@ -10,7 +10,8 @@
  * transcript as Claude Code keeps a switch a set_model request made. The conversation runs in the window
  * (agentTower.chat.runInBackground off), so that after a reload its page is drawn from the transcript:
  *   SP1  a reply, Sonnet 5.5 and then Default picked from the menu, and a second message: the lines read
- *        "Switched to Sonnet 5.5" and "Switched to Opus 5.5", between the first turn and the second
+ *        "Switched to Sonnet 5.5" and "Switched to Opus 5.5", between the first turn and the second, both plain words
+ *        with no chevron after them, as words that fit on their line are
  *   SP2  after the window reloads, the page drawn from the transcript has the same two lines in the same place, their
  *        colour and size as before; no grey "Set model to ..." row, and the first reply shows no time taken, its turn
  *        ending at its reply and not at the switches after it
@@ -34,7 +35,9 @@ const ROWS = [`user ${FIRST}`, 'reply READY', `switch ${WANT[0]}`, `switch ${WAN
 
 /* In the page: the model button, whether the model menu is open, and the log's rows in order: each message, each reply
    with the time its turn took as the reply shows it, each line across the log on a switch of model with its label's
-   colour and size as the page resolves its theme's variables, and any other row that says "Set model to". */
+   words as drawn (not the short words a line keeps hidden for a narrow page), its colour and size as the page resolves
+   its theme's variables and whether it is a button with a chevron and its full words fit in the room its waves leave
+   them, and any other row that says "Set model to". */
 function readLog() {
   const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -48,7 +51,12 @@ function readLog() {
     if (shown(line)) {
       const label = line.querySelector('.switch-label') || line;
       const cs = getComputedStyle(label);
-      rows.push({ kind: 'switch', words: text(label), color: cs.color, size: parseFloat(cs.fontSize) });
+      const full = document.createRange();
+      full.selectNodeContents(label.querySelector('.switch-full') || label);
+      const chevron = label.querySelector('.switch-chevron');
+      rows.push({ kind: 'switch', words: label.innerText.replace(/\s+/g, ' ').trim(), color: cs.color, size: parseFloat(cs.fontSize),
+        button: label.getAttribute('role') === 'button', chevron: !!chevron && chevron.getClientRects().length > 0,
+        fits: full.getBoundingClientRect().width + 1 <= line.getBoundingClientRect().width - 2 * (32 + 10) });
     } else if (n.matches('.msg.user')) rows.push({ kind: 'user', words: text(n.querySelector('.bubble')) });
     else if (n.matches('.msg.reply')) {
       const took = n.querySelector('.dur');
@@ -121,6 +129,9 @@ async function run(t) {
     check(!!(await c.ended('DONE')), 'the stand-in answers a second message', await c.state().catch(() => null));
     const before = await when((r) => reads(r, 'dark'));
     check(!!before, `dark: before the reload the log reads ${ROWS.join(', ')}`, order(before || await read()));
+    const drawn = lines(before || await read());
+    check(drawn.length === 2 && drawn.every((l) => l.fits && !l.button && !l.chevron),
+      'both lines\' words fit on their lines, so both are plain words, with no chevron after them and no button', drawn);
     await toEnd();
     await shot('claude-switch-replay-01-before-dark', { features: ['claude-switch-replay'], part: common.EDITOR,
       expect: `A Claude Code chat tab in a dark theme: the message "${FIRST}" and its reply READY, then two lines across the log, each a short grey name between two grey lines: "${WANT[0]}" and under it "${WANT[1]}", then the message "${SECOND}" and its reply DONE. No menu is open.` });

@@ -20,19 +20,24 @@
  *                   once it ended, how long it took at the right, its start and end times, the success mark's dot
  *   the task's end  "Command “…” Finished" 20px in from the column's left with a short line in front, its end at the
  *                   right, without the time
- * Colours are compared with the page's own variables as the page resolves them; lengths within 0.5px. The channel
- * setting and the theme are put back.
+ * Colours are compared with the page's own variables as the page resolves them; lengths within 0.5px, and the widths of
+ * rings, frames and lines, and the focus ring's offset, as whole screen pixels where the window is zoomed out
+ * (screen-px.js). The channel setting and the theme are put back.
  */
 const fs = require('fs');
 const path = require('path');
 const { kit, sentIn, STAND_IN } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-running-rows');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-running-rows] Sleep and count.';
 const THEMES = [['dark', 'Dark 2026', 'vscode-dark'], ['light', 'Light 2026', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']];
 const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* One screen pixel in the page's pixels: an edge or a ring is drawn on whole screen pixels where the window is zoomed
+   out (screen-px.js). */
+let PX = 1;
 
 /* In the page: the background command's row, the subagent's call row and the task's end, and the page's variables as
    they resolve there. */
@@ -94,7 +99,7 @@ function readRows() {
       times: times && !times.hidden ? times.textContent : '', child: child ? s(child).display : 'none',
       dot: { shadow: dot.boxShadow, fill: dot.backgroundColor },
       focus: { active: document.activeElement === summary, visible: summary.matches(':focus-visible'), outline: `${ss.outlineStyle} ${ss.outlineWidth} ${ss.outlineColor}`, offset: ss.outlineOffset, radius: ss.borderTopLeftRadius,
-        caret: caret ? s(caret).visibility : '' },
+        caret: caret ? s(caret).visibility : '', style: ss.outlineStyle, width: parseFloat(ss.outlineWidth), color: ss.outlineColor },
       accent: probe(agent, 'color', 'var(--at-accent)'), mark: probe(agent, 'color', 'var(--cc-working-mark)'), markRgb: rgb(probe(agent, 'color', 'var(--cc-working-mark)')),
       success: probe(agent, 'background-color', 'var(--cc-success-mark)'),
       quiet: probe(agent, 'color', 'var(--cc-quiet)') };
@@ -105,7 +110,8 @@ function readRows() {
     const q = (c) => end.querySelector(c);
     const time = q('.sys-words > .time');
     out.end = { text: q('.task-line').textContent, padLeft: ns.paddingLeft, padTop: ns.paddingTop, padBottom: ns.paddingBottom, align: ns.textAlign, size: parseFloat(ns.fontSize), x: box(end).x,
-      dash: { display: dash.display, w: parseFloat(dash.width), border: `${dash.borderTopStyle} ${dash.borderTopWidth} ${dash.borderTopColor}`, left: dash.left, top: dash.top },
+      dash: { display: dash.display, w: parseFloat(dash.width), border: `${dash.borderTopStyle} ${dash.borderTopWidth} ${dash.borderTopColor}`, left: dash.left, top: dash.top,
+        style: dash.borderTopStyle, width: parseFloat(dash.borderTopWidth), color: dash.borderTopColor },
       time: time ? s(time).display : 'none', kind: { weight: s(q('.task-kind')).fontWeight, color: s(q('.task-kind')).color },
       name: s(q('.task-name')).color, endFloat: s(q('.task-end')).getPropertyValue('float'), endRight: box(q('.task-end')).right, right: box(end).right - parseFloat(ns.paddingRight),
       quiet: probe(end, 'color', 'var(--cc-quiet)'), primary: probe(end, 'color', 'var(--cc-primary)'), small: parseFloat(probe(end, 'font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)')) };
@@ -115,6 +121,7 @@ function readRows() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -153,7 +160,7 @@ async function run(t) {
       if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && b.pill.padBlock === '1px', 'hc: the pill is outlined in the contrast border, 1px above and below its words', b.pill);
       // RR2. The command's ring in the mark of work.
       const want = { dark: 'rgb(217, 119, 87)', light: 'rgb(198, 97, 63)', hc: 'rgb(217, 119, 87)' }[tag];
-      check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || b.ring.width === 2),
+      check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || SP.isEdge(b.ring.width, 2, PX)),
         `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', 2px wide' : ''}`, { ring: b.ring, mark: b.mark });
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
@@ -171,7 +178,8 @@ async function run(t) {
       await page.keyboard.press('Shift');
       await f.evaluate(() => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].pop(); r.querySelector('.tool-summary').focus(); });
       const fo = await until(async () => { const x = await read(); return x.agent && x.agent.focus.active ? x.agent : null; }, 5000, 100);
-      check(!!fo && fo.focus.visible && fo.focus.outline === `solid ${tag === 'hc' ? 2 : 1}px ${fo.accent}` && fo.focus.offset === '-2px' && fo.focus.radius === '4px' && fo.focus.caret === 'visible',
+      check(!!fo && fo.focus.visible && fo.focus.style === 'solid' && SP.isEdge(fo.focus.width, tag === 'hc' ? 2 : 1, PX) && fo.focus.color === fo.accent
+        && SP.isEdge(-parseFloat(fo.focus.offset), 2, PX) && fo.focus.radius === '4px' && fo.focus.caret === 'visible',
         `${tag}: Tab's focus on the title rings it in the focus colour, ${tag === 'hc' ? 2 : 1}px, 2px inside its room, rounded 4px, with its arrow`, fo || await read());
       if (tag === 'dark') {
         await shot('claude-running-rows-01-running-dark', { features: ['claude-running-rows'], part: EDITOR,
@@ -202,7 +210,7 @@ async function run(t) {
       const e = done.end;
       check(e.text === `Command“${RUN.command.description}”Finished` && e.padLeft === '20px' && e.padTop === '3px' && e.padBottom === '10px' && e.align === 'left' && near(e.size, e.small),
         'the line "Command “…” Finished" is 20px in from the column\'s left, 3px under the row above and 10px over the next, in 12/13 of the chat\'s size', e);
-      check(e.dash.display === 'block' && near(e.dash.w, 7) && e.dash.border === `solid 1px ${e.quiet}` && e.dash.left === '3px' && e.dash.top === '11.25px',
+      check(e.dash.display === 'block' && near(e.dash.w, 7) && e.dash.style === 'solid' && SP.isEdge(e.dash.width, 1, PX) && e.dash.color === e.quiet && e.dash.left === '3px' && e.dash.top === '11.25px',
         'a short line, 7px long, 1px in the quiet ink, stands in front of it where a row\'s dot is', e.dash);
       check(e.time === 'none' && e.kind.weight === '500' && e.kind.color === e.quiet && e.name === e.primary && e.endFloat === 'right' && near(e.endRight, e.right),
         'no time; Command at weight 500 in the quiet ink, the name in the primary ink, Finished at the line\'s right end', e);
