@@ -27,10 +27,10 @@
  * (pages): on the OpenCode page, whose program ends a failed command's output with "Exit code: N", the five long lines
  * are held and the missing file's words are in the error ink as on the Claude Code page, its box edged in that ink in
  * Default High Contrast; the Codex page keeps its own box, with none of the Claude Code page's held or failed parts,
- * the output drawn a line at a time as the other pages draw a failed command's (chat.js ClaudeShellFailure). Each page
- * is sized to its width after the layout under it settles, the secondary side bar shown first, as a step before may
- * leave it, and closed while the pages are laid out (lib/editor-room.js). The theme, the layout, the side bar and the
- * tabs are put back as they were.
+ * the output drawn a line at a time, as the other pages draw a failed command's output (chat.js ClaudeShellFailure).
+ * Each page is sized to its width after the layout under it settles, the secondary side bar shown first, as a step
+ * before may leave it, and closed while the pages are laid out (lib/editor-room.js). The theme, the layout, the side
+ * bar and the tabs are put back as they were.
  */
 const path = require('path');
 const common = require('./t3-replies-common');

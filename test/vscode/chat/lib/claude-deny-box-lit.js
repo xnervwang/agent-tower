@@ -16,12 +16,11 @@
  *           focus colour in high contrast), No says "Esc" again; back, the focus is in the box
  *   reset   the focus on the second answer, then in the empty box, then another part of the window: Yes is lit from that
  *           moment, and a click on the tab gives the focus back to Yes, not to the second answer
- * In Dark Modern and Light Modern the pointer over the lit Yes leaves its fill and its ring as they are.
- * In Dark Modern also: a page narrower than 35em writes "Enter" and keeps less room; Enter from the empty message box
- * with the box lit denies with its words; Esc in the box declines the request by stopping the turn, its words going to
- * the message box after the draft there, with the focus.
- * Colours are compared as the card resolves the theme's variables, within one of each channel; lengths within half a
- * pixel. The theme and the channel setting are put back as they were.
+ * In Dark Modern and Light Modern the lit Yes keeps its fill and its ring under the pointer. In Dark Modern also: a
+ * page narrower than 35em writes "Enter" and keeps less room; Enter from the empty message box with the box lit denies
+ * with its words; Esc in the box declines the request by stopping the turn, its words going to the message box after
+ * the draft there, with the focus. Colours are compared as the card resolves the theme's variables, within one of each
+ * channel; lengths within half a pixel. The theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { counter } = require('./focus-back');
@@ -189,7 +188,7 @@ async function run(t) {
       check(!!gone.left && gone.left.lit.join() === 'allowOnce' && !gone.left.rowLit, `${name}: the empty box left for another part of the window, Yes is lit at once, not the second answer`, brief(gone.left));
       const tab = await comeBack(gone.before, 'tab');
       check(!!tab && tab.at === 'answer allowOnce' && tab.lit.join() === 'allowOnce', `${name}: a click on the tab gives the focus back to Yes`, brief(tab));
-      /* The pointer over the lit Yes leaves its fill and its ring as they are, as the panel's lit answer; a high contrast
+      /* The lit Yes keeps its fill and its ring under the pointer, as the panel's lit answer does; a high contrast
          theme draws its lit answer its own way. */
       if (!hc) {
         const YES = `${ANSWER}[data-decision="allowOnce"]`;

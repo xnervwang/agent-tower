@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The states of the controls of a Claude Code request card, as the Claude Code panel's new look draws them
+ * The states of a Claude Code request card's controls, as in the Claude Code panel's new look
  * (media/claude-card-states.css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-answer-arrow-places.js), in Dark Modern, Default High Contrast and Default High Contrast
  * Light:
@@ -172,7 +172,7 @@ async function run(t) {
       let x = await read();
       if (check(!!x && x.fold.focusVisible, `${name}: the keyboard's focus is on the card's fold button, showing its ring`, x && x.fold)) {
         check(x.fold.outlineStyle === 'solid' && drawn(x.fold.outlineWidth, hc ? 2 : 1, x.dpr) && drawn(x.fold.outlineOffset, -2, x.dpr) && same(x.fold.outlineColor, x.v.accent),
-          `${name}: the focused fold button is ringed ${hc ? 2 : 1}px of the focus colour 2px inside its edge, not outside it`, { fold: x.fold, accent: x.v.accent, dpr: x.dpr });
+          `${name}: the focused fold button is ringed ${hc ? 2 : 1}px of the focus colour 2px inside its edge`, { fold: x.fold, accent: x.v.accent, dpr: x.dpr });
         check(same(x.fold.color, x.v.primary), `${name}: the focused fold button is in the primary ink`, { color: x.fold.color, primary: x.v.primary });
         check(hc ? x.fold.image === 'none' && same(x.fold.bg, x.v.raised) : /gradient/.test(x.fold.image) && same(x.fold.bg, x.v.raised),
           `${name}: the focused fold button is on ${hc ? 'the raised surface alone' : 'the faint fill over the raised surface'}`, { image: x.fold.image, bg: x.fold.bg, raised: x.v.raised });

@@ -214,7 +214,7 @@ async function run(t) {
       && near(d.height, 164) && d.sideways === 0,
       'its first line in the quiet ink, the hunk\'s lines from edge to edge, the line removed and the line added on their fills with their signs\' colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, height: d.height, sideways: d.sideways });
     check(!!added && JSON.stringify(added.words) === JSON.stringify([{ text: '.0', fill: '60,215,120,51', ink: '238,238,238,255' }]) && removed.words.length === 0,
-      'the ".0" the line added changed on the fill of a word added, in the strong ink; nothing marked in the line removed', added && { added: added.words, removed: removed.words });
+      'the ".0" in the line added, the changed word on the fill of an added word, in the strong ink; nothing marked in the line removed', added && { added: added.words, removed: removed.words });
     await pointerAway(page, f, until);
     await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.cc-shell')][2]; if (r) r.scrollIntoView({ block: 'start' }); });
     await shot('claude-call-outputs-02-diff-dark', { features: ['claude-call-outputs'], part: EDITOR,

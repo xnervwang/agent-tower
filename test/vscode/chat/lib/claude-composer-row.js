@@ -26,9 +26,9 @@ const HOLD = require('../helper/stand-in-turns/t1-menu-hold');
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 const QUEUED = '[turn:echo] Queued behind the running turn.';
 
-/* In the page: the send button's fill and ink, and the fill of the mask its arrow is drawn with, with the mode `mode`
-   named on the body, and beside them the mixes the panel's new look gives them, worked out from the theme's variables,
-   and the fill without the mode, as Manual has it. */
+/* In the page: the send button's fill and ink and the fill of its arrow's mask, with the mode `mode` named on the body,
+   and beside them the mixes the panel's new look gives them, worked out from the theme's variables, and the fill
+   without the mode, as Manual has it. */
 function sendIn(mode) {
   const send = document.getElementById('send');
   if (!send || send.hidden || !send.classList.contains('empty')) return { shown: false };

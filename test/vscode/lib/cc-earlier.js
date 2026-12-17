@@ -5,11 +5,11 @@
 'use strict';
 /*
  * The stand-in data of ui.js's step cc-earlier-lists: seven Claude Code conversations in a project folder of their own,
- * their transcripts in the window's Claude Code folder (<home>/.claude), and what an earlier session list kept for them
- * where it keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global storage folder
- * (session-colors.json, session-pins.json), and Claude Code's archive, the project's groups, one of them folded, and
- * its unread marks in its global state in the default profile's state database (src/engines/claude/earlier-lists.js).
- * The ids are made up.
+ * their transcripts in the window's Claude Code folder (<home>/.claude), and what each earlier session list kept for
+ * them, where that list keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global
+ * storage folder (session-colors.json, session-pins.json), and, in Claude Code's global state in the default profile's
+ * state database, its archive, the project's groups (one of them folded) and its unread marks
+ * (src/engines/claude/earlier-lists.js). The ids are made up.
  *
  *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, folded, by, files }, `by` naming
  *                                  what wrote the state database ('' when nothing here could), `files` the sha256 of

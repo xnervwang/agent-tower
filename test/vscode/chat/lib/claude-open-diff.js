@@ -87,9 +87,9 @@ function drawsAt(r) {
   return !!r && (!r.wide || (typeof r.room === 'number' && r.room >= 24 - NEAR));
 }
 
-/* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-page-tip.js): whether it
-   shows; its words; its box and the button's box; the button's title and data-tip; and its colours with the ones the
-   panel's variables resolve to. */
+/* The tip the page draws for the Open diff button of the Edit row for file `name` (chat/media/claude-page-tip.js):
+   whether it shows; its words; its box and the button's box; the button's title and data-tip; and its colours with the
+   ones the panel's variables resolve to. */
 function readTip(name) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = (e) => { const b = e.getBoundingClientRect(); return { left: r2(b.left), right: r2(b.right), top: r2(b.top), bottom: r2(b.bottom), width: r2(b.width) }; };

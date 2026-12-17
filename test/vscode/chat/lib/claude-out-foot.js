@@ -215,7 +215,7 @@ async function run(t) {
     });
     if (check(!!got && got.text === command('wrap'), 'the long command\'s text is as it was', got && got.text)) {
       check(JSON.stringify(got.words.map((x) => x.text)) === JSON.stringify(want.filter((x) => x.word).map((x) => x.text)),
-        'its words with a hyphen are the pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
+        'its hyphenated words are pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
       check(got.words.every((x) => x.rows === 1 && x.ws === 'pre'), 'each piece on one row, not wrapped at its hyphen', got.words);
       check(got.wbr === want.filter((x) => x.wbr).length && got.wbr > 0, 'a row may break after a slash where the panel allows it', { got: got.wbr, want: want.filter((x) => x.wbr).length });
     }

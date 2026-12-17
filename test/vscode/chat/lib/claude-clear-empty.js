@@ -8,7 +8,7 @@
  * claude program (helper/claude-stand-in.js), set as a channel in agentTower.chat.claude.channels, in Dark Modern and
  * in Light Modern: a new conversation takes the tab's place, none of the words is sent, and its page shows the /clear
  * as your message and under it, in the conversation, only "The text after /clear wasn’t sent.", as the Claude Code
- * panel does when there is no earlier session to tell of (src/host/claude-clear.js, view-model ui.cleared): a note, a
+ * panel does when there is no earlier session to name (src/host/claude-clear.js, view-model ui.cleared): a note, a
  * short
  * dash and its words at 12/13 of the chat's size, with a line height of 1.5, in the quiet ink, 20px in, with no time;
  * nothing over the message box. The /clear message offers no Fork or rewind. The channel setting, the theme and the

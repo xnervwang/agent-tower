@@ -161,8 +161,8 @@ async function run(t) {
   const tipOf = async (f, sel, pos, wantShown = true) => {
     await pointerAway(page, f, until);
     await f.evaluate(recordTip);
-    /* More than 300ms after the last tip went, so that the tip waits its half second rather than the 60ms of a tip
-       right after another. */
+    /* Waits until more than 300ms after the last tip went away, so that the next tip takes its half-second delay; right
+       after another tip it takes 60ms. */
     await until(() => f.evaluate(() => { const r = window.__pageTip; return r && (!r.gone || performance.now() - r.gone > 320) ? true : null; }), 3000, 50);
     await f.locator(sel).last().hover(pos ? { position: pos } : {});
     const read = () => f.evaluate(readTip, sel);
@@ -269,7 +269,7 @@ async function run(t) {
 
     const mon = await tipOf(c.f, MONITOR, null, false);
     check(!!mon && !!mon.el && mon.el.title === '' && mon.el.tip === 'Monitor' && mon.el.described === null && (!mon.tip || !mon.tip.shown),
-      'a Monitor\'s name: its title "Monitor" taken, and no tip drawn, its own words saying it whole', mon && { el: mon.el, tip: mon.tip && mon.tip.shown });
+      'a Monitor\'s name: its title "Monitor" taken, and no tip drawn, its own text showing it in full', mon && { el: mon.el, tip: mon.tip && mon.tip.shown });
 
     const fold = await tipOf(c.f, FOLD);
     taken(fold, 'Collapse', 'the card\'s fold button');

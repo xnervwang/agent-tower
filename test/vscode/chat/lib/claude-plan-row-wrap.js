@@ -55,7 +55,7 @@ function layout(w) {
 }
 
 /* A row laid out on its name's line: its title starts after the name, on the same line, and every line after the first
-   starts at the row's start, where the name does (0.5px). */
+   starts at the start of the row, level with the name (within 0.5px). */
 const runsOn = (r) => !!r && Array.isArray(r.lines) && r.lines.length >= 2 && Math.abs(r.lines[0].top - r.name.top) <= 0.5 && r.lines[0].left > r.name.left
   && r.lines.slice(1).every((l) => Math.abs(l.left - r.name.left) <= 0.5);
 

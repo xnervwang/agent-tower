@@ -51,8 +51,8 @@ const HUES = Object.freeze({ prompt: ['pale', 0.12, 50], tools: ['deep', 0.15, 2
   agents: ['deep', 0.07, 25], memory: ['mid', 0.14, 95], skills: ['mid', 0.15, 315], messages: ['mid', 0.12, 210] });
 
 /* In the page: the auto mode line docked on top of the message box, the box's top and corners, where the model menu
-   stands on the inside of the box, and the bottom edges of the open / list and the model menu, each with whether it
-   lies over the line. */
+   stands on the inside of the box, and the bottom edges of the open / list and the model menu, and, for each, whether
+   it lies over the line. */
 function readLine() {
   const line = document.querySelector('#dock > .cl-mode-line');
   const box = document.getElementById('composer');
@@ -212,7 +212,7 @@ async function run(t) {
   const engine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v);
   const log = path.join(root, 'claude-popup-fit.jsonl');
   const dir = path.join(folder, 'popup-fit');
-  /* The frame of conversation `id`'s page whose webview lies over the side bar. */
+  /* The frame of the page of conversation `id`, whose webview lies over the side bar. */
   const inSide = (id, ms) => until(async () => {
     const area = await page.locator(SIDE).first().boundingBox().catch(() => null);
     if (!area) return null;
@@ -253,7 +253,7 @@ async function run(t) {
     await page.keyboard.press('Escape');
     return !!await until(async () => !(await f.evaluate(read)).open || null, 5000, 100);
   };
-  /* `words` typed into the box and sent with Enter, for a command the page opens a dialog for. */
+  /* `words` typed into the box and sent with Enter, for a command that opens a dialog in the page. */
   const command = async (f, words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); };
 
   let side = null;

@@ -10,11 +10,11 @@
  * of your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
  * reader only, and not in its OUT box. Then, after a first reply, an Artifact call
  * (stand-in-turns/claude-log-gaps-artifact.js) reads "Created: Open artifact ↗" in its body over its output, the link
- * in code type, not in the row's head; a /compact the program refuses (stand-in-turns/claude-log-gaps-compact.js) says
+ * in code type, not in the row's head. A /compact the program refuses (stand-in-turns/claude-log-gaps-compact.js) says
  * "Not enough messages to compact." as a reply, its time row first and a copy button, not as a grey line; and /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, a dash before it and no time, nothing
- * over the message box. Then, in Dark 2026 and Light 2026, rows built as the page builds them are put in the log after
- * a message of yours, and read:
+ * over the message box. Then, in Dark 2026 and Light 2026, the test adds rows to the log, built as the page builds
+ * them, after a message of yours, and read:
  *   the switched-model line 2px further under the row above, its words cut short; it is a button 26px high in a 34px
  *   line,
  *                            lit to the chat's ink under the pointer; two such lines 4px apart

@@ -45,9 +45,9 @@ async function run(t) {
   if (!conv) { await theme(themeWas); return; }
   const { f } = conv;
   try {
-    /* Posted again until both cards show: a page that has not yet heard which attachments the agent takes leaves them
-       out, and a text already attached is not added a second time. The cards at their own width first, in the page's
-       whole row, then in a row ROW wide. */
+    /* Posted again until both cards show: a page not yet told which attachments the agent accepts leaves them out, and
+       a text already attached is not added a second time. The cards at their own width first, in the page's whole row,
+       then in a row ROW wide. */
     const post = () => f.evaluate((list) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'attachText', attachments: list } })), CARDS);
     const wide = await until(async () => {
       const x = await f.evaluate(readRow, 0).catch(() => null);
@@ -57,7 +57,7 @@ async function run(t) {
     }, 15000);
     const v = await f.evaluate(readRow, ROW).catch(() => null);
     console.log(`  note  claude-attach-row: ${JSON.stringify(v)}`);
-    if (!check(!!v && v.cards.length === 2, 'claude-attach-row: the two texts an editor command attached are two cards over the box', v)) return;
+    if (!check(!!v && v.cards.length === 2, 'claude-attach-row: the two texts attached by an editor command show as two cards over the box', v)) return;
     const [a, b] = v.cards;
     check(v.wrap === 'nowrap' && Math.abs(a.top - b.top) <= NEAR,
       `claude-attach-row: in a row ${ROW}px wide both cards fit side by side, as the Claude Code panel's pills do`, v);

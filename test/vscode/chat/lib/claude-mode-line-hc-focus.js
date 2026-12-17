@@ -11,8 +11,8 @@
  * on top of the message box, outside it, as the panel docks its notice. With the focus in the message box:
  *   the line      keeps its own edge: 1px of the contrast border at its top and sides, nothing of the focus colour
  *                 outside it
- *   under it      the box is ringed 2px in the focus colour, its own ring, one pixel over its edge and one outside it,
- *                 at its sides and bottom
+ *   under it      the box has its own 2px ring in the focus colour, one pixel over its edge and one outside it, at its
+ *                 sides and bottom
  *   between       2px of the focus colour: the box's top edge and the row above it, reaching 1px out past the line's
  *                 sides
  * and the line has no ring. With the focus on the line's Learn more the box has no ring and its edges
@@ -221,7 +221,7 @@ async function ringed(t) {
       const want = await f.evaluate(inks, FORMULAS);
       const o = v.box;
       check(v.boxRing[0] === 'solid' && near(v.boxRing[1], 2) && near(v.boxRing[3], -1) && same(v.boxRing[2], want.focus) && v.ring.content === 'none' && near(v.line.bottom, o.y),
-        `high contrast ${name}: the box under the line is ringed itself, 2px in the focus colour ${want.focus.slice(0, 3)} 1px inside its edge, with no box laid over it, the line right on its top`,
+        `high contrast ${name}: the box under the line has its own 2px ring in the focus colour ${want.focus.slice(0, 3)} 1px inside its edge, with no box laid over it, the line right on its top`,
         { boxRing: v.boxRing, ring: v.ring.content, lineBottom: round(v.line.bottom - o.y), want: want.focus });
       check([0, 1, 3].every((i) => SP.isEdge(v.lineWidths[i], 1, PX)) && ['top', 'left', 'right'].every((k) => same(v.lineEdges[k], want.hairline)),
         `high contrast ${name}: the line keeps its own 1px edge of the contrast border at its top and sides`, { widths: v.lineWidths, edges: v.lineEdges, want: want.hairline });

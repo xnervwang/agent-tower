@@ -9,8 +9,8 @@
  * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
  *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
  *       end; the card's view is its column's height minus the bar's other blocks under the log, the same however tall
- *       the card is, and its room and the box's height the panel's sums of it, within half a pixel (a screen pixel in a
- *       zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels, lib/screen-px.js)
+ *       the card is, and its room and the box's height are the panel's sums for it, within half a pixel (a screen pixel
+ *       in a zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels, lib/screen-px.js)
  *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
  *       from a screen reader; the hairline at the box's foot is in the quiet ink; a click on the row's button scrolls
  *       the box on to the first answer cut, 16px under its top, the focus staying where it was
@@ -89,7 +89,7 @@ function readRoom() {
     const hs = hint ? getComputedStyle(hint) : null;
     const box = document.getElementById('composer');
     const unused = Math.min(9, Math.max(0, 3 * fs - 30));
-    /* A card under 330 at least 868px wide has its answers' words beside their names and takes its room. */
+    /* A card under 330 at least 868px wide shows its answers' descriptions beside their names and takes its room. */
     const wide = under.includes(330) && card.offsetWidth >= 868;
     const takes = wide && under.includes(300);
     const around300 = takes ? 64 - unused : around;

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code reply's link mark, inline code, code block text, wide table, first paragraph, images that cannot be
- * shown and the hover of its Copy, as in the Claude Code panel's new look (media/claude-reply-body.css,
+ * shown and how its Copy looks under the pointer, as in the Claude Code panel's new look (media/claude-reply-body.css,
  * media/claude-reply-tail.css, src/host/reply-images.js), for test/vscode/chat/run.js on the stand-in claude program
  * (the turn of helper/stand-in-turns/claude-reply-text.js), in Dark Modern, Light Modern, Default High Contrast and
  * Default High Contrast Light:
@@ -16,7 +16,7 @@
  *   a table wider than the reply fades over 36px at its right;
  *   the first paragraph is 20px narrower than the reply;
  *   Copy's icon is the code block's two squares; under the pointer it has the hover fill, and in a high contrast theme
- *       a dashed frame 1px in in the theme's focus colour;
+ *       a dashed frame 1px inside, in the theme's focus colour;
  *   Copy and Bookmark are 24px wide, the row 5px out from the words; on a page 346px wide, under the panel's 380px
  *       size step, they are 20px wide and the row 3px out;
  *   in place of a .png that is no picture, a 9 MB .png and a .txt named as an image, the page says why in Claude Code
@@ -133,7 +133,7 @@ async function run(t) {
       await c.f.locator('#log .msg.reply > .reply-acts > .reply-copy').last().hover();
       const lit = await t.until(async () => { const x = await c.f.evaluate(readBody); return x && x.copy && x.copy.pointed ? x : null; }, 5000, 200);
       check(!!lit && lit.copy.fill === lit.hoverWant, `${name}: under the pointer Copy has the hover fill (${lit && lit.copy.fill})`, lit && { fill: lit.copy.fill, want: lit.hoverWant });
-      if (r.hc) check(!!lit && lit.copy.outline === `dashed ${lit.accent} -1px`, `${name}: under the pointer Copy has a dashed frame 1px in in the theme's focus colour (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
+      if (r.hc) check(!!lit && lit.copy.outline === `dashed ${lit.accent} -1px`, `${name}: under the pointer Copy has a dashed frame 1px inside, in the theme's focus colour (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
       await take(key, { features: ['claude-reply-text'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name} with one reply, the pointer on its Copy button: a first paragraph starting "BODY-FIRST" over two or more lines; "See the docs and run inline code in it." with "the docs" in the link colour followed by a small arrow out of a rounded box, and "inline code" in a small rounded fill${key === 'hcl' ? ' of dark blue with white letters' : ''}; a wide table in a rounded box, its right side fading out; a code block with "plain words in a block"; three dashed boxes saying "The file is not a PNG, JPEG, GIF, WebP or SVG image.", "The file is 9.0 MB; images up to 8 MB are shown." and "This is not a PNG, JPEG, GIF, WebP or SVG image file.", each with its path under the words; then "${LAST_LINE}" and under it Copy (two rounded squares, the front one at the top left) with a faint fill${key === 'hc' || key === 'hcl' ? ' and a dashed frame' : ''}, and Bookmark. Not: the words "over the 8 MB limit" or "does not end in", a square codicon arrow, a red error card.` });
       await pointerAway(t.page, c.f, t.until);

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A new Claude Code conversation's context ring and the box over it, for test/vscode/chat/run.js on the fake backend,
- * as the Claude Code panel's new look draws them before anything is in use: the ring named "0% context used, see usage
- * or compact" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact." and
+ * drawn as in the Claude Code panel's new look before anything is in use: the ring named "0% context used, see usage or
+ * compact" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact." and
  * "Click to see usage or compact.", at most 286px wide, from the ring's left edge, ending 8px above the message box,
  * with 8px corners and the menu's background, its first line at 12/13 of the chat's size and the second at 0.85; the
  * ring hovered with the 14% fill (--at-fill-hover) in Dark Modern, and in Default High Contrast with no fill and a 1px

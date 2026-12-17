@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * An MCP server's form on a Claude Code page, as the Claude Code panel's new look draws it, for test/vscode/chat/run.js
- * on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-mcp-form-card.js).
+ * An MCP server's form on a Claude Code page, as in the Claude Code panel's new look, for test/vscode/chat/run.js on
+ * the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-mcp-form-card.js).
  *
  * The turn calls an MCP tool whose server asks for the statement's currency. In Dark 2026, Light 2026 and the dark high
  * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's
@@ -116,7 +116,7 @@ async function run(t) {
     await C.tap(f, `${CARD} > .perm-actions > button.primary`);
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(`${FORM.done} ${FORM.choices[0]}.`) ? r : null; }, 30000, 300);
     const after = await read();
-    check(!after.card, 'sent, the form\'s card goes', after.card);
+    check(!after.card, 'once sent, the form\'s card goes away', after.card);
     check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, `the turn ends with the currency the server was given, ${FORM.choices[0]}, the page logging no error`,
       ended ? { broken: ended.broken, errors: ended.errors } : null);
   } finally {

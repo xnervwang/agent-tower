@@ -131,7 +131,7 @@ async function run(t) {
       const p = await when((r) => r.theme === tag && r.shown && r.label === '2 tasks');
       check(!!p && p.title === TIP, `${tag}: the pill's hover text is "${TIP}" alone, without its own words`, p && p.title);
       check(!!p && p.name === `2 tasks · ${TIP}`, `${tag}: its name is the whole line`, p && p.name);
-      check(!!p && !!p.mark && !p.mark.shown && !!p.rest && p.rest.shown && p.rest.text === ' tasks', `${tag}: on a wide page the pill says its words whole, with no mark`, p && { mark: p.mark, rest: p.rest });
+      check(!!p && !!p.mark && !p.mark.shown && !!p.rest && p.rest.shown && p.rest.text === ' tasks', `${tag}: on a wide page the pill shows its full words, with no mark`, p && { mark: p.mark, rest: p.rest });
 
       const m = p ? await openMap() : null;
       check(!!m && !!m.main && m.main.white === 'nowrap' && m.main.overflow === 'ellipsis' && m.main.height <= m.main.line + 0.5 && /^Main agent · .+ · [\d.]+k? tokens in context$/.test(m.main.text),

@@ -105,7 +105,7 @@ async function run(t) {
       await pointerAway(page, f, until);
       const v = await until(async () => { const x = await f.evaluate(readFoot, words); return x && x.theme === kind && x.edit && x.declined && x.failed ? x : null; }, 60000, 300);
       if (!check(!!v, `${kind}: the turn draws the edit, the read, the declined command, the failed command and the reply`, v || await f.evaluate(readFoot, words))) continue;
-      check([v.edit, v.declined, v.failed].every((r) => r.meta === 0), `${kind}: the rows show no time line, as the panel's rows have none`, [v.edit.meta, v.declined.meta, v.failed.meta]);
+      check([v.edit, v.declined, v.failed].every((r) => r.meta === 0), `${kind}: the rows show no time line, as on the panel`, [v.edit.meta, v.declined.meta, v.failed.meta]);
       if (kind === 'dark') {
         // BF1. The room under an open call's box.
         check(v.edit.next === 'row' && near(v.read.top - v.edit.boxBottom, 9.5) && near(v.read.line - v.edit.boxBottom, 14.5) && v.read.lineHeight === '19.5px',

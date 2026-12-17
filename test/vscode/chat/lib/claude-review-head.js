@@ -11,7 +11,7 @@
  * 1px edge, and ends 4px before Bookmarks; it shows +3 and −2 in the secondary size with figures of one width, 4px
  * apart, and not the Changes mark, which stands in for them only on a page at most 360px wide; once the session has no
  * changes it is gone. In Dark Modern; lengths within NEAR, and the edge as the screen draws a 1px edge
- * (lib/screen-px.js). The changes are taken back when the step ends.
+ * (lib/screen-px.js). The step undoes the changes when it ends.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const SP = require('./screen-px');
