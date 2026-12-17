@@ -214,7 +214,7 @@ test('Show less\'s arrow points up and is not read out, its words underlined in 
   assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .out-more.out-less::after'), { content: "'\\eab7' / ''" },
     'the codicon arrow up, with no words for a screen reader');
   assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
-    'its words underlined, not the arrow: a flex item would take the button's underline too');
+    'its words underlined, not the arrow: a flex item would take the underline of the button too');
   assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less'), {}, 'not the button itself');
   for (const r of rules) {
     assert.match(r.selector, /\[data-agent="Claude Code"\]/, `${r.selector}: on a Claude Code page only`);
