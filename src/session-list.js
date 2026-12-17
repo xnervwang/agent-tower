@@ -162,7 +162,10 @@ function capsOf(source) {
   /* Where it starts temporary conversations (feature 'temporary'): `temporary` when it names the places, else where it
      starts any. */
   const temporary = !sources.supports(source, 'temporary') ? [] : Array.isArray(sources.get(a, 'temporary')) ? places(sources.get(a, 'temporary')).filter((p) => create.includes(p)) : create;
-  return { open: places(sources.get(a, 'open')), create, temporary, rename: sources.get(a, 'rename') === true,
+  /* `openAsSet`: a row that names no place opens at the first of `open`, which follows a setting of the source's, even
+     when the conversation was last closed elsewhere in this window, as Claude Code's session list honours its
+     preferred location. */
+  return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
     delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, own };
 }
 
@@ -971,7 +974,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
-    const at = caps.open.includes(where) ? where : caps.open.includes(closedWhere) ? closedWhere : caps.open[0];
+    const at = caps.open.includes(where) ? where : !caps.openAsSet && caps.open.includes(closedWhere) ? closedWhere : caps.open[0];
     if (!at) {
       if (!quiet) warn(`${sources.labelOf(e.source)} cannot open conversations from this list.`);
       return { outcome: 'nowhere', reason: `${sources.labelOf(e.source)} cannot open conversations from the session list` };
