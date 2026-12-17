@@ -3027,7 +3027,7 @@
       btn.type = 'button';
       btn.title = 'Copy code';
       btn.setAttribute('aria-label', 'Copy code');
-      btn.appendChild(icon('copy'));
+      btn.appendChild(codeCopyIcon());
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
@@ -7543,6 +7543,33 @@
     if (modes.length > 1) return 'Restore code and conversation to an earlier point';
     if (modes.length === 1 && modes[0] === 'conversation') return 'Rewind the conversation to before this message; the files stay as they are';
     return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
+  }
+
+  /* A code block's copy icon on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: two
+     squares with round corners in lines 1.25 wide, the front one over the top left of the one behind, 16px; a Codex
+     page keeps the copy icon of Codex's. */
+  function copySquares() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'copy-squares');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.25');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const front = document.createElementNS(ns, 'rect');
+    for (const [k, v] of [['x', '2.625'], ['y', '2.625'], ['width', '7.75'], ['height', '7.75'], ['rx', '1.6']]) front.setAttribute(k, v);
+    const back = document.createElementNS(ns, 'path');
+    back.setAttribute('d', 'M10.375 5.625h1.4a1.6 1.6 0 0 1 1.6 1.6v4.55a1.6 1.6 0 0 1-1.6 1.6h-4.55a1.6 1.6 0 0 1-1.6-1.6v-1.4');
+    svg.append(front, back);
+    return svg;
+  }
+  function codeCopyIcon() {
+    return AGENT === 'Codex' ? icon('copy') : copySquares();
   }
 
   /* The arrow of the Fork or rewind button: an arrow that bends up and back to the left. */
@@ -13557,7 +13584,7 @@
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
-      setTimeout(() => { copy.classList.remove('copied'); copy.replaceChildren(icon('copy')); copy.title = 'Copy code'; }, 1500);
+      setTimeout(() => { copy.classList.remove('copied'); copy.replaceChildren(codeCopyIcon()); copy.title = 'Copy code'; }, 1500);
       return;
     }
     const fold = target.closest('button.perm-fold');

@@ -7925,6 +7925,11 @@ body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
 body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
   border-color: var(--at-accent);
 }
+/* Its icon is the panel's 16px one, over the button's padding as the panel's is drawn at that size (chat.js
+   copySquares). */
+body:not([data-agent="Codex"]) .code > .copy > .copy-squares {
+  flex: none;
+}
 .code .code-lang {
   position: absolute;
   top: 8px;
