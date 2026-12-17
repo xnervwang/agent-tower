@@ -1040,6 +1040,31 @@
     const u = (Array.isArray(items) ? items : []).find((it) => it && it.kind === 'user' && it.turn === turn && !it.sender && !it.supervisor && !it.wakeup);
     return u && typeof u.text === 'string' ? u.text : '';
   }
+  /* What Try again under a failed turn sends, of `items` (the log's items in order), as the Claude Code panel's new look
+     sends it: "Try again" while every turn so far is a message of yours that ended in an error (with its notices and
+     its figures, which a failed turn's row does not draw), and once a turn did not,
+     the panel's words asking the agent to go on from where it was cut off, which its hover gives. */
+  const AGAIN_WORDS = 'Try again';
+  const AGAIN_GO_ON = 'The server or the connection failed. Continue from where you left off. This doesn\u2019t approve anything new.';
+  function againWords(items) {
+    const list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === 'object');
+    const failed = new Set(list.filter((it) => it.kind === 'notice' && it.turnError === true).map((it) => it.turn));
+    const onlyFailed = list.every((it) => (it.kind === 'user' ? !it.sender && !it.supervisor && !it.wakeup && failed.has(it.turn)
+      : it.kind === 'notice' || it.kind === 'aside' || it.kind === 'figures'));
+    return onlyFailed ? AGAIN_WORDS : AGAIN_GO_ON;
+  }
+  /* Of `rows`, the log's rows in order as { fail, later } (fail: the row of an error a turn ended with; later: a row
+     after which an earlier error is not the conversation's latest, a reply, a step of a turn or a message of yours not
+     still queued), the index of the failed row no such row follows, under which a Claude Code or OpenCode page keeps
+     Copy and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the latest reply
+     only; -1 for none. */
+  function latestFailure(rows) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].fail) return i;
+      if (rows[i].later) return -1;
+    }
+    return -1;
+  }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`), or one of
@@ -2249,30 +2274,46 @@
     try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
-  /* The words a code block's copy button puts on the clipboard, as the Claude Code panel copies a block: its text without
-     the line breaks and spaces at its end, so that a line pasted into a terminal is not run there and then; a diff or a
-     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>. */
-  function codeCopyText(text, className) {
+  /* The words a code block's copy button puts on the clipboard, so that a line pasted into a terminal is not run there
+     and then. On Codex's page without the line break that ends its last line, as Codex's own page takes a block's code;
+     on the others as the Claude Code panel copies a block, without the line breaks and spaces at its end, but a diff or a
+     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>, `agent`
+     the page's. */
+  function codeCopyText(text, className, agent) {
     const t = text == null ? '' : String(text);
+    if (agent === 'Codex') return t.replace(/\n$/, '');
     if (/\blanguage-(?:diff|patch)\b/i.test(String(className || ''))) return t;
     if (/^(?:diff --git |(?:(?:Index:|diff) [^<\n]*\n|=+\n)*--- .*\n\+\+\+ )/.test(t)) return t;
     return t.trimEnd();
   }
 
+  /* The image file a Claude Code page takes the address `raw` of a reply's image for, as the Claude Code panel reads one:
+     it ends in an image's extension and, decoded, is itself, with no colon, backslash or control character and not
+     starting with two slashes; else ''. */
+  function claudeImageFile(raw) {
+    const s = String(raw || '');
+    if (!/\.(?:png|jpe?g|gif|webp|bmp|ico|avif|svg)$/i.test(s) || /[?#%]/.test(s)) return '';
+    if (/[:\\\x00-\x1f\x7f-\x9f\s]/.test(s) || s.startsWith('//')) return '';
+    return s;
+  }
+
   /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
-     page of `agent`: { text, title, file }. One at a web address is a link that opens it in the browser, its hover saying
-     why, in OpenCode Agent Plus's words. One at a path is a link that opens the file in the editor (`file`), as the
-     Claude Code panel opens it: on a Claude Code page named "[Image: <its words or its file's name>]" with no hover, as
-     the panel's new look draws it; on another page by its words, its path the hover, as OpenCode Agent Plus has it. One
-     at another scheme is its words, its address the hover. */
+     page of `agent`: { text, title, file, link }. One at a web address is a link that opens it in the browser, its hover
+     saying why, in OpenCode Agent Plus's words. On a Claude Code page, as the panel's new look draws one: an image file
+     (claudeImageFile) is a link that opens it in the editor (`file`), named "[Image: <its words or its file's name>]"
+     with no hover; any other is no link, "[Image: <its words>]" or "[Image]", its hover what was blocked. On another
+     page one at a path is a link that opens the file, by its words, its path the hover, as OpenCode Agent Plus has it,
+     and one at another scheme the same but opening nothing. */
   function imageLink(raw, alt, agent) {
     const src = String(raw || '');
     const words = String(alt || '');
-    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false };
-    const to = linkFile(src);
-    if (!to) return { text: words || src, title: src, file: false };
-    if (agent === 'Claude Code') return { text: `[Image: ${words || to.path.split(/[\\/]/).pop()}]`, title: '', file: true };
-    return { text: words || src, title: src, file: true };
+    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false, link: true };
+    if (agent === 'Claude Code') {
+      const file = claudeImageFile(src);
+      if (file) return { text: `[Image: ${words || file.split('/').pop()}]`, title: '', file: true, link: true };
+      return { text: words ? `[Image: ${words}]` : '[Image]', title: `Image blocked: ${src || 'unknown'}`, file: false, link: false };
+    }
+    return { text: words || src, title: src, file: !!linkFile(src), link: true };
   }
 
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
@@ -2297,14 +2338,17 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     Claude Code panel's new look writes them: { title, next, fold, help, output? }, `fold` naming the signal or exit code when
      known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
      links it there; null on an OpenCode page, which has no such page. */
   const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
-      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
+    const help = agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null;
+    /* A program that ended with exit code 1 having written words to its error output (the head's `failed`) is an
+       ordinary error there: the panel's words for the exit, and under them, always open, `output`, that output. */
+    if (exited && exited.failed === true) return { title: `Error: ${agent || 'The agent'} process exited with code 1.`, next: '', fold: '', output: String(exited.output || ''), help };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -2316,7 +2360,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile };
 }));
 
 (function () {
@@ -2617,6 +2661,8 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* Whether the / menu open now has asked the host for the commands again (renderMenu), once each time one opens. */
+  let slashAsked = false;
   /* The Filter commands… field of the command menu the / button opens on a Claude Code or OpenCode page
      (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
   let CF = null;
@@ -3141,7 +3187,7 @@
     /* Codex's page makes no link of a path in the reply's words. */
     if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
-      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing, .image-blocked') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
     for (const node of texts) {
@@ -3526,6 +3572,12 @@
     })).map((i) => kids[i]));
     for (const n of kids) if (said(n.classList)) n.classList.toggle('last-reply', last.has(n));
     if (AGENT !== 'Codex') {
+      /* And the latest failed row, which alone keeps Copy and the way on at rest (P.latestFailure, chat.css .last-fail). */
+      const latest = P.latestFailure(kids.map((n) => {
+        const c = n.classList;
+        return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
+      }));
+      for (const n of kids) if (n.classList.contains('turn-error')) n.classList.toggle('last-fail', n === kids[latest]);
       /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
@@ -5856,7 +5908,9 @@
   /* The error a turn ended with, on every agent's page, as the Claude Code panel's new look draws a failed
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
      the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
-     sends the turn's message once more while the conversation is idle, where the error calls for one (P.errorWays). */
+     sends what P.againWords gives while the conversation is idle, where the error calls for one (P.errorWays); under
+     an earlier failed row than the latest, as on the panel, Copy only while the pointer or the focus is on it and no
+     way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
     if (!entry.fail) {
@@ -5876,7 +5930,7 @@
       /* Opened from here by a click no key made, as from the model button, the lit row has no ring until a key moves it. */
       const model = way('error-model', 'Switch model', (e) => { if (!modelMenu.hidden) return; openModels(); if (MF) MF.openedBy(modelMenu, e); });
       const again = way('error-again', 'Try again', () => {
-        const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
+        const asked = P.againWords(ordered.map((x) => x.item));
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
       const ways = el('div', 'error-ways');
@@ -5892,10 +5946,13 @@
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+    /* This row's entry is in the log's order before its item is set (upsert), so its own item is given. */
+    const asked = P.againWords(ordered.map((x) => (x === entry ? item : x.item)));
+    entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
-  /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends the turn's message once
-     more while the conversation is idle, and Show Logs. */
+  /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
+     while the conversation is idle, and Show Logs. */
   function errorActions(item) {
     const row = el('span', 'error-acts');
     const btn = (label, fn) => {
@@ -5910,7 +5967,7 @@
       setTimeout(() => { b.textContent = 'Copy error'; }, 1200);
     }));
     const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
-    if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: asked }); }));
+    if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: P.againWords(ordered.map((x) => x.item)) }); }));
     row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
     return row;
   }
@@ -8865,7 +8922,7 @@
     }
     const note = loadingNote(img);
     if (note) note.remove();
-    if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; }
+    if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; whenLaidOut(img); }
     /* An image the page cannot show says why, as the Claude Code panel does, on every agent's page. */
     else img.replaceWith(imageNote(src, got.reason));
   }
@@ -8889,10 +8946,18 @@
       /* Decoded first: markdown-it writes a Windows path's backslashes as %5C. */
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
-      if (kind === 'data') continue;
-      /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
+      if (kind === 'data') { whenLaidOut(img); continue; }
+      /* One the page does not read, at a web address or a relative path, is a link, or on a Claude Code page words that
+         say it was blocked (P.imageLink). */
       if (kind === 'link') {
         const shown = P.imageLink(raw, img.alt, AGENT);
+        if (!shown.link) {
+          const box = el('span', 'image-blocked', shown.text);
+          box.setAttribute('role', 'img');
+          box.title = shown.title;
+          img.replaceWith(box);
+          continue;
+        }
         const a = el('a', shown.file ? 'image-link image-file' : 'image-link', shown.text);
         a.setAttribute('href', raw);
         if (shown.title) a.title = shown.title;
@@ -9142,6 +9207,21 @@
      on every agent's page. */
   function opensLarger(img) {
     return !!img.getAttribute('src') && P.imageShrunk(img);
+  }
+  /* A reply's image that opens larger is reached from the keyboard as the Claude Code panel's image, a link, is: Tab
+     stops on it, with the focus ring (chat.css), and Enter or Space opens it (the log's keydown); one that does not
+     leaves the Tab order. */
+  function zoomKeys(img) {
+    const on = !img.hidden && opensLarger(img);
+    img.classList.toggle('zoomable', on);
+    if (on) { if (img.tabIndex !== 0) img.tabIndex = 0; }
+    else if (img.hasAttribute('tabindex')) img.removeAttribute('tabindex');
+  }
+  /* Judged each time the image is laid out at a new size: once it loads, once a reply drawn off the page goes into the
+     log, and when the panel changes width. */
+  const zoomSizes = typeof ResizeObserver === 'function' ? new ResizeObserver((seen) => { for (const r of seen) zoomKeys(r.target); }) : null;
+  function whenLaidOut(img) {
+    if (zoomSizes) zoomSizes.observe(img);
   }
   function openImage(img) {
     if (!imageView) buildImageView();
@@ -13837,6 +13917,7 @@
     if (was && was.filter) was.filter.closed();
     menuEl.hidden = true;
     menuEl.replaceChildren();
+    slashAsked = false;
     delete menuEl.dataset.kind;
     delete menuEl.dataset.words;
   }
@@ -14042,6 +14123,11 @@
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
+    /* A Codex page asks the host for the commands again as a / menu opens (src/ui/chat-panel.js refreshCommands), not
+       on each key: a folder that git init made a repository since gets /review, as on Codex's page. */
+    const slashNow = menu.kind === 'slash';
+    if (slashNow && !slashAsked && AGENT === 'Codex') api.postMessage({ type: 'refreshCommands' });
+    slashAsked = slashNow;
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
        has no such headings. */
@@ -14990,7 +15076,7 @@
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
       const code = pre && pre.querySelector('code');
-      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '') : '' });
+      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '', AGENT) : '' });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
@@ -15161,6 +15247,7 @@
     }
   });
   log.addEventListener('keydown', (e) => {
+    if (e.target.matches && e.target.matches('.md img.zoomable') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.compaction > .compaction-line[role="button"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
@@ -15458,7 +15545,8 @@
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
      what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
      at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
-     reduce). */
+     reduce). A program that ended with exit code 1 having written words to its error output (`failed`) is an ordinary
+     error in the same box, as the panel tells of it: its words for the exit, then that output open, then the links. */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -15518,8 +15606,17 @@
       exitBox.fold.setAttribute('aria-expanded', 'false');
     }
     exitBox.at = x.at;
-    put(exitBox.detail, String(x.details || ''));
-    exitBox.fold.hidden = !x.details;
+    /* An ordinary error's output is open under its words, a line to a row so that a line too long for the box goes on
+       under its own start, as the panel's does. */
+    const failed = typeof said.output === 'string';
+    exitBox.box.classList.toggle('exit-failed', failed);
+    exitBox.next.hidden = failed;
+    if (failed) {
+      if (exitBox.output !== said.output) exitBox.detail.replaceChildren(...said.output.split('\n').map((line) => el('span', 'exit-line', line)));
+      exitBox.detail.hidden = false;
+    } else put(exitBox.detail, String(x.details || ''));
+    exitBox.output = failed ? said.output : null;
+    exitBox.fold.hidden = failed || !x.details;
     exitBox.box.hidden = false;
   }
 
@@ -15820,7 +15917,14 @@
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
-      if (document.activeElement === input || (menu && menu.filter)) updateMenu();
+      /* The menu the / button opened over the box's words (its own token at the start) takes the new rows, which
+         updateMenu would close, since no slash is typed. */
+      if (menu && menu.kind === 'slash' && !menu.filter && !input.value.startsWith('/') && !menu.token.end) {
+        const keep = menu.items[menu.index];
+        menu = { ...menu, items: slashCommands(''), index: 0 };
+        if (keep) menu.index = Math.max(0, menu.items.findIndex((x) => x.name === keep.name && x.page === keep.page));
+        if (!menu.items.length) closeMenu(); else renderMenu();
+      } else if (document.activeElement === input || (menu && menu.filter)) updateMenu();
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;

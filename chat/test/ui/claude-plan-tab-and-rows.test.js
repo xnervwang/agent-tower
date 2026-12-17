@@ -128,10 +128,12 @@ test("the new look's plan tab: the column, the banner a strip with a hairline, h
 
 test("the plan's tab shows the whole plan on every page, not cut to the plan card's height", () => {
   const all = rulesOf(read('plan-preview.css'));
-  assert.deepEqual([of(all, '#content')['max-height'], of(all, '#content').overflow], ['none', 'visible']);
+  /* Its height lifted by the tab's one rule for it (plan-preview-whole.test.js), and the content not clipped. */
+  assert.deepEqual([of(all, 'body.plan-preview .plan-md')['max-height'], of(all, '#content').overflow], ['none', 'visible']);
   const card = of(rulesOf(read('chat.css')), '.plan-md');
   assert.deepEqual([card['max-height'], card.overflow], ['360px', 'hidden'], 'the card\'s rule the tab\'s content also has');
-  assert.ok(compare(specificity('#content'), specificity('.plan-md')) > 0, 'and the tab\'s rule wins over it');
+  assert.ok(compare(specificity('#content'), specificity('.plan-md')) > 0 && compare(specificity('body.plan-preview .plan-md'), specificity('.plan-md')) > 0,
+    'and the tab\'s rules win over it');
   assert.match(fs.readFileSync(path.join(ROOT, 'src', 'host', 'plan-preview.js'), 'utf8'), /<div id="content" class="md plan-md">/);
 });
 

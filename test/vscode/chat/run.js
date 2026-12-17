@@ -3939,6 +3939,7 @@ async function main() {
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
          chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its
@@ -4913,6 +4914,9 @@ async function main() {
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
+       gives the focus back (lib/replyimg-keys.js). */
+    if (!real && step('replyimg-keys')) await require('./lib/replyimg-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
@@ -4931,6 +4935,9 @@ async function main() {
        the empty box with the caret at the end of the message brought back, and Ctrl+N in the side bar's page starting a
        new conversation there while a chat tab's opens a tab, on the stand-in claude program (lib/claude-h3-composer.js). */
     if (!real && step('claude-h3-composer')) await require('./lib/claude-h3-composer').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* Ctrl+N with a Claude Code tab in front and the keyboard in the Explorer, then in the bottom panel's Output,
+       opening a new chat tab and no Untitled editor, on the stand-in claude program (lib/new-from-page-focus.js). */
+    if (!real && step('new-from-page-focus')) await require('./lib/new-from-page-focus').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A long command output folded between its first 3 and last 5 lines, and a change's long lines cut to 500
        characters with the words after them counted from the line's own length, as the Claude Code panel's new look
        does, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-folds.js). */
@@ -4949,6 +4956,9 @@ async function main() {
        at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
        4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
     if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
+       again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
+    if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
@@ -5316,6 +5326,17 @@ async function main() {
     /* A Codex conversation's code blocks, whose copy buttons copy the code with no line break at its end, and Persistent
        mode from "/persist" with a model that takes the persistent effort, on the stand-in app-server (lib/cx-judge.js). */
     if (!real && step('cx-judge')) await require('./lib/cx-judge').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation the terminal interface opens after Stop Background Conversations is marked open there (lib/cx-elsewhere-idle.js). */
+    if (!real && step('cx-elsewhere-idle')) await require('./lib/cx-elsewhere-idle').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
+       output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
+    if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A copy of words holding no-break spaces on a Claude Code page takes plain spaces (lib/claude-copy-nbsp.js). */
+    if (!real && step('claude-copy-nbsp')) await require('./lib/claude-copy-nbsp').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code page whose system scroll bars change between floating and taking room reports no ResizeObserver loop
+       error, its body's data-standing-bars and the log's lane following the change, on the stand-in claude program
+       (lib/claude-bars-flip.js). */
+    if (!real && step('claude-bars-flip')) await require('./lib/claude-bars-flip').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

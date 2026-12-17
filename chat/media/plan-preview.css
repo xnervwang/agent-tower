@@ -36,11 +36,16 @@ body.plan-preview {
   max-width: 860px;
   margin: 0 auto;
 }
-/* The whole plan, which the page scrolls: not cut to the height of the plan card's text (chat.css .plan-md). */
+/* The whole plan, which the page scrolls: not clipped as the plan card's text is (chat.css .plan-md), its height lifted
+   below. */
 #content {
-  max-height: none;
   overflow: visible;
   line-height: 1.5;
+}
+/* The whole plan, however long, as the Claude Code panel's preview shows it, the page scrolling over it: the chat
+   page's plan card holds a plan to its first 360px (chat.css .plan-md), which the tab is not. */
+body.plan-preview .plan-md {
+  max-height: none;
 }
 /* A link of the plan, its address kept in data-href (media/plan-preview.js draw), in the colour of a link. */
 #content a[data-href] {

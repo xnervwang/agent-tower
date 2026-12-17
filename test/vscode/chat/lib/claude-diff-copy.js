@@ -23,7 +23,8 @@
  *       copies are compared with their lines as the page wrote them (lib/windows-text.js asCopied);
  *   the self of `def grow(self, size):` coloured as the self of `self.width = size`, unlike the name size, in a dark and
  *       a light theme.
- * The theme, the accessibility support, the clipboard and the layout are put back.
+ * The theme, the accessibility support, the clipboard and the layout are put back. In a zoomed-out window (screen-px.js)
+ * the columns may be off by one screen pixel.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,12 +32,14 @@ const C = require('./t2-cards');
 const { CARD, ROWS, REPORT, TABLE, DONE } = require('../helper/stand-in-turns/claude-diff-copy');
 const { pointerAway } = require('./pointer-away');
 const { asCopied, crlfOnly } = require('./windows-text');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-diff-copy] Double the area, change the factor and write the report and the table.';
 const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 const NOTHING = 'nothing copied yet';
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the lines of the open request card's change (`where` 'card') or of the row whose change has `has`, { kind, role, number, sign, joined, text, left, signRight, coloured }, `left` the left of
    the line's text on screen, `signRight` the right of its sign, `coloured` whether its code is in pieces of
@@ -184,6 +187,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  PX = await SP.screenPx(page);
   C.putFiles(folder, { [CARD.file]: CARD.before, [ROWS.file]: ROWS.before, [TABLE.file]: TABLE.before });
   fs.rmSync(path.join(folder, REPORT.file), { force: true });
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');

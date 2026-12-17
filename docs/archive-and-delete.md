@@ -18,7 +18,7 @@ To move an archived conversation to **Ungrouped** without a message, click **Una
 
 ## What the list archives and deletes on its own
 
-By default, the list archives a conversation after 14 days without a message and deletes it 90 days after archiving it. To change how long the list waits before archiving, set `agentTower.sessions.archiveAfterDays`. Set it to 0 to turn off automatic archiving.
+By default, the list archives a conversation after 14 days without a message and deletes it 90 days after archiving it. To change how long the list waits before archiving, set `agentTower.sessions.archiveAfterDays`. Set it to 0 to turn off automatic archiving. If you leave it unset, the list uses the Claude Code extension's `claudeCode.archiveInactiveSessions` from your user settings, where Never is 0.
 
 When you unarchive a conversation or the list unarchives it because you sent a message, the wait before archiving starts over. The list counts from when the conversation was unarchived, or from its last message if that's more recent.
 
@@ -105,7 +105,7 @@ For one conversation that wasn't deleted, you'll see `Couldn’t delete “<titl
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.sessions.archiveAfterDays` | `14` | Days without a message after which a conversation is archived on its own, 0 to 3650; 0 turns this off |
+| `agentTower.sessions.archiveAfterDays` | `14` | Days without a message after which a conversation is archived on its own, 0 to 3650; 0 turns this off. Not set, the Claude Code extension's `claudeCode.archiveInactiveSessions` is used |
 | `agentTower.sessions.deleteArchived` | `true` | Deletes archived conversations automatically after `agentTower.sessions.deleteAfterDays` |
 | `agentTower.sessions.deleteAfterDays` | `90` | Days, 1 to 3650, from when a conversation was archived or from its last message, whichever is later, until it is deleted |
 | `agentTower.sessions.claudeCleanupMarginDays` | `14` | How many days ahead of Claude Code's own cleanup Agent Tower updates a kept transcript's modification time; at most half of `cleanupPeriodDays` |

@@ -100,14 +100,15 @@ function create(deps) {
      its place, as in Claude Code Plus, while it is open, at work, waiting for the user or running background work, while
      background work it started (`work`, as its engine reports it) runs, while its plan asks the user a question (read
      from its plan, or from the list's record of it for one the session table does not have), and for an hour after it
-     joined. With All on, no conversation gives up its place. */
+     joined. Another agent's conversation (Codex, OpenCode) keeps its place whether it is open or not, as Claude Code Plus
+     lets only Claude Code ones give theirs up. With All on, no conversation gives up its place. */
   const asksUser = (file) => { try { return !!file && notices.planOf(file).asks.length > 0; } catch (_) { return false; } };
   const roomOf = (s) => {
     const t = table.read(dir)[s];
     if (!t || t.all) return [];
     const at = now();
     return t.manages.filter((k) => {
-      if (at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
+      if (!keys.isClaude(k) || at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
       const c = byKey.get(k);
       if (c && (c.open || BUSY_NOW[c.activity])) return false;
       if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return false;

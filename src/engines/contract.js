@@ -609,8 +609,10 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
- *   { kind: 'exited', message: string }
+ *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
  * )} ProviderError
+ * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
+ * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
  * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
  * Codex's error of a turn that failed because the server was overloaded or out of capacity carries `busy: true`.
  * Codex's error of a turn stopped for biology, for cybersecurity or for a misaligned agent carries `banner: true`: its
