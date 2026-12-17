@@ -1787,6 +1787,9 @@ body:not([data-agent="Codex"]) .cl-usage-counts > span {
   white-space: nowrap;
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--at-hairline);
   color: var(--at-ink-quiet);
   text-align: center;
 }

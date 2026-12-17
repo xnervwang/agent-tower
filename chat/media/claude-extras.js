@@ -2670,9 +2670,10 @@
             mcpSay('');
             paintDialog();
           };
-          const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+          /* In the title bar, with servers or none, as the panel has it. */
+          const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
           b.append(icon('add'), document.createTextNode('Add server'));
-          if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+          if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
       const foot = el('div', 'cl-hook-foot');

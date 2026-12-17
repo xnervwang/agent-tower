@@ -113,3 +113,10 @@ test('Usage by model names each model as the panel does, and keeps the id of one
   assert.equal(N.fromId('claude-haiku-5-5', ''), 'Haiku 5.5');
   assert.equal(N.fromId('not-a-claude-model', ''), '');
 });
+
+test('Add server is in the MCP servers title bar with no server too, and a hairline parts the empty line from Learn more', () => {
+  const src = fs.readFileSync(path.join(MEDIA, 'claude-extras.js'), 'utf8');
+  assert.match(src, /button\(dialog\.slot \? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add\)/);
+  assert.match(src, /if \(dialog\.slot\) dialog\.slot\.append\(b\); else out\.push\(b\);/);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-none`)['border-bottom'], '1px solid var(--at-hairline)');
+});
