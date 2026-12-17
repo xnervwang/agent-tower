@@ -42,9 +42,10 @@
   const whole = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
   /* The ring's share, a whole percent from 0 to 100, or null before anything is in use or with no window to be a share
-     of. */
+     of; 0 from a Claude Code compaction until a call counts the context again (the head's contextReset). */
   function ringShare(h) {
     const g = gauge(h);
+    if (h && h.contextReset) return g.window ? 0 : null;
     return g.used && g.window ? whole((100 * g.used) / g.window) : null;
   }
 
