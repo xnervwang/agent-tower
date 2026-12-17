@@ -63,7 +63,10 @@ function readLongRows() {
       const all = words ? lines(words) : [];
       const bottom = cut ? cut.getBoundingClientRect().bottom : 0;
       const shown = all.filter((l) => l.top < bottom - 1);
-      return { tool: name.textContent, file: file.textContent, hover: file.title, fileLines: lines(file).length,
+      /* The hover shown over the file's name: the title of the nearest element from the name out that has one, as the
+         browser picks it; null for none. */
+      const tipped = file.closest('[title]');
+      return { tool: name.textContent, file: file.textContent, hover: tipped ? tipped.getAttribute('title') : null, fileLines: lines(file).length,
         dir: dir && !dir.hidden ? { folder: words ? words.textContent : dir.textContent, title: dir.title, whole: dir.hasAttribute('data-whole'),
           colour: ds.color, size: ds.fontSize, lineHeight: ds.lineHeight, box: box(dir),
           cut: cut ? { box: box(cut), direction: getComputedStyle(cut).direction, overflow: getComputedStyle(cut).textOverflow, clamp: getComputedStyle(cut).webkitLineClamp } : null,
@@ -128,10 +131,10 @@ async function run(t) {
         got.rows.map((r) => [r.tool, r.file, r.dir && r.dir.folder]));
       for (const r of near) {
         const d = r.dir;
-        /* The program names the file from the folder it runs in, which a system may write otherwise (a drive letter's
-           case, a link resolved): its hover ends in a path that long ending in the file's path from the workspace. */
-        check(r.fileLines === 1 && r.hover.length > CUT && norm(r.hover).endsWith(`/${INSIDE.file}`),
-          `${tag}: ${r.tool}'s file name is whole on one line, the whole path in its hover`, { file: r.file, lines: r.fileLines, hover: r.hover });
+        /* As on the panel, the name has no hover of its own, nor the row's: the folder after it gives the rest of the
+           path (claude-file-name-link.js tipOf). */
+        check(r.fileLines === 1 && !r.hover,
+          `${tag}: ${r.tool}'s file name is whole on one line, with no hover`, { file: r.file, lines: r.fileLines, hover: r.hover });
         check(norm(d.folder) === insideDir && norm(d.title) === insideDir,
           `${tag}: ${r.tool}'s folder is the file's whole folder from the workspace, which is also its hover`, { folder: d.folder, title: d.title });
         check(!!d.cut && d.cut.direction === 'rtl' && d.cut.overflow === 'ellipsis' && d.lines === 1 && d.first < d.cut.box.left - 20
@@ -142,7 +145,7 @@ async function run(t) {
       }
       if (far) {
         const d = far.dir;
-        check(far.fileLines === 1 && far.hover.endsWith(outside), `${tag}: the outside Read's file name is whole on one line, the whole path in its hover`, { file: far.file, lines: far.fileLines, hover: far.hover });
+        check(far.fileLines === 1 && !far.hover, `${tag}: the outside Read's file name is whole on one line, with no hover`, { file: far.file, lines: far.fileLines, hover: far.hover });
         check(d.folder === outsideDir && d.title === outsideDir, `${tag}: the outside Read's folder is its whole folder from the root, which is also its hover`, { folder: d.folder, title: d.title });
         check(!!d.cut && d.cut.clamp === '4' && d.shown >= 2 && d.shown <= 4 && (d.lines === d.shown || d.shown === 4)
           && Math.abs(d.cut.box.height - d.shown * parseFloat(d.lineHeight)) <= SLACK && Math.abs(d.first - d.cut.box.left) <= SLACK && d.box.top >= far.name.bottom - 2,

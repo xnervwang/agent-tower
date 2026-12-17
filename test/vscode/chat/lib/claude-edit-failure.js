@@ -12,7 +12,7 @@
  * Each failed Edit and Write says Failed at the right of its head, in a pill: weight 500 at 12/13 of the chat's text,
  * the error mark a quarter over the page in a dark theme and 15% in a light one, the word in the error label's colour;
  * in a high contrast theme no fill and a ring and word in the error text's colour. While the row shows the change's
- * lines, the arrow follows the pill. Under the head, 2px under it and at 12/13 of the chat's text in the panel's text
+ * lines, the new look's caret follows the pill and the two are one button named "Failed, diff". Under the head, 2px under it and at 12/13 of the chat's text in the panel's text
  * colour, the panel's sentence for the reason, the program's words folded under it: "The text to replace isn't in the
  * file.", "The old and new text are the same.", "The file doesn't exist. Did you mean …?", "The file wasn't read
  * first."; a Read of a folder "This is a folder, not a file.", with no pill. An Edit whose result has words after the
@@ -24,10 +24,12 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { LIMIT, SAME, MISSING, FOLDER, DONE, SENTENCES } = require('../helper/stand-in-turns/claude-edit-failure');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
-/* How far two lengths may be apart and still be the same. */
+/* How far two lengths may be apart and still be the same; a window that is zoomed out allows one screen pixel
+   (screen-px.js). */
 const NEAR = 0.5;
 
 /* The panel's error colour from the theme's (--vscode-errorForeground), in the dark, light and high contrast themes. */
@@ -75,9 +77,12 @@ function readRows({ tag, error: errorExpr, mark: markExpr }) {
     const out = body.querySelector(':scope > .tool-out');
     const diff = body.querySelector(':scope > .tool-diff');
     const kids = [...body.children];
+    /* The arrow after Failed: the new look's caret in the button that Failed and it make (claude-ended-fold.js), the
+       row's own arrow hidden then; 'none' where there is no caret. */
     const chev = head.querySelector('.chev');
+    const caret = state.querySelector(':scope > .ended-caret');
     const ps = getComputedStyle(state);
-    const cs = getComputedStyle(chev, '::before');
+    const cs = caret && chev.hidden ? { content: 'caret', opacity: getComputedStyle(caret).opacity } : { content: 'none', opacity: '0' };
     const label = out.querySelector('.tool-row-label');
     const gap = line ? parseFloat(getComputedStyle(line).marginTop) : null;
     const pre = out.querySelector('pre');
@@ -85,7 +90,7 @@ function readRows({ tag, error: errorExpr, mark: markExpr }) {
       tool: row.dataset.tool, file: head.querySelector('.tool-summary').textContent, failedRow: row.classList.contains('ef-failed'),
       state: state.textContent, pill: state.classList.contains('ef-word'), pillBox: box(state),
       pillLook: { colour: ps.color, fill: ps.backgroundColor, ring: ps.outlineColor, ringWidth: ps.outlineWidth, size: parseFloat(ps.fontSize), weight: ps.fontWeight, radius: parseFloat(ps.borderTopLeftRadius), pad: parseFloat(ps.paddingLeft) },
-      arrow: { content: cs.content, opacity: cs.opacity, box: box(chev) },
+      arrow: { content: cs.content, opacity: cs.opacity, box: box(caret), button: state.getAttribute('role'), name: state.getAttribute('aria-label') },
       name: text(head.querySelector('.tool-name')),
       line: !!line && !line.hidden && !!btn, gap, said: words ? words.textContent : '', expanded: btn ? btn.getAttribute('aria-expanded') : null, label: btn ? btn.getAttribute('aria-label') : null,
       words: text(words), wordsLook: words ? { colour: getComputedStyle(words).color, size: parseFloat(getComputedStyle(words).fontSize) } : null,
@@ -141,7 +146,8 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'edit-failure');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const PX = await SP.screenPx(t.page);
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
   const base = (f) => path.basename(f);
   try {
     await c.send('[turn:claude-edit-failure] Raise the limit and tidy the files.');
@@ -182,8 +188,8 @@ async function run(t) {
       // EF2. Sizes and places.
       check(failed.every((r) => r && near(r.pillLook.size, small) && r.pillLook.weight === '500' && near(r.pillLook.radius, small) && near(r.pillLook.pad, small / 2)),
         `${tag}: the pill's word in weight 500 at 12/13 of the chat's text, its ends round, half its size in from each`, failed.map((r) => r && r.pillLook));
-      check([notFound, rewritten, missing, write].every((r) => r && r.diff.shown && r.arrow.content !== 'none' && r.arrow.opacity === '1' && !!r.body && near(r.body.r - r.pillBox.r, 13)),
-        `${tag}: while a row shows its lines the arrow follows Failed, the pill 13px in from the box's right`, [notFound, rewritten, missing, write].map((r) => r && { arrow: r.arrow, gap: r.body && r.pillBox && r.body.r - r.pillBox.r }));
+      check([notFound, rewritten, missing, write].every((r) => r && r.diff.shown && r.arrow.content !== 'none' && r.arrow.opacity === '1' && r.arrow.button === 'button' && r.arrow.name === 'Failed, diff' && !!r.body && near(r.body.r - r.pillBox.r, 13)),
+        `${tag}: while a row shows its lines the new look's caret follows Failed, the two one button "Failed, diff", the pill 13px in from the box's right`, [notFound, rewritten, missing, write].map((r) => r && { arrow: r.arrow, gap: r.body && r.pillBox && r.body.r - r.pillBox.r }));
       check(!!same && same.arrow.content === 'none', `${tag}: the Edit with no lines has no arrow after Failed`, same && same.arrow);
       check(says.every(([r]) => r && r.words && r.name && near(r.words.l, r.name.l) && near(r.wordsLook.size, small) && r.wordsLook.colour === got.primary && r.arrowAfterWords.colour === got.quiet),
         `${tag}: the sentence at 12/13 of the chat's text in the panel's text colour, under the tool's name, its arrow in the quiet colour`,

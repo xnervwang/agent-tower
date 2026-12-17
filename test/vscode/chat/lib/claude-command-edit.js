@@ -24,6 +24,18 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { EDIT } = require('../helper/stand-in-turns/claude-command-edit');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
+/* The keys the step presses on `platform` (a process.platform value): to put the caret at the end of the text being
+   edited, Ctrl+End, or Cmd+Down on macOS, where Ctrl+End only scrolls; to select all of the box's text, Ctrl+A, or Cmd+A
+   on macOS, where Ctrl+A moves the caret to the start of the line. */
+function keysOf(platform) {
+  const mac = platform === 'darwin';
+  return Object.freeze({ toEnd: mac ? 'Meta+ArrowDown' : 'Control+End', selectAll: mac ? 'Meta+a' : 'Control+a' });
+}
+const KEYS = keysOf(process.platform);
+const TO_END = KEYS.toEnd;
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
@@ -89,11 +101,18 @@ function readRow() {
 }
 
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* Whether outline `o` ("style width offset", as readEdit() gives it) is a solid ring `w` pixels wide and `inside` pixels
+   inside the box, as a window that may be zoomed out draws it (an edge of whole screen pixels, screen-px.js). */
+const ringed = (o, w, inside) => {
+  const [style, width, offset] = String(o).split(' ');
+  return style === 'solid' && SP.isEdge(width, w, PX) && parseFloat(offset) < 0 && SP.isEdge(-parseFloat(offset), inside, PX);
+};
 const sameColour = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -145,12 +164,13 @@ async function run(t) {
     await box.click({ position: { x: 300, y: 12 } });
     await page.mouse.move(2, 2);
     const focused = await until(async () => { const x = await f.evaluate(readEdit); return x && x.focused ? x : null; }, 5000, 100);
-    check(!!focused && sameColour(focused.look.border, focused.tokens.accent) && sameColour(focused.look.outlineColour, focused.tokens.accent) && focused.look.outline === 'solid 1px -1px'
+    check(!!focused && sameColour(focused.look.border, focused.tokens.accent) && sameColour(focused.look.outlineColour, focused.tokens.accent) && ringed(focused.look.outline, 1, 1)
       && focused.answers[2].esc === '"Tab to leave the command"',
       `with the focus in it, the box is ringed 1px inside its edge in the page's accent (${focused ? focused.tokens.accent.join(',') : ''}), and the right of No says "Tab to leave the command"`, focused && { look: focused.look, esc: focused.answers[2].esc });
 
     /* A digit, Enter and Esc are the box's: they type, break the line and do nothing. */
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press(TO_END);
+    await until(async () => { const z = await f.evaluate(readEdit); return z && z.caret && z.caret.atEnd && z.caret.last ? z : null; }, 5000, 100);
     await page.keyboard.press('1');
     const typedDigit = await until(async () => { const x = await f.evaluate(readEdit); return x && x.text.endsWith('1') ? x : null; }, 5000, 100);
     check(!!typedDigit && typedDigit.attrs['data-edited'] === '', 'a digit typed in the box goes into it, answering nothing, and marks the box changed', typedDigit && { text: typedDigit.text, attrs: typedDigit.attrs });
@@ -179,7 +199,7 @@ async function run(t) {
       await box.click({ position: { x: 40, y: 12 } });
       await page.mouse.move(2, 2);
       const y = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.hc === (kind === 'vscode-high-contrast') ? z : null; }, 5000, 100);
-      check(!!y && sameColour(y.look.border, y.tokens.accent) && sameColour(y.look.outlineColour, y.tokens.accent) && y.look.outline === `solid ${y.hc ? 2 : 1}px -1px`,
+      check(!!y && sameColour(y.look.border, y.tokens.accent) && sameColour(y.look.outlineColour, y.tokens.accent) && ringed(y.look.outline, y.hc ? 2 : 1, 1),
         `${name}: the box with the focus is ringed in the theme's accent (${y ? y.tokens.accent.join(',') : ''}), ${y && y.hc ? '2px' : '1px'} inside its edge`, y && { look: y.look, accent: y.tokens.accent });
       if (kind === 'vscode-high-contrast') await shot('claude-command-edit-02-high-contrast', { features: ['claude-command-edit'], part: EDITOR,
         expect: 'The same card in Default High Contrast: the command box holds the two changed lines, ringed 2px in the high contrast orange focus colour; the answers "1 Yes" and "2 No" with "Tab to leave the command" at No\'s right, then "3 Tell Claude what to do instead". No answer to allow it for the project.' });
@@ -200,7 +220,7 @@ async function run(t) {
     const rowShown = await until(async () => { const z = await f.evaluate(readEdit); return z && z.row ? z : null; }, 10000, 200);
     if (check(!!long && !!rowShown, 'a command longer than the box holds scrolls in its box with a row under it', rowShown || long)) {
       await f.locator('.permission:not(.settled) .cmd-end-label').click({ position: { x: 3, y: 3 } });
-      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && near(z.scroll.top, z.scroll.max, 1) ? z : null; }, 5000, 100);
+      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && SP.near(z.scroll.top, z.scroll.max, PX, 1) ? z : null; }, 5000, 100);
       check(!!atEnd, 'a press on the row but on its button puts the caret after the command\'s last word, the box scrolled to its end', atEnd || await f.evaluate(readEdit));
       const ring = atEnd ? atEnd.tokens.accent : null;
       check(!!atEnd && atEnd.row.sides.every((s) => sameColour(s, [ring[0], ring[1], ring[2], Math.round(ring[3] * 0.99)])) && /inset/.test(atEnd.row.shadow),
@@ -221,9 +241,9 @@ async function run(t) {
         && sameColour(hidden.note.colour, hidden.tokens.read) && hidden.described[0] === hidden.note.text,
         'a line under the box says why it cannot be changed, in the read ink, and describes the box first', { note: hidden.note, described: hidden.described });
       await box.focus();
-      await page.keyboard.press('Control+a');
+      await page.keyboard.press(KEYS.selectAll);
       const all = await f.evaluate(() => getSelection().toString());
-      check(all === "echo 'ab«U+202E»cd' > bidi.txt", 'Ctrl+A in the box selects its text', all);
+      check(all === "echo 'ab«U+202E»cd' > bidi.txt", `${KEYS.selectAll} in the box selects its text`, all);
       await shot('claude-command-edit-04-hidden', { features: ['claude-command-edit'], part: EDITOR,
         expect: 'The card "Allow this bash command?" with the command "echo \'ab«U+202E»cd\' > bidi.txt" in its box, its text selected, the box ringed in blue. Right under the box the sentence "This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead." in the card\'s text colour, then "Write a line to a file and print it" in grey, then the answers. In the box the command reads left to right as written, no letters reversed, and there is no caret in it.' });
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').click();
@@ -238,4 +258,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEdit, readRow };
+module.exports = { run, readEdit, readRow, keysOf };

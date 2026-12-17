@@ -1269,6 +1269,9 @@
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
+ *   commandOutput    optional (Claude Code): Promise of what the command a `foreground` event named has printed so far,
+ *                    { output, totalBytes, truncated } (`output` its end when `truncated`), or null when the call is no
+ *                    such command any more, the program does not run or does not answer.
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
  *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
  *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
@@ -1401,6 +1404,7 @@
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
+ *   commandOutput?(toolId: string): Promise<{ output: string, totalBytes: number, truncated: boolean } | null>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,

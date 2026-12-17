@@ -45,12 +45,3 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fol
 body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more::before {
   inset: min(-4px, 50% - 12px) 0;
 }
-/* In a light theme, where a colour can be worked out from the words' own, they are drawn at a lightness of at most .48,
-   as the panel draws all of a change's rows. */
-@media (forced-colors: none) {
-  @supports (writing-mode: sideways-lr) {
-    body.vscode-light:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more {
-      -webkit-text-fill-color: oklab(from currentColor min(l, .48) a b / alpha);
-    }
-  }
-}

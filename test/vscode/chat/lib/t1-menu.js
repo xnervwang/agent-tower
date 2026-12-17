@@ -29,7 +29,8 @@
  *
  * Its words at the sizes of the panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words
  * beside a row's name at .85 of it, Switch model's model at 12/13 of it. Scrolled down, closed with Esc and opened
- * again, the menu starts at its top; Up with no row lit shows the last row, and Down from it the first, at the top.
+ * again, the menu starts at its top; Up with no row lit shows the last row, the list scrolled just far enough to show
+ * it as the panel scrolls its own, so the version row under it stays out of view; Down from it shows the first, at the top.
  *
  * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
  * and the tab are put back as they were.
@@ -378,12 +379,16 @@ async function run(t) {
         const mb = m.getBoundingClientRect();
         const lb = lit ? lit.getBoundingClientRect() : null;
         const head = lit && lit.previousElementSibling && lit.previousElementSibling.classList.contains('model-group-label') ? lit.previousElementSibling.getBoundingClientRect() : null;
+        /* What the list holds under the lit row (rows, the version row, its padding) and the version row's height. */
+        const under = lb ? m.scrollHeight - (lb.bottom - mb.top - m.clientTop + m.scrollTop) : 0;
+        const version = m.querySelector('.menu-version');
         return { top: m.scrollTop, end: m.scrollHeight - m.clientHeight, inView: !!lb && lb.top >= mb.top - 1 && lb.bottom <= mb.bottom + 1, headInView: !head || head.top >= mb.top - 1,
-          lit: lit ? lit.textContent.trim() : '' };
+          lit: lit ? lit.textContent.trim() : '', under: Math.round(under), version: version ? Math.round(version.getBoundingClientRect().height) : 0 };
       });
       await f.press('#input', 'ArrowUp');
       const up = await view();
-      check(up.inView && up.top > 0 && up.end - up.top <= 6, 'Up with no row lit lights the last row, the list scrolled down to its end (but for its padding) to show it', up);
+      check(up.inView && up.top > 0 && Math.abs(up.end - up.top - up.under) <= 1 && up.under <= up.version + 6,
+        'Up with no row lit lights the last row, the list scrolled down just far enough to show it, as the Claude Code panel scrolls its list, only the version row and the list\'s padding left under it', up);
       await f.press('#input', 'ArrowDown');
       const down = await view();
       check(down.inView && down.headInView && down.top === 0, 'Down from the last row lights the first, the list back at its top with the first section\'s name in view', down);

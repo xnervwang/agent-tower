@@ -1034,6 +1034,8 @@ class ChatPanel {
     const bar = (y) => `<path d="M1.6 ${y}h6.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
     const tri = (d) => `<path d="${d}" fill="currentColor"/>`;
     const chevron = (d) => `<path d="${d}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    /* The message box is named for a screen reader as the Claude Code panel names its own, Message input, on every page
+       but a Codex one, which keeps its box as Codex's own has it. */
     /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
        the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
        (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
@@ -1093,7 +1095,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
+      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
@@ -1918,7 +1920,7 @@ ${files.scripts}
   delivered(text) {
     if (this.disposed) return;
     const t = String(text || '');
-    if (t.trim() && this.state.status !== 'idle') this.dispatch({ type: 'ui.queued', text: t });
+    if (t.trim() && vm.runs(this.state)) this.dispatch({ type: 'ui.queued', text: t });
   }
 
   postPermissionMode() {
@@ -2397,11 +2399,16 @@ ${files.scripts}
       .then((results) => this.post({ type: 'paths', results }));
   }
 
-  /* Reveal in Explorer View from the page's right-click menu on a link to a file. */
+  /* Reveal in Explorer View from the page's right-click menu on a link to a file; whether the Explorer shows it. A file
+     not there is said so as the Claude Code panel says it when it reveals one (claude-missing-file.js). */
   async revealFile(ref) {
     const file = fileRef(ref) ? await this.resolveFile(fileRef(ref), true) : '';
-    if (!file) throw new Error(`${ref || 'That file'} is not there any more.`);
+    if (!file) {
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return false;
+    }
     await this.vscode.commands.executeCommand('revealInExplorer', this.vscode.Uri.file(file));
+    return true;
   }
 
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
@@ -2761,7 +2768,8 @@ ${files.scripts}
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
-        const queued = this.state.status !== 'idle';
+        /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
+        const queued = vm.runs(this.state);
         if (queued) {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {
@@ -3099,6 +3107,19 @@ ${files.scripts}
         const answer = (r) => this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' && r ? r : 'failed' });
         if (typeof this.conversation.runInBackground !== 'function') { answer('notFound'); break; }
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
+        break;
+      }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
         break;
       }
       case 'openToolDiff':
@@ -3480,7 +3501,8 @@ ${files.scripts}
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
-     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js); on a Claude
+     Code page the tab is labelled so alone, as the panel's new look labels it (open-content.js `named`). */
   async openToolText(itemId) {
     const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
     if (!item) return;
@@ -3488,7 +3510,7 @@ ${files.scripts}
     let now = null;
     if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
     const open = writeText(item, now);
-    if (open && !this.disposed) await openContent(this.vscode, open);
+    if (open && !this.disposed) await openContent(this.vscode, { ...open, named: this.state.engine === 'claude' });
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,

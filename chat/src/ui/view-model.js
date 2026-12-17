@@ -1055,6 +1055,25 @@ function ensureTurn(s, at) {
   return loose ? takeLoose({ ...startTurn(s, null, at), turnBy: '' }, loose) : startTurn(s, null, at);
 }
 
+/* The turn a request (a permission, a question, a dialog) belongs to: the one in progress, which it starts when none
+   has. A Claude Code request that comes while no turn runs, as one before the conversation's first message or a
+   background subagent's once its turn is over, starts none: the Claude Code panel keeps its requests out of its
+   messages and is not busy while one waits on its own (runs()). Its item has no turn. */
+function askTurn(s, at) {
+  return s.engine === 'claude' && !s.turn ? s : ensureTurn(s, at);
+}
+
+/* Whether conversation `s` runs: a turn, or a message on its way to a Claude Code program, which counts from the
+   moment the page sends it (head().sending). A Claude Code request that waits while neither does leaves the
+   conversation waiting for the user (`status` 'waiting') but not running, as the Claude Code panel is not loading
+   then: its message box sends rather than queues, and no turn is there to stop. Any other conversation runs while its
+   status is not 'idle'. */
+function runs(s) {
+  if (!s) return false;
+  if (s.engine !== 'claude') return s.status !== 'idle';
+  return !!s.turn || (s.sending || []).length > 0;
+}
+
 /* Moves the items that came before the turn in progress began into it, and takes whose turn it is from them. */
 function takeLoose(s, loose) {
   if (!loose) return s;
@@ -1904,22 +1923,29 @@ function takenAlready(s, messageId) {
 }
 
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
-   page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
-   Edit gives back; head() leaves it out. */
+   page's own copy of it, or of the held row it gave before under the same id. The copy is the one in the queue
+   (ui.queued) or, for one sent while the page still had the conversation idle (ui.sending), the last of the rows
+   drawn as sending with its words, which goes from the log. `full` keeps the words as sent, which Edit gives back;
+   head() leaves it out. */
 function holdMessage(s, ev, messageId, at) {
   const text = String(ev.text || '');
   const held = s.held || [];
   const known = held.findIndex((x) => x.messageId === messageId);
   const qi = queuedIndex(s.queued, text);
   const queued = qi >= 0 ? [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] : s.queued;
+  const sending = s.sending || [];
+  const back = known >= 0 || qi >= 0 ? -1 : queuedIndex([...sending].reverse(), text);
+  const si = back < 0 ? -1 : sending.length - 1 - back;
+  const shown = si >= 0 ? s.items[indexOf(sending[si].id)] : null;
+  if (si >= 0) s = replace({ ...s, sending: [...sending.slice(0, si), ...sending.slice(si + 1)] }, sending[si].id, { sending: false, hidden: true });
   const from = supervisorOf(text);
   const peer = from ? null : senderOf(text);
   const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
-    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || at, full: text.slice(0, MAX_SHOWN * 10) };
+    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  const shown = attachmentsOf(ev.attachments);
-  if (shown.length) row.attachments = shown;
+  const attached = attachmentsOf(ev.attachments);
+  if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
   return { ...s, queued, held: next };
 }
@@ -2369,11 +2395,11 @@ function reduce(s, ev, now) {
     }
 
     case 'permission': {
-      s = ensureTurn(s, at);
+      s = askTurn(s, at);
       const req = ev.request || {};
       const { diff, ...rest } = req;
       const named = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
-      const callId = named || (ev.toolId ? null : [...Object.values(s.turn.tools)].reverse().find((id) => { const it = s.items[indexOf(id)]; return it && it.state === 'running' && it.name === req.tool; }));
+      const callId = named || (ev.toolId || !s.turn ? null : [...Object.values(s.turn.tools)].reverse().find((id) => { const it = s.items[indexOf(id)]; return it && it.state === 'running' && it.name === req.tool; }));
       const call = callId ? s.items[indexOf(callId)] : null;
       const asking = call && call.state === 'running' ? callId : null;
       const texts = diff && typeof diff === 'object' && typeof diff.after === 'string';
@@ -2394,7 +2420,7 @@ function reduce(s, ev, now) {
       /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
       const from = subagentOf(ev) || (named ? null : childAsking(s, ev.toolId));
       const r = append(s, {
-        kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
+        kind: 'permission', turn: s.turn ? s.turn.id : null, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(editChange ? { editChange } : {}),
@@ -2417,10 +2443,10 @@ function reduce(s, ev, now) {
     }
 
     case 'question': {
-      s = ensureTurn(s, at);
+      s = askTurn(s, at);
       let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
-      if (!callId && asksAlone(s, ev)) {
+      if (!callId && s.turn && asksAlone(s, ev)) {
         const made = askCall(s, ev, at, settled);
         s = made.s;
         callId = made.id;
@@ -2428,7 +2454,7 @@ function reduce(s, ev, now) {
       const call = callId ? s.items[indexOf(callId)] : null;
       const answer = settled === 'answered' && ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       const r = append(s, {
-        kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
+        kind: 'question', turn: s.turn ? s.turn.id : null, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
         fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
         ...(call ? { toolId: call.toolId, summary: call.summary || '', ...(call.replyId ? { replyId: call.replyId } : {}) } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
@@ -2930,10 +2956,15 @@ function head(s) {
      busy from the moment it sends, as the Claude Code panel is, since the message can take a while to reach the
      program (a conversation host busy listing, a program that starts). */
   const sendingNow = s.status === 'idle' && !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sendingNow ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
+     answer, and runs from the moment the message goes (runs()). */
+  const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
   return {
     status: sendingNow ? 'working' : s.status,
     sending: sendingNow,
+    /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
+    runs: runs(s),
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
     ...(s.served && s.served.model ? { served: { model: s.served.model, on: s.served.on || '', n: s.served.n || 0 } } : {}),
@@ -3012,6 +3043,7 @@ module.exports = {
   inBatch,
   fromRecords,
   head,
+  runs,
   withdrawnOf,
   toView,
   changedItems,

@@ -11,7 +11,10 @@
  *   agentTower.chat.openCodexConfig     Codex's config.toml in the editor, made empty first when it is not there, as
  *                                       Codex's Open config.toml does
  *   agentTower.chat.logOutOfCodex       signs a channel's Codex out of its account after "Log out?", as Codex's profile
- *                                       menu does; Account & usage then shows it signed out
+ *                                       menu does; Account & usage then shows it signed out. Only where Codex's page
+ *                                       offers its Log out (the engine's logOutState()): elsewhere it says why and asks
+ *                                       nothing, and the Command Palette leaves it out once every channel read is such
+ *                                       (the context key NO_LOG_OUT_KEY)
  *   agentTower.chat.cycleCodexSpeed     Codex's Cycle speed: Standard, then each speed the model offers, then Standard
  *                                       again, for the Codex of the chat tab in front; with a ChatGPT or Amazon Bedrock
  *                                       sign-in only
@@ -38,6 +41,9 @@ function nextTier(st) {
   return order[(at + 1) % order.length];
 }
 const LOG_OUT = 'Log out';
+/* Set while every Codex channel read takes no sign-in Log out ends (the engine's logOutChannels()); unset, as before a
+   reading, the Command Palette offers Log Out of Codex. */
+const NO_LOG_OUT_KEY = `${brand.prefix}.codexLogOutHidden`;
 
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
 
@@ -148,11 +154,39 @@ function createCodexCommands(deps) {
     return next;
   }
 
+  /* The Command Palette's Log Out of Codex follows the engine's readings: left out once no channel read can log out. */
+  let offAccount = null;
+  let hidden = null;
+  const loaded = () => { try { return backend.engine('codex') || null; } catch (_) { return null; } };
+  async function showLogOut() {
+    const e = loaded();
+    if (!e || typeof e.logOutChannels !== 'function') return;
+    let list = null;
+    try { list = await e.logOutChannels(); } catch (_) { return; }
+    const on = Array.isArray(list) && list.length > 0 && list.every((c) => c && c.read === true && c.offered === false);
+    if (on === hidden || typeof vscode.commands.executeCommand !== 'function') return;
+    hidden = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', NO_LOG_OUT_KEY, on)).catch(() => {});
+  }
+  function follow() {
+    const e = offAccount ? null : loaded();
+    if (!e || typeof e.onDidChangeAccountInfo !== 'function') return;
+    try { offAccount = e.onDidChangeAccountInfo(() => { void showLogOut(); }) || { dispose() {} }; } catch (_) { offAccount = null; return; }
+    void showLogOut();
+  }
+
   async function signOut(arg) {
     const e = engine();
     if (!e || typeof e.signOut !== 'function') { tell('Codex has not started in this window.'); return false; }
+    follow();
     const channel = await channelToSignOut(arg);
     if (channel === null) return false;
+    /* Codex's page offers Log out only for a sign-in it ends: a provider's settings in config.toml are not asked to go. */
+    if (typeof e.logOutState === 'function') {
+      let st = null;
+      try { st = await e.logOutState(channel ? { channel } : {}); } catch (err) { log(`Codex log out: ${messageOf(err)}`); }
+      if (st && st.offered === false) { tell(st.why || 'Codex has no sign-in to log out of.'); void showLogOut(); return false; }
+    }
     const many = channels().length > 1;
     /* Codex's words, with no full stop after them; once signed out, Account & usage shows it and nothing else is said. */
     const detail = `You’ll need to sign in again to keep using Codex${many && channel ? ` on the channel ${channel}` : ''}`;
@@ -173,6 +207,8 @@ function createCodexCommands(deps) {
     engine,
     conversationOf,
     register() {
+      follow();
+      const sessions = typeof backend.onDidChangeSessions === 'function' ? backend.onDidChangeSessions(() => follow()) : null;
       return [
         vscode.commands.registerCommand(COMMANDS.openSettings, (arg) => {
           const o = targetOf(arg);
@@ -187,6 +223,7 @@ function createCodexCommands(deps) {
         vscode.commands.registerCommand(COMMANDS.signOut, (arg) => signOut(arg)),
         vscode.commands.registerCommand(COMMANDS.cycleSpeed, (arg) => cycleSpeed(arg)),
         { dispose: () => settings.dispose() },
+        { dispose: () => { if (sessions && typeof sessions.dispose === 'function') sessions.dispose(); if (offAccount && typeof offAccount.dispose === 'function') offAccount.dispose(); offAccount = null; } },
       ];
     },
     /* Show MCP Servers for the Codex conversation `sessionId` (or a channel's Codex without one). */
@@ -204,4 +241,4 @@ function createCodexCommands(deps) {
   };
 }
 
-module.exports = { createCodexCommands, accountLinks, mcpText, nextTier, COMMANDS, LOG_OUT };
+module.exports = { createCodexCommands, accountLinks, mcpText, nextTier, COMMANDS, LOG_OUT, NO_LOG_OUT_KEY };

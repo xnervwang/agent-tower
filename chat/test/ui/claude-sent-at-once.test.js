@@ -42,6 +42,32 @@ test('a turn that fails before Claude Code gives the message back keeps the mess
   assert.deepEqual(users(again).map((u) => u.text), [TEXT, 'Something else'], 'a later message is a message of its own');
 });
 
+test('the same words sent twice before the turn begins show twice: the one the agent holds takes its row\'s place, not a third row', () => {
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'ui.sending', text: TEXT }, { type: 'ui.sending', text: TEXT }], vm.initialState(), 1000);
+  assert.deepEqual(users(s).map((u) => u.sending), [true, true], 'both shown as they are sent');
+  const rows = s.items.filter((i) => i.kind === 'user').map((i) => i.id);
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1200 }, { type: 'userMessage', text: TEXT, messageId: 'm-2', held: true, at: 1300 }], s, 1300);
+  assert.deepEqual(users(s), [{ text: TEXT, sending: true, turn: 't1', messageId: null }], 'the held one leaves the log for its held row');
+  assert.deepEqual(vm.head(s).held.map((h) => [h.messageId, h.text, h.at]), [['m-2', TEXT, 1000]], 'held, at the time the page sent it');
+  assert.equal(s.items.find((i) => i.id === rows[0]).hidden, undefined, 'the first row stays');
+  s = vm.reduceAll([{ type: 'userMessage', text: TEXT, messageId: 'm-1', at: 2000 }, { type: 'text', delta: 'E1C6', at: 2100 }, { type: 'turnEnd', turnId: 't1', reason: 'done', at: 2200 }], s, 2200);
+  assert.deepEqual(users(s), [{ text: TEXT, sending: false, turn: 't1', messageId: 'm-1' }], 'the first comes back in its row');
+  assert.equal(vm.head(s).held.length, 1);
+  s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: 2300 }, { type: 'userMessage', text: TEXT, messageId: 'm-2', at: 2300 }], s, 2300);
+  assert.deepEqual(users(s).map((u) => [u.messageId, u.sending]), [['m-1', false], ['m-2', false]], 'two rows for the two the program got');
+  assert.deepEqual(vm.head(s).held, [], 'and no held row left');
+});
+
+test('a message sent while the page thinks the conversation idle, that the agent holds, shows once', () => {
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'ui.sending', text: TEXT }], vm.initialState(), 1000);
+  s = vm.reduce(s, { type: 'userMessage', text: TEXT, messageId: 'm-1', held: true, at: 1100 }, 1100);
+  assert.deepEqual(users(s), [], 'its sending row gives way to the held row');
+  assert.deepEqual(vm.head(s).held.map((h) => h.messageId), ['m-1']);
+  assert.deepEqual(s.sending, []);
+  const other = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'ui.sending', text: 'Other words' }, { type: 'userMessage', text: TEXT, messageId: 'm-9', held: true, at: 1100 }], vm.initialState(), 1100);
+  assert.deepEqual(users(other).map((u) => [u.text, u.sending]), [['Other words', true]], 'a row of other words stays');
+});
+
 test('a message the page could not send goes again, and another agent\'s page leaves showing to its engine', () => {
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'ui.sending', text: TEXT }, { type: 'ui.unsent', text: TEXT }], vm.initialState(), 1000);
   assert.deepEqual(users(s), []);

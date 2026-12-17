@@ -2420,6 +2420,9 @@ function start(context, log, gate, channel, core) {
   async function codexStandby(key, was = null) {
     const e = backend.engine('codex');
     try {
+      /* With the conversation host, signInState comes with the host's hello and answers through a connection: the view
+         connects first, as making the conversation would. */
+      if (e && typeof e.connect === 'function') await e.connect();
       if (e && typeof e.signInState === 'function' && (await e.signInState({})).needed === true) return null;
     } catch (err) { log(`whether Codex is signed in, for the sidebar's new conversation: ${(err && err.message) || err}`); }
     const picks = was && was.picks && typeof was.picks === 'object' ? was.picks : {};
@@ -2826,7 +2829,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
       const page = menuPage(ctx);
       if (!page || typeof ctx.path !== 'string' || !ctx.path) return false;
-      try { await page.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+      try { return await page.revealFile(ctx.path); } catch (e) { tell(e.message); return false; }
     }),
     vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
       const page = menuPage(ctx);

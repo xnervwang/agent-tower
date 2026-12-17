@@ -119,10 +119,16 @@ function create(api) {
   const stateOf = (name) => {
     if (!states.has(name)) {
       states.set(name, { readiness: null, readError: '', unsupported: false, reading: null, allowed: undefined, reqError: false, reqAt: 0, reqReading: null,
-        phase: 'idle', errorCode: null, shown: false, success: false, active: null, timedOut: {}, successTimer: null });
+        reqTell: false, phase: 'idle', errorCode: null, shown: false, success: false, active: null, timedOut: {}, successTimer: null });
     }
     return states.get(name);
   };
+  /* What the pages of a channel are drawn from, but for the readings under way. A reading that leaves it as it was
+     tells no page: a page told reads again, and where the app-server cannot start, or an answer cannot be read, that
+     reading would tell again in turn, round and round; with an app-server whose start fails at once that round never
+     leaves the microtask queue, and nothing else in the extension host runs. */
+  const seenOf = (st) => JSON.stringify([st.readiness, st.readError, st.unsupported, st.allowed === undefined ? '?' : st.allowed, st.reqError,
+    st.phase, st.errorCode, st.shown, st.success]);
   const tell = (channel) => {
     if (disposed) return;
     for (const fn of [...listeners]) { try { fn({ channel }); } catch (e) { log(`listener: ${e.message}`); } }
@@ -139,6 +145,7 @@ function create(api) {
   function readReadiness(name) {
     const st = stateOf(name);
     if (st.reading) return st.reading;
+    const was = seenOf(st);
     st.reading = (async () => {
       /* No app-server (Codex is not installed, or did not start): nothing is known, and nothing is kept, since a
          message cannot go either; it is read once one runs. */
@@ -159,7 +166,7 @@ function create(api) {
           log(`channel ${name}: windowsSandbox/readiness: ${st.readError}`);
         }
       }
-    })().finally(() => { st.reading = null; tell(name); });
+    })().finally(() => { st.reading = null; if (seenOf(st) !== was) tell(name); });
     return st.reading;
   }
   const known = (st) => st.readiness !== null || !!st.readError || st.unsupported;
@@ -170,6 +177,8 @@ function create(api) {
     const st = stateOf(name);
     if (st.reqReading) return st.reqReading;
     if (!force && st.allowed !== undefined && !st.reqError && Date.now() - st.reqAt < REQUIREMENTS_MS) return Promise.resolve();
+    const was = seenOf(st);
+    st.reqTell = false;
     st.reqReading = (async () => {
       try {
         const s = await api.server(name);
@@ -184,7 +193,12 @@ function create(api) {
         st.reqError = true;
         log(`channel ${name}: configRequirements/read: ${messageOf(e)}`);
       }
-    })().finally(() => { st.reqReading = null; tell(name); });
+    })().finally(() => {
+      st.reqReading = null;
+      const told = st.reqTell;
+      st.reqTell = false;
+      if (told || seenOf(st) !== was) tell(name);
+    });
     return st.reqReading;
   }
 
@@ -388,6 +402,9 @@ function create(api) {
         st.success = false;
         st.shown = false;
         if (!PENDING.has(st.phase)) { st.phase = 'idle'; st.errorCode = null; }
+        /* The view handed back while the requirements are being read says so; the page hears once that reading
+           ends, even where it ends as the last one did. */
+        if (st.reqReading) st.reqTell = true;
         tell(name);
         return viewOf(name, convOf(o));
       },

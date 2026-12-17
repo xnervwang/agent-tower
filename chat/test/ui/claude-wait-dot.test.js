@@ -156,6 +156,6 @@ test("the dots of a running, a finished and a failed call stay as they were", ()
   assert.equal(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background, '#c6613f');
   /* A finished call's green, Claude's on a Claude Code page (claude-done-dot.test.js). */
   assert.equal(decls('.tl.state-done::before').background, 'var(--done-dot, var(--ok))');
-  assert.equal(decls('.tl.state-error::before').background, 'var(--fail)');
+  assert.equal(decls('.tl.state-error::before').background, 'var(--fail-dot, var(--fail))');
   assert.equal(decls('.tl.state-running::before').background, 'var(--vscode-progressBar-background)');
 });
