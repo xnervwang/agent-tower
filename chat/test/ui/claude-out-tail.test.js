@@ -92,6 +92,25 @@ test('the page draws the fold until its count is pressed, then more of the middl
   assert.deepEqual([tail.hidden, entry.outTailParts.top.parentNode, entry.foot.classList.has('out-midrow'), entry.outBox.classList.has('out-tailed')], [true, null, false, false], 'the box left for the page to fold again');
 });
 
+test('pressed while its count is in the row of the fold the page drew, the last lines show in their box under the row', () => {
+  const doc = standIn();
+  const entry = doc.entry();
+  const text = rows(70, 40);
+  const row = doc.createElement('span');
+  row.className = 'out-fold';
+  entry.outPre.append(row);
+  OL.dock(entry, row);
+  assert.equal(entry.outMore.parentElement, row, 'the count in the row, as claude-out-lines.js paint docks it');
+  assert.equal(T.press(entry), true);
+  const redraw = () => T.show(entry, text, 'python3 rows.py 70 40', redraw);
+  assert.equal(redraw(), true);
+  const tail = entry.outTailParts.tail;
+  assert.equal(tail.parentElement, entry.wrap, 'the tail\'s box beside the head\'s, not among its lines');
+  assert.deepEqual(entry.wrap.children.map((n) => n.className), ['out-head', 'out-foot out-midrow', 'out-tail'], 'the head, the row, the tail');
+  assert.deepEqual(tail.children.map((c) => c.textContent.slice(0, 5)), ['row66', 'row67', 'row68', 'row69', 'row70'], 'the last 5 under the row');
+  assert.deepEqual([entry.outMore.parentElement, entry.outTailParts.beside.parentElement], [entry.foot, entry.foot], 'the count and Show less in the row between');
+});
+
 test('an output that does not fold is left to the page, with Show less once its Show more was pressed', () => {
   const doc = standIn();
   const entry = doc.entry();
@@ -134,6 +153,12 @@ function standIn() {
   class Text {
     constructor(v) { Object.assign(this, { nodeType: 3, nodeValue: String(v), parentNode: null }); }
     get textContent() { return this.nodeValue; }
+    replaceWith(x) { const p = this.parentNode; if (x.parentNode) x.remove(); x.parentNode = p; p.childNodes.splice(p.childNodes.indexOf(this), 1, x); this.parentNode = null; }
+    remove() { const p = this.parentNode; if (!p) return; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
+  }
+  /* A comment, which claude-out-lines.js dock leaves where the count was. */
+  class Comment extends Text {
+    constructor() { super(''); this.nodeType = 8; }
   }
   class El {
     constructor(tag) {
@@ -152,6 +177,7 @@ function standIn() {
     prepend(x) { if (x.parentNode) x.remove(); x.parentNode = this; this.childNodes.unshift(x); }
     replaceChildren(...xs) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this.append(...xs); }
     after(x) { const p = this.parentNode; if (x.parentNode) x.remove(); x.parentNode = p; p.childNodes.splice(p.childNodes.indexOf(this) + 1, 0, x); }
+    before(x) { const p = this.parentNode; if (x.parentNode) x.remove(); x.parentNode = p; p.childNodes.splice(p.childNodes.indexOf(this), 0, x); }
     remove() { const p = this.parentNode; if (!p) return; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
     addEventListener(k, f) { (this.listeners[k] = this.listeners[k] || []).push(f); }
     click(e = { detail: 1 }) { for (const f of this.listeners.click || []) f({ detail: e.detail, stopPropagation() {} }); }
@@ -161,6 +187,7 @@ function standIn() {
   const doc = {
     createElement: (tag) => new El(tag),
     createTextNode: (v) => new Text(v),
+    createComment: () => new Comment(),
     defaultView: { getComputedStyle: () => ({ fontSize: '11.05px' }) },
   };
   doc.entry = () => {
