@@ -303,6 +303,7 @@ const NEEDS = {
   'claude-grant-hidden': [],
   'claude-chain-answers': [],
   'claude-scrollbar-shape': [],
+  'claude-switch-replay': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
