@@ -35,7 +35,7 @@ test('a Codex page copies a block of several lines and one of one line without a
 });
 
 test("the copy button of a code block posts that text", () => {
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : ''\) : '' \}\)/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', AGENT\) : '' \}\)/);
 });
 
 /*
