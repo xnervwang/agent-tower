@@ -166,6 +166,23 @@ async function run(t) {
     check(!!done && !!done.request && done.request.shown && done.request.words === 'Request' && done.request.expanded === 'false'
       && done.request.label === 'Request, import_details (Importer)' && done.headTip === 'Hide the result',
       'Request is at the right of the row, named after the tool and its server for a screen reader', done && { request: done.request, headTip: done.headTip });
+    // R2b. Request is pressed in a block 24px tall, 4px past its words either side; under the pointer its words are in
+    // the text's colour.
+    const reqOf = () => c.f.evaluate(() => {
+      const q = document.querySelector('#log .tool.mcp-row .tool-request');
+      const w = q.querySelector('.tool-request-words');
+      const b = q.getBoundingClientRect(), wb = w.getBoundingClientRect();
+      const p = document.createElement('span');
+      p.style.color = 'var(--vscode-foreground)';
+      document.body.append(p);
+      const fg = getComputedStyle(p).color;
+      p.remove();
+      return { h: b.height, padLeft: wb.left - b.left, color: getComputedStyle(q).color, fg };
+    });
+    await c.f.hover('#log .tool.mcp-row .tool-request');
+    const reqLit = await reqOf();
+    check(Math.abs(reqLit.h - 24) <= 0.5 && Math.abs(reqLit.padLeft - 4) <= 0.5 && reqLit.color === reqLit.fg,
+      'Request is pressed in a block 24px tall reaching 4px past its words, its words in the text\'s colour under the pointer', reqLit);
     await c.f.click('#log .tool.mcp-row .tool-request');
     const shownIn = await until(async () => { const m = mcpOf(await rows()); return m && m.request && m.request.expanded === 'true' ? m : null; }, 5000);
     check(!!shownIn && shownIn.open && !!shownIn.input && shownIn.input.startsWith('IN') && shownIn.input.includes(`query: ${MCP.input.query}`) && !!shownIn.output,
