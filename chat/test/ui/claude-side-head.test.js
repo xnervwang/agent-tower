@@ -53,9 +53,10 @@ test('a Claude Code page in the sidebar has the panel\'s header there: the title
   assert.doesNotMatch(headOf(pageOf('claude', false)), /data-side-bar/);
 });
 
-test('an OpenCode page in the sidebar has its heading and Bookmarks; a Codex page there has no header', () => {
+test('an OpenCode page in the sidebar has its title that renames the conversation and Bookmarks, as a Claude Code page there; a Codex page there has no header', () => {
   const html = pageOf('opencode', true);
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head" data-side-bar><h1 class="page-title"><\/h1><div class="page-acts"><button id="headMarks" class="head-btn"/);
+  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head" data-side-bar><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/);
+  assert.doesNotMatch(html, /class="page-title"/, 'no heading in place of the title button');
   assert.deepEqual(buttonsOf(html), [['headMarks', 'Bookmarks']]);
   assert.doesNotMatch(pageOf('codex', true), /id="pageHead"/, 'a Codex page in the sidebar draws Codex\'s own header');
   assert.match(head.html({ sideBar: true }), /^<header id="pageHead" class="cc-head" data-side-bar>/);
