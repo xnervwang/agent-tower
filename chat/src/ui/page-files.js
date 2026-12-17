@@ -176,6 +176,9 @@ const STYLES = Object.freeze([
   /* The lit row of the model menu of a Claude Code or OpenCode page and the model button while it names it, after
      chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for them it adds to. */
   ['media', 'model-menu-focus.css'],
+  /* A Claude Code page's model and mode buttons before its program has said what it runs, after chat.css, claude-look.css
+     and claude-model-pill.css, whose rules for the buttons it replaces. */
+  ['media', 'claude-start-pills.css'],
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
@@ -413,6 +416,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
+  /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
+  ['media', 'claude-start-pills.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
