@@ -42,23 +42,6 @@ const STEPS = Object.freeze({ dark: { deep: 0.62, mid: 0.72, pale: 0.83 }, light
 const HUES = Object.freeze({ prompt: ['pale', 0.12, 50], tools: ['deep', 0.15, 260], servers: ['deep', 0.1, 150], 'server-text': ['pale', 0.08, 135],
   agents: ['deep', 0.07, 25], memory: ['mid', 0.14, 95], skills: ['mid', 0.15, 315], messages: ['mid', 0.12, 210] });
 
-/* In the page: colours as [r, g, b, a] through a canvas, and a value of a property resolved on the body. */
-function kitIn() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 1;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
-  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
-  const resolve = (value, inside = document.body) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = value;
-    inside.append(probe);
-    const v = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return rgba(v);
-  };
-  return { rgba, resolve };
-}
-
 /* In the page: the open / list's or model menu's height and the one the panel's rule gives it here. */
 function readMenus() {
   const box = document.getElementById('composer');
@@ -90,9 +73,21 @@ function readAt() {
 }
 
 /* In the page: the Context usage dialog's rows, each swatch's classes and colour, and the colours the page's variables
-   and the panel's formulas give. */
+   and the panel's formulas give, as [r, g, b, a] through a canvas. */
 function readHues(arg) {
-  const { rgba, resolve } = kitIn();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  /* A colour as the page resolves it on the body, or inside `inside`. */
+  const resolve = (value, inside = document.body) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = value;
+    inside.append(probe);
+    const v = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return rgba(v);
+  };
   const box = document.querySelector('.cl-cover > .cl-dialog-box.cu-box');
   if (!box || !box.getClientRects().length) return { open: false, rows: [] };
   const rows = [...box.querySelectorAll('.cu-table > .cu-row:not(.cu-head)')].map((r) => {
@@ -127,7 +122,19 @@ function readStatus() {
 
 /* In the page: the MCP servers dialog's title, its add button and its link. */
 function readMcp() {
-  const { rgba, resolve } = kitIn();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  /* A colour as the page resolves it on the body, or inside `inside`. */
+  const resolve = (value, inside = document.body) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = value;
+    inside.append(probe);
+    const v = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return rgba(v);
+  };
   const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-mcp-box');
   if (!box || !box.getClientRects().length) return { open: false };
   const add = box.querySelector('.cl-dialog-head-slot > .cl-hook-add');
@@ -142,7 +149,7 @@ function readMcp() {
     : light ? resolve('oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1)') : resolve('var(--vscode-textLink-foreground)');
   return { open: true, add: rect(add), close: rect(close), addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
     wordsLine: words ? getComputedStyle(words).textDecorationLine : '', titleHeight: title ? title.getBoundingClientRect().height : 0,
-    titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
+    titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) || parseFloat(getComputedStyle(title).fontSize) * 1.2 : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
     linkLine: link ? getComputedStyle(link).textDecorationLine : '' };
 }
 
