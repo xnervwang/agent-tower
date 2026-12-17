@@ -6,7 +6,8 @@
 /* What one step of the chat window test (run.js) can leave to the next, and how the steps keep from it
    (lib/claude-step-leftovers.js): the stand-in claude program taking messages late (helper/claude-stand-in.js
    CLAUDE_STAND_IN_TAKE_AFTER), readIn() of lib/t1-menu.js waiting for the program's read, and the steps' sources, which
-   check a message the program read only through readIn() and find a file's tabs by vscode.Uri.file(path).fsPath. */
+   check a message the program read only through readIn() and find a file's tabs and documents by
+   vscode.Uri.file(path).fsPath, run.js's own steps as well. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');
@@ -102,8 +103,9 @@ test('no step checks what the stand-in read right after send(), before the progr
 });
 
 test("no step finds an editor's tab by comparing its fsPath with a path as the step gives it", () => {
-  /* fsPath has a Windows drive letter in lower case, a path from path.join() keeps the case it was given. */
-  const at = sources().flatMap(([n, s]) => s.split('\n').map((l, i) => [n, i + 1, l])).filter(([, , l]) => /\.fsPath\s*===\s*arg\b/.test(l))
+  /* fsPath has a Windows drive letter in lower case, a path from path.join() keeps the case it was given. The steps
+     run.js has itself count too. */
+  const at = [...sources(), ['run.js', fs.readFileSync(path.join(__dirname, 'run.js'), 'utf8')]].flatMap(([n, s]) => s.split('\n').map((l, i) => [n, i + 1, l])).filter(([, , l]) => /\.fsPath\s*===\s*arg\b/.test(l))
     .map(([n, i]) => `${n}:${i}`);
   assert.deepStrictEqual(at, []);
 });

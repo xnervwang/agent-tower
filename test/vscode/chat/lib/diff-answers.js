@@ -10,12 +10,14 @@
  * write tool to create a file named <name> containing the word <word>." asks before it writes (fake-backend.js PROMPTS).
  * Then a third request, for where the focus goes back to once the page has it again with nothing on it focused, as the
  * Claude Code panel puts it (lib/focus-back.js): from its Deny, on Deny; from the message box, in the box; once it is
- * answered and nothing waits, in the box.
+ * answered and nothing waits, in the box. The card lights the answer the focus is on, as the panel's does; a click on
+ * the log's empty room gives the log the focus, the answer lit staying lit, and coming back by one puts the focus where
+ * coming back by the tab does; with nothing waiting a letter typed on the log goes to the message box.
  */
 const fs = require('fs');
 const path = require('path');
 const { helpers, focusDiffGroup } = require('./window');
-const { awayAndBack } = require('./focus-back');
+const { awayAndBack, awayAndBackByLog, clickLog, where } = require('./focus-back');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
@@ -76,10 +78,39 @@ async function run(t) {
     await chat.evaluate(() => document.getElementById('input').focus());
     const fromBox = await awayAndBack(t, chat);
     check(fromBox.left && fromBox.back && fromBox.at === 'message box', `${agent}'s page: from the message box, with the request waiting, the message box`, fromBox);
+    /* The answer lit follows the focus; the log's empty room, as the panel's list of messages. */
+    const SESSION = '#log .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
+    await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
+    const denyLit = await chat.evaluate(where);
+    check(denyLit.at === 'answer deny' && denyLit.lit === 'deny', `${agent}'s page: with the focus on Deny, Deny is the answer lit`, denyLit);
+    const onLog = await clickLog(t, chat);
+    check(onLog.clicked && onLog.at === 'log' && onLog.lit === 'deny', `${agent}'s page: a click on the log's empty room gives the log the focus, Deny still lit`, onLog);
+    await page.mouse.move(5, 5);
+    await shot('focus-back-04-opencode-log', { features: ['focus-back'], part: EDITOR,
+      expect: `The ${agent} conversation with the request to write back-here.txt waiting over the message box: its Deny filled in the button colour as the answer lit, Allow once and Allow in this project not filled; no focus ring round the log, and the message box without the focus colour or a caret.` });
+    await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
+    const denyByLog = await awayAndBackByLog(t, chat);
+    check(denyByLog.left && denyByLog.clicked && denyByLog.back && denyByLog.at === 'answer deny', `${agent}'s page: from Deny, back by a click on the log's empty room: Deny`, denyByLog);
+    await chat.evaluate((sel) => document.querySelector(sel).focus(), SESSION);
+    const fromSession = await awayAndBack(t, chat);
+    check(fromSession.left && fromSession.back && fromSession.at === 'answer allowSession' && fromSession.lit === 'allowSession',
+      `${agent}'s page: from Allow in this project, it has the focus again and is lit`, fromSession);
+    await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
+    const denyAgain = await awayAndBack(t, chat);
+    check(denyAgain.left && denyAgain.back && denyAgain.at === 'answer deny' && denyAgain.lit === 'deny', `${agent}'s page: and right after, from Deny, Deny again`, denyAgain);
+    await chat.evaluate(() => document.getElementById('input').focus());
+    const boxByLog = await awayAndBackByLog(t, chat);
+    check(boxByLog.left && boxByLog.clicked && boxByLog.back && boxByLog.at === 'message box', `${agent}'s page: from the message box, back by a click on the log's empty room: the message box`, boxByLog);
     await chat.click(DENY);
     const idle = await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)')) || null), 30000);
     const answered = await awayAndBack(t, chat);
     check(!!idle && answered.left && answered.back && answered.at === 'message box', `${agent}'s page: the request answered, nothing waits: the message box`, answered);
+    const idleLog = await clickLog(t, chat);
+    check(idleLog.clicked && idleLog.at === 'log', `${agent}'s page: nothing waits, a click on the log's empty room gives the log the focus`, idleLog);
+    await page.keyboard.press('z');
+    const typed = await until(async () => { const x = await chat.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value })); return x.id === 'input' && x.value === 'z' ? x : null; }, 3000, 100);
+    check(!!typed, `${agent}'s page: a letter typed then goes to the message box`, typed || await chat.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value })));
+    await chat.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); });
     await shot('focus-back-02-opencode', { features: ['focus-back'], part: EDITOR,
       expect: `The ${agent} conversation after the third request, denied: the write of back-here.txt with a red dot and "The user denied the change." under its line, the reply under it, and the message box at the bottom with the focus, its border in the focus colour. No request card anywhere.` });
   }

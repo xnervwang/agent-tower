@@ -154,17 +154,28 @@
     return !m || CODED_MARK.test(m[0]);
   }
 
+  /* Whether path `rel`, the part of a path after the conversation's folder, climbs out of that folder, which the Claude
+     Code panel then takes the path to be outside of: a ".." name in it, between either slash in a Windows path or any
+     path when the conversation's folder is a Windows one (`win`), where it is any name of two dots or more with spaces
+     around or among them, else between forward slashes. */
+  function climbs(rel, win) {
+    const s = String(rel || '');
+    return win ? s.split(/[\\/]/).some((n) => /^ *\. *\.[. ]*$/.test(n)) : s.trim().split('/').includes('..');
+  }
+
   /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
-     the path the page shows), else in full; the folder in full for a file right in the conversation's folder. Its runs
-     of separators and "." names are written as one separator first (singleSeparators, `windows` as there). A file
-     whose name the line names too (namesFile) is named by its whole path that way, its name at the end. */
+     the path the page shows), else in full, and in full too where the part within it climbs out of it (climbs); the
+     folder in full for a file right in the conversation's folder. Its runs of separators and "." names are written as
+     one separator first (singleSeparators, `windows` as there). A file whose name the line names too (namesFile) is
+     named by its whole path that way, its name at the end. */
   function folderOf(path, inFolder, windows) {
     const raw = String(path || '');
     const p = singleSeparators(raw, windows);
     const plain = plainNameOf(raw, windows);
     const named = namesFile(raw, windows);
     const dir = (s) => (named ? s : s.replace(plain, ''));
-    const shown = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
+    const rel = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
+    const shown = climbs(rel, !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(raw)) ? p : rel;
     return dir(shown) || dir(p) || p;
   }
 

@@ -59,13 +59,16 @@ test('a full window draws the share in the error red, and no other share changes
   assert.ok(last(`${P} #ring.full .fill`) > last(`${P} #ring .fill`));
 });
 
-test('the share is drawn in hundredths of the circle, at least 6 of them once anything is used; a Codex page keeps its dash shortened by its round caps', () => {
+test('the share is drawn in hundredths of the circle, at least 6 of them, also before anything is used, as the panel draws a new conversation\'s ring; a Codex page keeps its dash shortened by its round caps, and none while nothing is used', () => {
   assert.match(PAGE, /const RING_LEAST = 6;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(pct, RING_LEAST\) : 0\} 100`\);\n\s*\}/);
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'nothing drawn while nothing is used');
-  /* The same dash worked out as the page does for a few shares. */
-  const dash = (pct) => `${pct ? Math.max(pct, 6) : 0} 100`;
-  assert.deepEqual([0, 1, 2, 6, 7, 50, 100].map(dash), ['0 100', '6 100', '6 100', '6 100', '7 100', '50 100', '100 100']);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{Math\.max\(pct \|\| 0, RING_LEAST\)\} 100`\);\n\s*\}/);
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| AGENT !== 'Codex' \? '' : 'hidden';/, 'drawn on a Claude Code or OpenCode page with nothing used');
+  /* The same dash worked out as the page does for a few shares, none known (a new conversation's) the first; the panel
+     draws "6 100" on a new conversation's page, its ring titled "0% context used". */
+  const dash = (pct) => `${Math.max(pct || 0, 6)} 100`;
+  assert.deepEqual([null, 0, 1, 2, 6, 7, 50, 100].map(dash), ['6 100', '6 100', '6 100', '6 100', '6 100', '7 100', '50 100', '100 100']);
+  const shown = (pct, agent) => !!(pct || agent !== 'Codex');
+  assert.deepEqual([[null, 'Claude Code'], [0, 'OpenCode'], [null, 'Codex'], [0, 'Codex'], [3, 'Codex']].map(([p, a]) => shown(p, a)), [true, true, false, false, true]);
 });
 
 test('the sheet comes after chat.css and claude-look.css, whose rules and inks it uses, and nothing in it reaches a Codex page', () => {

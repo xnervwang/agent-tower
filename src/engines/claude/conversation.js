@@ -36,7 +36,9 @@
  * yet, `held`, and again, with the same messageId and no `held`, once the program takes it up: at its command_lifecycle
  * `started` or its replay, whichever comes first, together with every message written before it that still waited, in
  * the order written, and at the time the replay gives when the replay comes first (takeUp()); the program's word that
- * it completed or refused one it had not started takes it up too. A message that begins a turn is the program's only
+ * it completed or refused one it had not started takes it up too. A replay that gives another time than the one a
+ * message was given without `held` gives it that time, the one the transcript keeps, in a userMessageTime (recorded()).
+ * A message that begins a turn is the program's only
  * once it takes it up so, too, or a model request names it, or, from a program whose init does not name the lifecycle,
  * once it replies in the main thread: until then it is in the turn begun for it, given and not taken. A message that does not reach the model is withdrawn instead (userMessageWithdrawn, withdraw()): `takenBack`
  * when the program cancels it (takeBack(), or its own command_lifecycle `cancelled`), `discarded` when the program drops
@@ -299,6 +301,10 @@ const SESSION_ONLY = / for this session only$/;
 const SAVED = ' and saved as your default for new sessions';
 /* The program's answer to background_tasks in a session that runs nothing in the background. */
 const NO_BACKGROUND = 'Background tasks are disabled in this session.';
+/* How long the program has to say what a command running in the foreground printed (commandOutput), and how many
+   such commands are remembered at most. */
+const COMMAND_OUTPUT_MS = 5000;
+const FOREGROUND_KEPT = 50;
 /* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
 const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 const EFFORT_UNSET = 'Auto';
@@ -1003,6 +1009,17 @@ function createConversation(opts) {
     return withheldFor.withheld;
   };
 
+  /* The task each call running in the foreground became, by the call's id: the program's task_started for a call it
+     runs in the foreground names both (commandOutput()). */
+  const foregroundTasks = new Map();
+  const noteForeground = (msg) => {
+    if (!msg || msg.type !== 'system' || msg.subtype !== 'task_started' || msg.is_backgrounded !== false) return;
+    if (typeof msg.task_id !== 'string' || !msg.task_id || typeof msg.tool_use_id !== 'string' || !msg.tool_use_id) return;
+    foregroundTasks.delete(msg.tool_use_id);
+    foregroundTasks.set(msg.tool_use_id, msg.task_id);
+    if (foregroundTasks.size > FOREGROUND_KEPT) foregroundTasks.delete(foregroundTasks.keys().next().value);
+  };
+
   const emit = (ev) => {
     if (!ev) return;
     /* A prompt suggestion the program sends where Claude Code's panel would show none is not shown. */
@@ -1133,8 +1150,18 @@ function createConversation(opts) {
      turn, which is given once too. */
   const shownMessage = (e, at, held = false) => {
     const ev = messageEvent(e, at || now(), held);
-    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; heldNow.delete(e.uuid); }
+    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; e.shownAt = ev.at; heldNow.delete(e.uuid); }
     return ev;
+  };
+  /* The program's replay of message `e`, shown here, says when the program recorded it (`timestamp`), the time its
+     transcript keeps: the message's time from then on, given once it differs from the one shown (userMessageTime), as
+     Claude Code's panel takes the replay's time for the message it showed as it sent it. A replay without a time
+     changes nothing. */
+  const recorded = (e, msg) => {
+    const at = Date.parse((msg && msg.timestamp) || '');
+    if (!(at > 0) || !e || !e.shown || e.withdrawn || e.shownAt === at) return;
+    e.shownAt = at;
+    emit({ type: 'userMessageTime', messageId: e.uuid, at });
   };
   /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
      without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). Once the
@@ -1521,6 +1548,7 @@ function createConversation(opts) {
           const own = [...inbox.values()].find((e) => e.turn === current && !e.taken);
           if (own) take(own);
         }
+        noteForeground(msg);
         const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
         const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
         noteFast(msg);
@@ -1531,6 +1559,7 @@ function createConversation(opts) {
         const echo = evs.find((ev) => ev.type === 'userMessage');
         begun(mine);
         takeUp(mine, echo && echo.at);
+        recorded(mine, msg);
         for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
       },
     });
@@ -3096,6 +3125,24 @@ function createConversation(opts) {
       return r && r.backgrounded === false ? 'notFound' : 'moved';
     } catch (e) {
       return String((e && e.message) || '').includes(NO_BACKGROUND) ? 'disabled' : 'failed';
+    }
+  };
+
+  /*
+   * What command `toolId`, running in the foreground long enough to be a task of the program's (noteForeground), has
+   * printed so far, as Claude Code's own panel shows it under the call's card while it runs (the program's
+   * get_task_output): { output, totalBytes, truncated }, `output` the end of it when `truncated`. Null when the call is
+   * no such task, the program is not running or it does not answer, as one too old to know the request does not.
+   */
+  conv.commandOutput = async (toolId) => {
+    const task = typeof toolId === 'string' ? foregroundTasks.get(toolId) : undefined;
+    if (!task || !proto || proto.closed) return null;
+    try {
+      const r = await proto.request('get_task_output', { task_id: task }, { timeout: COMMAND_OUTPUT_MS });
+      if (!r || typeof r.output !== 'string') return null;
+      return { output: r.output, totalBytes: Number(r.total_bytes) || 0, truncated: r.truncated === true };
+    } catch (_) {
+      return null;
     }
   };
 

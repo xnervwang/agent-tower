@@ -536,6 +536,12 @@ function connectHost(options = {}) {
         const r = await p.ask('runInBackground', { toolId: String(toolId || '') }).catch(() => 'failed');
         return typeof r === 'string' ? r : 'failed';
       },
+      /* What a command running in the foreground has printed so far, or null; the page asks it by itself, so that it
+         does not count as the user's doing (live()). */
+      async commandOutput(toolId) {
+        try { await p.live(true); } catch (_) { return null; }
+        return p.ask('commandOutput', { toolId: String(toolId || '') }).catch(() => null);
+      },
       /* The context window's use by category from the engine's conversation, or null. */
       async contextUsage(o) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
@@ -860,6 +866,10 @@ function connectHost(options = {}) {
       restart: backend.restart,
       listModels: async () => (await backend.listModels()).filter((m) => engineOfModel(m) === eid),
       refreshModels: async () => (await backend.refreshModels()).filter((m) => engineOfModel(m) === eid),
+      /* Connects to the host as the user's actions do (createSession, open), starting one, also after the user stopped
+         it: true once connected, the hello having brought the engine's further calls (remote below), false when none
+         answers within the connection's time limit. */
+      connect: () => { userActs(); return client.ensure().then(() => true, () => false); },
       dispose: async () => {},
     };
     for (const name of CALLS) if (!(name in view)) view[name] = backend[name];

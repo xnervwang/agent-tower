@@ -8,7 +8,8 @@
  * look groups its card over the message box (media/chat.js):
  *
  * - The card is a group named for what it waits for: "Waiting for your review" for a plan, "Waiting for your answer"
- *   for a question, "Waiting for permission" for any other request. Answered, it is no group.
+ *   for a question, "Waiting for permission" for any other request. Answered, or in the message box's place, it is no
+ *   group.
  * - On a request's card, what the request is about is a group inside it, "Details of the request": the words of its
  *   title and everything from there to its answers (what it would run, its boxes, its description, its file, its change
  *   and its lines). The button that folds the card comes before that group; why it asks, the answers and the line of
@@ -69,13 +70,14 @@
   }
 
   /* Request card `entry` ({ el, heading, fold, actions, reason }): while it waits (`o.pending`) a group named for what
-     it waits for, a plan's review when `o.plan`, with the details group right after its title taking its details in.
-     Answered, neither. */
+     it waits for, a plan's review when `o.plan`, with the details group right after its title taking its details in;
+     in the message box's place (`o.inBoxPlace`, claude-card-states.js) only the details group, as the panel's card
+     there is no group of its own. Answered, neither. */
   function paintRequest(entry, o = {}) {
     const card = entry && entry.el;
     if (!card || !entry.heading) return;
     const pending = !!o.pending;
-    nameGroup(card, pending ? waitingFor(o.plan ? 'plan' : 'permission') : '');
+    nameGroup(card, pending && !o.inBoxPlace ? waitingFor(o.plan ? 'plan' : 'permission') : '');
     let group = entry.detailsGroup;
     if (!group) {
       if (!pending) return;

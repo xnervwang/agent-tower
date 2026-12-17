@@ -89,6 +89,8 @@ const COPIED = Object.freeze([
   'chat/media/codex-settings.js',
   /* What the OpenCode engine requires to stop the commands a conversation left running (agent-stop.js stopSession). */
   'chat/src/host/agent-stop.js',
+  /* What the OpenCode engine requires to give a long conversation's history a page at a time (history()). */
+  'chat/src/host/turn-pages.js',
   'chat/src/host/agent-map.js',
   'chat/src/host/plan-asks.js',
   'chat/src/host/detached.js',

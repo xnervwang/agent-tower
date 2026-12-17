@@ -11,7 +11,9 @@
  * from just before Enter, as a host busy on a loaded machine is, the page draws the message only after that: longer
  * than the three seconds after which send() used to type the words of an empty box again and send them a second time.
  * The program reads the message once and the page shows it once, the turn after it being read too. Words the box lost
- * just before Enter are typed again and go once. The tab is closed and the channel setting put back at the end.
+ * just before Enter are typed again and go once. The same words sent twice while the host is held busy, as the user
+ * pressing Enter twice does, go twice and show twice, one row for each the program reads. The tab is closed and the
+ * channel setting put back at the end.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,9 +24,9 @@ const START_MS = 5000;
 const HOLD_MS = 5000;
 const ask = (word) => `Reply with the single word ${word}.`;
 
-/* In the page: the words of its user rows. */
+/* In the page: the words of the user rows it shows, a row it took back (hidden) left out. */
 function userRows() {
-  return [...document.querySelectorAll('#log .msg.user')].map((n) => n.textContent.replace(/\s+/g, ' ').trim());
+  return [...document.querySelectorAll('#log .msg.user')].filter((n) => n.getClientRects().length > 0).map((n) => n.textContent.replace(/\s+/g, ' ').trim());
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -91,6 +93,29 @@ async function run(t) {
     check(lostOnce.read === 1 && lostOnce.rows === 1, 'they went once', { ...lostOnce, read: sentIn(log) });
     await shot('send-once-01-held', { features: ['claude-send-once'], part: EDITOR,
       expect: 'A Claude Code chat tab whose conversation has three of your messages, each once and each followed by the stand-in\'s one-word reply: "Reply with the single word HELD." with "HELD", "Reply with the single word AFTER." with "AFTER", and "Reply with the single word LOST." with "LOST". The message box under them is empty. Not: any of the three messages twice, a message with no reply, an error line, a note that a message was not sent, words left in the box.' });
+
+    // SO3. The same words sent twice while the host is held: both go, a row for each.
+    const twiceMark = path.join(root, 'claude-send-once.twice');
+    const heldTwice = call(`require("fs").writeFileSync(arg.mark, String(Date.now()));
+      const end = Date.now() + arg.ms; while (Date.now() < end) { /* the extension host is held */ } return true;`, { mark: twiceMark, ms: HOLD_MS }).catch((e) => String(e));
+    check(await until(() => fs.existsSync(twiceMark), 15000, 20), 'the extension host is held busy again', { mark: twiceMark });
+    let pressed = 0;
+    for (let i = 0; i < 2; i++) {
+      await f.fill('#input', ask('TWICE'));
+      await f.press('#input', 'Enter');
+      if (await until(async () => (await f.evaluate(() => document.getElementById('input').value)) === '' || null, 3000, 20)) pressed++;
+    }
+    check(pressed === 2, 'the page takes the words at each Enter while the host is held', { pressed });
+    check((await heldTwice) === true, 'the host is free again', {});
+    const both = await until(async () => {
+      const x = await times('TWICE');
+      const st = await f.evaluate(readMenu);
+      return x.read === 2 && st.status === 'idle' && st.log.split('TWICE').length > 4 ? x : null;
+    }, 45000, 200);
+    const twice = both || await times('TWICE');
+    check(!!both && twice.rows === 2, 'the program reads the words twice and answers each, and the page shows two rows of them, not three', { ...twice, read: sentIn(log) });
+    await shot('send-once-02-twice', { features: ['claude-send-once'], part: EDITOR,
+      expect: 'The same Claude Code chat tab scrolled to its end: after the earlier messages, your message "Reply with the single word TWICE." twice, each followed by the stand-in\'s reply "TWICE". The message box is empty. Not: a third copy of the message, a copy marked Queued or sending, a message with no reply.' });
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

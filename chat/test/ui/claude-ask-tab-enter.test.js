@@ -112,6 +112,8 @@ function page(agent) {
     CG: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel, document: doc, openPermission: () => null,
+    /* The page's log, which Enter treats as nowhere in particular (log-focus.test.js); never focused here. */
+    log: mk('div', 'log'),
   };
   const names = Object.keys(deps);
   const body = `${PARTS}

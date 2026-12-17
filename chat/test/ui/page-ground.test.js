@@ -167,7 +167,8 @@ test("chat.css draws a page with a ground as the panel draws its page: its backg
     "the page's text and its icons in that ink");
   assert.deepEqual(ruleFor('body[data-ground="side-bar"]:not([data-agent="Codex"])'), { '--vscode-editor-background': 'var(--vscode-sideBar-background)', '--vscode-editor-foreground': 'var(--at-fg)' },
     "'side-bar': the side bar's background stands in for the editor's, the text of code in the page's ink");
-  assert.deepEqual(ruleFor('body[data-ground="both"]:not([data-agent="Codex"])'), { '--vscode-editor-foreground': 'var(--at-ink-strong)' }, "'both': the text of code in the strong ink");
+  assert.deepEqual(ruleFor('body[data-ground="both"]:not([data-agent="Codex"])'), { '--vscode-editor-foreground': 'var(--at-ink-strong)', '--cc-code-foreground': 'var(--at-fg)' },
+    "'both': the editor's text in the strong ink, the text of code in a call's box and a code block in the page's ink");
   assert.equal(ruleFor('body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"])').color, 'var(--vscode-editor-foreground)', 'and the page\'s text in that of code');
   assert.ok(wins('body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"])', 'body'));
 
@@ -175,8 +176,8 @@ test("chat.css draws a page with a ground as the panel draws its page: its backg
   assert.equal(ruleFor(LIGHT_WELL)['--at-well'], '#00000008', "a light page's well is the faint one");
   assert.ok(wins(LIGHT_WELL, 'body.vscode-light'), "over a light theme's own");
 
-  const BOXES = ':root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre)';
-  assert.equal(ruleFor(BOXES).background, 'var(--at-well)', "in the side bar the boxes that take the editor's background take the page's well");
+  const BOXES = ':root:not([data-place="tab"]) body[data-ground]:not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre)';
+  assert.equal(ruleFor(BOXES).background, 'var(--at-well)', "in the side bar the boxes that take the editor's background take the page's well, on any ground");
   for (const box of ['.tool-body', '.changes-box', '.child', '.plan-box', '.md pre']) assert.ok(wins(BOXES, box), `over ${box}'s own`);
 
   const grounds = RULES.filter((r) => r.selector.includes('data-ground'));

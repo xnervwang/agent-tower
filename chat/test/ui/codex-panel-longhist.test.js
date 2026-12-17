@@ -33,7 +33,7 @@ test('a Codex page asks for the older turns within 64 px of the top, or while th
   assert.equal(CT.OLDER_EDGE, 64);
   assert.equal(at({ top: 64 }), true, 'the reader within 64 px of the top');
   assert.equal(at({ top: 65 }), false, 'not further down, where Claude Code\'s panel asks a screen ahead');
-  assert.equal(P.earlierDue({ offered: true, top: 300, height: 5000, view: 800 }), true, 'the other pages still ask a screen ahead');
+  assert.equal(P.earlierDue, undefined, 'the other pages read them only on Show older messages, as Claude Code\'s panel does');
   assert.equal(at({ height: 864 }), true, 'rows that reach no further than 64 px past the log\'s height');
   assert.equal(at({ height: 865 }), false);
   for (const k of ['busy', 'none', 'staged', 'held']) assert.equal(at({ top: 0, [k]: true }), false, k);
@@ -46,13 +46,13 @@ test('the top of a Codex page\'s log shows nothing while the older turns are rea
   for (const s of [{}, { busy: true }, { none: true }, { error: 'Codex could not read it' }]) {
     assert.deepEqual(CT.olderView(s), { line: '', quiet: true, button: '', reason: '' }, JSON.stringify(s));
   }
-  assert.equal(P.earlierView({ busy: true }).line, 'Loading older messages…', 'the other pages keep Claude Code\'s words');
+  assert.equal(P.earlierView({ busy: true }).button, 'Loading older messages…', 'the other pages keep Claude Code\'s words');
 });
 
 test('the page takes those rules for a Codex conversation only, and a scroll up with the wheel says so', () => {
-  assert.match(PAGE, /const OLDER = AGENT === 'Codex' && window\.CodexTimeline && window\.CodexTimeline\.olderDue\s*\? \{ view: window\.CodexTimeline\.olderView, due: window\.CodexTimeline\.olderDue \} : \{ view: P\.earlierView, due: P\.earlierDue \};/);
+  assert.match(PAGE, /const OLDER = AGENT === 'Codex' && window\.CodexTimeline && window\.CodexTimeline\.olderDue\s*\? \{ view: window\.CodexTimeline\.olderView, due: window\.CodexTimeline\.olderDue \} : \{ view: P\.earlierView, due: null \};/);
   assert.match(PAGE, /const v = OLDER\.view\(earlierAsk\);/);
-  assert.match(PAGE, /const wheel = wheelUp;\s*wheelUp = false;\s*if \(!OLDER\.due\(\{[\s\S]*?view: log\.clientHeight, wheel \}\)\) return;/);
+  assert.match(PAGE, /const wheel = wheelUp;\s*wheelUp = false;\s*if \(!OLDER\.due \|\| !OLDER\.due\(\{[\s\S]*?view: log\.clientHeight, wheel \}\)\) return;/);
   assert.match(PAGE, /log\.addEventListener\('wheel', \(e\) => \{ if \(e\.deltaY < 0\) wheelUp = true; \}, \{ passive: true \}\);\n\s*log\.addEventListener\('scroll', askEarlier/,
     'the wheel turned up is noted before the listener that asks hears it');
 });

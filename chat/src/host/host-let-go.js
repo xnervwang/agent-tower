@@ -14,8 +14,11 @@
  * tab shows its history as the host has it (peek), read again whenever the host's account of it changes, and opens it
  * once the host has let go of it. A permission prompt or a question the conversation puts there meanwhile shows in
  * that history, and the tab answers it through the host (answer()), under the key the host's peek gives, without
- * attaching to the conversation: the host lets go of it once its turn has ended, as of one that does nothing. One a
- * window that uses the host shows, or one the host does not have, opens as it would otherwise, its engine deciding.
+ * attaching to the conversation: the host lets go of it once its turn has ended, as of one that does nothing. While
+ * the turn runs, the tab's Stop, a message sent from its box and Run in background on a call go to the host the same
+ * way (act()): the host stops the turn, takes the message for the conversation, which runs it after the turn there,
+ * or moves the call. One a window that uses the host shows, or one the host does not have, opens as it would
+ * otherwise, its engine deciding.
  *
  * A conversation the host has just let go of can still be held by its program for a moment, as Claude Code's exits or
  * Codex keeps its lock: opening it is tried again while its engine says it is open elsewhere, for at most waitMs, and
@@ -38,6 +41,13 @@
  *                                ({ requestId, answer }), as src/agent-host/host.js takes them; true once the host took
  *                                it, false when the prompt is no longer open there; rejects when no host answers, or one
  *                                that gives no key in its peek
+ *   act(id, method, params)      Promise of the host's answer to `method` for the conversation's turn there: abort ({}),
+ *                                true; send ({ text, extra?, op? }), { end, taken? } once the turn that takes the message
+ *                                ends there; runInBackground ({ toolId }), 'moved', 'notFound' and the like. Rejects as
+ *                                answer() does, with code 'noHost' when no host answers and 'noKey' for one whose peek
+ *                                gives no key, and with the host's own error (code 'notOpen' once it let go of it)
+ *   takes(id)                    whether the host's latest peek of the conversation gave a key, so that act() and
+ *                                answer() can reach it
  *   watch(id, { gone, changed }) gone() once the host no longer has the conversation open, after it had it (or every
  *                                leaveRetryMs for one that is `leaving`), changed({ state, words }) when the host's
  *                                account of it changes, `words` what the tab says for that state ('' for one it lets
@@ -69,6 +79,9 @@ const NO_HOST = 'The Agent Tower background process did not answer, so this coul
 const NO_KEY = 'The Agent Tower background process running this conversation is an older one, which takes no answers from this tab. To answer it, turn agentTower.chat.runInBackground on again and reload the window.';
 /* The methods of the host answer() takes, and what of `params` goes with each. */
 const ANSWERS = Object.freeze({ respondPermission: ['requestId', 'decision', 'message', 'input', 'destination', 'readToEnd', 'byEscape'], respondQuestion: ['requestId', 'answer'] });
+/* The methods of the host act() takes for a turn that runs there, and what of `params` goes with each: Stop, a message
+   from the tab's box, and Run in background on a call. */
+const ACTS = Object.freeze({ abort: [], send: ['text', 'extra', 'op'], runInBackground: ['toolId'] });
 
 /* The error opening conversation `id` fails with while the host has it, doing `state`. */
 function backgroundError(state, engine) {
@@ -145,19 +158,32 @@ function createHostLetGo(deps = {}) {
     }
   }
 
-  async function answer(id, method, params = {}) {
-    const fields = ANSWERS[method];
-    if (!fields) throw new Error(`no such answer: ${method}`);
+  /* The host's answer to `method` for conversation `id`, with the `fields` of `params` under the key of its peek. */
+  async function askFor(id, method, fields, params) {
     if (!keys.has(id)) await history(id);
     const key = keys.get(id);
-    if (!key) throw new Error(NO_KEY);
+    if (!key) throw Object.assign(new Error(NO_KEY), { code: 'noKey' });
     const out = { key };
     for (const f of fields) if (params[f] !== undefined) out[f] = params[f];
     let r = null;
-    try { r = await ask(method, out); } catch (e) { log(`answering ${params.requestId || 'a prompt'} of ${id} through the background process: ${(e && e.message) || e}`); throw e; }
-    if (r === null || r === undefined) throw new Error(NO_HOST);
-    return r === true;
+    try { r = await ask(method, out); } catch (e) { log(`${method} for ${params.requestId || 'the turn'} of ${id} through the background process: ${(e && e.message) || e}`); throw e; }
+    if (r === null || r === undefined) throw Object.assign(new Error(NO_HOST), { code: 'noHost' });
+    return r;
   }
+
+  async function answer(id, method, params = {}) {
+    const fields = ANSWERS[method];
+    if (!fields) throw new Error(`no such answer: ${method}`);
+    return (await askFor(id, method, fields, params)) === true;
+  }
+
+  async function act(id, method, params = {}) {
+    const fields = ACTS[method];
+    if (!fields) throw new Error(`no such request: ${method}`);
+    return askFor(id, method, fields, params);
+  }
+
+  const takes = (id) => keys.has(id);
 
   function watch(id, { gone = () => {}, changed = () => {} } = {}) {
     const stampOf = (r) => (r ? JSON.stringify([r.state, r.attached, r.lastActiveAt, r.lastReplyAt || 0, r.waitingFor || null]) : '');
@@ -190,7 +216,7 @@ function createHostLetGo(deps = {}) {
     return { dispose() { done = true; clearInterval(timer); } };
   }
 
-  return { open, history, answer, watch };
+  return { open, history, answer, act, takes, watch };
 }
 
 module.exports = { createHostLetGo, backgroundError, WORDS, WHERE, NO_HOST, NO_KEY };

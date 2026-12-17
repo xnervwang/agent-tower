@@ -421,7 +421,7 @@ test('chat.js fills a Claude Code command\'s box with the command as the call ha
   assert.match(PAGE, /if \(CE\) CE\.paint\(entry, \{ requestId: item\.requestId, req, open: typed !== null && !entry\.sent, label: entry\.heading\.querySelector\('\.perm-label'\), changed: \(\) => commandChanged\(entry\) \}\);/);
   assert.match(PAGE, /if \(CE && !decided\) \{ commandKeys\(entry\); if \(RC && NEW_LOOK && !entry\.choiceKey\) paintLit\(entry\); \}\n\s+paintDeny\(entry\);/,
     'the answers numbered as the command now reads, after the second answer\'s words, and the lit one again');
-  assert.match(PAGE, /const LOG_CONTROLS = '[^']*\[contenteditable="plaintext-only"\]/, 'a click in the box leaves the focus there, as a click on any text field does');
+  assert.doesNotMatch(PAGE, /log\.addEventListener\('click'[\s\S]{0,800}?input\.focus\(/, 'a click in the box leaves the focus there, as a click on any text field does: a click on the log moves no focus to the message box (log-focus.test.js)');
 });
 
 test('an allow sends the changed command, the box for other words takes its new number, and the call\'s row opens once the card shows another command', () => {

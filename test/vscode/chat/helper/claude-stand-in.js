@@ -40,7 +40,7 @@
  * --version and exits at once in either case, reading nothing from its input.
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
- * message it reads ({ pid, received }). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
+ * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
  * milliseconds after it starts, as a program slow to start. CLAUDE_STAND_IN_TAKE_AFTER, when set, names a file: the
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  *
@@ -122,7 +122,7 @@ function main() {
   const keep = (rec) => {
     if (!transcript) return;
     const uuid = `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
-    const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: new Date().toISOString() };
+    const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
   };
@@ -229,7 +229,8 @@ function main() {
       usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
   };
 
-  /* The turns of the messages that came, one after the other; each message is replayed with its uuid before its turn. */
+  /* The turns of the messages that came, one after the other; each message is replayed with its uuid and the time it is
+     recorded at before its turn. */
   const waiting = [];
   let running = false, ended = false;
   const pump = async () => {
@@ -237,8 +238,10 @@ function main() {
     while (waiting.length) {
       const m = waiting.shift();
       out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION, ...base() });
-      out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), isReplay: true });
-      keep({ type: 'user', message: { role: 'user', content: m.message.content } });
+      /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
+      const recordedAt = new Date().toISOString();
+      out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
+      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt });
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
     }
@@ -272,7 +275,7 @@ function main() {
 
   /* A message read: recorded, then played once the turns before it are. */
   const take = (m) => {
-    record({ received: textOf(m) });
+    record({ received: textOf(m), at: Date.now() });
     waiting.push(m);
     if (!running) pump().catch(() => process.exit(1));
   };

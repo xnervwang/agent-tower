@@ -331,6 +331,9 @@ async function run(t) {
   // G7c. A message longer than agentTower.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
   //      longer is shown whole. The pinned copy shows as many lines.
   const LONG = [real ? 'Reply with a paragraph of about 200 words on any subject. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 13 }, (_, i) => `Line ${i + 2} of a long message.`)].join('\n');
+  /* First a message of exactly eight lines, which is shown whole whatever its time makes of its first line's height. */
+  const EIGHT = [real ? 'Reply with one short sentence. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 7 }, (_, i) => `Line ${i + 2} of an eight-line message.`)].join('\n');
+  check(await turn(EIGHT), 'an eight-line message is sent and answered');
   const longDone = await turn(LONG);
   check(longDone, 'a fourteen-line message is sent and answered');
   const folds = () => chat.evaluate(() => [...document.querySelectorAll('#log .msg.user')].map((u) => {
@@ -344,9 +347,26 @@ async function run(t) {
   let long = f[f.length - 1];
   check(!!long && long.lines === 14 && long.folded && long.more && !long.less && Math.abs(long.height - 8 * long.line) <= 1 && long.full > long.height,
     'a fourteen-line message folds to eight lines with Show more and no Show less', long);
-  check(!!long && Math.abs(long.meta - long.line) <= 1, "a message has its time in front of its first line, one line high, as Claude Code Plus writes it", long);
+  check(!!long && long.meta >= long.line - 1 && long.meta <= long.line + 3, "a message has its time in front of its first line, as high as that line, as Claude Code Plus writes it", long);
   check(f.slice(0, -1).every((u) => u.lines <= 8 && !u.folded && !u.more && !u.less && u.height >= u.full - 1),
     'a message of eight lines or fewer is shown whole, with neither Show more nor Show less', f.slice(0, -1));
+  const eight = f[f.length - 2];
+  check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full >= 8 * eight.line - 1 && eight.full <= 8.5 * eight.line,
+    'one of exactly eight lines among them, its first line as tall as its time makes it', eight);
+  /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its fold: the last 1.2em fading out,
+     Show more under the words at the right, a pixel over them, 3px out into the box's room at the right and the bottom
+     (11px and 7px), at least 24px high. */
+  const foot = await chat.evaluate(() => {
+    const u = [...document.querySelectorAll('#log .msg.user')].pop();
+    const c = u.querySelector('.fold-clip'), m = u.querySelector('.fold-more'), b = u.querySelector('.user-box');
+    const cr = c.getBoundingClientRect(), mr = m.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(c);
+    const r = (v) => Math.round(v * 10) / 10;
+    return { agent: document.body.dataset.agent, under: r(mr.top - cr.bottom), right: r(br.right - mr.right), bottom: r(br.bottom - mr.bottom), height: r(mr.height),
+      mask: cs.maskImage || cs.webkitMaskImage || '' };
+  });
+  check(foot.agent === 'Codex' || (Math.abs(foot.under + 1) <= 0.5 && Math.abs(foot.right - 8) <= 0.5 && Math.abs(foot.bottom - 4) <= 0.5 && foot.height >= 24
+    && /calc\(100% - (1\.2em|15\.6px)\)/.test(foot.mask)),
+  'the folded message fades out over its last 1.2em and Show more is under its words at the right, as the Claude Code panel draws its fold', foot);
   await lastUser().scrollIntoViewIfNeeded();
   await page.mouse.move(2, 450);
   await sleep(200);
