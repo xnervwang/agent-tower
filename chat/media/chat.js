@@ -3318,7 +3318,9 @@
     /* Fold them now, before the frame's layout. If foldWatch folded them after it, the whole log would be laid out
        and prepainted a second time. */
     paintFolds(folds);
-    if (was !== null) log.scrollTop += held.el.getBoundingClientRect().top - was;
+    /* The held row goes back to where it is held (`offset` below the log's top), which the rows above it let it reach
+       once there are enough of them. */
+    if (was !== null) log.scrollTop += held.el.getBoundingClientRect().top - (log.getBoundingClientRect().top + held.offset);
     if (held && !staged.lastChild) letGo();
     if (!frame && (staged.lastChild || toRender.size)) frame = requestAnimationFrame(drawFrame);
     schedulePin();
@@ -3434,7 +3436,7 @@
     while (row && row.parentNode !== staged) row = row.parentNode;
     if (!row) return false;
     showStaged(undefined, row);
-    held = { el: entry.el };
+    held = { el: entry.el, offset };
     log.classList.add('holding');
     log.scrollTop += entry.el.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
     showStaged(performance.now() + SLICE_MS);

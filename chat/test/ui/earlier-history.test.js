@@ -299,7 +299,8 @@ test('the page keeps the row being read in place and moves the bookmarks with th
   assert.match(PAGE, /if \(at && holdRow\(at, reading\.offset\)\) stick = false;/);
   assert.match(PAGE, /let at = earlierEl\.parentNode === log \? earlierEl : null;\n.*n\.id === 'loadBar'.*\n\s*if \(at\) at\.after\(slice\); else log\.prepend\(slice\);/,
     'staged rows go in under the button, and under the line saying the messages could not be read');
-  assert.match(PAGE, /if \(was !== null\) log\.scrollTop \+= held\.el\.getBoundingClientRect\(\)\.top - was;/, 'each slice above the held row scrolls the log by what it adds');
+  assert.match(PAGE, /if \(was !== null\) log\.scrollTop \+= held\.el\.getBoundingClientRect\(\)\.top - \(log\.getBoundingClientRect\(\)\.top \+ held\.offset\);/, 'each slice above the held row scrolls the log by what it adds, to where the row is held');
+  assert.match(PAGE, /held = \{ el: entry\.el, offset \};/);
   assert.match(PAGE, /if \(log\.scrollTop === 0 && staged\.lastChild && !held\)/, 'a held row is not thrown to the top with the rest');
   assert.match(PAGE, /if \(n === earlierEl \|\| !shown\(n\)\) continue;/, 'the button is not a row of a reply');
 });
