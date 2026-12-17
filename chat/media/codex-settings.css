@@ -117,8 +117,8 @@ h1 {
   color: var(--muted);
 }
 /* The right side of the section's head holds its buttons, the conversation these settings are for and the Codex
-   channel, in at most half the head's width. The conversation's name shrinks to stay on one line with the buttons and
-   the channel (flex-basis 0, so it never wraps to a line of its own), and the buttons wrap onto a second line when they
+   channel, in at most half the head's width. The conversation's name (flex-basis 0, so it never wraps to a line of its
+   own) shrinks to stay on one line with the buttons and the channel, and the buttons wrap onto a second line when they
    do not fit in that half. */
 .head-side {
   flex: none;
