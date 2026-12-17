@@ -8309,7 +8309,17 @@
     }
     const out = [];
     let at = 0;
+    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it
+       (page-extras.js sentCommandName, claude-sent-command.css). */
+    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands]) : '';
+    if (cmd) {
+      const name = el('span', 'sent-cmd', cmd);
+      name.dataset.commandName = cmd.slice(1);
+      out.push(name);
+      at = cmd.length;
+    }
     for (const m of marks) {
+      if (m.start < at) continue;
       if (m.start > at) out.push(document.createTextNode(s.slice(at, m.start)));
       out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
       at = m.end;
@@ -13453,6 +13463,17 @@
     /* On a Claude Code or OpenCode page a row named with its slash (the page's /help, not an action as Export session)
        picked after words goes in the box after them, as the panel puts a slash command there. */
     const fillsAfterWords = menu.kind === 'slash' && AGENT !== 'Codex' && !it.action && !!input.value.slice(0, menu.token.start).trim();
+    /* Claude Code's /fork picked with Enter or a click forks the whole session at once, as its panel's does, though
+       it takes a prompt (page-extras.js runsWhenPicked); the box is left as it was before the slash. */
+    if (menu.kind === 'slash' && X.runsWhenPicked(it, AGENT) && !viaTab && !fillsAfterWords) {
+      input.value = unslashed();
+      input.setSelectionRange(menu.token.start, menu.token.start);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      it.run();
+      return;
+    }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {

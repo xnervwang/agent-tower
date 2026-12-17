@@ -4841,6 +4841,9 @@ async function main() {
     /* A Claude Code page in plan mode with a plan waiting for review: the stop button in the theme's button colour, the
        mode pill's drawn plan icon, the plan's title wrapped whole, on the stand-in claude program (lib/claude-plan-states.js). */
     if (!real && step('claude-plan-states')) await require('./lib/claude-plan-states').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* A sent slash command's name in the Claude Code panel's command font, and /fork picked from the menu forking at
+       once, in a dark and a light theme, on the stand-in claude program (lib/claude-sent-fork.js). */
+    if (!real && step('claude-sent-fork')) await require('./lib/claude-sent-fork').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -261,6 +261,8 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The name of a slash command you sent in the command font (chat.js userWords). */
+  ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
@@ -269,6 +271,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-time-line.css'],
   /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
   ['media', 'claude-plan-link.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
