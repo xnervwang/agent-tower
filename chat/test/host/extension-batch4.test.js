@@ -98,7 +98,10 @@ test('package.json: the chat pages\' only view is the sidebar\'s, in the seconda
   assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentTowerChatSecondary', '!agentTower.chat.noSecondarySidebar']]);
   assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
   assert.deepStrictEqual((c.menus['view/title'] || []).filter((m) => chat(m.command)).map((m) => m.command),
-    ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.newConversationInSidebar', 'agentTower.chat.closeSidebarConversation']);
+    ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.sidebarNewSession', 'agentTower.chat.closeSidebarConversation']);
+  /* The + reads New Session, as the Claude Code panel's sidebar title bar does, and starts what New Conversation in the Sidebar starts. */
+  assert.deepStrictEqual(c.commands.find((x) => x.command === 'agentTower.chat.sidebarNewSession').title, 'New Session');
+  assert.deepStrictEqual(c.menus.commandPalette.find((x) => x.command === 'agentTower.chat.sidebarNewSession').when, 'false');
   /* The history button is Claude Code's: Session History, and Hide Session History while its list is open. */
   const button = (id) => { const cmd = c.commands.find((x) => x.command === id); const m = c.menus['view/title'].find((x) => x.command === id); return [cmd.title, cmd.icon, m.group, m.when.includes(' && agentTower.chat.sidebarHistory == open'), m.when.includes(' && agentTower.chat.sidebarHistory != open')]; };
   assert.deepStrictEqual([button('agentTower.chat.showHistory'), button('agentTower.chat.hideHistory')],

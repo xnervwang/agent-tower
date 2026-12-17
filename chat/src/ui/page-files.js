@@ -442,6 +442,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-page-head.js'],
   /* The "plan" of a row of Claude's plan file as a link of its own, which chat.js reads as window.ClaudePlanLink. */
   ['media', 'claude-plan-link.js'],
+  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
+  ['media', 'claude-word-breaks.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

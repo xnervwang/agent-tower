@@ -3179,6 +3179,8 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
+    /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
+    if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
   }
 
@@ -14067,6 +14069,17 @@
       paintSend();
       SQ.open();
       if (btw[1] && btw[1].trim()) SQ.ask(btw[1]);
+      return;
+    }
+    /* /clear with words after it on a Claude Code page is Clear session, the words not sent but the name of the
+       conversation it leaves, as on the Claude Code panel (src/host/claude-clear.js). */
+    const clearWords = AGENT === 'Claude Code' ? /^\/clear\s+(\S[\s\S]*)$/.exec(text.trim()) : null;
+    if (clearWords && pageCommands().some((c) => c.name === 'clear' && c.over === true)) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      api.postMessage({ type: 'pageCommand', name: 'clear', text: clearWords[1] });
       return;
     }
     /* One that stands in for the agent's command of its name, typed bare, runs here as picked from the menu. */

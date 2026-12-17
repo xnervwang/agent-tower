@@ -4967,6 +4967,10 @@ async function main() {
        opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
        a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
     if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
