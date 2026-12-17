@@ -3830,19 +3830,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh, folded],
       { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }, { name: 'Folded list', collapsed: true, sessionIds: ['oc-fold'] }],
         pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' }, unread: ['oc-imp'] }]);
-    const rows = await slWait((r) => slFind(r, IMP) && slFind(r, IMP).label === 'Old list' && slFind(r, SLT.oc) && slFind(r, SLT.oc).label === 'Kept by Agent Plus'
-      && slFind(r, FOLD) && slFind(r, FOLD).label === 'Folded list', 20000);
+    /* A conversation's row in its own section: one whose tab an earlier step closed also shows in Recently closed. */
+    const listed = (r, title) => (r || []).find((x) => x.title === title && x.section !== 'closed');
+    const rows = await slWait((r) => listed(r, IMP) && listed(r, IMP).label === 'Old list' && listed(r, SLT.oc) && listed(r, SLT.oc).label === 'Kept by Agent Plus'
+      && listed(r, FOLD) && listed(r, FOLD).label === 'Folded list', 20000);
     check(!!rows, "a group kept by Agent Plus's list stays, and the earlier list's group is made for the conversation the record never had a group for",
       rows ? rows.filter((r) => [IMP, SLT.oc, SLT.ocTerm].includes(r.title)) : await slRows().catch(() => null));
     if (rows) {
-      const imp = slFind(rows, IMP), oc = slFind(rows, SLT.oc), term = slFind(rows, SLT.ocTerm);
+      const imp = listed(rows, IMP), oc = listed(rows, SLT.oc), term = listed(rows, SLT.ocTerm);
       check(imp.pinned && /green/i.test(imp.color) && /blue/i.test(oc.color) && term.section === 'ungrouped',
         "the imported conversation is pinned and green; the colour Agent Plus's list set stays blue, and the group it took away stays taken away", [imp, oc, term]);
     }
     /* What the earlier list's unread marks and folds become: the imported conversation that list showed as unread gets
        the unread dot and the other gets none, and the group it showed folded starts folded while the other starts open. */
     const looks = await until(() => sl.evaluate((x) => {
-      const row = (title) => [...document.querySelectorAll('.sl-row')].find((r) => r.querySelector('.sl-title').textContent === title);
+      const row = (title) => [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((r) => r.querySelector('.sl-title').textContent === title);
       const open = (title) => { const r = row(title); return r ? r.closest('.sl-section').classList.contains('sl-open') : null; };
       const a = row(x[0]), b = row(x[1]);
       return a && b ? { unread: !!a.querySelector('.sl-unread-dot'), otherUnread: !!b.querySelector('.sl-unread-dot'), oldOpen: open(x[0]), foldOpen: open(x[1]) } : null;
