@@ -60,6 +60,8 @@ test('a Default the list cannot resolve to a model is not named: "Model", as the
   assert.deepEqual(SP.unsetName(ALIASES, 'claude/default', names), { name: 'Model', unknown: true }, 'the aliases\' Default names no model');
   assert.deepEqual(SP.unsetName([], 'claude/default', names), { name: 'Model', unknown: true }, 'nor does an empty list');
   assert.deepEqual(SP.unsetName(ALIASES, 'claude/sonnet', names), { name: 'Sonnet', unknown: false }, 'a model the settings name keeps its row\'s name');
+  assert.deepEqual(SP.unsetName([{ id: 'claude/default', name: 'Default', resolvedModel: 'claude-stand-in-1' }], 'claude/default', names), { name: 'Default', unknown: false },
+    'a Default the program resolved to a model of no known family keeps its row\'s name, as the button names it once it runs');
   assert.equal(SP.unsetName(ALIASES, '', names), null, 'without a pick the page keeps its own words');
   assert.deepEqual(SP.unsetName(ALIASES, 'claude/global.anthropic.claude-opus-5-5[1m]', names), { name: 'Opus 5.5', unknown: false },
     'a model the settings name that the list has no row of by its id, as the button names it once it runs');

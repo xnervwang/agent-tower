@@ -48,8 +48,9 @@
     }
     const pill = typeof names.pill === 'function' ? String(names.pill(row) || '') : '';
     if (pill) return { name: pill, unknown: false };
-    /* The Default names no model until the program resolves it. */
-    if (row.id === 'claude/default') return { name: UNKNOWN, unknown: true };
+    /* The Default names no model until a program has resolved it; one it resolved to a model of no known family keeps
+       its row's name, as the button names it once it runs. */
+    if (row.id === 'claude/default' && !row.resolvedModel) return { name: UNKNOWN, unknown: true };
     const listed = typeof names.listed === 'function' ? String(names.listed(row) || '') : '';
     return { name: listed || String(row.name || value), unknown: false };
   }
