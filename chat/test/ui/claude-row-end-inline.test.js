@@ -53,16 +53,16 @@ test('without anchor-scope the button sits among the row\'s parts just before th
   assert.equal(b['margin-left'], 'auto', 'pushed to the end of the row with them');
   assert.ok(!('margin' in b) && !('margin-right' in b), 'the space after it comes from the other rules (2px, or 6px before counts), as with the anchor');
   assert.equal(base.margin, '0 2px 0 0', 'the base rule gives 2px');
-  assert.equal(b.translate, '-100% 0', 'moved back by its own width, so that it ends that room before them');
+  assert.equal(b.translate, '-100% 0', 'moved back by its own width, so it ends 2px before them');
   assert.equal(px(of(rules, `${WITH} > .tool-state`)['margin-left']), -(width + gap), 'the state\'s words are pulled back over it by its width plus the gap after it');
-  assert.equal(px(of(rules, `${WITH} > .tool-state:empty + .chev`)['margin-left']), -(width + gap), 'and so is the arrow where they are empty');
+  assert.equal(px(of(rules, `${WITH} > .tool-state:empty + .chev`)['margin-left']), -(width + gap), 'and the arrow is pulled back the same way when the words are empty');
   assert.equal(of(rules, `${WITH} > .tool-state:empty`).display, 'none', 'empty state words are not displayed');
   assert.ok(px(b['margin-top']) < 0 && px(b['margin-bottom']) < 0 && px(base.height) + px(b['margin-top']) + px(b['margin-bottom']) <= 19.5, 'its middle on the first line, without making the line taller');
   assert.equal(b['z-index'], '1', 'drawn above the words it covers');
   assert.equal(state['margin-left'], 'auto', 'chat.css pushes the state\'s words to the end too');
 });
 
-test('the fallback comes after the anchored rules for the button, which it is as specific as', () => {
+test('the fallback comes after the anchored rules for the button and is as specific as they are', () => {
   const anchored = LOOK.indexOf('position-visibility: no-overflow');
   const fallback = LOOK.indexOf('@supports not (anchor-scope: all)');
   assert.ok(anchored > 0 && fallback > anchored, 'after the wide log\'s rule that places Open diff by the anchors');

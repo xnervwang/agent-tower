@@ -169,7 +169,7 @@ test("the sign-in page's heading is Claude Code's drawn wordmark, copied from th
   assert.equal(hidden.children.length, 1);
   const mark = hidden.children[0];
   assert.equal(mark.className, 'wordmark-graphic');
-  assert.notEqual(mark, p.art, 'a copy: the empty page keeps its own');
+  assert.notEqual(mark, p.art, 'it is a copy, and the empty page keeps its own');
   assert.ok(p.art.parentNode && p.art.parentNode.id === 'welcome');
   assert.equal(mark.getAttribute('role'), 'img', 'the drawing keeps its own name, as the panel\'s does');
   assert.equal(mark.getAttribute('aria-label'), 'Claude Code');

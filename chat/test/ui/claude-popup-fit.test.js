@@ -156,7 +156,7 @@ test("the MCP servers dialog with no server is laid out as the panel's empty sta
   const foot = rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot`);
   assert.deepEqual([foot.display, foot['margin-top'], foot['padding-top'], foot['border-top']], ['block', '12px', '12px', '1px solid var(--at-hairline)'], 'then 12px down a hairline and 12px under it the link');
   const link = rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link`);
-  assert.deepEqual([link.display, link.margin, link.padding, link['border-radius'], link['white-space']], ['inline', '0 -4px', '4.5px 4px', '4px', 'normal'], 'the link a run of its own words');
+  assert.deepEqual([link.display, link.margin, link.padding, link['border-radius'], link['white-space']], ['inline', '0 -4px', '4.5px 4px', '4px', 'normal'], 'the link is inline and wraps as its own words do');
   assert.equal(rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link:focus-visible`)['outline-offset'], '-2px');
   const content = rule(FIT, `${SCOPE}.cl-mcp-box > .cl-dialog-content:has(> .cl-mcp-none)`);
   assert.deepEqual([content['padding-bottom'], content['margin-bottom']], ['4px', '-4px'], "the link's padding inside the content, which does not scroll");

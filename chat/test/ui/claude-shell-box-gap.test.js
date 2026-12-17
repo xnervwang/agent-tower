@@ -49,7 +49,7 @@ test('on every agent\'s page a shell call\'s box starts 6px below what is above 
   const rules = rulesOf(read('claude-row-look.css')).filter((r) => r.selector === BOX && Object.keys(r.decl).some((k) => TOP.test(k)));
   assert.equal(rules.length, 1, 'one rule gives a shell call\'s box its top margin in claude-row-look.css');
   assert.deepEqual(rules[0].decl, { 'margin-top': '6px' }, 'it sets the box\'s top margin to the panel\'s 6px and nothing else');
-  assert.ok(BOX.startsWith('body[data-agent] '), 'the rule is for every agent\'s page, a Codex page among them');
+  assert.ok(BOX.startsWith('body[data-agent] '), 'the rule is for every agent\'s page, a Codex page included');
 });
 
 test('it wins over chat.css\'s rule of 4px', () => {

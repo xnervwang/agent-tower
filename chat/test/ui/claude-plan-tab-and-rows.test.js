@@ -74,7 +74,7 @@ test("a Claude Code or OpenCode page's plan tab is in the new look, in VS Code's
   codex.chat.dispose();
 });
 
-test("a change of the chat's fonts reaches the new look's plan tab, and no Codex page's", async () => {
+test("a change of the chat's fonts reaches the new look's plan tab and does not reach a Codex page's", async () => {
   const { vscode, tabs, chat } = setup('claude');
   await settle();
   chat.dispatch({ type: 'turnStart', turnId: 't1', at: 1000 });
@@ -166,7 +166,7 @@ test("a compaction's line with a summary takes the focus, Enter or Space opening
   const fill = CHAT.slice(CHAT.indexOf("      case 'compaction': {\n        entry.el.className"));
   assert.match(fill, /if \(NEW_LOOK && item\.summary\) \{\n\s*entry\.compactLine\.tabIndex = 0;\n\s*entry\.compactLine\.setAttribute\('role', 'button'\);\n\s*entry\.compactLine\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);\n\s*\} else for \(const a of \['tabindex', 'role', 'aria-expanded'\]\) entry\.compactLine\.removeAttribute\(a\);/,
     'only while there is a summary, and only in the new look');
-  assert.match(CHAT, /if \(line\.hasAttribute\('aria-expanded'\)\) line\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);/, 'its state said as it opens and closes');
+  assert.match(CHAT, /if \(line\.hasAttribute\('aria-expanded'\)\) line\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);/, 'aria-expanded follows it as it opens and closes');
   assert.match(CHAT, /e\.target\.matches\('\.compaction > \.compaction-line\[role="button"\]'\) && \(e\.key === 'Enter' \|\| e\.key === ' '\)\) \{ e\.preventDefault\(\); e\.target\.click\(\); return; \}/, 'Enter and Space press it');
   assert.deepEqual(of(rulesOf(read('chat.css')), 'body .compaction.has-summary > .compaction-line[role="button"]:focus-visible'),
     { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '1px', 'border-radius': '4px' });
@@ -262,6 +262,6 @@ test("the new look's plan tab is on the editor's background, set on the root as 
   assert.match(css, /:root:has\(> body\.plan-preview\[data-look\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
   const chat = read('chat.css');
   assert.match(chat, /:root\[data-place="tab"\]:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);/, "the chat page's own in a tab");
-  assert.match(chat, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'over the side bar\'s the root takes otherwise');
+  assert.match(chat, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'this wins over the side bar\'s background, which the root takes otherwise');
   assert.ok(compare(specificity(':root:has(> body.plan-preview[data-look])'), specificity(':root')) > 0);
 });

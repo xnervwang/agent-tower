@@ -47,7 +47,7 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
   assert.equal(d['vertical-align'], 'round(.3em - var(--cc-out-caret) / 2, 1px)', 'its middle .3em above the words\' baseline');
   assert.equal(d.background, 'currentColor', 'in the words\' colour, under the pointer too');
   assert.equal(d.mask, 'var(--cc-out-caret-sign) center / 100% 100% no-repeat');
-  assert.equal(d.font, 'inherit', 'its em the words\' size, not the icon font\'s 12px');
+  assert.equal(d.font, 'inherit', 'its em is the size of the words, so the icon font\'s 12px does not apply');
   /* The panel's small carets from claude-panel-icons.css, drawn with lines 1.67 wide in a 16-unit box and round ends;
      claude-panel-icons.test.js checks the drawings. */
   assert.equal(d['--cc-out-caret-sign'], 'var(--cc-sign-caret-down-small)', 'a caret pointing down');
@@ -68,7 +68,7 @@ test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.equal(of(LESS, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
 });
 
-test('under a shell call\'s box the foot is set on one baseline 3px under the box, Open in editor at the right of its line', () => {
+test('under a shell call\'s box the foot sits on one baseline 3px below the box, with Open in editor at the right end of its line', () => {
   const FOOT = `${PAGES} .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)`;
   const f = of(FOLD, FOOT);
   assert.equal(f['align-items'], 'baseline');
@@ -110,7 +110,7 @@ test('in a command of a few lines the lines after the first start under the firs
    side. */
 const SW = require('../../media/claude-shell-words.js');
 
-test('a command\'s word with a hyphen is kept whole, in pieces of the panel\'s size, and a path may break after a slash', () => {
+test('a command\'s hyphenated word is kept whole, or in pieces of the panel\'s size, and a path may break after a slash', () => {
   assert.deepEqual(SW.breaks('cat /nonexistent/k8scc-missing.txt'),
     [{ text: 'cat /nonexistent/' }, { text: 'k8scc-missing.txt', word: true }], 'no break after a slash without three characters before and after it');
   assert.deepEqual(SW.breaks('echo first-line && echo second-line-of-the-pair-that-wraps-in-a-narrow-box').filter((p) => p.word).map((p) => p.text),
@@ -145,7 +145,7 @@ test('paint() puts a command\'s hyphenated words in spans that do not break and 
   const pre = fakeDoc().createElement('pre');
   const cmd = 'mkdir -p /var/tmp/some-folder/inner-level && apt-get install build-essential';
   SW.paint(pre, cmd);
-  assert.equal(pre.textContent, cmd, 'the text copied is the command as it is');
+  assert.equal(pre.textContent, cmd, 'copying gives the command unchanged');
   const flat = (n) => (typeof n === 'string' ? [n] : [n, ...n.children.flatMap(flat)]);
   const all = pre.children.flatMap(flat).filter((n) => typeof n !== 'string');
   assert.deepEqual(all.filter((n) => n.className === 'cmd-word').map((n) => n.textContent), ['-p', 'some-folder', 'inner-level', 'apt-get', 'build-essential']);
@@ -170,10 +170,10 @@ test('a command of one line over its request\'s folded card shows one row, with 
   assert.deepEqual(CF.footOf(1, 0, CF.LIFTED_ROWS), { spare: false, more: false, less: false }, 'a command of one row as it is');
   assert.deepEqual(CF.footOf(2, 0, CF.LIFTED_ROWS), { spare: true, more: false, less: false }, 'its second row shows rather than a row of buttons');
   assert.deepEqual(CF.footOf(5, 0, CF.LIFTED_ROWS), { spare: false, more: true, less: false });
-  assert.deepEqual(CF.footOf(5, 0), { spare: true, more: false, less: false }, 'four rows, the fifth with them, otherwise');
+  assert.deepEqual(CF.footOf(5, 0), { spare: true, more: false, less: false }, 'otherwise a command of five rows shows all five, the fifth in place of a row of buttons');
   const src = read('claude-command-fold.js');
   assert.match(src, /if \(oneLine && lifted\(entry\)\) paintOne\(entry, text, w, open, LIFTED_ROWS\);\s*else if \(takes\(text\)\) paintOne\(entry, text, w, open\);/,
-    'any command of one line folds so over a folded card, a long one otherwise');
+    'over a folded card any one-line command folds this way; otherwise only a long one does');
   const marks = PAGE.indexOf("${waiting ? ' waiting' : ''}");
   const held = PAGE.indexOf('entry.held = heldShut;');
   const paint = PAGE.indexOf('CFD.paint(entry, shownInput(entry, item.input)');

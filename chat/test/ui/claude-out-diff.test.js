@@ -24,7 +24,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-diff.css'), 'utf8');
 const LINES = OUTPUTS.diff.output.split('\n');
 
-test('kinds() names the lines about the file and the hunk, and each line of the hunk by its sign', () => {
+test('kinds() labels the lines about the file and the hunk header, and each line of the hunk by its sign', () => {
   assert.deepEqual(OD.kinds(OUTPUTS.diff.command, LINES),
     ['about', 'about', 'about', 'about', 'about', 'same', 'removed', 'added', 'same', 'same', 'same', 'same']);
   assert.equal(OD.kinds('git diff --word-diff', LINES), null, 'a diff of words has none');
@@ -49,7 +49,7 @@ test('fold() keeps the first line and the hunk in sight and folds the four lines
   assert.equal(OD.fold('git diff --word-diff', text, base), base, 'a diff of words keeps the ordinary fold too');
   assert.equal(OD.fold('git diff', LINES.slice(0, 8).join('\n'), null), null, 'eight lines or fewer show whole');
   const long = [...LINES.slice(0, 5), ...Array.from({ length: 20 }, (_, i) => ` line ${i}`), '-a', '+b'];
-  assert.equal(OD.fold('git diff', long.join('\n'), base), base, 'a hunk longer than the box shows leaves it to the page\'s fold');
+  assert.equal(OD.fold('git diff', long.join('\n'), base), base, 'a hunk longer than the box can show is left to the page\'s fold');
   const two = ['diff --git a/x b/x', 'index 1..2 100644', '--- a/x', '+++ b/x', '@@ -1 +1 @@', '-a', '+b', 'diff --git a/y b/y', 'index 3..4 100644', '--- a/y', '+++ b/y', '@@ -1 +1 @@', '-c', '+d'];
   assert.equal(OD.fold('git diff', two.join('\n'), base), base, 'a diff of two files leaves it to the page\'s fold');
 });
@@ -62,7 +62,7 @@ test('marked() gives the characters of a removed or added line that differ from 
   const far = ['@@ -1 +1 @@', '-one thing', '+something else entirely'];
   assert.deepEqual([...OD.marked(far, OD.kinds('git diff', far), CD.marksOf)], [], 'two lines not alike have none');
   const long = ['@@ -1 +1 @@', `-${'a'.repeat(OD.MARKED_MOST)}1`, `+${'a'.repeat(OD.MARKED_MOST)}2`];
-  assert.deepEqual([...OD.marked(long, OD.kinds('git diff', long), CD.marksOf)], [], 'nor lines over 500 characters');
+  assert.deepEqual([...OD.marked(long, OD.kinds('git diff', long), CD.marksOf)], [], 'and none for lines over 500 characters');
   assert.deepEqual([...OD.marked(LINES, k, null)], [], 'nor without the page\'s marks');
 });
 
@@ -96,7 +96,7 @@ function fakeDoc() {
   return doc;
 }
 
-test('paint() marks the lines drawn by kind and sets apart a hunk line\'s sign, with the room its words wrap under', () => {
+test('paint() marks each drawn line by its kind and sets a hunk line\'s sign apart, with a hanging indent for its wrapped words', () => {
   const doc = fakeDoc();
   const pre = doc.createElement('pre');
   const f = OD.fold(OUTPUTS.diff.command, OUTPUTS.diff.output, null);
@@ -105,7 +105,7 @@ test('paint() marks the lines drawn by kind and sets apart a hunk line\'s sign, 
   OD.paint(pre, LINES, k, f, CD.marksOf);
   assert.deepEqual(pre.children.map((s) => s.getAttribute('data-diff-line')), ['about', 'same', 'removed', 'added', 'same', 'same', 'same', 'same']);
   const added = pre.children[3];
-  assert.deepEqual(added.children.map((c) => (typeof c === 'string' ? c : `${c.className}:${c.textContent}`)), ['diff-sign:+', '  let total = 0', 'diff-word:.0', ';\n'], 'the characters it changed apart');
+  assert.deepEqual(added.children.map((c) => (typeof c === 'string' ? c : `${c.className}:${c.textContent}`)), ['diff-sign:+', '  let total = 0', 'diff-word:.0', ';\n'], 'the characters it changed are set apart');
   assert.equal(pre.className, 'out-diff', 'the box\'s text reaches its edges');
   const [, first, removed] = pre.children;
   assert.deepEqual([first.props['--hang'], removed.props['--hang']], ['5ch', '7ch'], 'five characters and the two spaces the words start with');

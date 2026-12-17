@@ -124,7 +124,7 @@ test('a tip goes 6px under its element, centred on it and 8px inside the page, o
   assert.equal(PT.EDGE, 8);
 });
 
-test('a wide element\'s tip starts 8px left of the pointer, and a part of a button has it under the button from where the part starts', () => {
+test('a wide element\'s tip starts 8px left of the pointer, and a part of a button gets its tip under the button, starting where the part starts', () => {
   const wide = PT.spot(rect(20, 100, 300, 120), rect(20, 100, 300, 120), { width: 60, height: 29 }, VIEW, { pointerX: 200 });
   assert.equal(wide.left, 192);
   /* The panel's "this project (just you)" answer: the words are 145px wide, and the tip, 307.52px wide, goes under the
@@ -180,7 +180,7 @@ test('pointing at a button empties its title into data-tip at once, and the tip 
   assert.equal(b.getAttribute('title'), 'Open diff', 'the title comes back as the pointer leaves');
   assert.equal(b.hasAttribute('data-tip'), false);
   p.point(glyph, 311);
-  assert.equal(p.run(), PT.QUICK, 'an icon pointed at within 300ms of a tip going shows after 60ms');
+  assert.equal(p.run(), PT.QUICK, 'an icon pointed at within 300ms of a tip closing shows its tip after 60ms');
   assert.equal(tip.hidden, false);
   p.fire('keydown', {});
   assert.equal(tip.hidden, true, 'a key hides it');
@@ -252,7 +252,7 @@ test('a title the page puts on the element meanwhile shows in the tip; one it ta
   assert.equal(p.tip().textContent, 'Expand', 'the tip shows the new words');
   b.setAttribute('title', 'Expand');
   p.flush();
-  assert.equal(b.getAttribute('title'), '', 'the same words again are taken again');
+  assert.equal(b.getAttribute('title'), '', 'the same words set again are moved into the tip again');
   b.setAttribute('title', '');
   p.flush();
   assert.equal(b.hasAttribute('data-tip'), false);
@@ -342,7 +342,7 @@ test('Tab onto a button with no words of its own shows its tip without how to cl
   assert.equal(p.run(), PT.SLOW);
   assert.equal(p.tip().hidden, false);
   assert.equal(p.tip().textContent, 'Add');
-  assert.equal(add.b.getAttribute('title'), 'Add', 'the keys take no title: no pointer is on it');
+  assert.equal(add.b.getAttribute('title'), 'Add', 'the keyboard does not move the title, since no pointer is on it');
   assert.equal(p.run(), PT.LINGER, 'it goes ten seconds after it showed');
   assert.equal(p.tip().hidden, true);
   p.fire('keydown', { key: 'Tab' });
@@ -372,7 +372,7 @@ test('a Codex page and a page a screen reader reads keep the browser\'s tooltip'
   assert.match(SHEET, /body\[data-agent="Codex"\] \.cc-page-tip \{\s*display: none;/);
 });
 
-test('the tip is drawn as the panel draws a tip, a popover after the sheets it follows', () => {
+test('the tip is drawn as the panel draws a tip, as a popover whose sheet loads after the sheets it builds on', () => {
   for (const [k, v] of [['border', '1px solid var(--cc-control-border)'], ['border-radius', '8px'], ['background', 'var(--at-raised)'], ['box-shadow', 'var(--cc-menu-shadow)'],
     ['color', 'var(--cc-ink-read)'], ['padding', '5px 10px'], ['line-height', '1.4'], ['max-width', 'min(26em, 100vw - 16px)'], ['pointer-events', 'none'], ['position', 'fixed'],
     ['inset', 'auto'], ['margin', '0'], ['font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'], ['animation', 'cc-page-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1)']]) {

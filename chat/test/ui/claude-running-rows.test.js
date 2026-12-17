@@ -138,7 +138,7 @@ test('how long a subagent took is written as the panel writes it', () => {
   assert.equal(CR.took(72 * 60000 + 5000), '1h 12m');
 });
 
-test('the words at the row\'s right follow what the subagent is at', () => {
+test('the words at the row\'s right show what the subagent is doing', () => {
   assert.deepEqual(CR.agentEnd(child(), false, false), { words: 'Bash · Sleep for 300 seconds', pill: false, failed: false, tip: 'Bash · Sleep for 300 seconds' });
   assert.deepEqual(CR.agentEnd(child(), true, false), { words: 'Needs input', pill: true, failed: false, tip: '' });
   assert.deepEqual(CR.agentEnd(child(), false, true), { words: 'Waiting', pill: false, failed: false, tip: '' });

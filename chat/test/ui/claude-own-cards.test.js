@@ -87,7 +87,7 @@ test('the engine gives a search outside the folder its input, and the page draws
   const glob = M.permissionOf({ subtype: 'can_use_tool', tool_name: 'Glob', input: { pattern: '/etc/*.conf' }, blocked_path: '/etc' });
   assert.deepEqual([glob.kind, glob.input], ['read-outside', { pattern: '/etc/*.conf' }]);
   const reading = M.permissionOf({ subtype: 'can_use_tool', tool_name: 'Read', input: { file_path: '/etc/hosts' }, blocked_path: '/etc' });
-  assert.deepEqual([reading.kind, reading.input], ['read-outside', undefined], "a Read's card is its own (claude-request-card.js readCard)");
+  assert.deepEqual([reading.kind, reading.input], ['read-outside', undefined], "a Read has its own card (readCard in claude-request-card.js)");
   const skill = M.permissionOf({ subtype: 'can_use_tool', tool_name: 'Skill', input: { skill: 'tidy', args: 'a' } });
   assert.deepEqual([skill.kind, skill.input], ['other', { skill: 'tidy', args: 'a' }]);
   assert.match(PAGE, /else if \(SC && \(searchAsk = SC\.ask\(req, \{ win: winCwds\.length > 0, commands \}\)\)\) \{\s*Object\.assign\(lines, \{ label: searchAsk\.label, tool: searchAsk\.place \? `\$\{searchAsk\.place\}\?` : '', file: searchAsk\.place, what: '', detail: '' \}\);\s*\}\s*else if \(mcpAsk\)/);
@@ -122,7 +122,7 @@ test("the end row of a request's fields box shows the last value when that value
   assert.match(INPUT_CSS, /> \.box-row\.cc-inputs-row > \.cmd-end \{\s*color: var\(--at-fg\);\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
 });
 
-test('an answered request leaves no row on a Claude Code page; any other page keeps one whose call has none', () => {
+test('an answered request leaves no row on a Claude Code page; any other page keeps a row for a request whose call has none', () => {
   assert.match(PAGE, /if \(decided && AGENT === 'Claude Code'\) entry\.el\.hidden = true;/);
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
@@ -139,7 +139,7 @@ test("an MCP server's form and link: their answers side by side, and the card go
   const first = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
   for (const d of ['border-color: var(--cc-main-button-border);', 'background: var(--at-main-button-fill);', 'color: var(--at-main-button-text);']) assert.ok(first.includes(d), d);
   assert.ok(rule('body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
-    "in a light theme the others on the card's raised ground");
+    "in a light theme the other buttons sit on the card's raised ground");
   /* The card has a class of its own because ".cl-mcp" is the group of MCP servers in the list of what loaded. */
   assert.doesNotMatch(EXTRAS, /classList\.add\('cl-mcp'\)/);
 });

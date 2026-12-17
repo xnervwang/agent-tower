@@ -76,7 +76,7 @@ test('the plus of the message box moves half a pixel right and down on a one-to-
   assert.equal(css.of(css.rulesOf(MARKS), `${P} #attach > .codicon`).translate, undefined, 'not outside it');
 });
 
-test('the log\'s first row, when it is a message of yours, has 18px of its own over the log\'s 12px, its box 30px down', () => {
+test('when the log\'s first row is a message you sent, it adds 18px to the log\'s 12px above it, so its box is 30px down', () => {
   assert.equal(css.of(RULES, `${P} #log > .msg.user:first-child`)['margin-top'], '18px');
   const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log has 12px of padding above its rows');
