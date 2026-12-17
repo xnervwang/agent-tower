@@ -309,10 +309,20 @@ test('the count pressed from the keyboard until all show gives the focus to Show
   assert.deepEqual([found.entry.outLess.isConnected, found.entry.outBox.classList.contains('out-whole')], [false, false], 'folded: no Show less');
 });
 
-test('the box of an output of more than three lines or 250 characters is a stop of the Tab key, Enter or Space opening it in an editor', () => {
-  const { entry, pre } = fakeBox();
+test('the box of an output of more than three lines or 250 characters, shown whole or cut, is a stop of the Tab key, Enter or Space opening it in an editor', () => {
+  const { entry, pre, fire } = fakeBox();
   L.paint(entry, 'a\nb\nc', 'sh short.sh', false);
-  assert.deepEqual([pre.hasAttribute('tabindex'), entry.outOpen.hasAttribute('tabindex')], [false, false], 'three short lines: no stop, Open in editor one');
+  fire();
+  assert.deepEqual([pre.hasAttribute('tabindex'), entry.outOpen.hasAttribute('tabindex')], [false, false], 'three short lines, none cut: no stop, Open in editor one');
+  L.paint(entry, 'a\nb\nc', 'cat short.txt', false);
+  pre.children[1].scrollWidth = 400;
+  fire();
+  assert.equal(pre.getAttribute('tabindex'), '0', 'a line cut short: a stop');
+  pre.children[1].scrollWidth = 100;
+  fire();
+  assert.equal(pre.hasAttribute('tabindex'), false, 'nothing cut again: none');
+  L.paint(entry, 'a\nb', 'sh x.sh', false, true);
+  assert.equal(pre.getAttribute('tabindex'), '0', 'shown whole after Show more: a stop');
   L.paint(entry, 'a\nb\nc\nd', 'sh four.sh', false);
   assert.deepEqual([pre.getAttribute('tabindex'), pre.getAttribute('aria-description'), entry.outOpen.getAttribute('tabindex'), 'outStop' in pre.dataset],
     ['0', 'Press Enter to open the full text in an editor tab', '-1', true], 'four lines: the box a stop in the panel\'s words, Open in editor out of the order');

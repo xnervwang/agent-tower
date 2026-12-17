@@ -38,8 +38,8 @@
  * of those still left out, Show less and Open in editor (pressedOf, less); a pressed fold over the middle is
  * claude-out-tail.js's to draw.
  *
- * The box of an output of more than ALL_WRAP lines or OPENS_PAST characters is a stop of the Tab key, Enter on it
- * opening the output in an editor, its Open in editor no stop then (stops).
+ * The box of an output of more than ALL_WRAP lines or OPENS_PAST characters, of one shown whole and of one with a line
+ * cut is a stop of the Tab key, Enter on it opening the output in an editor, its Open in editor no stop then (stops).
  *
  * Its functions but paint, pressedOf, clear, less, stops and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.
@@ -307,6 +307,7 @@
     entry.outPre.classList.toggle('out-row-spare', spare);
     const cut = !spare && rows > 0;
     entry.outCut = cut;
+    stops(entry, !!entry.outOpens || cut);
     entry.outMore.hidden = !cut;
     entry.outOpen.hidden = !cut;
     if (cut) {
@@ -405,7 +406,8 @@
    * A listing drawn whole once its count is pressed (entry.outPresses) shows its first lines and as many of the rest as
    * the presses show at the box's width then (pressedOf), every line wrapping, one longer than the rows they share out
    * cut to them (`out-rows`, --rows), the rest hidden after them for a copy; entry.outListLeft is how many (less).
-   * A box of an output of more than ALL_WRAP lines or OPENS_PAST characters is a stop of the Tab key (stops).
+   * A box of an output of more than ALL_WRAP lines or OPENS_PAST characters, or shown whole, is a stop of the Tab key
+   * (stops), and so is a short one once its foot finds a line cut (foot).
    */
   function paint(entry, text, command, folded, whole, page) {
     const pre = entry.outPre;
@@ -484,7 +486,8 @@
       if (entry.outMore.textContent !== SHOW_MORE) entry.outMore.textContent = SHOW_MORE;
       entry.outMore.title = 'Show the whole output';
     }
-    stops(entry, (total != null ? total : linesOf(text).length) > ALL_WRAP || String(text || '').length > OPENS_PAST);
+    entry.outOpens = whole || (total != null ? total : linesOf(text).length) > ALL_WRAP || String(text || '').length > OPENS_PAST;
+    stops(entry, entry.outOpens || (short && entry.outCut));
   }
 
   /*
