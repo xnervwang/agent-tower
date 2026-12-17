@@ -287,10 +287,10 @@ body:not([data-agent="Codex"]) {
   --cc-well-border: oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1));
   --cc-box-divider: color-mix(in srgb, var(--cc-primary, var(--at-fg)) 14%, transparent);
 }
-body.vscode-light:not([data-agent="Codex"]) {
+body:not([data-agent="Codex"]).vscode-light {
   --cc-well-border: var(--at-hairline);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body:not([data-agent="Codex"]).vscode-high-contrast {
   --cc-well-border: var(--vscode-contrastBorder);
   --cc-box-divider: var(--vscode-contrastBorder);
 }
