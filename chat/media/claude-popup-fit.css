@@ -22,7 +22,9 @@
      most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words;
    - that dialog with no server laid out as the panel lays out its empty state: "No MCP servers configured" 24px over
      and under its line, then 12px down a hairline across the dialog and the link 12px under it, a run of its own
-     words with 4px more at each side and 4.5px over and under them, rounded 4px, the more taking no room.
+     words with 4px more at each side and 4.5px over and under them, rounded 4px, the more taking no room; the
+     dialog's content 4px deeper into the room under it, so that the link's 4.5px under its words stays inside the
+     content and the content does not scroll and keep a scroll bar's width at its right.
    After chat.css, claude-extras.css, claude-look.css and claude-file-rows.css, whose rules for these it replaces. A
    Codex page keeps its own. */
 
@@ -121,4 +123,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-li
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link:focus-visible {
   outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-content:has(> .cl-mcp-none) {
+  padding-bottom: 4px;
+  margin-bottom: -4px;
 }

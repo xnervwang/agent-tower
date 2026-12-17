@@ -188,7 +188,7 @@ function readMcp() {
   const lineOf = (e) => parseFloat(getComputedStyle(e).lineHeight);
   const empty = none && foot && link ? { none: rect(none), noneLine: lineOf(none), foot: rect(foot), footEdge: parseFloat(getComputedStyle(foot).borderTopWidth),
     footEdgeColour: rgba(getComputedStyle(foot).borderTopColor), hairline: resolve('var(--at-hairline)', box), footPad: parseFloat(getComputedStyle(foot).paddingTop),
-    link: rect(link), linkDisplay: getComputedStyle(link).display, box: rect(box) } : null;
+    link: rect(link), linkDisplay: getComputedStyle(link).display, box: rect(box), boxWidth: box.clientWidth, content: (() => { const c = box.querySelector('.cl-dialog-content'); return c ? { outer: c.offsetWidth, inner: c.clientWidth } : null; })() } : null;
   return { open: true, add: rect(add), close: rect(close), empty, addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
     wordsLine: words ? getComputedStyle(words).textDecorationLine : '', titleHeight: title ? title.getBoundingClientRect().height : 0,
     titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) || parseFloat(getComputedStyle(title).fontSize) * 1.2 : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
@@ -447,8 +447,9 @@ async function run(t) {
          link 12px under the hairline, a run of its own words 4px out at each side. */
       const e = m.empty;
       check(!!e && near(e.none.height, 48 + e.noneLine) && near(e.foot.top - (e.none.top + e.none.height), 12) && isOnePx(e.footEdge) && same(e.footEdgeColour, e.hairline)
-        && e.linkDisplay === 'inline' && near(e.link.left, e.foot.left - 4) && e.link.width < e.foot.width * 0.9,
-        `with no server the dialog lays out the panel's empty state: its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its own words (${name})`, e);
+        && e.linkDisplay === 'inline' && near(e.link.left, e.foot.left - 4) && e.link.width < e.foot.width * 0.9
+        && !!e.content && e.content.inner === e.content.outer && near(e.none.width, e.boxWidth - 32) && near(e.foot.width, e.boxWidth - 32),
+        `with no server the dialog lays out the panel's empty state: its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its own words, all as wide as the dialog's inside with no scroll bar (${name})`, e);
 
       check(name === 'hc' ? m.linkLine === 'underline' && m.wordsLine === 'underline' : m.linkLine === 'none',
         name === 'hc' ? 'in high contrast the link and the words of Add server are underlined' : `the link is not underlined at rest (${name})`, m);
