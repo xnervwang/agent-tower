@@ -92,11 +92,11 @@ test('the fold row\'s Open in editor stays at the right when it goes onto a line
 });
 
 test('a command of a few lines has its lines after the first under the first one\'s words, the ↳ level with its row', () => {
-  const pre = of(MARKS, `${PAGES} .tool.cc-shell .tool-in:not(.cmd-lines) pre`);
+  const pre = of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in:not(.cmd-lines) pre');
   assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
   assert.equal(pre['text-indent'], '-2ch', 'the "$ " hangs in the 2ch before the words on the first line only');
   assert.equal(of(rulesOf(read('chat.css')), '.tool.cc-shell .tool-in pre::before').content, "'$ '");
-  const mark = of(MARKS, `${PAGES} .tool.cc-shell .tool-in.one-line pre::after`);
+  const mark = of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in.one-line pre::after');
   assert.deepEqual([mark.top, mark.bottom, mark.left, mark.width], ['1lh', '0', 'calc(4px - .25ch)', '1.5ch'], 'from 2.25ch before the words, on the rows after the first');
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .tool-row pre').padding, '0 4px', 'the pre has nothing over its first row');
 });

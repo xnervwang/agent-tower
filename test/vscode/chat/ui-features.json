@@ -1571,4 +1571,6 @@
   "steps": ["claude-menu-rows"], "looks": ["claude-menu-rows-01-co-dark", "claude-menu-rows-02-support-dark", "claude-menu-rows-03-skills-dark", "claude-menu-rows-04-skills-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{"id": "claude-standing-bars-next-frame", "what": "A Claude Code page's body takes data-standing-bars in the frame after the probe's thin bar changes whether it takes room, as a system whose scroll bar setting changes makes it: made to float and then to take room again, the attribute follows each change and the page reports no ResizeObserver loop, the log's bar changing outside the observer's callback", "steps": ["claude-floating-bars"], "looks": ["claude-floating-bars-01-thin"], "settings": [], "commands": [], "views": []}
+,{ "id": "codex-shell-call-marks", "what": "A shell call's row on a Codex page with the marks a Claude Code page draws: a failed command's exit code as the round failure pill at weight 500, the arrows on the rows a wrapped command of one line runs onto, and a 1px box around a character that turns the text's direction.",
+  "steps": ["cx-cx101shared4"], "looks": ["cxs4-1-shell-marks"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

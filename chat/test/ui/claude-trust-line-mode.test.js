@@ -22,7 +22,7 @@ const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 const INK = fs.readFileSync(path.join(MEDIA, 'claude-error-ink.css'), 'utf8');
 const { topLevel } = require('./css-rules');
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 
 /* Every rule of a sheet as [selector, declarations], comments left out. */
 function rules(css) {

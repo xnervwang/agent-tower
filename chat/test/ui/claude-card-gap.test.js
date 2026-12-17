@@ -91,11 +91,11 @@ test('while the log holds the card, the bar\'s strip is clear over it, and the g
   assert.deepEqual(of(RULES, HC), { 'box-shadow': GROUND }, 'a high contrast theme\'s card has the ground alone');
   assert.ok(compare(specificity(HC), specificity(CARD)) > 0);
   const LOOK = rulesOf(read('claude-look.css'));
-  assert.equal(of(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
+  assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
   assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
-  assert.ok(compare(specificity(CARD), specificity('body:not([data-agent="Codex"]) .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
+  assert.ok(compare(specificity(CARD), specificity('body[data-agent] .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
   assert.ok(at('claude-card-gap.css') > at('claude-look.css'));
-  assert.equal(of(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled)')['border-radius'], '12px');
+  assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['border-radius'], '12px');
 });
 
 test('the ground covers the gap under the card\'s rounded corners, out to the card\'s sides', () => {

@@ -40,13 +40,13 @@ const want = (width, inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox=
 const ICONS = css.rulesOf(read('claude-panel-icons.css'));
 
 test('each icon is the panel\'s drawing, in a 16-unit square of round lines at the width of its size', () => {
-  const tokens = css.of(ICONS, P);
+  const tokens = css.of(ICONS, 'body[data-agent]');
   assert.deepEqual(Object.keys(tokens).sort(), Object.keys(DRAWN).sort(), 'the icons and nothing else');
   for (const [name, [width, inner]] of Object.entries(DRAWN)) {
     assert.match(tokens[name], /^url\("data:image\/svg\+xml,%3Csvg [^"]*"\)$/, `${name} is a data: URL`);
     assert.equal(svgOf(tokens[name]), want(width, inner), name);
   }
-  assert.deepEqual(ICONS.map((r) => r.selector), [P], 'set on every page but a Codex one, and nowhere else');
+  assert.deepEqual(ICONS.map((r) => r.selector), ['body[data-agent]'], 'set on every page, and nowhere else');
 });
 
 test('no other sheet draws these icons of its own, or the old drawings', () => {
@@ -115,9 +115,9 @@ test('the question card\'s "N more options": the panel\'s small arrow in the qui
 
 test('a request card\'s fold button: the panel\'s caret, down while open and up once folded', () => {
   const rules = css.rulesOf(read('claude-look.css'));
-  const open = css.of(rules, `${P} .permission:not(.settled) .perm-fold::before`);
+  const open = css.of(rules, 'body[data-agent] .permission:not(.settled) .perm-fold::before');
   for (const k of ['mask', '-webkit-mask']) assert.equal(open[k], 'var(--cc-sign-caret-down) center / 16px 16px no-repeat', k);
-  const folded = css.of(rules, `${P} .permission.folded:not(.settled) .perm-fold::before`);
+  const folded = css.of(rules, 'body[data-agent] .permission.folded:not(.settled) .perm-fold::before');
   for (const k of ['mask-image', '-webkit-mask-image']) assert.equal(folded[k], 'var(--cc-sign-caret-up)', k);
 });
 

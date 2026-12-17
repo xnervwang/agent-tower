@@ -15,7 +15,8 @@
    - In a shell call's command (claude-shell-words.js), the name of each program a command of several parts runs is in
      the strong ink at a weight of 600, on a Codex page too, and each character that turns the direction of the text
      around it, written as its escape, is boxed in a hairline of the colour the editor highlights such characters with
-     (command-odd.css --cc-odd-character-border), set into its room, with rounded corners and 2px at its sides.
+     (command-odd.css --cc-odd-character-border), set into its room, with rounded corners and 2px at its sides, on a
+     Codex page too.
    - In the folder after a file's name such an escape has the same box, 3px at its sides and 1px outside them, kept on
      one line (tool-file-row.js paintFolder).
    - A Monitor's fields under its command (claude-monitor-row.js), each name in the page's font and the quiet ink, its
@@ -27,7 +28,7 @@ body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [da
   font-weight: 600;
   color: var(--at-ink-strong);
 }
-body[data-agent="Claude Code"] .tool .tool-in pre [data-odd] {
+body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-odd] {
   outline: 1px solid var(--cc-odd-character-border);
   outline-offset: -1px;
   border-radius: 2px;

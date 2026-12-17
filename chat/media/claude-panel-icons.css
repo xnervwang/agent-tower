@@ -6,14 +6,15 @@
    drawing from its icon table, unchanged: a 16-unit square of lines with round ends and joins, 1.25 units wide for an
    icon at the size of a sign beside words (--cc-icon, 16px at the chat's 13px) and 1.67 for a small one (1px under the
    chat's size, to an even number: 12px at 13px), as the panel strokes the two sizes. The sheets of the parts that show
-   them size and colour them; a Codex page keeps its own.
+   them size and colour them, and say on which pages: a Codex page draws its own but where it shares a part's look
+   (claude-look.css's request card fold).
 
    --cc-sign-arrow-down, --cc-sign-arrow-up   small arrows, after the words of a row that shows more lines or options
    --cc-sign-caret-down, --cc-sign-caret-up   a card's fold button while it is open, and once it is folded
    --cc-sign-caret-down-small                 the small caret at the end of an answer that opens more
    --cc-sign-x                                a card's cancel button
    --cc-sign-warning                          a warning: a triangle with rounded corners, a stroke and a dot in it */
-body:not([data-agent="Codex"]) {
+body[data-agent] {
   --cc-sign-arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.625L8 13M12 9L8 13L4 9'/%3E%3C/svg%3E");
   --cc-sign-arrow-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.375L8 3M4 7L8 3L12 7'/%3E%3C/svg%3E");
   --cc-sign-caret-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E");

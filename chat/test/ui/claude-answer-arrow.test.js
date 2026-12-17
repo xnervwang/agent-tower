@@ -118,7 +118,7 @@ test('the arrow is drawn, not a glyph of the icon font: an empty box the size of
 
 test('a caret in a 16-unit square, 1.67 units wide with round ends and joins, pointing down', () => {
   const icons = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-panel-icons.css'), 'utf8'));
-  const svg = svgOf(Object.assign({}, ...icons.filter((r) => r.selector === P && !r.at.length).map((r) => r.decl))['--cc-sign-caret-down-small']);
+  const svg = svgOf(Object.assign({}, ...icons.filter((r) => r.selector === 'body[data-agent]' && !r.at.length).map((r) => r.decl))['--cc-sign-caret-down-small']);
   assert.equal(attr(svg, 'svg', 'viewBox'), '0 0 16 16');
   assert.deepEqual(['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].map((n) => attr(svg, 'svg', n)), ['none', 'black', '1.67', 'round', 'round']);
   assert.equal((svg.match(/<path /g) || []).length, 1, 'one line');

@@ -20,8 +20,8 @@
  * the pill's dot is the map's idle grey; the context ring has after it the share in use its name for a screen reader
  * gives, as the official panel's meter writes it, and nothing while it gives none. Then, the window itself as wide as each page, Work locally
  * shows its icon alone on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives
- * up its smallest controls' words where it is no wider than 300px. The channel setting goes back as it was, and the
- * tab closes.
+ * up its smallest controls' words where it is no wider than 300px. The goal is cleared with its bar's Clear goal, the
+ * channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -145,19 +145,20 @@ async function run(t) {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   await setting(QUIET, false).catch(() => {});
+  /* The page in front, found again: the first message of a new conversation starts its thread and reloads the page. */
+  const frame = () => until(async () => {
+    const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
+    if (!f) return null;
+    return (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
+  }, 30000);
+  let chat = null;
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'Goal pill stand-in', program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
-    /* The page in front, found again: the first message of a new conversation starts its thread and reloads the page. */
-    const frame = () => until(async () => {
-      const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
-      if (!f) return null;
-      return (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
-    }, 30000);
-    let chat = await frame();
+    chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
     /* The page at least as wide as the widest width read, so that its rules by the window's width (IDE context's icon
        alone in a window no wider than 302px) do not hide what each width shows: a side bar left wide is closed. */
@@ -231,6 +232,14 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     }
   } finally {
+    /* The goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step starts
+       does not come with it. */
+    const f = chat ? ((await frame()) || chat) : null;
+    if (f && await f.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) {
+      await f.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
+      const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
+      check(!!gone, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
+    }
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});

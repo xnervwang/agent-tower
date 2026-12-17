@@ -5378,6 +5378,10 @@ async function main() {
        Support, and the Slash commands dialog /skills opens with the skills first, in a dark and a light theme, on the
        stand-in claude program (lib/claude-menu-rows.js). */
     if (!real && step('claude-menu-rows')) await require('./lib/claude-menu-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A shell call's row on a Codex page with a Claude Code page's marks: a failed command's exit code pill, the arrows on
+       the rows a wrapped command runs onto, and the box of a character that turns the text's direction
+       (lib/cx-cx101shared4.js). */
+    if (!real && step('cx-cx101shared4')) await require('./lib/cx-cx101shared4').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
