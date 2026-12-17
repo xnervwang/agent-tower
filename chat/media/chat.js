@@ -13086,8 +13086,9 @@
     if (current) row.append(AGENT === 'Codex' ? icon('check') : drawnCheck());
     return row;
   }
-  /* The model in use's check on a Claude Code or OpenCode page, drawn as the Claude Code panel draws it: a stroke
-     heavier than the codicon's, its short arm longer and its corner lower. */
+  /* The check of the model or the mode in use on a Claude Code or OpenCode page, drawn as the Claude Code panel's new
+     look draws its menus' check: on 16 units in 1.25px strokes with round ends, its short arm longer and its corner
+     lower than the codicon's. */
   function drawnCheck() {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'model-check');
@@ -13096,12 +13097,12 @@
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-width', '1.25');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(SVG_NS, 'path');
-    p.setAttribute('d', 'M3.2 8.2l3.3 3.6 6.3-7.4');
+    p.setAttribute('d', 'M2.625 8L6.75 12.375L13.375 3.625');
     svg.append(p);
     return svg;
   }
@@ -13518,6 +13519,7 @@
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
+    /* A space between the two keys, as the panel writes them, where the keys run as words (claude-menu-inks.css). */
     keys.append(el('kbd', null, 'Shift'), document.createTextNode(' '), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
     /* No keys to move on with while the mode is pending: there is no mode to move on from. */
     head.append(el('span', 'mode-menu-title', 'Mode'), ...(SP && !modeSelect.value ? [] : [keys]));
@@ -13529,7 +13531,8 @@
       row.dataset.mode = m.value;
       const words = el('span', 'mode-row-words');
       words.append(el('span', 'menu-name', m.name), ...(m.description ? [el('span', 'menu-desc', m.description)] : []));
-      row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [icon('check')] : []));
+      /* The mode in use checked with the drawn check the model menu's model in use has, as the panel draws both. */
+      row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [drawnCheck()] : []));
       return row;
     });
     /* A mode Claude Code cannot switch to here stays listed, greyed with the reason, before Bypass permissions, as its

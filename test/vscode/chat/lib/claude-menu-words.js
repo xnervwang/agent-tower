@@ -10,7 +10,6 @@
  * variables it is worked out from, both resolved in the page.
  *
  *   "/" button   its tooltip Show command menu (/)
- *   mode         Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
  *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
  *   "/clear"     the program's /clear first, then Clear session under Session
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
@@ -20,9 +19,18 @@
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
  *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
  *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
- *                its line beside it where the list is 40em wide or more, its line under it where it is narrower
+ *                its line beside it where the list is 40em wide or more, its line under it where it is narrower; a
+ *                command's row 4px over and under its words and 8px at its sides with no room between the rows, the
+ *                name on lines 1.5 high and 12px clear of its line
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
+ *   mode menu    its head 4px over and under "Mode" and the keys, on one baseline, "Mode" on 18px lines, the keys in the
+ *                smaller type (.85 of the chat font) only outlined, 16.9px high with corners of 4px, "to switch" at weight
+ *                400; each row 5px in from the menu's sides with corners of 4px, its words 7px + a 20px icon place + 8px
+ *                in, the line of the mode in use running on under its check, which is the drawn one of the model menu;
+ *                Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
+ *   rail         the rail at the page's right edge over the bar that holds the menus, as the panel's lists go under its
+ *                navigation
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -104,7 +112,26 @@ function readDialog() {
   const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
   return { open: true, row: true, glass, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
     em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), pad: parseFloat(getComputedStyle(row).paddingLeft),
-    from: db.left - wb.left, under: db.top >= n.bottom - 0.5, level: Math.abs(n.top - db.top) };
+    from: db.left - wb.left, under: db.top >= n.bottom - 0.5, level: Math.abs(n.top - db.top),
+    rowH: wb.height, padY: [getComputedStyle(row).paddingTop, getComputedStyle(row).paddingBottom], padX: getComputedStyle(row).paddingRight,
+    listGap: getComputedStyle(row.closest('.cl-skill-list')).rowGap, nameLine: getComputedStyle(row.querySelector('.cl-skill-name')).lineHeight,
+    nameEnd: getComputedStyle(row.querySelector('.cl-skill-name')).paddingRight, descLines: Math.round(db.height / parseFloat(getComputedStyle(d).lineHeight)),
+    /* The height of the first command's row with a line of one line and no source under it, whose height the panel's
+       rows of that kind have. */
+    plainH: (() => {
+      const plain = [...content.querySelectorAll('.cl-skill-words.cl-option')].find((w) => {
+        const x = w.querySelector('.cl-skill-desc');
+        return x && !w.querySelector('.cl-skill-source') && x.textContent && Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)) === 1;
+      });
+      return plain ? plain.getBoundingClientRect().height : null;
+    })(),
+    rowParts: (() => {
+      const plain = [...content.querySelectorAll('.cl-skill-words.cl-option')].find((w) => !w.querySelector('.cl-skill-source'));
+      if (!plain) return null;
+      const b = plain.getBoundingClientRect(), c = getComputedStyle(plain);
+      return { name: (plain.querySelector('.cl-skill-name') || {}).textContent, rows: c.gridTemplateRows, border: [c.borderTopWidth, c.borderBottomWidth], minH: c.minHeight, lh: c.lineHeight,
+        parts: [...plain.children].map((x) => { const r = x.getBoundingClientRect(), xc = getComputedStyle(x); return { cls: x.className, top: r.top - b.top, h: r.height, display: xc.display, lh: xc.lineHeight, font: xc.fontSize }; }) };
+    })() };
 }
 
 /* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
@@ -120,6 +147,49 @@ function readEffort() {
     sliderTitle: slider ? slider.title : null, sliderTip: slider ? slider.dataset.tip || '' : '',
     slider: b && { left: b.left, right: b.right, bottom: b.bottom }, tip: t && { text: tip.textContent, left: t.left, right: t.right, top: t.top, width: t.width, height: t.height,
       radius: getComputedStyle(tip).borderTopLeftRadius, border: getComputedStyle(tip).borderTopWidth } };
+}
+
+/* In the page: the open mode menu's head and rows, and the stacking of the rail and the bar that holds the menus. */
+function readMode() {
+  const md = document.querySelector('.mode-menu');
+  if (!md || md.hidden) return null;
+  const cs = (e) => getComputedStyle(e);
+  const head = md.querySelector('.mode-menu-head'), title = md.querySelector('.mode-menu-title'), keys = md.querySelector('.mode-menu-keys');
+  const kbd = md.querySelector('.mode-menu-keys kbd');
+  const row = md.querySelector('.mode-row.current');
+  if (!head || !title || !kbd || !row) return null;
+  const m = md.getBoundingClientRect(), r = row.getBoundingClientRect(), k = kbd.getBoundingClientRect();
+  const words = row.querySelector('.mode-row-words'), desc = row.querySelector('.menu-desc'), check = row.lastElementChild;
+  const inner = m.left + parseFloat(cs(md).borderLeftWidth);
+  return {
+    chat: parseFloat(cs(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    headPad: [cs(head).paddingTop, cs(head).paddingBottom], align: cs(head).alignItems, titleLine: cs(title).lineHeight,
+    kbd: { size: parseFloat(cs(kbd).fontSize), height: k.height, radius: cs(kbd).borderTopLeftRadius, bg: cs(kbd).backgroundColor, shadow: cs(kbd).boxShadow },
+    switchWeight: cs(keys).fontWeight, keysText: keys.textContent,
+    row: { left: r.left - inner, right: (m.right - parseFloat(cs(md).borderRightWidth)) - r.right, radius: cs(row).borderTopLeftRadius,
+      words: words ? words.getBoundingClientRect().left - r.left : null, descRight: desc ? r.right - desc.getBoundingClientRect().right : null,
+      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '',
+      checkPath: check && check.querySelector('path') ? check.querySelector('path').getAttribute('d') : '', checkStroke: check ? check.getAttribute('stroke-width') : '' },
+    menuHeight: m.height, menuWidth: m.width,
+  };
+}
+
+/* In the page: whether the rail's first button is drawn over whatever opens in the bar under the log, tried with a
+   layer laid over the whole page from inside the bar; the rail shown for the try and put back as it was. */
+function readStack() {
+  const rail = document.getElementById('rail'), bottom = document.getElementById('bottom');
+  const btn = rail && rail.querySelector('.rail-btn');
+  if (!bottom || !btn) return null;
+  const was = rail.hidden;
+  rail.hidden = false;
+  const layer = document.createElement('div');
+  layer.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto;';
+  bottom.append(layer);
+  const r = btn.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  layer.remove();
+  rail.hidden = was;
+  return { over: !!hit && rail.contains(hit), hit: hit ? `${hit.tagName.toLowerCase()}#${hit.id}` : '', z: getComputedStyle(rail).zIndex };
 }
 
 async function run(t) {
@@ -142,13 +212,6 @@ async function run(t) {
 
     // MW1. The "/" button's tooltip.
     check(await f.evaluate(() => document.getElementById('slashBtn').title) === 'Show command menu (/)', 'the "/" button\'s tooltip is the panel\'s, Show command menu (/)');
-    const hand = await until(() => f.evaluate(() => {
-      const svg = document.querySelector('.mode-pick svg.mode-icon');
-      const p = svg && svg.querySelector('path');
-      return p ? { view: svg.getAttribute('viewBox'), stroke: svg.getAttribute('stroke-width'), d: p.getAttribute('d').slice(0, 24), size: svg.getBoundingClientRect().width } : null;
-    }), 15000, 200);
-    check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
-      'Manual\'s icon on the mode button is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
 
     // MW2. The program's /clear, found by its other names.
     const rowsOf = (m) => m.sections.flatMap((s) => s.rows.map((r) => `${s.title}: ${r.name}`));
@@ -224,6 +287,9 @@ async function run(t) {
           'the filter has a 16px magnifier 8px in from its left and its words 29px in, as the panel\'s', g);
         check(dlg.wide >= 40 ? near(dlg.from, dlg.pad + 12.5 * dlg.em + dlg.gap) && !dlg.under && dlg.level < 4 : dlg.under && near(dlg.from, dlg.pad),
           `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name on its baseline, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
+        check(dlg.padY[0] === '4px' && dlg.padY[1] === '4px' && dlg.padX === '8px' && dlg.listGap === '0px' && near(parseFloat(dlg.nameLine), 1.5 * dlg.em) && dlg.nameEnd === '12px'
+          && (dlg.under || (dlg.plainH !== null && near(dlg.plainH, 28, 1))),
+        `a command's row with a line of one line and no source under it is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide, 28px as the panel's: 4px over and under its words and 8px at its sides, no room between the rows, the name on lines 1.5 high and 12px clear of its line`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
         await f.press('.cl-slash-box .cl-search', 'Escape');
@@ -251,6 +317,37 @@ async function run(t) {
       const gone = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? null : x; }, 10000, 200);
       check(!!gone, 'the tip goes once the pointer leaves the slider', gone);
     }
+    await page.keyboard.press('Escape').catch(() => {});
+
+    // MW7. The mode menu's head and rows.
+    await f.click('.mode-pick:has(#mode)');
+    const md = await until(() => f.evaluate(readMode), 15000, 200);
+    if (check(!!md, 'the mode button opens the mode menu with the mode in use checked', md)) {
+      check(md.headPad[0] === '4px' && md.headPad[1] === '4px' && md.align === 'baseline' && near(parseFloat(md.titleLine), md.chat + 5),
+        'the head is 4px over and under "Mode" and the keys, the two on one baseline, "Mode" on the rows\' 18px lines', md);
+      check(near(md.kbd.size, md.chat * 0.85, 0.1) && near(md.kbd.height, 16.9) && md.kbd.radius === '4px' && md.kbd.bg === 'rgba(0, 0, 0, 0)' && md.kbd.shadow === 'none'
+        && md.switchWeight === '400' && md.keysText === 'Shift Tab to switch',
+      'the keys in the smaller type, only outlined, 16.9px high with corners of 4px, a space between them, and "to switch" at weight 400', md);
+      check(near(md.row.left, 5) && near(md.row.right, 5) && md.row.radius === '4px' && near(md.row.words, 7 + 20 + 8),
+        'each row 5px in from the menu\'s sides with corners of 4px, its words 7px, a 20px icon place and 8px in', md.row);
+      /* Manual's row whatever mode the conversation is in: the program may start it in another. */
+      const hand = await f.evaluate(() => {
+        const svg = document.querySelector('.mode-menu .mode-row[data-mode="default"] svg.mode-icon');
+        const p = svg && svg.querySelector('path');
+        return p ? { view: svg.getAttribute('viewBox'), stroke: svg.getAttribute('stroke-width'), d: p.getAttribute('d').slice(0, 24), size: svg.getBoundingClientRect().width } : null;
+      });
+      check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
+        'Manual\'s icon in the mode menu is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
+      check(/\bmodel-check\b/.test(md.row.check) && md.row.checkPath === 'M2.625 8L6.75 12.375L13.375 3.625' && md.row.checkStroke === '1.25'
+        && near(md.row.descRight, md.row.padRight) && near(md.row.padRight, 7),
+        'the mode in use has the model menu\'s drawn check, the panel\'s in 1.25px strokes, and its line runs on under it to the row\'s 7px padding', md.row);
+      await shot('menu-words-07-mode-menu', { features: ['claude-menu-words'], part: EDITOR,
+        expect: 'The mode menu over the message box at its right end: "Mode" at the top left and "Shift Tab to switch" at the top right, Shift and Tab each in a thin outlined box with no grey fill; under it the modes, the one in use with a thin check at the right, its line able to run on under the check. Rows with small rounded corners.' });
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    // MW8. The rail over what opens in the bar under the log.
+    const stack = await f.evaluate(readStack);
+    check(!!stack && stack.over, 'the rail at the right edge is drawn over what opens in the bar under the log, as the panel\'s lists go under its navigation', stack);
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await k.close(id);
@@ -259,4 +356,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLit, readFades, readCommandMark, readPrompt, readDialog, readEffort };
+module.exports = { run, readLit, readFades, readCommandMark, readPrompt, readDialog, readEffort, readMode, readStack };

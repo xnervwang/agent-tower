@@ -80,7 +80,7 @@ function readMenus() {
       head: head ? [cs(head).fontSize, cs(head).fontWeight, cs(head).color] : [], kbd: kbd ? [cs(kbd).fontWeight, cs(kbd).color] : [],
       chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
       otherIcon: other ? cs(other.firstElementChild).color : '', currentIcon: mc ? cs(mc.firstElementChild).color : '',
-      currentCheck: mc && mc.querySelector('.codicon-check') ? cs(mc.querySelector('.codicon-check')).color : '',
+      currentCheck: mc && mc.querySelector('.model-check') ? cs(mc.querySelector('.model-check')).color : '',
       planDrawn: !!plan && plan.firstElementChild && plan.firstElementChild.tagName.toLowerCase() === 'svg',
       boxEdge: box ? cs(box).borderTopColor : '', boxWant: box ? (() => { const s = document.createElement('div'); s.style.color = 'var(--box-mode)'; box.append(s); const v = getComputedStyle(s).color; s.remove(); return v; })() : '',
       boxOutline: box ? [cs(box).outlineStyle, cs(box).outlineWidth] : [], focusIn: !!box && box.contains(document.activeElement),

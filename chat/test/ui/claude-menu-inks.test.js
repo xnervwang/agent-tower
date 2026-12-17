@@ -71,7 +71,8 @@ test('the mode menu: a menu\'s shadow, 5px over and under its rows, its names on
   assert.equal(MENU.width, 'clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%)');
   assert.equal(MENU.width, set(`${CC} #modelMenu`, 'claude-look.css').width, 'as wide as the model menu');
   assert.ok(beats(`${CC} .mode-menu`, 'claude-menu-inks.css', '.mode-menu', 'chat.css'));
-  assert.equal(set(`${CC} .mode-menu .mode-row`)['padding-inline-start'], '11px');
+  const ROW = set(`${CC} .mode-menu .mode-row`);
+  assert.deepEqual([ROW['margin-inline'], ROW['padding-inline'], ROW.gap, ROW['border-radius']], ['5px', '7px', '8px', '4px']);
   const NAME = set(`${CC} .mode-menu .mode-row .menu-name`);
   assert.deepEqual([NAME['line-height'], NAME.color], ['18px', 'var(--cc-menu-ink)']);
   assert.ok(beats(`${CC} .mode-menu .mode-row .menu-name`, 'claude-menu-inks.css', '.mode-row-words .menu-name', 'chat.css'));
@@ -151,7 +152,7 @@ test('the page wires the effort slider to the Effort row of its model list', () 
 test('the model in use is checked with a drawn check in the strong ink on a Claude Code or OpenCode page, the codicon on a Codex page', () => {
   const js = read('chat.js');
   assert.match(js, /if \(current\) row\.append\(AGENT === 'Codex' \? icon\('check'\) : drawnCheck\(\)\);/);
-  assert.match(js, /function drawnCheck\(\) \{[^}]*'model-check'[^}]*'stroke-width', '1\.5'/);
+  assert.match(js, /function drawnCheck\(\) \{[^}]*'model-check'[^}]*'stroke-width', '1\.25'[^}]*'M2\.625 8L6\.75 12\.375L13\.375 3\.625'/, 'the panel\'s check, in 1.25px strokes');
   const CHECK = set(`${CC} #modelMenu .model-check`);
   assert.deepEqual([CHECK.flex, CHECK.width, CHECK.height, CHECK.color], ['none', '16px', '16px', 'var(--cc-menu-strong)']);
 });

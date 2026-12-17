@@ -29,7 +29,7 @@ function readMode() {
     line: line && line.getClientRects().length ? { kind: line.dataset.kind || '', words: text(line.querySelector('.cl-mode-line-words')), toggle: text(line.querySelector('.cl-mode-line-more')),
       link: text(line.querySelector('.cl-mode-line-link')), close: !!line.querySelector('.cl-mode-line-close') } : null,
     menu: menu && !menu.hidden ? [...menu.querySelectorAll('.mode-row')].map((r) => ({ mode: r.dataset.mode, name: text(r.querySelector('.menu-name')), desc: text(r.querySelector('.menu-desc')),
-      current: r.classList.contains('current'), checked: !!r.querySelector('.codicon-check') })) : null,
+      current: r.classList.contains('current'), checked: !!r.querySelector('.codicon-check, .model-check') })) : null,
   };
 }
 

@@ -115,6 +115,23 @@ body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
   grid-row: auto;
 }
+/* A command's row as tight as the panel's: 4px over and under its words, 8px at its sides, the rows one under the
+   other with no room between them, the name on lines 1.5 high and 12px clear of the line beside it inside its column,
+   so that the line starts where the column ends. The name keeps to the first of the row's lines: spanning the line
+   and the source under it as well, it would make the grid share its height out over both and the row grow by half a
+   line. */
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-list:has(> .cl-skill > .cl-option) {
+  gap: 0;
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words.cl-option {
+  padding: 4px 8px;
+  column-gap: 0;
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words.cl-option .cl-skill-name {
+  grid-row: auto;
+  padding-inline-end: 12px;
+  line-height: 1.5;
+}
 @container (width >= 40em) {
   body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
     grid-template-columns: minmax(0, 12.5em) minmax(0, 1fr);
