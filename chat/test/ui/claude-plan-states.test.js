@@ -7,8 +7,7 @@
  * A Claude Code page in plan mode and around a plan, as the Claude Code panel draws them (media/claude-plan-states.css,
  * media/chat.js paintModePill and modeIcon, src/engines/claude/session-changes.js): the stop button in the plan mode
  * colour, plan mode's own drawn icon on the mode pill, the plan file left out of the session's changes, a plan row's
- * title wrapped whole, the auto mode notice without a bottom edge in a high contrast theme, and a failed turn's error
- * words at weight 500 in the error ink.
+ * title wrapped whole, and a failed turn's error words at weight 500 in the error ink.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,10 +59,6 @@ test('a plan row\'s title wraps whole, and is underlined in a high contrast them
   assert.match(wrap, /white-space: normal;/);
   assert.match(wrap, /overflow: visible;/);
   assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
-});
-
-test('in a high contrast theme the auto mode notice has no bottom edge of its own', () => {
-  assert.match(rule('body.vscode-high-contrast .cl-mode-line'), /border-bottom-width: 0;/);
 });
 
 test('a failed turn\'s error words are at weight 500 in the error ink', () => {

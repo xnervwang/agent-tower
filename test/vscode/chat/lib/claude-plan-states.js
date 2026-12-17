@@ -49,7 +49,7 @@ async function run(t) {
     const theme = { bg: want.backgroundColor, ink: want.color };
     probe.remove();
     const st = getComputedStyle(stop);
-    const pill = document.querySelector('.mode-pick > :first-child');
+    const pill = document.getElementById('mode').closest('.mode-pick').firstElementChild;
     const link = document.querySelector('#log .permission:not(.settled) .ask-plan-line > [role="link"]');
     const ls = link && getComputedStyle(link);
     return { theme, stop: { bg: st.backgroundColor, ink: st.color }, pill: pill ? { tag: pill.tagName.toLowerCase(), mode: pill.dataset.mode || '',

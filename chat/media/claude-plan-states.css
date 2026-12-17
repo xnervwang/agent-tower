@@ -2,8 +2,8 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code page in plan mode and around a plan, as the Claude Code panel draws them, after chat.css,
-   claude-permission-mode.css and the sheets whose rules for these parts it replaces. */
+/* A Claude Code page in plan mode and around a plan, as the Claude Code panel draws them, after chat.css and the sheets
+   whose rules for these parts it replaces. */
 
 /* In plan mode the stop button is filled in the plan mode colour, the theme's button colour, the focus colour in a high
    contrast theme, with the button's ink (chat.js paintModePill names the mode on the page). */
@@ -34,12 +34,6 @@ body:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,
 body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
   text-decoration: underline;
-}
-
-/* In a high contrast theme the auto mode notice over the message box has no edge of its own at its bottom: the message
-   box's edge is under it, as on the panel. */
-body.vscode-high-contrast .cl-mode-line {
-  border-bottom-width: 0;
 }
 
 /* On a Claude Code or OpenCode page "API Error" and the other words that name a failed turn's error are in the panel's
