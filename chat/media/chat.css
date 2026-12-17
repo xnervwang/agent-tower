@@ -2874,6 +2874,56 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   padding: 6px 10px;
   border-left: 2px solid var(--rule);
 }
+/* On a Claude Code or OpenCode page a compaction's line is the Claude Code panel's: 8px over and under, its words in
+   the quiet ink at 12/13 of the chat's size on 18px lines, centred and balanced where they wrap, between two wavy lines
+   7px high in the strong hairline, each clipped away where it would be under 26px, 12px left before the words and 8px
+   after them. Its summary opens 20px in, after a 1px rule and 10px, at the chat's size. */
+body:not([data-agent="Codex"]) .compaction {
+  margin: 0;
+  padding: 8px 0;
+}
+body:not([data-agent="Codex"]) .compaction-line {
+  gap: 0;
+  margin: -4px 0;
+  padding: 4px 0;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 18px;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .compaction-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+body:not([data-agent="Codex"]) .compaction-line::before,
+body:not([data-agent="Codex"]) .compaction-line::after {
+  flex: 1 1 0;
+  height: 7px;
+  border-top: none;
+  background-color: var(--at-hairline-strong);
+  mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / auto 7px round no-repeat;
+  clip-path: inset(0 max(12px, (26px - 100%) * 99) 0 0);
+}
+body:not([data-agent="Codex"]) .compaction-line::after {
+  clip-path: inset(0 0 0 max(8px, (26px - 100%) * 99));
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .compaction-line::before,
+  body:not([data-agent="Codex"]) .compaction-line::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+body:not([data-agent="Codex"]) .compaction-summary {
+  margin-top: 0;
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+body:not([data-agent="Codex"]) .compaction-summary .md {
+  margin-left: 20px;
+  padding: 6px 0 6px 10px;
+  border-left: 1px solid var(--rule);
+}
 
 /* A plan Codex proposes: a card of its Markdown under the row's time, cut at about twenty lines until Expand plan. */
 .plan-box {
@@ -9125,56 +9175,6 @@ body .compaction.has-summary.open .compaction-label::after {
 }
 body .compaction-summary > summary {
   display: none;
-}
-/* On a Claude Code or OpenCode page a compaction's line is the Claude Code panel's: 8px over and under, its words in
-   the quiet ink at 12/13 of the chat's size on 18px lines, centred and balanced where they wrap, between two wavy lines
-   7px high in the strong hairline, each clipped away where it would be under 26px, 12px left before the words and 8px
-   after them. Its summary opens 20px in, after a 1px rule and 10px, at the chat's size. */
-body:not([data-agent="Codex"]) .compaction {
-  margin: 0;
-  padding: 8px 0;
-}
-body:not([data-agent="Codex"]) .compaction-line {
-  gap: 0;
-  margin: -4px 0;
-  padding: 4px 0;
-  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  line-height: 18px;
-  color: var(--at-ink-quiet);
-}
-body:not([data-agent="Codex"]) .compaction-label {
-  flex: 0 1 auto;
-  min-width: 0;
-  text-align: center;
-  text-wrap: balance;
-}
-body:not([data-agent="Codex"]) .compaction-line::before,
-body:not([data-agent="Codex"]) .compaction-line::after {
-  flex: 1 1 0;
-  height: 7px;
-  border-top: none;
-  background-color: var(--at-hairline-strong);
-  mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / auto 7px round no-repeat;
-  clip-path: inset(0 max(12px, (26px - 100%) * 99) 0 0);
-}
-body:not([data-agent="Codex"]) .compaction-line::after {
-  clip-path: inset(0 0 0 max(8px, (26px - 100%) * 99));
-}
-@media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .compaction-line::before,
-  body:not([data-agent="Codex"]) .compaction-line::after {
-    forced-color-adjust: none;
-    background-color: CanvasText;
-  }
-}
-body:not([data-agent="Codex"]) .compaction-summary {
-  margin-top: 0;
-  font-size: var(--vscode-chat-font-size, 13px);
-}
-body:not([data-agent="Codex"]) .compaction-summary .md {
-  margin-left: 20px;
-  padding: 6px 0 6px 10px;
-  border-left: 1px solid var(--rule);
 }
 /* The line once a rewind put the code back (chat.js fillOther): a dash before it, or a warning sign where it left
    files alone, its first words standing out. */

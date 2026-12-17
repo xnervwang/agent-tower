@@ -44,7 +44,7 @@ test('a turn whose last row is a call you stopped has no Interrupted row, on a C
 });
 
 test('the plan bar of a Claude Code or OpenCode page is on the menu background with 8px corners; Codex keeps its look', () => {
-  assert.match(BAR, /'body:not\(\[data-agent="Codex"\]\) \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
+  assert.match(BAR, /'body\[data-agent="Claude Code"\] \[' \+ MARK \+ '\],body\[data-agent="OpenCode"\] \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
   assert.match(BAR, /background:var\(--vscode-input-background, #252526\);'\n\s*\+ 'border:1px solid [^']*border-radius:6px;'/, 'the base rule, which Codex keeps');
 });
 
