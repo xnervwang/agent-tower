@@ -543,8 +543,8 @@ function createHost(deps) {
   /* `rec.work` keeps the latest event of each piece of work that still runs, and the latest pending event, whole: a
      window that attaches gets them (attach's `work`), as no later event repeats them and a reload of the conversation
      starts its ring again from the engine's record. It also keeps the end of each claude --bg session and of each
-     subagent that handed back a report, the MAX_ENDED_WORK latest, which the agent map goes on showing (as the session
-     manager keeps them, chat/src/host/session-manager.js). */
+     subagent that handed back a report, and of each other subagent of a Claude Code conversation, the MAX_ENDED_WORK
+     latest, which the agent map goes on showing (as the session manager keeps them, chat/src/host/session-manager.js). */
   function track(rec, ev) {
     if (ev.type === 'background') {
       const k = `command:${ev.id}`;
@@ -568,9 +568,10 @@ function createHost(deps) {
         rec.over.add(k);
         if (rec.over.size > MAX_OVER) rec.over.delete(rec.over.values().next().value);
         rec.background.delete(k);
-        /* An end without a report leaves the report an earlier end gave. */
+        /* An end without a report leaves the report an earlier end gave. A Claude Code conversation's subagent that
+           ended with no report is kept too, as the session manager keeps it for the agent map. */
         if (typeof ev.summary === 'string' && ev.summary.trim()) keepEnded(rec, k, ev);
-        else if (!endedWork(rec.work.get(k))) rec.work.delete(k);
+        else if (!endedWork(rec.work.get(k))) { if (rec.engine === 'claude') keepEnded(rec, k, ev); else rec.work.delete(k); }
       }
     } else if (ev.type === 'pending') { rec.pending = pendingItems(ev); rec.work.set('pending', ev); }
   }

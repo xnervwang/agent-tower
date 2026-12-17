@@ -33,7 +33,8 @@ const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
    left-running.js); every other kind (a shell command, a Monitor) is a background command, 'command'. */
 const OWN_KINDS = new Set(['detached', 'worker', 'session']);
 const SHELL_KINDS = new Set(['shell', 'command']);
-/* How many ended claude --bg sessions and background subagents with a report a conversation keeps for its map. */
+/* How many ended claude --bg sessions and subagents (background ones with a report; any, in a Claude Code
+   conversation) a conversation keeps for its map. */
 const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
 const MAX_OVER = 200;
@@ -148,6 +149,10 @@ function detailsOf(kind, ev) {
   return out;
 }
 
+/* Whether the conversation of entry `e` keeps each subagent that ended, with a report or not (keepEnded()): a Claude
+   Code conversation's, whose agent map lists them as Claude Code's panel does. */
+const keepsEveryEnd = (e) => { try { return !!e.conversation && e.conversation.engine === 'claude'; } catch (_) { return false; } };
+
 /* Keeps `b` among the ended entries of `e` under `key`, newest last, dropping the oldest past MAX_ENDED. */
 function keepEnded(e, key, b) {
   e.ended.delete(key);
@@ -229,8 +234,8 @@ function createSessionManager(deps) {
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
     };
-    /* Kept for the agent map, which shows them until they are gone: the claude --bg sessions and background subagents
-       that ended (newest last), and the prompts the conversation scheduled. Left out when there are none, as they
+    /* Kept for the agent map, which shows them until they are gone: the claude --bg sessions and subagents that ended
+       (newest last; keepsEveryEnd()), and the prompts the conversation scheduled. Left out when there are none, as they
        neither run nor keep the conversation's dot green. */
     if (e.ended.size) out.ended = [...e.ended.values()].map((b) => ({ ...b }));
     if (e.scheduled.length) out.scheduled = e.scheduled.map((x) => ({ ...x }));
@@ -442,6 +447,23 @@ function createSessionManager(deps) {
               ...(counted ? { tokens: counted } : {}), ...(transcript ? { transcript } : {}), ...(model ? { model } : {}) });
             break;
           }
+          /* A Claude Code conversation keeps every subagent that ended, one it waited for and one with no report too, as
+             Claude Code's panel goes on listing it on the agent map ("Finished · 45s · 13.7k tokens") and keeps the
+             map's pill once nothing runs. An end heard again keeps when it first ended and the report an earlier end
+             gave. */
+          if (keepsEveryEnd(e)) {
+            const prior = e.ended.get(key);
+            const tokens = counted || (prior ? num(prior.tokens) : 0);
+            const file = transcript || (prior ? text(prior.transcript, 1000) : '');
+            const named = model || (prior ? text(prior.model, 200) : '');
+            const b = { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : prior ? prior.title : ''), pid: 0,
+              since: num(ev.startedAt) || (was ? was.since : prior ? prior.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done',
+              ...(prior && prior.summary ? { summary: prior.summary } : {}), endedAt: !had && prior ? prior.endedAt : at,
+              ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}) };
+            if (prior && JSON.stringify(prior) === JSON.stringify(b)) return;
+            keepEnded(e, key, b);
+            break;
+          }
           if (!had) return;
         }
         break;
@@ -511,7 +533,7 @@ function createSessionManager(deps) {
       /* Whether a turn runs, from turnStart to turnEnd; one opened working or waiting is taken to run one. */
       e.turnRuns = (e.state === 'working' || e.state === 'waiting') && !e.afterTurn;
       /* A conversation opened again, as after a reload while the conversation host kept it: no later event repeats the
-         work it left running, nor the claude --bg sessions and the subagents with a report that ended. The host's own
+         work it left running, nor the claude --bg sessions and the subagents that ended and are kept. The host's own
          account of them (workLeft()) is taken where there is one. Without it, a Claude Code conversation's comes from
          the events it gave so far (conversation.saved); another's from what its engine sent while its history was read
          (conversation.sinceHistory), as Codex sends the background terminals of a conversation it opens again. */
