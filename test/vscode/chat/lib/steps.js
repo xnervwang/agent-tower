@@ -343,6 +343,7 @@ const NEEDS = {
   'claude-card-states': [],
   'opencode-request-escape': [],
   'cx-replyimg': [],
+  'cx-apprmenu': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

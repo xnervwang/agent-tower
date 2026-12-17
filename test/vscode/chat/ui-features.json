@@ -1137,4 +1137,6 @@
   "commands": ["agentTower.chat.newOpenCodeConversation"], "views": [] }
 ,{ "id": "codex-reply-image-limit", "what": "On a Codex page a reply's local image is held to the 8 MB limit of the Claude Code and OpenCode pages: one within it is drawn, and in place of a larger file, a real PNG or bytes that are no image, the page says the file's size is over the 8 MB limit for images, as the Claude Code page does (chat/test/ui/codex-panel-replyimg.test.js)",
   "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-approval-menu-look", "what": "On a Codex page the approval mode menu is drawn as Codex's permissions dropdown: the input surface at 90% with no border and a 16px radius, its question at 12px, each mode's name at 12px over its description at 11px in the description colour, wrapping rather than cut short on a narrow page, Full access in Codex's warm yellow, rows about 38px high, and opened by a click no row lit, the arrows still going through the rows (chat/test/ui/codex-panel-cxapprmenu.test.js)",
+  "steps": ["cx-apprmenu"], "looks": ["cx-apprmenu-541", "cx-apprmenu-262"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
