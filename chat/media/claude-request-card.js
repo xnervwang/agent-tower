@@ -133,18 +133,39 @@
     return p.replace(win ? /(?!^)([\\/])(\.?[\\/])+/g : /(\/)(\.?\/)+/g, '$1');
   }
 
+  /* The name at the end of a path that the card's folder line leaves out, with the separator before it: one to 64
+     letters, digits, "_", ".", "@" or "-" after a forward slash, or after either slash in a Windows path or any path
+     when the conversation's folder is a Windows one. A slash the path starts with is not one before a name. */
+  const PLAIN_NAME = /(^|(?<=.)\/)[\w.@-]{1,64}$/;
+  const PLAIN_NAME_WINDOWS = /(^|(?<=.)[\\/])[\w.@-]{1,64}$/;
+  /* A backslash and the name after it that read as the code of a mark that turns the direction of text, "\u200E". */
+  const CODED_MARK = /^\\u(?:061C|200[EF]|202[A-E]|206[6-9])/;
+  /* The pattern of the name the folder line of a file at `path` leaves out (`windows` as in singleSeparators). */
+  function plainNameOf(path, windows) {
+    return !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(path) ? PLAIN_NAME_WINDOWS : PLAIN_NAME;
+  }
+  /* Whether the folder line of a file at `path` names the file too, as the Claude Code panel's new look writes one
+     whose name is not plain (PLAIN_NAME): a space, a letter of another script, a bracket, a backslash where it is not
+     a separator, or more than 64 characters; or one whose name, with the backslash before it, reads as a coded mark
+     (CODED_MARK). */
+  function namesFile(path, windows) {
+    const p = String(path || '');
+    const m = plainNameOf(p, windows).exec(p);
+    return !m || CODED_MARK.test(m[0]);
+  }
+
   /* The folder a file is in, as the card names it: within the conversation's folder relative to it (`inFolder` gives
      the path the page shows), else in full; the folder in full for a file right in the conversation's folder. Its runs
-     of separators and "." names are written as one separator first (singleSeparators, `windows` as there). */
+     of separators and "." names are written as one separator first (singleSeparators, `windows` as there). A file
+     whose name the line names too (namesFile) is named by its whole path that way, its name at the end. */
   function folderOf(path, inFolder, windows) {
-    const p = singleSeparators(String(path || ''), windows);
-    const dir = (s) => {
-      const t = s.replace(/[\\/]+$/, '');
-      const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
-      return i < 0 ? '' : t.slice(0, i) || t.slice(0, 1);
-    };
+    const raw = String(path || '');
+    const p = singleSeparators(raw, windows);
+    const plain = plainNameOf(raw, windows);
+    const named = namesFile(raw, windows);
+    const dir = (s) => (named ? s : s.replace(plain, ''));
     const shown = typeof inFolder === 'function' ? String(inFolder(p) || '') : p;
-    return dir(shown) || dir(p);
+    return dir(shown) || dir(p) || p;
   }
 
   /* Folder `folder` cut after each slash or backslash, the pieces the card's folder line may wrap between, as the
@@ -301,7 +322,7 @@
     return rest;
   };
   /*
-   * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder,
+   * How the card shows request `req` to edit or write a file, or null for any other request: { change, folder, named,
    * effect, counts, note, version, notApplied, hidesChange }. `change` is the change it shows, its rows as the card
    * has them; `counts` { added, removed, rough? } or null, `rough` when the change's lines were too many to compare in
    * full; `note` what it says of a review (`review`, reviewOf's), with
@@ -309,7 +330,8 @@
    * (`notApplied`: drawn without colour), and once all of it is rejected it is not shown at all (`hidesChange`) until
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
    * of its own old and new strings, which the card shows as Claude's change; an Edit's rows have no line numbers.
-   * `windows` says the conversation's folder is a Windows one (folderOf).
+   * `windows` says the conversation's folder is a Windows one (folderOf). `named` says the folder names the file too
+   * (namesFile).
    */
   function fileCard(req, change, review, claudes, inFolder, own, windows) {
     const r = req && typeof req === 'object' ? req : {};
@@ -330,6 +352,7 @@
     return {
       change: shown,
       folder: folderOf(r.path, inFolder, windows),
+      named: namesFile(r.path, windows),
       effect: fileEffect(tool, change, r.hasDiff === true),
       counts,
       note,
@@ -758,6 +781,6 @@
     return folded ? 'claim' : 'decline';
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, namesFile, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, cardEscape, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

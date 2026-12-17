@@ -307,6 +307,17 @@ const NEEDS = {
   'claude-diff-open-box': [],
   'claude-stop-kinds': [],
   'claude-count-fold': [],
+  'claude-waiting-mark': [],
+  'claude-done-dot': [],
+  'claude-read-empty': [],
+  'claude-ended-caret-path': [],
+  'claude-ask-first-view': [],
+  'claude-shell-box-gap': [],
+  'claude-shared-indent': [],
+  'claude-reply-room': [],
+  'claude-card-folder-names': [],
+  'claude-shell-box': [],
+  'claude-cut-colors': [],
   'claude-card-escape': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

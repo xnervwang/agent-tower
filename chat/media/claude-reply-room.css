@@ -1,0 +1,25 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The room Copy and Bookmark keep under a reply of a Claude Code page that is not the last one (chat.js markLines puts
+   data-acts-room on it, P.replyRooms), as the Claude Code panel's new look keeps their row there. Hidden at rest, the
+   row keeps its place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves
+   nothing; the place is a smaller one than under the last reply:
+   - turn-end, your next message right after the reply: the row 3px under the words, and your message's box 12px under
+     the row, 37px under the words, as on the panel (37.5px there under a reply whose height ends on a half pixel, as the
+     panel rounds each of its rows up to a whole pixel);
+   - in-turn, another row of the reply's turn after it (the line saying the model switched): the row right under the
+     words and that row right under the row, 22px under the words, as on the panel (22.5px there likewise). */
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] {
+  padding-bottom: 0;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] > .reply-acts {
+  margin-top: 3px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
+  margin-top: 12px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
+  margin-top: 0;
+}

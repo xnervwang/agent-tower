@@ -182,6 +182,12 @@ const STYLES = Object.freeze([
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
+  /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, after chat.css, whose rules for
+     the reply's room and your message's it replaces there. */
+  ['media', 'claude-reply-room.css'],
+  /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
+     display of the title it replaces. */
+  ['media', 'claude-file-named.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -262,6 +268,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
+  /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
+  ['media', 'claude-shell-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],

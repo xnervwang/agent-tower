@@ -350,9 +350,9 @@
       if (!!s.notApplied() !== s.opts.notApplied || (s.footed && !!(s.open && s.open()) !== s.opened)) s.draw();
     }
     /* What paints the lines fold `kept` shows (media/chat.js drawChange's painter): `painter`, then each line dressed
-       (claude-line-cut.js). */
+       (claude-line-cut.js), as a whole file's where it is one. */
     function dressOf(kept, painter) {
-      return LC ? LC.painterOf(doc, kept.change.rows, painter) : painter;
+      return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole)) : painter;
     }
     function showAll(box) {
       const s = state.get(box);
@@ -497,13 +497,18 @@
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a
-     change whose rows are `rows`: the change's painter given all of them, each row shown painted as its row in them. */
+     change whose rows are `rows`: the change's painter given all of them, each row shown painted as its row in them,
+     its colours, where that painter gives those of rows as drawn (its colorsOf, claude-card-diff.js), those of the rows
+     shown as the fold gives them, a line cut short coloured from what it keeps of it, as the panel's new look colours
+     the lines it draws. */
   function painterOf(kept, painter, rows) {
     if (!painter) return null;
     return () => {
       const paint = painter(rows);
-      if (!paint || kept.index.every((x, i) => x === i)) return paint;
-      return (i, text) => paint(kept.index[i], text);
+      if (!paint) return paint;
+      const drawn = typeof paint.colorsOf === 'function' ? paint.colorsOf(kept.change.rows) : null;
+      if (!drawn && kept.index.every((x, i) => x === i)) return paint;
+      return drawn ? (i, text) => paint(kept.index[i], text, drawn.get(i) || []) : (i, text) => paint(kept.index[i], text);
     };
   }
 

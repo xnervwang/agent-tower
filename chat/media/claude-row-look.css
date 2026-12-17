@@ -269,10 +269,43 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
     position-visibility: no-overflow;
   }
 }
+/* A shell call's box starts 6px under what is over it, the call's row or the line under the row that says the user
+   changed the command, as the panel's new look sets every call's box; a Codex page keeps chat.css's 4px. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  margin-top: 6px;
+}
 /* A shell call's command after its "$ " in the panel's reading ink (claude-look.css --cc-ink-read), as the Claude Code
    panel draws a Bash row's command: in a dark theme the text colour at a lightness of at least .79, then .07 lighter up
    to .9; in a light one .04 darker down to .24; in a high contrast one the text colour itself. The "$ " before it has
    its own quiet colour (chat.css). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in pre {
   color: var(--cc-ink-read, var(--vscode-foreground));
+}
+/* A shell call's box has a 1px edge, as the Claude Code panel's new look draws a Bash row's box: in a dark theme the
+   page's background at a lightness of .32, shown only while the page is darker than .2 and gone on one lighter than
+   that (--cc-well-border); in a light theme the page's hairline; in a high contrast one the contrast border. The line
+   between the command and what it printed is the panel's text colour at 14%, the contrast border in a high contrast
+   theme (--cc-box-divider). Outside a high contrast theme a command of one row (the input row's `one-row`,
+   claude-shell-box.js) has no line under it, and what it printed starts 6px higher; not where the row says why the call
+   failed for Claude (claude-tool-notes.js). */
+body:not([data-agent="Codex"]) {
+  --cc-well-border: oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1));
+  --cc-box-divider: color-mix(in srgb, var(--cc-primary, var(--at-fg)) 14%, transparent);
+}
+body:not([data-agent="Codex"]).vscode-light {
+  --cc-well-border: var(--at-hairline);
+}
+body:not([data-agent="Codex"]).vscode-high-contrast {
+  --cc-well-border: var(--vscode-contrastBorder);
+  --cc-box-divider: var(--vscode-contrastBorder);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  border: 1px solid var(--cc-well-border);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
+  border-top-color: var(--cc-box-divider);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row {
+  margin-top: -6px;
+  border-top: none;
 }

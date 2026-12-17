@@ -13,7 +13,8 @@
  * - At the row's right, once the call is done, the lines its result gave ("lines 1-5", "line 7"), counted by the engine
  *   (display.lines, src/engines/claude/read-lines.js): where the call asked for no range of its own after the file's
  *   name, and only when the result is all the lines the limit asked for, or the program cut the file short (endWords).
- *   A read of a whole file, or of fewer lines than its limit, says nothing there.
+ *   A read of a whole file, or of fewer lines than its limit, says nothing there. A read of an empty file says
+ *   "Empty file" there instead, where the call asked for no range of its own after the file's name.
  */
 (function (root, factory) {
   const api = factory();
@@ -61,6 +62,7 @@
     const range = rangeOf(item.input);
     if (range.words && range.end !== undefined) return '';
     const lines = item.display && typeof item.display === 'object' ? item.display.lines : null;
+    if (lines && lines.empty === true) return 'Empty file';
     const from = lines ? lines.from : NaN;
     const count = lines ? lines.count : 0;
     if (!Number.isSafeInteger(from) || !Number.isSafeInteger(count) || count < 1) return '';

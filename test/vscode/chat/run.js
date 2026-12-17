@@ -4522,6 +4522,56 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The one waiting mark of a Claude Code and an OpenCode page: declared once among the page's style rules, the
+       waiting row's dot and the folded card's dot of a Claude Code page in it in Dark 2026, Light 2026 and both high
+       contrast themes, an OpenCode page's folded card's dot in it and its waiting row's dot grey, on the stand-in
+       claude program and a made-up OpenCode turn (lib/claude-waiting-mark.js). */
+    if (!real && step('claude-waiting-mark')) await require('./lib/claude-waiting-mark').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The dot of a Claude Code row that ended well, a command run without asking, one allowed from its card, the answered
+       question and Focus view's lines, in Claude's green as the panel's new look draws it, in a dark, a light and both
+       high contrast themes, on the stand-in claude program (lib/claude-done-dot.js). */
+    if (!real && step('claude-done-dot')) await require('./lib/claude-done-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* "Empty file" at the right of a Claude Code Read's row for a file with nothing in it, where "lines 1-5" goes, as the
+       Claude Code panel's new look writes it, in a dark, a light and both high contrast themes, on the stand-in claude
+       program (lib/claude-read-empty.js). */
+    if (!real && step('claude-read-empty')) await require('./lib/claude-read-empty').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The line of the caret after a Claude Code Edit's Declined pill and after its count: one open line through (6,4),
+       (10,8) and (6,12) of its 16-unit box, drawing the same pixels as a polyline through those points, the panel's
+       small icon in the row's quiet ink, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-ended-caret-path.js). */
+    if (!real && step('claude-ended-caret-path')) await require('./lib/claude-ended-caret-path').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code request that comes before the first message, as the Claude Code panel's new look lays it out: the
+       auto mode line stays over the card, and the card's view takes off the bar's blocks but not the button to the
+       latest message, in a dark and a light theme and in Manual, on the stand-in claude program asking first
+       (lib/claude-ask-first-view.js). */
+    if (!real && step('claude-ask-first-view')) await require('./lib/claude-ask-first-view').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* A shell call's box 6px under what is over it on a Claude Code page about 393 pixels wide, as the Claude Code
+       panel's new look sets every call's box: under the name line of a Bash row, and under "Claude's request, before it
+       was changed" of a row whose command the user changed, in Dark 2026, Light 2026 and both high contrast themes, on
+       the stand-in claude program (lib/claude-shell-box-gap.js). */
+    if (!real && step('claude-shell-box-gap')) await require('./lib/claude-shell-box-gap').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The indent a Claude Code Edit's or Write's lines share taking no room on its row, a line's own indent drawn as room
+       where it holds a long word, and the lines copied whole, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-shared-indent.js). */
+    if (!real && step('claude-shared-indent')) await require('./lib/claude-shared-indent').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, as the Claude Code panel's new
+       look keeps it: your next message's box 37px under the words of the reply before it, the line saying the model
+       switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
+       without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
+    if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
+       its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
+       held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */
+    if (!real && step('claude-card-folder-names')) await require('./lib/claude-card-folder-names').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code shell call's box with the edge the Claude Code panel's new look gives it, and the line between its
+       command and its output left out under a command of one row, in Dark 2026, Light 2026, both high contrast themes and
+       Dark Modern, on the stand-in claude program (lib/claude-shell-box.js). */
+    if (!real && step('claude-shell-box')) await require('./lib/claude-shell-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The colours of a Claude Code Edit's and Write's long lines cut short on their rows, as the new look colours the
+       lines it draws: a line cut off its end in its kinds' colours, one cut off at its start in none, the lines around
+       them in colour, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-cut-colors.js). */
+    if (!real && step('claude-cut-colors')) await require('./lib/claude-cut-colors').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Esc with the focus on a waiting Claude Code card's answers declines it as Esc in its box does, the row ending in
        Declined and the box's words going to the message box; on a folded card, and for a held key's repeat, it does
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
