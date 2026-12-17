@@ -38,7 +38,8 @@ const PARTS = Object.freeze({
 /* Gives the focus to what `sel` finds, as the keyboard would (from the message box, which holds the keyboard's focus,
    so that the focus a script moves on from it is the keyboard's too), and reads it then: whether it shows the keyboard's focus,
    its outline, corners, colour and box, its ::after's, the box of its words, their decoration, and the row's Open diff;
-   with what the page's focus ring is (--at-focus-outline) and the theme. `focus` false reads it without the focus. */
+   with what the page's focus ring is (--at-focus-outline) and the theme. `focus` false reads it without the focus,
+   'keep' with the focus where it is. */
 function readFocus({ sel, focus }) {
   const cls = document.body.classList;
   const theme = cls.contains('vscode-light') ? 'light' : 'dark';
@@ -50,7 +51,7 @@ function readFocus({ sel, focus }) {
   probe.remove();
   const el = document.querySelector(sel);
   if (!el) return { theme, ring, missing: sel };
-  if (focus) {
+  if (focus === 'keep') { /* as it is */ } else if (focus) {
     const box = document.getElementById('input');
     if (box) box.focus();
     el.focus();
@@ -64,7 +65,8 @@ function readFocus({ sel, focus }) {
   const row = el.closest('.tool');
   const diff = row && row.querySelector(':scope > .tool-head > .tool-act.tool-open-diff:not([hidden])');
   const words2 = el.querySelector('.tool-request-words');
-  return { theme, ring, visible: el.matches(':focus-visible'), color: s.color, outline: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset) },
+  const active = document.activeElement;
+  return { theme, ring, visible: el.matches(':focus-visible'), active: active ? `${active.tagName.toLowerCase()}.${String(active.className || '').split(' ').join('.')}` : '', color: s.color, outline: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset) },
     radius: s.borderTopLeftRadius, box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height },
     after: { content: a.content, style: a.outlineStyle, width: parseFloat(a.outlineWidth), color: a.outlineColor, radius: a.borderTopLeftRadius, left: parseFloat(a.left), right: parseFloat(a.right), height: parseFloat(a.height) },
     words: { left: words.left, right: words.right, width: words.width }, decoration: getComputedStyle(words2 || el).textDecorationLine, decorationColor: s.textDecorationColor,
@@ -97,7 +99,10 @@ async function run(t) {
       await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x || null, tag), 20000, 200);
       await page.mouse.move(2, 450);
 
-      const head = await read(PARTS.head('Read'));
+      /* The head from its file name by Shift+Tab, the keyboard's own move. */
+      await read(PARTS.file('Read'));
+      await page.keyboard.press('Shift+Tab');
+      const head = await read(PARTS.head('Read'), 'keep');
       check(head.visible && ringed(head.outline, head.ring) && near(head.outline.offset, 1) && head.radius === '6px',
         `${name}: a Read row's head held by the keyboard has the page's focus ring 1px outside it with 6px corners`, head);
 
