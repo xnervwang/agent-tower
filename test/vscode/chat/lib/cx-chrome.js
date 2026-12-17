@@ -653,10 +653,10 @@ function readNarrow() {
     out, review: row && seg ? { row: box(row), words: box(row.querySelector('.row-text')), seg: box(seg), items: [...seg.querySelectorAll('.seg-item')].map(box) } : null };
 }
 
-/* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
-   list of sections unfolded when it opens, as Codex's page keeps its list unfolded at any width, and
-   makes room for the section by laying out its rows and head again; the list narrows where the page is too narrow
-   for it and 160px of section. `visit(label)` shows a section and waits for it. */
+/* Checks the Codex Settings tab `tab` in a group 390 pixels wide and then in one 250 pixels wide, with an empty
+   group beside it. The tab has its list of sections unfolded when it opens, as Codex's page keeps its list unfolded
+   at any width, and makes room for the section by laying out its rows and head again; the list narrows where the
+   page is too narrow for it and 160px of section. `visit(label)` shows a section and waits for it. */
 async function narrowSettings(t, tab, visit) {
   const { page, call, check, until, sleep } = t;
   const EDITOR = '#workbench\\.parts\\.editor';
@@ -685,7 +685,7 @@ async function narrowSettings(t, tab, visit) {
     check(!!general && general.unfolded && general.names > 0 && general.nav >= 140,
       'at 390 pixels the list of sections is unfolded, its names beside its icons, as Codex\'s list is at any width', general && { unfolded: general.unfolded, names: general.names, nav: general.nav });
     check(clear(general) && inRow(general.review) && general.review.seg.top >= general.review.words.bottom - 1 && general.review.words.right - general.review.words.left >= 150,
-      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached are in its row, under its words, which have the row\'s width', general);
+      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached sit in its row below its label, which spans the row', general);
     const sections = {};
     for (const label of ['Configuration', 'Personalization', 'Usage & billing', 'MCP servers', 'Hooks', 'Plugins']) sections[label] = await shown(label);
     check(Object.values(sections).every(clear), 'at 390 pixels no section scrolls sideways or has a button past its column', sections);

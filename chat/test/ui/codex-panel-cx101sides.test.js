@@ -90,7 +90,7 @@ test('on a Codex page a reply\'s table is measured again whenever its box or the
   scroll.clientWidth = 300;
   scroll.scrollWidth = 640;
   watch.fire();
-  assert.ok(scroll.classList.contains('more-right'), 'narrow again, faded at its right again');
+  assert.ok(scroll.classList.contains('more-right'), 'narrow again, faded at its right');
   scroll.scrollLeft = 340;
   watch.fire();
   assert.ok(scroll.classList.contains('more-left') && !scroll.classList.contains('more-right'), 'scrolled to its end, faded only at its left');
@@ -136,7 +136,7 @@ test('the window step composer-sides expects the sides a Codex page\'s style she
   const start = /SP\.near\(v\.textStart, (\d+(?:\.\d+)?), dot\)/.exec(codex);
   const end = /SP\.near\(v\.textEnd, (\d+(?:\.\d+)?), dot\)/.exec(codex);
   assert.ok(start && end, 'the Codex page\'s check reads where the words start and end');
-  assert.deepEqual([Number(start[1]), Number(end[1])], [left, right], 'what the step expects is what the page lays out');
+  assert.deepEqual([Number(start[1]), Number(end[1])], [left, right], 'the step expects the sides the page lays out');
   assert.match(codex, new RegExp(`SP\\.near\\(v\\.gutter, ${bar[1]}, dot, 0\\) && v\\.gutterRule === 'stable'`), 'and the scroll bar\'s room');
   assert.doesNotMatch(SIDES_STEP, /15px/, 'no 15px a side in the step');
 });
