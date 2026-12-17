@@ -154,3 +154,12 @@ test('the Codex page keeps chat.css\'s room under a reply', () => {
   assert.doesNotMatch(ROOM, /body\[data-agent=/, 'each rule leaves a Codex page out, an OpenCode page in');
   assert.match(PAGE.slice(PAGE.indexOf('  function markLines() {')), /if \(AGENT !== 'Codex'\) \{[\s\S]*?P\.replyRooms\(/, 'marked on a Claude Code or OpenCode page, not a Codex one');
 });
+
+test('a turn you stopped keeps Copy and Bookmark under its reply, its Interrupted row not ending the replies before it', () => {
+  const marks = PAGE.slice(PAGE.indexOf('  function markLines() {'));
+  assert.match(marks, /const ends = \(c\) => \(c\.contains\('tl'\) && !c\.contains\('interrupted-row'\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
+    'the Interrupted row is no step that ends the replies before it');
+  assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c\)/g) || []).length, 2, 'the last replies and the rooms read the same rule');
+  assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped\); \}/,
+    'the stopped turn\'s reply gets its Copy and Bookmark row');
+});

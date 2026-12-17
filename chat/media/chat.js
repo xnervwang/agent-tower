@@ -3467,15 +3467,18 @@
        rows after it would have the browser ask every reply of the log again each time a row goes in. */
     if (AGENT !== 'Codex') {
       const kids = [...log.children];
+      /* A step ends the replies before it, the Interrupted row of a turn you stopped excepted: the panel's new look shows
+         Copy and Bookmark under the reply it follows as under the resting turn's last one. */
+      const ends = (c) => (c.contains('tl') && !c.contains('interrupted-row')) || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg'));
       const last = new Set(P.lastReplies(kids.map((n) => {
         const c = n.classList;
-        return { reply: c.contains('msg') && c.contains('reply'), ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')) };
+        return { reply: c.contains('msg') && c.contains('reply'), ends: ends(c) };
       })).map((i) => kids[i]));
       for (const n of kids) if (n.classList.contains('msg') && n.classList.contains('reply')) n.classList.toggle('last-reply', last.has(n));
       /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
-        return { reply, ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')),
+        return { reply, ends: ends(c),
           acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
           row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c.contains('queued-msg') && shown(n) };
       }));
@@ -6769,6 +6772,8 @@
       replyActions(host);
       return;
     }
+    /* A turn you stopped keeps Copy and Bookmark under its reply, as the panel's new look keeps them there. */
+    if (NEW_LOOK && item.reason === 'aborted') { const stopped = figuresHost(item); if (stopped) replyActions(stopped); }
     if (!entry.row) {
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
