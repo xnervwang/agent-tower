@@ -37,7 +37,7 @@ async function run(t) {
       here && { lastActiveAt: here.lastActiveAt, want: LAST });
     await page.mouse.move(2, 450);
     await shot('cxrt1-reopened', { features: ['codex reopened time'], part: EDITOR,
-      expect: 'A Codex conversation tab with "Earlier question" and "Earlier answer" in its log and nothing sent since; its message box is ready for a message.' });
+      expect: 'A Codex conversation tab titled "Fix the parser" with "Earlier question" and "Earlier answer" in its log, and under them a "Working folder changed" line saying the stand-in\'s folder /w is no longer there; nothing sent since, and its message box is empty and ready for a message.' });
   } finally {
     await call('const id = arg; const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(id)); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;',
       THREAD).catch(() => {});
