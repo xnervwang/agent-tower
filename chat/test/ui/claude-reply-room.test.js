@@ -78,7 +78,7 @@ test('a Claude Code page marks that room as it marks the last replies, only on r
   assert.match(branch, /const rooms = P\.replyRooms\(kids\.map\(/);
   assert.match(branch, /acts: reply && !!n\.querySelector\(':scope > \.reply-acts'\)/);
   assert.match(branch, /user: c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)/);
-  assert.match(branch, /row: n !== earlierEl && n\.id !== 'status' && !c\.contains\('queued-msg'\) && shown\(n\)/, 'a row after it is one the log shows, not the working line');
+  assert.match(branch, /row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c\.contains\('queued-msg'\) && shown\(n\)/, 'a row after it is one the log shows, not the working line nor the queue');
   assert.match(branch, /n\.dataset\.actsRoom = rooms\[i\]/);
   assert.match(branch, /delete n\.dataset\.actsRoom/, 'the mark goes when the reply becomes the last again or loses its row');
   assert.equal((PAGE.match(/actsRoom/g) || []).length, 4, 'nothing else in the page writes it');
@@ -97,13 +97,13 @@ test('claude-reply-room.css gives the rooms, on a Claude Code page only, after c
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-below'), '3px');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'var(--acts-gap) 0 var(--acts-below) -5px', 'the row in its place, 5px out of the words\' left edge');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px', 'the row in its place, 5px out of the words\' left edge');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
   const IN = `${CC}[data-acts-room="in-turn"] > .reply-acts`;
   assert.equal(v(IN, 'position'), 'relative', 'in-turn: drawn up into the words\' line, which a floating time line\'s foot would stop a margin at');
   assert.equal(v(IN, 'top'), 'var(--acts-gap)');
   assert.equal(v(IN, 'margin-top'), '0');
-  assert.equal(v(IN, 'margin-bottom'), 'calc(var(--acts-below) + var(--acts-gap))', 'the same room under it: 20px under the words');
+  assert.equal(v(IN, 'margin-bottom'), 'calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px))', 'the same room under it: 20px under the words');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
@@ -113,7 +113,8 @@ test('claude-reply-room.css gives the rooms, on a Claude Code page only, after c
   const dayTop = /margin: (\d+)px 0 \d+px;/.exec(rule(CSS, '.day-line'));
   assert.ok(dayTop, 'chat.css\'s room over the date line');
   assert.equal(dayUser + Number(dayTop[1]), 8, 'a new day: its date line 8px under the row, as the panel puts the date between the turns');
-  const switchTop = px(v(`${CC}[data-acts-room="last-later"] + .switch-line,\n${CC}[data-acts-room="in-turn"] + .switch-line`, 'margin-top'));
+  const switchTop = px(v(`${ROOMED}[data-acts-line]`, '--line-room'));
+  assert.match(PAGE, /const line = !!rooms\[i\] && !!n\.nextElementSibling && n\.nextElementSibling\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it');
   assert.equal(-3 + 20 + 3 + switchTop, 22, 'in-turn: the switch line 22px under the words, as on the panel');
   assert.equal(3 + 24 + 5 + switchTop, 34, 'last-later: the switch line 34px under the words, as on the panel');
 

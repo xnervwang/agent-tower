@@ -16,7 +16,8 @@
      reply that other rows follow: the same row with 5px under it;
    - in-turn, another row of the reply's turn after it, as under a row of a turn that other rows follow: a row 20px
      high, 3px into the words' line, 3px under it.
-   The line saying the model switched starts 2px under the row, as the panel's has that much over its line.
+   With the line saying the model switched right after the reply (data-acts-line), the reply's room is 2px more, as
+   the panel's line has that much over it.
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
    5px out of the words' left edge, as the panel's. */
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] {
@@ -37,7 +38,7 @@ body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts {
   box-sizing: border-box;
   height: var(--acts-height);
   gap: 0;
-  margin: var(--acts-gap) 0 var(--acts-below) -5px;
+  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
 }
 /* In-turn the row starts 3px into the words' line. A one-line reply's time line floats beside that line down to its
    foot, which a negative margin cannot go past (the row clears the float), so the row is drawn 3px up from its place
@@ -46,7 +47,7 @@ body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-
   position: relative;
   top: var(--acts-gap);
   margin-top: 0;
-  margin-bottom: calc(var(--acts-below) + var(--acts-gap));
+  margin-bottom: calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px));
 }
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
   width: 24px;
@@ -61,7 +62,6 @@ body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.u
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
   margin-top: 4px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="last-later"] + .switch-line,
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] + .switch-line {
-  margin-top: 2px;
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room][data-acts-line] {
+  --line-room: 2px;
 }

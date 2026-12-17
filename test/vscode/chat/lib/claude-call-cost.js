@@ -46,7 +46,7 @@ function readLine(tool, name) {
   const mb = meta.getBoundingClientRect();
   /* The opacity a part is drawn at: its own for the time and the delay, its line of figures' for a figure. */
   const opacityOf = (e) => getComputedStyle(e.parentElement === meta ? e : e.parentElement).opacity;
-  const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span')].map((e) => ({
+  const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span, :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > span')].map((e) => ({
     cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize, opacity: opacityOf(e),
     boxes: [...e.getClientRects()].filter((b) => b.width > 0).map((b) => ({ left: r2(b.left - mb.left), right: r2(b.right - mb.left), top: r2(b.top - mb.top), bottom: r2(b.bottom - mb.top) })),
   }));
