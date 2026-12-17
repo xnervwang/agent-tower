@@ -3604,6 +3604,21 @@
     /* Claude Code's card (ccAskCard): each question under its own words, its answers numbered, and its own answer as
        a last numbered row, Other. */
     const cc = !!entry.ccAsk;
+    /* A question's words in `legend` on the new look's card, as the Claude Code panel's new look sets them: a paragraph
+       for each part between blank lines; the question itself (the one paragraph, else the first that ends with a question
+       mark) large unless it is over 240 characters, marked long once it is over 100; the others plain (claude-look.css).
+       The blank lines stay between them, hidden on the open card, so that the words read as before elsewhere. */
+    function askedText(legend, words) {
+      const parts = String(words || '').trim().split(/\n\s*\n/);
+      let big = parts.length === 1 ? 0 : parts.findIndex((p) => /[?\uff1f\u061f]\s*$/.test(p));
+      if ((parts[big] || '').length > 240) big = -1;
+      parts.forEach((p, n) => {
+        if (n) legend.append(el('span', 'q-ask-gap', '\n\n'));
+        const part = el('span', n === big ? 'q-ask-part q-ask-large' : 'q-ask-part q-ask-text', p);
+        if (n === big && p.length > 100) part.dataset.long = '';
+        legend.append(part);
+      });
+    }
     /* An MCP server's form on a Codex page (entry.formLook), as the Claude Code panel draws one: each field's name over
        it, "(optional)" after the name of one that need not be filled, what it is for under it, one choice of several a
        list to pick from (Choose… at first), a yes or no a box to tick with the field's name beside it. The server's
@@ -3618,6 +3633,10 @@
         const head = el('legend', 'q-form-label', f.title);
         if (!f.required) head.append(el('span', 'q-optional', ' (optional)'));
         if (f.type !== 'boolean') box.append(head);
+      } else if (cc && entry.ccTabs) {
+        const head = el('legend');
+        askedText(head, askedWords(f).question);
+        box.append(head);
       } else box.append(el('legend', null, cc ? askedWords(f).question : `${f.title}${f.required ? ' *' : ''}`));
       if (!cc && !look && !inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
       if (!cc && !look && desc) box.append(desc);
@@ -3937,6 +3956,17 @@
     entry.askOneTab = t;
     tabs.append(t);
     entry.askHead.insertBefore(tabs, entry.askTitle);
+    /* The card and its questions are watched while it waits, so that the header comes back once they no longer fit
+       and is cut again once they do (ccAskCard paintOneHead): in the next frame, as cutting it changes the card's own
+       size, which a ResizeObserver does not take back while it is telling of that card. */
+    if (entry.ccTabs && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function') {
+      let asked = 0;
+      entry.oneHeadWatch = new ResizeObserver(() => {
+        if (!asked) asked = requestAnimationFrame(() => { asked = 0; entry.paintOneHead(); });
+      });
+      entry.oneHeadWatch.observe(entry.el);
+      entry.oneHeadWatch.observe(entry.form);
+    }
   }
 
   /* An answered question's row, as the Claude Code panel's new look draws it: its time
@@ -3985,21 +4015,45 @@
     fold.type = 'button';
     fold.append(icon('chevron-down'));
     /* Folds the card to its head (`on`) or opens it again; its fold button does it, and so does a header clicked while
-       it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded. */
+       it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded.
+       On a Claude Code page the fold button is named Collapse, and Expand once folded, as the panel's new look names it
+       for the pointer and for a screen reader alike. */
     entry.foldAsk = (on) => {
       entry.askFolded = on;
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
-      fold.title = on ? 'Show the question' : 'Fold the question to its title';
+      if (entry.ccTabs) {
+        fold.title = on ? 'Expand' : 'Collapse';
+        fold.setAttribute('aria-label', fold.title);
+      } else fold.title = on ? 'Show the question' : 'Fold the question to its title';
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
       if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
+      if (entry.paintOneHead) entry.paintOneHead();
     };
     entry.askFoldButton = fold;
+    /* One question's header on the new look's card while it is open and its question fits without scrolling: cut to
+       nothing, the row of the fold and cancel buttons laid over the card's top right corner (claude-look.css
+       data-one-head), as the panel's new look draws it; back in its row while the card scrolls. Whether it fits is read
+       as the card would be with the row out of the way: its height less the room the row takes over the questions. */
+    entry.paintOneHead = () => {
+      const card = entry.el;
+      const open = !!entry.askOneTab && !entry.askFolded && card.classList.contains('docked') && !(entry.item && entry.item.decision);
+      if (!open && entry.oneHeadWatch && entry.item && entry.item.decision) { entry.oneHeadWatch.disconnect(); entry.oneHeadWatch = null; }
+      if (!open || typeof getComputedStyle !== 'function' || typeof card.scrollHeight !== 'number') { delete card.dataset.oneHead; return; }
+      const cut = card.dataset.oneHead === 'cut';
+      const above = cut ? 0 : entry.form.getBoundingClientRect().top - card.getBoundingClientRect().top - card.clientTop
+        - (parseFloat(getComputedStyle(card).paddingTop) || 0) + card.scrollTop;
+      if (card.scrollHeight - above <= card.clientHeight + 1) card.dataset.oneHead = 'cut';
+      else delete card.dataset.oneHead;
+    };
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
       entry.foldAsk(!entry.askFolded);
     });
-    fold.title = 'Fold the question to its title';
+    if (entry.ccTabs) {
+      fold.title = 'Collapse';
+      fold.setAttribute('aria-label', 'Collapse');
+    } else fold.title = 'Fold the question to its title';
     fold.setAttribute('aria-expanded', 'true');
     const close = el('button', 'q-card-close');
     close.type = 'button';
@@ -7362,6 +7416,7 @@
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
+          if (entry.paintOneHead) entry.paintOneHead();
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
         paintAllOptions(entry, decided, unpicked);

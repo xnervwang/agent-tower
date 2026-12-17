@@ -2405,11 +2405,12 @@ body .question.cc-ask.cc-tabs.docked {
     padding-right: 12px;
   }
 }
-/* The main button is 28px high, its words in a medium weight: the panel's has 5px above and below a line 5px taller
-   than its words, its 1px edge drawn inside those 5px; here that edge is the button's border, so 4px are left. */
+/* The main button is 28px high, its words in a medium weight: 5px above and below a line 5px taller than its words,
+   with no border, as the panel's new look draws it; its 1px edge is a ring inside it (claude-look.css). */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  border-width: 0;
   border-radius: 6px;
   line-height: calc(1em + 5px);
   font-weight: 500;
