@@ -83,12 +83,17 @@ async function run(t) {
       await f.fill('#input', '');
       await C.send(f, MESSAGE);
       if (!check(!!(await cardWith()), `${tag}: the Edit of total.js asks with its card`, await f.evaluate(C.readCards))) return false;
+      /* The card's change opens in a diff tab beside the conversation; it is waited for, so that its opening takes no
+         focus once the request is answered, and a click in the message box gives the page the focus back. */
+      const diff = await until(async () => ((await C.diffTabs(call)) || []).find((d) => d.label.includes(path.basename(EDIT.file))) || null, 15000, 200);
+      check(!!diff, `${tag}: the change opens in its diff tab`, await C.diffTabs(call));
       if (words) {
         await C.tap(f, BOX);
         await page.keyboard.type(words);
       }
+      await C.tap(f, '#input');
       if (draft) await f.fill('#input', draft);
-      const ok = await until(() => f.evaluate(([sel, w, d]) => { const b = document.querySelector(sel); return !!b && b.value === w && document.getElementById('input').value === d; }, [BOX, words || '', draft || '']), 10000, 100);
+      const ok = await until(() => f.evaluate(([sel, w, d]) => { const b = document.querySelector(sel); return !!b && b.value === w && document.getElementById('input').value === d && document.hasFocus(); }, [BOX, words || '', draft || '']), 10000, 100);
       return check(!!ok, `${tag}: the draft "${draft || ''}" in the message box, the words "${words || ''}" in the card's box`, await card());
     };
     /* Gives the focus to one of the card's answers, or its fold button, and waits until it has it. */
@@ -103,11 +108,16 @@ async function run(t) {
       const seen = (await card()).seen.length;
       await page.keyboard.press('Escape');
       const v = await settled(n, kind);
+      const shut = await until(async () => (((await C.diffTabs(call)) || []).length ? null : true), 15000, 200);
+      check(!!shut, `${tag}: the change's diff tab closes with the answer`, await C.diffTabs(call));
       const esc = (await card()).seen.slice(seen);
       check(esc.length === 1 && esc[0].prevented === true, `${tag}: the page takes the Esc`, esc);
       check(v.rows.length === n && v.rows[n - 1].state === 'Declined', `${tag}: the Edit ends in Declined, not Interrupted`, v.rows);
       const want = words ? (draft ? `${draft}\n${words}` : words) : draft;
-      check(v.input === want && v.inInput, `${tag}: the message box holds ${JSON.stringify(want)}, the focus there`, { input: v.input, inInput: v.inInput });
+      /* The diff tab closing moves VS Code's focus, which the page then gives back to the message box (focusBack). */
+      const box = (await until(() => f.evaluate((w) => { const i = document.getElementById('input'); return i.value === w && document.activeElement === i && document.hasFocus() ? true : null; }, want), 5000, 100))
+        || await f.evaluate(() => { const a = document.activeElement; return { input: document.getElementById('input').value, active: a ? `${a.tagName}#${a.id}.${String(a.className).slice(0, 40)}` : null, hasFocus: document.hasFocus() }; });
+      check(box === true, `${tag}: the message box holds ${JSON.stringify(want)}, the focus there`, box);
       if (words) check(!v.log.includes(words), `${tag}: the words are not in the call's result: the request was answered no without them`, v.log.slice(-400));
       check(v.ended === n, `${tag}: the turn ended, with its Interrupted row`, v.ended);
       return v;
@@ -175,8 +185,9 @@ async function run(t) {
     await closeTab(id);
     const gone = await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
     check(!!gone && !!uri, 'the tab closes', { uri });
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
-    if (uri) await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', uri.uri);
+    /* The conversation's group, emptied, stays locked, so it is closed and the conversation opened in the first group. */
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllGroups"); return true;').catch(() => {});
+    if (uri) await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false, viewColumn: vscode.ViewColumn.One }); return true;', uri.uri);
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
     await judge('opened again, dark', 'dark', 4, ['Declined', 'Declined', 'Declined', 'Declined']);
