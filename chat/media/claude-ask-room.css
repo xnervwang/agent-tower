@@ -33,10 +33,11 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="360"] .prompt-hint {
   margin-top: 6px;
 }
-/* Under 300 the panel's card that takes its room leaves 64px around it less what of three of the chat's lines it does
-   not use (--unused: up to 9px, none at 10px text), its own height no more than the room less that, so the questions'
-   box gains it; and the card reaches 6px less 16px nearer the message box, 4px over the box's top edge. */
-body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="300"] {
+/* Under 300 the card that takes its room (claude-ask-room.js data-takes-room, a wide card under 330) leaves 64px
+   around it less what of three of the chat's lines it does not use (--unused: up to 9px, none at 10px text), its own
+   height no more than the room less that, so the questions' box gains it; and the card reaches 6px less the room under
+   the message box (--below-box, claude-view-under.css) nearer the box. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="300"][data-takes-room] {
   --unused: clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px);
   --around: calc(64px - var(--unused));
   max-height: calc(max(var(--view, 100vh) * .7, var(--room) - var(--unused)) + 2 * (8px + 1px));
@@ -79,6 +80,63 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="330"][data-no-hint] .q-form {
   max-height: max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em));
+}
+/* With more than one question there, the questions' box keeps the height it may take from one question to the next. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-holds-height] .q-form {
+  height: var(--room);
+}
+/* A wide card under 330 (data-notes-beside) has each answer's words at the right of its name on the answer's one line,
+   the names in a column at most 30% of the card wide, as the panel lays its answers out there: 2px between answers and
+   3px over and under each (9.5px less half the text, at least 3px), its lines 5px over the text, the names 8px clear of
+   the words; an answer without words, and the box for one's own answer, take both columns. The answers share the
+   question's columns: the answer's 8px at either side, its number, its button and the gaps of 6px between them are
+   columns of their own, as a shared column takes no part of an answer's padding. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field {
+  --q-mark: max(16px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
+  display: grid;
+  grid-template-columns: 8px max(16px, .7em) 6px var(--q-mark) 6px fit-content(30%) 6px minmax(0, 1fr) 8px;
+  column-gap: 0;
+  row-gap: 2px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option {
+  --pad: max(3px, 9.5px - .5em);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 0;
+  align-items: baseline;
+  padding: var(--pad) 0;
+  line-height: calc(1em + 5px);
+}
+/* The answers start 2px higher under the question there, as the panel's do: its answers' box is 3px over its place
+   rather than the 1px it is elsewhere. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option:first-of-type {
+  margin-top: -2px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option > .q-num {
+  grid-column: 2;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option > input:not(.q-other) {
+  grid-column: 4;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option > span:not(.q-num):not(.q-hint) {
+  grid-column: 6;
+  grid-row: 1;
+  padding-right: 8px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option > .q-hint {
+  grid-column: 8;
+  grid-row: 1;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-option:not(:has(> .q-hint)) > span:not(.q-num):not(.q-hint) {
+  grid-column: 6 / 9;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-other-row > .q-other-name {
+  grid-column: 6;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field > .q-other-row > .q-other {
+  grid-column: 8 / 10;
+  grid-row: 1;
+  margin-block: calc(-1 * var(--pad));
 }
 /* Its scroll bar is drawn from these rules rather than as the page's standard bar (claude-scrollbar-colors.css sets a
    scrollbar-color on the body, which would draw a bar with arrows at its ends): 8px wide, its thumb 2px inside it with

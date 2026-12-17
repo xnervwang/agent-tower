@@ -120,8 +120,19 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises
   z-index: 1;
 }
 
-/* Under 300 a card with a command or a reason of its own reaches 6px less 16px nearer the message box than the 6px it
-   stands over it (claude-card-gap.css), 4px over the box's top edge, as the panel's card does by its bottom margin. */
+/* The room the panel keeps under its message box, which a card on a view under 300 reaches into: 16px, and 8px on a
+   page at most 350px high, where the box stands 8px over the page's foot (chat.css). */
+body:not([data-agent="Codex"]) {
+  --below-box: 16px;
+}
+@media (max-height: 350px) {
+  body:not([data-agent="Codex"]) {
+    --below-box: 8px;
+  }
+}
+/* Under 300 a card with a command or a reason of its own reaches 6px less that room nearer the message box than the
+   6px it stands over it (claude-card-gap.css), as the panel's card does by its bottom margin: 4px over the box's top
+   edge, or 4px clear of it on a page at most 350px high. */
 body[data-agent="Claude Code"] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden])) {
   --cc-card-gap: calc(6px + 6px - var(--below-box, 16px));
 }

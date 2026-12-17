@@ -259,8 +259,10 @@ async function run(t) {
       const gap = e.card && e.box ? e.box.top - e.card.bottom : null;
       if (!s.includes(300) && gap !== null && gapOver === null) gapOver = gap;
       if (s.includes(300)) {
-        check(gap !== null && gapOver !== null && near(gap, gapOver + 6 - 16),
-          `${name} the card reaches ${round(16 - 6)}px nearer the message box than over 300, over the box's top edge`, { gap, gapOver });
+        /* The room under the message box: 8px on a page at most 350px high, else 16px. */
+        const below = y.page <= 350 ? 8 : 16;
+        check(gap !== null && gapOver !== null && near(gap, gapOver + 6 - below),
+          `${name} the card reaches ${below - 6}px nearer the message box than over 300`, { gap, gapOver, page: y.page });
       }
       const low = s.includes(360);
       check(near(y.box.top, low ? -2 : 2) && near(y.box.padTop, low ? 1 : 5) && near(y.box.padBottom, low ? 1 : 5),

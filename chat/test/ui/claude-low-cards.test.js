@@ -186,16 +186,55 @@ test('under 360 a question card is 8px over and under, its room inside that, its
   assert.ok(compare(specificity(`${ASK}[data-view-under~="360"] .prompt-hint`), specificity(open)) > 0, 'over the open card\'s 8px');
 });
 
-test('under 300 a question card leaves 64px less what of three lines it does not use, and reaches 4px over the box', () => {
+test('under 300 a wide question card that takes its room leaves 64px less what of three lines it does not use, and reaches nearer the box', () => {
   const rules = sheet('claude-ask-room.css');
-  const low = of(rules, `${ASK}:not(.q-folded)[data-view-under~="300"]`);
+  assert.deepEqual(of(rules, `${ASK}:not(.q-folded)[data-view-under~="300"]`), {}, 'not every card under 300: only one that takes its room');
+  const low = of(rules, `${ASK}:not(.q-folded)[data-view-under~="300"][data-takes-room]`);
   assert.equal(low['--unused'], 'clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px)');
   assert.equal(low['--around'], 'calc(64px - var(--unused))');
   assert.equal(low['max-height'], 'calc(max(var(--view, 100vh) * .7, var(--room) - var(--unused)) + 2 * (8px + 1px))');
   assert.equal(low['margin-bottom'], 'calc(6px + 6px - var(--below-box, 16px))');
-  const i300 = rules.findIndex((r) => r.selector === `${ASK}:not(.q-folded)[data-view-under~="300"]`);
+  const i300 = rules.findIndex((r) => r.selector === `${ASK}:not(.q-folded)[data-view-under~="300"][data-takes-room]`);
   const i360 = rules.findIndex((r) => r.selector === `${ASK}[data-view-under~="600"][data-view-under~="360"]`);
   assert.ok(i360 >= 0 && i300 > i360, 'its margin comes after the 360 step\'s');
+});
+
+test('the room under the message box is 16px, and 8px on a page at most 350px high, which the 300 step reaches into', () => {
+  const css = fs.readFileSync(path.join(MEDIA, 'claude-view-under.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /body:not\(\[data-agent="Codex"\]\) \{\s*--below-box: 16px;\s*\}/);
+  assert.match(css, /@media \(max-height: 350px\) \{\s*body:not\(\[data-agent="Codex"\]\) \{\s*--below-box: 8px;\s*\}\s*\}/);
+  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  assert.match(chat, /@media \(max-height: 350px\) \{[^@]*#bottom \{\s*padding-bottom: 8px;/, 'where the message box stands 8px over the page\'s foot');
+});
+
+test('a question card under 330 at least 868px wide has its answers\' words beside their names, takes its room, and with two questions holds its height', () => {
+  const A = require('../../media/claude-ask-room.js');
+  const make = (width, tabs) => {
+    const attrs = new Map();
+    const card = { offsetWidth: width, querySelectorAll: (q) => (q === '.q-card-head .q-tab' ? Array(tabs).fill({}) : []),
+      toggleAttribute: (k, on) => { if (on) attrs.set(k, ''); else attrs.delete(k); }, attrs };
+    return { card };
+  };
+  const wide = make(1210, 1);
+  A.besideMarks(wide, 245);
+  assert.deepEqual([...wide.card.attrs.keys()].sort(), ['data-notes-beside', 'data-takes-room']);
+  A.besideMarks(wide, 330);
+  assert.equal(wide.card.attrs.size, 0, 'not at 330');
+  const narrow = make(867, 1);
+  A.besideMarks(narrow, 245);
+  assert.equal(narrow.card.attrs.size, 0, 'not on a card narrower than 868px');
+  const two = make(868, 2);
+  A.besideMarks(two, 245);
+  assert.deepEqual([...two.card.attrs.keys()].sort(), ['data-holds-height', 'data-notes-beside', 'data-takes-room']);
+  const rules = sheet('claude-ask-room.css');
+  assert.equal(of(rules, `${ASK}[data-holds-height] .q-form`).height, 'var(--room)');
+  const field = of(rules, `${ASK}[data-notes-beside] .q-field`);
+  assert.deepEqual([field.display, field['grid-template-columns'], field['row-gap']],
+    ['grid', '8px max(16px, .7em) 6px var(--q-mark) 6px fit-content(30%) 6px minmax(0, 1fr) 8px', '2px']);
+  const answer = of(rules, `${ASK}[data-notes-beside] .q-field > .q-option`);
+  assert.deepEqual([answer['grid-template-columns'], answer.padding, answer['line-height'], answer['--pad']], ['subgrid', 'var(--pad) 0', 'calc(1em + 5px)', 'max(3px, 9.5px - .5em)']);
+  assert.equal(of(rules, `${ASK}[data-notes-beside] .q-field > .q-option > .q-hint`)['grid-column'], '8');
+  assert.equal(of(rules, `${ASK}[data-notes-beside] .q-field > .q-option > span:not(.q-num):not(.q-hint)`)['padding-right'], '8px');
 });
 
 test('under 330 a box that scrolls takes the hint\'s place while that makes it taller', () => {

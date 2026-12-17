@@ -17,8 +17,11 @@
  *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them; in
  *       windows whose view is under 360, 330 and 300 it is 8px over and under what is in it, its height at most the
  *       panel's sum for each step, its hint 6px under the main button or, under 330 while the questions' box scrolls,
- *       left out for the box, which takes the room less 5.8 of its lines then; under 300 it reaches 10px nearer the
- *       message box
+ *       left out for the box, which takes the room less 5.8 of its lines then; under 330 a card at least 868px wide
+ *       has its answers' words beside their names, in one column, and takes its room: under 300 it leaves the panel's
+ *       64px less what the chat's lines leave unused around it and reaches 6px less the room under the message box
+ *       (16px, 8px on a page at most 350px high) nearer the box; narrowed under 868px it keeps its words under the
+ *       names and its place
  *   R5  answered, the card goes back to the log with no row, no view and no marks
  * While it holds the card the page's body is marked (cc-ask-held) and the page itself does not scroll, so that the
  * window shrinking to 600px shows no scroll bar of the page's own for a frame and the page logs no error; answered, the
@@ -86,15 +89,24 @@ function readRoom() {
     const hs = hint ? getComputedStyle(hint) : null;
     const box = document.getElementById('composer');
     const unused = Math.min(9, Math.max(0, 3 * fs - 30));
-    const around300 = under.includes(300) ? 64 - unused : around;
+    /* A card under 330 at least 868px wide has its answers' words beside their names and takes its room. */
+    const wide = under.includes(330) && card.offsetWidth >= 868;
+    const takes = wide && under.includes(300);
+    const around300 = takes ? 64 - unused : around;
     const roomLow = Math.max(view * 0.7, Math.min(36 * fs, view - around300));
     const pad = under.includes(360) ? 8 : 10;
     const noHint = card.hasAttribute('data-no-hint');
+    const answers = [...field.querySelectorAll('.q-option')].filter((o) => o.querySelector('.q-hint')).slice(0, 2).map((o) => {
+      const n = o.querySelector('span:not(.q-num):not(.q-hint)').getBoundingClientRect(), h = o.querySelector('.q-hint').getBoundingClientRect();
+      return { name: [n.left, n.top, n.right], words: [h.left, h.top] };
+    });
     return {
       pad: [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)], padWant: pad, hint: hs && { display: hs.display, top: hs.marginTop }, noHint,
-      maxWant: (under.includes(300) ? Math.max(view * 0.7, roomLow - unused) : roomLow) + 2 * (pad + 1),
+      maxWant: (takes ? Math.max(view * 0.7, roomLow - unused) : roomLow) + 2 * (pad + 1),
       boxWant: under.includes(330) ? Math.max(4 * em, roomLow - (noHint ? 5.8 : 7.5) * em) : null,
       gap: box ? box.getBoundingClientRect().top - card.getBoundingClientRect().bottom : null,
+      wide, takes, width: card.offsetWidth, beside: card.hasAttribute('data-notes-beside'), takesMark: card.hasAttribute('data-takes-room'), answers,
+      belowBox: innerHeight <= 350 ? 8 : 16,
     };
   }
 }
@@ -182,11 +194,15 @@ async function run(t) {
     const over = (await now()).low.gap;
     const offset = at[1] - first.view;
     let shotLow = false;
-    for (const [aim, step] of [[345, 360], [315, 330], [285, 300]]) {
-      await page.setViewportSize({ width: dots(at[0]), height: dots(aim + offset) });
-      const y = await when((x) => x.under.includes(step) && near(x.view, x.viewFor, 1.5) && x.under.length === 1 + [600, 480, 400, 360, 330, 300].indexOf(step));
-      if (!check(!!y, `in a window whose view is about ${aim}px the card is under the step ${step} of its view`, y || await now())) continue;
+    /* The last, narrow, the window narrowed until the card is about 760px wide, under the 868px of a wide card. */
+    let cardWidth = 0;
+    for (const [aim, step, narrow] of [[345, 360], [315, 330], [285, 300], [285, 300, true]]) {
+      const width = narrow ? at[0] - Math.max(0, cardWidth - 760) : at[0];
+      await page.setViewportSize({ width: dots(width), height: dots(aim + offset) });
+      const y = await when((x) => x.under.includes(step) && near(x.view, x.viewFor, 1.5) && x.under.length === 1 + [600, 480, 400, 360, 330, 300].indexOf(step) && (!narrow || x.low.width < 868));
+      if (!check(!!y, `in a window whose view is about ${aim}px${narrow ? ', narrowed,' : ''} the card is under the step ${step} of its view`, y || await now())) continue;
       const L = y.low;
+      cardWidth = L.width;
       check(near(L.pad[0], 8) && near(L.pad[1], 8) && near(y.cardMax, L.maxWant) && !!L.hint && (L.noHint ? L.hint.display === 'none' : L.hint.top === '6px'),
         `at the view ${y.view}px the card is 8px over and under what is in it, at most ${Math.round(L.maxWant * 10) / 10}px high, its hint ${L.noHint ? 'left out' : '6px under the main button'}`,
         { pad: L.pad, max: y.cardMax, want: L.maxWant, hint: L.hint, noHint: L.noHint, under: y.under });
@@ -194,12 +210,17 @@ async function run(t) {
         check(L.noHint || !y.boxScrolls, `at the view ${y.view}px the hint is left out for the questions' box while it scrolls`, { noHint: L.noHint, scrolls: y.boxScrolls });
         check(near(y.boxMax, L.boxWant), `at the view ${y.view}px the questions' box is at most the room less ${L.noHint ? 5.8 : 7.5} of its lines`, { boxMax: y.boxMax, want: L.boxWant });
       }
+      if (step <= 330) {
+        const [a1, a2] = L.answers;
+        check(L.beside === L.wide && L.takesMark === L.wide && (!L.wide || (!!a1 && !!a2 && a1.words[0] > a1.name[2] - 0.5 && Math.abs(a1.words[1] - a1.name[1]) < 3 && near(a1.words[0], a2.words[0]))),
+          `at the view ${y.view}px on a card ${L.width}px wide the answers' words are ${L.wide ? 'on their lines, beside their names, in one column' : 'under their names'}`, { wide: L.wide, beside: L.beside, takes: L.takesMark, answers: L.answers });
+      }
       if (step === 300) {
-        check(near(L.gap, over + 6 - 16), `at the view ${y.view}px the card reaches ${16 - 6}px nearer the message box, over its top edge`, { gap: L.gap, over });
+        check(near(L.gap, L.takes ? over + 6 - L.belowBox : over), `at the view ${y.view}px the card ${L.takes ? `reaches ${L.belowBox - 6}px nearer the message box` : 'keeps its place over the message box'}`, { gap: L.gap, over, takes: L.takes, belowBox: L.belowBox });
         if (!shotLow) {
           shotLow = true;
           await shot('claude-ask-room-03-low', { features: ['claude-ask-room-low'], part: EDITOR,
-            expect: `A Claude Code tab in Dark Modern, very low, with the question card over the message box: its headers "Alpha" and "Beta", a short box of the first question's words that scrolls, and the main button right under it near the card's foot; no "Esc to cancel" line under the button. The card's lower edge goes just under the message box's top edge. Not: the main button cut off, a line of hints under it.` });
+            expect: `A Claude Code tab in Dark Modern, very low, with the question card over the message box: its headers "Alpha" and "Beta", a short box of the first question's words that scrolls (its answers, further down the box, each on one line with its words at the right of its name), and the main button right under the box near the card's foot; no "Esc to cancel" line under the button. The card's lower edge meets the message box's top edge, a few pixels over or under it. Not: the main button cut off, a line of hints under it.` });
         }
       }
     }

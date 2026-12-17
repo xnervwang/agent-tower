@@ -17,6 +17,9 @@
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
+ * - Under a view of 330px a card at least 868px wide has its answers' words beside their names (`data-notes-beside`),
+ *   takes its room with what the chat's lines leave unused (`data-takes-room`), and with more than one question keeps
+ *   its questions' box at one height (`data-holds-height`), besideMarks.
  * - Under a view of 330px a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the
  *   card leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
@@ -40,6 +43,12 @@
   const VIEW_STEP = 1.5;
   /* The card's mark while its hint is left out for its questions' box. */
   const NO_HINT = 'data-no-hint';
+  /* The card's marks on a low view when it is wide (besideMarks): the view under which and the width from which. */
+  const BESIDE = 'data-notes-beside';
+  const TAKES = 'data-takes-room';
+  const HOLDS_HEIGHT = 'data-holds-height';
+  const BESIDE_VIEW = 330;
+  const WIDE = 868;
   /* The answers' words, and the answers. */
   const LABELS = '.q-option > span:not(.q-num):not(.q-hint)';
   const ANSWERS = '.q-option';
@@ -193,9 +202,21 @@
     const field = shownField(s);
     const legend = field && field.querySelector('legend');
     card.toggleAttribute('data-question-text', !!legend && hasText(legend.textContent));
+    besideMarks(s, view);
     quietHint(s, tiers);
     paintEdges(s);
     paintMore(s);
+  }
+  /* Under a view of 330px on a card at least WIDE wide, as the panel's: the answers' words beside their names
+     (BESIDE), the card taking its room with the room the chat's lines leave unused (TAKES), and with more than one
+     question the questions' box holding its height from one question to the next (HOLDS_HEIGHT). */
+  function besideMarks(s, view) {
+    const { card } = s;
+    const tabs = card.querySelectorAll('.q-card-head .q-tab').length;
+    const beside = tabs > 0 && view < BESIDE_VIEW && card.offsetWidth >= WIDE;
+    card.toggleAttribute(BESIDE, beside);
+    card.toggleAttribute(TAKES, beside);
+    card.toggleAttribute(HOLDS_HEIGHT, beside && tabs > 1);
   }
   /* Under 330 a box that scrolls takes the hint's place, as the panel's does: the card leaves its hint out (NO_HINT)
      while that makes the box taller, and keeps it otherwise. */
@@ -246,7 +267,7 @@
     if (s.row) s.row.remove();
     s.form.classList.remove('q-more-above', 'q-more-below');
     s.card.style.removeProperty('--view');
-    for (const a of ['data-view-under', 'data-question-text', 'data-more-row', NO_HINT]) s.card.removeAttribute(a);
+    for (const a of ['data-view-under', 'data-question-text', 'data-more-row', NO_HINT, BESIDE, TAKES, HOLDS_HEIGHT]) s.card.removeAttribute(a);
     held.delete(s.card);
     hold(s.doc, -1);
   }
@@ -261,5 +282,5 @@
     if (!s) s = start(card, form, doc);
     soon(s);
   }
-  return { TIERS, TITLE_MOST, EDGE, HOLDS, NO_HINT, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, quietHint, paint };
+  return { TIERS, TITLE_MOST, EDGE, HOLDS, NO_HINT, BESIDE, TAKES, HOLDS_HEIGHT, BESIDE_VIEW, WIDE, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, besideMarks, quietHint, paint };
 }));
