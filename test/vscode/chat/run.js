@@ -3939,6 +3939,7 @@ async function main() {
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
          chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its

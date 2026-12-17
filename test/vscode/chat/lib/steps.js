@@ -140,6 +140,7 @@ const NEEDS = {
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
   'claude-quiet-closed': [],
+  'claude-stopped-timers': [],
   'host-autostop': [],
   'cx-trustwait': [],
   'cx-tl-gallery-live': [],
