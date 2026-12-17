@@ -10602,3 +10602,9 @@ body.vscode-high-contrast-light[data-agent="Codex"] #stop {
 body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
   stroke: var(--cx-accent);
 }
+/* The message box's edge with the focus in it in the page's accent, as a Claude Code page's is in its orange. The box
+   takes it from --at-accent elsewhere, which a dark theme works out on the root from the theme's own focus colour, so
+   a Codex page sets it here; high contrast keeps the theme's focus colour. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) #composer {
+  --box-mode: var(--cx-accent);
+}
