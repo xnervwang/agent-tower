@@ -21,7 +21,8 @@
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
  *     OpenCode's engine names it (the fake backend names a message's documents through it);
  *   - the page's right-click menu on a file link: Reveal in Explorer View shows the file in the Explorer without an
- *     error, and Quote Reply Text on words selected in a reply quotes them in the box;
+ *     error, and Quote Reply Text on words selected in a reply quotes them in the box; given the focus back as the
+ *     right button opens that menu, the page leaves the focus where the press put it and the words selected;
  *   - a question answered in the page keeps its answer picked when its tab is closed and the conversation opened
  *     again from Agent Tower;
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
@@ -379,10 +380,41 @@ async function run(t) {
       }
       return null;
     }, 'describes the project');
+    /* The right button gives the page the focus back from the Explorer, and the page's handling of that runs in a task
+       of its own, which may come before or after VS Code has asked the page for its menu. The check puts it between
+       them every time: as the menu is asked for, it gives the page a focus event and runs at once the tasks of no delay
+       that the page's handlers start, then notes where the focus is and what is selected, before the event goes on
+       to the page's menu and to VS Code. */
+    await f.evaluate(() => {
+      window.__menuHeld = null;
+      const hold = () => {
+        window.removeEventListener('contextmenu', hold, true);
+        const later = window.setTimeout;
+        const due = [];
+        window.setTimeout = (fn, ms, ...args) => {
+          if (typeof fn === 'function' && !(ms > 0)) { due.push(() => fn(...args)); return 0; }
+          return later.call(window, fn, ms, ...args);
+        };
+        try { window.dispatchEvent(new FocusEvent('focus')); } finally { window.setTimeout = later; }
+        for (const run of due) run();
+        const a = document.activeElement;
+        window.__menuHeld = { ran: due.length, at: a === document.getElementById('input') ? 'message box' : a ? a.id || a.tagName : '', words: String(getSelection()) };
+      };
+      window.addEventListener('contextmenu', hold, true);
+    });
     const frame = at ? await (await f.frameElement()).boundingBox() : null;
     if (frame) await page.mouse.click(frame.x + at.x, frame.y + at.y, { button: 'right' });
     const context = await f.evaluate(() => document.body.dataset.vscodeContext || '');
     const onWords = await menuWith('Quote Reply Text');
+    const held = await f.evaluate(() => {
+      const a = document.activeElement;
+      return { then: window.__menuHeld, at: a === document.getElementById('input') ? 'message box' : a ? a.id || a.tagName : '', words: String(getSelection()) };
+    });
+    check(!!held.then && held.then.ran > 0 && held.then.at !== 'message box' && held.then.words === 'describes the project'
+      && held.at !== 'message box' && held.words === 'describes the project' && onWords.items.includes('Quote Reply Text'),
+    'given the focus back as the right button opens its menu on words selected in a reply, the page leaves the focus where the press put it and the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
+    await shot('pt06b-words-menu', { features: ['menu on selected words'],
+      expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (highlighted) under or beside the menu. The message box at the bottom is empty, with no caret in it and no focus border.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
     /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
        of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
