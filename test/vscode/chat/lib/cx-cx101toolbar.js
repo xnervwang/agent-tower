@@ -152,10 +152,22 @@ async function run(t) {
      message first, the stand-in's turn run to its end. */
   await chat.fill('#input', 'Hello');
   await chat.press('#input', 'Enter');
-  await until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' && document.querySelector('#log .msg.user') ? true : null)), 20000);
-  await width(541);
-  await off();
-  const lone = await until(() => chat.evaluate(() => {
+  await sleep(1500);
+  /* The page is drawn again once the conversation has begun: its frame is looked for again. */
+  const begun = await until(async () => {
+    const f = await t.frameWith(page, 'body[data-agent="Codex"] #input', 20000);
+    if (!f) return null;
+    return (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('#log .msg.user')).catch(() => false)) ? f : null;
+  }, 30000);
+  if (begun) {
+    await begun.evaluate(async () => {
+      document.documentElement.style.width = '541px';
+      document.documentElement.style.overflowX = 'hidden';
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }).catch(() => {});
+    await begun.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  }
+  const lone = !begun ? null : await until(() => begun.evaluate(() => {
     const w = document.querySelector('#dock > .cx-where'), box = document.getElementById('composer');
     if (!w || !box || !w.getClientRects().length || getComputedStyle(w).display === 'none') return null;
     const W = w.getBoundingClientRect(), B = box.getBoundingClientRect(), s = getComputedStyle(w);
@@ -171,8 +183,9 @@ async function run(t) {
     && lone.radius.every((r) => r === '16px') && Math.abs(lone.over - 40) <= 0.6 && Math.abs(lone.under - 13) <= 0.6 && lone.boxOnTop,
     'Work locally alone over the box is Codex\'s rail with its one row: 5px in, clear edges, 16px corners, 40px over the box and 13px under it, the box drawn over it', lone);
   await shot('cxtb-where-alone', { part: EDITOR, expect: 'A Codex conversation 541 pixels wide: over the message box, "Work locally" with its icon in a panel a little narrower than the box (5px in at each side), no visible edge, only its fill, its top corners round, meeting the box with no notch at the box\'s top corners.' });
+  if (begun) await begun.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; }).catch(() => {});
 
-  await width(0);
+  if (!begun) await width(0).catch(() => {});
   await C.leave(t, 1);
 
   /* Plan, which shows while plan mode is on: on the stand-in cx-tl-plan uses, which offers Codex's two collaboration
