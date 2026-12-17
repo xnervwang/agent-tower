@@ -72,7 +72,8 @@ test('the sheet is loaded after chat.css and claude-look.css, and no rule of it 
   assert.ok(pageAt('chat.css') >= 0 && pageAt('chat.css') < pageAt('claude-error-ink.css'), 'after chat.css, whose colour for an error it replaces');
   assert.ok(pageAt('claude-look.css') >= 0 && pageAt('claude-look.css') < pageAt('claude-error-ink.css'), 'after claude-look.css, whose lift it reads');
   assert.ok(RULES.length > 0);
-  const loose = RULES.filter((r) => !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector));
+  const loose = RULES.filter((r) => !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector)
+    && !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(r.selector));
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s');
 });
 

@@ -66,22 +66,25 @@ function rulesOf(css) {
   return out;
 }
 /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const RULES = rulesOf(CSS).filter((r) => !SHELL_ROW.test(r.selector));
 /* What the rules for `selector` (in `media`) set, the later over the earlier. */
 const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
 const P = 'body:not([data-agent="Codex"])';
 const CARD = `${P} .permission:not(.settled)`;
+/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+const OPEN = 'body[data-agent] .permission:not(.settled)';
 const ASK = `${P} .question.cc-ask.cc-tabs.docked:not(.settled)`;
 
-test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page', () => {
+test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page but the open request card\'s frame, title and fold button', () => {
   const styles = pageFiles.STYLES.map((s) => s[1]);
   const at = styles.indexOf('claude-look.css');
   assert.ok(at >= 0, 'the page loads it');
   for (const before of ['chat.css', 'claude-extras.css', 'claude-export.css', 'signin-page.css', 'claude-signin.css']) {
     assert.ok(styles.indexOf(before) >= 0 && styles.indexOf(before) < at, `after ${before}`);
   }
-  const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin'));
+  const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin')
+    && !r.selector.startsWith(`${OPEN}`) && !r.selector.startsWith('body[data-agent] .permission.folded:not(.settled)'));
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s, or the Claude Code sign-in page');
 });
 
@@ -109,7 +112,7 @@ test('its inks are the panel\'s formulas, from the theme\'s text colour and the 
 });
 
 test('a request card: corners of 12px, 10px over and under, 8px at its sides and 12px from 400px, the quiet ink the panel\'s, laid out in a column', () => {
-  const c = of(CARD);
+  const c = of(OPEN);
   assert.equal(c['border-radius'], '12px');
   assert.equal(c.padding, '10px 8px');
   assert.equal(c['border-color'], 'var(--at-hairline-strong)');
@@ -117,23 +120,23 @@ test('a request card: corners of 12px, 10px over and under, 8px at its sides and
   assert.equal(c['--at-ink-quiet'], 'var(--cc-quiet)');
   assert.equal(c.display, 'flex');
   assert.equal(c['flex-direction'], 'column');
-  assert.equal(of(CARD, '(min-width: 400px)')['padding-inline'], '12px');
-  assert.equal(of(`${CARD}:focus-within`)['border-color'], 'var(--cc-card-edge)');
-  assert.equal(of(`${P} .permission.folded:not(.settled)`)['padding-block'], '4px');
+  assert.equal(of(OPEN, '(min-width: 400px)')['padding-inline'], '12px');
+  assert.equal(of(`body[data-agent] .permission:not(.settled):focus-within`)['border-color'], 'var(--cc-card-edge)');
+  assert.equal(of(`body[data-agent] .permission.folded:not(.settled)`)['padding-block'], '4px');
 });
 
 test('its title is one run of words a step over the chat\'s size with room for the fold button, which sits in the card\'s top right corner on its first line', () => {
-  const t = of(`${CARD} .perm-title`);
+  const t = of(`body[data-agent] .permission:not(.settled) .perm-title`);
   assert.equal(t.display, 'block');
   assert.equal(t['font-size'], 'calc(var(--vscode-chat-font-size, 13px) + 1px)');
   assert.equal(t['font-weight'], '600');
   assert.equal(t['line-height'], '1.5');
   assert.equal(t['padding-right'], '28px');
   assert.equal(t.color, 'var(--at-ink-strong)');
-  assert.equal(of(`${CARD} .perm-title :is(.perm-file, .perm-mono)`)['font-weight'], '700');
-  assert.equal(of(`${CARD} .perm-title > .perm-label:has(+ .tool-name:not(:empty):not([hidden]))::after`).content, "' '",
+  assert.equal(of(`body[data-agent] .permission:not(.settled) .perm-title :is(.perm-file, .perm-mono)`)['font-weight'], '700');
+  assert.equal(of(`${OPEN} .perm-title > .perm-label:has(+ .tool-name:not(:empty):not([hidden]))::after`).content, "' '",
     'a space between the question and the file it names, at the end of the question: one at the start of the name\'s block is not drawn');
-  const fold = of(`${CARD} .perm-fold`);
+  const fold = of(`body[data-agent] .permission:not(.settled) .perm-fold`);
   assert.equal(fold.position, 'absolute');
   assert.equal(fold.top, 'calc(.8em - 2px)');
   assert.equal(fold.right, '8px');

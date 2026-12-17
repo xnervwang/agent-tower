@@ -4,7 +4,8 @@
 
 /* A long command on a Claude Code or OpenCode request card, held as the Claude Code panel's new look holds one
    (claude-command-cap.js gives the card its view and the takes, the box data-full, and fills the row). After
-   claude-look.css, whose rules for the card and the command's box these add to. A Codex page keeps its own. */
+   claude-look.css, whose rules for the card and the command's box these add to. A Codex page's card has the same room
+   and its command's box the same heights; it keeps its own scrollbar and row under the command. */
 
 /* A card is at most its room, whatever it asks: 70% of its view, or 36 of the chat's lines when that is more, up to the
    view less 118px (claude-box-cap.js gives a card without a command its view). The panel counts that room inside the
@@ -13,7 +14,7 @@
    A card still over its room scrolls. Of what is on a card with a command only the command's box gives way. The lines
    and the margin the room is worked out from are set on this rule, so that the takes, which change them, come after
    it. */
-body:not([data-agent="Codex"]) .permission:not(.settled) {
+body[data-agent] .permission:not(.settled) {
   --view: 100vh;
   --rows: 36;
   --around: 118px;
@@ -21,17 +22,17 @@ body:not([data-agent="Codex"]) .permission:not(.settled) {
   max-height: calc(var(--room) + 2 * 10px + 2 * 1px);
   overflow-y: auto;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono:not([hidden])) {
+body[data-agent] .permission:not(.settled):has(> .perm-what.mono:not([hidden])) {
   --command-height: calc(var(--view) * var(--command-share, .4));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="room"] {
+body[data-agent] .permission:not(.settled)[data-command-takes~="room"] {
   --rows: 999;
   --command-share: .5;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="top"] {
+body[data-agent] .permission:not(.settled)[data-command-takes~="top"] {
   --around: 90px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono) {
+body[data-agent] .permission:not(.settled):has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono) {
   flex-shrink: 0;
 }
 
@@ -39,16 +40,16 @@ body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-what.mono:n
    takes rather than a row of its own; 40% once it scrolls; its whole height when the card gives it that. Squeezed by the
    card, it keeps 5.25 of its lines. Its scrollbar is 8px wide in the gutter at its right, inset 4px at its ends, the
    thumb 2px in with corners of 4px. With the row under it, it has no corners at its foot and its edge meets the row's. */
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono {
+body[data-agent] .permission:not(.settled) > .perm-what.mono {
   --spare: calc(var(--vscode-chat-font-size, 13px) * 1.85);
   flex-shrink: 1;
   min-height: calc-size(max-content, min(size, 5.25em));
   max-height: calc(var(--command-height, 40vh) + var(--spare));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[data-full] {
+body[data-agent] .permission:not(.settled) > .perm-what.mono[data-full] {
   max-height: max(0px, var(--command-height, 40vh));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled)[data-command-takes~="whole"] > .perm-what.mono {
+body[data-agent] .permission:not(.settled)[data-command-takes~="whole"] > .perm-what.mono {
   flex: none;
   max-height: none;
 }

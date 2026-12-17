@@ -3,24 +3,29 @@
    All rights reserved. */
 
 /* A failed edit's or write's row on a Claude Code or OpenCode page (claude-edit-failure.js), as the Claude Code panel's
-   new look draws it. A Codex page keeps chat.css's row. */
+   new look draws it. A Codex page keeps chat.css's row; its shell call's row takes the error mark and label below for
+   its exit code (claude-call-marks.css). */
 
 /* --ef-error-mark   the panel's error mark, from its error colour (claude-error-ink.css --cc-error): .7 to .78 light
                      with a chroma of at least .14; in a dark theme .65 to .68 light with a chroma of at least .19; at
                      most .55 light in a light theme; the error text's colour in a high contrast light one.
    --ef-error-label  the colour of a word on that mark: the error text three quarters over the text's colour; in a dark
                      theme the error text at a lightness of .85 and a chroma of at most .11. */
+body[data-agent="Codex"] .tool.cc-shell,
 body:not([data-agent="Codex"]) {
   --ef-error-mark: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
   --ef-error-label: color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary));
 }
+body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
 body.vscode-dark:not([data-agent="Codex"]) {
   --ef-error-mark: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
   --ef-error-label: oklch(from var(--cc-error-text) .85 min(c, .11) h);
 }
+body.vscode-light[data-agent="Codex"] .tool.cc-shell,
 body.vscode-light:not([data-agent="Codex"]) {
   --ef-error-mark: oklab(from var(--cc-error) min(l, .55) a b / 1);
 }
+body.vscode-high-contrast-light[data-agent="Codex"] .tool.cc-shell,
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --ef-error-mark: var(--cc-error-text);
 }

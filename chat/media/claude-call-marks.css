@@ -4,13 +4,16 @@
 
 /* Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them, after
    chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for these parts it replaces and whose error
-   inks it takes. A Codex page keeps chat.css's. */
+   inks it takes. A Codex page has a shell call's exit code, its failed box's edge and its wrapped command's arrows
+   drawn the same way (its shell call's row takes the error inks, claude-error-ink.css, claude-edit-failure.css), and
+   keeps chat.css's for the rest. */
 
 /* A failed command's exit code at the right of its row is the pill the panel draws for a failed command: the error
    mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
    label's colour at 12/13 of the chat's text and weight 500, its ends round. A high contrast theme draws no fill, a
    ring of the error text's colour around the word in that colour. */
-body:not([data-agent="Codex"]) .tool-head > .exit-code {
+body:not([data-agent="Codex"]) .tool-head > .exit-code,
+body[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: normal;
   font-weight: 500;
@@ -23,10 +26,12 @@ body:not([data-agent="Codex"]) .tool-head > .exit-code {
   background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);
   color: var(--ef-error-label);
 }
-body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code {
+body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code,
+body.vscode-light[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
   background: color-mix(in srgb, var(--ef-error-mark) 15%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code,
+body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
   background: none;
   padding-block: 1px;
   outline-color: var(--cc-error-text);
@@ -35,7 +40,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
 
 /* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has: the
    edge claude-row-look.css draws for a shell call's box, in that colour. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error {
+body.vscode-high-contrast[data-agent] .tool.cc-shell.state-error {
   --cc-well-border: var(--cc-error-text);
 }
 
@@ -76,12 +81,12 @@ body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:ho
    with a ↳ before it in the control edge's ink (claude-look.css --cc-control-border), as the panel marks a wrapped
    command; the input row's `one-line` (chat.js) is set only for a command without a line break, whose lines the page
    keeps as they are. */
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre {
+body[data-agent] .tool.cc-shell .tool-in.one-line pre {
   position: relative;
   padding-left: calc(4px + 2ch);
   text-indent: -2ch;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after {
+body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
   content: "";
   position: absolute;
   top: calc(3px + 1lh);

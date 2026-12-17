@@ -93,7 +93,7 @@ function bodyCompound(sel) {
 
 /* Every declaration of the tokens on the body in the page's sheets, in cascade order: { file, sel, test, spec, order,
    prop, value }. A rule that declares one on anything but the body would be a second definition: it throws. */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent="Codex"\]\S* \.tool\.cc-shell$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent="Codex"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const DECLS = [];
 for (const { file, text } of SHEETS) {
   for (const r of allRules(text)) {

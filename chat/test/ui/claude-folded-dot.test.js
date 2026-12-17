@@ -23,7 +23,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-folded-dot.css');
 const RULES = rulesOf(CSS);
 /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
 const CHAT_CSS = rulesOf(read('chat.css'));
 const PAGE = read('chat.js');
@@ -63,13 +63,13 @@ test('the panel\'s blue and the mark drawn in it are claude-look.css\'s, the lig
 test('a request\'s folded title is one line cut with an ellipsis, 4px under the card\'s top padding, not positioned', () => {
   assert.deepEqual(of(RULES, TITLE), { 'padding-top': '4px', 'padding-bottom': '0', 'padding-left': '14px', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' });
   /* claude-look.css's rule for an open card's title sets its other sides; this one outweighs it. */
-  const open = `${P} .permission:not(.settled) .perm-title`;
+  const open = `body[data-agent] .permission:not(.settled) .perm-title`;
   assert.equal(of(LOOK, open).display, 'block');
   assert.equal(of(LOOK, open)['padding-right'], '28px');
   assert.ok(compare(specificity(TITLE), specificity(open)) > 0, 'the folded title\'s rule outweighs the open card\'s');
   /* The fold button is in the title and placed in the card, which is positioned: a positioned title would move it. */
   assert.match(PAGE, /entry\.heading\.replaceChildren\([^\n]*, entry\.fold\);/);
-  assert.equal(of(LOOK, `${P} .permission:not(.settled) .perm-fold`).position, 'absolute');
+  assert.equal(of(LOOK, `body[data-agent] .permission:not(.settled) .perm-fold`).position, 'absolute');
   assert.equal(of(CHAT_CSS, '.permission:not(.settled)').position, 'sticky');
   assert.ok(!RULES.some((r) => r.selector.includes('.perm-title') && 'position' in r.decl), 'the sheet positions neither the title nor its dot');
 });
@@ -78,7 +78,7 @@ test('what a folded title names runs on in its line, not a block of balanced lin
   const name = `${TITLE} .tool-name`;
   assert.deepEqual(of(RULES, name), { display: 'inline', 'text-wrap': 'inherit' });
   /* The open card's rule makes it a block that wraps whatever the title's white-space: text-wrap sets the wrap mode. */
-  const open = `${P} .permission:not(.settled) .perm-title .tool-name`;
+  const open = `body[data-agent] .permission:not(.settled) .perm-title .tool-name`;
   assert.deepEqual(of(LOOK, open), { display: 'inline-block', 'text-wrap': 'balance' });
   assert.ok(compare(specificity(name), specificity(open)) > 0, 'the folded rule outweighs the open card\'s');
 });

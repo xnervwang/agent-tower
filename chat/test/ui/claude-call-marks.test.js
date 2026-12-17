@@ -46,13 +46,15 @@ test('the sheet loads after the sheets whose rules it replaces and whose inks it
   assert.ok(pageAt('claude-shell-failure.js') > pageAt('claude-edit-failure.js'));
 });
 
-test('no rule of the sheet reaches a Codex page', () => {
+test('no rule of the sheet reaches a Codex page but in a shell call\'s row', () => {
   const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
-  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /body[^ ]*:not\(\[data-agent="Codex"\]\)/, one);
+  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) {
+    assert.match(one.trim(), /^body[^ ]*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] \.tool\.cc-shell[ .]|\[data-agent="Codex"\] \.tool\.cc-shell > )/, one);
+  }
 });
 
 test("a failed command's exit code is the panel's failure pill", () => {
-  const d = decl('body:not([data-agent="Codex"]) .tool-head > .exit-code');
+  const d = decl('body:not([data-agent="Codex"]) .tool-head > .exit-code, body[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code');
   assert.equal(d['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
   assert.equal(d['font-weight'], '500');
   assert.equal(d['border-radius'], '1em');
@@ -60,16 +62,16 @@ test("a failed command's exit code is the panel's failure pill", () => {
   assert.equal(d['line-height'], 'normal');
   assert.equal(d['background'], 'color-mix(in srgb, var(--ef-error-mark) 24%, transparent)');
   assert.equal(d['color'], 'var(--ef-error-label)');
-  assert.equal(decl('body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code')['background'],
+  assert.equal(decl('body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code, body.vscode-light[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code')['background'],
     'color-mix(in srgb, var(--ef-error-mark) 15%, transparent)');
-  const hc = decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code');
+  const hc = decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code, body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code');
   assert.equal(hc['background'], 'none');
   assert.equal(hc['outline-color'], 'var(--cc-error-text)');
   assert.equal(hc['color'], 'var(--cc-error-text)');
 });
 
 test("a failed command's box has the error text's edge in a high contrast theme", () => {
-  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error')['--cc-well-border'],
+  assert.equal(decl('body.vscode-high-contrast[data-agent] .tool.cc-shell.state-error')['--cc-well-border'],
     'var(--cc-error-text)');
   assert.match(read('claude-row-look.css'), /\.tool\.cc-shell > \.tool-body \{\s*border: 1px solid var\(--cc-well-border\);/);
 });
@@ -122,11 +124,11 @@ test("a row's file link in a dark theme is the link colour mixed half with the p
 });
 
 test("a shell command of one line marks the rows it wraps onto with an arrow under its first word", () => {
-  const pre = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre');
+  const pre = decl('body[data-agent] .tool.cc-shell .tool-in.one-line pre');
   assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
   assert.equal(pre['text-indent'], '-2ch');
   assert.equal(pre['position'], 'relative');
-  const mark = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after');
+  const mark = decl('body[data-agent] .tool.cc-shell .tool-in.one-line pre::after');
   assert.equal(mark['top'], 'calc(3px + 1lh)');
   assert.equal(mark['mask'], 'var(--wrap-mark) 0 0 / 100% 1lh repeat-y');
   assert.equal(mark['background'], 'var(--cc-control-border, var(--at-hairline-strong))');

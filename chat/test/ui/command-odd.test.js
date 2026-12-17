@@ -242,7 +242,8 @@ test('the card\'s words are for a screen reader alone, and show as a caution whi
 });
 
 test('the rules reach every page but a Codex one, and the sheet and the script load where they are used', () => {
-  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*:not\(\[data-agent="Codex"\]\)/.test(r.selector)).map((r) => r.selector), []);
+  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*:not\(\[data-agent="Codex"\]\)/.test(r.selector)).map((r) => r.selector),
+    ['body[data-agent="Codex"] .tool.cc-shell'], 'but the odd characters\' edge for a Codex page\'s shell call');
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);

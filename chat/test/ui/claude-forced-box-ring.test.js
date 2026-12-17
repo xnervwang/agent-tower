@@ -52,6 +52,9 @@ test('the ring keeps the offset of the box\'s own focus rule, which the forced r
   }
 });
 
-test('the rules are for a Claude Code or OpenCode page only', () => {
-  for (const r of blocks(LOOK, FORCED)) assert.ok(r.selector.startsWith('body') && r.selector.includes(':not([data-agent="Codex"])'), r.selector);
+test('the rules are for a Claude Code or OpenCode page only, but the request card\'s fold button\'s, which is every page\'s', () => {
+  for (const r of blocks(LOOK, FORCED)) {
+    assert.ok(r.selector.startsWith('body') && (r.selector.includes(':not([data-agent="Codex"])')
+      || r.selector === 'body[data-agent] .permission:not(.settled) .perm-fold::before'), r.selector);
+  }
 });

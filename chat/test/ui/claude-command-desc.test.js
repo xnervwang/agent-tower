@@ -22,6 +22,8 @@ const MEDIA = path.join(ROOT, 'media');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const CARD = `${NOT_CODEX} .permission:not(.settled)`;
+/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+const OPEN = 'body[data-agent] .permission:not(.settled)';
 const DESC = `${CARD} .perm-desc`;
 const UNDER_COMMAND = `${CARD} .perm-what.mono ~ .perm-desc`;
 /* The chat's usual text size, and what the panel's line under a command measures at it. */
@@ -126,10 +128,10 @@ test('no rule changes the line\'s size, its lines or its height after these, and
      scrolling instead. */
   const capped = SHEETS.flatMap((s) => s.rules.filter((r) => /\.permission(:not\(\.settled\))?$/.test(r.selector) && !codexOnly(r.selector)
     && ['max-height', 'height'].some((k) => k in r.decl)).map((r) => `${s.file}: ${r.selector}`));
-  assert.deepEqual(capped, [`claude-command-cap.css: ${CARD}`], 'only the room of every open card');
+  assert.deepEqual(capped, [`claude-command-cap.css: ${OPEN}`], 'only the room of every open card');
   const room = SHEETS.find((s) => s.file === 'claude-command-cap.css').rules;
-  assert.equal(Object.assign({}, ...room.filter((r) => r.selector === CARD).map((r) => r.decl))['overflow-y'], 'auto', 'a card over its room scrolls');
-  const keep = room.filter((r) => r.selector === `${CARD}:has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)`);
+  assert.equal(Object.assign({}, ...room.filter((r) => r.selector === OPEN).map((r) => r.decl))['overflow-y'], 'auto', 'a card over its room scrolls');
+  const keep = room.filter((r) => r.selector === `body[data-agent] .permission:not(.settled):has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)`);
   assert.equal(Object.assign({}, ...keep.map((r) => r.decl))['flex-shrink'], '0', 'what is under a command does not give way to the room');
 });
 

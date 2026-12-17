@@ -20,7 +20,7 @@ const E = require('../../media/claude-export.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const { topLevel } = require('./css-rules');
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 
 /* The declarations of every rule in `css` by its exact selector (comments left out), later rules over earlier. */
 function rules(css) {
