@@ -5282,8 +5282,11 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
-      entry.lineTime.hidden = rewound;
-      if (!rewound) stampIn(entry.lineTime, item);
+      /* A note the host writes itself (/copy's), as the new look draws the panel's own notes: a dash, no time. */
+      const noted = NEW_LOOK && item.panelNote === true;
+      entry.lineTime.hidden = rewound || noted;
+      if (!rewound && !noted) stampIn(entry.lineTime, item);
+      entry.el.classList.toggle('panel-note', noted);
       const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
@@ -15938,7 +15941,8 @@
           open.title = `Open ${m.name} in a new window`;
           open.setAttribute('aria-label', 'Open worktree');
           open.addEventListener('click', () => api.postMessage({ type: 'openWorktree' }));
-          bar.append(icon('repo-forked'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
+          /* The Claude Code panel's new look marks the bar with its branch icon. */
+          bar.append(icon(AGENT === 'Codex' ? 'repo-forked' : 'git-branch'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
         }
       }
     } else if (m.type === 'attachPicked') {

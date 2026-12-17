@@ -70,10 +70,15 @@ module.exports = async ({ ok, bad, eq, root }) => {
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
   has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start' },
     'its warning sign stands on the title\'s line');
-  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '4px 16px', 'border-radius': '12px', 'min-height': '36px' },
-    'the worktree bar is a card 16px in from each side with 12px corners');
-  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500' },
-    'its Open is a button 24px high');
+  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
+    background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
+    'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');
+  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
+    background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
+    'its Open is a button 24px high with 6px corners on the controls\' faint fill');
+  if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
+    ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
+  else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));
@@ -127,7 +132,21 @@ module.exports = async ({ ok, bad, eq, root }) => {
       'two /copy runs leave two grey lines in the log');
     const O = require(path.join(root, 'chat', 'media', 'agent-own.js'));
     eq(O.otherStyle(lines[0]), 'line', 'drawn as the grey line of a command the program ran itself');
+    eq(lines.map((it) => it.panelNote), [true, true], 'each kept as a note the host writes itself');
+    const cost = vm.reduce(s, { type: 'other', kind: 'localCommand', id: 'cost-1', title: 'Total cost: $0.01', text: 'Total cost: $0.01', status: 'done', at: 2000 });
+    eq(cost.items.filter((it) => it.otherKind === 'localCommand' && it.panelNote).length, 2, 'what a command of the program said is no such note');
   } else bad('the view model has an initial state');
+  if (a.panelNote === true) ok('the /copy line is marked as a note the host writes itself');
+  else bad('the /copy line is marked as a note the host writes itself');
+  /* On the page, such a note has no time and is marked for its dash; a line of the program's keeps its time. */
+  if (/const noted = NEW_LOOK && item\.panelNote === true;\s+entry\.lineTime\.hidden = rewound \|\| noted;\s+if \(!rewound && !noted\) stampIn\(entry\.lineTime, item\);\s+entry\.el\.classList\.toggle\('panel-note', noted\);/.test(page))
+    ok('the /copy note has no time and is marked panel-note');
+  else bad('the /copy note has no time and is marked panel-note');
+  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note', { margin: '4.75px 0 0', padding: '3px 0 5px 20px',
+    'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'line-height': '1.5', color: 'var(--at-ink-quiet, var(--muted))' },
+    'the /copy note is at 12/13 of the chat\'s size in the quiet ink, 20px in, close under the reply');
+  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before', { content: "''", position: 'absolute', top: '9px', left: '3px', width: '7px', 'border-top': '1px solid currentColor' },
+    'and has a 7px dash in the column of the dots');
 
   /* A /compact the program refuses ("Not enough messages to compact."): its words are a reply, as the Claude Code panel
      draws them, not the grey line of a command's output; another command's output stays a line. */

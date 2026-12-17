@@ -2219,6 +2219,8 @@ function onOther(s, ev, at) {
   const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
   /* How much a line the program gave the user weighs (Claude Code's informational lines, `level`). */
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
+  /* A note the page's host writes itself rather than the program (the line /copy leaves, host/transcript.js). */
+  if (ev.panelNote === true) patch.panelNote = true;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows, false, s.engine);
