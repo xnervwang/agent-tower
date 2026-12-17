@@ -115,3 +115,15 @@ The icons that chat/media/claude-panel-icons.css holds (--cc-sign-arrow-down, --
 --cc-sign-caret-up, --cc-sign-caret-down-small, --cc-sign-x and --cc-sign-warning) are the ArrowDown, ArrowUp,
 CaretDown, CaretUp, X and Warning drawings of the icon table in webview/index.js of the Claude Code extension for VS
 Code (anthropic.claude-code) version 2.1.347, their paths unchanged. Copyright Anthropic PBC.
+
+Claude Code composer icons and tab badges
+
+The drawings of these icons on Claude Code and OpenCode pages are entries of the icon table in webview/index.js of the
+Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, their path data copied unchanged:
+SlashShortcutCommand and ArrowUp (chat/media/claude-footer-marks.css: the commands button, the send button, a held
+message's Send now and the side question's send button), Hand and Code (chat/media/chat.js DRAWN_ICONS: the Manual and
+Accept edits modes), File and Folder (chat/media/claude-file-rows.css: the @ list), ArrowOutSquare
+(chat/media/claude-write-open.js: Open in editor) and Copy (chat/media/claude-error-ink.css: the turn error's Copy).
+chat/images/logos/claude-pending.svg and claude-done.svg are the extension's resources/claude-logo-pending.svg and
+claude-logo-done.svg, copied unchanged; the running badge of a Claude Code conversation's tab (chat/src/host/logo.js)
+is written as the extension's extension.js writes it. Copyright Anthropic PBC.

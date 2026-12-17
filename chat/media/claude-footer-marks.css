@@ -4,13 +4,13 @@
 
 /* The marks of the row under the message box of a Claude Code or OpenCode page and of the notice line over it, drawn
    as the Claude Code panel's new look draws its own: lines of 1.25 in a mark's size (--cc-icon) with round ends, in
-   place of the font's glyphs. The add button's plus, the commands button's slash in a box with round corners, the
-   send button's arrow in lines of 1.56, the notice's info sign and its ×. After claude-composer-footer.css; a Codex
-   page keeps chat.css's. */
+   place of the font's glyphs. The add button's plus; the commands button's slash in a box with round corners and the
+   send button's arrow in lines of 1.56, the panel's own SlashShortcutCommand and ArrowUp (ThirdPartyNotices.txt);
+   the notice's info sign and its ×. After claude-composer-footer.css; a Codex page keeps chat.css's. */
 body:not([data-agent="Codex"]) {
   --mark-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M8 2.6v10.8M2.6 8h10.8'/%3E%3C/svg%3E");
-  --mark-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.1' y='2.1' width='11.8' height='11.8' rx='3.2'/%3E%3Cpath d='M9.9 5.4L6.1 10.6'/%3E%3C/svg%3E");
-  --mark-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.56' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.4V3M4 7l4-4 4 4'/%3E%3C/svg%3E");
+  --mark-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.675 2.125L5.325 2.125C4.205 2.125 3.645 2.125 3.217 2.343C2.841 2.535 2.535 2.841 2.343 3.217C2.125 3.645 2.125 4.205 2.125 5.325L2.125 10.675C2.125 11.795 2.125 12.355 2.343 12.783C2.535 13.159 2.841 13.465 3.217 13.657C3.645 13.875 4.205 13.875 5.325 13.875L5.325 13.875L10.675 13.875C11.795 13.875 12.355 13.875 12.783 13.657C13.159 13.465 13.465 13.159 13.657 12.783C13.875 12.355 13.875 11.795 13.875 10.675L13.875 5.325L13.875 5.325C13.875 4.205 13.875 3.645 13.657 3.217C13.465 2.841 13.159 2.535 12.783 2.343C12.355 2.125 11.795 2.125 10.675 2.125Z'/%3E%3Cline x1='9.875' y1='5.375' x2='6.125' y2='10.625'/%3E%3C/svg%3E");
+  --mark-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.56' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.375L8 3M4 7L8 3L12 7'/%3E%3C/svg%3E");
   --mark-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.4'/%3E%3Cpath d='M8 7.9v3.2'/%3E%3Ccircle cx='8' cy='5' r='.4' fill='%23000'/%3E%3C/svg%3E");
   --mark-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8'/%3E%3C/svg%3E");
 }
@@ -78,4 +78,23 @@ body:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible)
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
   outline-color: var(--box-at-rest, var(--at-hairline-strong));
+}
+
+/* The arrow of a held message's Send now and of the side question box's send button, the panel's ArrowUp in its
+   lines of 1.25 at a mark's size, as the panel draws both buttons' arrows; the button's ink is the arrow's. */
+body:not([data-agent="Codex"]) {
+  --mark-arrow-thin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.375L8 3M4 7L8 3L12 7'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up {
+  display: block;
+  flex: none;
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  font-size: 0;
+  background: currentColor;
+  -webkit-mask: var(--mark-arrow-thin) center / 100% 100% no-repeat;
+  mask: var(--mark-arrow-thin) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up::before {
+  content: none;
 }

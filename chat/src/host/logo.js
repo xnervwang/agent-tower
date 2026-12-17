@@ -14,6 +14,12 @@
  * is cut away round the dot so the dot reads at tab size, as Claude Code Plus and Codex Plus dot their tabs; Claude
  * Code's and Codex's tabs look the same whether their official extension is installed or not. File names carry a hash
  * of the drawing: VS Code keeps an image it has loaded for as long as its URL stays the same.
+ *
+ * Claude Code's tabs carry the Claude Code panel's own badges (ThirdPartyNotices.txt): its claude-logo-pending.svg while
+ * the conversation waits for the user and its claude-logo-done.svg once it has stopped with a reply nobody has read
+ * (`done`, a state only its tabs have), packed as they are (images/logos/claude-pending.svg, claude-done.svg); and
+ * while a turn or only its background work runs, the logo with the ring the panel's new look draws, written as the
+ * panel writes it, in its orange for the theme.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -23,13 +29,25 @@ const THEMES = Object.freeze(['light', 'dark']);
 /* A string is a filled dot; { ring } a ring of that colour, for the background state. */
 const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } };
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
+/* The Claude Code panel's running badge, as its extension writes it: the logo's path cut round the point 19.5, 4.5 and a
+   ring there in the theme's orange; '' for a logo with no path. */
+const CLAUDE_RING = Object.freeze({ light: '#c6613f', dark: '#d97757' });
+function claudeRunning(logo, theme) {
+  const d = (/ d="([^"]+)"/.exec(String(logo || '')) || [])[1];
+  if (!d) return '';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em"><mask id="gap"><rect width="24" height="24" fill="white"/>'
+    + `<circle cx="19.5" cy="4.5" r="6.5"/></mask><path mask="url(#gap)" fill="#d97757" d="${d}"/>`
+    + `<circle cx="19.5" cy="4.5" r="3.5" fill="none" stroke="${CLAUDE_RING[theme]}" stroke-width="2"/></svg>`;
+}
 /* The agents' official logos (files in images/logos/ by theme), with the line of the ring drawn on them for background
    work. Claude Code's logo is the same in both themes and OpenCode's has a file for each. Codex's is its light theme's,
    in black; a dark theme gets it in white (`dark`), as Codex's own dark logo is. OpenCode's is taller than it is wide,
    so a stopped tab has it in the 24-unit box too (`box`), at the size it has with a dot; drawn as it is, VS Code shows
-   it taller than the tab's other icons. */
+   it taller than the tab's other icons. Claude Code's has the panel's badges: files of its own for some states
+   (`badges`), the running badge for the others (`running`), and `done` among its `states`. */
 const LOGOS = Object.freeze({
-  claude: Object.freeze({ files: Object.freeze({ light: 'claude.svg', dark: 'claude.svg' }), ring: 2.2 }),
+  claude: Object.freeze({ files: Object.freeze({ light: 'claude.svg', dark: 'claude.svg' }), ring: 2.2,
+    badges: Object.freeze({ waiting: 'claude-pending.svg', done: 'claude-done.svg' }), running: claudeRunning, states: Object.freeze([...TAB_STATES, 'done']) }),
   codex: Object.freeze({ files: Object.freeze({ light: 'codex.svg', dark: 'codex.svg' }), ring: 2, dark: (svg) => svg.replace(/fill="black"/g, 'fill="white"') }),
   opencode: Object.freeze({ files: Object.freeze({ light: 'opencode-light.svg', dark: 'opencode-dark.svg' }), ring: 2, box: true }),
 });
@@ -102,28 +120,35 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   const logo = LOGOS[engine];
   if (!logo) return null;
   const svg = {};
-  try { for (const theme of THEMES) svg[theme] = fs.readFileSync(logoFile(extensionPath, engine, theme), 'utf8'); } catch (_) { return null; }
+  const badge = {};
+  try {
+    for (const theme of THEMES) svg[theme] = fs.readFileSync(logoFile(extensionPath, engine, theme), 'utf8');
+    for (const [state, file] of Object.entries(logo.badges || {})) badge[state] = fs.readFileSync(path.join(extensionPath, 'images', 'logos', file), 'utf8');
+  } catch (_) { return null; }
+  const states = logo.states || TAB_STATES;
   const out = {};
-  for (const state of TAB_STATES) {
+  for (const state of states) {
     out[state] = {};
     for (const theme of THEMES) {
       const themed = theme === 'dark' && logo.dark ? logo.dark(svg.dark) : svg[theme];
-      if (state !== 'stopped') out[state][theme] = dotted(themed, DOTS[state], logo.ring);
-      else out[state][theme] = logo.box ? boxed(themed) : themed;
+      if (state === 'stopped') out[state][theme] = logo.box ? boxed(themed) : themed;
+      else if (badge[state]) out[state][theme] = badge[state];
+      else if (logo.running && (state === 'working' || state === 'background')) out[state][theme] = logo.running(themed, theme);
+      else out[state][theme] = dotted(themed, DOTS[state], logo.ring);
     }
   }
-  return TAB_STATES.every((s) => out[s].light && out[s].dark) ? out : null;
+  return states.every((s) => out[s].light && out[s].dark) ? out : null;
 }
 
-/* { stopped, working, waiting, background }, each { light, dark } file paths; null when the logo cannot be read or the
-   icons cannot be written. */
+/* { stopped, working, waiting, background }, and done for Claude Code's, each { light, dark } file paths; null when the
+   logo cannot be read or the icons cannot be written. */
 function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   const drawn = tabDrawings(extensionPath, engine);
   if (!drawn) return null;
   const out = {};
   try {
     fs.mkdirSync(storageDir, { recursive: true });
-    for (const state of TAB_STATES) {
+    for (const state of Object.keys(drawn)) {
       out[state] = {};
       for (const theme of THEMES) {
         const body = drawn[state][theme];

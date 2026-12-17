@@ -5242,6 +5242,10 @@ async function main() {
        and the question card's cross, each the panel's drawing, in a dark, a light and a high contrast theme, on the
        stand-in claude program (lib/claude-panel-icons.js). */
     if (!real && step('claude-panel-icons')) await require('./lib/claude-panel-icons').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The Claude Code panel's own icons on a Claude Code page: the commands button's slash and the send arrows, the mode icons,
+       the @ list's file and folder, Open in editor, the turn error's Copy and the tab's done badge, on the stand-in claude
+       program (lib/claude-official-glyphs.js). */
+    if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -13018,11 +13018,13 @@
   /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
      left side, as the Claude Code panel marks plan mode. */
   /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page with lines across it in
-     place of the codicons' page with a folded corner. */
+     place of the codicons' page with a folded corner. Manual's raised hand and Accept edits' </> are the panel's own Hand
+     and Code (ThirdPartyNotices.txt), each in its own box (`view`) and in lines of 1.25px on a 16px icon (`line`, in
+     that box's units), as the panel's new look draws them. */
   const DRAWN_ICONS = Object.freeze({
     plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
-    hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
-      'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
+    hand: Object.freeze({ view: '2 2 16 16', line: 1.25, d: ['M16.375 10.35L16.375 7.406C16.375 6.75 15.843 6.218 15.188 6.218C14.532 6.218 14 6.75 14 7.406L14 10.5L14 5.677C14 5.021 13.468 4.489 12.813 4.489C12.157 4.489 11.625 5.021 11.625 5.677L11.625 9.75L11.625 4.813C11.625 4.157 11.093 3.625 10.438 3.625C9.782 3.625 9.25 4.157 9.25 4.813L9.25 9.75L9.25 5.677C9.25 5.021 8.718 4.489 8.063 4.489C7.407 4.489 6.875 5.021 6.875 5.677L6.875 10.7C5.65 8.8 3.29 8.98 3.66 10.28C4.8 14.6 7.3 17.375 10.625 17.375C13.9 17.375 16.375 14.6 16.375 11.2L16.375 8.33'] }),
+    code: Object.freeze({ view: '1 1 18 18', line: 1.25 * 18 / 16, d: ['M6.5 6.5L3 10L6.5 13.5M13.5 6.5L17 10L13.5 13.5M9 16.375L11 3.625'] }),
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
     plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
     /* Bypass permissions: the Claude Code panel's ShieldSlash, a shield struck through (ThirdPartyNotices.txt). */
@@ -13031,18 +13033,19 @@
   function modeIcon(value) {
     const name = MODE_ICONS[value] || 'robot';
     if (!DRAWN_ICONS[name]) return icon(name);
+    const drawn = Array.isArray(DRAWN_ICONS[name]) ? { d: DRAWN_ICONS[name] } : DRAWN_ICONS[name];
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'mode-icon');
     svg.setAttribute('width', '16');
     svg.setAttribute('height', '16');
-    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('viewBox', drawn.view || '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.2');
+    svg.setAttribute('stroke-width', String(drawn.line || 1.2));
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
-    for (const d of DRAWN_ICONS[name]) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    for (const d of drawn.d) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
     return svg;
   }
   const modeSelect = optionSels.mode;

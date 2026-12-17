@@ -441,6 +441,7 @@ const NEEDS = {
   'claude-p9-notes': [],
   'claude-popup-fit': [],
   'claude-panel-icons': [],
+  'claude-official-glyphs': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

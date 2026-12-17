@@ -2375,7 +2375,10 @@ function start(context, log, gate, channel, core) {
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
-    return set ? set[dotOf(activity, planAsks.asks(s))] : undefined;
+    if (!set) return undefined;
+    const dot = dotOf(activity, planAsks.asks(s));
+    /* A Claude Code tab whose conversation stopped with a reply nobody has read is badged done, as the panel's is. */
+    return set[dot === 'stopped' && set.done && id && (s.unseen || unreadMarks.has(id)) ? 'done' : dot];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';

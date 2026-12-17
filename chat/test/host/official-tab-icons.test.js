@@ -6,7 +6,7 @@
 /*
  * The chat tab icons of Claude Code's, Codex's and OpenCode's conversations: their official logos, packed with Agent
  * Tower (images/logos/), plain once stopped and with a dot for each other state cut into them, as Claude Code Plus and
- * Codex Plus dot their tabs; the same whether or not Claude Code's and Codex's official extensions are installed, which
+ * Codex Plus dot their tabs, Claude Code's with the Claude Code panel's own badges; the same whether or not Claude Code's and Codex's official extensions are installed, which
  * Agent Tower does not look for (src/host/logo.js tabIcons, tabIconSets, index.js iconFor).
  */
 const test = require('node:test');
@@ -26,40 +26,46 @@ const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `agent-tower-${name
 /* The logo inside the dotted icon: the packed file's drawing, inside the mask cut round the dot. */
 const inner = (svg) => { const open = /<svg\b[^>]*>/.exec(svg); return svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')); };
 
-test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
-  assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
-    "one logo for Claude Code and Codex, no badged or second-theme copy; OpenCode's has one for each theme");
+test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, claude-logo-pending.svg and claude-logo-done.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
+  assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude-done.svg', 'claude-pending.svg', 'claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
+    "one logo for Claude Code and Codex, with Claude Code's own badged copies; no second-theme copy; OpenCode's has one for each theme");
   assert.strictEqual(sha(path.join(LOGOS, 'claude.svg')), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
+  assert.strictEqual(sha(path.join(LOGOS, 'claude-pending.svg')), 'fb6480fed07b8a327bf4b014cd5ece350dbc6b929bced6e68106cd4ee0ccebe6');
+  assert.strictEqual(sha(path.join(LOGOS, 'claude-done.svg')), '8a236c36a7cde9b369527b9b0cef4fefa643ad76fcf04d38d2bc939f2e49116d');
   assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-light.svg')), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-dark.svg')), '502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e');
-  for (const f of ['claude.svg', 'codex.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 24 24"/);
+  for (const f of ['claude.svg', 'claude-pending.svg', 'claude-done.svg', 'codex.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 24 24"/);
   for (const f of ['opencode-light.svg', 'opencode-dark.svg']) assert.match(read(path.join(LOGOS, f)), /<svg\b[^>]*viewBox="0 0 240 300"/);
 });
 
-test("Claude Code's tabs carry its packed logo: as it is once stopped, the same in both themes, cut round a green dot, a red dot or a green ring otherwise", () => {
+test("Claude Code's tabs carry the Claude Code panel's own badges: its logo once stopped, its pending file while it waits, its done file once done, its running badge by theme while it runs", () => {
   const store = temp('claude-tabs');
   try {
     const files = tabIcons(ROOT, store, 'claude');
     const plain = read(path.join(LOGOS, 'claude.svg'));
-    assert.deepStrictEqual(Object.keys(files), TAB_STATES);
-    for (const state of TAB_STATES) {
+    const STATES = [...TAB_STATES, 'done'];
+    assert.deepStrictEqual(Object.keys(files), STATES);
+    for (const state of STATES) {
       for (const theme of ['light', 'dark']) assert.match(path.basename(files[state][theme]), new RegExp(`^claude-tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
-      assert.strictEqual(read(files[state].light), read(files[state].dark), `${state}: one drawing for both themes, as Claude Code's logo is`);
       assert.strictEqual(path.dirname(files[state].dark), store, "written into the extension's storage");
     }
-    assert.strictEqual(new Set(TAB_STATES.map((s) => read(files[s].dark))).size, 4, 'four pictures, one for each state');
-    assert.strictEqual(read(files.stopped.dark), plain, 'stopped: the packed logo as it is');
-    /* The dot where Claude Code Plus draws it: radius 5.5 at the top right of the 24-unit box, the logo cut away a
-       unit round it. */
-    const cut = '<circle cx="18.5" cy="5.5" r="6.5" fill="black"/>';
-    assert.ok(read(files.working.dark).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.working}"/>`) && read(files.working.dark).includes(cut), read(files.working.dark));
-    assert.ok(read(files.waiting.dark).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.waiting}"/>`) && read(files.waiting.dark).includes(cut));
-    assert.ok(read(files.background.dark).includes(`<circle cx="18.5" cy="5.5" r="4.4" fill="none" stroke="${DOTS.background.ring}" stroke-width="2.2"/>`), 'background: a green ring');
-    for (const state of ['working', 'waiting', 'background']) {
-      assert.ok(read(files[state].dark).includes(`<g mask="url(#cut)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none">${inner(plain)}</svg></g>`),
-        `${state}: the packed logo, masked round the dot`);
+    for (const theme of ['light', 'dark']) {
+      assert.strictEqual(read(files.stopped[theme]), plain, `stopped, ${theme}: the panel's claude-logo.svg as it is`);
+      assert.strictEqual(read(files.waiting[theme]), read(path.join(LOGOS, 'claude-pending.svg')), `waiting, ${theme}: its claude-logo-pending.svg as it is`);
+      assert.strictEqual(read(files.done[theme]), read(path.join(LOGOS, 'claude-done.svg')), `done, ${theme}: its claude-logo-done.svg as it is`);
     }
+    /* The running badge, word for word as the panel's extension writes it (extension.js), with the logo's own path and
+       the ring in its orange for the theme. */
+    const d = / d="([^"]+)"/.exec(plain)[1];
+    const running = (stroke) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em"><mask id="gap"><rect width="24" height="24" fill="white"/>'
+      + `<circle cx="19.5" cy="4.5" r="6.5"/></mask><path mask="url(#gap)" fill="#d97757" d="${d}"/><circle cx="19.5" cy="4.5" r="3.5" fill="none" stroke="${stroke}" stroke-width="2"/></svg>`;
+    assert.strictEqual(read(files.working.light), running('#c6613f'), 'working, light theme: the darker orange ring');
+    assert.strictEqual(read(files.working.dark), running('#d97757'), 'working, dark theme: the lighter one');
+    for (const theme of ['light', 'dark']) assert.strictEqual(read(files.background[theme]), read(files.working[theme]), `background, ${theme}: background work alone runs the conversation too, as the panel counts it`);
+    assert.ok(read(files.waiting.dark).includes('<circle cx="19.5" cy="4.5" r="4.5" fill="#3B82F6"/>'), 'waiting: the panel\'s blue pending dot');
+    assert.ok(read(files.done.dark).includes('<circle cx="19.5" cy="4.5" r="4.5" fill="#D97757"/>'), 'done: the panel\'s orange done dot');
+    assert.ok(!/#22c55e|#ef4444/.test(STATES.map((s) => read(files[s].dark) + read(files[s].light)).join('')), 'no green or red of Claude Code Plus');
     const before = fs.statSync(files.working.dark).mtimeMs;
     assert.deepStrictEqual(tabIcons(ROOT, store, 'claude'), files, 'the same files the next time');
     assert.strictEqual(fs.statSync(files.working.dark).mtimeMs, before, 'and not written again');
@@ -143,7 +149,8 @@ test("an agent's set is made the first time it is asked for and kept the same af
   try {
     const setOf = tabIconSets({ extensionPath: ROOT, storageDir: store, uri: (f) => ({ fsPath: f }) });
     const claude = setOf('claude');
-    assert.deepStrictEqual(Object.keys(claude), TAB_STATES);
+    assert.deepStrictEqual(Object.keys(claude), [...TAB_STATES, 'done']);
+    assert.deepStrictEqual(Object.keys(setOf('codex')), TAB_STATES, 'only Claude Code has a done badge');
     assert.match(path.basename(claude.working.dark.fsPath), /^claude-tab-working-dark-/);
     assert.strictEqual(setOf('claude'), claude, 'the same objects, so a tab is not given a new icon for the same state');
     assert.match(path.basename(setOf('codex').waiting.light.fsPath), /^codex-tab-waiting-light-/);
@@ -156,7 +163,10 @@ test("an agent's set is made the first time it is asked for and kept the same af
 test("index.js gives each tab its agent's set, with no folder of an official extension and no redraw when extensions change", () => {
   const INDEX = read(path.join(ROOT, 'index.js'));
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
-  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*return set \? set\[dotOf\(activity, planAsks\.asks\(s\)\)\] : undefined;/);
+  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*if \(!set\) return undefined;\n\s*const dot = dotOf\(activity, planAsks\.asks\(s\)\);\n/);
+  /* A stopped conversation with a reply nobody has read, or one marked unread, takes the done badge where its agent's
+     set has one (Claude Code's); any other keeps its state's icon. */
+  assert.match(INDEX, /return set\[dot === 'stopped' && set\.done && id && \(s\.unseen \|\| unreadMarks\.has\(id\)\) \? 'done' : dot\];/);
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
   /* The window tests' tab drawn as another agent's is filled only through the test handle, which only they get. */
   assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);
