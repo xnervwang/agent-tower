@@ -10,7 +10,7 @@
  * header for the displayed question has a 2px underline with a 1px line inside it. In a declined row, the pill's font
  * size is 12/13 of the chat's font size. The name and questions use medium weight. The arrow points right while the box
  * is open. The box contains only the questions, with 8px of vertical padding, 10px of horizontal padding and 8px
- * between questions. No rule reaches a Codex page.
+ * between questions. None of these rules applies on a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

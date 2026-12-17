@@ -36,7 +36,7 @@ test("when a comment ends inside a word, its number goes after the end of that w
   assert.equal(PN.wordRest(endIn('café au lait', 3)), 1, 'accented letters are letters');
   assert.equal(PN.wordRest({ endContainer: { nodeType: 1 }, endOffset: 0 }), 0, 'an end between elements stays');
   assert.match(NOTES, /const mark = body\.ownerDocument\.createElement\('span'\);\n\s*mark\.className = 'plan-note-mark';\n\s*mark\.textContent = String\(i \+ 1\);\n\s*mark\.setAttribute\('role', 'img'\);\n\s*mark\.setAttribute\('aria-label', `Comment \$\{i \+ 1\}\$\{words \? ` on \$\{words\}` : ''\}`\);/,
-    'a pill numbered 1 and on, read as "Comment 1 on" its words, not a raised ① inside the word');
+    'pills numbered from 1, read out as "Comment 1 on" their text, not a raised ① inside the word');
   assert.match(NOTES, /return r \? \{ start: n\.start, end: n\.end \+ wordRest\(r\) \} : null;/, 'its words lit to the end of the word too');
   assert.match(NOTES, /for \(const s of \[\.\.\.body\.querySelectorAll\('\.plan-note-mark'\)\]\) s\.remove\(\);/);
 });
@@ -55,7 +55,7 @@ function fakeDoc() {
 }
 const textOf = (e) => (typeof e === 'string' ? e : e.textContent + e.children.map(textOf).join(''));
 
-test("the card lists the comments as the panel's new look: no title shown, numbered pills, curly quotes, an X for each", () => {
+test("the card lists the comments as in the panel's new look: no title, numbered pills, curly quotes and an X for each", () => {
   const removed = [];
   const notes = [{ id: 'n1', selectedText: 'read the expo', comment: 'Name the columns' }, { id: 'n2', selectedText: 'x'.repeat(90), comment: 'Shorter' }];
   const box = PN.cardList(fakeDoc(), notes, (n) => removed.push(n.id));
@@ -131,7 +131,7 @@ test("the plan's tab: a head line over a hairline, its words 1px over the chat t
   assert.match(rule(TAB_CSS, '#content'), /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \+ 1px\);/);
 });
 
-test("the plan's tab has Claude Code's orange plan icon for a Claude Code plan, and none for another agent's", () => {
+test("a Claude Code plan's tab has Claude Code's orange plan icon, and another agent's plan tab has none", () => {
   const vscode = createFakeVscode();
   vscode.ViewColumn = { Beside: -2 };
   const tabs = [];

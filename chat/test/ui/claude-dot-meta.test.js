@@ -93,7 +93,7 @@ test('the heights ResizeObserver gives', () => {
   assert.equal(DM.valueOf(16), '16px');
 });
 
-test('chat.css adds the height to the dot\'s fallback, which the page loads the script for', () => {
+test('chat.css adds the height to the dot\'s fallback offset, and the page loads the script for it', () => {
   const fallbacks = CSS.match(/anchor\(--cc-row-name center, [^;]*\)/g) || [];
   assert.equal(fallbacks.length, 4, 'the dot, the line from the first step, the line down to the others and the time line\'s part');
   for (const f of fallbacks) assert.match(f, /var\(--cc-meta-h, 0px\)/, f);

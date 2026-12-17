@@ -39,7 +39,7 @@ test('the card and the button to the latest message absorb the part of the bar\'
   assert.equal(G.REST, '--cc-bar-rest');
 });
 
-test('with the rest, the card\'s foot is 6px over the box\'s top whatever fraction of a pixel the bar is high', () => {
+test('with the rest, the card\'s bottom is 6px above the box\'s top whatever fraction of a pixel the bar\'s height has', () => {
   /* Heights are measured up from the bottom of the page. The log's padding is the bar's offsetHeight, rounded to whole
      pixels; the card's bottom is that padding plus its sticky inset; the box's top is the bar's height minus the strip
      at the bar's top. */

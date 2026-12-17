@@ -56,7 +56,7 @@ function rule(css, sel, within = '') {
 test('Compact sits 4px under the top, 10px either side of its word, with corners of 4px and no fill under the pointer', () => {
   const c = rule(CU, `${SCOPE}.cu-compact`);
   assert.deepEqual([c.top, c.padding, c['border-radius']], ['4px', '0 10px', '4px']);
-  assert.equal(rule(CU, `${SCOPE}.cu-compact:hover`).background, 'var(--at-quiet-button-fill)', 'its fill as it is away from the pointer');
+  assert.equal(rule(CU, `${SCOPE}.cu-compact:hover`).background, 'var(--at-quiet-button-fill)', 'on hover its fill stays as it is without hover');
 });
 
 test('the table starts 12px under the bar and its counts take the width of their words', () => {
@@ -69,7 +69,7 @@ test('the table starts 12px under the bar and its counts take the width of their
   assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) > .cu-tokens`, '@media (max-width: 339.98px)')['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)', 'the counts a step smaller in a narrower one');
 });
 
-test('the space kept for compacting is the dialog\'s quiet ink and Free space\'s swatch the stronger hairline', () => {
+test('the space kept for compacting is in the dialog\'s quiet text colour, and the Free space swatch in the stronger hairline colour', () => {
   assert.equal(rule(CU, `${SCOPE}.cu-box .sw-buffer`).background, 'var(--at-ink-quiet)');
   assert.equal(rule(CU, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cu-box .sw-buffer').background, 'color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg))');
   assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])`).background, 'var(--at-hairline-strong)');
@@ -154,7 +154,7 @@ test('MCP servers\' list: headings in the chat\'s size at 600, names from the sa
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-badge`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
 });
 
-test('a server\'s page: the title 2px over the chat\'s size, Scope\'s value beside its name, Remove at the right end, its error under the buttons', () => {
+test('a server\'s page: the title 2px larger than the chat text, Scope\'s value beside its name, Remove at the right end, and its error below the buttons', () => {
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-step-title`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) + 2px)');
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-facts`)['grid-template-columns'], 'max-content minmax(0, 1fr)');
   const remove = rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove`);
