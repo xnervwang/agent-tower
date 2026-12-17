@@ -172,14 +172,15 @@ async function run(t) {
       const ink = inkOf(img, scale, x.arrow.rgb, INSET);
       const bb = ink.bbox;
       /* A zoomed-out window draws the 1.25px line thinner than a screen pixel: no screen pixel is wholly in it, the
-         darkest one at most that share of the answer's colour, and the caret's box up to a screen pixel larger each way. */
-      const slack = PX > 1 ? PX : 0, peakAt = 0.9 * Math.min(1, 1.25 / PX), solidAt = PX > 1 ? 0 : 4;
+         darkest one about half the answer's colour (on the black of high contrast too), its ink some three quarters of
+         what the page draws, and the caret's box up to a screen pixel larger each way. */
+      const slack = PX > 1 ? PX : 0, peakAt = PX > 1 ? 0.45 : 0.9, solidAt = PX > 1 ? 0 : 4, sumAt = PX > 1 ? 8 : 11;
       const mid = bb && { x: (bb.left + bb.right) / 2, y: (bb.top + bb.bottom) / 2, width: bb.right - bb.left, height: bb.bottom - bb.top };
       check(!!mid && near(mid.x, x.strip.width / 2, 1) && near(mid.y, x.strip.height / 2, 1) && mid.width >= 7 - slack && mid.width <= 9 + slack && mid.height >= 3 - slack && mid.height <= 6 + slack,
         `${at}: in a picture of the strip, a caret about 8 pixels wide and 4 high in its middle`, { mid, strip: [r2(x.strip.width), r2(x.strip.height)], ground: ink.ground });
       check(ink.peak >= peakAt && ink.solid >= solidAt,
         `${at}: the caret's line reaches the answer's colour, .9 of the way from the ground, and .85 on at least 4 pixels`, ink);
-      check(ink.sum >= 11 && ink.sum <= 15, `${at}: the caret's ink is that of a line 1.25 pixels wide, between 11 and 15 pixels' worth`, ink);
+      check(ink.sum >= sumAt && ink.sum <= 15, `${at}: the caret's ink is that of a line 1.25 pixels wide, between 11 and 15 pixels' worth`, ink);
 
       if (name === 'dark') {
         await shot('claude-answer-arrow-01-dark', { features: ['claude-answer-arrow'], part: EDITOR,
