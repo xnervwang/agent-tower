@@ -13,8 +13,8 @@
  *   the caret    the panel's small icon, 12px square at the chat's 13px, in the row's quiet ink (both resolved), a line
  *                1.67 units wide with round ends and joins, no fill, pointing down while its change shows
  *   the drawing  its picture is the same, pixel for pixel, as that of a polyline through those three points drawn in its
- *                place with the same style; and its ink, its largest share and its sum, within .06 and .6 pixels of
- *                what the Claude Code panel's own caret measures the same way in the same theme (PANEL_INK)
+ *                place with the same style; and its ink, its largest share and its sum, at least half of what the
+ *                Claude Code panel's own caret measures the same way in the same theme (PANEL_INK) and no more
  * The declined Edit's caret is read again once a click folds the change and it points right. Before its pictures are
  * taken a row is brought into the middle of the log, and its caret is checked to show clearly there: inside the log, and
  * under your message pinned over the log's top and the band under it, which would draw over a row scrolled up to them.
@@ -246,14 +246,15 @@ async function run(t) {
       { differing: diff, size: [p.own.width, p.own.height] });
     const ink = inkOf(p.own, PX > 1 ? 1 / PX : p.own.width / 12, rgb);
     ink.at = await caretOf(name(e)).boundingBox().then((b) => (b ? [Math.round(b.x * 100) / 100, Math.round(b.y * 100) / 100] : null)).catch(() => null);
-    /* Where the window is zoomed out the line lies on screen pixels 1.44 page pixels wide, and how much of it each takes
-       turns on where it falls among them: the panel's own caret there reads about .82 at most and 8.2 to 8.5 pixels'
-       worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at level 0. There the
-       picture is to hold the caret's ink, at least half the panel's at level 0 and no more than that. */
-    const like = PX > 1 ? ink.peak >= panel.peak / 2 && ink.sum >= panel.sum / 2 && ink.sum <= panel.sum + 0.6
-      : near(ink.peak, panel.peak, 0.06) && near(ink.sum, panel.sum, 0.6);
+    /* How much of the line each pixel takes turns on where the line falls among the pixels: where the window is zoomed
+       out it lies on screen pixels 1.44 page pixels wide, and the panel's own caret there reads about .82 at most and
+       8.2 to 8.5 pixels' worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at
+       level 0; at level 0 on Windows the folded caret, the same line on the same place, has read .66 and 9.4 in one
+       run and .86 and 12.2 in another. So the picture is to hold the caret's ink clearly, at least half the panel's at
+       level 0, and to be no heavier than it, rather than the panel's to the pixel. */
+    const like = ink.peak >= panel.peak / 2 && ink.sum >= panel.sum / 2 && ink.sum <= panel.sum + 0.6;
     check(like,
-      `${at}: the caret after ${what} has the ink of the panel's own caret (largest share ${panel.peak}, ${panel.sum} pixels' worth in all)`, { ink, panel });
+      `${at}: the caret after ${what} is drawn clearly and no heavier than the panel's own caret (at least half its largest share ${panel.peak} and of its ${panel.sum} pixels' worth, at most that)`, { ink, panel });
     return ink;
   };
   const inks = {};

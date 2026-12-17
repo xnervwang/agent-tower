@@ -138,18 +138,20 @@ async function run(t) {
       check(!!L.lead && L.lead.display === 'block' && L.lead.words === 'inline' && near(L.lead.left, L.lead.nameLeft),
         `${tag}: "Bash" and the command's description are one run of words from the row's start, so that their second line starts under "Bash"`, L.lead);
       /* The row held narrow for a moment so that the command's description wraps: its second line starts under
-         "Bash". */
+         "Bash". How narrow that takes turns on the font's widths, so the row is narrowed 4px at a time from its own
+         width until the description takes two lines. */
       if (cls === 'vscode-dark') {
         const wrap = await c.f.evaluate((cmd) => {
           const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd);
           const head = r.querySelector('.tool-head');
-          head.style.maxWidth = '100px';
           r.scrollIntoView({ block: 'center' });
-          const name = head.querySelector('.tool-name').getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(head.querySelector('.tool-summary'));
-          const lines = [...range.getClientRects()].map((x) => ({ left: Math.round(x.left * 100) / 100, top: Math.round(x.top * 100) / 100 }));
-          return { nameLeft: Math.round(name.left * 100) / 100, nameTop: Math.round(name.top * 100) / 100, lines };
+          const read = () => [...range.getClientRects()].filter((x) => x.width > 0).map((x) => ({ left: Math.round(x.left * 100) / 100, top: Math.round(x.top * 100) / 100 }));
+          let width = Math.floor(head.getBoundingClientRect().width);
+          while (width > 40 && new Set(read().map((x) => x.top)).size < 2) { width -= 4; head.style.maxWidth = `${width}px`; }
+          const name = head.querySelector('.tool-name').getBoundingClientRect();
+          return { width, nameLeft: Math.round(name.left * 100) / 100, nameTop: Math.round(name.top * 100) / 100, lines: read() };
         }, OUT.long.command);
         const second = wrap.lines.filter((x) => x.top > wrap.nameTop + 2);
         check(second.length > 0 && second.every((x) => near(x.left, wrap.nameLeft)), `${tag}: held narrow, the command's description wraps onto lines that start under "Bash"`, wrap);

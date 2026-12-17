@@ -216,3 +216,10 @@ body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums {
 body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums > .map-part:first-child {
   line-height: calc(var(--vscode-chat-font-size, 13px) * 1.4);
 }
+/* The time is set on the baseline of the title's line, which takes it from the title's words rather than from the dot
+   before them: a line whose items are all centred has its first item's baseline, the dot's bottom edge, and the time
+   set there stands a pixel or two above the title's words wherever the fonts' heights do not happen to match. The
+   title is the line's tallest item, so it stays where it was. */
+body:not([data-agent="Codex"]) .map-card.map-row > .map-line > .map-name {
+  align-self: baseline;
+}
