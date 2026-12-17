@@ -8873,7 +8873,7 @@ body .msg.reply.tl > .reply-acts {
   /* On a Claude Code or OpenCode page a row of words' line has the context share and the cost before the model
      (view-model rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its
      stamp's. */
-  body:not([data-agent="Codex"]) .msg.reply.tl > .meta:not(.with-figures) {
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl > .meta:not(.with-figures) {
     line-height: 16px;
   }
 }

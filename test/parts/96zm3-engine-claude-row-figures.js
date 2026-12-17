@@ -128,7 +128,7 @@ module.exports = async ({ eq, root }) => {
     'a thinking row whose figures are written part by part may break after the dot that follows each of them');
   const narrow = CSS.indexOf('\n@container (max-width: 600px) {\n  body .msg.reply.tl > .meta {');
   const words = narrow >= 0 ? CSS.slice(narrow, CSS.indexOf('\n}\n', narrow)) : '';
-  eq(/\n  body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.tl > \.meta:not\(\.with-figures\) \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
+  eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl > \.meta:not\(\.with-figures\) \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
     'in a narrow log a Claude Code or OpenCode page\'s row of words has its line\'s lines as far apart as a call\'s (.tool > .meta), the turn\'s line under the last reply as it was');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
   eq(/const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
