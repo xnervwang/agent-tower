@@ -376,6 +376,8 @@ test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do
   assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
   /* On a card whose answers the agent lists, the box is numbered one more than the answers shown, as the panel's. */
   assert.match(PAGE, /entry\.denyKey = String\(entry\.decide\.filter\(\(b\) => !b\.hidden\)\.length \+ 1\);/);
+  /* A Codex page numbers its own cards. */
+  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| !entry\.choiceKey \|\| !entry\.denyRow\) return;/);
   assert.match(PAGE, /paintPlanNotes\(entry, req, decided\);\n\s*paintDenyKey\(entry\);/);
 });
 

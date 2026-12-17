@@ -6110,7 +6110,7 @@
   /* The number of the box for other words on a card whose answers the agent lists, as Claude Code's panel numbers it:
      one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone. */
   function paintDenyKey(entry) {
-    if (!entry.choiceKey || !entry.denyRow) return;
+    if (AGENT === 'Codex' || !entry.choiceKey || !entry.denyRow) return;
     entry.denyKey = String(entry.decide.filter((b) => !b.hidden).length + 1);
     const key = entry.denyRow.querySelector('.perm-key');
     if (key && key.textContent !== entry.denyKey) key.textContent = entry.denyKey;

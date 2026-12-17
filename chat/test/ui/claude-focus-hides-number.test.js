@@ -140,7 +140,7 @@ test('the keys do what they did: a digit typed in either box is typed, and 4 sti
   const box = { tagName: 'TEXTAREA' };
   assert.equal(keysAnswer({ tagName: 'INPUT', type: 'text' }, box, 60000, false), false, 'with the focus in a box on a card, 1 to 9 are typed into it');
   assert.equal(keysAnswer({ tagName: 'BUTTON' }, box, 0, false), true, 'with the focus on an answer, they answer');
-  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
+  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
     "4 takes the focus to the box, whose number then hides, on a Claude Code or OpenCode page");
 });
 
