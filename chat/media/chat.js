@@ -4379,10 +4379,10 @@
     const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
-    box.replaceChildren(list);
     /* On a Claude Code page laid out for a screen reader, each line a paragraph (claude-diff-spoken.js); DSP is as
        undeclared. */
     if (typeof DSP !== 'undefined' && DSP) DSP.lay(list);
+    box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
     if (kept) DF.foot(box, kept, () => drawChange(...args));
   }

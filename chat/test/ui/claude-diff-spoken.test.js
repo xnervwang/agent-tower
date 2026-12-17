@@ -140,7 +140,7 @@ test("the look: a number reaching a column into the sign's place, the joined par
 test('the page lays out each change it draws, on a Claude Code page alone, loading it before chat.js', () => {
   assert.ok(at('claude-diff-spoken.js') >= 0 && at('claude-diff-spoken.js') < at('chat.js'));
   assert.match(PAGE, /const DSP = AGENT === 'Claude Code' && window\.ClaudeDiffSpoken \? window\.ClaudeDiffSpoken\.follow\(window\) : null;/);
-  assert.match(PAGE, /box\.replaceChildren\(list\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(typeof DSP !== 'undefined' && DSP\) DSP\.lay\(list\);/);
+  assert.match(PAGE, /list\.replaceChildren\(\.\.\.rows\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(typeof DSP !== 'undefined' && DSP\) DSP\.lay\(list\);\n\s*box\.replaceChildren\(list\);/);
 });
 
 test("laid out for a screen reader the code shows as text alone, unless the change's lines hold a right-to-left script", () => {
