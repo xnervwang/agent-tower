@@ -53,6 +53,22 @@ function terminalTabs() {
   });
 }
 
+/* In the workbench, for a failure's evidence: the style rules VS Code wrote for terminals' own icons, and what the
+   terminal tabs' ::before draws instead (its content, font and classes). */
+function iconRules() {
+  const rules = [];
+  for (const sheet of document.styleSheets) {
+    let list = [];
+    try { list = [...sheet.cssRules]; } catch (_) { list = []; }
+    for (const r of list) if (/terminal-uri-icon|terminal-tab/.test(r.cssText)) rules.push(r.cssText.slice(0, 400));
+  }
+  const tabs = [...document.querySelectorAll('.tabs-container .monaco-icon-label.terminal-tab')].map((l) => {
+    const b = getComputedStyle(l, '::before');
+    return { classes: l.className, content: b.content, font: b.fontFamily, image: b.backgroundImage };
+  });
+  return { rules: rules.slice(0, 20), tabs };
+}
+
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
@@ -149,7 +165,7 @@ async function run(t) {
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
     const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
     check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
-      icon || await page.evaluate(terminalTabs));
+      icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
       expect: 'An editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
   } finally {
@@ -162,4 +178,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, groupsOf, terminalTabs };
+module.exports = { run, groupsOf, terminalTabs, iconRules };
