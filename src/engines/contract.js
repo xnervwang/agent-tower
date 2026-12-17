@@ -167,12 +167,15 @@
  *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
  *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade, catalogModel), share one model/list
  *                              of the app-server while it is under way, with its answer or its failure; the next ask
- *                              after it settled sends another (src/engines/codex/model-catalog.js).
+ *                              after it settled sends another (src/engines/codex/model-catalog.js). Codex's is the first
+ *                              channel's; a Codex conversation lists its own channel's (its listModels()).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
- *   defaultChoice(), newConversationModel({ cwd?, model? })   optional (Codex, src/engines/codex/page-info.js, among its
- *                              remoteCalls): the model model/list marks as its default with its default effort, as
- *                              { model, effort } or null; and what a new conversation in `cwd` runs, { model, effort,
- *                              models: [{ id, name, efforts, defaultEffort }], def }, for a page that starts one
+ *   defaultChoice({ sessionId?, channel? }), newConversationModel({ cwd?, model? })   optional (Codex,
+ *                              src/engines/codex/page-info.js, among its remoteCalls): the model model/list marks as its
+ *                              default with its default effort, as { model, effort } or null, of the channel of the open
+ *                              conversation `sessionId`, else of `channel`, else of the first; and what a new
+ *                              conversation in `cwd` runs, { model, effort, models: [{ id, name, efforts, defaultEffort }],
+ *                              def }, for a page that starts one
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
@@ -1226,6 +1229,11 @@
  *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
  *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
  *                    A change of it sends the conversation's `options` again.
+ *   listModels       optional (Codex, among its remoteCalls): Promise<ModelInfo[]>, the models of the channel the
+ *                    conversation is on, which its pages list in place of the engine's listModels() (the first
+ *                    channel's): channels can run Codexes with models of their own. A move to another channel, or a
+ *                    change of its channel's settings, sends a { type: 'modelsChanged' } event, and its pages list
+ *                    them again.
  *   policy           optional (Codex): answers at once with { approvalPolicy, sandbox }, the approval policy and sandbox
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
@@ -1416,6 +1424,7 @@
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   givenEffort?(): Promise<string>,
+ *   listModels?(): Promise<ModelInfo[]>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,

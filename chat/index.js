@@ -1036,8 +1036,10 @@ function start(context, log, gate, channel, core) {
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
       startAnew: conv.engine === 'codex' ? (m) => startFromStandby(entry.id, m) : undefined,
-      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      /* The agent's model list changed under this tab: its other tabs list the models again too. A conversation that
+         lists its own (a Codex one, its channel's) says so itself, and the others keep theirs. */
       modelsChanged: () => {
+        if (typeof conv.listModels === 'function') return;
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
       },
       /* Slash commands the host runs for this tab. */
@@ -1108,7 +1110,10 @@ function start(context, log, gate, channel, core) {
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
-      listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
+      /* The models of the conversation's own when it lists them (a Codex one, those of the channel it is on, which may
+         differ from channel to channel), else the window's of its agent. */
+      listModels: () => (typeof conv.listModels === 'function' ? Promise.resolve(conv.listModels()).then((l) => (Array.isArray(l) ? l : [])) : models.list())
+        .then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       /* Why this conversation's engine could not list its models, when its last listing failed. */
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),

@@ -36,8 +36,9 @@
  *                        has loaded and again each time the conversation's model changes, null for any other model
  *   Reset to default     the effort box's: Codex's default slider, the model and effort pairs of it Codex lists
  *                        (media/codex-chrome.js defaultSet) with the names Codex gives their models, and the model
- *                        Codex marks as its default with its default effort (the engine's defaultChoice()), sent once
- *                        the page has loaded
+ *                        Codex marks as its default with its default effort (the engine's defaultChoice()), those of
+ *                        the conversation's channel, sent once the page has loaded and again each time the
+ *                        conversation says its list of models changed (a move to another channel)
  *
  * A pick on the slider of such an effort comes as 'cxChromeEffortPick' { value }: the page's own setOption sets only an
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
@@ -347,6 +348,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     try {
       const o = conversation.on((ev) => {
         if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) { sendEffort(); sendHidden(); }
+        else if (ev && ev.type === 'modelsChanged') { sendHidden(true); sendDefault(); }
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
@@ -357,12 +359,18 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   }
 
   /* Codex's default slider and default model, for the effort box's Reset to default, with the names Codex gives the
-     slider's models. */
+     slider's models: those of the channel the conversation is on (its own listModels()), which can list models of its
+     own; sent again each time the conversation says its list changed. Reads that overlap keep the last one asked for. */
+  let defaultSeq = 0;
   async function sendDefault() {
     const e = codex();
-    if (!e || typeof e.listModels !== 'function' || typeof e.defaultChoice !== 'function') return;
+    if (disposed || !e || typeof e.listModels !== 'function' || typeof e.defaultChoice !== 'function') return;
+    const n = ++defaultSeq;
+    const own = !!conversation && typeof conversation.listModels === 'function';
     try {
-      const [models, def] = await Promise.all([e.listModels(), e.defaultChoice()]);
+      const [models, def] = await Promise.all([own ? conversation.listModels() : e.listModels(),
+        own ? e.defaultChoice({ sessionId: String(conversation.id || '') }) : e.defaultChoice()]);
+      if (n !== defaultSeq || disposed) return;
       const listed = (Array.isArray(models) ? models : []).filter((m) => m && typeof m.id === 'string');
       const set = defaultSet(listed.map((m) => ({ id: m.id, efforts: Array.isArray(m.efforts) ? m.efforts : [] })));
       const names = {};
