@@ -2765,8 +2765,9 @@
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
   const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
-  /* The room a Claude Code row's words keep at the end of a whole folder's first line (claude-status-room.js). */
-  const SRM = AGENT === 'Claude Code' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
+  /* The room a Claude Code or OpenCode row's words keep at the end of a whole folder's first line
+     (claude-status-room.js). */
+  const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
