@@ -261,7 +261,7 @@ When a tab shows a conversation's history, its requests don't open diffs. Select
 
 ## Images in replies
 
-You can view local PNG, JPEG, GIF, WebP and SVG images in a reply when the agent uses an absolute path or a `file://` URL. Replies can also show images from `data:` URLs. The chat page can't resolve a relative path because it doesn't know which folder the path starts in. The limit per image is 8 MB for OpenCode and Claude Code, and 32 MB for Codex.
+You can view local PNG, JPEG, GIF, WebP and SVG images in a reply when the agent uses an absolute path or a `file://` URL. Replies can also show images from `data:` URLs. The chat page can't resolve a relative path because it doesn't know which folder the path starts in. The limit per image is 8 MB.
 
 When you use Remote-SSH, the chat page reads the file on the remote machine where the agent wrote it. If the page can't read an image, it shows the reason and the path instead.
 
