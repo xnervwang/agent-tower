@@ -8,7 +8,8 @@
  * media/claude-monitor-started.css, its wiring in media/chat.js and src/ui/chat-panel.js), as the Claude Code panel's new
  * look draws it: Show output at the right while the watch runs, named after its description, opening the agent map on
  * the task's details, and hidden in its room once the watch ends; "Started in the background", opening the call's input
- * and what the program said in an editor; the task's id in the editor's font.
+ * and what the program said in an editor; the task's id in the editor's font. And the room a log 700px wide or wider
+ * gives a row's Open diff (media/claude-row-look.css), which a declined Edit's row needs to draw it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -193,11 +194,11 @@ test('chat.js draws the line on a Claude Code page, and its links follow the bac
   assert.match(PAGE, /setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(began && MST\) MST\.paint\(entry\.outPre, began, monitorLinks\(entry\)\);\n\s*else if \(MR && MST && entry\.outPre\) MST\.clear\(entry\.outPre\);/,
     'after showOutput wrote the line\'s words');
   assert.match(PAGE, /const taskOfRow = \(item\) => \(item && item\.id \? bgItems\.find\(\(b\) => b\.kind === 'shell' && b\.itemId === item\.id\) \|\| null : null\);/, 'a watch runs while the background work lists its row');
-  assert.match(PAGE, /live: !!taskOfRow\(it\), said,/);
+  assert.match(PAGE, /const live = !!taskOfRow\(it\);\n\s*if \(live\) liveMonitors\.add\(it\.id\); else liveMonitors\.delete\(it\.id\);\n\s*return \{\n\s*live, said,/);
   assert.match(PAGE, /open: \(\) => \{ if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output', whole: true \}\); \},/);
   assert.match(PAGE, /function showTaskOf\(item\) \{\n\s*const b = taskOfRow\(item\);\n\s*if \(!b \|\| bgEl\.hidden\) return;\n\s*const task = agentMap \? listOf\(agentMap\.background\)\.find\(\(x\) => x\.kind === 'command' && x\.id === b\.id\) : null;\n\s*bgEl\.open = true;\n\s*if \(task\) showDetail\(task\.key\);/,
     'Show output opens the map on the task\'s details');
-  assert.match(PAGE, /if \(MST\) for \(const id of new Set\(\[\.\.\.bgRows, \.\.\.rows\]\)\) monitorLive\(nodes\.get\(id\)\);\n\s*bgRows = rows;/, 'rows that start or stop running');
+  assert.match(PAGE, /\n\s*bgRows = rows;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(MST\) for \(const id of new Set\(\[\.\.\.liveMonitors, \.\.\.rows\]\)\) monitorLive\(nodes\.get\(id\)\);/, 'rows drawn running and rows that run now');
   assert.ok(at('claude-monitor-started.js') > at('claude-monitor-row.js') && at('claude-monitor-started.js') < at('chat.js'));
   assert.ok(at('claude-monitor-started.css') > at('claude-call-parts.css') && at('claude-call-parts.css') >= 0);
 });
@@ -206,4 +207,17 @@ test('the extension opens the whole text of a started Monitor in an editor, wrap
   assert.match(PANEL, /const monitorStarted = require\('\.\.\/\.\.\/media\/claude-monitor-started\.js'\);/);
   assert.match(PANEL, /if \(text && msg\.whole === true && part === 'output'\) \{\n\s*openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} output`, text: monitorStarted\.wholeText\(item\.input, item\.result\), wraps: true,\n\s*named: this\.state\.engine === 'claude' \}\)/,
     'in a tab labelled with its title alone on a Claude Code page');
+});
+
+test('on a log 700px wide or wider a row\'s Open diff has the button\'s height of room below the row, so that a row shorter than the button still draws it', () => {
+  const css = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8');
+  const at = css.indexOf('@container (min-width: 700px)');
+  assert.ok(at > 0);
+  const rule = 'body:not([data-agent="Codex"]) .tool-head > .tool-act.tool-open-diff:not([hidden]) {';
+  const i = css.indexOf(rule, at);
+  assert.ok(i > at, 'the rule for a wide log');
+  const body = css.slice(i, css.indexOf('}', i));
+  assert.match(body, /bottom: -24px;/);
+  assert.match(body, /position-visibility: no-overflow;/);
+  assert.match(css.slice(0, at), /\.tool-head > \.tool-act:is\(\.tool-open-diff, \.tool-copy\):not\(\[hidden\]\) \{[^}]*height: 24px;/, 'the button\'s height');
 });

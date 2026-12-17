@@ -11030,9 +11030,10 @@
       const n = nodes.get(id);
       if (n && n.el && n.item && n.item.kind === 'tool') n.el.classList.toggle('bg-runs', rows.has(id));
     }
-    /* A started Monitor's Show output follows whether its watch still runs (monitorLive). */
-    if (MST) for (const id of new Set([...bgRows, ...rows])) monitorLive(nodes.get(id));
     bgRows = rows;
+    /* A started Monitor's Show output follows whether its watch still runs: the rows drawn running and those that run
+       now (monitorLive). */
+    if (MST) for (const id of new Set([...liveMonitors, ...rows])) monitorLive(nodes.get(id));
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
     if (key === bgKey) return;
     bgKey = key;
@@ -11052,6 +11053,8 @@
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
   }
+  /* The rows of the started Monitors whose Show output was last drawn running (monitorLinks). */
+  const liveMonitors = new Set();
   /* The background item of the task call row `item` started, while it runs (head().background), or null. */
   const taskOfRow = (item) => (item && item.id ? bgItems.find((b) => b.kind === 'shell' && b.itemId === item.id) || null : null);
   /* What a started Monitor's line needs (MST.paint): whether its watch runs in the background now, the name of its Show
@@ -11062,8 +11065,10 @@
     let input = it.input;
     if (typeof input === 'string') { try { input = JSON.parse(input); } catch (_) { input = null; } }
     const said = input && typeof input === 'object' ? MST.label(input.description, input.command) : '';
+    const live = !!taskOfRow(it);
+    if (live) liveMonitors.add(it.id); else liveMonitors.delete(it.id);
     return {
-      live: !!taskOfRow(it), said,
+      live, said,
       open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output', whole: true }); },
       show: () => showTaskOf(entry.item),
     };

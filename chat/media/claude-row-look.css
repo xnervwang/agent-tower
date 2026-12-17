@@ -278,8 +278,11 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
       anchor-name: --row-folder;
     }
   }
+  /* The room it may take reaches the button's height below the row, which is shorter than the button: the panel places
+     it in the whole call, so only a button that runs into the words or past the row's end is not drawn. */
   body:not([data-agent="Codex"]) .tool-head > .tool-act.tool-open-diff:not([hidden]) {
     left: max(anchor(--row-name right, 0px), anchor(--row-folder right, 0px));
+    bottom: -24px;
     justify-self: end;
     position-visibility: no-overflow;
   }

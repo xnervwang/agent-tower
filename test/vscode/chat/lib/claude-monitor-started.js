@@ -175,9 +175,24 @@ async function run(t) {
       if (check(!!declined, 'the declined Edit\'s row has Open diff', await f.evaluate(() => document.body.innerText.slice(-300)))) {
         const labels = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
         await f.locator('#log .tool[data-tool="Edit"] > .tool-head').last().hover({ position: { x: 40, y: 8 } });
+        const hit = await f.evaluate(() => {
+          const r = [...document.querySelectorAll('#log .tool[data-tool="Edit"]')].pop();
+          const head = r.querySelector(':scope > .tool-head');
+          const b = head.querySelector(':scope > .tool-open-diff');
+          const bb = b.getBoundingClientRect(), hb = head.getBoundingClientRect();
+          const at = document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
+          const name = (e) => `${e.tagName}.${e.className}${e === b ? '(button)' : ''}${b.contains(e) && e !== b ? '(in button)' : ''}${e.closest('.tool-dir') ? '(in folder)' : ''}`;
+          const stack = document.elementsFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2).slice(0, 6).map(name);
+          const cs = getComputedStyle(b);
+          const pseudo = (w) => { const p = getComputedStyle(head, w); return { content: p.content, position: p.position, inset: [p.top, p.right, p.bottom, p.left].join(' '), z: p.zIndex, pe: p.pointerEvents }; };
+          return { button: [bb.left, bb.top, bb.width, bb.height].map((v) => Math.round(v * 10) / 10), head: [hb.left, hb.top, hb.width, hb.height].map((v) => Math.round(v * 10) / 10),
+            at: at ? name(at) : null, stack, pv: cs.getPropertyValue('position-visibility'), anchor: cs.getPropertyValue('position-anchor'), style: { position: cs.position, left: cs.left, right: cs.right, top: cs.top, z: cs.zIndex, pe: cs.pointerEvents, opacity: cs.opacity, vis: cs.visibility },
+            kids: [...head.children].map((c) => { const x = c.getBoundingClientRect(); return `${c.className}:${Math.round(x.left)}-${Math.round(x.right)} z${getComputedStyle(c).zIndex} ${getComputedStyle(c).position}`; }),
+            before: pseudo('::before'), after: pseudo('::after') };
+        });
         const clicked = await f.locator('#log .tool[data-tool="Edit"] > .tool-head > .tool-open-diff').last().click({ timeout: 5000 }).then(() => true, (e) => String(e.message).split('\n').slice(0, 8).join(' '));
         const tab = await until(async () => ((await labels()) || []).find((l) => /^other\.py \(Claude\u2019s edit/.test(l)) || null, 10000, 200);
-        check(clicked === true && !!tab, 'a click with the pointer on the declined Edit\'s Open diff opens its change in a diff beside the conversation', { clicked, tabs: await labels(), width: await f.evaluate(() => innerWidth) });
+        check(clicked === true && !!tab, 'a click with the pointer on the declined Edit\'s Open diff opens its change in a diff beside the conversation', { clicked, tabs: await labels(), width: await f.evaluate(() => innerWidth), hit });
         await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^other\\.py \\(/.test(x.label)); await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
       }
     }
