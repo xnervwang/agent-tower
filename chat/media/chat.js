@@ -12680,8 +12680,9 @@
     if (current) row.append(AGENT === 'Codex' ? icon('check') : drawnCheck());
     return row;
   }
-  /* The model in use's check on a Claude Code or OpenCode page, drawn as the Claude Code panel draws it: a stroke
-     heavier than the codicon's, its short arm longer and its corner lower. */
+  /* The check of the model or the mode in use on a Claude Code or OpenCode page, drawn as the Claude Code panel's new
+     look draws its menus' check: on 16 units in 1.25px strokes with round ends, its short arm longer and its corner
+     lower than the codicon's. */
   function drawnCheck() {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'model-check');
@@ -12690,12 +12691,12 @@
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-width', '1.25');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS(SVG_NS, 'path');
-    p.setAttribute('d', 'M3.2 8.2l3.3 3.6 6.3-7.4');
+    p.setAttribute('d', 'M2.625 8L6.75 12.375L13.375 3.625');
     svg.append(p);
     return svg;
   }

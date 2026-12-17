@@ -10,7 +10,6 @@
  * variables it is worked out from, both resolved in the page.
  *
  *   "/" button   its tooltip Show command menu (/)
- *   mode         Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
  *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
  *   "/clear"     the program's /clear first, then Clear session under Session
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
@@ -28,7 +27,8 @@
  *   mode menu    its head 4px over and under "Mode" and the keys, on one baseline, "Mode" on 18px lines, the keys in the
  *                smaller type (.85 of the chat font) only outlined, 16.9px high with corners of 4px, "to switch" at weight
  *                400; each row 5px in from the menu's sides with corners of 4px, its words 7px + a 20px icon place + 8px
- *                in, the line of the mode in use running on under its check, which is the drawn one of the model menu
+ *                in, the line of the mode in use running on under its check, which is the drawn one of the model menu;
+ *                Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
  *   rail         the rail at the page's right edge over the bar that holds the menus, as the panel's lists go under its
  *                navigation
  *
@@ -151,7 +151,8 @@ function readMode() {
     switchWeight: cs(keys).fontWeight, keysText: keys.textContent,
     row: { left: r.left - inner, right: (m.right - parseFloat(cs(md).borderRightWidth)) - r.right, radius: cs(row).borderTopLeftRadius,
       words: words ? words.getBoundingClientRect().left - r.left : null, descRight: desc ? r.right - desc.getBoundingClientRect().right : null,
-      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '' },
+      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '',
+      checkPath: check && check.querySelector('path') ? check.querySelector('path').getAttribute('d') : '', checkStroke: check ? check.getAttribute('stroke-width') : '' },
     menuHeight: m.height, menuWidth: m.width,
   };
 }
@@ -194,13 +195,6 @@ async function run(t) {
 
     // MW1. The "/" button's tooltip.
     check(await f.evaluate(() => document.getElementById('slashBtn').title) === 'Show command menu (/)', 'the "/" button\'s tooltip is the panel\'s, Show command menu (/)');
-    const hand = await until(() => f.evaluate(() => {
-      const svg = document.querySelector('.mode-pick svg.mode-icon');
-      const p = svg && svg.querySelector('path');
-      return p ? { view: svg.getAttribute('viewBox'), stroke: svg.getAttribute('stroke-width'), d: p.getAttribute('d').slice(0, 24), size: svg.getBoundingClientRect().width } : null;
-    }), 15000, 200);
-    check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
-      'Manual\'s icon on the mode button is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
 
     // MW2. The program's /clear, found by its other names.
     const rowsOf = (m) => m.sections.flatMap((s) => s.rows.map((r) => `${s.title}: ${r.name}`));
@@ -319,8 +313,17 @@ async function run(t) {
       'the keys in the smaller type, only outlined, 16.9px high with corners of 4px, a space between them, and "to switch" at weight 400', md);
       check(near(md.row.left, 5) && near(md.row.right, 5) && md.row.radius === '4px' && near(md.row.words, 7 + 20 + 8),
         'each row 5px in from the menu\'s sides with corners of 4px, its words 7px, a 20px icon place and 8px in', md.row);
-      check(/\bmodel-check\b/.test(md.row.check) && near(md.row.descRight, md.row.padRight) && near(md.row.padRight, 7),
-        'the mode in use has the model menu\'s drawn check, and its line runs on under it to the row\'s 7px padding', md.row);
+      /* Manual's row whatever mode the conversation is in: the program may start it in another. */
+      const hand = await f.evaluate(() => {
+        const svg = document.querySelector('.mode-menu .mode-row[data-mode="default"] svg.mode-icon');
+        const p = svg && svg.querySelector('path');
+        return p ? { view: svg.getAttribute('viewBox'), stroke: svg.getAttribute('stroke-width'), d: p.getAttribute('d').slice(0, 24), size: svg.getBoundingClientRect().width } : null;
+      });
+      check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
+        'Manual\'s icon in the mode menu is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
+      check(/\bmodel-check\b/.test(md.row.check) && md.row.checkPath === 'M2.625 8L6.75 12.375L13.375 3.625' && md.row.checkStroke === '1.25'
+        && near(md.row.descRight, md.row.padRight) && near(md.row.padRight, 7),
+        'the mode in use has the model menu\'s drawn check, the panel\'s in 1.25px strokes, and its line runs on under it to the row\'s 7px padding', md.row);
       await shot('menu-words-07-mode-menu', { features: ['claude-menu-words'], part: EDITOR,
         expect: 'The mode menu over the message box at its right end: "Mode" at the top left and "Shift Tab to switch" at the top right, Shift and Tab each in a thin outlined box with no grey fill; under it the modes, the one in use with a thin check at the right, its line able to run on under the check. Rows with small rounded corners.' });
     }
