@@ -139,7 +139,7 @@ test("a Codex page's message, a command's words, a message that starts with a co
 test('the page draws your message with them, and a command\'s words without', () => {
   assert.match(PAGE, /const UM = window\.ClaudeUserMarks \|\| null;/);
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/, 'your message');
-  assert.match(PAGE, /entry\.body\.replaceChildren\(name, \.\.\.userWords\(cmd\.rest, false\)\);/, "a command's words");
+  assert.match(PAGE, /const shapes = UM && shaped && !cmd && AGENT !== 'Codex'/, "a message that starts with a command, its name drawn by userWords itself, and a command's words");
   assert.match(PAGE, /\? UM\.shapes\(s, X\.panelKnows\) : \[\];/);
 });
 

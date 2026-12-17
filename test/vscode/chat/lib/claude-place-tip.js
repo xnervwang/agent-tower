@@ -11,7 +11,8 @@
  *   room      on a wide page each place's label carries its tip (data-tip, data-tip-on-keys) and fills its row up to the
  *             check; every place's button is described by its tip (aria-description) and none has a title, which would
  *             raise the browser's tooltip as well; on a page 347px wide no label carries a tip
- *   pointer   resting on a label, its tip shows half a second after the pointer's last move or later, 6px from the menu
+ *   pointer   resting on a label, its tip, the one in the menu's cover and no other the page draws in the same box (the
+ *             plan link's), shows half a second after the pointer's last move or later, 6px from the menu
  *             at the side with room, its left from the arrow and its right from the place, level with the label and
  *             kept 8px inside the page; it goes once the pointer leaves the label
  *   keys      Down shows the tip of the row the focus moved to half a second after the key went up or later; a key
@@ -70,8 +71,11 @@ function readTip() {
     return { tip: l.dataset.tip, onKeys: l.getAttribute('data-tip-on-keys'), described: b.getAttribute('aria-description'), titles: [b.getAttribute('title'), l.getAttribute('title')],
       label: box(l), check: box(check), row: box(b), padRight: parseFloat(cs.paddingRight), labelGap: parseFloat(getComputedStyle(l).marginRight), focused: document.activeElement === b };
   });
-  const tip = document.querySelector('.cc-place-tip');
+  /* The menu's own tip, in the cover the menu is in: the page draws other tips in the same box (the plan link's,
+     claude-plan-link.js keyTips), which come first in the page; and how many of those show. */
+  const tip = document.querySelector('.cc-place-cover > .cc-place-tip');
   const shown = !!tip && !tip.hidden && tip.getClientRects().length > 0;
+  const others = [...document.querySelectorAll('.cc-place-tip')].filter((t) => t !== tip && !t.hidden && t.getClientRects().length > 0).length;
   const cs = shown ? getComputedStyle(tip) : null;
   const dark = document.body.classList.contains('vscode-dark');
   const hc = document.body.classList.contains('vscode-high-contrast') || document.body.classList.contains('vscode-high-contrast-light');
@@ -90,7 +94,7 @@ function readTip() {
   probe.remove();
   return {
     view: { width: innerWidth, height: innerHeight }, menu: box(menu), rows, wanted,
-    tip: tip ? { shown, text: tip.textContent, hiddenToReaders: tip.getAttribute('aria-hidden'), box: shown ? box(tip) : null, width: tip.offsetWidth, height: tip.offsetHeight, maxWidth: tip.style.maxWidth,
+    tip: tip ? { shown, others, text: tip.textContent, hiddenToReaders: tip.getAttribute('aria-hidden'), box: shown ? box(tip) : null, width: tip.offsetWidth, height: tip.offsetHeight, maxWidth: tip.style.maxWidth,
       style: cs ? { bg: cs.backgroundColor, edge: cs.borderTopColor, edgeWidth: cs.borderTopWidth, edgeStyle: cs.borderTopStyle, radius: cs.borderTopLeftRadius, ink: cs.color, shadow: cs.boxShadow, size: parseFloat(cs.fontSize), line: parseFloat(cs.lineHeight),
         padding: cs.padding, pointer: cs.pointerEvents, wrap: cs.whiteSpace } : null } : null,
   };
@@ -100,7 +104,7 @@ function readTip() {
 function recordTip() {
   const rec = { move: 0, keyup: 0, shown: 0 };
   window.__placeTip = rec;
-  const tip = document.querySelector('.cc-place-tip');
+  const tip = document.querySelector('.cc-place-cover > .cc-place-tip');
   document.addEventListener('pointermove', () => { rec.move = performance.now(); }, true);
   document.addEventListener('keyup', () => { rec.keyup = performance.now(); }, true);
   if (tip) new MutationObserver(() => { if (!tip.hidden) rec.shown = performance.now(); }).observe(tip, { attributes: true, attributeFilter: ['hidden'] });
@@ -210,7 +214,7 @@ async function run(t) {
       await f.locator(LABEL).nth(0).hover();
       const p = await tipShown(a.rows[0].tip);
       const r1 = await rec();
-      if (check(!!p, `${tag}: the pointer resting on "This session" shows its tip, "${a.rows[0].tip}"`, p || await read())) {
+      if (check(!!p && p.tip.others === 0, `${tag}: the pointer resting on "This session" shows its tip, "${a.rows[0].tip}", beside the menu and no other tip`, p || await read())) {
         check(r1.shown - r1.move >= WAIT_MS, `${tag}: half a second after the pointer's last move or later (${Math.round(r1.shown - r1.move)}ms)`, r1);
         placed(p, 0, 'left', `${tag}, from the arrow`);
         if (name === 'dark') wide = { menu: p.menu.width, tip: p.tip.box.width };
