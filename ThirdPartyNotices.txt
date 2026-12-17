@@ -147,3 +147,11 @@ Claude Code error sign
 The crossed circle that chat/media/claude-extras.css (--cl-sign-error) holds, the mark of a failed MCP server and of
 the box a server's error is said in, is the --sign-error drawing from webview/newLook.css in the Claude Code extension
 for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
+
+Claude logo
+
+chat/images/logos/claude.svg, which chat/images/tabs/claude-light.svg and chat/images/tabs/claude-dark.svg also hold,
+is resources/claude-logo.svg from the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied
+unchanged. Agent Tower shows it where Claude Code's panel shows it: on a Claude Code conversation's tab, beside its
+conversations, and on the tab of the terminal Open Claude Code in Terminal opens. Copyright Anthropic PBC; Claude and
+the Claude logo are trademarks of Anthropic, PBC.

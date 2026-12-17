@@ -1,0 +1,156 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A chat page's right-click menu as VS Code builds it from package.json's webview/context and its own Cut, Copy and
+ * Paste (group 5_cutcopypaste, left out where the page's context sets preventDefaultContextMenuItems), in VS Code's
+ * order: groups by name, navigation first and those with none last, each group by its order. A Claude Code page has
+ * the conversation's items after Cut, Copy and Paste, Mark as Unread, Rename Conversation and Add to Group... in the
+ * order of Claude Code's panel, then Fork Conversation, which the panel's menu has not; a link's menu has only the
+ * link's items, as the panel's has; a Codex page's menu is as it was. The tab of the terminal Open Claude Code in
+ * Terminal opens has Claude Code's logo, as the panel's terminal has.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+const { createClaudeTerminal, ICON } = require('../../src/host/claude-terminal');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+const MENU = PKG.contributes.menus['webview/context'];
+const TITLES = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command, c.title]));
+/* VS Code's own items of a webview's menu (src/vs/workbench/contrib/webview/browser/webview.contribution.ts). */
+const CLIPBOARD = [['Cut', 1], ['Copy', 2], ['Paste', 3]].map(([title, order]) => ({ title, group: '5_cutcopypaste', order, when: '!preventDefaultContextMenuItems' }));
+
+/*
+ * A menu item's condition as VS Code reads it: ! before a key, == and != against a quoted value, =~ against a regular
+ * expression, && before ||, and parentheses. `ctx` holds the context keys that are set.
+ */
+function when(text, ctx) {
+  const tokens = text.match(/\/(?:\\.|[^/])+\/[a-z]*|\(|\)|&&|\|\||!=|==|=~|!|'[^']*'|[\w.]+/g);
+  let at = 0;
+  const peek = () => tokens[at];
+  const take = (t) => { assert.equal(tokens[at], t, `${t} at ${at} of ${text}`); at += 1; };
+  const primary = () => {
+    if (peek() === '(') { take('('); const v = or(); take(')'); return v; }
+    const key = tokens[at++];
+    if (peek() === '=~') {
+      take('=~');
+      const raw = tokens[at++];
+      const re = new RegExp(raw.slice(1, raw.lastIndexOf('/')), raw.slice(raw.lastIndexOf('/') + 1));
+      return typeof ctx[key] === 'string' && re.test(ctx[key]);
+    }
+    if (peek() === '==' || peek() === '!=') {
+      const op = tokens[at++];
+      const raw = tokens[at++];
+      const value = raw.startsWith("'") ? raw.slice(1, -1) : raw;
+      return op === '==' ? ctx[key] === value : ctx[key] !== value;
+    }
+    return !!ctx[key];
+  };
+  const unary = () => { if (peek() === '!') { take('!'); return !unary(); } return primary(); };
+  const and = () => { let v = unary(); while (peek() === '&&') { take('&&'); v = unary() && v; } return v; };
+  const or = () => { let v = and(); while (peek() === '||') { take('||'); v = and() || v; } return v; };
+  const v = or();
+  assert.equal(at, tokens.length, `the whole of ${text} is read`);
+  return v;
+}
+
+/* The menu shown for context `ctx`: its groups in VS Code's order, each the titles of its items in order. */
+function menuFor(ctx) {
+  const all = [...MENU.map((m) => {
+    const [group, order] = String(m.group || '').split('@');
+    return { title: TITLES[m.command], group, order: Number(order) || 0, when: m.when };
+  }), ...CLIPBOARD].filter((m) => !m.when || when(m.when, ctx));
+  const rank = (a, b) => (a === b ? 0 : !a ? 1 : !b ? -1 : a === 'navigation' ? -1 : b === 'navigation' ? 1 : a.localeCompare(b));
+  return [...new Set(all.map((m) => m.group))].sort(rank).map((g) => all.filter((m) => m.group === g).sort((a, b) => a.order - b.order).map((m) => m.title));
+}
+
+/* The context keys of a chat tab's page: the window's, and what the page gives as the menu opens (chat.js menuContext). */
+const WINDOW = { webviewId: 'agentTower.chat.chat', 'agentTower.chat.canRename': true, 'agentTower.chat.canFork': true };
+const on = (page, extra = {}) => ({ ...WINDOW, ...extra, ...P.menuContext({ session: 'ses_menu', ...page }) });
+const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fork Conversation'];
+
+test('the reader of conditions reads =~, && before || and the parentheses', () => {
+  assert.equal(when("w =~ /^a\\.b\\./ && !c", { w: 'a.b.c' }), true);
+  assert.equal(when("w =~ /^a\\.b\\./", { w: 'axb.c' }), false);
+  assert.equal(when("(w == 'x' || w == 'y') && z", { w: 'y', z: true }), true);
+  assert.equal(when('a && b || c', { c: true }), true);
+});
+
+test('a Claude Code page\'s menu has Cut, Copy and Paste, then Mark as Unread, Rename, Add to Group and Fork, as Claude Code\'s panel has its session items under them', () => {
+  assert.deepEqual(menuFor(on({})), [['Cut', 'Copy', 'Paste'], SESSION]);
+  assert.deepEqual(TITLES['agentTower.chat.markUnread'], 'Mark as Unread');
+  /* Words selected in a reply add their own group above Cut, Copy and Paste; the conversation's stays last. */
+  const picked = menuFor(on({ selected: 'simple habit' }));
+  assert.deepEqual(picked.slice(-2), [['Cut', 'Copy', 'Paste'], SESSION]);
+  assert.deepEqual(picked[0], ['Quote Reply Text']);
+  /* What the engine cannot do is left out, the others keep their order. */
+  assert.deepEqual(menuFor({ ...on({}), 'agentTower.chat.canFork': false, 'agentTower.chat.canRename': false }), [['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Add to Group...']]);
+  /* An OpenCode page has the same menu: it is not a Codex page. */
+  assert.deepEqual(menuFor(on({})), menuFor({ ...on({}), 'agentTower.chat.codexInFront': false }));
+});
+
+test('the group is named after VS Code\'s Cut, Copy and Paste, with Mark as Unread first, as Claude Code\'s 7_session', () => {
+  const groupOf = (command, codex) => MENU.filter((m) => m.command === `agentTower.chat.${command}`)
+    .find((m) => (codex ? /(^|&& )agentTower(ChatCodex|\.chat\.codexInFront)( |$)/ : /!agentTower(ChatCodex|\.chat\.codexInFront)/).test(m.when)).group;
+  assert.deepEqual(['markUnread', 'renameConversation', 'addToGroup', 'forkConversation'].map((c) => groupOf(c, false)),
+    ['7_agentTower.session@1', '7_agentTower.session@2', '7_agentTower.session@3', '7_agentTower.session@4']);
+  assert.ok('5_cutcopypaste'.localeCompare('7_agentTower.session') < 0 && '7_agentTower.session'.localeCompare('agentTower.codex') < 0,
+    'after VS Code\'s Cut, Copy and Paste and before a Codex page\'s group');
+  assert.deepEqual(['markUnread', 'renameConversation', 'addToGroup', 'forkConversation'].map((c) => groupOf(c, true)),
+    ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s as they were');
+});
+
+test('a link\'s menu has only its two items, on a web link and on a link to a file, as Claude Code\'s panel has it', () => {
+  assert.deepEqual(menuFor(on({ link: 'https://example.com/notes' })), [['Open in Integrated Browser', 'Copy Link']]);
+  assert.deepEqual(menuFor(on({ file: 'src/a.js', link: 'src/a.js#L3' })), [['Reveal in Explorer View', 'Copy Link']]);
+  assert.equal(P.menuContext({ link: 'https://example.com/notes' }).preventDefaultContextMenuItems, true);
+  for (const m of MENU.filter((x) => x.command === 'agentTower.chat.forkConversation')) assert.match(m.when, /&& !agentTowerChatLink( |$)/, 'no Fork on a link');
+  /* Words selected along with the link do not bring Cut, Copy and Paste back. */
+  assert.deepEqual(menuFor(on({ link: 'https://example.com/notes', selected: 'notes' })).flat().filter((t) => /^(Cut|Copy|Paste)$/.test(t)), []);
+});
+
+test('a Codex page\'s menu is as it was: Cut, Copy and Paste on a link too, Fork and Add to Group at the top, Mark as Unread and Rename at the foot', () => {
+  const codex = (page) => ({ ...on({ ...page, codex: true }), 'agentTower.chat.codexInFront': true });
+  assert.equal(P.menuContext({ codex: true }).agentTowerChatCodex, true);
+  assert.equal('agentTowerChatCodex' in P.menuContext({}), false);
+  assert.deepEqual(menuFor(codex({})), [['Fork Conversation', 'Add to Group...'], ['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Rename Conversation']]);
+  assert.deepEqual(menuFor(codex({ link: 'https://example.com/notes' })), [['Open in Integrated Browser', 'Copy Link'], ['Cut', 'Copy', 'Paste']]);
+  assert.equal('preventDefaultContextMenuItems' in P.menuContext({ codex: true, link: 'https://example.com/notes' }), false);
+});
+
+test('the page gives the menu whether it is a Codex conversation\'s as the menu opens', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(page, /JSON\.stringify\(P\.menuContext\(\{ file, link: fileEl \? file : href, selected, session: menuSession, aside: asksAside\(\),\n\s*codex: document\.body\.dataset\.agent === 'Codex' \}\)\)/);
+  assert.match(page, /const AGENT = document\.body\.dataset\.agent \|\| 'OpenCode';/, 'the agent the page names itself by');
+});
+
+test('the terminal Open Claude Code in Terminal opens has Claude Code\'s logo on its tab, the file packed from the official extension', async () => {
+  const made = [];
+  const vscode = {
+    ViewColumn: { Beside: -2 },
+    TerminalLocation: { Panel: 1 },
+    Uri: { file: (f) => ({ scheme: 'file', fsPath: f }) },
+    window: { createTerminal: (o) => { made.push(o); return { show() {} }; }, showWarningMessage: async () => {} },
+  };
+  const engine = () => ({ id: 'claude', program: async () => '/opt/claude/bin/claude', channels: () => [{ name: 'Default', program: '', args: [], env: {} }] });
+  const t = createClaudeTerminal({ vscode, engine, extensionPath: ROOT, isFolder: () => true });
+  assert.equal(await t.open({ cwd: '/w/project', location: 'bottom' }), true);
+  assert.deepEqual(made[0].iconPath, { scheme: 'file', fsPath: path.join(ROOT, 'images', 'logos', 'claude.svg') });
+  assert.deepEqual(ICON, ['images', 'logos', 'claude.svg']);
+  const logo = fs.readFileSync(path.join(ROOT, ...ICON), 'utf8');
+  assert.match(logo, /^<svg [^>]*viewBox="0 0 24 24"[^>]*><title>Claude<\/title><path d="M4\.709 15\.955l4\.72-2\.647/, 'Claude Code\'s resources/claude-logo.svg, unchanged');
+  assert.match(logo, /fill="#D97757"/);
+  const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
+  assert.match(notices, /chat\/images\/logos\/claude\.svg[\s\S]{0,200}is resources\/claude-logo\.svg from the Claude Code extension for VS Code \(anthropic\.claude-code\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /createClaudeTerminal\(\{ vscode, engine: [^\n]*\n\s*extensionPath: context\.extensionPath, log \}\)/, 'the chat pages give it their folder');
+
+  made.length = 0;
+  await createClaudeTerminal({ vscode, engine, isFolder: () => true }).open({ location: 'bottom' });
+  assert.equal('iconPath' in made[0], false, 'without the folder VS Code\'s own terminal icon');
+});

@@ -25,9 +25,9 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 test('the context names the conversation, a web link or a link to a file, and words selected in a reply', () => {
   assert.deepEqual(P.menuContext({ session: 'ses_1' }), { agentTowerChatSession: 'ses_1' });
   assert.deepEqual(P.menuContext({ link: 'https://example.com/a', session: 's' }),
-    { agentTowerChatSession: 's', agentTowerChatLink: true, agentTowerChatPage: true, link: 'https://example.com/a' });
+    { agentTowerChatSession: 's', agentTowerChatLink: true, agentTowerChatPage: true, link: 'https://example.com/a', preventDefaultContextMenuItems: true });
   assert.deepEqual(P.menuContext({ file: 'src/a.js', link: 'src/a.js#L3', session: 's' }),
-    { agentTowerChatSession: 's', agentTowerChatLink: true, agentTowerChatFile: true, link: 'src/a.js#L3', path: 'src/a.js' });
+    { agentTowerChatSession: 's', agentTowerChatLink: true, agentTowerChatFile: true, link: 'src/a.js#L3', path: 'src/a.js', preventDefaultContextMenuItems: true });
   assert.deepEqual(P.menuContext({ link: 'command:workbench.action.reloadWindow' }), { agentTowerChatSession: '' }, 'no item for a link that is neither');
   assert.deepEqual(P.menuContext({ selected: 'simple habit' }), { agentTowerChatSession: '', agentTowerChatReplySelected: true, text: 'simple habit' });
   assert.deepEqual(P.menuContext({ selected: '  \n ' }), { agentTowerChatSession: '' });
@@ -43,7 +43,9 @@ test('the menu offers each item only where it applies, and none in the Command P
   const whenOf = (c) => (menu.find((e) => e.command === `agentTower.chat.${c}`) || {}).when;
   assert.deepEqual(['openLinkInBrowser', 'revealLink', 'copyLink', 'quoteSelection'].map(whenOf),
     [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected`]);
-  assert.equal(whenOf('addToGroup'), `${page} && !agentTowerChatLink && !agentTower.alone`, 'Add to Group on the page itself, while the Conversations list is there');
+  assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addToGroup').map((e) => e.when),
+    [`${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`, `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`],
+    'Add to Group on the page itself, while the Conversations list is there: a Codex page\'s and the others\'');
   const titles = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(['copyLink', 'openLinkInBrowser', 'revealLink', 'quoteSelection'].map((c) => titles[`agentTower.chat.${c}`]),
     ['Copy Link', 'Open in Integrated Browser', 'Reveal in Explorer View', 'Quote Reply Text']);

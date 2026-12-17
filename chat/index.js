@@ -1914,7 +1914,8 @@ function start(context, log, gate, channel, core) {
   };
   const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); } });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
-  const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null, log });
+  const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null,
+    extensionPath: context.extensionPath, log });
   /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */
   const claudeMcpAdd = require('./src/host/claude-mcp-add').createMcpAdd({ engines: () => backend.engines(), log });
 

@@ -44,8 +44,10 @@ test('a Codex conversation has Mark as Unread and then Rename at the foot of its
     const other = (list) => list.find((m) => m !== codex(list));
     assert.deepEqual([codex(unread).group, codex(rename).group], ['agentTower.codex@1', 'agentTower.codex@2'], where);
     assert.doesNotMatch(codex(unread).group, /^\d/, 'a group without a number goes after VS Code\'s numbered ones');
-    assert.match(other(unread).group, /^1_agentTower\.chat@3$/, where);
-    assert.match(other(rename).group, /^1_agentTower\.chat@[01]$/, where);
+    /* The page's own: the conversation's group after VS Code's Cut, Copy and Paste, Mark as Unread first, as Claude
+       Code's panel has it (claude-session-menu.test.js). */
+    assert.match(other(unread).group, where === 'webview/context' ? /^7_agentTower\.session@1$/ : /^1_agentTower\.chat@3$/, where);
+    assert.match(other(rename).group, where === 'webview/context' ? /^7_agentTower\.session@2$/ : /^1_agentTower\.chat@[01]$/, where);
     assert.match(other(unread).when, /agentTower\.chat\.codexInFront|resourcePath not in agentTower\.chat\.codexTabs/, where);
   }
 });

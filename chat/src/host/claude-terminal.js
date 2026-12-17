@@ -24,10 +24,13 @@
  * The command line is quoted for the shell: POSIX quoting outside Windows; on Windows by the default shell VS Code
  * gives (vscode.env.shell): PowerShell's & '...' for a program that needs quoting, cmd's "...", POSIX quoting for
  * bash-like shells.
+ * The terminal's tab shows Claude Code's logo, as the panel's terminal does (its resources/claude-logo.svg, packed here
+ * as images/logos/claude.svg).
  *
  *   vscode
  *   engine()      the Claude Code engine as src/engines/index.js engines() lists it: { id, label, channels(), program() },
  *                 or null
+ *   extensionPath the chat pages' folder, where images/ is; without it the tab has VS Code's own terminal icon
  *   log(line)     optional
  *   isFolder(p)   optional, for checks
  *   platform      optional, process.platform, for checks
@@ -76,8 +79,12 @@ function commandLine(kind, command, args = []) {
    claude run, that ended with exit code 0. */
 const closesOn = (ran, line, code) => code === 0 && (ran === line || ran.startsWith('claude '));
 
-function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folderOf, platform = process.platform, sendAfterMs = SEND_AFTER_MS }) {
+/* The tab's icon under the chat pages' folder. */
+const ICON = ['images', 'logos', 'claude.svg'];
+
+function createClaudeTerminal({ vscode, engine, extensionPath = '', log = () => {}, isFolder = folderOf, platform = process.platform, sendAfterMs = SEND_AFTER_MS }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
+  const iconPath = extensionPath && vscode.Uri ? vscode.Uri.file(path.join(extensionPath, ...ICON)) : undefined;
   return {
     async open({ cwd = '', channel = '', location = '' } = {}) {
       let e = null;
@@ -100,7 +107,7 @@ function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folde
       const folder = typeof cwd === 'string' && path.isAbsolute(cwd) && isFolder(cwd) ? cwd : undefined;
       const where = location === 'bottom' ? (vscode.TerminalLocation ? vscode.TerminalLocation.Panel : PANEL) : { viewColumn: vscode.ViewColumn.Beside };
       const line = commandLine(shellKind(platform, vscode.env && vscode.env.shell), l.command, l.args);
-      const t = vscode.window.createTerminal({ name: NAME, env: l.env, ...(folder ? { cwd: folder } : {}), location: where, isTransient: true });
+      const t = vscode.window.createTerminal({ name: NAME, ...(iconPath ? { iconPath } : {}), env: l.env, ...(folder ? { cwd: folder } : {}), location: where, isTransient: true });
       const subs = [];
       const on = (event, fn) => { if (typeof event === 'function') { try { subs.push(event(fn)); } catch (_) { /* an older VS Code */ } } };
       let sent = false;
@@ -132,4 +139,4 @@ function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folde
   };
 }
 
-module.exports = { createClaudeTerminal, shellKind, commandLine, COMMAND, NAME, SEND_AFTER_MS };
+module.exports = { createClaudeTerminal, shellKind, commandLine, COMMAND, NAME, SEND_AFTER_MS, ICON };
