@@ -63,6 +63,16 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
 
   eq([...E.COLORS], [...require(path.join(root, 'src', 'session-store.js')).COLORS], 'the colours the import takes are the ones the shared session list knows');
 
+  /* The scope of a window's groups, and its match, as each system has them, with no file system. */
+  const same = (p) => p;
+  eq([E.scopeOf('/w/repo/.claude/worktrees/fix-1', { platform: 'linux', realpath: same }), E.scopeOf('', { platform: 'linux', home: '/home/u', realpath: same }),
+    E.scopeOf('C:\\w\\repo\\.claude\\worktrees\\fix-1', { platform: 'win32', realpath: same }), E.scopeOf('/Users/u/Cafe\u0301', { platform: 'darwin', realpath: same })],
+  ['/w/repo', '/home/u', 'C:\\w\\repo', '/Users/u/Caf\u00e9'],
+    'a window\'s groups are kept for its first folder, the home folder without one, a Claude Code worktree\'s for its repository, and on macOS in NFC');
+  const winState = JSON.stringify({ 'sessionGroups:c:\\W\\Repo': [{ id: 'g', name: 'Win', collapsed: false, sessionIds: [ID(1)] }] });
+  eq([E.officialLists([winState], 'C:\\w\\repo', 'win32').groups, E.officialLists([winState], 'C:\\w\\repo', 'linux').groups],
+    [[{ name: 'Win', sessionIds: [ID(1)] }], []], 'on Windows a folder\'s groups are found whatever the case of its path, elsewhere only as written');
+
   const top = tmp('claude-earlier-lists');
   const proj = path.join(top, 'proj'), sub = path.join(proj, 'sub'), other = path.join(top, 'other');
   for (const d of [sub, other]) fs.mkdirSync(d, { recursive: true });
