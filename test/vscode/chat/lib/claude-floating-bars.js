@@ -12,8 +12,9 @@
  * to a thin bar. Where the bars take room (as on Linux and Windows) the log keeps the 10px lane it draws its own bar in
  * and the list of files' bar reaches 6px further in; with the body's attribute taken away, as macOS's floating bars
  * leave it, the log has the system's thin bar in the slider colour over no track in place of the drawn one, the room
- * the rail and an open request allow for (--sb) follows the log's own lane, which no longer is 10px, the column's left
- * margin stays the same and its right one counts that lane, and the list of files' bar reaches no further in. Where the bars float (as on
+ * the rail and an open request allow for (--sb) follows the log's own lane, which is the system's thin bar's as the
+ * step's block measures it (8px on Linux, 10px on Windows), the column's left margin stays the same and its right one
+ * counts that lane, and the list of files' bar reaches no further in. Where the bars float (as on
  * macOS) the log keeps no lane and --sb is 0px, and the attribute put on gives back the 10px lane. The body's attribute
  * is put back as it was.
  */
@@ -34,8 +35,9 @@ function probe() {
   d.appendChild(document.createElement('div'));
   document.body.append(d);
   const standing = d.clientWidth < d.offsetWidth;
+  const thin = d.offsetWidth - d.clientWidth;
   d.remove();
-  return { standing, attr: document.body.hasAttribute('data-standing-bars'), probes: [...document.body.children].filter((e) => e.style && /scrollbar-width: thin/.test(e.style.cssText)).length };
+  return { standing, thin, attr: document.body.hasAttribute('data-standing-bars'), probes: [...document.body.children].filter((e) => e.style && /scrollbar-width: thin/.test(e.style.cssText)).length };
 }
 /* In the page: the body's attribute set or taken away, then the log's bar, --sb and the column's margins once two
    frames are drawn; the slider colour at rest as the page resolves it, for the comparison with the log's. */
@@ -110,8 +112,8 @@ async function run(t) {
     const thinColor = floating && floating.color.startsWith(floating.slider) && /(rgba\(0, 0, 0, 0\)|transparent)$/.test(floating.color);
     check(!!floating && floating.width === 'thin' && thinColor,
       'without the attribute, as macOS leaves it where the bars float, the log has the system\'s thin bar in the slider colour at rest over no track', floating);
-    check(!!floating && floating.lane !== 10 && floating.sb === `${floating.lane}px`,
-      `without it the drawn 10px lane is gone and the room the rail and an open request allow for (--sb) is the log's own lane (${floating && floating.lane}px; 0px where the bars float)`, floating);
+    check(!!floating && floating.lane === p.thin && floating.sb === `${p.thin}px`,
+      `without it the log's lane is the system's thin bar's (${p.thin}px here, 0px where the bars float) and the room the rail and an open request allow for (--sb) is that lane`, { floating, thin: p.thin });
     check(!!floating && floating.reach === '0px', 'without it the list of files\' bar reaches no further in, as the panel\'s', floating && floating.reach);
     /* The column's right margin, its padding and the lane, is its left one or the rail's 35px beside the lane where that
        is more (claude-row-look.css). */
