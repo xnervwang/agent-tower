@@ -9,8 +9,8 @@
  * helper/stand-in-turns/claude-count-label.js), and on an OpenCode page, with the made-up turn of
  * lib/claude-opencode-change-marks.js posted to it, each row's count and the caret after it are one button named
  * "1 line added, 1 removed, diff", both numbers said, a nought too, their thousands grouped, a new file's
- * "3 lines added, diff" (media/claude-ended-fold.js); the row's button is named with those words rather than the marks
- * drawn. The marks stay as they are drawn, in the page's green and red
+ * "3 lines added, diff" (media/claude-ended-fold.js); that button, the row's one (its head no button then, as the
+ * panel's), is named with those words rather than the marks drawn. The marks stay as they are drawn, in the page's green and red
  * (--cc-added-text, --cc-removed-text, as the theme resolves them) at 12/13 of the chat's text within half a pixel, and
  * no state that shows words is an image. Read as attributes and, where Playwright gives it, in the page's
  * accessibility tree, in a dark and a light theme. The theme and the tabs are put back.
@@ -78,8 +78,8 @@ async function judge(t, f, v, kind, want, tag) {
       `${tag}, ${kind}: at 12/13 of the chat's text, ${size.toFixed(2)}px`, { size: r.size, add: r.add && r.add.size, del: r.del && r.del.size });
   });
   check(v.plain.every((p) => p.role !== 'img' && p.label === null), `${tag}, ${kind}: no state that shows words is an image or has a name of its own`, v.plain);
-  /* The row's button as a screen reader names it, where this Playwright gives the accessibility tree. */
-  const heads = f.locator('#log .tool > .tool-head:has(> .tool-state.count-fold)');
+  /* The row's button, its count, as a screen reader names it, where this Playwright gives the accessibility tree. */
+  const heads = f.locator('#log .tool > .tool-head > .tool-state.count-fold');
   if (typeof heads.ariaSnapshot !== 'function') { console.log('  note  this Playwright has no ariaSnapshot; the accessibility tree is not read'); return; }
   const trees = [];
   for (let i = 0; i < want.length; i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));

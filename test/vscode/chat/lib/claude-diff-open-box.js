@@ -97,18 +97,21 @@ function focusBefore(mark) {
   prev.focus();
   return document.activeElement === prev ? `${prev.tagName.toLowerCase()}.${prev.className}` : null;
 }
-/* The focus on the last element before the row of the box marked `mark` that takes it from Tab, outside that row.
+/* The focus on the last element before the row of the box marked `mark`, outside that row, that takes it: the nearest
+   one Tab could reach that a script's focus() also gives it to, one hidden from the pointer and the keys passed over.
    What that element is, null when there is none. */
 function focusBeforeRow(mark) {
   const box = document.querySelector(`[data-test-open-box="${mark}"]`);
   const row = box && box.closest('.tool');
   if (!row) return null;
   const all = [...document.querySelectorAll('a[href], button, input, textarea, select, summary, [tabindex]')]
-    .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0 && !row.contains(e) && (e.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING));
-  const prev = all.pop();
-  if (!prev) return null;
-  prev.focus();
-  return document.activeElement === prev ? `${prev.tagName.toLowerCase()}.${prev.className}` : null;
+    .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+      && !row.contains(e) && (e.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING));
+  for (let prev = all.pop(); prev; prev = all.pop()) {
+    prev.focus();
+    if (document.activeElement === prev) return `${prev.tagName.toLowerCase()}.${prev.className}`;
+  }
+  return null;
 }
 /* Which part of the row of the box marked `mark` has the focus (its head, its file's name, its count, the box, another
    element of the row, or 'out'), its role, name and aria-expanded, the ring it has as the page resolves it, the
