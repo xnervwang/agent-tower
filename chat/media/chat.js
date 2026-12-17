@@ -2889,6 +2889,8 @@
   /* Show less under a command's whole output on a Claude Code page that no other fold of the page draws, as the
      panel's new look has it, and what a press of it does there (claude-out-less.js). */
   const OF = AGENT === 'Claude Code' && window.ClaudeOutLess ? window.ClaudeOutLess : null;
+  /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
+  const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3113,6 +3115,8 @@
       delete entry.summary.dataset.end;
     }
     if (PL) PL.paint(entry, AGENT);
+    /* NL is undeclared where a check runs this on its own. */
+    if (typeof NL !== 'undefined' && NL) NL.paint(entry, AGENT);
   }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
      remove the link to a file that is gone. */
@@ -7782,9 +7786,13 @@
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
           || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
+        /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
+        if (EFOLD) EFOLD.headOf(entry.head, entry.state);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
            head's button back (claude-read-row.js). */
         if (RR) RR.paint(entry, item, AGENT);
+        /* Its file's name a link Tab reaches, as the panel's, once claude-read-row.js has taken a Read's. */
+        if (NL) NL.paint(entry, AGENT);
         if (SRM) SRM.paint(entry, item);
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
@@ -14608,6 +14616,7 @@
     /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */
     if (RR && RR.linkKey(e)) return;
     if (PL && PL.linkKey(e)) return;
+    if (NL && NL.linkKey(e)) return;
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
