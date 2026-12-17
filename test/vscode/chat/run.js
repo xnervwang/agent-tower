@@ -945,19 +945,22 @@ async function main() {
           const shown = (e) => !!e && e.getClientRects().length > 0;
           return think && reply && tool && words && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
             ? { userToThink: dot(think) - at(user.querySelector('.user-box')).bottom, thinkToRemark: dot(reply) - dot(think), thinkToWords: at(words).top - at(think).bottom,
-              wordsToTool: dot(tool) - at(words).bottom,
+              wordsToTool: at(tool).top + 14.5 - at(words).bottom,
+              toolDot: dot(tool), toolName: (() => { const n = tool.querySelector(':scope > .tool-head .tool-name'); return n ? at(n).top + at(n).height / 2 : null; })(),
               replyDot: getComputedStyle(reply, '::before').display,
               timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
         /* The panel's new look puts a thinking row's dot 29.25px below your message's box. The reply's one line before
            its first call is a remark, a step with a dot (chat.js remarkRows), whose panel draws that dot 40px below the
-           thinking row's, its words 15px below the thinking row and the call's dot 30.25px below them. */
+           thinking row's, its words 15px below the thinking row and the call's dot 30.25px below them, where its row's
+           first line is, which here is the line of the row's time; the dot itself is level with the call's name under
+           that line, as on a Claude Code page (chat.css). */
         check(!!spacing && Math.abs(spacing.userToThink - 29.25) <= 1.5 && Math.abs(spacing.thinkToRemark - 40) <= 1.5 && Math.abs(spacing.thinkToWords - 15) <= 2
-          && Math.abs(spacing.wordsToTool - 30.25) <= 3
+          && Math.abs(spacing.wordsToTool - 30.25) <= 3 && spacing.toolName !== null && Math.abs(spacing.toolDot - spacing.toolName) <= 1
           && spacing.replyDot === 'block' && !!spacing.timeLine && spacing.timeLine.float === 'left' && Math.abs(spacing.timeLine.fromWords) <= 1
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's dot about 30px below the words; the reply's time starts its first line", spacing);
+          "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's row's first line about 30px below the words, its dot level with the call's name; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
            Plus writes them. */
