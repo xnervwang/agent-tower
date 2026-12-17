@@ -4182,6 +4182,13 @@
     close.append(icon('close'));
     close.addEventListener('click', (e) => { e.stopPropagation(); if (!entry.cancel.disabled) answerAsk(entry, false); });
     entry.askHead.append(entry.askTitle, fold, close);
+    /* The room between the headers and the fold button, which says the card waits for an answer while it is folded
+       (claude-folded-ask.css), as the panel's new look writes it there; its words are drawn, not read out. */
+    if (entry.ccTabs) {
+      const wait = el('span', 'q-card-wait');
+      wait.setAttribute('aria-hidden', 'true');
+      entry.askHead.insertBefore(wait, fold);
+    }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');

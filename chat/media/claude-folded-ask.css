@@ -20,3 +20,40 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded > .q-card-head 
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
   color: var(--at-ink-strong);
 }
+/* Folded, the room after the headers says "Waiting for your answer…" at 12/13 of the chat's text in the quiet ink, 8px
+   after the headers and 4px before the expand button, kept to the right and out of sight once it no longer fits on the
+   row; the cancel button is gone and the expand button ends the row, as the panel's new look folds the card. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-card-wait {
+  display: none;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-head .q-tabs {
+  flex: 0 1 auto;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  overflow: hidden;
+  min-width: 4px;
+  height: 1lh;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  color: var(--cc-quiet);
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait::before {
+  content: "";
+  height: 1lh;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait::after {
+  content: "Waiting for your answer\2026" / "";
+  white-space: nowrap;
+  margin-left: 8px;
+  margin-right: 4px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-close {
+  display: none;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold {
+  margin-right: 0;
+}
