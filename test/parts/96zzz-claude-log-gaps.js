@@ -71,15 +71,26 @@ module.exports = async ({ ok, bad, eq, root }) => {
     'the worktree bar is a card 16px in from each side with 12px corners');
   has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500' },
     'its Open is a button 24px high');
-  if (/data-agent="Codex"\]\)?\s*[^{]*\{/.test(css.replace(/body:not\(\[data-agent="Codex"\]\)|body\.vscode-light:not\(\[data-agent="Codex"\]\)/g, '')))
-    bad('every rule of claude-log-gaps.css leaves a Codex page out');
-  else ok('every rule of claude-log-gaps.css leaves a Codex page out');
+  const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
+    .flatMap((x) => x.split(',').map((y) => y.trim()));
+  eq(selectors.filter((x) => !x.includes(':not([data-agent="Codex"])')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
 
   /* The page marks the working line while it says Compacting…, and clears the mark when the line says anything else. */
   const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
   eq((page.match(/statusEl\.removeAttribute\('data-compacting'\)/g) || []).length, 2, 'the waiting lines clear the Compacting mark');
   if (/toggleAttribute\('data-compacting', !!compacting\)/.test(page)) ok('the working line is marked while it compacts');
   else bad('the working line is marked while it compacts');
+
+  /* A call declined with words shows them in a box of their own under it on a Claude Code or OpenCode page, not in its
+     OUT box. */
+  if (/const yours = AGENT !== 'Codex' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
+    ok('a call declined with words hides its OUT box and shows the words in a box of their own');
+  else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
+  has('body:not([data-agent="Codex"]) .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
+    background: 'color-mix(in srgb, var(--at-fg) 10%, var(--page-bg))', color: 'var(--at-ink-strong)' },
+    'the box of your words is your message\'s fill with the page\'s large corners, in the strong ink');
+  has('body:not([data-agent="Codex"]) .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
+  has('body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
 
   const { copiedLine, copyPick } = require(path.join(root, 'chat', 'src', 'host', 'transcript'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model'));

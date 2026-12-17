@@ -102,3 +102,50 @@ body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
 body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
   background: color-mix(in srgb, var(--at-fg) 20%, transparent);
 }
+
+/* The words you gave when you declined a call, under its command: a box of your message's fill with a 1px edge and the
+   page's large corners, 8px under the command and 4px over what follows, in the strong ink at the chat's size on lines
+   1.5 high, 7px over and under them and 11px at their sides. "You:" before them is for a screen reader only, shown in a
+   high contrast theme and with forced colours. */
+body:not([data-agent="Codex"]) .declined-words {
+  position: relative;
+  box-sizing: border-box;
+  margin: 8px 0 4px;
+  padding: 7px 11px;
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius, 12px);
+  background: color-mix(in srgb, var(--at-fg) 10%, var(--page-bg));
+  color: var(--at-ink-strong);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+body.vscode-light:not([data-agent="Codex"]) .declined-words {
+  background: color-mix(in srgb, var(--at-fg) 7%, var(--page-bg));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .declined-words {
+  background: var(--page-bg);
+}
+body:not([data-agent="Codex"]) .declined-words[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .declined-lead {
+  position: absolute;
+  clip-path: inset(50%);
+}
+body:not([data-agent="Codex"]) .declined-lead > b {
+  font-weight: 600;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
+  position: static;
+  clip-path: none;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .declined-lead {
+    position: static;
+    clip-path: none;
+  }
+}

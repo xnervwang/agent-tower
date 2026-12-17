@@ -5,7 +5,10 @@
 'use strict';
 /*
  * Rows of a Claude Code page's log placed as the Claude Code panel's new look places them (chat/media/claude-log-gaps.css),
- * for test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). After a first reply, /copy
+ * for test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). First an Edit is declined with
+ * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box of
+ * your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
+ * reader only, and not in its OUT box. Then, after a first reply, /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, nothing over the message box. Then, in
  * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
  *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
@@ -26,6 +29,7 @@ const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const COPIED = 'Copied to clipboard (5 characters, 1 line)';
+const DENY_WORDS = 'Change only the first line instead';
 
 /* In the page: puts the rows in, reads them, and leaves them in for the shot (lgClear takes them out). */
 function lgBuild() {
@@ -128,12 +132,59 @@ function lgCopied() {
   return { lines, notes };
 }
 
+/* In the page: the declined row's box of your words, its OUT box, and what the page's variables resolve to there. */
+function lgDeclined() {
+  const box = [...document.querySelectorAll('#log .declined-words')].find((e) => !e.hidden && e.getClientRects().length);
+  if (!box) return null;
+  const row = box.closest('.tool');
+  const out = row && row.querySelector('.tool-out');
+  const probe = (prop, value) => {
+    const p = document.createElement('div');
+    p.style.cssText = `position:absolute;visibility:hidden;${prop}:${value}`;
+    box.parentElement.append(p);
+    const s = getComputedStyle(p);
+    const v = prop === 'font-size' ? s.fontSize : prop === 'color' ? s.color : s.backgroundColor;
+    p.remove();
+    return v;
+  };
+  const s = getComputedStyle(box), lead = box.querySelector('.declined-lead');
+  const light = document.body.classList.contains('vscode-light');
+  return { text: box.textContent, words: (box.querySelector('.declined-text') || {}).textContent || '', bg: s.backgroundColor, radius: s.borderTopLeftRadius,
+    edge: s.borderTopWidth, padding: s.padding, fontSize: s.fontSize, color: s.color, fontFamily: s.fontFamily, mono: getComputedStyle(row.querySelector('.tool-in pre') || box).fontFamily,
+    leadClip: lead ? getComputedStyle(lead).clipPath : '', outShown: !!out && !out.hidden && out.getClientRects().length > 0, outText: out ? out.textContent : '',
+    want: { bg: probe('background-color', `color-mix(in srgb, var(--at-fg) ${light ? 7 : 10}%, var(--page-bg))`), color: probe('color', 'var(--at-ink-strong)'),
+      fontSize: probe('font-size', 'var(--vscode-chat-font-size, 13px)') } };
+}
+
 /* t: { page, call, check, shot, until } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
+  // LG0. A call declined with words: the words a box of their own under the call, in the text's type; not its output.
+  const d = await common.open(t, 'log-gaps-deny', { CLAUDE_STAND_IN_PROFILE: 'claude-stopped-request', CLAUDE_STAND_IN_TRANSCRIPT: '1' });
+  if (d) {
+    try {
+      await d.send('[turn:claude-stopped-request] Count each item in the total.');
+      const card = await until(async () => ((await d.f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-deny')).catch(() => false)) ? true : null), 30000, 300);
+      if (check(!!card, 'the Edit asks with its card, with a box for other words', await d.state().catch(() => null))) {
+        await d.f.fill('.permission:not(.settled) .perm-deny', DENY_WORDS);
+        await d.f.press('.permission:not(.settled) .perm-deny', 'Enter');
+        const r = await until(async () => { const x = await d.f.evaluate(lgDeclined).catch(() => null); return x && x.words === DENY_WORDS ? x : null; }, 30000, 300);
+        if (check(!!r, `the declined call shows "${DENY_WORDS}" in a box of its own`, r || await d.f.evaluate(lgDeclined).catch(() => null))) {
+          check(!r.outShown || !r.outText.includes(DENY_WORDS), 'the words are not written in the call\'s OUT box', r);
+          check(r.bg === r.want.bg && r.radius === '12px' && r.edge === '1px' && r.padding === '7px 11px' && r.fontSize === r.want.fontSize && r.color === r.want.color && r.fontFamily !== r.mono,
+            `the box is your message's fill ${r.want.bg} (${r.bg}), 1px edge, 12px corners, 7px 11px in, the strong ink ${r.want.color} (${r.color}) at the chat's size, not the command's type`, r);
+          check(r.text.startsWith('You:') && r.leadClip === 'inset(50%)', '"You:" goes before the words for a screen reader only', r);
+          await shot('claude-log-gaps-00-declined', { features: ['claude-log-gaps'], part: common.EDITOR,
+            expect: `A Claude Code chat tab in Dark 2026: the message "[turn:claude-stopped-request] Count each item in the total.", "I will count each item in the total.", the row "Edit total.js" ending in Declined with its change, and under it a rounded box with a faint fill and a thin edge holding "${DENY_WORDS}" in ordinary text type. Not: the words in red, in a monospace type, or inside the change's box; no "You:" shown before them.` });
+        }
+      }
+    } finally {
+      await d.close();
+    }
+  }
   const c = await common.open(t, 'log-gaps');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;

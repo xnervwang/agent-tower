@@ -4501,6 +4501,21 @@
     return entry.inputText;
   }
   /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
+  /* Row `entry`'s box for the words you gave when you declined its call, made the first time there are some: "You:"
+     for a screen reader, then the words. Hidden without any. */
+  function paintDeclinedWords(entry, words) {
+    if (!words && !entry.declinedBox) return;
+    if (!entry.declinedBox) {
+      entry.declinedBox = el('div', 'declined-words');
+      const lead = el('span', 'declined-lead');
+      lead.append(el('b', '', 'You:'), ' ');
+      entry.declinedText = el('span', 'declined-text');
+      entry.declinedBox.append(lead, entry.declinedText);
+      entry.outBox.after(entry.declinedBox);
+    }
+    entry.declinedBox.hidden = !words;
+    if (entry.declinedText.textContent !== words) entry.declinedText.textContent = words;
+  }
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
@@ -7805,6 +7820,11 @@
            sentence the call told the model. */
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
+        /* On a Claude Code or OpenCode page the words you gave when you declined the call are a box of their own under
+           its command, in the text's type, as the panel's new look draws them (claude-log-gaps.css), not its output. */
+        const yours = AGENT !== 'Codex' && declined && declined.label === 'Declined' && !feedback ? declined.reason : '';
+        if (yours) entry.outBox.hidden = true;
+        paintDeclinedWords(entry, yours);
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.remove('no-output');
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
