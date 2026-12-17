@@ -4621,6 +4621,10 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* An OpenCode request card left by Stop, by Esc in its box for other words and by Esc on its answers, as on a Claude
+       Code page: Stop stops the turn, Esc denies the request, and the box's words go to the message box, on the fake
+       backend (lib/opencode-request-escape.js). */
+    if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
