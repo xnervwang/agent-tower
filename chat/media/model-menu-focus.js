@@ -21,6 +21,7 @@
  *                             (the effort slider's row), which takes its keys itself, but for Escape
  * mark(how)                   the ids of the menu's rows and the attributes that name the lit one for a screen reader
  * watchPointer(how)           the mark of a press in the message box, until the next key
+ * openedBy(menu, how)         the same mark on `menu` opened by `how`, a click no key made
  * wire(how)                   the listeners for Tab, the focus leaving and a press
  */
 (function (root, factory) {
@@ -100,6 +101,16 @@
     doc.addEventListener('keydown', () => set(false), true);
   }
 
+  /* A menu opened by a click that no key made (`how`, the click: the pointer's, or a script's) is marked as after a
+     press, so that its lit row has no ring until a key moves it, however the keys were used before; a click made by
+     Enter or Space on the button (trusted, with no presses counted) leaves the mark as that key left it. Returns
+     whether it marked the menu. */
+  function openedBy(menu, how) {
+    if (!menu || !how || how.type !== 'click' || (how.isTrusted && how.detail === 0)) return false;
+    if (!menu.hasAttribute('data-pressed-last')) menu.setAttribute('data-pressed-last', '');
+    return true;
+  }
+
   /* how: { doc, pill, menu, area, isOpen, close, keep }; close() shuts the menu leaving the focus where it went. */
   function wire({ doc, pill, menu, area, isOpen, close, keep }) {
     doc.addEventListener('keydown', (e) => {
@@ -113,5 +124,5 @@
     watchPointer({ doc, menu, area });
   }
 
-  return { FOCUSABLE, tabbable, stops, after, tabTo, leaves, menuKey, mark, watchPointer, wire };
+  return { FOCUSABLE, tabbable, stops, after, tabTo, leaves, menuKey, mark, watchPointer, openedBy, wire };
 }));

@@ -5762,10 +5762,11 @@
       const way = (cls, label, fn) => {
         const b = el('button', `error-way ${cls}`, label);
         b.type = 'button';
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
         return b;
       };
-      const model = way('error-model', 'Switch model', () => { if (modelMenu.hidden) openModels(); });
+      /* Opened from here by a click no key made, as from the model button, the lit row has no ring until a key moves it. */
+      const model = way('error-model', 'Switch model', (e) => { if (!modelMenu.hidden) return; openModels(); if (MF) MF.openedBy(modelMenu, e); });
       const again = way('error-again', 'Try again', () => {
         const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
@@ -12565,6 +12566,22 @@
     else if (bottom > modelList.scrollTop + modelList.clientHeight) modelList.scrollTop = bottom - modelList.clientHeight;
   }
 
+  /* Its left edge on the model button's, as the Claude Code panel's new look puts its model menu, as far as the box has
+     room for it; on a Codex page 4px to the left of it. */
+  function placeModels() {
+    const room = dock.getBoundingClientRect();
+    const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
+    const inset = AGENT === 'Codex' ? 4 : 0;
+    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - inset, room.width - modelMenu.offsetWidth)))}px`;
+  }
+  /* On a Claude Code or OpenCode page it stays there while it is open and the box's width changes, or the row under the
+     box is laid out again (composer-fit.js data-fit, data-squeeze, data-lowered), as the panel's model menu keeps to
+     its button; a Codex page's stays where it opened. */
+  if (AGENT !== 'Codex') {
+    const follow = () => { if (!modelMenu.hidden) placeModels(); };
+    if (typeof ResizeObserver === 'function') new ResizeObserver(follow).observe(dock);
+    if (typeof MutationObserver === 'function') new MutationObserver(follow).observe($('tools'), { attributes: true, attributeFilter: ['data-fit', 'data-squeeze', 'data-lowered'] });
+  }
   /* Every agent's page has its list in a narrow box over the pill, under the word "Model", as in the Claude Code panel's
      new look; on a page with no box to filter the list the word heads the list and scrolls with it, as the panel's
      header does (modelTitle), and on any other page it stays over the box. */
@@ -12576,12 +12593,7 @@
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
-    const room = dock.getBoundingClientRect();
-    const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
-    /* Its left edge on the model button's, as the Claude Code panel's new look puts its model menu; on a Codex page 4px
-       to the left of it. */
-    const inset = AGENT === 'Codex' ? 4 : 0;
-    modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - inset, room.width - modelMenu.offsetWidth)))}px`;
+    placeModels();
     modelSel.setAttribute('aria-expanded', 'true');
     renderModelMenu();
     /* The row in use lit, on a Codex page Default while it is checked. */
@@ -12639,7 +12651,13 @@
     }
   }
 
-  modelSel.addEventListener('click', () => (modelMenu.hidden ? openModels() : closeModels(true)));
+  /* Opened by a click no key made, the pointer's or a script's, the lit row has no ring until a key moves it
+     (media/model-menu-focus.js openedBy). */
+  modelSel.addEventListener('click', (e) => {
+    if (!modelMenu.hidden) { closeModels(true); return; }
+    openModels();
+    if (MF) MF.openedBy(modelMenu, e);
+  });
   modelFilter.addEventListener('input', () => {
     renderModelMenu();
     const i = modelFilter.value.trim() ? modelRows().findIndex((r) => r.dataset.modelId) : 0;

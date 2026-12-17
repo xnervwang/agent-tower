@@ -24,8 +24,13 @@
  * pill. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
- * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. Then the history list in the side bar with words that match none of its rows, in the
- * panel's words: "Search sessions…", no heading, "No sessions found".
+ * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. 262
+ * pixels wide, where the buttons' line cuts that mode by more than it shows, the ring and then / with the buttons beside
+ * it go up, as the panel's footer takes them for its own Manual there, + and the whole mode with the send button left
+ * at the bottom. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
+ * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
+ * side bar with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions
+ * found".
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +43,9 @@ const NARROWER = 240;
 /* As wide as the side bar where an OpenCode page's mode, longer than the Claude Code panel's Manual, first sends the
    ring up while the panel's own Manual keeps it on the buttons' line. */
 const OPENCODE_WIDE = 346;
+/* As wide as the side bar where the buttons' line cuts OpenCode's mode by more than it shows, and the panel's own
+   Manual too. */
+const OPENCODE_NARROW = 262;
 
 /* Where the parts of the row under the message box are: its shown parts by line, top to bottom, each line's parts
    left to right by id (or class), and whether the model's name, the pill's words and the mode's words are cut short. */
@@ -139,6 +147,19 @@ function squeezeNeedNow() {
     tools.dataset.squeeze = was;
   }
   return { squeeze: was, least: px(getComputedStyle(pill).minWidth), now, fewer };
+}
+
+/* The model menu's box, the model button's (its pill) and the box's (#dock) where the menu is placed, and whether it is
+   open. */
+function menuNow() {
+  const box = (e) => {
+    if (!e || e.hidden || !e.getClientRects().length) return null;
+    const b = e.getBoundingClientRect();
+    return { left: Math.round(b.left * 10) / 10, width: Math.round(b.width * 10) / 10 };
+  };
+  const menu = document.getElementById('modelMenu');
+  return { open: !!menu && !menu.hidden, menu: box(menu), pill: box(document.querySelector('#tools .model-pill')), dock: box(document.getElementById('dock')),
+    composer: document.getElementById('composer').clientWidth };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder } */
@@ -387,6 +408,42 @@ async function run(t) {
       `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected has two lines, the model's name and every button whole: the ring right after the model's name where the mode's words "${r11.mode}" would be cut with it on the buttons' line, as the panel's footer takes its readings step, and on the buttons' line where they fit; +, /, the information, Focus view and sound buttons, the mode and the send button under the name, the mode cut by no more than it shows, nothing else gone up`, r11);
     await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button); on the lower one +, the / button, the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole or cut short with an ellipsis, and the send button. No third line.` });
+
+    // NS12. 262 pixels wide: the ring, then / and the buttons beside it, go up, as the panel's footer takes them there.
+    const narrow262 = await widthTo(OPENCODE_NARROW);
+    check(Math.abs(narrow262 - OPENCODE_NARROW) <= 1, `the secondary side bar is dragged to ${OPENCODE_NARROW} pixels`, narrow262);
+    /* At the bottom only + and the send group, the mode whole; /, the ring and the buttons beside / on the model's line
+       or on a line over it. */
+    const upLine = (r, n) => { const i = r.lines.findIndex((l) => l.includes(n)); return i < 0 || i <= r.model; };
+    const oc262 = (r) => !!r && r.lowered === 'readings menu' && r.buttons === r.count - 1 && r.lines[r.buttons].join(' ') === 'attach send-group'
+      && r.lines[r.model][0] === 'model' && !r.modelCut && r.modeCut === 0 && r.pillLine < 0
+      && ['slashBtn', 'ring', 'historyBtn', 'infoBtn', 'focusBtn', 'sound'].every((n) => upLine(r, n)) && r.slashLine >= 0 && r.ringLine >= 0;
+    const r12 = (await row(oc262)) || await f.evaluate(rowNow);
+    console.log(`  note  narrow side bar: an OpenCode page ${r12.composer}px wide in "${r12.mode}": data-lowered "${r12.lowered}", lines ${JSON.stringify(r12.lines)}`);
+    check(oc262(r12),
+      `an OpenCode page ${OPENCODE_NARROW} pixels wide with nothing selected: the ring and then /, with the buttons beside it, gone up after the model's name or onto a line over it, as the panel's footer takes those two steps for a mode cut by more than it shows (its own Manual there too); + and the mode "${r12.mode}", whole, with the send button alone on the bottom line`, r12);
+    await picture('ns12-opencode-side-262-dark', { features: ['narrow side bar message box'],
+      expect: `The secondary side bar, ${OPENCODE_NARROW} pixels wide, with an OpenCode page and nothing selected. At the bottom of the message box only + at the left and, at the right end, the mode Ask before edits with its words whole and the send button. Over them the model's name and its variant, whole; the / button, the round context ring and the information, Focus view and sound buttons after the name where it leaves room for them, the rest on a line over it.` });
+
+    // NS13. The model menu opened there as wide as the box, the side bar then dragged wider and back.
+    await f.click('#model');
+    const menuAt = (m) => !!m && m.open && !!m.menu && !!m.pill && !!m.dock
+      && Math.abs(m.menu.left - (m.dock.left + Math.max(0, Math.min(m.pill.left - m.dock.left, m.dock.width - m.menu.width)))) <= 1;
+    const placed = (ok) => until(async () => { const m = await f.evaluate(menuNow).catch(() => null); return m && menuAt(m) && ok(m) ? m : null; }, 10000);
+    const m262 = (await placed((m) => Math.abs(m.menu.width - m.dock.width) <= 1)) || await f.evaluate(menuNow);
+    check(menuAt(m262) && Math.abs(m262.menu.left - m262.dock.left) <= 1 && Math.abs(m262.menu.width - m262.dock.width) <= 1,
+      `${OPENCODE_NARROW} pixels wide the model menu opens as wide as the box, from its left edge`, m262);
+    await widthTo(786);
+    const m786 = (await placed((m) => m.menu.width < m.dock.width - 20 && m.pill.left > m.dock.left + 40)) || await f.evaluate(menuNow);
+    check(menuAt(m786) && Math.abs(m786.menu.left - m786.pill.left) <= 1 && m786.pill.left > m786.dock.left + 40,
+      'dragged to 786 pixels with the menu open, the menu narrower than the box keeps its left edge on the model button\'s, now on the buttons\' line, as the panel\'s menu keeps to its button', m786);
+    await picture('ns13-opencode-model-menu-786-dark', { features: ['model menu place'],
+      expect: 'The secondary side bar, 786 pixels wide, with an OpenCode page and its model menu open over the message box: "Model" at the top, a filter box, then the providers\' models. The menu\'s left edge is straight above the left edge of the model button under the box, not at the left end of the box.' });
+    await widthTo(541);
+    const m541 = (await placed(() => true)) || await f.evaluate(menuNow);
+    check(menuAt(m541), 'and back at 541 pixels its left edge on the button\'s again, as far as the box has room for the menu', m541);
+    await f.press('.model-filter', 'Escape').catch(() => {});
+    await until(async () => (!(await f.evaluate(menuNow)).open) || null, 5000);
     await widthTo(SIDE);
     /* A turn, so that the history list has a row for the words below to match none of. */
     await unselect();
