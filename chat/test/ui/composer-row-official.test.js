@@ -9,7 +9,7 @@
  * recent sessions' tooltips, the file pill's name kept to its extension, the queue row's buttons, the send button
  * alone with "Esc to stop" while a turn runs and the box holds words, the send button in Accept edits and Plan, and the
  * mode button's hover and focus ring; the words "Esc to stop" for a screen reader, the cold clock's line drawing, the
- * mode button's width in Plan, and the warm clock kept through the model's "[1m]".
+ * mode button's spacing and its width in Plan, and the warm clock kept through the model's "[1m]".
  */
 
 const test = require('node:test');
@@ -135,7 +135,8 @@ test('the cold clock is the panel\'s 16px line clock, a ring 12.75px across in a
   assert.match(EXTRAS_CSS, /\.cl-cache > \.codicon-watch::before \{[\s\S]*?r='4\.06'/, 'the warm face');
 });
 
-test('the mode button in Plan takes the width Auto would', () => {
+test('the mode button is spaced as the panel\'s and in Plan takes the width Auto would', () => {
+  assert.match(FOOTER, /body:not\(\[data-agent="Codex"\]\) #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick:not\(:has\(> #mode\[hidden\]\)\) \{\n {2}display: inline-grid;\n {2}grid-template-columns: auto auto;\n {2}justify-content: start;\n {2}column-gap: 4px;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick > #mode \{\n {2}grid-area: 1 \/ 2;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick::after \{\n {2}content: "Auto";\n {2}grid-area: 1 \/ 2;\n {2}height: 0;\n {2}overflow: hidden;\n {2}visibility: hidden;/);
