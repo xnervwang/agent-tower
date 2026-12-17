@@ -63,6 +63,7 @@ function read(names) {
       lines: t.querySelector('.tool-in').classList.contains('cmd-lines'),
       pre: { ...box(pre), line, pad: [parseFloat(c.paddingTop), parseFloat(c.paddingBottom), parseFloat(c.paddingLeft)], overflowY: c.overflowY,
         scrolls: pre.scrollHeight - pre.clientHeight > 1 && c.overflowY !== 'hidden', sign: getComputedStyle(pre, '::before').content,
+        signTop: parseFloat(getComputedStyle(pre, '::before').top),
         signLeft: r2(pre.getBoundingClientRect().left + 4) },
       count: all.length,
       shown: all.filter(shown).map((r) => ({ ...box(r), text: r.textContent, clamp: getComputedStyle(r).webkitLineClamp, starts: r.dataset.starts !== undefined,
@@ -132,7 +133,7 @@ async function run(t) {
       check(tw.count === 12 && tw.shown.map((x) => x.text).join('|') === text('twelve').slice(0, 3).join('|'), `${tag}: the twelve lines show their first three, each a block of its own`, tw.shown.map((x) => x.text));
       check(!tw.pre.scrolls && tw.pre.overflowY === 'hidden', `${tag}: no scroll bar in the box`, tw.pre);
       check(near(tw.pre.h, 3 * tw.pre.line + tw.pre.pad[0] + tw.pre.pad[1]), `${tag}: the box is three of its lines tall`, tw.pre);
-      check(/\$/.test(tw.pre.sign), `${tag}: the box's "$ " is before the first line`, tw.pre.sign);
+      check(/\$/.test(tw.pre.sign) && near(tw.pre.signTop, tw.pre.pad[0]), `${tag}: the box's "$ " is before the first line, level with it`, { sign: tw.pre.sign, top: tw.pre.signTop, pad: tw.pre.pad });
       if (check(!!tw.foot && tw.foot.words.join('|') === '9 more lines|Open in editor', `${tag}: under them "9 more lines" and Open in editor`, tw.foot)) {
         check(near(tw.foot.top, tw.pre.bottom - tw.pre.pad[1] + 3), `${tag}: the row starts 3px under the last line shown`, { foot: tw.foot.top, pre: tw.pre });
         check(near(tw.foot.more.left + 8, tw.pre.left + tw.pre.pad[2]), `${tag}: the count where the lines' words start`, { more: tw.foot.more, pre: tw.pre });

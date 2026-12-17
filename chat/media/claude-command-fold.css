@@ -113,14 +113,15 @@ body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open:is(:hover, :
   color: var(--cc-primary, var(--vscode-foreground));
 }
 
-/* A command of one line or of several with its one hidden row shown (--spare) has 3px more under it, as the panel's. */
+/* A command of one line or of several with its one hidden row shown (--spare) has 3px under it, as the panel's: the
+   box has none of its own there on these pages (claude-row-look.css). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre {
-  padding-bottom: calc(3px + 3px);
+  padding-bottom: 3px;
 }
 
 /* A command of several lines folded by its lines (claude-command-fold.js, `cmd-lines` on the box), as the panel's new
    look folds one: the box as tall as the lines it shows, with no scroll bar, the "$ " of chat.css out of the first
-   line's run in the 2ch before the words; each line a block of its own (`cmd-row`) from 2.25ch before its words,
+   line's run in the 2ch before the words, level with that line (its place in the run); each line a block of its own (`cmd-row`) from 2.25ch before its words,
    showing two rows at most, the last ending in "…", the rows a long line wraps onto starting under its first word
    with a ↳ 1.5ch wide at the block's left in the control edge's ink; a line that starts a statement after a
    here-document four rows, with a quiet "$" .25ch into its block; every row of every line once the lines are unfolded
@@ -136,7 +137,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre {
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before {
   position: absolute;
-  top: 3px;
+  top: auto;
   left: 4px;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines.cmd-open pre {

@@ -319,7 +319,7 @@ test('chat.js folds by lines with the shell named, and a folded command\'s box o
 test('the lines of a folded command take the Claude Code panel\'s look', () => {
   const pre = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre');
   for (const d of ['display: block;', '-webkit-line-clamp: none;', 'max-height: none;', 'overflow: hidden;', 'padding-left: calc(4px + 2ch);']) assert.ok(pre.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before'), /position: absolute;\s*top: 3px;\s*left: 4px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before'), /position: absolute;\s*top: auto;\s*left: 4px;/);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines.cmd-open pre'), /--rows: 99999;/);
   const row = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row');
   for (const d of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));', 'overflow: hidden;',
@@ -331,7 +331,7 @@ test('the lines of a folded command take the Claude Code panel\'s look', () => {
   for (const d of ['display: flex;', 'align-items: center;', 'column-gap: 8px;', 'margin: 1px 0 2px;', 'font-size: inherit;', 'user-select: none;']) assert.ok(mid.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after'), /flex: 1;\s*margin-left: -6px;\s*border-top: 1px solid var\(--at-hairline\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-mid > .cmd-more'), /margin-block: -1px;\s*padding-block: 0;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: calc\(3px \+ 3px\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: 3px;/);
   assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/,
     'Open in editor in the text\'s colour in a high contrast theme');
 });
