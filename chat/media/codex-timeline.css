@@ -1545,7 +1545,8 @@ body.cx-tl #log .changes-card .changes-undo .codicon-sync::before {
 }
 /* While a press of Undo or Reapply is under way, its icon is Codex's spinner, drawn over the codicon at 14px: a ring at
    30% under an arc three quarters of the way round, turning once in 2 s in 60 steps, as Codex's spinner turns; where
-   motion is reduced it stands still. */
+   motion is reduced it stands still. The codicons' own sheet gives codicon-loading a 1 s eased turn with !important, so
+   the time and the steps are given with !important here too. */
 body.cx-tl #log .changes-card .changes-undo .codicon-loading::before {
   content: '';
   display: block;
@@ -1557,6 +1558,8 @@ body.cx-tl #log .changes-card .changes-undo .codicon-loading::before {
 }
 body.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin {
   animation: codicon-spin 2s steps(60, end) infinite;
+  animation-duration: 2s !important;
+  animation-timing-function: steps(60, end) !important;
 }
 body.vscode-reduce-motion.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin {
   animation: none;

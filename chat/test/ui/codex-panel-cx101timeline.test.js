@@ -155,6 +155,11 @@ test("Undo's icon while a press is under way is Codex's spinner, 14px, turning o
   }
   const [spin, ...rest] = rules(TL, `${CARD} .changes-undo .codicon-loading.codicon-modifier-spin`);
   assert.equal(value(spin, 'animation'), 'codicon-spin 2s steps(60, end) infinite', 'once round in 2 s, in 60 steps');
+  /* The codicons' sheet gives codicon-loading its own time and easing with !important, which only !important beats. */
+  const CODICONS = fs.readFileSync(require.resolve('@vscode/codicons/dist/codicon.css'), 'utf8');
+  assert.match(CODICONS, /\.codicon-loading \{\s*animation-duration: 1s !important;\s*animation-timing-function: [^;]+ !important/, 'what the codicons\' sheet gives the spinner');
+  assert.equal(value(spin, 'animation-duration'), '2s !important');
+  assert.equal(value(spin, 'animation-timing-function'), 'steps(60, end) !important');
   assert.deepEqual(rest.map((r) => value(r, 'animation')), ['none'], 'still where motion is reduced');
   assert.match(TL, /@media \(prefers-reduced-motion: reduce\) \{\n\s+body\.cx-tl #log \.changes-card \.changes-undo \.codicon-loading\.codicon-modifier-spin \{\n\s+animation: none;/);
   assert.equal(value(rule(TL, `body.vscode-reduce-motion.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin`), 'animation'), 'none',

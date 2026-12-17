@@ -39,7 +39,8 @@
  *                    does, a letter typed there staying there too); an MCP tool's approval with its parameters in a grey
  *                    box, its call's row waiting with the blue ringed dot; an MCP server's link, as the Claude Code panel
  *                    asks it, with no row once answered; a question Codex's model asks (request_user_input), while it
- *                    waits, a row "Question" with the blue ringed dot over its card, as the Claude Code panel keeps one
+ *                    waits, a row "Question" with the ringed dot of a row waiting for an answer over its card, as the
+ *                    Claude Code panel keeps one
  *   cx-tl-thinking  a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
@@ -1376,7 +1377,8 @@ async function requests(t) {
 
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
      page's model gives it the call a Claude Code question has, so that while it waits the log has the row the Claude
-     Code panel keeps for AskUserQuestion, "Question" with the blue ringed dot, over its card. */
+     Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer (the page's
+     focus colour, Codex's green on this page, as the MCP call's above), over its card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
@@ -1389,15 +1391,17 @@ async function requests(t) {
     const cs = row ? getComputedStyle(row, '::before') : null;
     const outside = [...document.querySelectorAll('body *')].filter((n) => !n.closest('#log') && n.children.length === 0 && (n.textContent || '').includes(q)
       && n.getBoundingClientRect().height > 0);
-    return { row: row ? { cls: row.className, waiting: row.classList.contains('waiting'), shadow: cs.boxShadow, bg: cs.backgroundColor } : null,
+    return { row: row ? { cls: row.className, asking: row.classList.contains('asking'), shadow: cs.boxShadow, bg: cs.backgroundColor } : null,
       names: rows.map((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim()), card: outside.length > 0 };
   };
   const asking = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return r.row && r.card ? r : null; }, 8000);
-  check(!!asking && asking.row.waiting && asking.row.shadow !== 'none' && asking.row.shadow.split(/,(?![^(]*\))/).length === 2,
-    'while a question of Codex\'s model waits, the log has a row "Question" with the blue ringed dot, over the question\'s card, as the Claude Code panel has one',
-    asking || await chat.evaluate(readAsk, ASK));
+  const focusInk = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  check(!!asking && asking.row.asking && asking.row.bg === focusInk && asking.row.shadow !== 'none' && asking.row.shadow.split(/,(?![^(]*\))/).length === 2
+    && asking.row.shadow.includes(focusInk),
+    'while a question of Codex\'s model waits, the log has a row "Question" with the ringed dot of a row that waits for your answer, over the question\'s card, as the Claude Code panel has one',
+    { ...(asking || await chat.evaluate(readAsk, ASK)), focusInk });
   await post(chat, viewOf([...askEvents, { type: 'questionSettled', requestId: 'rq-ask', action: 'accept', answer: { date_format: 'ISO 8601' }, at: at(3) }], now));
-  const answered = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return !r.row || !r.row.waiting ? r : null; }, 5000);
+  const answered = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return !r.row || !r.row.asking ? r : null; }, 5000);
   check(!!answered, 'answered, no row of it waits any more', await chat.evaluate(readAsk, ASK));
   await closeTab(call, uri);
   await dropStandIn(call);
