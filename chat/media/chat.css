@@ -1293,8 +1293,7 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
-   has more. */
+/* A reply's table (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that has more. */
 .md-table {
   display: flex;
   flex-direction: column;
@@ -1319,9 +1318,9 @@ body.vscode-high-contrast .md table {
 .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-/* On a Claude Code page the box is what has the table's edge, rounded corners and fill, as the Claude Code panel's new
-   look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it, which has
-   none of them. */
+/* On a Claude Code or OpenCode page the box is what has the table's edge, rounded corners and fill, as the Claude Code
+   panel's new look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it,
+   which has none of them. */
 body .md .md-table.boxed {
   display: block;
   box-sizing: border-box;
@@ -1445,22 +1444,22 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply on a Codex or OpenCode page (a Claude Code page's below); a Codex reply has its … and Branch
+   pointer is on the reply on a Codex page (a Claude Code or OpenCode page's below); a Codex reply has its … and Branch
    in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
 }
-/* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
-   conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the pointer
-   or the focus is on it or it is bookmarked, and else not, keeping their place. */
-body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
+/* On a Claude Code or OpenCode page they show as the Claude Code panel's new look shows them: under the last reply of
+   the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the
+   pointer or the focus is on it or it is bookmarked, and else not, keeping their place. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
 }
 .reply-act {

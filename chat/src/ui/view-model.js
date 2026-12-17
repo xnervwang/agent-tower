@@ -616,16 +616,16 @@ function unmarkShown(s, to) {
   return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
-   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
-   "opus-5-5 medium fast". */
+   replies, the cost to three places below a dollar. In a Claude Code or OpenCode conversation the model as that panel
+   names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
+   gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
-  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  const model = engine !== 'codex' ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
   if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
