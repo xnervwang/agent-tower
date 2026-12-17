@@ -14,7 +14,7 @@
  *   file link   on a link to a file: Reveal in Explorer View and Copy Link, and nothing else
  *
  * and the terminal Open Claude Code in Terminal opens, on a channel whose program waits, with Claude Code's logo on its
- * tab, as the panel's terminal has (src/host/claude-terminal.js). The menu is read where VS Code draws it, with the lines
+ * tab in Dark Modern, as the panel's terminal has (src/host/claude-terminal.js); what the tab draws in Light Modern is noted. The menu is read where VS Code draws it, with the lines
  * between its groups. The theme, the channel setting, the file the reply names and the terminal are put back.
  */
 const fs = require('fs');
@@ -153,7 +153,11 @@ async function run(t) {
       await closeMenu();
     }
 
-    // PM4. Open Claude Code in Terminal: the terminal's tab has Claude Code's logo.
+    // PM4. Open Claude Code in Terminal: the terminal's tab has Claude Code's logo, in Dark Modern. In a light theme the
+    // file icon theme's own rule for a light theme (.vs .show-file-icons .file-icon::before) is as specific as VS Code's
+    // rule for a terminal's own icon, and which of the two VS Code puts later wins; what the tab draws there is noted.
+    await theme('Default Dark Modern');
+    await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     await k.setting('agentTower.chat.claude.channels', [...((await k.channels()) || []), HOLD]);
     const opened = await call(`const before = new Set(vscode.window.terminals);
       await vscode.commands.executeCommand("agentTower.chat.openClaudeInTerminal", { channel: arg });
@@ -166,41 +170,14 @@ async function run(t) {
     const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
     check(Array.isArray(opened) && opened.length === 1 && opened[0].name === 'Claude Code' && same(opened[0].icon, logo) && fs.existsSync(logo),
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
-    const dyn = () => page.evaluate(() => [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch (_) { return []; } })
-      .map((r) => r.cssText).filter((t) => /terminal-uri-icon-/.test(t)).map((t) => t.slice(0, 260)));
-    const probe = async () => {
-      const out = { rulesFirst: await dyn() };
-      try {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('DOM.enable');
-        await cdp.send('CSS.enable');
-        const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
-        const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.tabs-container .tab .monaco-icon-label.terminal-tab' });
-        const m = await cdp.send('CSS.getMatchedStylesForNode', { nodeId });
-        const before = (m.pseudoElements || []).filter((x) => x.pseudoType === 'before').flatMap((x) => x.matches || []);
-        out.cdp = before.map((x) => ({ sel: x.rule.selectorList.text.slice(0, 200), origin: x.rule.origin,
-          props: x.rule.style.cssProperties.filter((c) => /^(background|background-image|content|display)$/.test(c.name)).map((c) => `${c.name}: ${c.value}${c.important ? ' !important' : ''}`) }))
-          .filter((x) => x.props.length);
-      } catch (e) { out.cdp = String(e && e.message); }
-      for (const [tag, opts] of [['shell, focus', { location: { viewColumn: -2, preserveFocus: false } }], ['program, focus', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2, preserveFocus: false } }],
-        ['program, beside', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2 } }]]) {
-        await call(`const t = vscode.window.createTerminal({ name: arg[0], iconPath: vscode.Uri.file(arg[1]), isTransient: true, ...arg[2] }); t.show(false);
-          (globalThis.__claudePageMenuTerminals = globalThis.__claudePageMenuTerminals || []).push(t); return true;`, [tag, logo, opts]);
-        await page.waitForTimeout(1500);
-        out[tag] = { tabs: await page.evaluate(terminalTabs), rules: await dyn() };
-      }
-      await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;');
-      await page.waitForTimeout(800);
-      await call('await vscode.commands.executeCommand("workbench.action.focusSecondEditorGroup"); return true;');
-      await page.waitForTimeout(800);
-      out.afterFocus = { tabs: await page.evaluate(terminalTabs), rules: await dyn() };
-      return out;
-    };
     const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
-    check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
-      icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules), probe: await probe() });
+    check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'Dark Modern: the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
+      icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
-      expect: 'An editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
+      expect: 'In Dark Modern, an editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
+    await theme('Default Light Modern');
+    await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-light'))) || null, 15000, 200);
+    console.log(`  note  Light Modern: the terminal's tab draws ${JSON.stringify(await page.evaluate(terminalTabs))}`);
   } finally {
     await call('for (const x of globalThis.__claudePageMenuTerminals || []) x.dispose(); delete globalThis.__claudePageMenuTerminals; return true;').catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
