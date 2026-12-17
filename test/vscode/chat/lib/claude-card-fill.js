@@ -17,8 +17,9 @@
  *
  * Each piece's drawn colour is compared with what the formula gives for the piece's own colour, worked out in the page
  * apart from the page's CSS (want): a channel off by two at most, an alpha by .01. Dark Modern's own text is in that
- * range already, so the lift is read with the dark theme's text colour set to RED, which it is not (a lightness under
- * .76 and a chroma over .15), and at least one piece must be one the formula changes, so that the checks cannot pass on
+ * range already, so the lift is read with the dark theme's text colour set to RED, a colour outside that range (a
+ * lightness under .76 and a chroma over .15), and at least one piece must be one the formula changes, so that the
+ * checks cannot pass on
  * colours that were already in range. Read in Dark Modern with and without RED, and in Light Modern and High Contrast;
  * the theme, the colour customizations and the tabs are put back.
  */
