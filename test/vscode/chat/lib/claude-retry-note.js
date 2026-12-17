@@ -10,7 +10,8 @@
  * api_retry messages (api.test.dispatchTo): one with no answer from the server, attempt 7 of 15 in 15 s, whose row
  * reads "No answer from the server" in the strong ink with its dots in the warning colour and standing still, with no
  * time after it, and whose note under it reads "Retrying in 15s · attempt 7 of 15" in the quiet ink at 12/13 of the
- * chat's size, starting where the row's words start; one for an overloaded server, its dots in the quiet ink; and one
+ * chat's size, starting where the row's words start, the row keeping 0.175 of the chat's size over its words and under
+ * the note as the panel pads a spinner row that wraps; one for an overloaded server, its dots in the quiet ink; and one
  * that names no reason, the turn's usual verb on the row and the note under it. It does so in a dark and in a light
  * theme, the colours compared with the theme's tokens as the page resolves them, then ends the turn and closes the
  * conversation.
@@ -42,6 +43,7 @@ function readLine() {
     note: note ? note.textContent : '', noteColor: ns ? ns.color : '', noteSize: ns ? parseFloat(ns.fontSize) : 0, noteNums: ns ? ns.fontVariantNumeric : '',
     notePad: ns ? parseFloat(ns.paddingLeft) : 0,
     noteBox: note ? box(note) : null,
+    row: (() => { const r = s.getBoundingClientRect(), rs = getComputedStyle(s); return { top: r.top, bottom: r.bottom, height: r.height, padTop: parseFloat(rs.paddingTop), padBottom: parseFloat(rs.paddingBottom), size: parseFloat(rs.fontSize) }; })(),
   };
 }
 
@@ -72,6 +74,12 @@ async function run(t) {
         `${name}: the note is in the quiet ink at 12/13 of the chat's size, in figures of one width`, none);
       check(!!none && !!none.noteBox && !!none.wordBox && Math.abs(none.noteBox.left + none.notePad - none.wordBox.left) <= 0.5 && none.noteBox.top >= none.wordBox.bottom - 0.5,
         `${name}: the note is on a line of its own under the row, its words starting where the row's words start`, none && { note: none.noteBox, pad: none.notePad, word: none.wordBox });
+      /* As the panel pads a spinner row that wraps: 0.175 of the chat's size over the row's words and under the note, 42px
+         in all at the chat's 13px. */
+      const off = (a, b) => Math.abs(a - b) <= 0.5;
+      check(!!none && off(none.row.padTop, none.row.size * 0.175) && off(none.row.padBottom, none.row.size * 0.175) && off(none.wordBox.top - none.row.top, none.row.padTop)
+        && off(none.row.bottom - none.noteBox.bottom, none.row.padBottom), `${name}: with the note under it the row keeps 0.175 of the chat's size over its words and under the note`,
+      none && { row: none.row, word: none.wordBox, note: none.noteBox });
       if (none) {
         const look = { features: ['claude retry note'], part: '#workbench\\.parts\\.editor', settle: 0,
           expect: `A Claude Code conversation in a ${name} theme, no message sent, so the empty page's mark and Recent sessions stay in the middle. At the top of the log the working line reads "No answer from the server" with three small dots before it in a muted amber, not orange, and no time after it; on the line under it, in smaller grey figures that start under the "N" of "No", "Retrying in 15s · attempt 7 of 15" (or 14s). No "Retrying, attempt", no "unknown" anywhere.` };

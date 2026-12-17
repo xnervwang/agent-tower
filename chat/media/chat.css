@@ -2918,6 +2918,21 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
   color: var(--at-ink-quiet);
   font-size: 1em;
 }
+/* The sign 15px across, 1px out into the column's edge and on the title's line, the words 6px after it and so 20px in,
+   the hook's line under them at the same left, as the panel's new look places a warning's sign. */
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: calc(var(--vscode-chat-font-size, 13px) * 1.5);
+  margin-left: -1px;
+  font-size: 15px;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
+  margin-left: 20px;
+}
 .notice.level-error {
   padding: 4px 10px;
   color: var(--vscode-errorForeground);
@@ -9505,6 +9520,13 @@ body .tool.shut-row:not(.open) > .tool-head .chev::before {
 /* A compaction's line opens its summary, an arrow after its words (chat.js), in place of the Summary under it. */
 body .compaction.has-summary > .compaction-line {
   cursor: pointer;
+}
+/* Focused from the keyboard (chat.js), the line and its wavy lines in the ring the panel draws round its summary: the
+   page's focus ring 1px outside it, with small corners. */
+body .compaction.has-summary > .compaction-line[role="button"]:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 body .compaction.has-summary .compaction-label::after {
   content: '\eab6';

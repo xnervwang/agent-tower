@@ -63,12 +63,12 @@ test('a call a hook, a rule or Don\'t ask mode refused keeps the line under its 
 /* The rules of `css`: [selector, declarations] each. */
 const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => [m[1].trim(), Object.fromEntries(m[2].split(';').map((d) => d.split(':')).filter((d) => d.length > 1).map(([k, ...v]) => [k.trim(), v.join(':').trim()]))]);
 
-test('the row that ends a stopped turn says Interrupted at 12/13 of the chat\'s size on a Claude Code page', () => {
+test('the row that ends a stopped turn says Interrupted at 12/13 of the chat\'s size on a Claude Code or OpenCode page', () => {
   assert.deepEqual(rules(SHEET), [
-    ['body[data-agent="Claude Code"] .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
-    ['body[data-agent="Claude Code"] .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
-    ['body[data-agent="Claude Code"] .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
-  ], 'only the type, the dot and the line down to it, only on a Claude Code page');
+    ['body:not([data-agent="Codex"]) .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
+    ['body:not([data-agent="Codex"]) .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
+    ['body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
+  ], 'only the type, the dot and the line down to it, on every page but a Codex one');
   assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');
   /* At the chat's 13px, the panel's 12px, and its line 1.5 of it, as chat.css sets the row's (18px); the dot 7px

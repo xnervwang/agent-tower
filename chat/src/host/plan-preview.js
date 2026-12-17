@@ -16,11 +16,17 @@
  * The page is media/plan-preview.js, with Find in plan. Messages in: plan { text, enabled, inPlace, notes }, notes
  * { notes }. Messages out: ready, planNote { selectedText, comment, start, end }, openFile { path, line, col }, which
  * the chat page's handler opens as it opens the page's links to files, and openLink { href }.
+ *
+ * The tab of a Claude Code or OpenCode page (`look` 'new') is drawn as the Claude Code panel's new look draws its
+ * plan preview (media/plan-preview.css body[data-look]), in VS Code's chat fonts as that page has them
+ * (src/ui/chat-fonts.js): the page's body carries data-look, and its fonts follow a change of the chat's (fonts()).
+ * A Codex page's tab keeps its own look.
  */
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const chatFonts = require('../ui/chat-fonts');
 
 const VIEW_TYPE = 'agentTower.chat.planPreview';
 const DEFAULT_TITLE = 'Claude’s Plan';
@@ -54,13 +60,15 @@ function cut(text, max = TITLE_MAX) {
 class PlanPreview {
   /*
    * `vscode`; `extensionUri`, the chat page's folder; `mdDir`, `hlDir` and `iconDir`, markdown-it's, highlight.js's
-   * and the icon font's (ChatPanel's); `onMessage` (msg) => void, for the page's planNote, openFile and openLink.
+   * and the icon font's (ChatPanel's); `onMessage` (msg) => void, for the page's planNote, openFile and openLink;
+   * `look`, 'new' for a Claude Code or OpenCode page's tab, '' for a Codex page's.
    */
-  constructor({ vscode, extensionUri, mdDir, hlDir, iconDir, onMessage }) {
+  constructor({ vscode, extensionUri, mdDir, hlDir, iconDir, onMessage, look = '' }) {
     this.vscode = vscode;
     this.extensionUri = extensionUri;
     this.dirs = { mdDir, hlDir, iconDir };
     this.onMessage = typeof onMessage === 'function' ? onMessage : () => {};
+    this.look = look === 'new' ? 'new' : '';
     this.panel = null;
     this.ready = false;
     this.requestId = '';
@@ -135,6 +143,12 @@ class PlanPreview {
     if (this.panel && this.ready) Promise.resolve(this.panel.webview.postMessage(msg)).catch(() => {});
   }
 
+  /* VS Code's chat fonts once one of them changed, as the chat page takes them (ChatPanel postFonts): a tab in the new
+     look puts them in place of the ones it has; a Codex page's tab has none. */
+  fonts() {
+    if (this.look) this.post(chatFonts.message(chatFonts.read(this.vscode)));
+  }
+
   dispose() {
     const p = this.panel;
     this.panel = null;
@@ -153,6 +167,10 @@ class PlanPreview {
     const icons = fileIn(this.dirs.iconDir, 'codicon.css');
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
+    /* The new look's tab: its fonts in a style element of their own, which its inline script keeps up to date. */
+    const look = this.look
+      ? { fonts: `<script nonce="${nonce}">${chatFonts.inline()}</script>\n${chatFonts.style(chatFonts.read(vscode))}\n`, body: ` data-look="${this.look}"` }
+      : { fonts: '', body: '' };
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -161,8 +179,8 @@ class PlanPreview {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('plan-preview.css')}">
-</head>
-<body class="plan-preview">
+${look.fonts}</head>
+<body class="plan-preview"${look.body}>
 <div id="find" role="search" hidden>
 <i class="codicon codicon-search" aria-hidden="true"></i>
 <input type="text" placeholder="Find in plan" aria-label="Find in plan" spellcheck="false">
@@ -171,7 +189,7 @@ ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet
 <button type="button" title="Next match" aria-label="Next match" aria-disabled="true"><i class="codicon codicon-arrow-down" aria-hidden="true"></i></button>
 <button type="button" title="Close" aria-label="Close"><i class="codicon codicon-close" aria-hidden="true"></i></button>
 </div>
-<div id="banner"><strong>Ready for review</strong><div class="banner-hint">Select text to add comments on the plan</div></div>
+<div id="banner"><strong>Ready for review</strong> <div class="banner-hint">Select text to add comments on the plan</div></div>
 <div id="holder"><div id="content" class="md plan-md"></div></div>
 ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
 <script src="${media('chat.js')}"></script>

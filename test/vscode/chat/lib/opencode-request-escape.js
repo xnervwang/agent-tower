@@ -18,6 +18,8 @@
  *        command was not run." as your next message, held until that turn is over, and get the reply "oe4instead";
  *   OE5  Esc in the box with words in it: the request is denied without them, the turn saying the command was not run,
  *        and the words go to the message box, nothing sent.
+ *   OE6  The Interrupted rows OE2 and OE3 leave: the word at 12/13 of the chat's size and the hollow dot in the quiet
+ *        ink, as on a Claude Code page.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');
@@ -132,6 +134,26 @@ async function run(t) {
     const left = await over(5, (v) => v.notRun === 3);
     check(left.decision === 'deny' && left.notRun === 3, 'OE5: Esc in the box denies the request without its words, and the turn says the command was not run', { ...left, log: undefined });
     check(left.input === 'oe5words' && !left.users.includes('oe5words'), 'OE5: the words go to the message box, not sent', { input: left.input, users: left.users });
+
+    /* OE6. Each Interrupted row as on a Claude Code page (claude-interrupted.css): its word at 12/13 of the chat's size,
+       its hollow dot in the quiet ink, as the Claude Code panel's new look draws the row. */
+    const ends = await f.evaluate(() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].join(); };
+      const chat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13;
+      return [...document.querySelectorAll('#log .interrupted-row')].map((r) => {
+        const p = document.createElement('span');
+        p.style.color = 'var(--cc-quiet)';
+        r.append(p);
+        const quiet = rgba(getComputedStyle(p).color);
+        p.remove();
+        return { words: r.textContent.trim(), size: parseFloat(getComputedStyle(r.querySelector('.interrupted-words') || r).fontSize), want: chat * 12 / 13, dot: rgba(getComputedStyle(r, '::before').borderTopColor), quiet };
+      });
+    });
+    check(ends.length >= 2 && ends.every((e) => e.words === 'Interrupted' && Math.abs(e.size - e.want) <= 0.5 && e.dot === e.quiet),
+      'OE6: each Interrupted row says it at 12/13 of the chat\'s size, its dot in the quiet ink, as on a Claude Code page', ends);
     await shot('opencode-request-escape-02-after', { features: ['opencode-request-escape'], part: C.EDITOR,
       expect: `The same OpenCode chat tab after five requests to run a command: the first denied, followed by "${NOT_RUN}"; the second and third ended by stopping the turn, each with an Interrupted row and no "${NOT_RUN}" after it; the fourth denied, followed by "${NOT_RUN}", then your message "${INSTEAD}" and the reply "oe4instead"; the fifth denied, followed by "${NOT_RUN}". The message box holds "oe5words". No request card still waits.` });
   } finally {

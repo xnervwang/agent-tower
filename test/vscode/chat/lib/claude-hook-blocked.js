@@ -8,7 +8,8 @@
  * for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-hook-blocked.js;
  * media/chat.js, chat.css): three lines, the title "A hook blocked the prompt:" in the strong ink at weight 500, the
  * hook's reason on a line of its own under it in the chat's ink, and the hook's event and script under that in the
- * quiet ink at the chat's size, the three starting at the same left; its warning sign in the panel's warning colour.
+ * quiet ink at the chat's size, the three starting at the same left; its warning sign in the panel's warning colour,
+ * 15px across on the title's line, the title 21px from the sign's left and 6px after it.
  * In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the page's own variable resolves to in
  * the line, compared a channel off by one at most; each length within half a pixel. The theme, the channels and the tab
  * are put back as they were.
@@ -35,7 +36,7 @@ function readBlocked() {
     const n = line.querySelector(sel);
     if (!n || !n.getClientRects().length) return null;
     const s = getComputedStyle(n), r = n.getBoundingClientRect();
-    return { words: (n.textContent || '').trim(), color: rgba(s.color), weight: s.fontWeight, size: parseFloat(s.fontSize), left: r.left, top: r.top, bottom: r.bottom };
+    return { words: (n.textContent || '').trim(), color: rgba(s.color), weight: s.fontWeight, size: parseFloat(s.fontSize), left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
   };
   const ink = (v) => {
     const p = document.createElement('span');
@@ -45,7 +46,7 @@ function readBlocked() {
     p.remove();
     return c;
   };
-  return { title: part('.blocked-title'), reason: part('.blocked-reason'), source: part('.blocked-source'), sign: part('.blocked-head .codicon'),
+  return { title: part('.blocked-title'), reason: part('.blocked-reason'), source: part('.blocked-source'), sign: part('.blocked-head .codicon'), head: part('.blocked-head'),
     want: { strong: ink('--at-ink-strong'), fg: ink('--at-fg'), quiet: ink('--at-ink-quiet'), warning: ink('--cc-warning-mark') } };
 }
 
@@ -90,9 +91,15 @@ async function run(t) {
       check(source.top + 0.5 >= reason.bottom && near(source.left, title.left), `the hook's line is under the reason, at the title's left (${name})`, { title, source });
       check(same(source.color, want.quiet) && near(source.size, title.size), `the hook's line is in the quiet ink at the chat's size (${name})`, { source, want: want.quiet, title: title.size });
       check(same(sign.color, want.warning), `the sign is in the panel's warning colour (${name})`, { sign: sign.color, want: want.warning });
+      /* As the panel places a warning's sign: 15px across, 1px out into the column's edge, the words 6px after it, so 21px
+         from the sign's left to theirs, and on the title's line rather than between the title and the reason. */
+      check(near(sign.width, 15) && near(title.left - sign.left, 21) && near(title.left - (sign.left + sign.width), 6),
+        `the sign is 15px across, the title 21px from its left and 6px after it (${name})`, { sign, title });
+      check(!!x.head && near(sign.top, x.head.top) && near(sign.height, title.size * 1.5) && sign.bottom <= reason.top + 0.5,
+        `the sign is on the title's line, above the reason's (${name})`, { sign, head: x.head, reason });
       if (name !== 'high contrast') {
         const look = { features: ['claude-hook-blocked'], part: EDITOR,
-          expect: `A Claude Code chat tab in ${themeId}. Under the message "Deploy with the key in this message." a warning sign in a soft amber and three lines: "A hook blocked the prompt:" a little stronger than the text around it, then "${TURN.REASON}" on a line of its own, then "UserPromptSubmit · ${TURN.SCRIPT}" in grey at the same size; the three lines start at the same left. There is no reply from the model under them, and the reason is not on the title's line.` };
+          expect: `A Claude Code chat tab in ${themeId}. Under the message "Deploy with the key in this message." a small warning sign in a soft amber level with the first of three lines: "A hook blocked the prompt:" a little stronger than the text around it, then "${TURN.REASON}" on a line of its own, then "UserPromptSubmit · ${TURN.SCRIPT}" in grey at the same size; the three lines start at the same left, a narrow gap after the sign. The sign is not halfway between the first and second lines. There is no reply from the model under them, and the reason is not on the title's line.` };
         if (name === 'dark') await shot('claude-hook-blocked-01-dark', look);
         else await shot('claude-hook-blocked-02-light', look);
       }

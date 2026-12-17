@@ -5250,6 +5250,15 @@ async function main() {
        under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort slider,
        and Send on an OpenCode page, on the stand-in claude program (lib/claude-page-tip.js). */
     if (!real && step('claude-page-tip')) await require('./lib/claude-page-tip').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code page's plan tab in the new look of the Claude Code panel's plan preview: the plan 1px over the chat's
+       size in a column 4% in from each side, Ready for review a strip with a hairline under it, headings at 600, inline
+       code on the control fill, and the whole of a long plan in the tab, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-plan-tab-look.js). */
+    if (!real && step('claude-plan-tab-look')) await require('./lib/claude-plan-tab-look').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* A compaction's line on a Claude Code page from the keyboard: Tab reaches it, the focus ring round the whole line,
+       Enter opening its summary and Space closing it, in a dark, a light and a high contrast theme, on the stand-in
+       claude program (lib/claude-compaction-keys.js). */
+    if (!real && step('claude-compaction-keys')) await require('./lib/claude-compaction-keys').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
