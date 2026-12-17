@@ -7533,6 +7533,9 @@
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
         paintFileCard(entry, file);
+        /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
+           the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). */
+        if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (entry.diffBtn.hidden ? null : () => entry.diffBtn.click()) });
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
@@ -8805,7 +8808,10 @@
   }
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
+  /* A Claude Code conversation's title is a button that renames it (claude-page-head.js), through the page's /rename. */
+  const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
   function paintPageHead() {
+    if (PH) { PH.paint((head && head.title) || ''); return; }
     if (!headTitle) return;
     const t = (head && head.title) || '';
     if (headTitle.textContent !== t) { headTitle.textContent = t; headTitle.title = t; }
