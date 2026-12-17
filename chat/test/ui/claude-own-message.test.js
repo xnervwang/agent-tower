@@ -30,16 +30,16 @@ test('the fill is the text colour a tenth of the way into the colour under it, 7
   assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned'), '--own-ink: 0%; --own-bg: var(--page-bg);');
 });
 
-test('the box has 7px above and below, 11px after, and a 1px edge with the 3px bar outside a high contrast theme', () => {
-  assert.strictEqual(rule(`${P} .msg.user .user-box`), 'padding: 7px 11px 7px 8px;');
+test('the box has 7px above and below, 11px after, its words 12px in, and a 1px edge with the 3px bar outside a high contrast theme', () => {
+  assert.strictEqual(rule(`${P} .msg.user .user-box`), 'padding: 7px 11px 7px 9px;');
   assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .user-box')));
 });
 
-test('Show more and Show less are on a row of their own, 24px high, in the reading ink on the message\'s fill, with an arrow', () => {
+test('Show more and Show less are on a row of their own, 24px high, in the text colour on the message\'s fill, with an arrow', () => {
   const b = rule(`${P} .msg.user .fold-less`);
   assert.ok(b.startsWith('position: static;'), b);
   assert.ok(/min-height: max\(24px, /.test(b), b);
-  assert.ok(/color: var\(--at-ink-read\); background: var\(--own-fill\); box-shadow: inset 0 0 0 1px var\(--at-box-border\);/.test(b), b);
+  assert.ok(/color: var\(--at-fg\); background: var\(--own-fill\); box-shadow: inset 0 0 0 1px transparent;/.test(b), b);
   assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`), 'display: inline-block; font-size: 12px;');
   assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`, true), 'transform: rotate(180deg);');
 });
@@ -56,13 +56,13 @@ test('code in your message is in the strong ink at nine tenths of the size, a hi
 
 test('Fork or rewind is a 24px square inside the box, 6px from its right, with a 16px arrow on the message\'s fill', () => {
   assert.strictEqual(rule(`${P} .msg.user > .user-actions`), 'top: calc(0.75em - 4px); right: 6px;');
-  assert.strictEqual(rule(`${P} button.fork.msg-actions`), 'width: 24px; height: 24px; background: var(--own-fill); color: var(--at-ink-read);');
+  assert.strictEqual(rule(`${P} button.fork.msg-actions`), 'width: 24px; height: 24px; background: var(--own-fill); color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));');
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('the pinned copy leaves 35px at its right for a 24px arrow in the reading ink, placed from the bottom', () => {
-  assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 8px;');
-  assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-ink-read);');
+test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom', () => {
+  assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
+  assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });
 
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {

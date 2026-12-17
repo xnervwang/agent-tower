@@ -7,10 +7,11 @@
  * Your message on a Claude Code page as the Claude Code panel's new look draws it (chat/media/claude-own-message.css),
  * for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js). A one-line message and a long
  * one with code in it, in a dark and a light theme:
- *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide, filled with the
- *       bar's blue over the text colour a tenth (a light theme: 7%) of the way into the page's colour;
+ *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
+ *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
+ *       page's colour;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines at the box's right, 24px high,
- *       in the reading ink on the message's fill, with its arrow; opened, the box is at most two fifths of the window
+ *       in the text colour on the message's fill, with its arrow; opened, the box is at most two fifths of the window
  *       high, its words scrolling in it, Show less at its foot; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
@@ -59,7 +60,7 @@ function readOwn() {
       want: Object.assign(resolve(m, 'background:var(--own-bg);color:var(--at-ink-strong)'), {
         fill: resolve(m, 'background:color-mix(in srgb, var(--at-fg) ' + (theme === 'light' ? '7%' : '10%') + ', var(--page-bg))').bg,
         tint: resolve(m, 'background:color-mix(in srgb, var(--own) ' + (theme === 'light' ? '12%' : '18%') + ', color-mix(in srgb, var(--at-fg) ' + (theme === 'light' ? '7%' : '10%') + ', var(--page-bg)))').bg,
-        read: resolve(m, 'color:var(--at-ink-read)').color,
+        read: resolve(m, 'color:var(--at-fg)').color,
       }),
     };
   };
@@ -98,7 +99,7 @@ async function run(t) {
       if (!check(!!r, `${tag}: your two messages, the long one folded with Show more`, r || await read())) continue;
       const { short: s, long: l } = r;
       // OM1. The box.
-      check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 8), `${tag}: the box is 7px above and below its words, 11px after them, 8px after the bar (${s.pad.join('/')})`, s);
+      check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 9), `${tag}: the box is 7px above and below its words, 11px after them, 9px after the bar (${s.pad.join('/')})`, s);
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
       check(near(s.box.height, 1 + 7 + s.line + 7 + 1), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
@@ -106,7 +107,7 @@ async function run(t) {
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(l.more.rect.top >= l.clip.bottom - 0.5 && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, 24px high`, { more: l.more.rect, clip: l.clip });
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
-      check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the reading ink ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
+      check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the text colour ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
       // OM3. Code.
       check(!!l.code && l.code.color === l.want.color && near(l.code.size, l.code.words * 0.9), `${tag}: the code in it is in the strong ink ${l.want.color} at nine tenths of the words' size`, l.code);
       const look = { features: ['claude-own-message'], part: common.EDITOR,
