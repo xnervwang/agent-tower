@@ -13197,8 +13197,9 @@
        picked after words goes in the box after them, as the panel puts a slash command there. */
     const fillsAfterWords = menu.kind === 'slash' && AGENT !== 'Codex' && !it.action && !!input.value.slice(0, menu.token.start).trim();
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
-       (claude-export.js); the box is left as it was before the slash. */
-    if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
+       (claude-export.js), and /fork picked with Enter or a click forks at once (page-extras.js runsWhenPicked); the
+       box is left as it was before the slash. */
+    if (menu.kind === 'slash' && ((EX && EX.opensAtOnce(it)) || (X.runsWhenPicked(it, AGENT) && !viaTab && !fillsAfterWords))) {
       input.value = unslashed();
       input.setSelectionRange(menu.token.start, menu.token.start);
       closeMenu();

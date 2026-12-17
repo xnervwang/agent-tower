@@ -1,0 +1,49 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for /fork picked from the slash menu (media/page-extras.js runsWhenPicked and how media/chat.js takes the
+ * row): as Claude Code's panel registers /fork as an action that forks the whole session when picked, Enter or a
+ * click on the row forks at once on a Claude Code or OpenCode page, while Tab and words before the slash still put
+ * "/fork " in the box for its prompt; a Codex page keeps its own fork menu.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const X = require('../../media/page-extras.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const run = () => {};
+
+test('the page /fork row runs when picked on a Claude Code or OpenCode page, not on a Codex page', () => {
+  const fork = { page: true, name: 'fork', args: true, run };
+  assert.equal(X.runsWhenPicked(fork, 'Claude Code'), true);
+  assert.equal(X.runsWhenPicked(fork, 'OpenCode'), true);
+  assert.equal(X.runsWhenPicked(fork, 'Codex'), false, "Codex's page forks from its own menu");
+});
+
+test('no other row runs at once by this rule: the agent\'s own /fork, /goal, a row without run', () => {
+  assert.equal(X.runsWhenPicked({ page: false, name: 'fork', run }, 'Claude Code'), false, "an agent's command named fork is the agent's");
+  assert.equal(X.runsWhenPicked({ page: true, name: 'goal', args: true, run }, 'Claude Code'), false, '/goal waits for its objective');
+  assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Claude Code'), false);
+  assert.equal(X.runsWhenPicked({ page: true, name: 'fork' }, 'Claude Code'), false, 'a row with nothing to run');
+  assert.equal(X.runsWhenPicked(null, 'Claude Code'), false);
+});
+
+test('the host still offers /fork with words, so /fork <prompt> typed in full sends the prompt in the copy', () => {
+  assert.match(INDEX, /list\.push\(\{ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true \}\)/);
+  assert.match(INDEX, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : ''\);/);
+});
+
+test('the page runs the picked /fork as it opens Export session at once, unless picked by Tab or after words', () => {
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && \(\(EX && EX\.opensAtOnce\(it\)\) \|\| \(X\.runsWhenPicked\(it, AGENT\) && !viaTab && !fillsAfterWords\)\)\) \{\n {6}input\.value = unslashed\(\);/,
+    'the box goes back to what it held before the slash, the menu closes and the row runs');
+  const at = PAGE.indexOf('X.runsWhenPicked(it, AGENT)');
+  const fills = PAGE.indexOf("if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands) && !fillsAfterWords)");
+  assert.ok(at > 0 && fills > at, 'before the branch that puts a command taking words in the box');
+});

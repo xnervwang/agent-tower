@@ -96,5 +96,12 @@
     return `${base}. The next turn runs with ${parts.join(', ')}`;
   }
 
-  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle };
+  /* Whether the slash menu's row `it`, picked with Enter or a click on the page of agent `agent`, runs at once though
+     its command takes words: the page's /fork, which Claude Code's panel registers as an action that forks the whole
+     session when picked, its optional prompt typed after the command instead. Codex's page has a fork menu of its own. */
+  function runsWhenPicked(it, agent) {
+    return !!it && it.page === true && it.name === 'fork' && typeof it.run === 'function' && agent !== 'Codex';
+  }
+
+  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked };
 }));
