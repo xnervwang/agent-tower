@@ -8,7 +8,8 @@
  * claude program, as Claude Code's panel opens one (src/engines/claude/history.js): a transcript over 5 MiB opens from
  * its last compaction, the compaction's line in the log with the turns after it below and none of the turns before it;
  * with the log scrolled to its top (and the page's button for older messages pressed, where it shows one), the turns
- * before the compaction come in above its line, in order. The transcript is made up, with made-up ids, and written
+ * before the compaction come in above its line, in order. Written again under 5 MiB, the transcript opens from its last
+ * compaction too, as the panel opens a short one. The transcript is made up, with made-up ids, and written
  * where Claude Code keeps the conversation's; the channels and the tab are put back.
  */
 const fs = require('fs');
@@ -25,9 +26,9 @@ const AFTER = 24;
 const PAD = Math.round(5.5 * (1 << 20));
 const BASE = Date.parse('2026-11-04T10:00:00.000Z');
 
-/* The transcript's lines for conversation `id` in folder `cwd`. */
-function transcriptLines(id, cwd) {
-  const out = [JSON.stringify({ type: 'file-history-snapshot', messageId: 'pad', snapshot: { pad: 'p'.repeat(PAD) }, isSnapshotUpdate: false })];
+/* The transcript's lines for conversation `id` in folder `cwd`, its first record `pad` bytes long. */
+function transcriptLines(id, cwd, pad = PAD) {
+  const out = [JSON.stringify({ type: 'file-history-snapshot', messageId: 'pad', snapshot: { pad: 'p'.repeat(pad) }, isSnapshotUpdate: false })];
   let n = 0, parent = null, clock = BASE;
   const rec = (r) => {
     const uuid = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -121,6 +122,23 @@ async function run(t) {
     await pointerAway(page, f, until);
     await shot('claude-older-pages-01', { features: ['claude-older-pages'], part: EDITOR,
       expect: 'A Claude Code conversation scrolled to the top of its log: the messages "Question 1", "Question 2" and "Question 3", each followed by a reply that begins "Answer <n>." with three short lines, then near the message box a line across the log, "Compacted · manual · from 150k tokens". Not: "Question 4" above that line, a question shown twice, or a message saying older messages could not be read.' });
+
+    // OP4. The transcript written again under 5 MiB, with the same compaction: the conversation opens from it as well.
+    await closeTab(id);
+    await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
+    fs.writeFileSync(file, transcriptLines(id, folder, 0).join('\n') + '\n');
+    check(fs.statSync(file).size < 5 * (1 << 20), 'the transcript written again is under 5 MiB', fs.statSync(file).size);
+    await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', tab.uri);
+    const g = await frameWith(page, '#input', 30000, id);
+    if (check(!!g, 'the conversation opens once more', { id })) {
+      const readShort = () => g.evaluate(rowsOf);
+      const short = await until(async () => { const v = await readShort(); return same(v.rows, ['compaction', ...after]) ? v : null; }, 30000, 300) || await readShort();
+      check(same(short.rows, ['compaction', ...after]), `under 5 MiB it opens from its last compaction too, as Claude Code's panel opens one: the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}, and none of the ${BEFORE} before it`, short);
+      /* Left where it opens, at its foot: scrolled to its top the log would ask for the turns before the compaction. */
+      await page.mouse.move(5, 5);
+      await shot('claude-older-pages-02-short', { features: ['claude-older-pages-short'], part: EDITOR,
+        expect: `The same Claude Code conversation opened again from a transcript under 5 MiB, its log at its foot: "Question ${after[after.length - 1]}" and under it its reply beginning "Answer ${after[after.length - 1]}." with three short lines, the questions before it above, and the message box at the bottom. Not: a red error card, or a message saying older messages could not be read.` });
+    }
   } finally {
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', channelsWas === undefined ? null : channelsWas).catch(() => {});
