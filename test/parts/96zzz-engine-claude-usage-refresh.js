@@ -130,6 +130,23 @@ module.exports = async ({ eq, tmp, root }) => {
     eq((await failing.answered).data.figures.wallMs, 3000, 'usage refresh: a refresh that fails leaves the figures kept before');
   }
 
+  /* ---------- the session list's View details, drawn in place, asks again too ---------- */
+  {
+    const A = require(path.join(root, 'chat', 'src', 'host', 'claude-account.js'));
+    const { createFakeVscode } = require(path.join(root, 'chat', 'test', 'ui', 'fake-vscode.js'));
+    const details = (wall) => ({ signIn: { method: 'bedrock', label: 'Amazon Bedrock' }, account: {}, figures: { costUsd: 0.05, apiMs: 1200, wallMs: wall, added: 0, removed: 0 }, models: [], limits: [], at: 5 });
+    const asked = [];
+    const engine = { id: 'claude', label: 'Claude Code', channels: () => [], program: async () => '', accountInfo: () => ({ rows: [], links: [], details: details(3000) }),
+      refreshUsage: async (id) => { asked.push(id); return { rows: [], links: [], details: details(427000) }; } };
+    const a = A.createClaudeAccount({ vscode: createFakeVscode(), engines: () => [engine], openUsage: async () => true });
+    const got = await a.detailsView({ sessionId: 's1' }, 0);
+    eq([asked, got.view.usage.rows.find((r) => r[0] === 'Elapsed time')], [['s1'], ['Elapsed time', '7m 7s']],
+      'usage refresh: the session list\'s Account and usage asks the program again for the conversation it names, and shows that answer');
+    const failing = A.createClaudeAccount({ vscode: createFakeVscode(), engines: () => [{ ...engine, refreshUsage: async () => { throw new Error('gone'); } }], openUsage: async () => true });
+    eq((await failing.detailsView({ sessionId: 's1' }, 0)).view.usage.rows.find((r) => r[0] === 'Elapsed time'), ['Elapsed time', '3s'],
+      'usage refresh: where asking again fails, the session list shows the figures kept before');
+  }
+
   /* ---------- the dialog's Elapsed time is the answer's ---------- */
   {
     const E = require(path.join(root, 'chat', 'media', 'claude-extras.js'));
