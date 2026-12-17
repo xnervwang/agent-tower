@@ -122,3 +122,24 @@ test("cx-reviewopen: a folder just made a repository is given /review on a page 
   assert.ok(made >= 0 && wait > made && open > wait, 'the step opens its page only after waiting that long past making the repository');
   assert.match(run, /const made = !!t\.folder && !fs\.existsSync\(path\.join\(t\.folder, '\.git'\)\);/, 'and only when it made the repository itself');
 });
+
+test("cx-messages-chat: the goal's row keeps its label whole to within a screen pixel, as a window zoomed out draws its letters", () => {
+  const { goalRowClear, goalLabelWhole } = lib('cx-messages');
+  /* At 220 pixels wide in a window zoomed to level -2: the label's letters run 0.9px past the words' box. */
+  const mac = { width: 220, iconLeft: 11.4, iconRight: 25.4, labelLeft: 33.4, labelRight: 121.5, labelCut: true, textRight: 120.6, boxEnd: 99.3,
+    objective: 0, objectiveCut: true, objectiveAfter: 4, figureAfter: 6, figureEnd: 146.5, figureShown: false,
+    buttons: [[128.6, 24, 24], [156.6, 24, 24], [184.6, 24, 24]], gaps: [4, 4], lastEnd: 11.4 };
+  assert.equal(goalLabelWhole(mac, ZOOMED), true, 'zoomed out, less than a screen pixel past the box is a label whole');
+  assert.equal(goalRowClear(mac, 220, ZOOMED), true, 'and the row is clear');
+  assert.equal(goalLabelWhole(mac, 1), false, 'at level 0 a label 0.9px past the box is cut short');
+  assert.equal(goalRowClear(mac, 220, 1), false, 'and the row is not clear');
+  assert.equal(goalLabelWhole({ ...mac, labelRight: 122.3 }, ZOOMED), false, 'nor, zoomed out, one more than a screen pixel past it');
+  assert.equal(goalRowClear({ ...mac, labelRight: 120.6, buttons: [[118.6, 24, 24], [146.6, 24, 24], [174.6, 24, 24]] }, 220, ZOOMED), false,
+    'words run under the buttons are not clear at any zoom');
+  assert.equal(goalRowClear({ ...mac, labelRight: 120.6, gaps: [4, 6] }, 220, ZOOMED), false, 'nor are unevenly spaced buttons');
+  const step = body('cx-messages', 'chatStep');
+  assert.match(step, /const px = await SP\.screenPx\(chat\);/, "the screen pixel is the Codex page's own");
+  assert.match(step, /\[220, 304, 499\]\.every\(\(w, k\) => goalRowClear\(room\.wide\[k\], w, px\)\)/, 'the row is judged at it at each width');
+  assert.match(step, /goalLabelWhole\(room\.narrow, px\)/, 'and the label of the bar with room for it alone');
+  assert.doesNotMatch(step, /!room\.narrow\.labelCut|!x\.labelCut/, 'with no cut taken at half a page pixel');
+});

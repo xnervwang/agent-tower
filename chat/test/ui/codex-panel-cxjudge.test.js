@@ -86,3 +86,20 @@ test('a /persistent that Codex refuses names no model and says why', async () =>
 test("a Codex tab's model pill follows the model /persistent puts the conversation on", () => {
   assert.match(INDEX, /createCodexComposer\(\{[^}]*\bonModel: \(\) => chat\.showModel\(conv\.getModel\(\)\)/);
 });
+
+/* The window step cx-judge reads the model pill after Persistent mode's list is picked from: the page hears of the
+   effort with the conversation's options before the host names the model (onModel above), so a reading in between
+   names Persistent with the model the conversation had before. */
+test('cx-judge: the model pill is taken once it names the model picked at Persistent, not at its first Persistent', () => {
+  const STEP = path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'cx-judge.js');
+  const { onPersistent } = require(STEP);
+  const between = { agent: 'Codex', name: 'GPT Test', effort: 'Persistent', pill: 'GPT Test Persistent', open: false, rows: [], checked: [], efforts: [] };
+  assert.equal(onPersistent(between), false, 'Persistent with the model it had before is between the two messages');
+  assert.equal(onPersistent({ ...between, name: 'GPT Long', pill: 'GPT Long Persistent' }), true, 'the model picked at Persistent is where it ends');
+  assert.equal(onPersistent({ ...between, name: 'GPT Long', effort: 'Medium', pill: 'GPT Long Medium' }), false, 'the model picked at another effort is not');
+  assert.equal(onPersistent(null), false);
+  const src = fs.readFileSync(STEP, 'utf8');
+  assert.match(src, /const pill = await until\(async \(\) => \{ const m = await chat\.evaluate\(readModel\); return onPersistent\(m\) \? m : null; \}, 10000\);/,
+    'the step waits until the pill names both');
+  assert.doesNotMatch(src, /return m\.effort === 'Persistent' \? m : null/, 'not only the effort');
+});
