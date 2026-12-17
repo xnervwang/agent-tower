@@ -8,7 +8,8 @@
  * the focus keys after the placeholder once a message has been sent, the / button's and the model pill's tooltips, the
  * recent sessions' tooltips, the file pill's name kept to its extension, the queue row's buttons, the send button
  * alone with "Esc to stop" while a turn runs and the box holds words, the send button in Accept edits and Plan, and the
- * mode button's hover and focus ring.
+ * mode button's hover and focus ring; the words "Esc to stop" for a screen reader, the cold clock's line drawing, the
+ * mode button's spacing and its width in Plan, and the warm clock kept through the model's "[1m]".
  */
 
 const test = require('node:test');
@@ -28,6 +29,9 @@ const MODES = read('media/claude-send-modes.css');
 const PLAN = read('media/claude-plan-states.css');
 const STOP = read('media/claude-stop-hint.css');
 const LINE = read('media/claude-permission-mode.css');
+const MARKS = read('media/claude-footer-marks.css');
+const EXTRAS_CSS = read('media/claude-extras.css');
+const X = require('../../media/claude-extras.js');
 
 test('after a first message the idle box offers the keys that focus it while the page does not have the keyboard', () => {
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to focus');
@@ -89,7 +93,9 @@ test('while a turn runs a typed Claude Code box has the send button alone and th
 test('the send button follows Accept edits and Plan', () => {
   assert.match(MODES, /\[data-cl-mode="acceptEdits"\] \{\n {2}--cl-send-mode: var\(--vscode-foreground\);\n {2}--cl-send-tint: color-mix\(in srgb, var\(--vscode-foreground\) 10%, transparent\);\n {2}--cl-send-arrow: 40%;/);
   assert.match(MODES, /\[data-cl-mode="plan"\] \{\n {2}--cl-send-mode: var\(--cc-theme-accent\);\n {2}--cl-send-tint: color-mix\(in srgb, var\(--cc-theme-accent\) 18%, transparent\);\n {2}--cl-send-arrow: 70%;/);
-  assert.match(MODES, /#send\.send-btn\.empty \{\n {2}background: var\(--cl-send-tint\);\n {2}color: color-mix\(in srgb, var\(--cl-send-mode\) var\(--cl-send-arrow\), var\(--at-raised\)\);/);
+  /* The arrow is the mask claude-footer-marks.css fills with --send-mark, so the mode's arrow is set there. */
+  assert.match(MODES, /#send\.send-btn\.empty \{\n {2}--send-mark: color-mix\(in srgb, var\(--cl-send-mode\) var\(--cl-send-arrow\), var\(--box-raised, var\(--at-raised\)\)\);\n {2}background: var\(--cl-send-tint\);\n {2}color: var\(--send-mark\);/);
+  assert.match(MARKS, /#send > \.codicon \{\n {2}--mark: var\(--mark-arrow\);\n {2}background: var\(--send-mark, currentColor\);/);
   assert.match(PLAN, /\[data-cl-mode="plan"\] #stop\.send-btn:hover \{\n {2}background: var\(--vscode-textLink-foreground\);\n {2}border-color: transparent;/);
   assert.match(PLAN, /\[data-cl-mode="plan"\] #status\.working \{\n {2}--st-dots: var\(--cc-theme-accent\);/);
 });
@@ -104,4 +110,99 @@ test('the mode button hovers as the others and is ringed whole; a recent row is 
 test('the mode line has Learn more ringed on its edge and a dashed outline on the hovered close in high contrast', () => {
   assert.match(LINE, /\.cl-mode-line-more:focus-visible \{\n {2}outline-offset: 0;\n\}/);
   assert.match(LINE, /body\.vscode-high-contrast \.cl-mode-line-close:hover:not\(:focus-visible\) \{\n {2}outline: 1px dashed var\(--at-accent\);/);
+});
+
+test('a screen reader is told Esc stops the turn while the working line shows and Esc would stop it, the box with or without the keyboard', () => {
+  assert.match(PAGE, /const escStopsTurn = \(\) => !openPermission\(\) && !dockedAsk\(\) && C\.escapeAction\(\{ box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden,\n\s*menu: !!menu, outline: outlineOpen && !outlineEl\.hidden, status: head && head\.runs !== false \? head\.status : 'idle', stops: composerSet\.escapeStops !== false \}\) === 'abort';/);
+  assert.match(PAGE, /const said = typed && running\(\) && !!workingParts && workingParts\.dots\.parentNode === statusEl\n\s*&& statusEl\.classList\.contains\('working'\) && !statusEl\.hidden && escStopsTurn\(\);/);
+  assert.match(PAGE, /stopSaid = el\('span', 'stop-said', 'Esc to stop'\);/);
+  assert.match(PAGE, /const shows = said && !composingInBox && workingParts\.word\.textContent !== 'Compacting…'\n\s*&& document\.hasFocus\(\) && document\.activeElement === input;/, 'the drawn words need the keyboard in the box as well');
+  assert.match(STOP, /#status \.stop-said \{\n {2}position: absolute;\n {2}width: 1px;\n {2}height: 1px;\n {2}overflow: hidden;\n {2}clip-path: inset\(50%\);/);
+  assert.match(STOP, /#status \.stop-said\[hidden\] \{\n {2}display: none;/);
+});
+
+test('the cold clock is the panel\'s 16px line clock, a ring 12.75px across in a 1.25px line, and the warm one keeps its small face', () => {
+  const rule = EXTRAS_CSS.match(/body:not\(\[data-agent="Codex"\]\) \.cl-cache\.cold > \.codicon-watch::before \{([\s\S]*?)\}/);
+  assert.ok(rule, 'a rule for the cold clock');
+  for (const mask of rule[1].match(/mask: url\("([^"]+)"\) center \/ 16px 16px no-repeat;/g)) {
+    const svg = decodeURIComponent(mask.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)[1]);
+    assert.match(svg, /viewBox='0 0 16 16'/);
+    assert.match(svg, /stroke-width='1\.25'/);
+    assert.match(svg, /<circle cx='8' cy='8' r='6\.375'\/>/);
+    assert.match(svg, /<path d='M8 4\.625V8l2 1\.25'\/>/);
+  }
+  assert.equal(rule[1].match(/mask: url/g).length, 2, 'both the prefixed and the plain mask');
+  assert.match(EXTRAS_CSS, /\.cl-cache > \.codicon-watch::before \{[\s\S]*?r='4\.06'/, 'the warm face');
+});
+
+test('the mode button is spaced as the panel\'s and in Plan takes the width Auto would', () => {
+  assert.match(FOOTER, /body:not\(\[data-agent="Codex"\]\) #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
+  assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick:not\(:has\(> #mode\[hidden\]\)\) \{\n {2}display: inline-grid;\n {2}grid-template-columns: auto auto;\n {2}justify-content: start;\n {2}column-gap: 4px;/);
+  assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick > #mode \{\n {2}grid-area: 1 \/ 2;/);
+  assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick::after \{\n {2}content: "Auto";\n {2}grid-area: 1 \/ 2;\n {2}height: 0;\n {2}overflow: hidden;\n {2}visibility: hidden;/);
+  assert.match(CSS, /\.mode-pick:has\(#mode\[hidden\]\) \{\n {2}display: none;/, 'a hidden mode keeps its button out');
+});
+
+/* Just enough of a document for the prompt cache's clock (as test/ui/claude-extras.test.js builds its page). */
+function clockPage(now) {
+  class Node {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase(); this.childNodes = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.listeners = {};
+      this.className = ''; this.hidden = false; this.title = ''; this.disabled = false; this.value = ''; this._text = '';
+      const self = this;
+      this.classList = {
+        contains: (c) => self.className.split(/\s+/).includes(c),
+        add: (c) => { if (!self.classList.contains(c)) self.className = `${self.className} ${c}`.trim(); },
+        remove: (c) => { self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+        toggle: (c, on) => { const want = on === undefined ? !self.classList.contains(c) : !!on; if (want) self.classList.add(c); else self.classList.remove(c); return want; },
+      };
+    }
+    get textContent() { return this.tagName === '#TEXT' ? this._text : this._text + this.childNodes.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.childNodes = []; this._text = String(v); }
+    append(...nodes) { for (const n of nodes) { const c = typeof n === 'string' ? doc.createTextNode(n) : n; if (c.parentNode) c.remove(); c.parentNode = this; this.childNodes.push(c); } }
+    appendChild(n) { this.append(n); return n; }
+    insertBefore(n, ref) { if (n.parentNode) n.remove(); const i = this.childNodes.indexOf(ref); n.parentNode = this; this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); return n; }
+    after(...nodes) { const p = this.parentNode; let i = p.childNodes.indexOf(this) + 1; for (const n of nodes) { if (n.parentNode) n.remove(); n.parentNode = p; p.childNodes.splice(i++, 0, n); } }
+    remove() { if (!this.parentNode) return; const p = this.parentNode; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; }
+    replaceChildren(...nodes) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this._text = ''; this.append(...nodes); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
+    focus() { doc.activeElement = this; }
+    setSelectionRange() {}
+    all(t, out = []) { for (const c of this.childNodes) { if (t(c)) out.push(c); c.all(t, out); } return out; }
+    querySelectorAll(sel) { return this.all(sel.startsWith('.') ? (n) => n.classList && n.classList.contains(sel.slice(1)) : (n) => n.tagName === sel.toUpperCase()); }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  }
+  const doc = { createElement: (t) => new Node(t), createElementNS: (ns, t) => new Node(t), createTextNode: (t) => { const n = new Node('#text'); n._text = String(t); return n; },
+    addEventListener() {}, removeEventListener() {}, activeElement: null };
+  doc.body = new Node('body');
+  global.document = doc;
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const tools = el('div'), spacer = el('span', 'spacer'), info = el('button', 'tool-btn'), dock = el('div'), form = el('form');
+  tools.append(spacer, info);
+  dock.append(form);
+  doc.body.append(dock);
+  doc.body.dataset.cwd = '/w';
+  const modelBtn = el('button');
+  modelBtn.title = 'Model: opus';
+  modelBtn.dataset.tip = 'Model: opus';
+  const cl = X.create({ api: { postMessage() {} }, el, icon: (name) => el('i', `codicon codicon-${name}`), tools, spacer, dock, form, input: el('textarea'), modelBtn, now,
+    mode: () => 'default', openLink() {}, notice() {} });
+  return { cl, clock: tools.querySelector('.cl-cache') };
+}
+
+test('the warm clock stays when the model is named with its "[1m]" while the turn runs and without it after, as the panel\'s does', () => {
+  let now = 60000;
+  const { cl, clock } = clockPage(() => now);
+  cl.paintModel({ key: 'claude/opus-x\nmedium\n', picked: false });
+  now = 70000;
+  cl.paintModel({ key: 'claude/opus-x[1m]\nmedium\n', picked: false });
+  cl.onMessage({ type: 'claudeCache', record: { messageId: 'm1', anchorAt: 65000, ttl: '5m', ttlMs: 300000 } });
+  now = 80000;
+  cl.paintModel({ key: 'claude/opus-x\nmedium\n', picked: false });
+  assert.equal(clock.hidden, false, 'the same model either way');
+  assert.equal(clock.dataset.cacheWindow, 'warm');
+  cl.paintModel({ key: 'claude/sonnet-x\nmedium\n', picked: false });
+  assert.equal(clock.hidden, true, 'another model is still a change');
 });
