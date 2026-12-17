@@ -53,8 +53,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     eq(single, [], 'and none of the files they hold');
     const extPath = `${ext.split(path.sep).join('/')}/`;
     eq(panel.webview.options.localResourceRoots.map((u) => u.path.replace(extPath, '')),
-      ['chat/bundle', 'node_modules/@vscode/codicons/dist', 'node_modules/@mermaid-js/tiny/dist'],
-      'its webview reaches only the bundle\'s folder, the icon font\'s and mermaid\'s');
+      ['chat/bundle', 'node_modules/@vscode/codicons/dist', 'node_modules/@mermaid-js/tiny/dist', 'chat/images'],
+      'its webview reaches only the bundle\'s folder, the icon font\'s, mermaid\'s and the pictures the page shows by their address');
   } finally { chat.dispose(); }
   /* The release is packed by vsce from the checkout (.github/workflows/release.yml), which makes the bundle there first. */
   const release = fs.readFileSync(path.join(root, '.github', 'workflows', 'release.yml'), 'utf8');

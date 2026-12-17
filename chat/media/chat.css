@@ -462,13 +462,17 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 }
 /* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
    width) with 14px under it, the line right under that and the list 10px further down, so that the block is as high
-   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Learn Claude Code
-   keeps the wordmark's own margin. */
+   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Over Learn Claude
+   Code the wordmark has the panel's 20px under it and the block takes back the gap after it, so that the card starts
+   21px under the wordmark, with the block's 1px end, as the panel's checklist does. */
 #welcome .welcome-words > .wordmark {
   margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
 }
 #welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark {
-  margin-bottom: 6px;
+  margin-bottom: 20px;
+}
+#welcome:has(> #learn:not([hidden])) > .welcome-words {
+  margin-bottom: -12px;
 }
 #welcome .welcome-words > #recent {
   margin-top: 10px;
@@ -508,21 +512,25 @@ body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
   --welcome-ink-read: var(--welcome-ink);
   --welcome-quiet: var(--vscode-descriptionForeground);
 }
-/* The wordmark at the top of an empty page, as the Claude Code panel's new look has its own there: the agent's logo
-   (chat-panel.js AGENT_MARKS) and its name in large serif letters, in the strong ink, as the panel draws the letters of
-   its own. */
+/* The wordmark at the top of an empty page, --wordmark high, as the Claude Code panel's new look has its own there.
+   A Claude Code page has the official one (chat-panel.js wordmarkOf) at that height, its width following from
+   its drawing (claude-empty-page.css), the name in the strong ink. Another agent's page has the agent's logo (chat-panel.js AGENT_MARKS) and
+   its name, placed in the 24 units of the official one's height where it places its starburst and its name: the logo
+   23.06 units square, 0.13 in and 0.93 down; the name 3.94 units after it, in serif letters in the strong ink, its
+   capitals 18 units high, from 3.69 down to its line at 21.69. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
-  align-items: center;
-  gap: calc(var(--wordmark) * 0.3);
+  align-items: flex-start;
+  height: var(--wordmark);
   margin-bottom: 6px;
   color: var(--welcome-ink-strong);
 }
 #welcome .wordmark-mark {
   flex: none;
-  width: calc(var(--wordmark) * 0.88);
-  height: calc(var(--wordmark) * 0.88);
+  width: calc(var(--wordmark) * 23.06 / 24);
+  height: calc(var(--wordmark) * 23.06 / 24);
+  margin: calc(var(--wordmark) * 0.93 / 24) 0 0 calc(var(--wordmark) * 0.13 / 24);
 }
 /* A logo with a file for each theme (OpenCode's; Codex's, black or white): the mark holds both and shows the one of
    the theme (chat-panel.js AGENT_MARKS). */
@@ -531,9 +539,12 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 #welcome .wordmark-name {
+  margin: calc(var(--wordmark) * 3.69 / 24) 0 0 calc(var(--wordmark) * 3.94 / 24);
   font-family: Georgia, "Times New Roman", Times, serif;
   font-size: var(--wordmark);
+  font-size-adjust: cap-height 0.75;
   line-height: 1;
+  text-box: trim-both cap alphabetic;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -543,12 +554,9 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 /* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
-   is drawn smaller over it, as on the Claude Code panel's new look. */
+   stays as high as on the empty page, as on the Claude Code panel's new look. */
 #welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
   display: none;
-}
-#welcome:has(> #learn:not([hidden])) .wordmark {
-  --wordmark: 17px;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
    not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
@@ -7835,7 +7843,7 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
   flex-direction: column;
   gap: 2px;
   width: min(440px, calc(100% - 40px));
-  margin-top: 8px;
+  margin-top: 0;
   padding: 8px 10px;
   border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
   border-radius: 6px;

@@ -50,3 +50,46 @@ body.vscode-high-contrast .cl-signin .signin-method.main:hover, body.vscode-high
 .cl-signin .signin-way:focus-visible::after { outline: var(--signin-focus-outline); }
 .cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible { outline: var(--signin-focus-outline); }
 .cl-signin .signin-signing .signin-busy::before { border-color: var(--signin-working-mark); border-top-color: transparent; }
+
+/* The welcome art over the heading (claude-signin.js), as the Claude Code panel's new look lays out its own: as wide as
+   the column and 440 by 189 in shape, at least 5.2 times the text size high (at most 16.8% of the page's width less
+   5px), 8px over the heading; the picture fills it, cut from the top where it is wider in shape than the picture, and
+   shows nothing until its file is set. On a page at most 600px high it is a strip 440 by 74 in shape, cut to the figure
+   at its left and the ground; on one at most 400px high it is gone. A light theme's ground is a little higher. */
+.cl-signin .signin-art {
+  container-type: size;
+  aspect-ratio: 440 / 189;
+  min-height: min(5.2em, 16.8vw - 5px);
+  margin: 0 0 8px;
+}
+.cl-signin .signin-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: bottom;
+  user-select: none;
+}
+.cl-signin .signin-art img:not([src]), .cl-signin .signin-art img[src=""] {
+  opacity: 0;
+}
+@media (max-height: 600px) {
+  .cl-signin .signin-art {
+    aspect-ratio: 440 / 74;
+  }
+}
+@container (aspect-ratio > 440 / 184) {
+  .cl-signin .signin-art img {
+    --head: calc(100% - 16.8cqw);
+    --ground: calc(100% - 3.33cqw);
+    clip-path: polygon(0 var(--head), 38% var(--head), 38% var(--ground), 100% var(--ground), 100% 100%, 0 100%);
+  }
+}
+body.vscode-light .cl-signin .signin-art img, body.vscode-high-contrast-light .cl-signin .signin-art img {
+  --ground: calc(100% - 4.59cqw);
+}
+@media (max-height: 400px) {
+  .cl-signin .signin-art {
+    display: none;
+  }
+}

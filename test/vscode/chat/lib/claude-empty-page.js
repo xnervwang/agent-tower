@@ -7,12 +7,15 @@
  * A part of lib/agent-logos.js, on the new Claude Code conversation's empty page of its AL7, about WIDTH pixels wide,
  * with the folder's latest conversations under Recent sessions, as the Claude Code panel's new look draws its own
  * (chat/media/claude-empty-page.css, chat/media/recent-ages.js):
- *   the wordmark 1.6 times the chat's text size high, 1.9 times it on a page about WIDE pixels wide, the heading of
- *   Recent sessions lower by what the wordmark grew, the 14px under the wordmark kept;
+ *   the wordmark Claude Code's official one, in the page's strong ink, 1.6 times the chat's text size high, 1.9 times
+ *   it on a page about WIDE pixels wide, as wide as its 172 by 24 drawing at that height, the heading of Recent
+ *   sessions lower by what the wordmark grew, the 14px under the wordmark kept;
  *   a row under the pointer on the page's primary ink at 14% (11% in Light 2026), its time in that ink; in Default
  *   High Contrast no fill and a dashed 1px edge of the focus colour inside the row; in Default High Contrast Light
  *   the list's hover fill and that edge;
- *   the rows' times worked out again a minute after the page drew them.
+ *   the rows' times worked out again a minute after the page drew them;
+ *   with Learn Claude Code shown under it (its card made to show here, with nothing in it), the wordmark as high as on
+ *   the empty page and the card 21px under it, as the panel's checklist under its wordmark.
  * Colours are compared as the page resolves the theme's variables; lengths within NEAR. The theme and the width are
  * put back to Dark 2026 and WIDTH.
  */
@@ -31,14 +34,16 @@ function readEmpty() {
   const row = document.querySelector('#recent .recent-row');
   const meta = row && row.querySelector('.recent-meta');
   const cs = row ? getComputedStyle(row) : null;
-  const mark = document.querySelector('#welcome .wordmark');
+  const mark = document.querySelector('#welcome .wordmark'), art = mark && mark.querySelector(':scope > svg.wordmark-graphic');
   return { vw: document.documentElement.clientWidth, vh: innerHeight, fs: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     wordmark: box(mark), gap: mark ? r2(parseFloat(getComputedStyle(mark).marginBottom)) : null,
+    art: art && { box: box(art), only: mark.children.length === 1, label: `${art.getAttribute('role')} ${art.getAttribute('aria-label')}`, ink: getComputedStyle(art).color,
+      fills: [...art.querySelectorAll('path')].map((p) => p.getAttribute('fill')) },
     head: box(document.querySelector('#recent .recent-head')), hovered: !!row && row.matches(':hover'),
     fill: cs && cs.backgroundColor, outline: cs && `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, offset: cs && cs.outlineOffset,
     time: meta && getComputedStyle(meta).color, times: [...document.querySelectorAll('#recent .recent-row .recent-meta')].map((m) => m.textContent),
     want: { fill14: colour('color-mix(in srgb, var(--welcome-ink) 14%, transparent)'), fill11: colour('color-mix(in srgb, var(--welcome-ink) 11%, transparent)'),
-      ink: colour('var(--welcome-ink)'), quiet: colour('var(--welcome-quiet)'), accent: colour('var(--at-accent)'), listHover: colour('var(--vscode-list-hoverBackground)'),
+      ink: colour('var(--welcome-ink)'), strong: colour('var(--welcome-ink-strong)'), quiet: colour('var(--welcome-quiet)'), accent: colour('var(--at-accent)'), listHover: colour('var(--vscode-list-hoverBackground)'),
       none: colour('transparent') } };
 }
 
@@ -69,6 +74,27 @@ async function run(t) {
   console.log(`  note  claude empty page, Dark 2026 ${say(first)}`);
   check(Math.abs(first.wordmark.h - first.fs * 1.6) <= NEAR && Math.abs(first.gap - 14) <= NEAR,
     `claude empty page: the wordmark ${first.fs * 1.6}px high on a page ${first.vw} pixels wide, with 14px under it, as the Claude Code panel's`, first);
+  /* The official wordmark alone in the wordmark's row, its starburst in Claude's orange and its name in the strong ink. */
+  const official = (v, h) => !!v && !!v.art && v.art.only && v.art.label === 'img Claude Code' && v.art.ink === v.want.strong
+    && v.art.fills.length === 11 && v.art.fills[0] === '#D97757' && v.art.fills.slice(1).every((x) => x === 'currentColor')
+    && Math.abs(v.art.box.h - h) <= NEAR && Math.abs(v.art.box.w - h * 172 / 24) <= NEAR && Math.abs(v.wordmark.w - v.art.box.w) <= NEAR;
+  check(official(first, first.fs * 1.6),
+    `claude empty page: the wordmark is Claude Code's official one, ${Math.round(first.fs * 1.6 * 172 / 24 * 10) / 10} by ${first.fs * 1.6}px, its name in the strong ink, as the Claude Code panel's`, first && first.art);
+
+  /* Learn Claude Code under the wordmark: the panel's wordmark over its checklist is as high as over Recent sessions,
+     with 20px under it and its block's 1px end before the checklist. The card is made to show and put back. */
+  const learn = await f.evaluate(() => {
+    const l = document.getElementById('learn'), mark = document.querySelector('#welcome .wordmark');
+    if (!l || !mark) return null;
+    const was = l.hidden;
+    l.hidden = false;
+    const m = mark.getBoundingClientRect(), c = l.getBoundingClientRect();
+    const out = { h: Math.round(m.height * 100) / 100, under: Math.round((c.top - m.bottom) * 100) / 100, shown: c.height > 0 };
+    l.hidden = was;
+    return out;
+  }).catch(() => null);
+  check(!!learn && learn.shown && Math.abs(learn.h - first.fs * 1.6) <= NEAR && Math.abs(learn.under - 21) <= NEAR,
+    `claude empty page: over Learn Claude Code the wordmark stays ${first.fs * 1.6}px high and the card starts 21px under it, as the Claude Code panel's checklist`, learn);
 
   /* A minute after the page drew its rows, their times move on. */
   const later = await until(async () => { const v = await f.evaluate(readEmpty).catch(() => null); return v && v.times.join('|') !== first.times.join('|') ? v : null; }, 75000, 1000);
@@ -95,7 +121,7 @@ async function run(t) {
       await markGroup();
       await f.hover('#recent .recent-row').catch(() => {});
       await shot('claude-empty-page-01-hover-dark', { on: page, part: '[data-test-look]', features: ['empty page wordmark recent'],
-        expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide, empty: the wordmark, Claude Code\'s orange starburst and "Claude Code" in serif letters a little shorter than 21 pixels, over "Recent sessions" and its rows. The pointer is on the first row: that row alone has a faint light grey fill with rounded corners and no edge, and its time at the right is as bright as its title, brighter than the times of the other rows. No row has a dashed edge.' });
+        expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide, empty: the wordmark, Claude Code\'s official one: its orange starburst and "Claude Code" in its own serif lettering, about 21 pixels high and 149 wide, over "Recent sessions" and its rows. The pointer is on the first row: that row alone has a faint light grey fill with rounded corners and no edge, and its time at the right is as bright as its title, brighter than the times of the other rows. No row has a dashed edge.' });
     }
     await pointerAway(page, f, until);
   }
@@ -110,12 +136,13 @@ async function run(t) {
     const grew = v && v.wordmark ? v.wordmark.h - first.wordmark.h : 0;
     check(!!v && !!v.wordmark && Math.abs(v.wordmark.h - v.fs * 1.9) <= NEAR && Math.abs(v.gap - 14) <= NEAR,
       `claude empty page: the wordmark ${v ? v.fs * 1.9 : '?'}px high on a page ${v ? v.vw : '?'} pixels wide, with 14px under it, as the Claude Code panel's`, v);
+    check(!!v && official(v, v.fs * 1.9), `claude empty page: the official wordmark ${v ? Math.round(v.fs * 1.9 * 172 / 24 * 10) / 10 : '?'} pixels wide on the wide page, as the Claude Code panel's`, v && v.art);
     check(!!v && !!v.head && Math.abs((v.head.y - v.wordmark.y) - (first.head.y - first.wordmark.y) - grew) <= NEAR,
       `claude empty page: Recent sessions ${Math.round(grew * 10) / 10}px lower under the wordmark on the wide page, as the wordmark grew`, { first, wide: v });
     await clear();
     await markGroup();
     await shot('claude-empty-page-02-wide-dark', { on: page, part: '[data-test-look]', features: ['empty page wordmark recent'],
-      expect: 'The same chat tab in Dark 2026 about 786 pixels wide: the wordmark, the orange starburst and "Claude Code" in serif letters about 25 pixels high, larger than on the narrow page, centred, with "Recent sessions" and its rows under it a little lower; no row is filled or framed.' });
+      expect: 'The same chat tab in Dark 2026 about 786 pixels wide: the official wordmark, the orange starburst and "Claude Code", about 25 pixels high and 177 wide, larger than on the narrow page, centred, with "Recent sessions" and its rows under it a little lower; no row is filled or framed.' });
   }
   await widen(width);
 }

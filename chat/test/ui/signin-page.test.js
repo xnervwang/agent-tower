@@ -188,6 +188,107 @@ test('Claude Code\'s page covers the conversation with the panel\'s name, questi
   assert.equal(p.middle.inert, true, 'the conversation under it takes no focus');
 });
 
+test("Claude Code's heading is a copy of the official wordmark the page's empty view holds, in a part a screen reader passes over, named Sign in to Claude Code, as the panel's", () => {
+  const doc = domOf();
+  /* The empty view's wordmark (chat-panel.js wordmarkOf), which the heading copies. */
+  const art = new Node(doc, 'svg');
+  art.className = 'wordmark-graphic';
+  art.setAttribute('role', 'img');
+  art.setAttribute('aria-label', 'Claude Code');
+  const copies = [];
+  art.cloneNode = (deep) => { const c = new Node(doc, 'svg'); c.className = art.className; c.attrs = { ...art.attrs }; c.deep = deep; copies.push(c); return c; };
+  const asked = [];
+  doc.querySelector = (sel) => { asked.push(sel); return sel === '#welcome .wordmark-graphic' ? art : null; };
+  const middle = new Node(doc, 'div');
+  const input = new Node(doc, 'textarea');
+  middle.append(input);
+  doc.body.append(middle);
+  const part = Claude.create({ api: { postMessage() {} }, doc, input });
+  part.onMessage({ type: 'claudeSignIn', needed: true });
+  const box = doc.body.find((n) => n.id === 'clSignIn');
+  const logo = byCls(box, 'signin-logo');
+  assert.ok(asked.includes('#welcome .wordmark-graphic'), 'it asks the page for the empty view\'s wordmark');
+  assert.equal(logo.className, 'signin-logo signin-wordmark');
+  assert.deepEqual([logo.getAttribute('role'), logo.getAttribute('aria-level'), logo.getAttribute('aria-label'), logo.tabIndex], ['heading', '2', 'Sign in to Claude Code', -1]);
+  assert.equal(logo.ownText, '', 'no name in words beside it');
+  assert.equal(logo.children.length, 1);
+  const holder = logo.children[0];
+  assert.deepEqual([holder.tagName, holder.getAttribute('aria-hidden')], ['DIV', 'true'], 'the drawing in a part a screen reader passes over, the heading named for it');
+  assert.equal(copies.length, 1, 'one copy, made once');
+  assert.deepEqual(holder.children, [copies[0]]);
+  assert.equal(copies[0].deep, true, 'the whole drawing');
+  assert.notEqual(copies[0], art, 'a copy: the empty view keeps its own');
+  assert.equal(doc.activeElement, logo, 'the heading has the focus');
+  part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  assert.equal(byCls(doc.body.find((n) => n.id === 'clSignIn'), 'signin-logo'), logo, 'the same heading when the step is drawn again');
+  assert.equal(copies.length, 1);
+});
+
+test("a heading that is the official wordmark is 1.5 times the page's text size high, at most 11% of its width, as wide as its drawing at that height, with 14px under it, as the panel's", () => {
+  const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
+  const decls = (body) => Object.fromEntries(body.split(';').map((x) => /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(x)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.deepEqual(decls(rule('.signin-wordmark svg')), { display: 'block', width: 'auto', height: 'min(1.5em, 11vw)', 'margin-bottom': '14px' },
+    "the panel's [data-look=new] .logo svg");
+  assert.deepEqual(decls(rule('.signin-logo.signin-wordmark')), { margin: '0', 'font-size': 'inherit' }, 'at the page\'s text size, its room under it the drawing\'s');
+  assert.match(rule('.signin-root'), /font-size: var\(--vscode-chat-font-size, 13px\);/, 'the page at the chat\'s text size');
+  assert.match(rule('.signin-logo'), /color: var\(--signin-ink-strong\);/, 'the name in the strong ink, which the drawing\'s letters take as their colour');
+});
+
+/* The two files of the Claude Code panel's welcome art as a Claude Code page names them (chat-panel.js WELCOME_ART). */
+const ART = { dark: 'x://chat/images/welcome-art-dark.svg', light: 'x://chat/images/welcome-art-light.svg' };
+
+test("Claude Code's sign-in page has the panel's welcome art over its heading, the dark theme's unless the page is in a light theme, changed as the theme changes", () => {
+  const doc = domOf();
+  const kept = new Node(doc, 'template');
+  kept.id = 'welcomeArt';
+  kept.dataset = { ...ART };
+  doc.getElementById = (id) => (id === 'welcomeArt' ? kept : null);
+  doc.body.className = 'vscode-dark';
+  const watchers = [];
+  const was = globalThis.MutationObserver;
+  globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; watchers.push(this); } observe(node, opts) { this.node = node; this.opts = opts; } disconnect() {} };
+  try {
+    const middle = new Node(doc, 'div');
+    const input = new Node(doc, 'textarea');
+    middle.append(input);
+    doc.body.append(middle);
+    const part = Claude.create({ api: { postMessage() {} }, doc, input });
+    part.onMessage({ type: 'claudeSignIn', needed: true });
+    const head = byCls(doc.body.find((n) => n.id === 'clSignIn'), 'signin-head');
+    assert.deepEqual(head.children.map((c) => c.className), ['signin-art', 'signin-logo'], 'the art, then the heading, as the panel\'s head');
+    const img = head.children[0].children[0];
+    assert.deepEqual([head.children[0].children.length, img.tagName, img.alt], [1, 'IMG', 'Welcome to Claude Code'], "one picture, named as the panel's");
+    assert.equal(img.getAttribute('src'), ART.dark, 'a dark theme\'s');
+    assert.equal(watchers.length, 1, 'the page\'s theme is watched');
+    assert.equal(watchers[0].node, doc.body);
+    assert.deepEqual(watchers[0].opts, { attributes: true, attributeFilter: ['class'] });
+    for (const [theme, want] of [['vscode-light', ART.light], ['vscode-high-contrast-light vscode-high-contrast', ART.light], ['vscode-high-contrast', ART.dark], ['vscode-dark', ART.dark]]) {
+      doc.body.className = theme;
+      watchers[0].fn();
+      assert.equal(img.getAttribute('src'), want, theme);
+    }
+  } finally { globalThis.MutationObserver = was; }
+  const bare = claudePage();
+  bare.part.onMessage({ type: 'claudeSignIn', needed: true });
+  assert.equal(byCls(bare.box(), 'signin-art'), null, 'none on a page that names no art');
+});
+
+test("only a Claude Code page names the welcome art, the Claude Code panel's own two files packed with Agent Tower, in a folder its webview may load from", () => {
+  const sha = (f) => require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'images', f))).digest('hex');
+  assert.equal(sha('welcome-art-dark.svg'), '9d8924739e3a7395a868789319e80e7304a6766a30e6958218cca9390cedd930', "the panel's resources/welcome-art-dark.svg");
+  assert.equal(sha('welcome-art-light.svg'), '5d148dc07670e92ea2cec55cf6a1b39215140fddca4c7fc4b35c74dcf2379f61', "the panel's resources/welcome-art-light.svg");
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const uri = (p) => ({ fsPath: p });
+  const html = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
+    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+  const named = `<template id="welcomeArt" data-dark="x://${path.join(ROOT, 'images', 'welcome-art-dark.svg')}" data-light="x://${path.join(ROOT, 'images', 'welcome-art-light.svg')}"></template>`;
+  assert.ok(html('claude').includes(`\n${named}\n`), 'a Claude Code page names both files');
+  for (const engine of ['codex', 'opencode']) assert.doesNotMatch(html(engine), /welcomeArt|welcome-art/, `a ${engine} page names none`);
+  const pageFiles = require('../../src/ui/page-files');
+  assert.deepEqual(pageFiles.FOLDERS.images, ['images']);
+  for (const bundled of [false, true]) assert.ok(pageFiles.roots(bundled).includes('images'), `the page's webview may load from the chat pages' images${bundled ? ' with the bundle' : ''}`);
+});
+
 test('Claude.ai subscription and Anthropic Console ask the host and say "Signing in…", then where to finish once the terminal is open; Bedrock, Foundry, or Vertex opens the guide', () => {
   const p = claudePage();
   p.part.onMessage({ type: 'claudeSignIn', needed: true });

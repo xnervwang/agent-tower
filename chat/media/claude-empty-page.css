@@ -7,8 +7,8 @@
 
 /* The wordmark as high as the panel's: 1.6 times the chat's text size, at most 11% of the page's width, and 1.9 times
    it on a page at least 52 times the text size wide and 480px high, where the panel draws its own larger. The row of
-   the wordmark keeps the panel's 14px under it, so that what is under it moves down as the wordmark grows. Learn
-   Claude Code keeps chat.css's smaller wordmark over it. */
+   the wordmark keeps the panel's 14px under it, so that what is under it moves down as the wordmark grows. Over Learn
+   Claude Code it is as high, with the room under it that chat.css gives it there. */
 body:not([data-agent="Codex"]) #welcome {
   --wordmark-h: min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw);
 }

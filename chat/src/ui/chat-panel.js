@@ -272,7 +272,8 @@ function packedMark(engine) {
 const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
-   agent's name. Other agents keep their mark beside their name. */
+   agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark
+   beside their name. */
 function wordmarkOf(engine, agent) {
   if (engine === 'claude') {
     let svg = '';
@@ -288,6 +289,10 @@ function wordmarkOf(engine, agent) {
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+/* The picture over a Claude Code page's sign-in page, the Claude Code panel's welcome art (images/), a file for dark
+   themes and one for light ones; the page names both (template#welcomeArt) and media/claude-signin.js shows the
+   theme's once its sign-in page shows. */
+const WELCOME_ART = Object.freeze({ dark: 'welcome-art-dark.svg', light: 'welcome-art-light.svg' });
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
@@ -985,7 +990,8 @@ class ChatPanel {
     if (adopt) this.panel.adoptsPage = null;
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
-      highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle) };
+      highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
+      images: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
     this.pageBundled = pageFiles.bundled(this.extensionUri && this.extensionUri.fsPath);
     if (!adopt) {
       webview.options = {
@@ -1056,7 +1062,7 @@ class ChatPanel {
   html(webview, mdDir, iconDir, hlDir) {
     const U = this.vscode.Uri;
     const dirs = this.pageDirs || { media: U.joinPath(this.extensionUri, 'media'), rows: this.rowsDir || U.joinPath(this.extensionUri, '..', 'src', 'page'),
-      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir };
+      'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
     const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
@@ -1167,7 +1173,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-${files.scripts}
+${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}${files.scripts}
 </body>
 </html>`;
   }

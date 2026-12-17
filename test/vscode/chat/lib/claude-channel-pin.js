@@ -100,7 +100,7 @@ async function run(t) {
     check(!!fresh && fresh.question === 'How do you want to sign in?', 'a new conversation opened now is on the first channel, Bare, whose missing sign-in puts up its sign-in page',
       fresh || (n.f ? await n.f.evaluate(readSignIn) : n.id));
     await shot('claude-channel-pin-03-new-on-first', { features: ['claude-channel-pin'], part: EDITOR,
-      expect: 'A new Claude Code chat tab whose whole page is the sign-in page: the bold heading "Claude Code", "How do you want to sign in?", the filled "Claude.ai subscription" card, the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex", and an outlined "Cancel" button under them.' });
+      expect: 'A new Claude Code chat tab whose whole page is the sign-in page: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), "How do you want to sign in?", the filled "Claude.ai subscription" card, the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex", and an outlined "Cancel" button under them.' });
   } finally {
     for (const id of ids) await k.close(id);
     await k.putBack(was).catch(() => {});

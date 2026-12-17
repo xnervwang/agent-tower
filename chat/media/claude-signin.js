@@ -5,8 +5,11 @@
 'use strict';
 /*
  * A Claude Code conversation's page while Claude Code has no sign-in: the sign-in page the kinds of conversation share
- * (signin-page.js), over the whole page, as the Claude Code panel shows its own, with Claude Code's name and the ways in
- * the panel lists under "How do you want to sign in?".
+ * (signin-page.js), over the whole page, as the Claude Code panel shows its own: the panel's welcome art over it (the
+ * dark theme's file unless the page is in a light theme, the page's template#welcomeArt naming both, chat-panel.js
+ * WELCOME_ART; none on a page that names none), Claude Code's official wordmark as its heading (a copy of the one the
+ * page's empty view holds, chat-panel.js wordmarkOf; the name in words on a page with none) and the ways in the
+ * panel lists under "How do you want to sign in?".
  *
  *   Claude.ai subscription        the host signs in in a terminal, as Sign In to Claude Code does ('claudeSignIn')
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
@@ -34,7 +37,7 @@
 }(typeof self !== 'undefined' ? self : this, (required, root) => {
   /* The page's words, as the Claude Code panel's: its name and its line after a refused turn. */
   const WORDS = Object.freeze({
-    title: 'Claude Code', signInTo: 'Sign in to Claude Code', question: 'How do you want to sign in?',
+    title: 'Claude Code', signInTo: 'Sign in to Claude Code', welcome: 'Welcome to Claude Code', question: 'How do you want to sign in?',
     refused: 'The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.',
     troubleshooting: 'Troubleshooting', terminal: 'Complete the sign-in in the terminal.',
     /* In place of the question while the managed settings force a way in. */
@@ -131,10 +134,30 @@
     }
     /* The heading stays the same element while the page shows, as the panel's does, so a step drawn again leaves the
        focus on it; only the part under it is drawn anew. */
-    const logo = K.logo(WORDS.title, WORDS.signInTo);
+    const art = typeof doc.querySelector === 'function' ? doc.querySelector('#welcome .wordmark-graphic') : null;
+    const logo = K.logo(WORDS.title, WORDS.signInTo, art && typeof art.cloneNode === 'function' ? art.cloneNode(true) : null);
     logo.tabIndex = -1;
     const head = K.el('div', 'signin-head');
+    /* The welcome art over the heading, named as the panel names its own; its file is set once the page shows, the
+       theme's, and again when the theme changes. */
+    const named = typeof doc.getElementById === 'function' ? doc.getElementById('welcomeArt') : null;
+    const files = named && named.dataset && named.dataset.dark && named.dataset.light ? { dark: named.dataset.dark, light: named.dataset.light } : null;
+    const picture = files ? K.el('img') : null;
+    if (picture) {
+      picture.alt = WORDS.welcome;
+      const frame = K.el('div', 'signin-art');
+      frame.append(picture);
+      head.append(frame);
+    }
     head.append(logo);
+    const lightTheme = () => { const c = doc.body.classList; return !!c && (c.contains('vscode-light') || c.contains('vscode-high-contrast-light')); };
+    function showArt() {
+      if (!picture || box.hidden) return;
+      const want = lightTheme() ? files.light : files.dark;
+      if (picture.getAttribute('src') !== want) picture.setAttribute('src', want);
+    }
+    const Watch = (root && root.MutationObserver) || (typeof MutationObserver === 'function' ? MutationObserver : null);
+    if (picture && Watch) new Watch(showArt).observe(doc.body, { attributes: true, attributeFilter: ['class'] });
     let drawn = null;
     function paint() {
       const view = viewOf(s);
@@ -154,6 +177,7 @@
       if (view === 'start') paintStart(at);
       else at.append(K.signing(back, s.step === 'pending' ? WORDS.terminal : ''));
       if (head.parentNode !== box) box.replaceChildren(head);
+      showArt();
       if (drawn) drawn.remove();
       box.append(at);
       drawn = at;

@@ -34,6 +34,9 @@ const FOLDERS = Object.freeze({
   mermaid: ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'],
   /* What build/pack-stage.js makes; only in the package. */
   bundle: ['bundle'],
+  /* The pictures a page shows by their address: a Claude Code page's sign-in page's welcome art (chat-panel.js
+     WELCOME_ART). */
+  images: ['images'],
 });
 const OWN = new Set(['media', 'rows']);
 
@@ -539,9 +542,9 @@ function bundled(chatDir) {
 }
 
 /* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, the bundle's, the icon
-   font's, which the style sheet names, and mermaid's. */
+   font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address. */
 function roots(withBundle) {
-  return withBundle ? ['bundle', 'codicons', 'mermaid'] : ['media', 'markdown-it', 'codicons', 'highlight', 'rows', 'mermaid'];
+  return withBundle ? ['bundle', 'codicons', 'mermaid', 'images'] : ['media', 'markdown-it', 'codicons', 'highlight', 'rows', 'mermaid', 'images'];
 }
 
 /* The page's tags, one a line: { styles, scripts }. uri(folder, file) is a file's address for the page and has(folder,

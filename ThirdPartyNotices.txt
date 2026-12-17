@@ -35,7 +35,8 @@ chat/images/claude-code-wordmark.svg is the "Claude Code" wordmark drawn at the 
 in Anthropic's Claude Code extension for Visual Studio Code (anthropic.claude-code, version 2.1.347, webview/index.js),
 its paths unchanged, its orange given as the colour the extension names for it (#D97757) and its letters drawn in
 currentColor where the extension uses its foreground colour. Claude, Claude Code and the Claude logo are trademarks
-of Anthropic, PBC; the wordmark is shown to mark Claude Code conversations as Claude Code's own panel does.
+of Anthropic, PBC; the wordmark is shown to mark Claude Code conversations, on their empty page and over their
+sign-in page, as Claude Code's own panel does.
 
 Codicons
 
@@ -95,3 +96,9 @@ Claude Code hooked arrow
 The hooked arrow that chat/media/chat.css (--wrap-mark) and chat/media/command-lines.css (--cc-goes-on-sign) hold, the
 mark before a wrapped or continued line, is the --app-wrap-mask / --goes-on-sign drawing from webview/newLook.css in the
 Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code welcome art
+
+The welcome art that chat/images/welcome-art-dark.svg and chat/images/welcome-art-light.svg hold, the picture over a
+Claude Code conversation's sign-in page, is resources/welcome-art-dark.svg and resources/welcome-art-light.svg of the
+Claude Code extension for VS Code (anthropic.claude-code) version 2.1.346, copied unchanged. Copyright Anthropic PBC.
