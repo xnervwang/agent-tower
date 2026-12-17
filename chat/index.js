@@ -1212,9 +1212,14 @@ function start(context, log, gate, channel, core) {
       const tell = (fn) => { try { fn(); } catch (_) { /* no sidebar yet */ } };
       const tabAhead = () => { if (panel.inSidebar !== true && panel.active) tell(() => sidebar.tabInFront()); };
       const offAhead = [panel.onDidChangeViewState(tabAhead),
-        panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'pageFocused') tell(() => sidebar.pageFocused(panel)); })];
+        panel.webview.onDidReceiveMessage((m) => {
+          if (m && m.type === 'pageFocused') tell(() => sidebar.pageFocused(panel));
+          /* The sidebar's page holding the focus, for its Cmd+Esc back to the editor (package.json): VS Code sets no
+             focusedView while a webview view's page has the focus. */
+          if (m && (m.type === 'pageFocused' || m.type === 'pageBlurred') && panel.inSidebar === true) sidebarFocus(m.type === 'pageFocused');
+        })];
       tabAhead();
-      panel.onDidDispose(() => { for (const d of offAhead) d.dispose(); });
+      panel.onDidDispose(() => { for (const d of offAhead) d.dispose(); if (panel.inSidebar === true) sidebarFocus(false); });
     }
     const draft = drafts.get(entry.id);
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
@@ -1772,6 +1777,8 @@ function start(context, log, gate, channel, core) {
     deliverHere(f.id, text);
     return true;
   }
+  /* Whether the chat sidebar's page has the focus (agentTower.chat.sidebarFocus), set as the page says. */
+  const sidebarFocus = (on) => { Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.sidebarFocus`, !!on)).catch(() => {}); };
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
   const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
     goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),

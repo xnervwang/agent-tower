@@ -41,8 +41,14 @@ test('Cmd+Esc goes back to the editor from a chat tab and from the chat sidebar'
   assert.ok(blur.every((k) => keysOf(k).join() === KEYS.join()));
   assert.deepEqual(blur.map((k) => k.when), [
     "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus",
-    "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')",
+    "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sidebarFocus && !editorTextFocus && !terminalFocus)",
   ]);
+  /* VS Code sets no focusedView while the sidebar's page has the focus: the page says when it takes and loses it, and
+     the host sets agentTower.chat.sidebarFocus for the sidebar's. */
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /window\.addEventListener\('blur', \(\) => api\.postMessage\(\{ type: 'pageBlurred' \}\)\);/);
+  assert.match(INDEX, /if \(m && \(m\.type === 'pageFocused' \|\| m\.type === 'pageBlurred'\) && panel\.inSidebar === true\) sidebarFocus\(m\.type === 'pageFocused'\);/);
+  assert.match(INDEX, /executeCommand\('setContext', `\$\{brand\.prefix\}\.sidebarFocus`, !!on\)/);
   /* VS Code takes the last matching binding: the sidebar's message box also matches the list / text box one, which would
      keep the focus in the sidebar, so the sidebar's way back comes after every binding that focuses the message box. */
   const side = bindings.indexOf(blur[1]);

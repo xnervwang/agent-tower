@@ -14733,4 +14733,6 @@
   /* Tells the host that the page took the focus: the chat page in front, a tab's or the sidebar's, is the one Next and
      Previous Conversation step from. */
   window.addEventListener('focus', () => api.postMessage({ type: 'pageFocused' }));
+  /* And that it lost it, for the sidebar's Cmd+Esc back to the editor (agentTower.chat.sidebarFocus, index.js). */
+  window.addEventListener('blur', () => api.postMessage({ type: 'pageBlurred' }));
 })();
