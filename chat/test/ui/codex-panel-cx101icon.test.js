@@ -8,7 +8,7 @@
  *
  *   the approval mode's menu   each mode's icon as Codex's permissions dropdown has it (a hand for Ask for approval, a
  *                              shield with a prompt in it for Approve for me, a shield with an exclamation mark for
- *                              Full access, a gear for Custom, a shield with a check for a named profile), 18px, at
+ *                              Full access, a gear for Custom and for a named profile), 18px, at
  *                              three quarters until its row is under the pointer or has the focus, 5px before the words
  *                              (media/codex-chrome.js approvalRows and its menu, media/codex-chrome.css)
  *   the change card            its icon a square with a plus over a minus in it, 24px; Undo's arrow turning back to the
@@ -203,10 +203,10 @@ test('the opened menu draws each row\'s icon in place of a codicon, before its w
     const first = b.firstElementChild;
     assert.equal(first.className, 'cx-pop-mark', `${MODES[i].value}: the drawn icon first`);
     isOfficial(first.innerHTML, MODE_KEYS[MODES[i].value], `${MODES[i].value} in the menu`);
-    assert.equal(b.querySelectorAll('.codicon').filter((c) => !/codicon-check$/.test(c.className)).length, 0, `${MODES[i].value}: no codicon in its place`);
+    assert.equal(b.querySelectorAll('.codicon').length, 0, `${MODES[i].value}: no codicon in its place`);
     assert.equal(b.children[1].className, 'cx-pop-words');
   });
-  assert.ok(items[0].querySelector('.codicon-check'), 'the mode in use still has its check at the right');
+  assert.ok(items[0].querySelector('.cx-pop-tick'), 'the mode in use still has its check at the right, Codex\'s (codex-panel-cx101icon2.test.js)');
 }));
 
 test('codex-chrome.css: a row\'s icon is 18px at three quarters, whole under the pointer or with the focus, 5px before the words, where Codex\'s sits', () => {

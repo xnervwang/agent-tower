@@ -29,7 +29,7 @@ test('the hovers are Codex\'s, on both pages', () => {
     assert.deepEqual(m.modelHover(false), ['Select model', 'Ctrl+Shift+M']);
     assert.deepEqual(m.modelHover(true), ['Select effort', 'Ctrl+Shift+M']);
   }
-  assert.deepEqual(HOME.MODE_ICONS, { ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'gear' });
+  for (const m of ['ask', 'auto-review', 'full-access', 'custom']) assert.equal(HOME.modeMark(m), CH.modeButtonMark(m), `${m}: the approval mode's icon is Codex's, as on a conversation's page (codex-panel-cx101icon2.test.js)`);
 });
 
 test('the home page\'s model and IDE context each sit in a box that gives up its words once the row has no room for them', () => {
@@ -43,12 +43,12 @@ test('the home page\'s model and IDE context each sit in a box that gives up its
   assert.match(html, /\.home-fit-slot \{ container: home-fit \/ inline-size; height: 28px; width: 1px; min-width: 0; flex: 1 1 auto; \}/);
   assert.match(html, /@container home-fit \(width < 1px\) \{\n\s+\.home-tool \.home-words \{ display: none; \}\n\s+\.home-tool \.home-ico \{ display: inline-flex; \}/);
   assert.match(html, /@media \(max-width: 472px\) \{\n\s+#homeMode \.home-ico \{ display: inline-flex; \}\n\s+#homeMode \.home-words \{ display: none; \}/, 'the approval mode by the page\'s width, where the footer of Codex\'s home page composer is 440px');
-  for (const name of ['person', 'shield', 'warning', 'gear', 'gauge', 'code']) assert.ok(html.includes(`"${name}":"<svg`), `the ${name} icon`);
+  for (const name of ['gauge', 'code']) assert.ok(html.includes(`"${name}":"<svg`), `the ${name} icon`);
 });
 
 test('the home page puts each button\'s icon before its words, keeps the boxes\' copies of the words, and opens the model box on Ctrl+Shift+M', () => {
   const own = read('media', 'codex-home.js');
-  assert.match(own, /iconWords\(modeBtn, MODE_ICONS\[H\.mode\] \|\| 'gear', mode\);/);
+  assert.match(own, /iconWords\(modeBtn, '', mode, modeMark\(H\.mode\)\);/);
   assert.match(own, /iconWords\(modelBtn, effortIcon\(H\.effort\), label\);\n\s+sizeTo\(modelBtn, label\);/, 'the gauge of its effort');
   assert.match(own, /if \(!ideBtn\.querySelector\('\.home-words'\)\) \{ iconWords\(ideBtn, 'code', 'IDE context'\); ideBtn\.querySelector\('\.home-ico'\)\.after\(clearMark\(\)\); \}\n\s+sizeTo\(ideBtn, 'IDE context'\);/);
   assert.match(own, /hover\(modeBtn, \(\) => MODE_HOVER, \{ center: true, gap: TIP_GAP_MENU \}\);/);
@@ -64,7 +64,7 @@ test("a conversation's page shows only IDE context's icon at the width where Cod
   assert.match(narrow, /^@media \(max-width: 302px\) \{\n\s+body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;\n\s+\}$/);
   assert.ok(!css.includes('cx-model-ico'), 'no icon of the model in place of its name');
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /modeBtn\.replaceChildren\(icon\(MODE_ICONS\[now \? now\.value : ''\] \|\| KIND_ICONS\[kind\] \|\| 'circle-outline'\), el\('span', 'cx-mode-words', word\)\);/);
+  assert.match(own, /mark\.innerHTML = modeButtonMark\(now \? now\.value : '', kind\);\n\s+modeBtn\.replaceChildren\(mark, el\('span', 'cx-mode-words', word\)\);/);
   assert.match(own, /tip\(modeBtn, \(\) => MODE_HOVER, \{ around: true \}\);/);
   assert.ok(!own.includes('cx-model-ico'), 'the pill has no icon of its own');
   assert.match(own, /\/\* The hover is Codex's \(modelTip\) rather than the page's title\. \*\/\n\s+btn\.removeAttribute\('title'\);/, "Codex's hover in place of the title");

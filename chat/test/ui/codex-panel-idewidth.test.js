@@ -90,7 +90,7 @@ test('codex-chrome.css: given up, each shows its icon alone, the approval mode i
   const given = rule(CHROME, GIVEN);
   assert.ok(given, 'a rule for the words given up');
   assert.equal(value(given, 'display'), 'none');
-  const icon = px(value(rule(CHROME, '.cx-mode .codicon'), 'width'));
+  const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
   const side = px(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode'), 'padding'), 1);
   assert.equal(2 * side + icon, px(value(rule(CSS, '.tool-btn'), 'width')), 'the approval mode as wide as the row\'s buttons');
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');

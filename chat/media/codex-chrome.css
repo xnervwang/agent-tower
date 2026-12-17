@@ -364,6 +364,22 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item:hover:not(:disabled) .cx-pop-mark, .cx-pop.cx-modes .cx-pop-item:focus-visible .cx-pop-mark {
   opacity: 1;
 }
+/* The check of the mode in use is Codex's checkmark (codex-chrome.js TICK_MARK), 16px at the row's right end, at three
+   quarters until its row is under the pointer or has the focus, as Codex's menu draws it. */
+.cx-pop.cx-modes .cx-pop-tick {
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  opacity: 0.75;
+}
+.cx-pop.cx-modes .cx-pop-tick svg {
+  display: block;
+}
+.cx-pop.cx-modes .cx-pop-item:hover:not(:disabled) .cx-pop-tick, .cx-pop.cx-modes .cx-pop-item:focus-visible .cx-pop-tick {
+  opacity: 1;
+}
 .cx-pop.cx-modes .cx-pop-item + .cx-pop-item {
   margin-top: 0;
 }
@@ -518,9 +534,10 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   }
 }
 
-/* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
-   the mode's icon, then its name where the row is wider than 440px and has room for it whole (below), no fill but
-   under the pointer. The select it stands for is not shown. */
+/* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick),
+   with what it shows as Codex's permissions button: the mode's name where the row is wider than 440px and has room for
+   it whole, else Codex's icon for the mode in its place (below), never both; no fill but under the pointer. The
+   select it stands for is not shown. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -528,7 +545,7 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   align-items: center;
   gap: 4px;
   height: 26px;
-  padding: 0 8px 0 4px;
+  padding: 0 8px;
   overflow: hidden;
   border: 0;
   border-radius: 6px;
@@ -538,8 +555,15 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   white-space: nowrap;
   cursor: pointer;
 }
-.cx-mode .codicon {
+/* Codex's icon for the mode (codex-chrome.js modeButtonMark), 16px, shown only where the name gives way. */
+.cx-mode .cx-mode-mark {
   flex: none;
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+.cx-mode .cx-mode-mark svg {
+  display: block;
   width: 16px;
   height: 16px;
 }
@@ -582,14 +606,18 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode, Plan and IDE context show their icons alone, the approval mode in a
-   button as wide as the row's others; its hover and the name a screen reader gives it are the same at every width. */
+   permissions and of its Plan, the approval mode, Plan and IDE context show their icons alone, the approval mode
+   Codex's icon for it in place of its name, in a button as wide as the row's others; its hover and the name a screen
+   reader gives it are the same at every width. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode {
     padding: 0 5px;
   }
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
+  }
+  body.cx-chrome #tools .cx-mode .cx-mode-mark {
+    display: inline-flex;
   }
   body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
     display: none;
@@ -606,6 +634,9 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {
 }
 body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode {
   padding: 0 5px;
+}
+body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
+  display: inline-flex;
 }
 /* Narrower still, where the row has no room for the sub-agent filter's words even once those two show their icons
    alone, the filter's words are cut short too, as Codex cuts short the value of a control in its footer, rather than
