@@ -13122,6 +13122,8 @@
       row.classList.add('menu-effort');
       row.append(name, effortSteps(e, takeEffort));
     } else if (it.action) {
+      /* An action's words beside its name show whole or not at all, as the panel's hints do (claude-menu-look.css). */
+      if (!it.trail && it.note) row.dataset.noted = 'hint';
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
     } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
     row.title = it.description || '';
@@ -13177,7 +13179,7 @@
       }
       rows.push(row);
     });
-    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
+    if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : (AGENT === 'Codex' ? 'No file matches' : 'No files found')));
     /* Claude Code's panel says when nothing answers the words typed after the slash. */
     if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     /* Codex's composer says so in its own words. */

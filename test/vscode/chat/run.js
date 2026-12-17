@@ -4828,6 +4828,10 @@ async function main() {
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
     if (!real && step('claude-reply-prose')) await require('./lib/claude-reply-prose').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The / and @ lists' corners and shadow, the / list's inks, its lit row and where a row's words start, and the
+       words of an empty list of files, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-menu-look.js). */
+    if (!real && step('claude-menu-look')) await require('./lib/claude-menu-look').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

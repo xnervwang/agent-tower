@@ -252,6 +252,9 @@ const STYLES = Object.freeze([
   /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
      look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-reply-prose.css'],
+  /* The / and @ lists' corners and shadow and the / list's inks and lit row on a Claude Code or OpenCode page, after
+     chat.css, claude-look.css, claude-command-sections.css and claude-menu-hover.css, whose rules for them it replaces. */
+  ['media', 'claude-menu-look.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
