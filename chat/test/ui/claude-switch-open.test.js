@@ -59,7 +59,8 @@ test('words cut short become, for good, a button that toggles open, with the sho
 });
 
 test('the row keeps the switch line\'s room, and words cut short keep 16px clear for a 12px chevron', () => {
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.switch-line \{/, 'no rule of a page but a Codex one changes the line\'s room');
+  /* A Claude Code or OpenCode page adds only the 2px over it of the panel's message box round the line. */
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.switch-line \{\n  margin-top: 2px;\n\}/, 'the line 2px further down on a page but a Codex one, its room kept');
   const row = ruleOf('.switch-line');
   assert.match(row, /padding: 8px 0;/, '8px over and under the words, as the panel');
   assert.match(row, /margin: 0 0 15px;/, '31px to the box of your next message with its 16px, as the panel');

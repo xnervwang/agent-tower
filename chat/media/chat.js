@@ -6440,8 +6440,9 @@
           const href = P.artifactLink(entry.item);
           if (href) api.postMessage({ type: 'openLink', href });
         });
-        /* On a Claude Code or OpenCode page it is in the call's body, over its output, after what the call did, as the
-           panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
+        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, entry.artifactAct, entry.copyCmd);
+        /* On a Claude Code or OpenCode page it is in the call's body instead, over its output, after what the call did,
+           as the panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
         if (AGENT !== 'Codex') {
           entry.artifactLine = el('div', 'tool-artifact-line');
           entry.artifactLine.hidden = true;
@@ -6450,7 +6451,6 @@
           tail.append(entry.artifactAct);
           entry.artifactLine.append(entry.artifactWord, ': ', tail);
         }
-        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, ...(entry.artifactLine ? [] : [entry.artifactAct]), entry.copyCmd);
         /* Request after the row's state on a Claude Code page, for an MCP call's input (paintRequest). */
         if (NEW_LOOK && AGENT === 'Claude Code') {
           entry.reqFold = requestFold(entry);
@@ -6511,7 +6511,8 @@
           if (!t.closest('.findings-open') && sel && !sel.isCollapsed && entry.reviewBox.contains(sel.anchorNode)) return;
           api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'input' });
         });
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, ...(entry.artifactLine ? [entry.artifactLine] : []), entry.outBox, entry.endLine);
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, entry.outBox, entry.endLine);
+        if (entry.artifactLine) entry.outBox.before(entry.artifactLine);
         /* The words at the end of a row that open a part of the call (dataset.opens: "No problems reported" its result,
            "No findings" its input) do so in an editor, as the Claude Code panel's do, and leave the row as it is. */
         const opensPart = (e) => {
@@ -7841,12 +7842,12 @@
            sentence the call told the model. */
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
+        entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         /* On a Claude Code or OpenCode page the words you gave when you declined the call are a box of their own under
            its command, in the text's type, as the panel's new look draws them (claude-log-gaps.css), not its output. */
         const yours = AGENT !== 'Codex' && declined && declined.label === 'Declined' && !feedback ? declined.reason : '';
         if (yours) entry.outBox.hidden = true;
         paintDeclinedWords(entry, yours);
-        entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.remove('no-output');
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
         const made = O.generatedImage(item.name, item.state, result, item.display) || viewed;
@@ -12147,11 +12148,11 @@
       /* While the conversation is compacted, the Claude Code panel's new look says so. */
       const compacting = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running');
       const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
-      /* The line stands further under the message it follows while it says so (claude-log-gaps.css). */
-      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
       /* While Claude Code thinks without showing it, the panel adds "thinking · N tokens" after the time. */
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
       paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
+      /* The line stands further under the message it follows while it says Compacting… (claude-log-gaps.css). */
+      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
       paintFocusClock(right);
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);

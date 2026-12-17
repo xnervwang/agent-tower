@@ -18,24 +18,27 @@ module.exports = async ({ ok, bad, eq, root }) => {
   const gaps = at('claude-log-gaps.css');
   if (gaps < 0) bad('the page loads claude-log-gaps.css');
   else {
-    eq(['chat.css', 'switch-line.css', 'retry-note.css'].filter((f) => !(at(f) >= 0 && at(f) < gaps)), [],
+    eq(['chat.css', 'retry-note.css'].filter((f) => !(at(f) >= 0 && at(f) < gaps)), [],
       'claude-log-gaps.css comes after the sheets whose rules for these rows it changes');
   }
 
-  const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
-  /* The declarations of the first rule whose selector is `sel` exactly, as { property: value }. */
+  const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'chat', 'media', 'switch-line.css'), 'utf8');
+  /* The declarations of the rules outside @media whose selector is `sel` exactly, a later one's over an earlier one's,
+     as { property: value }. */
   const rule = (sel) => {
     const re = /([^{}]+)\{([^{}]*)\}/g;
-    for (let m; (m = re.exec(css));) {
+    const flat = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
+    let out = null;
+    for (let m; (m = re.exec(flat));) {
       if (m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() !== sel) continue;
-      const out = {};
+      out = out || {};
       for (const d of m[2].split(';')) {
         const i = d.indexOf(':');
         if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim();
       }
-      return out;
     }
-    return null;
+    return out;
   };
   const has = (sel, want, what) => {
     const got = rule(sel) || {};
@@ -71,7 +74,8 @@ module.exports = async ({ ok, bad, eq, root }) => {
     'the worktree bar is a card 16px in from each side with 12px corners');
   has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500' },
     'its Open is a button 24px high');
-  const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
+  const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
+  const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));
   eq(selectors.filter((x) => !x.includes(':not([data-agent="Codex"])')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
 
@@ -99,8 +103,8 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
     P.artifactWord(art('Published version 2 at https://claude.ai/artifact/x1')), P.artifactWord(art('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z'))],
   ['Created', 'Created', 'Updated', 'Updated'], 'the word before Open artifact says whether the call made the artifact');
-  if (/entry\.diffAct, \.\.\.\(entry\.artifactLine \? \[\] : \[entry\.artifactAct\]\), entry\.copyCmd\)/.test(page) && /entry\.inBox, \.\.\.\(entry\.artifactLine \? \[entry\.artifactLine\] : \[\]\), entry\.outBox/.test(page)
-    && /if \(AGENT !== 'Codex'\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);/.test(page))
+  if (/if \(AGENT !== 'Codex'\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);/.test(page)
+    && /if \(entry\.artifactLine\) entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
     ok('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   else bad('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   has('body:not([data-agent="Codex"]) .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');

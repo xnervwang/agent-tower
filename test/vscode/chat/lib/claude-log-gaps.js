@@ -310,7 +310,8 @@ async function run(t) {
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)": your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
-      await shot(tag === 'dark' ? 'claude-log-gaps-01-dark' : 'claude-log-gaps-02-light', look);
+      if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
+      else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);
     }
   } finally {

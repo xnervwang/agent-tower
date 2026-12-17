@@ -3,24 +3,7 @@
    All rights reserved. */
 
 /* Rows of the log on a Claude Code or OpenCode page placed as the Claude Code panel's new look places them, after
-   chat.css and switch-line.css, whose rules for these rows it changes there. */
-
-/* The switched-model line sits in a message box 2px over and under it: its words stand 12px under the row above, 31px
-   are still left from the line to your next message's box, and two such lines in a row stay 4px apart. Words cut
-   short are a button 26px high, 4px over and under them, that lights to the chat's ink under the pointer. */
-body:not([data-agent="Codex"]) .switch-line {
-  margin-top: 2px;
-}
-body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line) {
-  margin-bottom: 2px;
-}
-body:not([data-agent="Codex"]) .switch-label.openable {
-  padding-block: 4px;
-  margin-block: -4px;
-}
-body:not([data-agent="Codex"]) .switch-label.openable:hover {
-  color: var(--at-fg);
-}
+   chat.css and retry-note.css, whose rules for these rows it changes there. */
 
 /* A command that runs on in the background keeps 5px under its open box before a reply. */
 body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"] {

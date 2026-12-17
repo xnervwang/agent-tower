@@ -335,9 +335,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
-  /* Rows of the log placed as the Claude Code panel places them (the switched-model line, a background command, the
-     working line while it retries or compacts, a failed reply, a hook's block, the worktree bar), after chat.css,
-     switch-line.css and retry-note.css, whose rules for those rows it changes. */
+  /* Rows of the log placed as the Claude Code panel places them (a background command, the working line while it
+     retries or compacts, a failed reply, a hook's block, a declined call's words, an Artifact call's link, the worktree
+     bar), after chat.css and retry-note.css, whose rules for those rows it changes. */
   ['media', 'claude-log-gaps.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
