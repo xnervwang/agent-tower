@@ -4956,6 +4956,9 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code turn's duration counted from the time the program recorded its message at, and the MCP tools row of
+       the Context usage table, on the stand-in claude program, slow to start (lib/claude-mcp-row-turn-time.js). */
+    if (!real && step('claude-mcp-row-turn-time')) await require('./lib/claude-mcp-row-turn-time').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

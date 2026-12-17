@@ -1301,4 +1301,10 @@
 ,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
   "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-turn-duration-from-message", "what": "The duration a Claude Code turn's last reply line ends with counts from the time the program recorded the message at, which the message's row shows and every row's delay counts from, as Claude Code Plus times a reply from the latest prompt before it: a program slow to start does not add the seconds it took to start, and the duration is at most a second past the last reply's own delay",
+  "steps": ["claude-mcp-row-turn-time"], "looks": ["claude-mcp-row-turn-time-01-turn-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-context-mcp-row", "what": "The Context usage table of a Claude Code page lists the MCP tools the program loaded up front as a row of their own, after System tools and before Skills, with their tokens, their share and a swatch no other row has, the name in the reading ink and the share in the quiet ink as the other rows', and leaves out the MCP tools and system tools the program deferred, as the Claude Code panel's table does, in Dark Modern and Light Modern",
+  "steps": ["claude-mcp-row-turn-time"], "looks": ["claude-mcp-row-turn-time-02-usage-dark", "claude-mcp-row-turn-time-03-usage-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
