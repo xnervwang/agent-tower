@@ -68,8 +68,8 @@ test('the row that ends a stopped turn says Interrupted at 12/13 of the chat\'s 
     ['body[data-agent="Claude Code"] .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
     ['body[data-agent="Claude Code"] .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
     ['body[data-agent="Claude Code"] .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
-    ['body[data-agent="Claude Code"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row)', { 'padding-bottom': '5px' }],
-    ['body[data-agent="Claude Code"] #log .interrupted-row + .msg.user', { 'margin-top': '21px' }],
+    ['body[data-agent="Claude Code"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
+    ['body[data-agent="Claude Code"] #log .interrupted-row', { 'margin-bottom': '5px' }],
   ], 'only the type, the dot and the line down to it, an MCP row\'s 5px above it and the next message\'s room under it, only on a Claude Code page');
   assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');
