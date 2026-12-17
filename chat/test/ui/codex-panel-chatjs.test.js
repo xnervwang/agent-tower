@@ -97,9 +97,9 @@ test('the goal bar is the row over Work locally, the two one panel over the mess
   const style = { textContent: '' };
   const doc = { getElementById: () => null, createElement: () => style, head: { appendChild() {} } };
   GB.ensureStyle(doc);
-  assert.match(style.textContent, /\.goal-bar \{ display: flex; align-items: center; gap: 8px; margin: 0 12px -1px; padding: 2px 10px; border-radius: 10px 10px 0 0;\n  border: 1px solid var\(--rule, [^)]*\)\); border-bottom: 0;\n  background: var\(--vscode-input-background\);/,
+  assert.match(style.textContent, /\.goal-bar \{ display: flex; align-items: center; gap: 8px; margin: 0 5px -1px; padding: 2px 10px; border-radius: 16px 16px 0 0;\n  border: 1px solid transparent; border-bottom: 0;\n  background: var\(--vscode-input-background\);/,
     'a tab joined to the box, as wide as Work locally\'s');
-  assert.match(style.textContent, /\.goal-bar:not\(\[hidden\]\) \+ \.cx-where \{ border-top: 0; border-radius: 0; padding-top: 2px; \}/, 'Work locally its lower row');
+  assert.match(style.textContent, /\.goal-bar:not\(\[hidden\]\) \+ \.cx-where \{ margin: 0 5px -13px; border-color: transparent; border-top: 0; border-radius: 0; padding-top: 2px; padding-bottom: 18px; \}/, 'Work locally its lower row');
 });
 
 test('on a Codex page a command of the agent\'s own picked from the / menu is sent at once, as Claude Code\'s panel sends it', () => {

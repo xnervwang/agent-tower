@@ -1154,10 +1154,10 @@
     navBtn: 'Your messages in this conversation - click one to jump to it', railNext: 'Next message', railBottom: 'Bottom of the conversation' });
   /* How much of a message the hover of its row in the rail's list shows on Codex's page, as Codex Plus. */
   const RAIL_TIP_CHARS = 220;
-  /* That hover's lines, [class, text] each: the message's time, then its first RAIL_TIP_CHARS characters. */
+  /* That hover's lines, [class, text] each: the message's time, then its first RAIL_TIP_CHARS characters, cut there
+     with no ellipsis after them. */
   function railRowTip(time, text) {
-    const t = String(text || '');
-    return [['cx-tip-sub', String(time || '')], ['cx-tip-main', t.length > RAIL_TIP_CHARS ? `${t.slice(0, RAIL_TIP_CHARS)}\u2026` : t]];
+    return [['cx-tip-sub', String(time || '')], ['cx-tip-main', String(text || '').slice(0, RAIL_TIP_CHARS)]];
   }
 
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the

@@ -529,13 +529,12 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     } catch (_) { offConv = null; }
   }
 
+  /* A speed put on or off says nothing, as Codex's composer does: the model's button shows it. Only a refusal is said. */
   async function setSpeed(tier) {
     const e = codex();
     if (!e || typeof e.setServiceTier !== 'function') return;
-    const st = speeds && Array.isArray(speeds.tiers) ? speeds.tiers.find((t) => t.id === tier) : null;
     try {
       await e.setServiceTier({ sessionId: sid(), tier: tier || null });
-      say({ type: 'note', text: tier ? `${(st && st.name) || tier} speed is on for Codex: its conversations use it from their next turn.` : 'Codex is back to standard speed.' });
     } catch (err) {
       say({ type: 'note', text: `Codex did not change its speed: ${messageOf(err)}` });
     }

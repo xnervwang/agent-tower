@@ -439,10 +439,24 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
+/* Add server, as Codex's page draws it: its secondary button in its toolbar size, 28px high with 8px sides and
+   corners of 10px, small words on 18px lines, on a 5% shade of the text colour (10% under the pointer), no edge. */
 .secondary.add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+.secondary.add:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
 }
 .head-side {
   position: relative;
