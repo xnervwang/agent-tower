@@ -21,13 +21,19 @@
  *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
  *   named as an image, the page says why in Claude Code
  *       Plus's words.
- * Colours are compared as the page resolves the theme's variables; every length within half a pixel. The theme, the
+ * Colours are compared as the page resolves the theme's variables; every length within half a pixel, the dashed frame
+ * on whole screen pixels where the window is zoomed out. The theme, the
  * editor layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const shotPlace = require('./shot-place');
 const { widthTo } = require('./editor-room');
+const SP = require('./screen-px');
 
+/* One screen pixel in the page's pixels: the frame under the pointer is drawn on whole screen pixels where the window
+   is zoomed out (screen-px.js). */
+let PX = 1;
 /* The narrow page, under the panel's (max-width: 380px) breakpoint. */
 const NARROW = 346;
 const { LAST_LINE, NOISE, BIG, TEXT } = require('../helper/stand-in-turns/claude-reply-text');
@@ -68,7 +74,8 @@ function readBody() {
     pre: pre ? getComputedStyle(pre).color : null, primary: color('var(--cc-primary)'),
     table: scroll ? { more: scroll.classList.contains('more-right'), mask: getComputedStyle(scroll).maskImage || getComputedStyle(scroll).webkitMaskImage } : null,
     copy: copy ? { squares: face ? (face.maskImage || face.webkitMaskImage) : '', pointed: copy.matches(':hover'), fill: getComputedStyle(copy).backgroundColor,
-      outline: `${getComputedStyle(copy).outlineStyle} ${getComputedStyle(copy).outlineColor} ${getComputedStyle(copy).outlineOffset}` } : null,
+      outline: `${getComputedStyle(copy).outlineStyle} ${getComputedStyle(copy).outlineColor} ${getComputedStyle(copy).outlineOffset}`,
+      inside: -parseFloat(getComputedStyle(copy).outlineOffset) } : null,
     hoverWant: fill('var(--at-fill-hover)'), accent: color('var(--at-accent)'),
     notes,
   };
@@ -85,6 +92,20 @@ function readActs() {
     copy: box(reply.querySelector(':scope > .reply-acts > .reply-copy')), mark: box(reply.querySelector(':scope > .reply-acts > .reply-mark')) };
 }
 
+/* In the page: the last reply's Copy scrolled to the middle of the log, or as near it as the log scrolls; once two
+   frames are drawn, the middle of Copy in the page and the element there. */
+function copyInView() {
+  const b = [...document.querySelectorAll('#log .msg.reply > .reply-acts > .reply-copy')].pop();
+  const log = document.getElementById('log');
+  if (!b || !log) return null;
+  const r = b.getBoundingClientRect(), l = log.getBoundingClientRect();
+  log.scrollTop += r.top + r.height / 2 - (l.top + l.height / 2);
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2, hit = document.elementFromPoint(x, y);
+    done({ x, y, onCopy: !!hit && b.contains(hit) });
+  })));
+}
+
 /* Copy and Bookmark `a` (readActs) `size` pixels wide, side by side, the row `out` pixels left of the words. */
 const actsAre = (a, size, out) => !!a && !!a.copy && !!a.mark && [a.copy.width - size, a.mark.width - size,
   a.words - out - a.copy.left, a.copy.left + size - a.mark.left].every((d) => Math.abs(d) <= 0.5);
@@ -92,6 +113,7 @@ const actsAre = (a, size, out) => !!a && !!a.copy && !!a.mark && [a.copy.width -
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { call, check, shot } = t;
+  PX = await SP.screenPx(t.page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (tid) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', tid);
   const c = await common.open(t, 'body');
@@ -129,11 +151,16 @@ async function run(t) {
         const a = await c.f.evaluate(readActs);
         check(!!a && a.inner > 380 && actsAre(a, 24, 5), `${name}: on a page ${a && a.inner}px wide Copy and Bookmark are 24px wide, the row 5px left of the words`, a);
       }
-      await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
-      await c.f.locator('#log .msg.reply > .reply-acts > .reply-copy').last().hover();
+      /* The pointer onto Copy from the window, the page scrolled first: a hover that scrolls Copy into view itself can
+         also scroll the div that holds the webview's frame (lib/shot-place.js), which moves the page under the pointer
+         as it lands. So Copy is put in view in the page, that div put back at 0, and the pointer moved after. */
+      const at = await c.f.evaluate(copyInView);
+      await shotPlace.overlayScroll(t.page);
+      const frameBox = at && await (await c.f.frameElement()).boundingBox();
+      if (frameBox) await t.page.mouse.move(frameBox.x + at.x, frameBox.y + at.y);
       const lit = await t.until(async () => { const x = await c.f.evaluate(readBody); return x && x.copy && x.copy.pointed ? x : null; }, 5000, 200);
-      check(!!lit && lit.copy.fill === lit.hoverWant, `${name}: under the pointer Copy has the hover fill (${lit && lit.copy.fill})`, lit && { fill: lit.copy.fill, want: lit.hoverWant });
-      if (r.hc) check(!!lit && lit.copy.outline === `dashed ${lit.accent} -1px`, `${name}: under the pointer Copy has a dashed frame 1px inside, in the theme's focus colour (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
+      check(!!lit && lit.copy.fill === lit.hoverWant, `${name}: under the pointer Copy has the hover fill (${lit && lit.copy.fill})`, lit ? { fill: lit.copy.fill, want: lit.hoverWant } : { at, frameBox });
+      if (r.hc) check(!!lit && lit.copy.outline.startsWith(`dashed ${lit.accent} `) && SP.isEdge(lit.copy.inside, 1, PX), `${name}: under the pointer Copy has a dashed frame 1px inside, in the theme's focus colour (${lit && lit.copy.outline})`, lit && { outline: lit.copy.outline, accent: lit.accent });
       await take(key, { features: ['claude-reply-text'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name} with one reply, the pointer on its Copy button: a first paragraph starting "BODY-FIRST" over two or more lines; "See the docs and run inline code in it." with "the docs" in the link colour followed by a small arrow out of a rounded box, and "inline code" in a small rounded fill${key === 'hcl' ? ' of dark blue with white letters' : ''}; a wide table in a rounded box, its right side fading out; a code block with "plain words in a block"; three dashed boxes saying "The file is not a PNG, JPEG, GIF, WebP or SVG image.", "The file is 9.0 MB; images up to 8 MB are shown." and "This is not a PNG, JPEG, GIF, WebP or SVG image file.", each with its path under the words; then "${LAST_LINE}" and under it Copy (two rounded squares, the front one at the top left) with a faint fill${key === 'hc' || key === 'hcl' ? ' and a dashed frame' : ''}, and Bookmark. Not: the words "over the 8 MB limit" or "does not end in", a square codicon arrow, a red error card.` });
       await pointerAway(t.page, c.f, t.until);

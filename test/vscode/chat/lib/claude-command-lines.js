@@ -28,12 +28,16 @@ const { pointerAway } = require('./pointer-away');
 const { frameWith } = require('./window');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { LINES } = require('../helper/stand-in-turns/claude-command-lines');
+const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
 const KEYS = Object.freeze(['twelve', 'script', 'wide', 'many']);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
 const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* One screen pixel in the page's pixels: an edge is drawn on whole screen pixels where the window is zoomed out
+   (screen-px.js). */
+let PX = 1;
 
 /* In the page: each shell call's box by the words of its row, its rows, the row between them and the row under them;
    the theme and the inks resolved. */
@@ -115,6 +119,7 @@ function openCodeView(now) {
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][1]);
@@ -175,7 +180,7 @@ async function run(t) {
       check(sc.shown.map((x) => x.text).join('|') === [...st.slice(0, 3), st[12]].join('|'), `${tag}: the script shows its first three lines and the python3 line that runs it`, sc.shown.map((x) => x.text));
       if (check(!!sc.mid && sc.mid.words.join('|') === '9 more lines|Open in editor', `${tag}: between them a row with "9 more lines" and Open in editor`, sc.mid)) {
         check(near(sc.mid.top, sc.shown[2].bottom + 1) && near(sc.shown[3].top, sc.mid.bottom + 2), `${tag}: the row 1px under the third line and 2px over the python3 line`, { mid: sc.mid, rows: sc.shown });
-        check(sc.mid.line === v.hairline && sc.mid.lineBox === '1px', `${tag}: a line across it in the page's hairline, ${v.hairline}`, { line: sc.mid.line, width: sc.mid.lineBox });
+        check(sc.mid.line === v.hairline && SP.isEdge(sc.mid.lineBox, 1, PX), `${tag}: a line across it in the page's hairline, ${v.hairline}`, { line: sc.mid.line, width: sc.mid.lineBox });
         check(near(sc.mid.more.left + 8, sc.pre.left + sc.pre.pad[2]), `${tag}: its count where the lines' words start`, { more: sc.mid.more, pre: sc.pre });
         check(near(sc.mid.open.right, sc.shown[0].right), `${tag}: its Open in editor at the box's right`, { open: sc.mid.open, row: sc.shown[0] });
         quietRow(`${tag}: the row between the script's lines`, sc.mid);

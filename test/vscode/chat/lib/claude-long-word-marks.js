@@ -51,13 +51,13 @@ async function run(t) {
     const sizeTo = async (px) => {
       const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
       await c.again(5000);
-      return sized.width;
+      return sized;
     };
     const file = path.basename(MARKS.file);
     const lineAt = async (want) => (await until(async () => { const v = await c.f.evaluate(readLine, file); return v && want(v) ? v : null; }, 20000, 200)) || c.f.evaluate(readLine, file);
 
     let got = await sizeTo(NARROW);
-    check(Math.abs(got - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
+    check(Math.abs(got.width - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
     await c.send('[turn:claude-long-word-marks] Add the note.');
     const ended = await c.ended(DONE);
     check(!!ended, 'the turn ends with its reply', ended && ended.log.slice(-300));
@@ -76,7 +76,7 @@ async function run(t) {
 
     // LW2. Wide: more of it shown, not alike enough, nothing marked.
     got = await sizeTo(WIDE);
-    check(Math.abs(got - WIDE) <= 2, `the chat's page is about ${WIDE} pixels wide`, got);
+    check(Math.abs(got.width - WIDE) <= 2, `the chat's page is about ${WIDE} pixels wide`, got);
     const wide = await lineAt((v) => v.text.length > (narrow ? narrow.text.length : 0));
     check(!!wide && MARKS.new.startsWith(wide.text) && wide.text.length > (narrow ? narrow.text.length : Infinity) && wide.marked === '',
       `${WIDE}px: the row shows more of the comment, and marks nothing in the line`, wide);
