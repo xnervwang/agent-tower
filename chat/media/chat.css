@@ -7705,6 +7705,25 @@ button.fork.msg-actions.open {
 .ctx-pill.ctx-file #addSelection::before {
   content: '\ea7b';
 }
+/* A file's name in two parts (chat.js renderCtx): where the pill is too narrow for it, the first part is cut short
+   and the extension stays, as the Claude Code panel's new look cuts it. */
+.ctx-pill #addSelection:has(> .ctx-name-start) {
+  display: flex;
+  align-items: center;
+}
+.ctx-pill #addSelection:has(> .ctx-name-start)::before {
+  flex: none;
+}
+.ctx-pill #addSelection > .ctx-name-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.ctx-pill #addSelection > .ctx-name-end {
+  flex: none;
+  white-space: pre;
+}
 .ctx-pill.on {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));

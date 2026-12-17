@@ -595,10 +595,32 @@
     return 'Ctrl+Esc';
   }
 
-  /* The words after the idle placeholder, as the Claude Code panel's new look has them: while the editor has lines
-     selected and the page does not have the keyboard, "Ctrl+Esc to mention selection"; '' otherwise. */
-  function focusHint({ selection, pageFocused, platform } = {}) {
-    return selection && !pageFocused ? `${mentionKeys(platform)} to mention selection` : '';
+  /* The words after the idle placeholder, as the Claude Code panel's new look has them, only while the page does not
+     have the keyboard: with lines selected in the editor, "Ctrl+Esc to mention selection"; else, once a message has
+     been sent from the page (`sent`), "Ctrl+Esc to focus"; '' otherwise. */
+  function focusHint({ selection, pageFocused, platform, sent } = {}) {
+    if (pageFocused) return '';
+    if (selection) return `${mentionKeys(platform)} to mention selection`;
+    return sent ? `${mentionKeys(platform)} to focus` : '';
+  }
+
+  /* A file's name on the editor's pill cut in two as the Claude Code panel's new look cuts it, so that a narrow pill
+     cuts the first part short and keeps the last: [start, end], the end being the extension (one of up to 7 letters
+     or digits, with a short part before it as in .tar.gz) when at least 5 characters are left before it, and '' with
+     the whole name the start otherwise. */
+  const NAME_END = /\.((?:[\w-]{1,4}\.)?[\p{L}\p{N}]{1,7})$/u;
+  function nameParts(name) {
+    const whole = String(name || '');
+    const m = NAME_END.exec(whole);
+    const cut = m && whole.length - m[1].length >= 5 ? whole.length - m[1].length : whole.length;
+    return [whole.slice(0, cut), whole.slice(cut)];
+  }
+
+  /* The model pill's tooltip on a Claude Code page, as the Claude Code panel's new look writes it: "Switch model or
+     effort", with the model's name in brackets after it while the pill has a line of its own (`ownRow`). */
+  function modelPillTip(name, ownRow) {
+    const words = 'Switch model or effort';
+    return ownRow && name ? `${words} (${name})` : words;
   }
 
   /* Whether Claude Code's prompt suggestion stands in the empty, idle message box, as the Claude Code panel decides: not
@@ -1427,5 +1449,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, modelPillTip, nameParts, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
 }));

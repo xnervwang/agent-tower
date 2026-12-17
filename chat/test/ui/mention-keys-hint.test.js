@@ -43,7 +43,7 @@ test('those are the keys that take the editor\'s selection into the message box'
 
 test('the page draws them after the idle placeholder, smaller, and repaints on focus and on the selection', () => {
   assert.match(PAGE, /const idle = `Ask \$\{AGENT === 'Claude Code' \? 'Claude' : AGENT\}`;/, 'after Ask Claude or Ask OpenCode only');
-  assert.match(PAGE, /const keys = input\.placeholder === idle\n\s*\? C\.focusHint\(\{ selection: !!editorCtx\.selection, pageFocused: document\.hasFocus\(\), platform: navigator\.platform \}\) : '';/);
+  assert.match(PAGE, /const keys = input\.placeholder === idle\n\s*\? C\.focusHint\(\{ selection: !!editorCtx\.selection, pageFocused: document\.hasFocus\(\), platform: navigator\.platform, sent: sentOnce\(\) \}\) : '';/);
   assert.match(PAGE, /if \(keys\) inputHint\.replaceChildren\(el\('span', 'input-hint-words', input\.placeholder\), el\('small', 'input-hint-keys', keys\)\);/);
   assert.match(PAGE, /window\.addEventListener\('focus', hintNow\);\n\s*window\.addEventListener\('blur', hintNow\);/);
   assert.match(PAGE, /renderAttachments\(\);\n\s*suggestionMoves\(\);\n\s*paintInputHint\(\);\n\s*\}/, 'a new selection from the editor repaints it');
