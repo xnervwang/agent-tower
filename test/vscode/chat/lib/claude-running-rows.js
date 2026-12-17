@@ -49,7 +49,8 @@ function readRows() {
   const theme = (document.body.className.match(/vscode-(high-contrast-light|high-contrast|dark|light)/) || [])[0] || '';
   const bash = [...document.querySelectorAll('#log > .tool[data-tool="Bash"]')].find((r) => r.querySelector('.tool-summary') && r.querySelector('.tool-summary').textContent.includes('fifteen minutes'));
   const agent = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].pop();
-  const end = [...document.querySelectorAll('#log > .notice.sys-line')].find((n) => n.querySelector('.task-line'));
+  /* The command's end; the subagent's has a line of its own too (Agent “…” Finished). */
+  const end = [...document.querySelectorAll('#log > .notice.sys-line')].find((n) => { const k = n.querySelector('.task-line > .task-kind'); return !!k && k.textContent === 'Command'; });
   const out = { theme, status: document.body.dataset.status || '' };
   if (bash) {
     const head = bash.querySelector(':scope > .tool-head');
