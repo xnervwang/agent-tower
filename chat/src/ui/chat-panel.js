@@ -3681,11 +3681,7 @@ ${files.scripts}
      Claude Code's panel's: its name, and Open, which opens it in a new window (worktreeOf gives { name, dir } or null). */
   postWorktree() {
     if (!this.worktreeOf) return;
-    /* The folder its last message was written in when the conversation says it (a Claude Code conversation that moved
-       into a worktree with EnterWorktree, as the panel follows it), else the one it started in. */
-    const c = this.conversation;
-    const now = () => { try { return (c && typeof c.workingFolder === 'function' && c.workingFolder()) || ''; } catch (_) { return ''; } };
-    Promise.resolve().then(() => this.worktreeOf(now() || (c && c.cwd))).then((w) => {
+    Promise.resolve().then(() => this.worktreeOf(this.conversation && this.conversation.cwd)).then((w) => {
       if (this.disposed) return;
       this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
       this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });

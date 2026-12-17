@@ -1029,7 +1029,9 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
-      worktreeOf: (cwd) => worktreeOf(cwd),
+      /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
+         the folder its transcript's last message was written in, else the one it started in. */
+      worktreeOf: (cwd) => worktreeOf((conv.engine === 'claude' && claudeFolderNow(entry.id, cwd)) || cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
@@ -2189,6 +2191,18 @@ function start(context, log, gate, channel, core) {
      (.claude/worktrees/<name>) is found; not one that holds the window folder itself. A miss reads the list once more,
      for a worktree made since it was last read (git-info.js keeps it a few seconds). */
   const worktreeGit = createGitInfo();
+  /* The folder a Claude Code conversation's last message was written in, as its transcript says (sessions.js
+     summarize, which reads the file's head and tail): a worktree it entered, or back where it started once it left;
+     '' when there is no transcript yet. */
+  function claudeFolderNow(id, cwd) {
+    try {
+      const S = require('../src/engines/claude/sessions');
+      const claude = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+      const file = S.transcriptOf(id, { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: claude.home(process.env, os.homedir()) } });
+      const s = file ? S.summarize(file) : null;
+      return s && typeof s.cwd === 'string' ? s.cwd : '';
+    } catch (_) { return ''; }
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;

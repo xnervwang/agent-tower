@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The In worktree bar at the top of a conversation's page follows the conversation into a worktree it entered with
- * EnterWorktree, as the Claude Code panel follows it: the panel asks for the folder its last message was written in
- * (a Claude Code conversation's workingFolder(), from its transcript), else the one it started in, when the page is
- * ready and again at the end of each turn; leaving the worktree takes the bar away.
+ * EnterWorktree, as the Claude Code panel follows it: the panel asks the host for its bar when the page is ready and
+ * again at the end of each turn, and for a Claude Code conversation the host looks in the folder its transcript's last
+ * message was written in, else the one it started in; leaving the worktree takes the bar away.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,18 +18,19 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CONV = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'claude', 'conversation.js'), 'utf8');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await new Promise((r) => setTimeout(r, 30)); };
 
-test('the bar follows the folder the conversation\'s last message was written in, at the end of each turn', async () => {
+test('the bar is asked for again at the end of each turn, and follows the folder the host finds', async () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
+  /* The folder the host finds the conversation in, as its transcript's last message has it ('' for none yet). */
   let folder = '';
-  const conversation = Object.assign(createFakeConversation({ turns: [] }), { cwd: '/w/repo', workingFolder: () => folder });
+  const conversation = Object.assign(createFakeConversation({ turns: [] }), { cwd: '/w/repo' });
   const asked = [];
   const trees = { '/w/repo/.claude/worktrees/wt-a': { name: 'wt-a', dir: '/w/repo/.claude/worktrees/wt-a' } };
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {},
-    worktreeOf: async (cwd) => { asked.push(cwd); return trees[cwd] || null; } });
+    worktreeOf: async (cwd) => { const at = folder || cwd; asked.push(at); return trees[at] || null; } });
   const bars = () => panel.posted.filter((m) => m.type === 'worktree').map(({ now, ...m }) => m);
   try {
     panel.fromPage({ type: 'ready' });
@@ -49,6 +50,7 @@ test('the bar follows the folder the conversation\'s last message was written in
   } finally { chat.dispose(); }
 });
 
-test('a Claude Code conversation reads its working folder from its transcript\'s last message', () => {
-  assert.match(CONV, /conv\.workingFolder = \(\) => \{\n\s*const file = transcript\(\);\n\s*const s = file \? sessions\.summarize\(file\) : null;\n\s*return s && typeof s\.cwd === 'string' \? s\.cwd : '';\n\s*\};/);
+test('the host looks for a Claude Code conversation\'s bar in the folder its transcript\'s last message was written in', () => {
+  assert.match(INDEX, /worktreeOf: \(cwd\) => worktreeOf\(\(conv\.engine === 'claude' && claudeFolderNow\(entry\.id, cwd\)\) \|\| cwd\),/);
+  assert.match(INDEX, /const file = S\.transcriptOf\(id, \{ cwd, env: \{ \.\.\.process\.env, CLAUDE_CONFIG_DIR: claude\.home\(process\.env, os\.homedir\(\)\) \} \}\);\n\s*const s = file \? S\.summarize\(file\) : null;\n\s*return s && typeof s\.cwd === 'string' \? s\.cwd : '';/);
 });
