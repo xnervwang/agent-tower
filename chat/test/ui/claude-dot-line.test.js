@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Where the dot of a Claude Code page's call and answered question sits (media/chat.css): on the line of the row's
- * name, as the Claude Code panel's new look puts a row's dot half a line below the row's top padding, so below the line
- * of the row's time and figures that Claude Code Plus writes over the name, and on the row's first line where the
- * settings leave that line nothing to show; the gaps the line down the rows leaves around the dot follow it. Other
- * pages, a subagent's row and the other rows keep their dot where it was.
+ * Where the dot of a Claude Code page's call and answered question sits (media/chat.css): level with the row's name,
+ * as the Claude Code panel's new look puts a row's dot on the middle of the row's first line, so under the line of the
+ * row's time and figures that Claude Code Plus writes over the name, however high that line is, and on the row's first
+ * line where the settings leave that line nothing to show. The row's name is the anchor of the dot and of the line down
+ * the rows, which stays 7px clear of the dot's middle on either side. Other pages, a subagent's row and the other rows
+ * keep their dot where it was.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,78 +21,62 @@ const ROOT = path.join(__dirname, '..', '..');
 const RULES = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
 
 const CC = 'body[data-agent="Claude Code"]';
-const ROWS = ':is(.tool:not(.subagent), .question.settled).tl';
-const ROW = `${CC} ${ROWS}`;
-const BEFORE = `${ROW}::before`;
-const AFTER = `${ROW}::after`;
-const NO_LINE = [`${CC}[data-off~="timestamps"][data-off~="turnFigures"] :is(.tool, .question.settled).tl`,
-  `${CC}[data-off~="timestamps"] :is(.tool, .question.settled).tl:not(:has(> .meta > .call-figures:not(:empty)))`];
+const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
+const NAMES = [`${CC} .tool.tl:not(.subagent) > .tool-head .tool-name`, `${CC} .question.settled.tl > .perm-title > .perm-label`];
+const ANCHOR = '--cc-row-name';
+const MID = `anchor(${ANCHOR} center, 14.5px)`;
 
+/* The selectors of the rules that set `prop` to a value that has `word` in it. */
+const setting = (prop, word) => RULES.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
-/* The selectors whose rule sets `prop` among the rules of the sheet. */
-const setting = (prop) => RULES.filter((r) => prop in r.decl).map((r) => r.selector);
-/* The value of a calc() of px, lh and var() terms added and subtracted, the variables from `vars` and lh `lh` px. */
-function evaluate(expr, vars, lh) {
-  let s = String(expr);
-  for (let i = 0; i < 5 && /var\(/.test(s); i++) s = s.replace(/var\((--[\w-]+)\)/g, (_, n) => { assert.ok(n in vars, `a value for ${n}`); return `(${vars[n]})`; });
-  s = s.replace(/calc\(/g, '(').replace(/(-?[\d.]+)lh\b/g, (_, n) => String(Number(n) * lh)).replace(/(-?[\d.]+)px\b/g, '$1');
-  assert.match(s, /^[\d.+\-*/() ]+$/, `only numbers are left of ${expr}`);
-  return Function(`return (${s});`)();
-}
 
-test('a Claude Code call\'s and answered question\'s dot is half a line below the row\'s top padding and its time line', () => {
-  const row = of(RULES, ROW);
-  const before = of(RULES, BEFORE);
-  const after = of(RULES, AFTER);
-  assert.equal(row['--stamp-line'], '16px', 'the time line counts 16px');
-  assert.equal(before['--dot-mid'], 'calc(5px + var(--stamp-line) + 0.5lh)', 'the dot\'s middle: the row\'s top padding, the time line, half a line');
-  assert.equal(after['--dot-mid'], before['--dot-mid'], 'the line down the rows has its gap around that middle');
-  assert.equal(before.top, 'calc(var(--dot-mid) - 3.5px)', 'the dot\'s top is half its height above its middle');
-  /* The lengths those stand for, as the rows' own rules give them. */
-  assert.equal(of(RULES, 'body .tl').padding, '5px 0 5px 20px', 'a row has 5px over its first line');
-  assert.equal(px(of(RULES, '.tl::before').height), 7, 'the dot is 7px high');
-  assert.equal(of(RULES, '.tool > .meta')['line-height'], row['--stamp-line'], 'a call\'s time line is as high as the dot counts it');
-  assert.equal(of(RULES, '.question.settled > .meta')['line-height'], row['--stamp-line'], 'an answered question\'s time line too');
+test('a Claude Code call\'s and answered question\'s dot is placed by the row\'s own name', () => {
+  assert.equal(of(RULES, ROW)['anchor-scope'], ANCHOR, 'each row keeps the name to itself');
+  for (const sel of NAMES) assert.equal(of(RULES, sel)['anchor-name'], ANCHOR, sel);
+  assert.deepEqual(setting('anchor-name', ANCHOR), NAMES, 'nothing else is that name');
+  assert.equal(of(RULES, `${ROW}::before`).top, `calc(${MID} - 3.5px)`, 'the dot\'s middle is level with the name\'s middle');
+  assert.equal(px(of(RULES, '.tl::before').height), 7, 'which is half the dot\'s 7px above its top');
+  /* Without a name to go by it stays where every page's dot is. */
+  assert.equal(px(of(RULES, 'body .tl::before').top) + 3.5, 14.5, 'the fallback is the middle of every page\'s dot');
+  assert.ok(compare(specificity(`${ROW}::before`), specificity('body .tl::before')) > 0, 'and wins over it');
 });
 
-test('the dot\'s middle is the middle of the name\'s line, with the time line over it and without it', () => {
-  const before = of(RULES, BEFORE);
-  /* A 13px page: its rows' lines are 19.5px high, the name's line starts under the 5px padding and the time line. */
-  for (const lh of [19.5, 24, 30]) {
-    const mid = (stamp) => evaluate(before.top, { '--dot-mid': before['--dot-mid'], '--stamp-line': stamp }, lh) + 3.5;
-    assert.equal(mid('16px'), 5 + 16 + lh / 2, `with the time line, lines ${lh}px high`);
-    assert.equal(mid('0px'), 5 + lh / 2, `without it, lines ${lh}px high`);
+test('the line down the rows stays 7px clear of the dot\'s middle, on a step between two others in two parts', () => {
+  const first = of(RULES, `${ROW}[data-steps="first"]::after`);
+  const rest = of(RULES, `${ROW}:is([data-steps="mid"], [data-steps="last"])::after`);
+  const low = of(RULES, `${ROW}[data-steps="mid"] > .meta::after`);
+  assert.equal(first.top, `calc(${MID} + 7px)`, 'from 7px under the first step\'s dot');
+  assert.deepEqual({ top: rest.top, bottom: rest.bottom, height: rest.height, background: rest.background },
+    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - 14.5px)) + 7px)`, height: 'auto', background: 'var(--line)' },
+    'down to 7px over the dot of the others, in one piece');
+  assert.deepEqual({ content: low.content, position: low.position, top: low.top, bottom: low.bottom },
+    { content: "''", position: 'absolute', top: `calc(${MID} + 7px)`, bottom: '0' }, 'and on from 7px under the dot of a step between two');
+  /* That part is drawn as the line is: where it is, as wide, in its colour, and 7px is the line's own gap. */
+  const line = of(RULES, '.tl::after');
+  assert.equal(low.left, of(RULES, 'body .tl::after').left, 'at the line\'s place');
+  assert.equal(low.width, line.width, 'as wide as the line');
+  assert.equal(low.background, line.background, 'in the line\'s colour');
+  assert.equal(of(RULES, 'body .tl[data-steps="first"]::after').top, 'calc(var(--dot-mid) + 7px)', 'the line\'s gap is 7px');
+  /* The time line's box is the row's child and puts nothing in the way: its part is placed in the row as the line is. */
+  assert.equal(of(RULES, '.tl').position, 'relative', 'the row is the box the line is placed in');
+  for (const r of RULES.filter((x) => /\.meta$/.test(x.selector) && 'position' in x.decl)) assert.fail(`${r.selector} places the time line's box`);
+  assert.deepEqual(RULES.filter((r) => /\.meta::(before|after)$/.test(r.selector)).map((r) => r.selector), [`${ROW}[data-steps="mid"] > .meta::after`], 'nothing else draws there');
+  for (const [mine, theirs] of [[`${ROW}[data-steps="first"]::after`, 'body .tl[data-steps="first"]::after'],
+    [`${ROW}:is([data-steps="mid"], [data-steps="last"])::after`, 'body .tl[data-steps="mid"]::after'],
+    [`${ROW}:is([data-steps="mid"], [data-steps="last"])::after`, 'body .tl[data-steps="last"]::after']]) {
+    assert.ok(compare(specificity(mine), specificity(theirs)) > 0, `${mine} wins over ${theirs}`);
   }
 });
 
-test('where the settings leave the time line nothing to show, it counts nothing', () => {
-  for (const sel of NO_LINE) assert.equal(of(RULES, sel)['--stamp-line'], '0px', sel);
-  /* Each wins over the rule that counts the line. */
-  for (const sel of NO_LINE) assert.ok(compare(specificity(sel), specificity(ROW)) > 0, `${sel} wins over ${ROW}`);
-  /* The time and its delay go with agentTower.chat.timestamps, the figures with agentTower.chat.turnFigures and go
-     empty when the settings of their parts are all off (chat.js figuresInto), an empty one not drawn. */
-  const hidden = (sel) => RULES.filter((r) => r.selector === sel && r.decl.display === 'none').length > 0;
-  assert.ok(hidden('body[data-off~="timestamps"] .meta .time') && hidden('body[data-off~="timestamps"] .elapsed'), 'the time and delay go with the timestamps setting');
-  assert.ok(hidden('body[data-off~="turnFigures"] .call-figures'), 'the figures go with the turn figures setting');
-  assert.ok(hidden('.call-figures:empty'), 'empty figures are not drawn');
-});
-
-test('the dot and its gaps are placed so on a Claude Code page only, and win over the rows\' own places', () => {
-  for (const prop of ['--stamp-line']) {
-    for (const sel of setting(prop)) assert.ok(sel.startsWith(`${CC} `) || sel.startsWith(`${CC}[`), `${sel} sets ${prop} on a Claude Code page only`);
+test('only a Claude Code page places the dot so, and no other rule moves a call\'s dot', () => {
+  for (const sel of [...setting('anchor-scope', ANCHOR), ...setting('anchor-name', ANCHOR), ...setting('top', ANCHOR), ...setting('bottom', ANCHOR)]) {
+    assert.ok(sel.startsWith(`${CC} `), `${sel} is on a Claude Code page only`);
   }
-  /* The rules of every page keep the dot and the gaps where they were. */
+  /* Every page's rules keep the dot and the line where they were. */
   assert.equal(of(RULES, 'body .tl::before').top, '11px');
   assert.equal(of(RULES, 'body .tl::after')['--dot-mid'], '14.5px');
-  assert.ok(compare(specificity(BEFORE), specificity('body .tl::before')) > 0, 'the dot\'s place wins over every row\'s');
-  assert.ok(compare(specificity(AFTER), specificity('body .tl::after')) > 0, 'the gaps\' place wins over every row\'s');
-  /* The steps' lines take the gap from --dot-mid. */
-  assert.equal(of(RULES, 'body .tl[data-steps="first"]::after').top, 'calc(var(--dot-mid) + 7px)');
-  assert.equal(of(RULES, 'body .tl[data-steps="last"]::after').height, 'calc(var(--dot-mid) - 7px)');
-  assert.match(of(RULES, 'body .tl[data-steps="mid"]::after').background, /calc\(var\(--dot-mid\) - 7px\).*calc\(var\(--dot-mid\) \+ 7px\)/);
-  /* A subagent's row has no time line over a name: it keeps its dot. */
-  assert.ok(ROWS.startsWith(':is(.tool:not(.subagent), '), 'a subagent\'s row is left out');
-  /* No other rule moves a Claude Code call's dot. */
+  /* A subagent's row has no name over its box: it keeps its dot. */
+  assert.ok(ROW.includes('.tool:not(.subagent)') && NAMES[0].includes('.tool.tl:not(.subagent)'), 'a subagent\'s row is left out');
   const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/data-agent="Codex"|cx-tl/.test(r.selector)).map((r) => r.selector);
-  assert.deepEqual(moves, [BEFORE], 'one rule places a call\'s dot');
+  assert.deepEqual(moves, [`${ROW}::before`], 'one rule places a call\'s dot');
 });

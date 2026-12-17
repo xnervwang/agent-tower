@@ -8,8 +8,9 @@
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-dot-line.js; chat/media/chat.css), as the
  * Claude Code panel's new look puts a row's dot half a line below the row's top padding, in Dark 2026 and Light 2026:
  *   two Read calls one after the other, then an answered question, each with its time and figures over its name
- *                        each dot's middle on the middle of its name's line, below that time line, and the gaps the
- *                        line down the three rows leaves 7px over and under each dot's middle
+ *                        each dot's middle on the middle of its name's line, below that time line however high it is,
+ *                        and the line down the three rows 7px clear of each dot's middle on either side, on the second
+ *                        call in two parts, the row's and its time line's
  *   agentTower.chat.timestamps off
  *                        the same, under the figures left on the time line, or on the first line where none are
  *   agentTower.chat.turnFigures off too
@@ -26,7 +27,8 @@ const SETTINGS = ['agentTower.chat.timestamps', 'agentTower.chat.turnFigures'];
 
 /* The page's theme and settings off, and for each call row and answered question shown: its name, the middle of the
    name's line and of its dot from the row's top, the dot's size, the time line's height, the row's line height and
-   its top padding, and where the line down the rows stops around the dot. */
+   its top padding, and where the line down the rows stops around the dot, its part under the dot of a step between
+   two others drawn by the time line's box. */
 function readDots() {
   const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
   const rows = [...document.querySelectorAll('#log .tool.tl:not(.subagent), #log .question.settled.tl')]
@@ -45,16 +47,14 @@ function readDots() {
         dot: { mid: dotMid, left: n(d.left), width: n(d.width), height: n(d.height), shown: !!hit && hit.closest('.tl') === row },
         stamp: meta ? meta.getBoundingClientRect().height : null, stampText: meta ? meta.innerText.trim() : '',
         lh: n(getComputedStyle(row).lineHeight), pad: n(getComputedStyle(row).paddingTop),
-        rail: { display: a.display, top: n(a.top), height: n(a.height), image: a.backgroundImage },
+        rail: { display: a.display, top: n(a.top), height: n(a.height) },
+        low: (() => { const l = meta ? getComputedStyle(meta, '::after') : null; return l ? { display: l.display, position: l.position, top: n(l.top), left: n(l.left), width: n(l.width) } : null; })(),
       };
     });
   const cls = document.body.classList;
   return { theme: cls.contains('vscode-light') ? 'light' : 'dark', off: document.body.dataset.off || '', rows };
 }
 
-/* The places in a gradient where its stops change colour, in order: its lengths past 0 (a stop at 0 follows the one
-   before it). */
-const stops = (image) => [...String(image || '').matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1])).filter((x) => x > 0);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -87,9 +87,9 @@ async function run(t) {
     const [first, mid, last] = got.rows;
     check(!!first && first.steps === 'first' && first.rail.display === 'block' && near(first.rail.top, first.dot.mid + 7),
       `${what}: the line down the rows starts 7px under the first call's dot`, first && { steps: first.steps, rail: first.rail, dot: first.dot });
-    const gap = mid ? stops(mid.rail.image) : [];
-    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && gap.length >= 2 && near(gap[0], mid.dot.mid - 7) && near(gap[1], mid.dot.mid + 7),
-      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, gap, dot: mid.dot });
+    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && near(mid.rail.top, 0) && near(mid.rail.height, mid.dot.mid - 7)
+      && !!mid.low && mid.low.position === 'absolute' && near(mid.low.top, mid.dot.mid + 7) && near(mid.low.left, 6) && near(mid.low.width, 1),
+      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, low: mid.low, dot: mid.dot });
     check(!!last && last.steps === 'last' && last.rail.display === 'block' && near(last.rail.top, 0) && near(last.rail.height, last.dot.mid - 7),
       `${what}: it ends 7px over the answered question's dot`, last && { steps: last.steps, rail: last.rail, dot: last.dot });
   };

@@ -8640,23 +8640,40 @@ body .tl[data-steps="last"]::after {
   bottom: auto;
   height: calc(var(--dot-mid) - 7px);
 }
-/* On a Claude Code page the dot of a call and of an answered question is on the line of its name, as the Claude Code
-   panel's new look puts a row's dot half a line below the row's top: here below the line of the row's time and figures
-   (16px high, .tool > .meta, .question.settled > .meta), which Claude Code Plus writes over the name, and on the first
-   line where the settings leave that line nothing to show. The line down the rows leaves its gap around the dot there. */
+/* On a Claude Code page the dot of a call and of an answered question is level with the row's name, as the Claude Code
+   panel's new look puts a row's dot on the middle of the row's first line: under the line of the row's time and figures
+   that Claude Code Plus writes over the name, however high the fonts make that line or however many lines it takes,
+   and on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is
+   placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle
+   on either side; on a step between two others the part under the dot is drawn by the time line's box, the row's
+   other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. */
 body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl {
-  --stamp-line: 16px;
+  anchor-scope: --cc-row-name;
 }
-body[data-agent="Claude Code"][data-off~="timestamps"][data-off~="turnFigures"] :is(.tool, .question.settled).tl,
-body[data-agent="Claude Code"][data-off~="timestamps"] :is(.tool, .question.settled).tl:not(:has(> .meta > .call-figures:not(:empty))) {
-  --stamp-line: 0px;
-}
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before,
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::after {
-  --dot-mid: calc(5px + var(--stamp-line) + 0.5lh);
+body[data-agent="Claude Code"] .tool.tl:not(.subagent) > .tool-head .tool-name,
+body[data-agent="Claude Code"] .question.settled.tl > .perm-title > .perm-label {
+  anchor-name: --cc-row-name;
 }
 body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before {
-  top: calc(var(--dot-mid) - 3.5px);
+  top: calc(anchor(--cc-row-name center, 14.5px) - 3.5px);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
+  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
+  top: 0;
+  bottom: calc(anchor(--cc-row-name center, calc(100% - 14.5px)) + 7px);
+  height: auto;
+  background: var(--line);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
 }
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
    come first on its first line of words, as Claude Code Plus writes them, one line high so that the second line of
