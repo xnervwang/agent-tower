@@ -300,9 +300,10 @@ async function run(t) {
     const r6 = (await row(opencode)) || await f.evaluate(rowNow);
     check(opencode(r6), `an OpenCode page ${SIDE} pixels wide with 3 lines selected: the buttons' line at the bottom from + to the send group, the model's name over it, the pill "3 lines" whole, the mode cut by no more than it shows; a third line only where the / button went up`, r6);
     const gap6 = await f.evaluate(pillGapNow).catch(() => null);
-    /* Where the line has no room for the pill beside the buttons that went up, it is alone on the top line, at its start. */
-    check(!!gap6 && (gap6.first ? gap6.inset !== null && Math.abs(gap6.inset) <= 0.5 : Math.abs(gap6.gap - 8) <= 0.5),
-      'on an OpenCode page too the pill starts 8px after the part before it on its line, or at the line\'s start where it is alone there', gap6);
+    /* Where the buttons that went up leave no room for the pill beside them, it is alone on the top line, 6px in from
+       where the lines start: its 6px past the row's gap, nothing else before it. */
+    check(!!gap6 && (gap6.first ? gap6.inset !== null && Math.abs(gap6.inset - 6) <= 0.5 : Math.abs(gap6.gap - 8) <= 0.5),
+      'on an OpenCode page too the pill starts 8px after the part before it on its line, or 6px in from where the lines start where it is alone on its line', gap6);
     await picture('ns6-opencode-side-selection-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page and lines 3 to 5 of narrow-side.txt selected. At the bottom of the message box + at the left and the mode Ask before edits with the send button at the right end; over them the model's name with the / button, the ring and some of the information, Focus view and sound buttons after it; on top the rest of those buttons and the pill "3 lines selected" (or "3 lines") with a ×, whole. Where the mode's line has room for / and the buttons, two lines instead.` });
 
