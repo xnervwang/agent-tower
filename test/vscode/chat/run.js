@@ -4996,6 +4996,10 @@ async function main() {
        the rows a wrapped command runs onto, and the box of a character that turns the text's direction
        (lib/cx-cx101shared4.js). */
     if (!real && step('cx-cx101shared4')) await require('./lib/cx-cx101shared4').run({ page, call, check, shot, until, sleep, frameWith });
+    /* Codex's suggestion of settings in the message box's place, the information and sound buttons and the context ring
+       under it, its words as Codex's page words them, and its line in the log while it waits and once answered
+       (lib/cx-cx101settings.js). */
+    if (!real && step('cx-cx101settings')) await require('./lib/cx-cx101settings').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex request to change one file with a Claude Code page's file line and change box: the folder and the lines
        added and removed under the question, the change in the card's well, its lines' left edge (lib/cx-cx101shared7.js). */
     if (!real && step('cx-cx101shared7')) await require('./lib/cx-cx101shared7').run({ page, call, check, shot, until, sleep, frameWith });
