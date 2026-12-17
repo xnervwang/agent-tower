@@ -14,7 +14,8 @@
    as tall as its rows and a click on it opens the result, so it takes the pointer's hand. Held by the keyboard, the
    list draws the page's focus ring round its row of the box, 2px inside it, and Open in editor takes the text's
    colour. Under the list, 3px down, the button of the rest at the left and Open in editor at the right, both in the
-   quiet ink at the size of the box's other buttons (chat.css --small). */
+   quiet ink at the size of the box's other buttons (chat.css --small), Open in editor underlined 2px under its words
+   in 75% of their ink, in a high contrast theme too. */
 body[data-agent="Claude Code"] .tool.search-listed > .tool-body {
   background: var(--cc-well);
 }
@@ -102,20 +103,18 @@ body[data-agent="Claude Code"] .tool-out.search-list .out-foot > .out-open {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
 }
-body.vscode-high-contrast[data-agent="Claude Code"] .tool-out.search-list .out-foot > .out-open {
-  text-decoration-color: currentColor;
-}
 body[data-agent="Claude Code"] .tool-out.search-list:has(pre:focus-visible) .out-foot > .out-open {
   color: var(--cc-primary, var(--vscode-foreground));
 }
 
-/* "N more files" and Show less: its words and a chevron 3px after them, the chevron the panel's small icon in lines
-   1.67 wide, down for the rest, up for Show less; in a 1px edge that shows nothing, its words where the files' names
-   start. Pointed at, its words take the text's colour; in a high contrast theme a dashed line 1px inside it too.
+/* "N more files" and Show less: its words and a chevron 3px after them, the chevron the panel's small icon (1px less
+   than the chat's text rounded down to an even size, as claude-ended-fold.css sizes it) in lines 1.67 wide, its
+   middle .3em over the words' baseline rounded to the pixel, 1px of room after it, down for the rest, up for Show
+   less; in a 1px edge that shows nothing, its words where the files' names start. Pointed at, its words take the text's colour; in a high contrast theme a dashed line 1px inside it too.
    Held by the keyboard, it draws the page's focus ring 2px inside its edge. */
 body[data-agent="Claude Code"] .tool-out.search-list .search-more {
-  display: inline-flex;
-  align-items: center;
+  --search-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  display: block;
   margin: -4px -10px -4px -8px;
   padding: 3px 5px 3px 7px;
   border: 1px solid transparent;
@@ -132,10 +131,11 @@ body[data-agent="Claude Code"] .tool-out.search-list .search-more[hidden] {
   display: none;
 }
 body[data-agent="Claude Code"] .tool-out.search-list .search-more > .search-caret {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin-left: 3px;
+  display: inline-block;
+  width: var(--search-icon);
+  height: var(--search-icon);
+  margin-inline: 3px 1px;
+  vertical-align: round(.3em - var(--search-icon) / 2, 1px);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.67;
