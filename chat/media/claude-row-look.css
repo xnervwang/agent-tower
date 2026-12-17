@@ -281,3 +281,31 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in pre {
   color: var(--cc-ink-read, var(--vscode-foreground));
 }
+/* A shell call's box has a 1px edge, as the Claude Code panel's new look draws a Bash row's box: in a dark theme the
+   page's background at a lightness of .32, shown only while the page is darker than .2 and gone on one lighter than
+   that (--cc-well-border); in a light theme the page's hairline; in a high contrast one the contrast border. The line
+   between the command and what it printed is the panel's text colour at 14%, the contrast border in a high contrast
+   theme (--cc-box-divider). Outside a high contrast theme a command of one row (the input row's `one-row`,
+   claude-shell-box.js) has no line under it, and what it printed starts 6px higher; not where the row says why the call
+   failed for Claude (claude-tool-notes.js). */
+body:not([data-agent="Codex"]) {
+  --cc-well-border: oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1));
+  --cc-box-divider: color-mix(in srgb, var(--cc-primary, var(--at-fg)) 14%, transparent);
+}
+body:not([data-agent="Codex"]).vscode-light {
+  --cc-well-border: var(--at-hairline);
+}
+body:not([data-agent="Codex"]).vscode-high-contrast {
+  --cc-well-border: var(--vscode-contrastBorder);
+  --cc-box-divider: var(--vscode-contrastBorder);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  border: 1px solid var(--cc-well-border);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
+  border-top-color: var(--cc-box-divider);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row {
+  margin-top: -6px;
+  border-top: none;
+}

@@ -4563,6 +4563,10 @@ async function main() {
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
        held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */
     if (!real && step('claude-card-folder-names')) await require('./lib/claude-card-folder-names').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code shell call's box with the edge the Claude Code panel's new look gives it, and the line between its
+       command and its output left out under a command of one row, in Dark 2026, Light 2026, both high contrast themes and
+       Dark Modern, on the stand-in claude program (lib/claude-shell-box.js). */
+    if (!real && step('claude-shell-box')) await require('./lib/claude-shell-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

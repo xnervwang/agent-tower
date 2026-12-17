@@ -268,6 +268,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
+  /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
+  ['media', 'claude-shell-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],

@@ -8830,7 +8830,8 @@ body .tool-head .chev {
 body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
-/* Its box is one well without a frame, "$ " and the command, then what it printed on the same fill (chat.js ccShell). */
+/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), without a frame on a
+   Codex page; a Claude Code or OpenCode page gives it the Claude Code panel's edge (claude-row-look.css). */
 body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);
