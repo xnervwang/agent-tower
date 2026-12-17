@@ -30,7 +30,8 @@
  * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
  * at most; past HEAD_SHOWN + HEAD_SPARE lines, while more than HEAD_SPARE would be left out, and with no blank lines
  * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock); the
- * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest).
+ * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest). Each press of the
+ * count shows some more of them after those over it, 40 the first time and twice as many again each time after (unfold).
  *
  * Its functions but paint, clear and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.
@@ -185,6 +186,22 @@
     const kept = keptOver(lines, from);
     if (kept >= from) return null;
     return { head: lines.slice(0, kept).join('\n'), hidden: from - kept, rest: lines.slice(kept, from).join('\n'), tail: lines.slice(from).join('\n'), total };
+  }
+
+  /* How many more of the lines a fold leaves out show after `presses` presses of its count, as the Claude Code panel
+     shows them: 40, then 120, 280 and so on in all. */
+  const STEP_SHOWN = 40;
+  const stepShown = (presses) => STEP_SHOWN * (2 ** presses - 1);
+
+  /* The fold `fold` (foldOf) after `presses` presses of its count: the first stepShown(presses) of the lines it left out
+     go to those over its count, the rest stay left out; null, the whole output, once HEAD_SPARE or fewer would stay. */
+  function unfold(fold, presses) {
+    if (!fold || !presses) return fold;
+    const rest = String(fold.rest || '').split('\n');
+    const shown = Math.min(stepShown(presses), rest.length);
+    if (rest.length - shown <= HEAD_SPARE) return null;
+    const head = [fold.head, ...rest.slice(0, shown)].filter((x, i) => i > 0 || x !== '').join('\n');
+    return { ...fold, head, hidden: rest.length - shown, rest: rest.slice(shown).join('\n') };
   }
 
   /* The count on the button over `n` lines left out, as a Claude Code page words it. */
@@ -375,5 +392,5 @@
   }
 
   return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, dock, copiesRest, trimmed, tailFrom, keptOver,
-    foldOf, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
+    foldOf, unfold, stepShown, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
 }));

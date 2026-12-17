@@ -165,3 +165,27 @@ test('a Claude Code page draws a PowerShell call\'s output as a command\'s, with
   assert.match(body, /CF\.foldOf\(command, text, ps\)/);
   assert.match(body, /ps: ps \? CF\.linesOf\(result\) : undefined/);
 });
+
+/* ---------- a press of the count ---------- */
+
+test('each press of the count shows 40, then 120, 280 in all of the lines left out, the whole once three or fewer would stay', () => {
+  assert.deepEqual([1, 2, 3].map(L.stepShown), [40, 120, 280]);
+  const many = L.foldOf('sh many.sh', out(1234));
+  assert.equal(L.unfold(many, 0), many, 'not pressed, the fold stays');
+  const one = L.unfold(many, 1);
+  assert.deepEqual([one.head, one.hidden, one.rest, one.tail], [out(43), 1186, out(1186, 44), many.tail], 'once: 40 more over the count of the rest');
+  const two = L.unfold(many, 2);
+  assert.deepEqual([one.head.split('\n').length, two.head.split('\n').length, two.hidden], [43, 123, 1106], 'twice: 120 in all');
+  const list = L.foldOf('cat a.txt', out(60));
+  assert.deepEqual(L.unfold(list, 1), { head: out(45), hidden: 15, rest: out(15, 46), total: 60 }, 'a listing\'s first five and 40 more over its count');
+  assert.equal(L.unfold(L.foldOf('cat a.txt', out(48)), 1), null, 'three left: the whole output');
+  assert.notEqual(L.unfold(L.foldOf('cat a.txt', out(49)), 1), null, 'four left: still folded');
+  assert.equal(L.unfold(L.foldOf('sh long.sh', out(12)), 1), null, 'a script\'s four lines left out all show');
+});
+
+test('a Claude Code page counts the presses of a fold\'s count, and a Show more or another page\'s count shows the whole output', () => {
+  const i = PAGE.indexOf('function showOutput(');
+  const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
+  assert.match(body, /entry\.outSteps = !!CF;\n\s*if \(fold && CF && entry\.outPresses\) \{ fold = CF\.unfold\(fold, entry\.outPresses\); if \(!fold\) entry\.outAll = true; \}/);
+  assert.match(PAGE, /if \(entry\.outSteps && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
+});

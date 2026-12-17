@@ -13,7 +13,7 @@
  * quiet ink, its hairline in the theme's hairline colour and Open in editor underlined 2px under its words (sizes within
  * half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
  * five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy of the folded box has
- * all twelve lines and none of the row's words; a press of the count shows the whole output without opening an editor,
+ * all twelve lines and none of the row's words; a press of the count shows 40 more lines without opening an editor,
  * and Find in session finds a word of the lines left out and shows them. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
@@ -183,7 +183,7 @@ async function run(t) {
     await shot('claude-out-fold-04-shown', { features: ['claude-out-fold'], part: common.EDITOR,
       expect: 'The Dark Modern conversation after Find in session went to "line 5 of 12": the long script\'s box shows its twelve lines, "line 1 of 12 prints a few words" to "line 12 of 12: the quick brown fox…" wrapping onto more rows, with no row of a fold and no count in it, Open in editor under the box. Not: "4 more lines", lines 4 to 7 left out.' });
 
-    // OF8. A press of the count shows the whole output and opens no editor. The page's requests to the extension cannot
+    // OF8. A press of the count shows 40 more lines and opens no editor. The page's requests to the extension cannot
     // be watched from here, so the editors it opens are: a press of the listing's Open in editor after it opens one, and
     // the page's requests are handled in order, so by then any the count's press had made would have opened too.
     const opened = () => api('return vscode.workspace.textDocuments.filter((d) => d.uri.scheme === "agent-tower-content").map((d) => d.getText().split("\\n")[0]);');
@@ -197,9 +197,10 @@ async function run(t) {
       return true;
     }, call('many').command);
     check(pressed, 'the count is there to press in the row of the 1234 lines', pressed);
-    const whole = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 1234 && !b.fold ? b : null; }, 10000, 100);
-    check(!!whole && whole.parts.every((p) => p.cls === 'out-line out-wraps') && whole.foot.join('|') === 'Open in editor',
-      'pressed, the box shows its 1234 lines, each wrapping, and Open in editor under it', whole && { n: whole.text.length, foot: whole.foot });
+    /* A press shows 40 more of the lines left out, as the panel shows them, over the row with the count of the rest. */
+    const stepped = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 48 && b.fold ? b : null; }, 10000, 100);
+    check(!!stepped && stepped.fold.more.text === '1,186 more lines' && stepped.text[42] === 'n 43' && stepped.text[43] === 'n 1230',
+      'pressed, the box shows 40 more lines over "1,186 more lines" and the last five', stepped && { n: stepped.text.length, more: stepped.fold && stepped.fold.more });
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.out-foot .out-open').click(); }, call('listing').command);
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);

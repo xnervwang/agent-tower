@@ -4184,7 +4184,10 @@
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
-    const fold = shell && !entry.outAll && !live ? foldOf(result) : null;
+    let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
+    /* On a Claude Code page each press of the count shows some more of the lines left out (ClaudeOutLines.unfold). */
+    entry.outSteps = !!CF;
+    if (fold && CF && entry.outPresses) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
@@ -13748,7 +13751,8 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        entry.outAll = true;
+        if (entry.outSteps && more.textContent !== window.ClaudeOutLines.SHOW_MORE) entry.outPresses = (entry.outPresses || 0) + 1;
+        else entry.outAll = true;
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
       }
