@@ -414,7 +414,7 @@ async function run(t) {
       && held.at !== 'message box' && held.words === 'describes the project' && onWords.items.includes('Quote Reply Text'),
     'given the focus back as the right button opens its menu on words selected in a reply, the page leaves the focus where the press put it and the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
     await shot('pt06b-words-menu', { features: ['menu on selected words'],
-      expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (highlighted) under or beside the menu. The message box at the bottom is empty, with no caret in it and no focus border.' });
+      expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (a grey highlight) beside the menu, with the page\'s small Quote button over them. The message box at the bottom is empty, with no caret in it and no focus border. Not: the words no longer highlighted, or a caret or focus border in the message box.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
     /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
        of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
