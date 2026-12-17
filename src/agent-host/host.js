@@ -70,7 +70,8 @@
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
  *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps }]: `keeps`
- *                                         says that its engine leaves its program running for the next host
+ *                                         says that its engine leaves its program running for the next host. One
+ *                                         made for a page that waits for its first message (standsBy) is not listed
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
@@ -434,6 +435,11 @@ function createHost(deps) {
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
+  /* Whether `rec` was made for a page that waits for its first message, with no thread (a Codex conversation's
+     standsBy(), createSession opts.standby): it is no conversation yet, as Codex lists none before that message, so the
+     host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
+     sessions()). The one that message starts is listed. */
+  const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
@@ -456,6 +462,7 @@ function createHost(deps) {
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
+    if (standsBy(rec)) row.standby = true;
     state.set(rec.key, row);
     review(rec);
     handoff.review();
@@ -1178,7 +1185,7 @@ function createHost(deps) {
       return r === undefined ? null : r;
     },
     conversations() {
-      return [...records.values()].map((rec) => {
+      return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: keepsPrograms(rec.engine) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
@@ -1331,7 +1338,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });

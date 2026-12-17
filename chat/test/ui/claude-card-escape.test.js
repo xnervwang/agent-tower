@@ -52,7 +52,7 @@ const HEAD = "document.addEventListener('keydown', (e) => {";
 const HANDLER = slice('  /* Esc closes the open box or list, and otherwise declines the request', '\n    /* The agent map covers the page');
 const BODY = HANDLER.slice(HANDLER.indexOf(HEAD) + HEAD.length);
 const NAMES = ['openPermission', 'dockedAsk', 'C', 'infoBox', 'bgEl', 'subMenu', 'ctxBox', 'menu', 'outlineOpen', 'outlineEl', 'head', 'composerSet',
-  'RC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
+  'CESC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
   'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk'];
 
 function page(o = {}) {
@@ -74,7 +74,7 @@ function page(o = {}) {
     openPermission: (at) => (at === undefined || card.contains(at) ? entry : null), dockedAsk: () => null, C,
     infoBox: { hidden: !o.infoOpen }, bgEl: { open: false }, subMenu: { hidden: true }, ctxBox: { hidden: true }, menu: null, outlineOpen: false, outlineEl: { hidden: true },
     head: { status: o.status || 'running' }, composerSet: { escapeStops: o.stops === undefined ? true : o.stops },
-    RC: o.rc === undefined ? RC : o.rc, NEW_LOOK: o.newLook === undefined ? true : o.newLook, document: { activeElement: focus }, P,
+    CESC: o.rc === undefined ? RC : o.rc, NEW_LOOK: o.newLook === undefined ? true : o.newLook, document: { activeElement: focus }, P,
     foldedAsks: o.folded ? ['r1'] : [],
     escapeFromDeny: o.realDeny ? o.realDeny(input, calls) : (en) => { calls.push(`escapeFromDeny ${en.item.requestId}`); return o.took === undefined ? true : o.took; },
     mapDetail: '', showDetail: rec('showDetail'), closeInfo: rec('closeInfo'), closeSubMenu: rec('closeSubMenu'), closeCtxBox: rec('closeCtxBox'),
@@ -88,7 +88,7 @@ function page(o = {}) {
   return { calls, prevented: ev.prevented, input };
 }
 
-test('Esc on any of a Claude Code card\'s answers, or on the card, declines it as Esc in its box does, without stopping the turn', () => {
+test('Esc on any of a Claude Code or OpenCode card\'s answers, or on the card, declines it as Esc in its box does, without stopping the turn', () => {
   for (const focus of ['yes', 'second', 'no', 'card']) {
     const r = page({ focus });
     assert.deepEqual([r.calls, r.prevented], [['escapeFromDeny r1'], true], `the focus on ${focus}: the card's Esc, the key taken`);
@@ -106,7 +106,7 @@ test('a folded card, and a held key\'s repeats, take the key and do nothing', ()
 
 test('elsewhere, and on other pages, Esc does what the page\'s Esc does', () => {
   for (const [o, why] of [[{ alt: true }, 'Alt held'], [{ focus: 'input' }, 'the focus in the message box'], [{ focus: 'body' }, 'the focus nowhere in particular'],
-    [{ focus: 'field' }, 'the focus in a text field on the card'], [{ newLook: false }, 'the classic look'], [{ rc: null }, 'not a Claude Code page'],
+    [{ focus: 'field' }, 'the focus in a text field on the card'], [{ newLook: false }, 'the classic look'], [{ rc: null }, 'a Codex page'],
     [{ approval: true }, 'a card asking to approve a tool\'s call'], [{ took: false }, 'a card whose Esc declines nothing']]) {
     const r = page(o);
     assert.deepEqual([r.calls.filter((c) => c !== 'escapeFromDeny r1'), r.prevented], [['stopTurn'], true], `${why}: the turn is stopped`);
@@ -119,7 +119,7 @@ test('elsewhere, and on other pages, Esc does what the page\'s Esc does', () => 
 
 test('with the page\'s own escapeFromDeny: the words go to the message box and the request is answered no without them', () => {
   const fn = slice('  function escapeFromDeny(entry) {', "\n  /* As in Claude Code's panel, the message box takes the focus back 100 ms");
-  const realDeny = (input, calls) => new Function('RC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'answer', `${fn}\nreturn escapeFromDeny;`)(
+  const realDeny = (input, calls) => new Function('CESC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'answer', `${fn}\nreturn escapeFromDeny;`)(
     RC, true, C, { status: 'running' }, { escapeStops: true }, input, (en, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`));
   const r = page({ focus: 'second', words: 'use t2 instead', draft: 'draft words', realDeny });
   assert.deepEqual(r.calls, ['answer deny without words'], 'declined without the words, not stopped');
@@ -127,4 +127,10 @@ test('with the page\'s own escapeFromDeny: the words go to the message box and t
     'the words on a line after the draft, the focus at their end');
   const empty = page({ focus: 'yes', draft: 'draft words', realDeny });
   assert.deepEqual([empty.calls, empty.input.value, empty.input.focused], [['answer deny without words'], 'draft words', true], 'an empty box: the draft as it was');
+});
+
+test('the card takes Esc on a Claude Code and an OpenCode page alike, a Codex page keeping its own', () => {
+  assert.match(PAGE, /const CESC = AGENT !== 'Codex' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
+  assert.match(PAGE, /const onCard = CESC && NEW_LOOK && \(act === 'abort' \|\| act === 'deny'\) \? openPermission\(document\.activeElement\) : null;/);
+  assert.doesNotMatch(slice('  function escapeFromDeny(entry) {', "\n  /* As in Claude Code's panel, the message box takes the focus back 100 ms"), /\bRC\b/, 'escapeFromDeny asks nothing of the Claude Code page alone');
 });
