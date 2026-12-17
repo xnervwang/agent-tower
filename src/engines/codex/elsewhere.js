@@ -49,7 +49,9 @@
  *                      onDidChangeSessions gets { sessionId } for each that changed; and a lock Codex takes or lets go
  *                      of (it makes the conversation's file in thread-writer-locks/ when it takes the lock and removes
  *                      it when it lets go) is told at once, so that a row whose conversation another process has just
- *                      opened is marked before it is clicked.
+ *                      opened is marked before it is clicked. The rows a listing gives again with no app-server
+ *                      read get their places the same way (keptRows), and are watched from then on, so that a row is
+ *                      marked while no Codex program runs for this window.
  *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
  *                      for the confirmation: the rollout and how many sub-agent conversations,
  *                      with their size on disk, or that Codex has none (one sent no message, which Codex never writes
@@ -370,6 +372,26 @@ function create(api) {
         return { elsewhere: [place], ...(runs && info.status !== 'waiting' ? { status: 'working' } : {}) };
       };
       return h.kind === 'exec' ? fields(true) : turnRuns(id, t && t.updatedAt).then(fields);
+    },
+    /* The rows a listing gives again with no app-server read (index.js quietRows, lastListed), changed in place: each
+       one's place from the lock list now, with a turn running there as `codex exec` always has one and as the last
+       reading of the conversation's turns said otherwise; and the rows watched from then on as a listing's are. */
+    keptRows(rows) {
+      listedAt = Date.now();
+      watchLocks();
+      const sn = snapshot();
+      for (const info of Array.isArray(rows) ? rows : []) {
+        const id = String((info && info.id) || '');
+        if (!THREAD_ID.test(id)) continue;
+        const h = api.open.has(id) ? null : holderNow(id, sn);
+        if (!h) { delete info.elsewhere; listed.set(id, ''); continue; }
+        const was = turns.get(id);
+        const runs = h.kind === 'exec' || !!(was && was.running);
+        info.elsewhere = [{ ...h.place, running: runs }];
+        if (runs && info.status !== 'waiting') info.status = 'working';
+        listed.set(id, `${h.place.label}|${runs}`);
+      }
+      scanAgain();
     },
     engine: {
       async describeDeletion(ids, { planDir = '' } = {}) {

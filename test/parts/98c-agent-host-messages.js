@@ -110,6 +110,34 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const k4 = request(A, '', '', 'list');
   const r4 = await resultOf(k4);
   eq(r4 && [r4.outcome, (r4.conversations || []).map((c) => c.key)], ['listed', [`${sid}:${B}`]], 'a list request lists the other conversation the host runs');
+  eq(r4 && (r4.conversations || []).map((c) => [c.open, c.background]), [[false, true]],
+    'which no window shows: it is listed as running in the background, not as open in a window');
+
+  /* The session table's rows as the list takes them, and a Codex conversation with no message yet left out. */
+  {
+    const { indexOf } = H('host-messages.js');
+    const rows = [
+      { sourceId: 's', sessionId: 'bg', open: true, shown: false, running: true },
+      { sourceId: 's', sessionId: 'win', open: true, shown: true, running: true },
+      { sourceId: 's', sessionId: 'listed', open: false, shown: false, running: true },
+      { sourceId: 's', sessionId: 'new', open: true, shown: true, running: true, unstarted: true },
+    ];
+    eq(indexOf(rows).map((c) => [c.sessionId, c.open, c.background, c.unstarted]),
+      [['bg', false, true, false], ['win', true, false, false], ['listed', false, false, false], ['new', true, false, true]],
+      'a row the host runs and no window shows is in the background; one a window shows is open; unstarted is kept');
+    const src = { protocol: 1, id: 's', label: 'S', features: ['messages'], messaging: { generic: true, channels: [] }, madeRequest: async () => true };
+    const reg = { entry: (id) => (id === 's' ? { id: 's', source: src } : null), get: (id) => (id === 's' ? src : null) };
+    const mhome = tmp('host-messages-index');
+    const m = messages.createMessages({ home: mhome, registry: reg, deliver: async () => ({ outcome: 'submitted' }), claimLaterMs: 0,
+      index: () => indexOf([{ sourceId: 's', sessionId: 'me', open: true, shown: true, running: true }].concat(rows)) });
+    const k = messages.writeRequest(mhome, { kind: 'list', from: { sourceId: 's', sessionId: 'me' } });
+    m.pump();
+    const got = await until(() => { try { return JSON.parse(fs.readFileSync(path.join(mhome, messages.DIR, `${k}.result.json`), 'utf8')); } catch (_) { return null; } });
+    eq(got && (got.conversations || []).map((c) => [c.key, c.open, c.background]),
+      [['s:win', true, false], ['s:bg', false, true], ['s:listed', false, false]],
+      'the list puts the one a window shows first, says which runs in the background, and leaves out the Codex one that has had no message yet');
+    m.dispose();
+  }
 
   /* Between stop() and start() nothing is taken. */
   await mail.stop();
