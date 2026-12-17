@@ -93,17 +93,22 @@
   const CSS = `
 .goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 12px -1px; padding: 6px 8px 2px 14px; border-radius: 10px 10px 0 0;
   border: 1px solid var(--rule, var(--vscode-widget-border, transparent)); border-bottom: 0;
-  background: var(--vscode-input-background); color: var(--vscode-foreground); font-size: 12px; min-width: 0; }
+  background: var(--vscode-input-background); color: var(--vscode-foreground); font-size: 13px; line-height: 20px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
-.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; }
+.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 12px; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
-.goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.goal-bar .goal-text { flex: 0 1 auto; min-width: 0; display: flex; overflow: hidden; white-space: nowrap; cursor: pointer; }
 .goal-bar .goal-label { color: var(--vscode-foreground); }
+.goal-bar .goal-text > .goal-label { flex: none; }
+.goal-bar .goal-objective { flex: 0 1 auto; min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+.goal-bar .goal-dot { padding-left: 0.3em; }
 .goal-bar .goal-objective, .goal-bar .goal-figure { color: var(--vscode-descriptionForeground); }
-.goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+.goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; margin-left: -2px; }
 .goal-bar .goal-buttons { display: flex; gap: 4px; margin-left: auto; flex: none; }
-.goal-bar button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
-  border: none; border-radius: 6px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer; }
+.goal-bar button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+  border: none; border-radius: 6px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer;
+  font-size: 14px; }
+.goal-bar button.codicon::before { font-size: 14px; }
 .goal-bar button:hover { background: var(--vscode-toolbar-hoverBackground); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
@@ -140,8 +145,16 @@
     text.className = 'goal-text';
     const label = doc.createElement('span');
     label.className = 'goal-label';
+    /* The objective and the dot after it are cut short together, as on Codex's panel: where the row has no room for the
+       objective, the dot goes with it and the label stays whole beside the figure. */
     const objective = doc.createElement('span');
     objective.className = 'goal-objective';
+    const objectiveWords = doc.createElement('span');
+    const dot = doc.createElement('span');
+    dot.className = 'goal-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    dot.textContent = '•';
+    objective.append(objectiveWords, dot);
     text.append(label, ' ', objective);
     const figure = doc.createElement('span');
     figure.className = 'goal-figure';
@@ -152,16 +165,16 @@
     const stopTimer = () => { if (timer) { clearInterval(timer); timer = 0; } };
     const tick = () => {
       const b = barOf(goal, now());
-      if (b) figure.textContent = `• ${b.figure}`;
+      if (b) figure.textContent = ` ${b.figure}`;
     };
     function draw() {
       const b = barOf(goal, now());
       el.hidden = !b;
       if (!b) { stopTimer(); shown = null; return; }
       label.textContent = b.label;
-      objective.textContent = b.objective;
+      objectiveWords.textContent = b.objective;
       text.title = b.tooltip;
-      figure.textContent = `• ${b.figure}`;
+      figure.textContent = ` ${b.figure}`;
       const key = b.buttons.join(' ');
       if (shown !== key) {
         shown = key;
