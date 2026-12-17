@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them
- * (media/claude-call-marks.css, media/claude-shell-failure.js): a failed command's exit code as the panel's failure
- * pill, its box's edge in a high contrast theme, its output a line at a time with the last line in the error ink, the
- * underline of the words that open something at 75% of their colour, and a row's file link in a dark theme in the
- * page's link colour under the pointer too. None of the rules reaches a Codex page.
+ * On Claude Code and OpenCode pages, call rows follow the official Claude Code panel's current design
+ * (media/claude-call-marks.css, media/claude-shell-failure.js). The page shows a failed command's exit code in a
+ * failure pill and gives the command box an edge in the error text colour in high contrast themes. It draws the failed
+ * command's output as one span per line, with the last line in the error text colour. Clickable text has an underline
+ * at 75% of the text colour. In dark themes, file links in call rows keep the page's link colour on hover. None of the
+ * rules reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

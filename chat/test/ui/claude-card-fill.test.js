@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The colour the text of a Claude Code or OpenCode request card is drawn in besides its change's
- * (media/claude-card-fill.css), as the Claude Code panel's new look draws it: where forced colours are off and a colour
- * can be worked out from another, in a dark theme each line of a command (media/command-lines.js) and the text of a box
- * of what a request is about (P.askedBoxes, drawn by paintAskedBoxes in media/chat.js) at a lightness of at least .76
- * and a chroma of at most .15, each piece from its own colour. Not the "$" of the command's box or the sites a search
- * keeps to (a box's name is not drawn, the box being a group read out by it); not a command read out for a screen
- * reader, which is one run of text with no lines; not in a light or a high contrast theme. A Codex page keeps its own.
+ * To match the Claude Code panel, media/claude-card-fill.css uses relative colours for non-diff text on Claude Code and
+ * OpenCode request cards: in a dark theme with forced colours off and relative colour support, each command line
+ * (media/command-lines.js) and each request summary (P.askedBoxes, drawn by paintAskedBoxes in media/chat.js) uses its
+ * own colour with a lightness of at least .76 and a chroma of at most .15. The rule excludes the command prompt ("$"),
+ * search site restrictions (the box name is a screen reader label for the group and has no visible text), the screen
+ * reader command (a single run of text without line breaks), and light and high contrast themes. A Codex page keeps its
+ * own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

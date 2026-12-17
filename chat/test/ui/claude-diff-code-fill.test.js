@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The colour a change's text is drawn in on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
- * it (media/claude-card-diff.css, drawChange in media/chat.js): where forced colours are off and a colour can be worked
- * out from another, each piece of the text from its own colour; in a light theme all of a change's text, its code, its
- * numbers and its marks, at a lightness of at most .48; in a dark theme the code of a line added or removed at a
- * lightness of at least .78 and a chroma of at most .15, a whole file's text left as it is, and every line of a request
- * card's change at a lightness of at least .76 with the same chroma. A Codex page draws its request card's change so
- * too, and keeps its own call rows.
+ * On Claude Code and OpenCode pages, change text follows the Claude Code panel's current design
+ * (media/claude-card-diff.css, drawChange in media/chat.js). When forced colours are off and the page can derive
+ * colours, it uses each piece of text's own colour as the starting point. In light themes, all change text, including
+ * code, line numbers and marks, has a lightness of at most .48. In dark themes, code on added and removed lines has a
+ * lightness of at least .78 and a chroma of at most .15. Whole-file text keeps its own colour. Every line of a request
+ * card's change has a lightness of at least .76 and a chroma of at most .15 in dark themes. On Codex pages, these
+ * colour rules apply to request card changes; the page keeps its own call rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

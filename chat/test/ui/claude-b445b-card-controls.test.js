@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The states of a Claude Code or OpenCode request card's controls, as the Claude Code panel's new look draws them
- * (media/claude-card-states.css): the fold button with the keys' focus on the faint fill and ringed 2px inside its
- * edge; the fold buttons and a question card's close button under the pointer in a high contrast theme framed by a
- * dashed line of the focus colour 1px inside their edge, on no fill; the answer with the keys' focus in a high
- * contrast theme filled as the main button is there; the pointer over where an answer is kept or over its arrow
- * lighting the arrow's strip and not the answer. Each rule outweighs the one it replaces and comes after it, and a
- * Codex page keeps its own.
+ * /* Claude Code and OpenCode pages use media/claude-card-states.css to match the Claude Code panel's current design
+ * for request cards: keyboard focus gives a fold button a faint fill and a ring 2px inside its edge; in high contrast,
+ * hovered fold buttons and a hovered question card close button have no fill and a dashed outline in the focus colour
+ * 1px inside the edge; in high contrast, an answer button with keyboard focus uses the main button's colours; hovering
+ * the grant location (.perm-place) or the arrow highlights only the arrow strip. Each rule outweighs the one it
+ * replaces and comes after it, and a Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,14 +37,14 @@ test('the sheet comes after the sheets whose rules it replaces', () => {
   assert.ok(at('claude-card-states.css') > at('chat.css'));
 });
 
-test('the fold button with the keys focus is on the faint fill, ringed 2px inside its edge', () => {
+test('the fold button with keyboard focus is on the faint fill, with an outline 2px inside its edge', () => {
   const d = of(STATES, `${CARD} .perm-fold:focus-visible`);
   assert.equal(d.outline, 'var(--at-focus-outline)');
   assert.equal(d['outline-offset'], '-2px');
   assert.equal(d.color, 'var(--cc-primary)');
   assert.equal(d.background, 'linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised)');
   assert.equal(of(STATES, `${HC} .perm-fold:focus-visible`).background, 'var(--at-raised)');
-  /* As heavy as the rule under the pointer and later, which draws it on the same fill in the same ink. */
+  /* At least as specific as the :hover rule, which comes later and sets the same background and colour. */
   assert.ok(compare(specificity(`${CARD} .perm-fold:focus-visible`), specificity(`${CARD} .perm-fold:hover`)) >= 0);
 });
 
@@ -60,14 +59,14 @@ test('in a high contrast theme the fold and close buttons under the pointer are 
   assert.equal(ask.outline, '1px dashed var(--at-accent)');
   assert.equal(ask['outline-offset'], '-1px');
   assert.equal(ask.background, 'none');
-  assert.ok(heavier(askSel, '.q-card-fold:hover'), 'over chat.css\'s fill under the pointer');
+  assert.ok(heavier(askSel, '.q-card-fold:hover'), 'more specific than chat.css\'s hover fill');
   assert.ok(of(CHAT, '.q-card-fold:hover').background, 'chat.css fills it under the pointer');
-  /* The focus colour the line is drawn in is the theme's focus border in a high contrast theme. */
+  /* In a high contrast theme --at-accent, the colour of the focus line, is the theme's focus border. */
   const hcRoot = CHAT.filter((r) => r.selector === 'body.vscode-high-contrast' && r.decl['--at-accent']);
   assert.ok(hcRoot.some((r) => r.decl['--at-accent'] === 'var(--vscode-focusBorder)'));
 });
 
-test('in a high contrast theme the answer with the keys focus is filled as the main button is there', () => {
+test('in a high contrast theme an answer with keyboard focus is in the main button\'s colours', () => {
   const sel = `${HC} ${ANSWER}:focus:enabled`;
   const d = of(STATES, sel);
   assert.equal(d.background, 'var(--at-main-button-fill)');
@@ -76,8 +75,8 @@ test('in a high contrast theme the answer with the keys focus is filled as the m
   const dark = of(STATES, `${HC_DARK} ${ANSWER}:focus:enabled`);
   assert.equal(dark.background, 'var(--cc-main-fill)');
   assert.equal(dark.color, 'var(--cc-main-text)');
-  /* It outweighs the high contrast rules for every answer, the lit one and the one under the pointer. */
-  /* claude-look.css gives those rules to every page but a Codex page's link card (codex-101-all). */
+  /* At least as specific as claude-look.css's high contrast rules for an answer, the primary answer and a hovered answer.
+     claude-look.css sets those rules on request cards of every page except a Codex link card (.cx-link). */
   const LOOK_HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link)';
   for (const over of [`${LOOK_HC} ${ANSWER}`, `${LOOK_HC} .perm-actions > button.primary[data-decision]`, `${LOOK_HC} ${ANSWER}:hover:enabled`]) {
     assert.ok(LOOK.some((r) => r.selector === over), over);
@@ -87,11 +86,11 @@ test('in a high contrast theme the answer with the keys focus is filled as the m
   assert.equal(of(STATES, `${HC} .perm-actions > button[data-esc="Esc"]:focus:enabled::after`).color, 'inherit');
 });
 
-test('the pointer over where an answer is kept or over its arrow lights the arrow and not the answer', () => {
+test('with the pointer on an answer\'s place or its arrow, the arrow is highlighted and the answer is not', () => {
   const sel = `${CARD} ${ANSWER}:not(.primary):not(:focus):has(.perm-place:hover, > .perm-more:hover)`;
   assert.equal(of(STATES, sel).background, 'transparent');
   assert.ok(heavier(sel, `${CARD} ${ANSWER}:hover`));
-  assert.ok(heavier(sel, `${HC} ${ANSWER}:hover:enabled`), 'over the high contrast fill under the pointer');
+  assert.ok(heavier(sel, `${HC} ${ANSWER}:hover:enabled`), 'more specific than the high contrast hover fill');
   const arrow = `${CARD} ${ANSWER}:has(.perm-place:hover) > .perm-more`;
   assert.equal(of(STATES, arrow).background, 'color-mix(in srgb, currentColor 12%, transparent)');
   assert.equal(of(LOOK, `${CARD} ${ANSWER} > .perm-more:hover`).background, 'color-mix(in srgb, currentColor 12%, transparent)');

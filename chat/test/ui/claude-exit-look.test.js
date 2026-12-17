@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The box of a program that quit on a Claude Code page (media/claude-exit-look.css), laid out as the Claude Code
- * panel's new look lays out its error banner: the error mark 16px across 11px in from the box's edge, level with the
- * words' first line; × in its 24px button 6px in from the box's right edge and 6px after the words, half a line of the
- * panel's 12/13 text less 4px under the box's edge; Show logs and Troubleshooting at the panel's secondary size, in its
- * quiet ink on a notice, underlined 2px under the words in 75% of that ink, on a line of their size 3px under Details
- * or 7px under an open output; Details right under the words, at that size. The sheet comes after chat.css and
- * claude-row-look.css, whose rules for the box it adds to, and only reaches a Claude Code page: an OpenCode page and a
- * Codex page keep chat.css's.
+ * On the Claude Code page, media/claude-exit-look.css styles the process exit banner to match the current error banner
+ * in the Claude Code panel. The error icon is 16px wide and sits 11px from the left edge, aligned with the first line
+ * of text. The 24px close button (×) sits 6px from the right edge with a 6px gap after the text. Its top offset is half
+ * the line height of the panel's 12/13 text minus 4px. Show logs and Troubleshooting use the panel's secondary text
+ * size and quiet notice text colour. Their underline has a 2px offset and uses the text colour at 75% opacity. The line
+ * height equals the font size, with a 3px gap below Details or a 7px gap below expanded output. Details right under the
+ * words, at that size. The stylesheet loads after chat.css and claude-row-look.css and extends their banner rules only
+ * on the Claude Code page. The OpenCode and Codex pages keep the banner styles from chat.css.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * The colours of a change's lines and the counts of a call's row on a Claude Code or OpenCode page, as the Claude Code
- * panel's new look works them out (media/chat.css --at-diff-add-bg and --at-diff-del-bg, media/claude-diff-colors.css,
- * and changeLabel in media/chat.js): an added line on the theme's inserted fill turned towards green, a removed line on
- * its removed fill, each with the panel's alpha, a light theme's from its line fills and a high contrast theme's none;
- * the marks of the lines and the counts in the panel's green and red, a removed line's mark lifted in a dark theme and
- * every mark held dark in a light one (by the box of the change's lines), a change not applied marked in the quiet
- * ink, on a request card held to a lightness that reads on the card and, not applied, in the text colour, semibold in
- * a high contrast theme; and the counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page
- * keeps its own on its call rows; its request card's fills, marks and numbers are the other pages' (claude-look.css,
- * claude-diff-colors.css).
+ * On Claude Code and OpenCode pages, diff lines and call-row counts follow the official Claude Code panel's design. In
+ * media/chat.css, --at-diff-add-bg uses the theme's inserted-line background tinted toward green. --at-diff-del-bg uses
+ * the theme's removed-line background. Both use the panel's alpha. In light themes, both backgrounds come from the
+ * theme's line fills. In high contrast themes, diff lines have no fill. With media/claude-diff-colors.css, line marks
+ * and counts use the panel's green for additions and red for removals. In dark themes, removed-line marks use a lighter
+ * red. In light themes, the diff container keeps all marks dark. Unapplied changes use the quiet text colour. Request
+ * cards limit the lightness of marks and counts for readability against the card background. They use the card's text
+ * colour for unapplied changes and semibold text in high contrast themes. changeLabel in media/chat.js formats counts
+ * as "+1 −1", with a minus sign for removals and grouped thousands. A Codex page keeps its own on its call rows; its
+ * request card's fills, marks and numbers are the other pages' (claude-look.css, claude-diff-colors.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

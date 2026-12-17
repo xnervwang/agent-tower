@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * A Claude Code request card that stands exactly 6px over the message box, an MCP tool's grant named "this tool", and a
- * folded question card's fold button at the end of its row, as the Claude Code panel's new look draws them
- * (media/claude-card-gap.js and .css, media/chat.js allowLabel, media/claude-folded-ask.css): the card and the button to
- * the latest message take in what the bar under the log has over the whole pixels of the log's padding; a grant of a
- * whole MCP tool alone, of a server other than the panel's own, says "this tool" in place of the tool's name in bold,
- * the rule its tooltip; and the fold button of a folded question card keeps no room after it, where the cancel button
- * it hides stood.
+ * The Claude Code page follows the official Claude Code panel's design. In media/claude-card-gap.js and .css, the
+ * request card and the button to jump to the latest message account for the fraction of the bottom bar's height beyond
+ * the log's whole-pixel padding. The request card sits exactly 6px above the message box. In media/chat.js, allowLabel
+ * uses "this tool" in place of the bold tool name when a grant covers exactly one whole MCP tool from a server other
+ * than the panel's own. The tooltip shows the rule. In media/claude-folded-ask.css, the fold button sits at the end of
+ * the folded question card's row. The hidden cancel button takes up no space.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

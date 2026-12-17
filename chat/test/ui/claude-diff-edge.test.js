@@ -4,17 +4,16 @@
 
 'use strict';
 /*
- * The left edge of a change's lines on a Claude Code or OpenCode page, in a call's row and on a request card
- * (media/claude-card-diff.css), as the Claude Code panel's new look draws it: every line's text 10px in; a line added or
- * removed with a clear 2px edge in those 10px, drawn in a high contrast theme as a 3px bar in the green of an added line
- * or the red of a removed one while the change is applied; in one column, a 1px red line over the first of a run of
- * removed lines and under the last of it where that is not the box's edge, with 2px more under the last; nothing of it
- * for a whole file's text or a change not applied. A Codex page draws its request card's lines so too, and keeps its
- * own call rows' lines.
- *
- * The changes are drawn by the page's own drawChange (cut out of media/chat.js as claude-whole-file.test.js does), and
- * the rules of the page's style sheets that set a line's edge or space are matched against the drawn lines and cascaded
- * by specificity and order, the sheets in the order the page loads them, to what each line is drawn with.
+ * On Claude Code and OpenCode pages, media/claude-card-diff.css follows the official Claude Code panel's design for
+ * applied changes in call rows and request cards. Each line's text starts 10px from the left edge. Added and removed
+ * lines reserve 2px of that inset for a transparent border. In a high contrast theme, the border is a 3px bar: green
+ * for additions and red for removals. In a single column, each run of removed lines has a 1px red line above the first
+ * line and below the last, except where that line would coincide with the box's edge. The last removed line has 2px of
+ * extra space below it. These styles do not apply to whole-file text or unapplied changes. The Codex page uses the same
+ * styles for request cards and keeps its own line styles for call rows. The test renders changes with the page's
+ * drawChange function, extracted from media/chat.js as in claude-whole-file.test.js. It matches the page's border and
+ * spacing rules against the rendered lines and resolves them by specificity and source order, using the same stylesheet
+ * load order as the page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * Tests for the notes a Claude Code or OpenCode page draws as the Claude Code panel's new look does
- * (media/claude-command-note.css, media/chat.js fillOther and notesOnly): a command's answer the program gives as a
- * note, /rename's "Session renamed to: ...", is a short dash and its words small in the quiet ink, with no time, no
- * delay and no figures under its turn; the line under a /clear whose words were not sent is one too, under the /clear
- * drawn as your message, which offers nothing to fork, rewind or edit (showRewind; index.js nothingToFork). And a
- * message the program recorded as a command it ran has its name in the command font before the page knows the
- * program's commands (media/page-extras.js sentCommandName, chat.js userWords).
+ * Claude Code and OpenCode pages use the Claude Code panel's note style (media/claude-command-note.css, media/chat.js
+ * fillOther and notesOnly): a command response such as /rename's "Session renamed to: ..." appears as a short dash
+ * followed by small, muted text, with no time, delay or figures below the turn; when the text of /clear was not sent,
+ * the line below it uses the same note style, and /clear appears as a user message with no fork, rewind or edit action
+ * (showRewind; index.js nothingToFork). And a message the program recorded as a command it ran has its name in the
+ * command font before the page knows the program's commands (media/page-extras.js sentCommandName, chat.js userWords).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

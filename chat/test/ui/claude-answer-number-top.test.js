@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * Where the number of an answer stands on an open request card of a Claude Code or OpenCode page, as the Claude Code
- * panel's new look puts it: at the answer's top, inside its 5px top padding, one line of the words high, so that it is
- * level with the first line of an answer whose words wrap onto two or more lines. The answer stays a row whose words,
- * Esc and arrow keep to its middle; only the number goes to its top (media/claude-look.css). Worked out the way the
- * page's style sheets cascade (media/*.css in the order chat/src/ui/page-files.js loads them, each rule's specificity,
- * then its place), for an answer of each kind of card in each theme; a Codex page's request card has it too, but not a
- * Codex card that opens a link, whose answers stand side by side unnumbered.
+ * On open request cards, the Claude Code and OpenCode pages follow the Claude Code panel's design: the answer number
+ * sits at the top of the button's content area, just below its 5px top padding, and is one line of text high so it
+ * aligns with the first line when the text wraps. In media/claude-look.css, the answer row keeps its text, Esc and
+ * arrow vertically centered. The test resolves the cascade for an answer on each card type in each theme, using the
+ * media/*.css load order from chat/src/ui/page-files.js, rule specificity and source order; Codex request cards use the
+ * same number alignment, while Codex cards that open links have unnumbered answers side by side.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -255,7 +254,7 @@ test('the rule puts the number at the answer\'s top, and the reader follows the 
   for (const p of ['line-height', 'font', 'font-size', 'padding', 'padding-top', 'margin', 'margin-top', 'position', 'top']) {
     assert.ok(!(p in mine[0].decl), `it leaves ${p} as it was, the number one line of the words high where the words start`);
   }
-  assert.ok(NUMBER.startsWith(P) && NUMBER.includes(':not(.settled, .cx-link)'), 'every page, but a Codex card that opens a link');
+  assert.ok(NUMBER.startsWith(P) && NUMBER.includes(':not(.settled, .cx-link)'), 'on every page except on a Codex card that opens a link');
 });
 
 for (const agent of ['Claude Code', 'OpenCode']) {
@@ -285,11 +284,11 @@ for (const agent of ['Claude Code', 'OpenCode']) {
   }
 }
 
-test('no rule for the number reaches a Codex link card or an answered card, and a Codex request card has it', () => {
+test('the number rule does not apply to a Codex link card or an answered card, and does apply to a Codex request card', () => {
   const rule = complex(NUMBER.replace(/::before$/, ''));
   for (const [, classes] of THEMES) {
     const codex = answer([...classes, 'cx-tl'], 'Codex', ['permission'], 'allowSession');
-    assert.ok(matches(rule, codex, codex.length - 1), 'the rule reaches a Codex request card');
+    assert.ok(matches(rule, codex, codex.length - 1), 'the rule applies to a Codex request card');
     assert.equal(cascaded(codex, 'align-self', true).value, 'flex-start', 'a Codex request card has its number at the top');
     for (const [chain, what] of [
       [answer([...classes, 'cx-tl'], 'Codex', ['permission', 'cx-link'], 'allowSession'), 'a Codex link card'],

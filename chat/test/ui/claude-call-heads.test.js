@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * Tests for a call's row and box on a Claude Code page as the Claude Code panel's new look writes them, the parts
- * media/claude-call-heads.js, media/claude-call-heads.css, media/tool-file-row.js and their wiring in media/chat.js
- * take care of: a folder's characters that draw nothing written as \u{XXXX} and boxed; a failed command's and an MCP
- * call's words as one run of text that keeps room for the words at the right of its first line; the dot after an MCP
- * call's name and what the call works on in a part of its own after the tool's words; an MCP call's input under
- * Request a field to a line; a PowerShell call drawn as a Bash call is.
+ * The extension's chat page follows the official Claude Code panel's design for call rows and boxes when the page
+ * connects to Claude Code. These tests cover media/claude-call-heads.js, media/claude-call-heads.css,
+ * media/tool-file-row.js and their wiring in media/chat.js. The page shows each nonprinting character in a folder name
+ * as a boxed \u{XXXX} escape. Failed commands and MCP calls each use a single text run with room for the text at the
+ * right of the first line. For an MCP call, a dot ends the call name, and what the call works on goes in a separate
+ * element after the tool text. Under Request, the page shows one MCP input field per line. It renders PowerShell calls
+ * the same way as Bash calls.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

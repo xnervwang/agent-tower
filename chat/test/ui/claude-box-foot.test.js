@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The room under an open call's box on a Claude Code or OpenCode page (media/claude-box-foot.css), as the Claude Code
- * panel's new look leaves it: the next row 9.5px under the box, so its name is 16.5px under it, and a reply's words
- * 26.5px under it, 12px into their row; a thinking row next and a reply that remarks on the call after it keep their
- * own room, and a Codex page keeps chat.css's. And a declined or stopped command's box in a high contrast theme, which
- * keeps the contrast border where a failed command's has the error text's colour (media/claude-call-marks.css).
+ * /* On Claude Code and OpenCode pages, media/claude-box-foot.css follows the Claude Code panel's spacing below an open
+ * call box: the next row starts 9.5px below the box, its name sits 16.5px below the box, and reply text starts 26.5px
+ * below the box (12px into the reply row); a thinking row that follows the call and a reply that comments on the call
+ * each keep their own spacing, while Codex pages use the spacing from chat.css. /* In a high contrast theme,
+ * media/claude-call-marks.css keeps the contrast border on declined and stopped command boxes and uses the error text
+ * colour for the border on a failed command box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,7 +39,7 @@ const WORDS_IN_REPLY = 12;
 test('the next row starts 9.5px under an open call\'s box, so its name is 16.5px under it, as on the panel', () => {
   const room = px(of(FOOT, ROW)['padding-bottom']);
   assert.equal(room, 9.5);
-  assert.equal(room + NAME_IN_ROW, 16.5, 'the panel\'s next row has its name 16.5px under the box');
+  assert.equal(room + NAME_IN_ROW, 16.5, 'on the panel the next row\'s name is 16.5px under the box');
   assert.equal(px(of(CHAT, `${ANY}[data-next="row"]`)['padding-bottom']), 12, 'chat.css keeps its 12px, which this replaces');
   assert.ok(compare(specificity(ROW), specificity(`${ANY}[data-next="row"]`)) >= 0, 'as specific as chat.css\'s rule, and later');
   assert.ok(at('claude-box-foot.css') > at('chat.css') && at('claude-box-foot.css') > at('claude-call-box.css'), 'after chat.css and claude-call-box.css');
@@ -47,12 +48,12 @@ test('the next row starts 9.5px under an open call\'s box, so its name is 16.5px
 test('a reply\'s words come 26.5px under an open call\'s box, as on the panel', () => {
   const room = px(of(FOOT, REPLY)['padding-bottom']);
   assert.equal(room, 14.5);
-  assert.equal(room + WORDS_IN_REPLY, 26.5, 'the panel\'s reply has its words 26.5px under the box');
-  assert.equal(px(of(CHAT, 'body .msg.reply.tl').padding.split(' ')[0]), 10, 'a reply\'s row still starts its words 10px down');
+  assert.equal(room + WORDS_IN_REPLY, 26.5, 'on the panel a reply\'s text starts 26.5px under the box');
+  assert.equal(px(of(CHAT, 'body .msg.reply.tl').padding.split(' ')[0]), 10, 'a reply\'s row keeps chat.css\'s 10px top padding');
   assert.ok(compare(specificity(REPLY), specificity(`${ANY}[data-next="reply"]`)) > 0, 'over chat.css\'s 20px');
 });
 
-test('a thinking row next keeps its own room, and a Codex page chat.css\'s', () => {
+test('a thinking row after the box keeps its own space, and a Codex page keeps chat.css\'s', () => {
   const thinking = `${CC} ${ANY}[data-next="row"]:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl)`;
   assert.equal(px(of(CHAT, thinking)['padding-bottom']), 9.6, 'chat.css\'s room before a thinking row');
   assert.ok(compare(specificity(thinking), specificity(ROW)) > 0, 'which wins over this sheet\'s');

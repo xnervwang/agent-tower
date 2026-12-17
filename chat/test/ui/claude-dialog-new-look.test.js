@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The Context usage, Account and usage, Rewind and MCP servers dialogs and the box over the context ring where the page
- * follows Claude Code's panel, as its new look draws them (media/context-usage.css, media/claude-look.css,
- * media/claude-extras.css, media/claude-composer-footer.css), the Rewind list's current row and the place of the box
- * over the ring (media/claude-extras.js, media/chat.js).
+ * The chat page follows the current design of the Claude Code panel for the Context usage, Account and usage, Rewind
+ * and MCP servers dialogs and the box over the context ring (media/context-usage.css, media/claude-look.css,
+ * media/claude-extras.css, media/claude-composer-footer.css). The page uses media/claude-extras.js and media/chat.js
+ * for the current row in the Rewind list and the position of the box over the ring.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

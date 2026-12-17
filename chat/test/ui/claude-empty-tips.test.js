@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The line under the wordmark of a Claude Code page's empty page (media/claude-empty-tips.js): the host's first line
- * until a message has been sent from a Claude Code page, one of the Claude Code panel's tips at random after that, its
- * keys as key caps (media/claude-empty-page.css); chat.js draws it as the page starts and marks the storage as it
- * sends.
+ * On startup, chat.js draws a line under the wordmark on an empty Claude Code page. It is the host's first line until a
+ * Claude Code page sends a message. chat.js records the send in storage. After that, the page shows a tip chosen at
+ * random from the Claude Code panel's tips (media/claude-empty-tips.js). media/claude-empty-page.css displays the keys
+ * in the tip as key caps.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The names of the fields of an MCP server's form on a Claude Code page (media/claude-extras.js mcpFieldOf,
- * media/claude-mcp-form-card.css), as the Claude Code panel's new look names them: in the primary ink at a weight of 500,
- * a pixel under the chat's text, with "(optional)" after an optional one in the quiet ink at the regular weight, rather
- * than claude-extras.css's small grey bold name. The window test is lib/claude-mcp-form-card.js.
+ * The Claude Code page follows the official Claude Code panel's design for MCP server form labels (mcpFieldOf in
+ * media/claude-extras.js, media/claude-mcp-form-card.css). The labels use the primary ink at weight 500, with a font
+ * size 1px smaller than the chat text. This overrides the small, grey, bold labels from claude-extras.css. Optional
+ * field labels end with "(optional)" in the quiet ink at regular weight. The window test is
+ * lib/claude-mcp-form-card.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,19 +26,19 @@ function rule(sel) {
   return CSS.slice(i, CSS.indexOf('\n}', i));
 }
 
-test('a field\'s name is in the primary ink at 500, a pixel under the chat\'s text', () => {
+test('a field\'s name is in the primary text colour at weight 500, 1px smaller than the chat text', () => {
   const r = rule(`${CARD} .cl-mcp-label`);
   for (const d of ['font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);', 'font-weight: 500;', 'color: var(--cc-primary);']) assert.ok(r.includes(d), d);
   assert.doesNotMatch(r, /--muted|--small/);
 });
 
-test('"(optional)" after a field\'s name is in the quiet ink at the regular weight', () => {
+test('"(optional)" after a field\'s name is in the quiet text colour at regular weight', () => {
   const r = rule(`${CARD} .cl-mcp-label > span`);
   for (const d of ['font-weight: 400;', 'color: var(--at-ink-quiet);']) assert.ok(r.includes(d), d);
   assert.ok(EXTRAS.includes("const name = el('span', 'cl-mcp-label', f.label);"), 'a field\'s name is a span of class cl-mcp-label');
   assert.ok(EXTRAS.includes("if (!f.required) name.append(el('span', '', ' (optional)'));"), '"(optional)" is a span inside it');
 });
 
-test('the rules come after claude-extras.css, whose rules for the name they replace', () => {
+test('the sheet loads after claude-extras.css, whose rules for the field name it replaces', () => {
   assert.ok(at('claude-mcp-form-card.css') > at('claude-extras.css'));
 });

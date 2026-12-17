@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Where the dot of a Claude Code or OpenCode page's call and answered question sits (media/chat.css). On a Claude Code
- * page on the middle of the row's first line, as the Claude Code panel's new look puts a row's dot half the line's
- * height down (.5lh): the line of the row's time and figures written over the name, or the name's where the settings
- * leave that line nothing to show; the line down the rows 7px clear of that middle on either side (--dot-mid). On an
- * OpenCode page level with the row's name, the name being the anchor of the dot and of the line down the rows. A Codex
- * page, a subagent's row and the other rows keep their dot where it was.
+ * In media/chat.css, dot placement for calls and answered questions depends on which agent the page uses. The Claude
+ * Code page follows the Claude Code panel by centering the dot .5lh from the top of the first line (the time and
+ * figures above the name, or the name itself when settings hide those details) and leaving 7px between the dot's center
+ * and the vertical line above and below it (--dot-mid). On the OpenCode page, the row's name anchors both the dot and
+ * the vertical line connecting the rows. These placement rules apply only to those rows on Claude Code and OpenCode
+ * pages and exclude subagent rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

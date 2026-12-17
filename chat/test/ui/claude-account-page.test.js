@@ -195,9 +195,9 @@ test('a claude.ai sign-in\'s bars show the percent used and when they reset, and
   assert.deepEqual(p.links, ['https://claude.ai/settings/usage']);
 });
 
-/* The dialog's look on a Claude Code page (media/claude-look.css), as the panel's new look: a box 426px wide, the
-   headings Account and Usage clipped away for the eye, the sign-in's value 6.5em from its label, the session's figures
-   at the right, Usage by model a heading. */
+/* On a Claude Code page, media/claude-look.css gives the dialog the same layout as the current Claude Code panel.
+   The dialog is 426px wide. The page visually clips the Account and Usage headings and places the sign-in value
+   6.5em from its label. It aligns the session figures to the right and uses "Usage by model" as a heading. */
 test('the Account and usage dialog is laid out as the panel\'s new look', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (sel) => {

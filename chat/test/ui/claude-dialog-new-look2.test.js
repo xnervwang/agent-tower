@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Add MCP server form, the line a change of MCP servers says, the magnifier of the MCP servers filter and of the
- * Plugins search, and the Permission rules, Memory and Plugins dialogs where the page follows Claude Code's panel, as
- * its new look draws them (media/claude-extras.css, media/claude-extras.js).
+ * The page follows Claude Code's panel design for the Add MCP server form, the message shown when MCP servers change,
+ * the magnifying glass icons in the MCP servers filter and Plugins search, and the Permission rules, Memory and Plugins
+ * dialogs (media/claude-extras.css, media/claude-extras.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

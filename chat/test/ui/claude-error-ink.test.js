@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The Claude Code panel's error ink on a Claude Code or OpenCode page (media/claude-error-ink.css): the panel's formulas
- * for its error colour and for words in it, from the theme's error colour, in a dark, a light and both high contrast
- * themes; an error's severity in a getDiagnostics call's box (media/chat.js showProblems) drawn in it. The sheet comes
- * after chat.css, whose colour for the severity it replaces, and after claude-look.css, whose lift it reads; none of
- * its rules reaches a Codex page, which keeps the theme's error colour, but its tokens, given to a Codex page's shell
- * call's row and request card.
+ * On Claude Code and OpenCode pages, media/claude-error-ink.css follows the Claude Code panel's formulas for deriving
+ * the error colour and error text colour from the theme's error colour in dark, light and both high contrast themes;
+ * the error severity in the getDiagnostics box uses the error text colour (media/chat.js showProblems). The sheet loads
+ * after chat.css and claude-look.css to override the severity colour from chat.css and use the lift from
+ * claude-look.css; on a Codex page, only the sheet's tokens apply to the shell call row and request card, and the page
+ * keeps the theme's error colour.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

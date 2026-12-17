@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The height of a call row's and an answered question's time line on a Claude Code or OpenCode page where anchor-scope
- * is not supported (media/claude-dot-meta.js), which chat.css adds to the fallback of the row's dot there, so that the
- * dot stays level with the row's name under its time line: it is watched only where it is needed, from the observers'
- * sizes, written on the row only when it changes and not at all while the line shows nothing.
+ * On a Claude Code or OpenCode page, in a call row or an answered question, the dot lines up with the row's name below
+ * the time line. On pages without anchor-scope support, chat.css adds the time line's height to the dot's fallback
+ * offset. media/claude-dot-meta.js watches the time line only where the fallback needs its height. It uses the sizes
+ * reported by the observers and writes the height on the row only when it changes. It skips the write while the time
+ * line is empty.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
