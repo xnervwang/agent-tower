@@ -8,8 +8,8 @@
  *  - of a turn, a question of Codex's own (request_user_input) comes before an approval, and an approval before an
  *    MCP server's form, the latest of each kind first;
  *  - the others wait out of sight in the log: an approval hidden where it was asked, and a question's card moved from
- *    the dock (where chat.js puts it) back to its hidden place there, so that no key answers a request that is not
- *    shown;
+ *    the dock over the message box (where chat.js puts it) back to its hidden place in the log, so that no key
+ *    answers a request that is not shown;
  *  - once the one shown is answered, the next appears; a request answered while it waited is left to chat.js.
  */
 const test = require('node:test');
@@ -197,7 +197,7 @@ test('a request answered while it waited its turn: left to chat.js', () => {
   assert.deepEqual(r.shown(), ['a2']);
 });
 
-test('an MCP server\'s form waits for both, then takes the box\'s place', () => {
+test('an MCP server\'s form waits for the question and the approval, then takes the box\'s place', () => {
   const p = page();
   const ev = [form('f1', 'docs', 2), approval('p1', 3), ask('a1', 4)];
   p.show(ev);

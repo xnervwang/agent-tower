@@ -8,16 +8,16 @@
  * the approval mode's menu and hovers as Codex's page draws them:
  *
  *   the menu's edge        two 0.5px rings and Codex's extra large shadow (8px down, 16px soft) round its surface,
- *                          which blurs what is under it by 8px. Its question is set on 16px lines
- *   Full access            picked in the menu, it opens Codex's dialog inside the page, over the dimmed page, modal
- *                          and of a fixed size, with its title, its three kinds each with a coloured icon, Learn more,
- *                          Cancel and Confirm. While the dialog is open the button still shows the mode in use; Cancel
- *                          and a click beside it leave the mode as it was, Confirm turns Full access on, and no VS Code
- *                          dialog asks
+ *                          which blurs what is under it by 8px. Its heading question is set on 16px lines
+ *   Full access            picked in the menu, it opens Codex's dialog inside the page, over the dimmed page, modal and
+ *                          of a fixed size, with its title, its three kinds of access each with a coloured icon, Learn
+ *                          more, Cancel and Confirm. While the dialog is open the approval mode's button still shows
+ *                          the mode in use; Cancel and a click beside the dialog leave the mode as it was, Confirm
+ *                          turns Full access on, and no VS Code dialog asks
  *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground as
- *   theme                  its background and the dropdowns' colour as its text
+ *   theme                  its background and the dropdowns' background colour as its text
  *
- * The unit check chat/test/ui/codex-panel-cx101menu.test.js reads the same rules and the page's code for them.
+ * The unit check chat/test/ui/codex-panel-cx101menu.test.js reads the same CSS rules and the page's code for them.
  */
 const cx = require('./cx-timeline-rows');
 
@@ -108,7 +108,7 @@ async function run(t) {
       && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] === 24 && c.iconBox[1] === 24),
       'it lists Codex\'s three kinds of access, each after its 24px coloured icon', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
-      && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
+      && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm with its warning mark', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });
     check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal: the dimmed layer takes the clicks beside it, and it cannot be resized', d && { cover: d.coverTakes, resize: d.resize });
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
@@ -136,7 +136,7 @@ async function run(t) {
       await chat.click('.cx-fa-confirm', { timeout: 5000 }).catch(() => {});
       const on = await until(async () => { const x = await chat.evaluate(readDialog); return x && !x.open && x.button === 'Full access' ? x : null; }, 10000);
       check(!!on, 'Confirm closes it and the approval mode is Full access', on || await chat.evaluate(readDialog));
-      /* Back to Ask for approval, which asks nothing. */
+      /* Back to Ask for approval, which needs no confirmation. */
       if (on && (await openMenu())) {
         await chat.click('.cx-pop.cx-modes .cx-pop-item:not(.warn)', { timeout: 5000 }).catch(() => {});
         await until(async () => { const x = await chat.evaluate(readDialog); return x && x.button === 'Ask for approval' ? true : null; }, 10000);
@@ -152,7 +152,7 @@ async function run(t) {
     await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
     const tip = await until(() => chat.evaluate(readTip), 5000);
     check(!!tip && tip.light && tip.bg === tip.fg && tip.colour === tip.dd,
-      'in Light 2026 the approval mode\'s hover has the theme\'s foreground as its background and the dropdowns\' colour as its text, as Codex\'s tooltip does in that theme', tip);
+      'in Light 2026 the approval mode\'s hover has the theme\'s foreground as its background and the dropdowns\' background colour as its text, as Codex\'s tooltip does in that theme', tip);
     await shot('cx101menu-3-light-hover', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A Codex conversation in a tab in a light theme; over the approval mode\'s button in the row under the message box a small rounded hover box, dark with light words, "Change permissions".' });
   } finally {

@@ -33,8 +33,8 @@ const OFFICIAL = Object.freeze({
   changes: Object.freeze({ viewBox: '0 0 24 24', paths: 3, digest: 'c177e978b8d54f01' }),
   undo: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '5e199d7724d4748a' }),
   reapply: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '215d729463fa56e4' }),
-  /* The arrow up and out to the right after View changes, in the counts' place while the pointer is on the card's
-     head. */
+  /* The arrow up and out to the right after View changes, in place of the card's line counts while the pointer is on
+     the card's head. */
   viewChanges: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'dea4c85376d70799' }),
   /* The hook drawn before the "Hook feedback" label under a hook's feedback. */
   hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
@@ -48,7 +48,7 @@ const OFFICIAL = Object.freeze({
   /* The card of a long paste over the message box: four corners round two lines. */
   pastedText: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'e88f5973579a4907' }),
   /* The spinner Codex shows while it waits for something (Undo shows it while a press is being handled): a ring under
-     an arc, the ring drawn at 30%. */
+     an arc, the ring at 30% opacity. */
   spinner: Object.freeze({ viewBox: '0 0 24 24', paths: 2, digest: '7b9a04494a19592f' }),
   /* A blocked turn's suggestions: the arrow curving round to the right before each one (the status line before them
      has `hand`). */
@@ -59,16 +59,18 @@ const OFFICIAL = Object.freeze({
   remove: Object.freeze({ viewBox: '0 0 12 12', paths: 1, digest: '03c639dea8acdca1' }),
   /* The check in a ring before "Goal achieved in …", shown under the turn that met the goal. */
   achieved: Object.freeze({ viewBox: '0 0 16 16', paths: 2, digest: '041ffcc3bf2f84c3' }),
-  /* The row under the message box: IDE context's pointer with the rays of a click, Plan's light bulb with rays and
-     Goal's target with an arrow in it, 16px. */
+  /* The row under the message box, each icon 16px: IDE context's pointer with the rays of a click, Plan's light bulb
+     with rays and Goal's target with an arrow in it. */
   ideContext: Object.freeze({ viewBox: '0 0 16 16', paths: 5, digest: 'e7f97ae1dd37ca31' }),
   planMode: Object.freeze({ viewBox: '0 0 16 16', paths: 6, digest: '664ab93110bcf5a2' }),
   goalMode: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: 'e8a0a9e99aceba1e' }),
-  /* Work in's Local row: its laptop, 16px (its check is the approval menu's, `tick`). */
+  /* The Local row of the Work in menu that Work locally opens: its laptop, 16px (its check is the approval menu's,
+     `tick`). */
   laptop: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '86bd1ce589c4d599' }),
-  /* Codex's medium check, 16px, that marks the effort in use in Reasoning's list. */
+  /* Codex's medium check, 16px, that marks the effort in use in the effort list the slash menu's Reasoning row
+     opens. */
   reasoningTick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '8302b69d9a7ec991' }),
-  /* Reasoning's brain, before the slash menu's Reasoning row and before each row of its list, 16px. */
+  /* Reasoning's brain, 16px, before the slash menu's Reasoning row and before each row of that effort list. */
   brain: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9b0519c76e8dd0c2' }),
 });
 /* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
@@ -78,7 +80,8 @@ const MODE_KEYS = Object.freeze({ ask: 'ask', 'auto-review': 'autoReview', 'full
 /* The permissions button's icon in OFFICIAL, by the mode's value. */
 const BUTTON_KEYS = Object.freeze({ ask: 'hand', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
 
-/* An SVG's frame, size and paths ([d, fill rule]), from its markup, quoted with " or '. */
+/* An SVG's frame, size and paths ([d, fill rule]), from its markup, with attribute values in double or single
+   quotes. */
 function drawing(svg) {
   const s = String(svg || '');
   const attr = (tag, k) => { const m = new RegExp(`\\s${k}=(["'])([^"']*)\\1`).exec(tag); return m ? m[2] : null; };
@@ -87,14 +90,15 @@ function drawing(svg) {
   return { viewBox: attr(head, 'viewBox'), width: attr(head, 'width'), height: attr(head, 'height'), paths };
 }
 const digest = (paths) => crypto.createHash('sha256').update(JSON.stringify(paths)).digest('hex').slice(0, 16);
-/* The SVG a mask's url() holds (a computed mask-image or a declaration, the url in double quotes), decoded; '' with
-   none. */
+/* The SVG a mask's url() holds (a computed mask-image or a declaration, the url in double quotes), decoded; '' when
+   there is no such url. */
 function maskSvg(decl) {
   const m = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(String(decl || ''));
   if (!m) return '';
   try { return decodeURIComponent(m[1]); } catch { return ''; }
 }
-/* How `svg` compares with Codex's icon `key`: { same, viewBox, paths, digest }. */
+/* How `svg` compares with Codex's icon `key`: whether it is the same, and the frame, path count, digest and size of
+   `svg`. */
 function against(svg, key) {
   const d = drawing(svg);
   const want = OFFICIAL[key];

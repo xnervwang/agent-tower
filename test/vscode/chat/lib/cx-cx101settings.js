@@ -8,15 +8,15 @@
  * conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a turn that asks for settings
  * posted to its page the way the extension posts one, then the same turn with the question answered.
  *
- *   cx-cx101settings  the card waits under Work locally, in the message box's place: the box's input is hidden, and
- *                     the information and sound buttons and the context ring sit under the card at its left edge.
- *                     The card's text matches Codex's page. The log says "codex_settings requests information" while
- *                     the card waits and "codex_settings requested information" once it is answered, as Codex's page
- *                     draws a line for each MCP server's form. An MCP server's own form (docs) then waits in the same
- *                     place with the same row under it. With two forms waiting at once, one card (the latest) is
- *                     over the box and the other's line is in the log until the first is answered. With a question
- *                     of Codex's own and an approval waiting at once, one card shows at a time: the question first,
- *                     then the approval once the question is answered
+ *   cx-cx101settings  the card waits under Work locally, in the message box's place: the box's input is hidden, and the
+ *                     information and sound buttons and the context ring sit under the card at its left edge. The
+ *                     card's text matches Codex's page. The log says "codex_settings requests information" while the
+ *                     card waits and "codex_settings requested information" once it is answered, as Codex's page draws
+ *                     a line for each MCP server's form. An MCP server's own form (from a server named docs) then
+ *                     waits in the same place with the same row under it. With two forms waiting at once, one card
+ *                     (the latest) is over the box and the other's line is in the log until the card's form is
+ *                     answered. With a question of Codex's own and an approval waiting at once, one card shows at a
+ *                     time: the question first, then the approval once the question is answered
  */
 const cx = require('./cx-timeline-rows');
 
@@ -35,7 +35,7 @@ function readSettings() {
   const kept = ['infoBtn', 'sound', 'ring'].map(inRow);
   const others = tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [];
   const lines = [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim());
-  /* Where the line's text starts compared with the reply's text, and whether its row has a timeline dot. */
+  /* Where the line's text starts compared with the reply's text, and whether the line's row has a timeline dot. */
   const lineAt = (() => { const n = [...document.querySelectorAll('#log .cx-form-wait .cx-line-label, #log .cx-form-line .cx-line-label')].find((x) => box(x).shown); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const replyAt = (() => { const n = [...document.querySelectorAll('#log .msg.reply .md')].pop(); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const done = document.querySelector('#log .question.cx-form-done');

@@ -7,11 +7,11 @@
  * The row under a Codex page's message box is laid out like Codex's composer footer, with the official panel's
  * buttons beside it (media/codex-chrome.js rowLayout, drawn by media/codex-chrome.css):
  *
- *   - Outside the narrow box the row stays on one line when every part of it fits whole, with the agent
- *     map's pill after the context ring. Otherwise the information, Focus view and sound buttons move to a line of
- *     their own under it, at its left end, with the ring and the pill at that line's right end. The model's name,
- *     IDE context's words and the approval mode's words (in a row wider than 440px) then stay whole, as the official
- *     footer has them on pages 440 to 566 pixels wide.
+ *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line when every part of it fits
+ *     whole, with the agent map's pill after the context ring. Otherwise the information, Focus view and sound buttons
+ *     move to the left end of a line of their own under the row, with the ring and the pill at that line's right end.
+ *     The model's name, IDE context's words and the approval mode's words (in a row wider than 440px) then stay whole,
+ *     as the official footer has them on pages 440 to 566 pixels wide.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
@@ -74,7 +74,8 @@ const NARROW_BOX = '@container composer (max-width: 400px)';
  * +, /, the context ring and the information, Focus view and sound buttons 26px each; the model's name 106px; IDE
  * context 96px with its words and 28px as its icon alone; the approval mode 122px and 26px; Plan 60px and 28px; the
  * send button 30px; the agent map's pill ("goal blocked") 90px. Parts are 2px apart and the row is 45px narrower than
- * the page. `fits(line, off)` answers rowLayout: do the parts left in the row fit on one line once the words in `off`
+ * the page. `fits(line, off)` answers rowLayout: do the parts left in the row (with `line`, also those moved to the
+ * line under it) fit on one line once the words in `off`
  * are given up? In a row no wider than 440px the approval mode shows only its icon (codex-chrome.css).
  */
 const GAP = 2;
@@ -101,7 +102,7 @@ test('the row keeps every part on one line where all fit whole, and otherwise mo
   }
   assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, as the official footer has it');
   assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row');
-  /* With Plan on, IDE context gives up its words before the approval mode and Plan do, in wordsOff's order. */
+  /* With Plan on, IDE context gives up its words before the approval mode and Plan do. */
   assert.deepEqual(rowAt(500, { plan: true }), { line: true, off: ['ide'] }, '500 with Plan: IDE context its icon');
   const asked = [];
   CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
@@ -138,9 +139,9 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.ok(narrow, 'rules for the narrow box');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order'),
-    'on the model\'s line, as the selection\'s chip is on the other pages');
+    'on the model\'s line, as the editor selection\'s chip (.ctx-pill) is on the other pages');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill'), 'order'),
-    'after the ring when the ring has gone up too, as the selection\'s chip does');
+    'after the ring when the ring has gone up to the model\'s line too, as the selection\'s chip does');
   /* The buttons' line of a new conversation then: +, /, the spacer, the information, Focus view and sound buttons, and
      the send button's group with the approval mode as its icon; the row is the side bar less its frame, the page's
      sides, the box's border and the row's padding. */
@@ -172,7 +173,7 @@ test('codex-chrome.css: the agent map\'s pill on a line of its own under the but
   assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null);
 });
 
-test('codex-chrome.js: outside the narrow box, the row is laid out again from no marks whenever its width or its parts change', () => {
+test('codex-chrome.js: outside the narrow box, the row is laid out again from no marks (no words given up, no line under it) whenever its width or its parts change', () => {
   assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
   assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/,
     'the line and the words from rowLayout');

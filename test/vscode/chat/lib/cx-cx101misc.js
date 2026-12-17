@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Four parts of a Codex conversation's page: the title in the tab's header, the toasts, the /approve list and the
- * rail's list, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in
- * app-server (lib/cx-timeline-rows.js).
+ * Four parts of a Codex conversation's page: the title in the page's header, the toasts, the /approve list and the
+ * rail's list of the user's messages, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a
+ * tab on the stand-in app-server (lib/cx-timeline-rows.js).
  *
  *   cx-cx101misc   the header's title uses the Claude Code panel's title button. "Untitled" is not drawn at rest and
  *                  shows with its pencil under the pointer. A click opens a box named Session name with all of

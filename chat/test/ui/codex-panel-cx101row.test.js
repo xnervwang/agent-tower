@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The rest of the row under a Codex page's message box, drawn like Codex's composer footer and the official panel's
- * controls (media/codex-chrome.js, media/codex-chrome.css):
+ * The parts of the row under a Codex page's message box that codex-panel-cx101bar.test.js does not cover, drawn like
+ * Codex's composer footer and the official panel's controls (media/codex-chrome.js, media/codex-chrome.css):
  *
  *   the approval mode's button   the size of Codex's permissions button: 28px tall and round, 6px in from a 1px
  *                                clear edge, its name in 12px words, and 30px wide when it shows only its icon
- *   one line or two              the row stays on one line only while its two groups keep at least the official
- *                                panel's 8px between them (its ROW_KEEP), and otherwise takes the line under it. A
- *                                page 566 pixels wide, whose row fits every part whole with less than 8px to spare,
- *                                so takes two lines, as the official footer does
+ *   one line or two              the row stays on one line only while its two groups (either side of its spacer) keep
+ *                                at least the official panel's 8px between them (its ROW_KEEP), and otherwise takes
+ *                                the line under it. A page 566 pixels wide, whose row fits every part whole with less
+ *                                than 8px to spare, so takes two lines, as the official footer does
  *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
  *                                room for them beside the approval mode's 30px icon; IDE context's words depend on
  *                                the row's own width, with no rule keyed to the window's width
@@ -66,7 +66,7 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
    edge; it is round and its words are 12px. */
 const OFFICIAL_BUTTON = Object.freeze({ icon: [30, 28], words: [111.9, 28], radius: '9999px', size: '12px' });
 
-/* ---- a fake page with just enough elements for create() ---- */
+/* ---- a fake page with just enough elements for codex-chrome.js create() ---- */
 
 function matchOne(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
@@ -197,11 +197,11 @@ test("codex-chrome.js: the row stays on one line only while its groups keep the 
   assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
   assert.match(OWN, /rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);/,
-    'only the one line keeps it: with the line under it the row is Codex\'s own');
+    'only the one-line layout keeps the 8px: with the line under it the row is Codex\'s own');
   /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
      Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), and 410.7px with the
      line under it. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button
-     `narrower` pixels narrower than that. */
+     `narrower` pixels narrower than Codex's 111.9px. */
   const lay = (row, narrower = 0) => CH.rowLayout((line) => (line ? 410.7 - narrower <= row : row - (522.8 - narrower) >= CH.ROW_KEEP));
   assert.deepEqual(lay(521), { line: true, off: [] }, 'a page 566 pixels wide in an editor tab (a 521px row): the line under it, as the official footer');
   assert.deepEqual(lay(519), { line: true, off: [] }, 'a side bar 566 pixels wide (a 519px row): the same');
@@ -262,7 +262,7 @@ test('codex-chrome.js: after the context ring, the share of the context window i
   assert.equal(CH.ringShareWords(undefined), '');
 });
 
-test('the ring is followed by the share while the head reports one, and by nothing while it does not', () => withPage({ head: { status: 'idle', contextPct: 1.6 } }, (p) => {
+test('the ring is followed by the share while the conversation head reports one (contextPct), and by nothing while it does not', () => withPage({ head: { status: 'idle', contextPct: 1.6 } }, (p) => {
   p.chrome.paint();
   const shares = () => p.ring.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-ring-share'));
   assert.equal(shares().length, 1, 'one share');
@@ -276,7 +276,7 @@ test('the ring is followed by the share while the head reports one, and by nothi
   assert.equal(shares().length, 0, 'none while no share is known');
 }));
 
-test('codex-chrome.css: the ring with its share is a 12px pill as the official panel\'s meter, 4px between them, 6px either side', () => {
+test('codex-chrome.css: the ring with its share is a pill with 12px text as the official panel\'s meter, 4px between them, 6px either side', () => {
   const box = rule(CHROME, 'body.cx-chrome #ring:has(> .cx-ring-share)');
   assert.ok(box, 'a rule for the ring with its share');
   assert.deepEqual(['width', 'gap', 'padding'].map((q) => value(box, q)), ['auto', '4px', '0 6px']);
@@ -289,8 +289,8 @@ test("codex-chrome.css: Full access uses Codex's warning colour, the theme's cha
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   /* `color-mix(in srgb, <orange> <pct>%, <to>)` as the page works it out, rounded to whole channels. */
   const mix = (orange, pct, to) => hex(orange).map((c) => Math.round(c * pct / 100 + (to === 'white' ? 255 : 0) * (1 - pct / 100)));
-  /* Each kind of theme: the rule's colour, VS Code's default chart orange there (the minimap's find match colour), and
-     what Codex's page reads in a theme of that kind that keeps the default (its approval menu, Dark Modern, Light 2026,
+  /* Each kind of theme: its body selector, VS Code's default chart orange there (the minimap's find match colour), the
+     percentage and colour the rule mixes it with, and what Codex's page reads in a theme of that kind that keeps the default (its approval menu, Dark Modern, Light 2026,
      Default High Contrast, Default High Contrast Light). */
   const kinds = [
     ['body.vscode-dark', '#d18616', 50, 'white', [232, 195, 139]],
@@ -343,7 +343,7 @@ test("the page keeps the host's last word on the sub-agents for its placeholder"
   assert.equal(asks(), 'Ask for follow-up changes', 'before the host says anything, the log alone: stopped');
   p.hear({ type: 'codexAgents', agents: [MINE], canStop: true });
   assert.equal(asks(), 'Ask for follow up changes or @ to tag an agent', 'the host says it runs again, as the panel shows it');
-  assert.equal(CH.agentsShown(p.state.items), true, 'chat.js asks the same, by the host\'s word');
+  assert.equal(CH.agentsShown(p.state.items), true, 'chat.js\'s own agentsShown() call agrees, by the host\'s word');
   p.hear({ type: 'codexAgents', agents: [], canStop: false });
   assert.equal(asks(), 'Ask for follow-up changes');
 }));
