@@ -222,6 +222,9 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
+     rules for them it replaces. */
+  ['media', 'claude-empty-page.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -269,6 +272,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
+  /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
+     window.RecentAges. */
+  ['media', 'recent-ages.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],

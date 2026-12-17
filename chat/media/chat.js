@@ -9328,9 +9328,14 @@
      them, every row starts with its agent's mark (chat-panel.js #agentMarks), as the Conversations view starts its
      rows, and a screen reader is told the agent of another agent's row. */
   const RECENT_SHOWN = 3;
+  /* Stops the clock that keeps the rows' times current (recent-ages.js). */
+  let recentClock = null;
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
+    if (recentClock) recentClock();
+    recentClock = null;
+    const ages = [];
     const rows = items.slice(0, RECENT_SHOWN);
     box.replaceChildren();
     box.hidden = !rows.length;
@@ -9354,9 +9359,15 @@
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
       b.append(el('span', 'recent-title', title), meta);
-      b.setAttribute('aria-label', [title, it.agent === AGENT ? '' : it.agent, it.waiting === true ? 'needs input' : when].filter(Boolean).join(', '));
+      const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
+      b.setAttribute('aria-label', label(it.waiting === true ? 'needs input' : when));
+      if (ago && it.waiting !== true) ages.push({ row: b, meta, at: it.at, label });
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
+    }
+    const RA = typeof window === 'object' && window ? window.RecentAges : null;
+    if (RA && ages.length) {
+      recentClock = RA.keep(ages, { age: (at) => KIT.age(at, hostNow()), focused: (row) => document.hasFocus() && document.activeElement === row });
     }
   }
 
