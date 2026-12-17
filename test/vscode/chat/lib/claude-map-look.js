@@ -98,6 +98,22 @@ function read() {
   };
 }
 
+/* In the page: the baselines of the title and of the time of the map's row named `full`, each the bottom of an empty
+   inline block put on the words' baseline for the moment. */
+function levels(full) {
+  const c = [...document.querySelectorAll('#background .map-card.map-row')].find((x) => (x.querySelector('.map-name') || {}).dataset?.full === full);
+  const at = (e) => {
+    if (!e) return null;
+    const m = document.createElement('span');
+    m.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    e.prepend(m);
+    const y = m.getBoundingClientRect().bottom;
+    m.remove();
+    return y;
+  };
+  return c ? { name: at(c.querySelector('.map-name')), time: at(c.querySelector('.map-nums > .map-part')) } : null;
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -139,8 +155,14 @@ async function run(t) {
       const watch = m && row(m, RUN.watch.description), cmd = m && row(m, RUN.command.description), agent = m && row(m, RUN.agent.description);
       check(!!watch && watch.meta === 'shell' && !!cmd && cmd.meta === 'shell', `${tag}: the Monitor's row and the command's both say "shell", as the panel counts a Monitor that runs a script`, m && m.rows);
       check(!!agent && agent.meta === 'Finished', `${tag}: the subagent's row says "Finished"`, agent);
-      check(!!watch && !!watch.time && !!watch.line && near(watch.time.top, watch.line.top) && near(watch.time.height, watch.line.height),
-        `${tag}: a background task's time is on its title's line, level with it, not between its two lines`, watch && { time: watch.time, line: watch.line });
+      /* Level with the title: its words on the title's baseline (the two are in sizes of their own, so their boxes'
+         tops differ by what the fonts' heights do), and its box over the second line's. */
+      const lv = watch ? await c.f.evaluate(levels, RUN.watch.description) : null;
+      check(!!watch && !!watch.time && !!watch.line && !!watch.second && !!lv && typeof lv.name === 'number' && typeof lv.time === 'number'
+        && Math.abs(lv.time - lv.name) <= 1 && watch.time.top + watch.time.height <= watch.second.top + 1,
+        `${tag}: a background task's time is on its title's line, level with it, not between its two lines`,
+        watch && { time: watch.time, line: watch.line, second: watch.second, baselines: lv });
+      if (lv) console.log(`  note  ${tag}: a background task's time on the baseline ${lv.time}, its title on ${lv.name}`);
       if (tag === 'dark') {
         await c.f.click(`#background .map-card.map-row:has(.map-name[data-full="${RUN.watch.description}"])`);
         const tk = await when((r) => r.view === 'task');
