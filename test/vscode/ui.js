@@ -5008,7 +5008,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'with a Codex conversation in front, the panel gives it its own list to tick, and does not send the user to the Supervisor box first', ownList);
       const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
       check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
-      const box = await f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      /* The box offers only the conversations counted as open, and the one in front was opened last: it is read once it
+         offers all three, or as it stands after a few seconds. */
+      const readBox = () => f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      const box = (await until(async () => { const b = await readBox(); return b && b.all.length >= 4 ? b : null; }, 10000, 300)) || await readBox();
       check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
         && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
       'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
