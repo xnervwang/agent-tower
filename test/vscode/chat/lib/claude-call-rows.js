@@ -18,6 +18,7 @@
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 const { ROWS } = require('../helper/stand-in-turns/claude-call-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -137,7 +138,7 @@ async function run(t) {
     }
     // CR3. Open diff on an Edit's row while the pointer is anywhere on it.
     const diffOf = async () => row(await f.evaluate(readRows), 'Edit', (r) => !!r.diff && !r.diff.hidden);
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const rest = await diffOf();
     check(!!rest && rest.diff.opacity === '0', 'the Edit\'s Open diff is not shown at rest', rest && rest.diff);
     await f.locator('#log .tool[data-tool="Edit"] .tool-diff').first().hover();
@@ -146,7 +147,7 @@ async function run(t) {
     await shot('claude-call-rows-02-rows-dark', { features: ['claude-call-rows'], part: EDITOR,
       expect: 'The same tab in Dark 2026, the pointer on the Edit\'s change: Open diff (a square with a plus over a minus) shown at the right of "Edit rates.py"; above, "Bash  Write and show beta" with "printf" and "cat" in bold; the Read rows with their folders written whole after "notes.txt" and "rows/x\\u2066y" with \\u2066 boxed; the refused Bash with "\\u202E" boxed in its command. Not: letters read backwards, nor a hover tooltip.' });
     // CR4. A declined Edit's row has Open diff, shown with the pointer on the row.
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const went2 = await k.send(f, log, '[turn:claude-call-rows] edit');
     check(went2, 'the second message goes to the stand-in program', sentIn(log));
     if (check(!!(await waitCard()), 'the Edit of other.py asks with its card')) await answer('deny');
@@ -159,7 +160,7 @@ async function run(t) {
       await shot('claude-call-rows-03-declined-edit-dark', { features: ['claude-call-rows'], part: EDITOR,
         expect: 'The declined "Edit other.py" row in Dark 2026 with the pointer on it: Open diff shown left of the "Declined" pill, its change under the row. Not: the row without that button.' });
     }
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     // CR5. Each call's box has the page's well edge: the text colour at 11% in a light theme.
     for (const [idOf, kind, light] of [['Light 2026', 'vscode-light', true], ['Light Modern', 'vscode-light', true], ['Default High Contrast', 'vscode-high-contrast', false], ['Dark 2026', 'vscode-dark', false]]) {
       await theme(idOf);
