@@ -4842,6 +4842,8 @@ async function main() {
     /* /review with agentTower.chat.codex.reviewDelivery at 'detached' on a Codex page: the review's conversation opens
        in a tab of its own, and the row left where /review was typed brings it to the front (lib/cx-reviewopen.js). */
     if (!real && step('cx-reviewopen')) await require('./lib/cx-reviewopen').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* The approval mode menu on a Codex page drawn as Codex's permissions dropdown (lib/cx-apprmenu.js). */
+    if (!real && step('cx-apprmenu')) await require('./lib/cx-apprmenu').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

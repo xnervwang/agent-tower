@@ -327,6 +327,58 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-learn:hover {
   color: var(--vscode-foreground);
 }
+/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% with no border,
+   whatever the theme, and a 16px radius; its question at 12px; the rows one under the other, each mode's name at 12px
+   over its description at 11px in the description colour, both wrapping onto more lines where the menu is narrow
+   rather than cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of
+   theme. */
+.cx-pop.cx-modes {
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent);
+}
+.cx-pop.cx-modes:focus {
+  outline: none;
+}
+.cx-pop.cx-modes .cx-pop-title {
+  font-size: 12px;
+}
+.cx-pop.cx-modes .cx-pop-item {
+  padding: 4px 8px;
+}
+.cx-pop.cx-modes .cx-pop-item + .cx-pop-item {
+  margin-top: 0;
+}
+.cx-pop.cx-modes .cx-pop-name, .cx-pop.cx-modes .cx-pop-desc {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.cx-pop.cx-modes .cx-pop-name {
+  font-size: 12px;
+  line-height: 1.4286;
+}
+.cx-pop.cx-modes .cx-pop-desc {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.1667;
+  opacity: 1;
+}
+.cx-pop.cx-modes .cx-pop-item.warn .cx-pop-desc {
+  color: inherit;
+}
+body.vscode-dark .cx-pop.cx-modes .cx-pop-item.warn {
+  color: rgb(230, 195, 141);
+}
+body.vscode-light .cx-pop.cx-modes .cx-pop-item.warn {
+  color: rgb(109, 70, 11);
+}
+body.vscode-high-contrast .cx-pop.cx-modes .cx-pop-item.warn {
+  color: rgb(213, 173, 128);
+}
+body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
+  color: rgb(8, 38, 69);
+}
 
 /* A hover box in place of a native tooltip: its first line, then the hint under it. */
 .cx-tip {
