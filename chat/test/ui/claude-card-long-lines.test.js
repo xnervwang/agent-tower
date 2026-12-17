@@ -7,7 +7,7 @@
  * The long lines of a file's change on Claude Code's request card, as the Claude Code panel's new look draws them
  * (media/claude-box-cap.js lines, cutRemoved, fits; media/claude-box-cap.css; the wiring in media/chat.js): a removed
  * line over 200 characters with a line across from it is cut to 120 of them, "… N more characters" after it, and a note
- * over the box says "Long lines are cut here." with Open diff; a change of 9 lines at most whose lines all fit in the
+ * over the box says "Long lines are cut here." with Open in editor; a change of 9 lines at most whose lines all fit in the
  * view is not cut and its box holds 20 of the chat's lines; every line wraps onto rows 2 columns past its indent.
  */
 const test = require('node:test');
@@ -184,7 +184,7 @@ function standIn({ width = 393, height = 1000 } = {}) {
 const textsOf = (list) => list.children.map((row) => row.children[1].textContent);
 const noteOf = (card) => card.children.find((c) => c.classList.contains('cc-cut-note')) || null;
 
-test('on a narrow page the card cuts the removed line, says so over the box and offers Open diff', () => {
+test('on a narrow page the card cuts the removed line, says so over the box and offers Open in editor', () => {
   const s = standIn({ width: 393 });
   const change = edit();
   const list = s.draw(change);
@@ -202,13 +202,13 @@ test('on a narrow page the card cuts the removed line, says so over the box and 
   assert.ok(note && !note.hidden);
   assert.equal(note.nextElementSibling, s.box, 'over the box, after the note of a review');
   assert.equal(s.card.children.indexOf(note), s.card.children.indexOf(s.fileNote) + 1);
-  assert.equal(note.textContent, 'Long lines are cut here. Open diff');
+  assert.equal(note.textContent, 'Long lines are cut here. Open in editor');
   const open = note.children[0];
   assert.deepEqual([open.tagName, open.className, open.type, open.hidden], ['BUTTON', 'cc-file-version cc-cut-open', 'button', false]);
   open.click();
-  assert.equal(opened, 1, 'Open diff opens the change');
+  assert.equal(opened, 1, 'Open in editor opens the change');
   B.lines(s.card, change, { doc: s.doc, open: () => null });
-  assert.equal(open.hidden, true, 'no Open diff while the change cannot be opened');
+  assert.equal(open.hidden, true, 'no Open in editor while the change cannot be opened');
   assert.equal(noteOf(s.card).textContent.startsWith('Long lines are cut here.'), true);
   assert.deepEqual(textsOf(list)[1], `… ${cut.t}… ${cut.cut[1]} more characters`, 'drawn once: the same drawing is not dressed again');
 });
@@ -337,7 +337,7 @@ test('the page lays out the card\'s lines once its folder line is drawn and befo
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   /* An OpenCode page draws its own file line there instead (paintOcFileLine), so the call may follow an else. */
   const file = src.search(/\n {8}(?:else )?paintFileCard\(entry, file\);/);
-  const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (entry.diffBtn.hidden ? null : () => entry.diffBtn.click()) });");
+  const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(call && call.item ? call.item.input : null); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });");
   const hold = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
   assert.ok(file > 0 && call > file && hold > call, 'after the folder line and its note, before the box is held');
   assert.ok(call > src.indexOf('drawChange(entry.cardDiff, shown,'), 'after the change is drawn');

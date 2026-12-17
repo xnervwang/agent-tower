@@ -11,9 +11,11 @@
  *   the page 393px wide   the removed line is cut to what claude-box-cap.js cutRemoved keeps of it, "… " before it and
  *       "… N more characters" after it in the main ink at the meta size; the added line drawn whole, the rows it wraps
  *       onto 6 columns in (its indent and 2), the removed line's 2; both keep their spaces where they wrap; over the box
- *       "Long lines are cut here." in the read ink at 12/13 of the chat's size with Open diff in the control fill inside
- *       a hairline, a medium weight, 4px over the box; the box held as any card's (no data-preview).
- *   Open diff opens the change in a diff.
+ *       "Long lines are cut here." in the read ink at 12/13 of the chat's size with Open in editor in the control fill
+ *       inside a hairline, a medium weight, 4px over the box; the box held as any card's (no data-preview).
+ *   Open in editor opens the Edit's own change as text, as the panel's new look does in VS Code: a read-only editor
+ *       in front in the group beside the chat, titled Proposed change, the old text each line after "- " over the new
+ *       text each line after "+ " (claude-box-cap.js proposedText).
  *   the page 600px wide   the lines all fit as the panel reckons it (cardLines): none is cut, no note, and the box
  *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
@@ -153,35 +155,52 @@ async function run(t) {
     check(!!add && !!del && add.wraps === 'break-spaces' && del.wraps === 'break-spaces' && v.lines[0].wraps === 'pre', `${tag}: a changed line keeps its spaces where it wraps, an unchanged one stays on its row`,
       v && v.lines.map((l) => l.wraps));
     const n = v && v.note;
-    check(!!n && n.next && n.text === 'Long lines are cut here. Open diff' && near(n.rect.bottom + 4, v.box.rect.top) && n.color === v.inks.read && near(n.size, v.chat * 12 / 13) && near(n.line, v.chat * 18 / 13),
-      `${tag}: over the box, 4px over it, "Long lines are cut here. Open diff" in the read ink at 12/13 of the chat's size`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
+    check(!!n && n.next && n.text === `Long lines are cut here. ${B.OPEN_WORDS}` && near(n.rect.bottom + 4, v.box.rect.top) && n.color === v.inks.read && near(n.size, v.chat * 12 / 13) && near(n.line, v.chat * 18 / 13),
+      `${tag}: over the box, 4px over it, "Long lines are cut here. ${B.OPEN_WORDS}" in the read ink at 12/13 of the chat's size`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
     const o = n && n.open;
-    check(!!o && o.text === 'Open diff' && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && o.weight === '500' && o.padding === '0px 6px'
+    check(!!o && o.text === B.OPEN_WORDS && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && o.weight === '500' && o.padding === '0px 6px'
       && o.radius === '4px' && o.border === 'none' && near(o.size, v.chat * 12 / 13) && near(o.rect.height, v.chat * 18 / 13),
-      `${tag}: Open diff in the control fill inside a 1px hairline, a medium weight, 6px in, corners of 4px`, o && { open: o, inks: v.inks });
+      `${tag}: ${B.OPEN_WORDS} in the control fill inside a 1px hairline, a medium weight, 6px in, corners of 4px`, o && { open: o, inks: v.inks });
   };
 
   try {
     let got = await sizeTo(NARROW);
     check(got === NARROW, `the chat's page is ${NARROW}px wide`, got);
     await C.send(f, MESSAGE);
-    // CL1. 393px, dark: the removed line cut, the note and Open diff over the box.
+    // CL1. 393px, dark: the removed line cut, the note and Open in editor over the box.
     let v = await cardIn((x) => x.lines.length === 4 && !!x.note && kindOf(x) === 'dark');
     if (!check(!!v && v.lines.length === 4, 'the Edit of show.js asks with its card, its four lines in the box', v)) return;
     judgeCut('393px, dark', v);
     await pointerAway(page, f, until);
     await shot('claude-card-long-lines-01-cut-393', { features: ['claude-card-long-lines'], part: C.EDITOR,
-      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open diff" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
+      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open in editor" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
 
-    // CL2. Open diff opens the change in a diff, in front: the page opens it beside the chat as the card asks, so the
-    //      chat's group is brought to the front first.
-    const asked = v.request;
-    const front = async () => ((await C.diffTabs(call)) || []).find((x) => x.request === asked && x.active) || null;
+    // CL2. Open in editor opens the Edit's own change as text: a read-only editor titled Proposed change, in front in
+    //      the group beside the chat, its old text after "- " over its new text after "+ ", as the panel's new look
+    //      opens it in VS Code; the chat's group is brought to the front first.
+    const want = B.proposedText({ old_string: CARD.old, new_string: CARD.new });
+    const proposed = () => call(`const groups = vscode.window.tabGroups.all;
+      const chat = groups.find((g) => g.tabs.some((t) => t.input && typeof t.input.viewType === 'string'));
+      for (const g of groups) for (const t of g.tabs) {
+        if (t.label.trim() !== arg || !t.input || !t.input.uri) continue;
+        const d = vscode.workspace.textDocuments.find((x) => x.uri.toString() === t.input.uri.toString());
+        return { label: t.label, active: t.isActive && g.isActive, column: g.viewColumn, chat: chat ? chat.viewColumn : null, scheme: t.input.uri.scheme, text: d ? d.getText() : null };
+      }
+      return null;`, B.PROPOSED);
     await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
-    const behind = await until(async () => ((await front()) ? null : true), 10000, 200);
+    const none = await until(async () => ((await proposed()) ? null : true), 10000, 200);
     const tapped = await C.tap(f, '#log .permission:not(.settled) > .cc-cut-note > .cc-cut-open');
-    const opened = await until(front, 15000, 200);
-    check(!!behind && tapped && !!opened, 'Open diff over the box opens the change in a diff, in front', { behind: !!behind, tapped, after: opened || await C.diffTabs(call) });
+    const opened = await until(async () => { const x = await proposed(); return x && x.active && x.text !== null ? x : null; }, 15000, 200);
+    const diffs = (await C.diffTabs(call)) || [];
+    const diff = diffs.find((x) => x.request === v.request) || null;
+    check(!!none && tapped && !!opened && opened.text === want && opened.chat !== null && opened.column !== opened.chat && opened.scheme !== 'file' && opened.scheme !== 'untitled'
+      && !!diff && opened.column === diff.column,
+      `${B.OPEN_WORDS} over the box opens the Edit's change as text titled ${B.PROPOSED}, in front in the group of its diff beside the chat, its old text after "- " over its new after "+ "`,
+      { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80), same: opened.text === want }, want: want.slice(0, 80), diffs });
+    /* The tab it opened closed again, so that the groups are as they were for the widths after this. */
+    await call(`const ts = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.label.trim() === arg && t.input && t.input.uri && t.input.uri.scheme !== 'file');
+      await vscode.window.tabGroups.close(ts); return ts.length;`, B.PROPOSED).catch(() => 0);
+    await until(async () => ((await proposed()) ? null : true), 10000, 200);
     await away();
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
@@ -214,12 +233,12 @@ async function run(t) {
       const d = x && x.lines[1];
       const n = x && x.note;
       check(!!d && !!d.end && d.end.color === x.inks.primary && !!n && n.color === x.inks.read && !!n.open && n.open.color === x.inks.read && n.open.bg === x.inks.fill
-        && n.open.shadow.startsWith(x.inks.hairline), `${kind}: the words of the cut in the main ink, the note and Open diff in the read ink, its fill and hairline the theme's`,
+        && n.open.shadow.startsWith(x.inks.hairline), `${kind}: the words of the cut in the main ink, the note and ${B.OPEN_WORDS} in the read ink, its fill and hairline the theme's`,
       x && { end: d && d.end, note: n, inks: x.inks });
       if (kind === 'hc') {
         await pointerAway(page, f, until);
         await shot('claude-card-long-lines-03-cut-393-hc', { features: ['claude-card-long-lines'], part: C.EDITOR,
-          expect: 'The same card in the high contrast theme, black with light edges: "Long lines are cut here." in white with "Open diff" in white inside a thin edge of the theme\'s contrast colour and no fill, and in the box the cut removed line ending "… 78 more characters" in white. Not: the words of the cut in grey, or "Open diff" on a grey fill.' });
+          expect: 'The same card in the high contrast theme, black with light edges: "Long lines are cut here." in white with "Open in editor" in white inside a thin edge of the theme\'s contrast colour and no fill, and in the box the cut removed line ending "… 78 more characters" in white. Not: the words of the cut in grey, or "Open in editor" on a grey fill.' });
       }
     }
     await theme(THEMES[0][1]);

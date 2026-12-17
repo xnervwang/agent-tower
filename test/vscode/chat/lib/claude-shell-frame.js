@@ -27,7 +27,7 @@
  * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
  * 2026, Default High Contrast and, for the boxes that ended, Default High Contrast Light, in a tab; the fill in the side
- * bar too. The theme, the engine and the tab are put back.
+ * bar too. The theme, the engine, the tab and the side bar are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -88,7 +88,10 @@ function readFrame() {
       edge: ['Top', 'Right', 'Left'].map((s) => edgeOf(c, s)), bottom: edgeOf(c, 'Bottom'), bottomRadius: [c.borderBottomLeftRadius, c.borderBottomRightRadius], marginBottom: parseFloat(c.marginBottom),
       rows: rows.map((r) => ({ top: r2(r.getBoundingClientRect().top - b.top), h: r2(r.getBoundingClientRect().height), padding: getComputedStyle(r).padding, line: edgeOf(getComputedStyle(r), 'Top') })),
       line: rows[1] ? parseFloat(getComputedStyle(rows[1].querySelector('pre') || rows[1]).lineHeight) : parseFloat(getComputedStyle(rows[0].querySelector('pre')).lineHeight),
-      prePadding: rows[0] ? getComputedStyle(rows[0].querySelector('pre')).padding : '',
+      /* The command's box: its padding at the top, right and bottom, and how far in its first row starts, its padding
+         at the left and its indent together, as a wrapped command's later rows hang further in (claude-call-marks.css). */
+      pre: rows[0] && rows[0].querySelector('pre') ? (() => { const s = getComputedStyle(rows[0].querySelector('pre'));
+        return { sides: [s.paddingTop, s.paddingRight, s.paddingBottom], start: r2(parseFloat(s.paddingLeft) + parseFloat(s.textIndent)) }; })() : null,
       lastLine: last ? r2(last.bottom - b.top) : null, lines: lines.length,
       more: at(row.querySelector('.out-more:not([hidden])')), open: at(row.querySelector('.out-open:not([hidden])')),
       moreText: (row.querySelector('.out-more:not([hidden])') || {}).textContent || '',
@@ -120,6 +123,10 @@ async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
+  /* Whether the side bar the conversation opens in is shown, read before it is opened, so that the step leaves it as it
+     was: left open, it narrows the editor area for the steps after this one. */
+  const sideShown = () => page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent; }, SIDE).catch(() => false);
+  let sideWas = null;
   const setting = (key, value) => call('const [k, v] = arg; const i = k.lastIndexOf("."); await vscode.workspace.getConfiguration(k.slice(0, i)).update(k.slice(i + 1), v === null ? undefined : v, vscode.ConfigurationTarget.Global); return true;', [key, value === undefined ? null : value]);
   const theme = (n) => setting('workbench.colorTheme', n);
   const go = path.join(t.root, 'claude-shell-frame-go');
@@ -198,7 +205,8 @@ async function run(t) {
       const hc = tag.startsWith('high-contrast');
       for (const b of v.boxes) {
         check(same(b.fill, v.want.well), `${name}: the box of "${b.command.replace(/\n/g, '\\n')}" is filled with the page's well`, { fill: b.fill, want: v.want.well });
-        check(b.rows.every((r) => r.padding === '6px') && b.prePadding === '0px 4px', `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only`, { rows: b.rows, pre: b.prePadding });
+        check(b.rows.every((r) => r.padding === '6px') && !!b.pre && b.pre.sides.join(' ') === '0px 4px 0px' && Math.abs(b.pre.start - 4) <= SLACK,
+          `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only, its first row too`, { rows: b.rows, pre: b.pre });
         check(near(b.rows[0].h, b.line + 12), `${name}: the command's row of "${b.command}" is its line and 12px`, { row: b.rows[0].h, line: b.line });
       }
       const long = v.boxes.find((b) => b.command === FRAME.long.command);
@@ -224,6 +232,7 @@ async function run(t) {
     }
 
     /* ---------- the fill in the side bar ---------- */
+    sideWas = await sideShown();
     await theme('Dark 2026');
     await setting('agentTower.chat.engine', 'claude');
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
@@ -254,6 +263,10 @@ async function run(t) {
     for (const live of FRAME.live) { try { fs.writeFileSync(path.join(go, live.key), 'go'); } catch (_) { /* gone */ } }
     await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    if (sideWas === false && await sideShown()) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      await until(async () => !(await sideShown()), 10000, 100);
+    }
     await c.close();
   }
 }

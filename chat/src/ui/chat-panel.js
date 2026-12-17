@@ -2910,6 +2910,14 @@ ${files.scripts}
       case 'openAttachment':
         if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
         break;
+      /* Open in editor over a Claude Code request card's cut lines: the call's own change as the page gives it, in a
+         read-only editor beside the conversation titled Proposed change, as the Claude Code panel opens it in VS Code
+         (media/claude-box-cap.js proposedText). */
+      case 'openProposedChange': {
+        const text = typeof msg.text === 'string' ? msg.text : '';
+        if (text) this.openProposedChange(text).catch((err) => this.showError(err));
+        break;
+      }
       /* A Pasted text card in the message box, clicked: its words in an editor, named Attachment as Claude Code's panel
          names them (src/host/open-content.js). */
       case 'openPasted': {
@@ -3574,6 +3582,15 @@ ${files.scripts}
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
       { preview: true, ...(picks ? { override: false } : {}), ...(column !== undefined ? { viewColumn: column } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* Open in editor over a Claude Code request card's cut lines: `text`, the call's own change, in a read-only editor
+     titled Proposed change beside the conversation, whose group the click on its page made the active one, where its
+     change's diff is, as the Claude Code panel opens it in VS Code (open-content.js). */
+  async openProposedChange(text) {
+    if (this.disposed) return;
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    await openContent(this.vscode, { title: 'Proposed change', text, named: this.state.engine === 'claude', column: beside });
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab

@@ -186,12 +186,13 @@ async function run(t) {
         const m = changeRoom.exec(r.room);
         check(!!m && near(r.dir.reserved, Number(m && m[1]) * size + icon(got.chat) + 12), `${name}: ${what}: its room is the counts' width, the arrow's icon and 12px`, { room: r.room, reserved: r.dir.reserved });
       }
-      /* A failed Edit: the pill Failed, and the row's arrow in its flow 3px after it, its right edge at the folder's
-         (claude-whole-folder.css), the room the pill's width, its em, the arrow's icon and 12px. */
+      /* A failed Edit: the pill Failed, and the new look's caret in its button 3px after it, its right edge at the
+         folder's (claude-ended-fold.css, claude-whole-folder.css), the room the pill's width, its em, the arrow's icon
+         and 12px. */
       if (eFail && placed(eFail, true, `${name}: the failed Edit of the file in the short folder`)) {
         atEnd(eFail, 'Failed', 15, `${name}: the failed Edit`, '', size);
-        check(!!eFail.chev && near(eFail.chev.left, eFail.state.box.right + 3) && near(eFail.chev.right, eFail.dir.box.right),
-          `${name}: the failed Edit's arrow is 3px after Failed, its right edge at the folder's`, { chev: eFail.chev, state: eFail.state && eFail.state.box, dir: eFail.dir.box });
+        check(!!eFail.caret && !eFail.chev && near(eFail.caret.left, eFail.state.box.right + 3) && near(eFail.caret.right, eFail.dir.box.right),
+          `${name}: the failed Edit's caret is 3px after Failed, its right edge at the folder's, and no other arrow`, { caret: eFail.caret, chev: eFail.chev, state: eFail.state && eFail.state.box, dir: eFail.dir.box });
         const m = /^calc\((\d+\.\d\d)em \+ 1em \+ clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) \+ 12px\)$/.exec(eFail.room);
         check(!!m && near(eFail.dir.reserved, Number(m && m[1]) * size + size + icon(got.chat) + 12), `${name}: the failed Edit's room is the pill's width, its em, the arrow's icon and 12px`, { room: eFail.room, reserved: eFail.dir.reserved });
       } else check(!!eFail, `${name}: a row for the failed Edit`, got.rows.length);
@@ -201,7 +202,7 @@ async function run(t) {
       await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
       await until(() => c.f.evaluate(() => { const log = document.getElementById('log'); return !!log && log.scrollTop === 0; }), 5000, 100);
       const opts = { features: ['claude-whole-folder'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}, its page about ${WIDTH} pixels wide on the left, an empty group on the right. The log scrolled to its top: the message, then "Read notes.txt" with, on the same line in smaller grey words, its folder from the root to "wf-out", and "lines 1-5" at the row's right end; "Read notes.txt" the same with nothing at its right; "Read deep.txt" alone on its line, its folder from the root on the lines under it, broken after slashes, the first line ending well before the row's right end where "lines 1-5" stands; "Read notes.txt ledger" with "lines 1-5" at its right; "Edit notes.txt" with its folder on the same line, "+1 −1" and a small caret at the right end, and its change under it; then, as far as the page shows, "Edit deep.txt" with its folder on the lines under it and "+1 −1" and the caret at the end of the folder's first line, and a third "Edit notes.txt" with its folder on the same line and the pill "Failed" and an arrow at the right end, the error and its change under it. Not: a folder from the root on a line of its own under a name that has room for it, nor "lines 1-5" or "+1 −1" on the name's line above a folder on the next, nor a folder's words under or touching those words.` };
+        expect: `A Claude Code conversation in ${name}, its page about ${WIDTH} pixels wide on the left, an empty group on the right. The log scrolled to its top: the message, then "Read notes.txt" with, on the same line in smaller grey words, its folder from the root to "wf-out", and "lines 1-5" at the row's right end; "Read notes.txt" the same with nothing at its right; "Read deep.txt" alone on its line, its folder from the root on the lines under it, broken after slashes, the first line ending well before the row's right end where "lines 1-5" stands; "Read notes.txt ledger" with "lines 1-5" at its right; "Edit notes.txt" with its folder on the same line, "+1 −1" and a small caret at the right end, and its change under it; then, as far as the page shows, "Edit deep.txt" with its folder on the lines under it and "+1 −1" and the caret at the end of the folder's first line, and a third "Edit notes.txt" with its folder on the same line and the pill "Failed" with a small caret after it at the right end, the error and its change under it. Not: a folder from the root on a line of its own under a name that has room for it, nor "lines 1-5" or "+1 −1" on the name's line above a folder on the next, nor a folder's words under or touching those words, nor a second arrow after the failed Edit's caret.` };
       if (tag === 'dark') await shot('claude-whole-folder-01-dark', opts);
       else await shot('claude-whole-folder-02-light', opts);
     }

@@ -124,8 +124,8 @@ function freeName(vscode, title) {
    `subscriptions`, when given, takes the provider of the documents. The document's tab is labelled with the title and
    a few letters that tell two apart; `named`, with the title alone as the Claude Code panel's new look labels it
    (freeName), the letters in the folder of its path and a space after its name, so that the editor does not take the
-   text for the language of the file the title names. */
-async function openContent(vscode, { title, text, wraps: asked = false, subscriptions, named = false } = {}) {
+   text for the language of the file the title names. `column`, when given, is the editor group it opens in. */
+async function openContent(vscode, { title, text, wraps: asked = false, subscriptions, named = false, column } = {}) {
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
   const body = typeof text === 'string' ? text.slice(0, MAX) : '';
@@ -141,7 +141,7 @@ async function openContent(vscode, { title, text, wraps: asked = false, subscrip
   const where = named ? `/${id}/${freeName(vscode, plain)} ` : `/${plain} (${id})`;
   let doc = await ws.openTextDocument(vscode.Uri.from({ scheme: SCHEME, path: where, query: id }));
   if (doc && doc.languageId === 'plaintext' && wraps(body, asked)) doc = await inLanguage(vscode, doc, WRAPPED_TEXT);
-  await w.showTextDocument(doc, { preview: true });
+  await w.showTextDocument(doc, { preview: true, ...(column !== undefined ? { viewColumn: column } : {}) });
   return true;
 }
 

@@ -24,7 +24,8 @@
  * The long lines of a file's change on Claude Code's card (lines; media/chat.js calls it for each file card it fills,
  * after the change is drawn): a removed line of more than CUT_OVER characters that has a line across from it is cut to
  * CUT_TO of them as a call's row cuts its long lines (claude-line-cut.js cutTo), with "… N more characters" after it,
- * and a note over the box says "Long lines are cut here." with Open diff. While no line is cut yet, the change has at
+ * and a note over the box says "Long lines are cut here." with Open in editor, which opens the call's own change as
+ * text (proposedText), as the panel's new look in VS Code does. While no line is cut yet, the change has at
  * most LONG lines and all of them, wrapped at the width the panel reckons for the view, fit in a box of FIT.box of the
  * chat's lines and in the card's room (fits), none is cut and the box holds up to FIT.box lines (`data-preview`), as
  * the panel's new look does; that is worked out again as the window's size changes. Every line of the change is laid
@@ -378,7 +379,25 @@
   /* Each line's text as the change drew it, before it was dressed, by its span. */
   const asDrawn = new WeakMap();
   const NOTE_WORDS = 'Long lines are cut here. ';
-  const OPEN_WORDS = 'Open diff';
+  const OPEN_WORDS = 'Open in editor';
+  /* The title of the text it opens, as the panel's. */
+  const PROPOSED = 'Proposed change';
+  /* Lines of `text` each after `sign` and a space. */
+  const signed = (sign, text) => `${sign} ${text.replaceAll('\n', `\n${sign} `)}`;
+  /* A tool's input `input` (an object, or its JSON) as an object; null for none. */
+  function inputOf(input) {
+    if (input && typeof input === 'object') return input;
+    if (typeof input !== 'string' || !input) return null;
+    try { const o = JSON.parse(input); return o && typeof o === 'object' ? o : null; } catch (_) { return null; }
+  }
+  /* The text Open in editor opens for a request card whose call's input is `input`, as the panel builds it: an edit's
+     old text, each line after "- ", over its new text, each line after "+ "; a write's text; '' for any other. */
+  function proposedText(input) {
+    const i = inputOf(input);
+    if (!i) return '';
+    if (typeof i.old_string === 'string' && typeof i.new_string === 'string') return `${signed('-', i.old_string)}\n${signed('+', i.new_string)}`;
+    return typeof i.content === 'string' ? i.content : '';
+  }
   function measuresOf(doc) {
     const win = doc.defaultView;
     const body = doc.body ? win.getComputedStyle(doc.body) : null;
@@ -416,7 +435,7 @@
     if (st.fit) st.box.setAttribute('data-preview', 'long lines');
     else st.box.removeAttribute('data-preview');
   }
-  /* The note over the box while a line is cut: its words and, while the change can be opened, Open diff. */
+  /* The note over the box while a line is cut: its words and, while the change can be opened, Open in editor. */
   function paintNote(st) {
     if (!st.shortened) { if (st.note) st.note.hidden = true; return; }
     if (!st.note) {
@@ -448,7 +467,7 @@
   /*
    * The long lines of change `change` on file request card `card` (a page's document `o.doc`), once the change is drawn
    * in the card's box: each line laid out and, unless all of them fit, the long removed lines cut, with the note over
-   * the box; `o.open()` gives what opens the change in a diff, or null while it cannot be opened. Called with no change,
+   * the box; `o.open()` gives what opens the change, or null while it cannot be opened. Called with no change,
    * or for a card whose box shows none, the card lets go of them. Worked out again for a new drawing of the change and
    * as the window's size changes.
    */
@@ -481,5 +500,5 @@
     paintNote(st);
   }
 
-  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, paint, lines };
+  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, OPEN_WORDS, PROPOSED, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, paint, lines, proposedText };
 }));
