@@ -414,6 +414,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-copy.js'],
   /* A change's lines laid out for a screen reader, which chat.js lays them out with. */
   ['media', 'claude-diff-spoken.js'],
+  /* A request card risen on a low view; before claude-command-cap.js, which raises its cards with it. */
+  ['media', 'claude-card-rise.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],

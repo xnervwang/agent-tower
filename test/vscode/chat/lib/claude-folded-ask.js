@@ -13,7 +13,8 @@
  * 2026, Light 2026, Default High Contrast and Default High Contrast Light, the card keeps 4px above and below and the
  * row is the header's own height, so the card is its two borders, 4px, the header's height (28.4px) and 4px high, the
  * header at the row's top and nothing of the card under it; the header is in the strong ink, which is the panel's
- * formula for it from the theme's text colour. Opened again the card's spacing and the header's quiet ink come back.
+ * formula for it from the theme's text colour; the fold button stands at the row's end, where the open card's × stood.
+ * The question's row over the card, its name alone, is in the panel's text colour and a medium weight. Opened again the card's spacing and the header's quiet ink come back.
  * Answered, the turn asks two questions on one card, open with its row of headers 1px over and 3px under them, which
  * folded is the same height with both headers in its row; opened and cancelled from its × the turn ends. Colours are
  * compared as the page resolves them, lengths within half a pixel. The
@@ -56,7 +57,11 @@ function readAsk() {
     tabs: [...head.querySelectorAll('.q-tab')].filter(shown).map((t) => ({ ...box(t), words: t.textContent.trim(), one: t.classList.contains('q-tab-one'),
       color: getComputedStyle(t).color, weight: getComputedStyle(t).fontWeight })),
     below: [...q.children].filter((c) => c !== head && shown(c)).length,
-    strong: colour('var(--at-ink-strong)', q), panelStrong: colour(PANEL[theme], q), quiet: colour('var(--at-ink-quiet)', q) };
+    strong: colour('var(--at-ink-strong)', q), panelStrong: colour(PANEL[theme], q), quiet: colour('var(--at-ink-quiet)', q),
+    fold: box([q.querySelector('.q-card-fold')].find(shown)), close: box([q.querySelector('.q-card-close')].find(shown)) };
+  /* The question's row in the log while its card waits: its name's colour and weight, and the panel's text colour. */
+  const name = document.querySelector('#log .tool.asking .tool-name');
+  out.row = name && { words: name.textContent, color: getComputedStyle(name).color, weight: getComputedStyle(name).fontWeight, primary: colour('var(--cc-primary)', name.parentElement) };
   return out;
 }
 
@@ -105,6 +110,9 @@ async function run(t) {
     if (!check(!!q1 && !q1.folded && q1.tabs[0].one && q1.tabs[0].words === ASK.one[0].header, 'the question comes as a card above the message box, open, headed by "Rates" alone', asked)) return;
     check(openCard(q1, true), 'open, the card keeps 10px above and below, "Rates" cut and the row of its buttons 8px in from the card\'s top right corner', q1);
     check(sameColour(q1.tabs[0].color, q1.quiet) && !sameColour(q1.tabs[0].color, q1.strong) && q1.tabs[0].weight === '600', 'open, "Rates" is in the card\'s quiet ink, in bold', q1 && { tab: q1.tabs[0], quiet: q1.quiet, strong: q1.strong });
+    const row = asked.row;
+    check(!!row && /^(Question|\d+ questions)$/.test(row.words) && sameColour(row.color, row.primary) && row.weight === '500',
+      'the question\'s row over its card, its name alone, is in the text\'s colour and a medium weight, as the panel writes a row that is its name alone', row);
 
     // FA2. Folded with its fold button: 4px above and below the header, which is in the strong ink, in each theme.
     await C.tap(f, '.question.cc-ask.docked .q-card-fold');
@@ -114,13 +122,14 @@ async function run(t) {
       const x = await once((v) => v.theme === tag && !!v.question && v.question.folded);
       const q = x.question;
       check(foldedCard(q, 1), `${themeName}: folded, the card keeps 4px above and below "Rates", its row as high as the header with nothing over or under it, the card 38.4px high`, q);
+      check(!!q && !!q.fold && !q.close && !!q1.close && near(q.fold.right, q1.close.right), `${themeName}: folded, the fold button stands at the row's end, where the open card's × stood`, q && { fold: q.fold, close: q.close, openClose: q1.close });
       check(!!q && sameColour(q.tabs[0].color, q.strong) && sameColour(q.strong, q.panelStrong) && (tag.startsWith('high-contrast') || !sameColour(q.tabs[0].color, q.quiet)),
         `${themeName}: folded, "Rates" is in the strong ink, the panel's from the theme's text colour`, q && { tab: q.tabs[0].color, strong: q.strong, panel: q.panelStrong, quiet: q.quiet });
       const look = { features: ['claude-folded-ask'], part: C.EDITOR };
       const tail = 'Not: the question or its answers under the row, a gap above "Rates" larger than the one under it, "Rates" in the grey of the fold button, a × at the row\'s right end.';
       if (tag === 'dark') {
         await shot('claude-folded-ask-01-dark', { ...look,
-          expect: `A Claude Code chat tab in Dark 2026. Right above the message box the question's card folded to one thin row: a small blue dot, then "Rates" in bold in a bright, near white ink, brighter than the grey "Waiting for your answer…" and fold arrow at the right end of the row, with as little room above the word as below it. ${tail}` });
+          expect: `A Claude Code chat tab in Dark 2026. Right above the message box the question's card folded to one thin row: a small blue dot, then "Rates" in bold in a bright, near white ink, brighter than the grey "Waiting for your answer…" and fold arrow, the arrow at the row's right end, as far in from the card's edge as the open card's × at the right end of the row, with as little room above the word as below it. ${tail}` });
       } else if (tag === 'light') {
         await shot('claude-folded-ask-02-light', { ...look,
           expect: `The same tab in Light 2026: the folded card one thin row, "Rates" in bold in a near black ink, darker than the grey "Waiting for your answer…" and fold arrow, with as little room above it as below it. ${tail}` });

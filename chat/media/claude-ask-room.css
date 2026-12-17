@@ -23,6 +23,25 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="600"][data-view-under~="360"] {
   --around: 74px;
 }
+/* Under 360 the open card is 8px over and under what is in it rather than 10px, its room counted inside that, and its
+   hint is 6px under the main button, as the panel narrows its card there. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="360"] {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  max-height: calc(var(--room) + 2 * (8px + 1px));
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="360"] .prompt-hint {
+  margin-top: 6px;
+}
+/* Under 300 the panel's card that takes its room leaves 64px around it less what of three of the chat's lines it does
+   not use (--unused: up to 9px, none at 10px text), its own height no more than the room less that, so the questions'
+   box gains it; and the card reaches 6px less 16px nearer the message box, 4px over the box's top edge. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="300"] {
+  --unused: clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px);
+  --around: calc(64px - var(--unused));
+  max-height: calc(max(var(--view, 100vh) * .7, var(--room) - var(--unused)) + 2 * (8px + 1px));
+  margin-bottom: calc(6px + 6px - var(--below-box, 16px));
+}
 
 /* The questions' box, at 1.1 of the chat's text as the panel's is (--q-em): at most the card's room less 8.5 of its
    lines, at least 4, and no more than the list's cap, the larger of half the view, the view less 25 lines and 17
@@ -52,6 +71,14 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   max-height: max(4 * var(--q-em), var(--room) - 7.5 * var(--q-em));
   margin-top: 2px;
   margin-bottom: 0;
+}
+/* A box that still scrolls there takes the hint's place (claude-ask-room.js data-no-hint, while that gives it more room):
+   the hint is left out and the box takes the room less 5.8 of its lines. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-no-hint] .prompt-hint {
+  display: none;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="330"][data-no-hint] .q-form {
+  max-height: max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em));
 }
 /* Its scroll bar is drawn from these rules rather than as the page's standard bar (claude-scrollbar-colors.css sets a
    scrollbar-color on the body, which would draw a bar with arrows at its ends): 8px wide, its thumb 2px inside it with

@@ -17,6 +17,8 @@
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
+ * - Under a view of 330px a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the
+ *   card leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
  *   scrolling: as the window shrinks, the log keeps the bar's old height as its bottom padding until the page lays the
  *   bar out again, and a scroll bar the page showed for that frame would change the width of all it holds.
@@ -36,6 +38,8 @@
   const EDGE = 16;
   /* The least change of the view that lays the card out again. */
   const VIEW_STEP = 1.5;
+  /* The card's mark while its hint is left out for its questions' box. */
+  const NO_HINT = 'data-no-hint';
   /* The answers' words, and the answers. */
   const LABELS = '.q-option > span:not(.q-num):not(.q-hint)';
   const ANSWERS = '.q-option';
@@ -183,13 +187,25 @@
        a pixel, which is not a new view. */
     if (s.view === null || Math.abs(view - s.view) >= VIEW_STEP) { s.view = view; card.style.setProperty('--view', `${view}px`); }
     const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
-    const under = tiersOf(view, scale).join(' ');
+    const tiers = tiersOf(view, scale);
+    const under = tiers.join(' ');
     if (card.getAttribute('data-view-under') !== under) card.setAttribute('data-view-under', under);
     const field = shownField(s);
     const legend = field && field.querySelector('legend');
     card.toggleAttribute('data-question-text', !!legend && hasText(legend.textContent));
+    quietHint(s, tiers);
     paintEdges(s);
     paintMore(s);
+  }
+  /* Under 330 a box that scrolls takes the hint's place, as the panel's does: the card leaves its hint out (NO_HINT)
+     while that makes the box taller, and keeps it otherwise. */
+  function quietHint(s, tiers) {
+    const { card, form } = s;
+    card.removeAttribute(NO_HINT);
+    if (!tiers.includes(330) || !(form.scrollHeight > form.clientHeight + 1)) return;
+    const was = form.clientHeight;
+    card.setAttribute(NO_HINT, '');
+    if (!(form.clientHeight > was)) card.removeAttribute(NO_HINT);
   }
   function soon(s) {
     if (s.frame) return;
@@ -230,7 +246,7 @@
     if (s.row) s.row.remove();
     s.form.classList.remove('q-more-above', 'q-more-below');
     s.card.style.removeProperty('--view');
-    for (const a of ['data-view-under', 'data-question-text', 'data-more-row']) s.card.removeAttribute(a);
+    for (const a of ['data-view-under', 'data-question-text', 'data-more-row', NO_HINT]) s.card.removeAttribute(a);
     held.delete(s.card);
     hold(s.doc, -1);
   }
@@ -245,5 +261,5 @@
     if (!s) s = start(card, form, doc);
     soon(s);
   }
-  return { TIERS, TITLE_MOST, EDGE, HOLDS, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, paint };
+  return { TIERS, TITLE_MOST, EDGE, HOLDS, NO_HINT, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, quietHint, paint };
 }));

@@ -16,6 +16,7 @@
  *           focus colour in high contrast), No says "Esc" again; back, the focus is in the box
  *   reset   the focus on the second answer, then in the empty box, then another part of the window: Yes is lit from that
  *           moment, and a click on the tab gives the focus back to Yes, not to the second answer
+ * In Dark Modern and Light Modern the pointer over the lit Yes leaves its fill and its ring as they are.
  * In Dark Modern also: a page narrower than 35em writes "Enter" and keeps less room; Enter from the empty message box
  * with the box lit denies with its words; Esc in the box declines the request by stopping the turn, its words going to
  * the message box after the draft there, with the focus.
@@ -188,6 +189,22 @@ async function run(t) {
       check(!!gone.left && gone.left.lit.join() === 'allowOnce' && !gone.left.rowLit, `${name}: the empty box left for another part of the window, Yes is lit at once, not the second answer`, brief(gone.left));
       const tab = await comeBack(gone.before, 'tab');
       check(!!tab && tab.at === 'answer allowOnce' && tab.lit.join() === 'allowOnce', `${name}: a click on the tab gives the focus back to Yes`, brief(tab));
+      /* The pointer over the lit Yes leaves its fill and its ring as they are, as the panel's lit answer; a high contrast
+         theme draws its lit answer its own way. */
+      if (!hc) {
+        const YES = `${ANSWER}[data-decision="allowOnce"]`;
+        const paint = () => c.f.evaluate((sel) => { const b = document.querySelector(sel); const x = getComputedStyle(b); return { bg: x.backgroundColor, ring: x.boxShadow, lit: b.classList.contains('primary'), over: b.matches(':hover') }; }, YES);
+        const still = await paint();
+        await c.f.locator(YES).first().hover();
+        const hovered = await until(async () => { const p = await paint(); return p.over ? p : null; }, 5000, 100);
+        check(!!hovered && still.lit && !still.over && hovered.bg === still.bg && hovered.ring === still.ring,
+          `${name}: the pointer over the lit Yes leaves its fill and its ring as they are`, { still, hovered });
+        if (name === 'dark') {
+          await shot('claude-deny-box-lit-04-lit-hover-dark', { features: ['claude-lit-hover'], part: EDITOR,
+            expect: 'A Claude Code chat tab in Dark Modern, its request card for getDiagnostics: the pointer over "1 Yes", which is filled blue with a thin brighter blue ring inside its edge, the same blue as without the pointer. Not: Yes a lighter or darker blue under the pointer, or its ring gone.' });
+        }
+        await pointerAway(page, c.f, until);
+      }
       if (name === 'light') {
         await shot('claude-deny-box-lit-02-back-light', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: 'A Claude Code chat tab in Light Modern, the request card for getDiagnostics: "1 Yes" filled blue with the focus on it, "2 Yes, allow ..." and "3 No" not filled, "Esc" alone at the right of No, and under them the empty box for other words with a 4 before its grey placeholder "Tell Claude what to do instead", no blue ring. Not: the second answer filled, the focus in the box, or "Esc to cancel".' });

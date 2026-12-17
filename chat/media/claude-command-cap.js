@@ -17,6 +17,7 @@
  *   again as the log gains or loses a row, or a request card in it is answered (watchRows). The card is at most its
  *   room (`--room`); the command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a
  *   command taller than that is held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
+ * - Under 360 a card over its room rises over the log (media/claude-card-rise.js, called as its last block is marked).
  * - The card lists the steps of its view the panel narrows a card under (`data-view-under`, paintUnder): 600, 480, 400,
  *   360, 330 and 300, those between 300 and 600 growing with the card's text up to 600, and 360 too for a card under
  *   400 that is still over; the last block before its answers is marked (`data-last-block`). They are listed anew as the
@@ -38,10 +39,9 @@
  *   the focus but no typing.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ClaudeCommandCap = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-card-rise.js'));
+  else root.ClaudeCommandCap = factory(root.ClaudeCardRise);
+}(typeof self !== 'undefined' ? self : this, (RISE) => {
   /* How far over the log the panel lets a card reach: the height of the page's head. */
   const OVER_TOP = 35;
   /* A command at most half the view and this many pixels (at the chat's 13px) tall is given more room before it scrolls. */
@@ -163,7 +163,7 @@
   /* Whether element `e` of card `card` takes room on the page. */
   const laidOut = (e) => typeof e.getClientRects === 'function' && e.getClientRects().length > 0;
   /* Marks the last block of card `card` before its answers that takes room (data-last-block), if it is one of BLOCKS,
-     and no other. */
+     and no other; then raises the card or lets it down (claude-card-rise.js), now that it is laid out for its view. */
   function markLast(card) {
     let last = null;
     for (const e of Array.from(card.children)) {
@@ -174,6 +174,7 @@
       const on = e === last && BLOCKS.some((c) => e.classList.contains(c));
       if (on) e.setAttribute('data-last-block', ''); else e.removeAttribute('data-last-block');
     }
+    if (RISE) RISE.paint(card);
   }
   /* Whether card `card` or what holds its words is over: the card, its command's box, its change's box. */
   const cardOver = (card) => [card, ...card.querySelectorAll(':scope > .perm-what.mono:not([hidden]), :scope > .perm-diff:not([hidden])')]
@@ -188,10 +189,12 @@
     if (steps[steps.length - 1] === 400 && cardOver(card)) card.dataset.viewUnder = [...steps, 360].join(' ');
     markLast(card);
   }
-  /* Takes the steps and the mark of the last block off card `card`. */
+  /* Takes the steps, the mark of the last block and the rise off card `card`. */
   function clearUnder(card) {
     card.removeAttribute('data-view-under');
     for (const e of card.querySelectorAll(':scope > [data-last-block]')) e.removeAttribute('data-last-block');
+    card.removeAttribute('data-rises');
+    if (card.style) for (const p of ['--risen', '--answers']) card.style.removeProperty(p);
   }
 
   /* How many characters of the command's last line its end shows, in a box `boxWidth` wide with text `fontSize` high. */

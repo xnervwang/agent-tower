@@ -13,7 +13,10 @@
  * 64px under 300), its height at most from that room, its padding over and under (8px under 360), its command box 1px
  * over and under its lines and 2px higher under 360, the row under the box 2px over what follows it under 400 and the
  * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
- * higher under 360. The same in Dark Modern and Light Modern. Then a write's card (the turn of
+ * higher under 360. Under 360 itself the card, over its room, rises (claude-card-rise.js): up to 2px under the log's
+ * top, its answers 4px under what is over them and all in view at its foot, the row under the box standing over them;
+ * under 300 it reaches 6px less 16px nearer the message box. The same in Dark Modern and Light Modern. Then a write's
+ * card (the turn of
  * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
  * and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under the change, its last block,
  * there. Then a WebFetch's card (the turn of helper/stand-in-turns/claude-request-view.js) on the whole group and under
@@ -60,6 +63,20 @@ function readCard() {
   const row = card.querySelector(':scope > .cmd-row:not([hidden])');
   const desc = card.querySelector(':scope > .perm-desc:not([hidden])');
   const fold = card.querySelector('.perm-fold');
+  /* How the card stands risen (claude-card-rise.js): whether it is, the height it may take then, its edges and its
+     answers' and its row's, and the message box's top edge, each top and bottom in the page's pixels. Inside this
+     function, which the page runs as it is. */
+  const riseOf = () => {
+    const px = (v) => parseFloat(v) || 0;
+    const r = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; };
+    const answers = card.querySelector(':scope > .perm-actions');
+    const box = document.getElementById('composer');
+    const log = document.getElementById('log');
+    return { on: card.hasAttribute('data-rises'), risen: px(card.style.getPropertyValue('--risen')), card: r(card), border: px(getComputedStyle(card).borderBottomWidth),
+      answers: r(answers), answersTop: answers ? px(getComputedStyle(answers).marginTop) : null, answersPos: answers ? getComputedStyle(answers).position : '',
+      row: r(card.querySelector(':scope > .cmd-row:not([hidden])')), box: r(box), logTop: log ? log.getBoundingClientRect().top : 0,
+      scrolls: card.scrollHeight - card.clientHeight > 1 };
+  };
   return {
     page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'),
     size: px(c.fontSize), around: px(c.getPropertyValue('--around')), max: px(c.maxHeight), padTop: px(c.paddingTop), padBottom: px(c.paddingBottom),
@@ -70,6 +87,7 @@ function readCard() {
     desc: desc && { bottom: px(cs(desc).marginBottom), last: desc.hasAttribute('data-last-block') },
     fold: fold && px(cs(fold).marginTop),
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
+    rise: riseOf(),
   };
 }
 
@@ -197,6 +215,7 @@ async function run(t) {
       }
       return y;
     };
+    let gapOver = null;
     const checkAt = (y, aim) => {
       const s = stepsFor(y.view, y.size);
       const name = `at the view ${round(y.view)}px (aimed at ${aim}px)`;
@@ -204,9 +223,29 @@ async function run(t) {
       const around = aroundFor(s, true);
       const room = Math.max(y.view * 0.7, Math.min(36 * y.chat, y.view - around));
       const pad = s.includes(360) ? 8 : 10;
-      check(near(y.around, around) && near(y.padTop, pad) && near(y.padBottom, pad) && near(y.max, room + 2 * pad + 2),
-        `${name} its room leaves ${around}px, it is ${pad}px over and under what is in it, and at most ${round(room + 2 * pad + 2)}px high`,
+      /* Under 360 itself the card, over its room with its long command, rises up to 2px under the log's top. */
+      const rises = y.view < Math.min(360 * (y.size / 13 || 1), 600);
+      const e = y.rise;
+      check(near(y.around, around) && near(y.padTop, pad) && near(y.padBottom, pad) && (rises || near(y.max, room + 2 * pad + 2)),
+        `${name} its room leaves ${around}px, it is ${pad}px over and under what is in it${rises ? '' : `, and at most ${round(room + 2 * pad + 2)}px high`}`,
         { around: y.around, pad: [y.padTop, y.padBottom], max: y.max, takes: y.takes });
+      if (rises) {
+        check(e.on && near(y.max, e.risen) && e.risen > room + 2 * pad + 2 && !!e.card && near(e.card.bottom - e.risen, e.logTop + 2, 1),
+          `${name} the card rises: at most ${round(e.risen)}px high, more than its room, up to 2px under the top of the log`,
+          { on: e.on, risen: e.risen, max: y.max, room: round(room + 2 * pad + 2), card: e.card, logTop: e.logTop });
+        check(!!e.answers && e.answersPos === 'sticky' && near(e.answersTop, 4) && e.answers.top >= e.card.top && e.answers.bottom <= e.card.bottom - e.border + 0.5,
+          `${name} its answers are 4px under what is over them and all in view at its foot`, { answers: e.answers, card: e.card, top: e.answersTop, position: e.answersPos });
+        check(!e.row || e.row.bottom <= e.answers.top - 4 + 0.5, `${name} the row under the command's box stands over the answers${e.scrolls ? ' while the card scrolls' : ''}`, { row: e.row, answers: e.answers, scrolls: e.scrolls });
+      } else {
+        check(!e.on, `${name} the card does not rise`, e);
+      }
+      /* The gap between the card and the message box, which under 300 is 6px less 16px less, as the panel's. */
+      const gap = e.card && e.box ? e.box.top - e.card.bottom : null;
+      if (!s.includes(300) && gap !== null && gapOver === null) gapOver = gap;
+      if (s.includes(300)) {
+        check(gap !== null && gapOver !== null && near(gap, gapOver + 6 - 16),
+          `${name} the card reaches ${round(16 - 6)}px nearer the message box than over 300, over the box's top edge`, { gap, gapOver });
+      }
       const low = s.includes(360);
       check(near(y.box.top, low ? -2 : 2) && near(y.box.padTop, low ? 1 : 5) && near(y.box.padBottom, low ? 1 : 5),
         `${name} the command's box is ${low ? '1px over and under its lines, 2px higher' : '5px over and under its lines, 2px under the title'}`, y.box);
@@ -236,10 +275,16 @@ async function run(t) {
       return { y, high };
     };
     let shotDark = false;
+    let shotRisen = false;
     for (const aim of AIMS) {
       const { y, high } = await aimAt(aim);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
       checkAt(y, aim);
+      if (!shotRisen && y.under.split(' ').includes('300')) {
+        shotRisen = true;
+        await shot('claude-view-under-04-risen', { features: ['claude-view-under-rise'], part: EDITOR,
+          expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, very low (a view of about ${Math.round(y.view)} pixels), with the card "Allow this bash command?" reaching up nearly to the top of the chat, over the messages: under its title the command's box with a few lines of the letters abcdefghij and the row with "More" under it, then the answers 1 to 4, all four whole at the card's foot, the last 4px of the card's edge under the message box's top edge. Not: the answers cut by the card's foot or by the message box; not: the card ending well under the top of the chat with its answers out of sight.` });
+      }
       if (!shotDark && y.under === '600 480') {
         shotDark = true;
         await shot('claude-view-under-01-dark', { features: ['claude-view-under'], part: EDITOR,
@@ -352,7 +397,7 @@ async function run(t) {
       }
     }
     await shot('claude-view-under-03-fetch', { features: ['claude-asked-box-edges'], part: EDITOR,
-      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, low, with the card asking to fetch a page over the message box: its title, the small name "Address" and under it a box holding the long address https://example.com/klmnopqrst..., close to its top and foot, then the answers 1 to 4. The address box is not cut by the message box.` });
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, low, with the card asking to fetch a page over the message box: its title and right under it a box holding the long address https://example.com/klmnopqrst..., close to its top and foot, then the answers 1 to 4. The address box is not cut by the message box; no small "Address" over the box.` });
     for (let i = 0; i < 2; i++) {
       if (!(await f.evaluate((s) => !!document.querySelector(s), deny))) break;
       const before = await settledNow();

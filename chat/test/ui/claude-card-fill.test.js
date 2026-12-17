@@ -8,9 +8,9 @@
  * (media/claude-card-fill.css), as the Claude Code panel's new look draws it: where forced colours are off and a colour
  * can be worked out from another, in a dark theme each line of a command (media/command-lines.js) and the text of a box
  * of what a request is about (P.askedBoxes, drawn by paintAskedBoxes in media/chat.js) at a lightness of at least .76
- * and a chroma of at most .15, each piece from its own colour. Not the "$" of the command's box, the names over the
- * boxes or the sites a search keeps to; not a command read out for a screen reader, which is one run of text with no
- * lines; not in a light or a high contrast theme. A Codex page keeps its own.
+ * and a chroma of at most .15, each piece from its own colour. Not the "$" of the command's box or the sites a search
+ * keeps to (a box's name is not drawn, the box being a group read out by it); not a command read out for a screen
+ * reader, which is one run of text with no lines; not in a light or a high contrast theme. A Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -228,10 +228,12 @@ test('a command read out for a screen reader has no lines to lift, nor does a li
   assert.deepEqual(reached(commandCard('Claude Code', 'high-contrast', COMMAND).doc), []);
 });
 
-test("in a dark theme the text of each box of what a request is about is lifted, not the name over it or a search's sites", () => {
+test("in a dark theme the text of each box of what a request is about is lifted, not a search's sites, and no name is drawn over it", () => {
   const fetch = boxesCard('Claude Code', 'dark', { tool: 'WebFetch', url: 'https://docs.example.org/guide/start?x=1' });
   assert.deepEqual(reached(fetch.doc), [['perm-box-text', 'https://docs.example.org/guide/start?x=1']], "WebFetch's address");
-  assert.ok(fetch.boxes.all().some((n) => n.className === 'perm-box-label' && n.textContent === 'Address'), 'its name is drawn over it');
+  assert.ok(!fetch.boxes.all().some((n) => n.className === 'perm-box-label'), 'no name is drawn over it');
+  const named = fetch.boxes.all().filter((n) => n.className === 'perm-box-text');
+  assert.deepEqual(named.map((n) => [n.getAttribute('role'), n.getAttribute('aria-label')]), [['group', 'Address']], 'the box is a group a screen reader reads out as Address');
   const search = boxesCard('Claude Code', 'dark', { tool: 'WebSearch', query: 'oklab lightness', allowedDomains: ['example.org'] });
   assert.deepEqual(reached(search.doc), [['perm-box-text', 'oklab lightness']], "WebSearch's query, not the line of sites under it");
   assert.ok(search.boxes.all().some((n) => n.className === 'perm-limits' && n.textContent === 'Only on example.org'));

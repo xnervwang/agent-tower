@@ -14,7 +14,11 @@
  *       from a screen reader; the box's foot hairline is in the quiet ink; a click on the row's button scrolls the box
  *       on to the first answer cut, 16px under its top, the focus staying where it was
  *   R3  in Light Modern the same, the box at its end: its top hairline in the quiet ink
- *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them
+ *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them; in
+ *       windows whose view is under 360, 330 and 300 it is 8px over and under what is in it, its height at most the
+ *       panel's sum for each step, its hint 6px under the main button or, under 330 while the questions' box scrolls,
+ *       left out for the box, which takes the room less 5.8 of its lines then; under 300 it reaches 10px nearer the
+ *       message box
  *   R5  answered, the card goes back to the log with no row, no view and no marks
  * While it holds the card the page's body is marked (cc-ask-held) and the page itself does not scroll, so that the
  * window shrinking to 600px shows no scroll bar of the page's own for a frame and the page logs no error; answered, the
@@ -72,7 +76,27 @@ function readRoom() {
     row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, countRow, words: step ? step.textContent : '',
       arrow: step && step.querySelector('.codicon') ? step.querySelector('.codicon').className : '', after: row.previousElementSibling === form },
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
+    low: lowOf(),
   };
+  /* How the card is narrowed on a low view, as the panel narrows its card under 360, 330 and 300: its padding, its
+     hint, whether it left the hint out for its box, its height at most and its box's, and how far its foot is over the
+     message box's top edge, with what the panel's sums give for them. */
+  function lowOf() {
+    const hint = card.querySelector('.prompt-hint');
+    const hs = hint ? getComputedStyle(hint) : null;
+    const box = document.getElementById('composer');
+    const unused = Math.min(9, Math.max(0, 3 * fs - 30));
+    const around300 = under.includes(300) ? 64 - unused : around;
+    const roomLow = Math.max(view * 0.7, Math.min(36 * fs, view - around300));
+    const pad = under.includes(360) ? 8 : 10;
+    const noHint = card.hasAttribute('data-no-hint');
+    return {
+      pad: [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)], padWant: pad, hint: hs && { display: hs.display, top: hs.marginTop }, noHint,
+      maxWant: (under.includes(300) ? Math.max(view * 0.7, roomLow - unused) : roomLow) + 2 * (pad + 1),
+      boxWant: under.includes(330) ? Math.max(4 * em, roomLow - (noHint ? 5.8 : 7.5) * em) : null,
+      gap: box ? box.getBoundingClientRect().top - card.getBoundingClientRect().bottom : null,
+    };
+  }
 }
 
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -154,6 +178,31 @@ async function run(t) {
       scrolled: document.scrollingElement ? document.scrollingElement.scrollTop : 0, bar: document.scrollingElement ? document.scrollingElement.clientWidth === innerWidth : true }));
     check(still.held && still.overflow === 'hidden' && still.scrolled === 0 && still.bar,
       'while it holds the card the page itself does not scroll: no scroll bar of its own as the window shrinks', still);
+    // R4b. Windows whose view is under 360, 330 and 300.
+    const over = (await now()).low.gap;
+    const offset = at[1] - first.view;
+    let shotLow = false;
+    for (const [aim, step] of [[345, 360], [315, 330], [285, 300]]) {
+      await page.setViewportSize({ width: dots(at[0]), height: dots(aim + offset) });
+      const y = await when((x) => x.under.includes(step) && near(x.view, x.viewFor, 1.5) && x.under.length === 1 + [600, 480, 400, 360, 330, 300].indexOf(step));
+      if (!check(!!y, `in a window whose view is about ${aim}px the card is under the step ${step} of its view`, y || await now())) continue;
+      const L = y.low;
+      check(near(L.pad[0], 8) && near(L.pad[1], 8) && near(y.cardMax, L.maxWant) && !!L.hint && (L.noHint ? L.hint.display === 'none' : L.hint.top === '6px'),
+        `at the view ${y.view}px the card is 8px over and under what is in it, at most ${Math.round(L.maxWant * 10) / 10}px high, its hint ${L.noHint ? 'left out' : '6px under the main button'}`,
+        { pad: L.pad, max: y.cardMax, want: L.maxWant, hint: L.hint, noHint: L.noHint, under: y.under });
+      if (step <= 330) {
+        check(L.noHint || !y.boxScrolls, `at the view ${y.view}px the hint is left out for the questions' box while it scrolls`, { noHint: L.noHint, scrolls: y.boxScrolls });
+        check(near(y.boxMax, L.boxWant), `at the view ${y.view}px the questions' box is at most the room less ${L.noHint ? 5.8 : 7.5} of its lines`, { boxMax: y.boxMax, want: L.boxWant });
+      }
+      if (step === 300) {
+        check(near(L.gap, over + 6 - 16), `at the view ${y.view}px the card reaches ${16 - 6}px nearer the message box, over its top edge`, { gap: L.gap, over });
+        if (!shotLow) {
+          shotLow = true;
+          await shot('claude-ask-room-03-low', { features: ['claude-ask-room-low'], part: EDITOR,
+            expect: `A Claude Code tab in Dark Modern, very low, with the question card over the message box: its headers "Alpha" and "Beta", a short box of the first question's words that scrolls, and the main button right under it near the card's foot; no "Esc to cancel" line under the button. The card's lower edge goes just under the message box's top edge. Not: the main button cut off, a line of hints under it.` });
+        }
+      }
+    }
     await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
     await until(async () => SP.near(await page.evaluate(() => window.innerHeight), sized[1], PX, 1) || null, 5000, 100);
     sized = null;

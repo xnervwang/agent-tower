@@ -96,3 +96,31 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not([data-view-under~="
 body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"] > .perm-reason {
   margin-bottom: -1px;
 }
+
+/* A card risen on a view under 360 (claude-card-rise.js data-rises), as the panel's card rises over its messages there:
+   at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under what is over
+   them and kept at its foot, over its 8px padding there, while what is over them scrolls; the row under a command's box
+   stopping over them (--answers) once the rest of the box is scrolled under it. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] {
+  max-height: var(--risen);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .perm-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 4px;
+  margin-bottom: -8px;
+  padding-bottom: 8px;
+  background: inherit;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .cmd-row {
+  position: sticky;
+  bottom: var(--answers, 0px);
+  z-index: 1;
+}
+
+/* Under 300 a card with a command or a reason of its own reaches 6px less 16px nearer the message box than the 6px it
+   stands over it (claude-card-gap.css), 4px over the box's top edge, as the panel's card does by its bottom margin. */
+body[data-agent="Claude Code"] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden])) {
+  --cc-card-gap: calc(6px + 6px - var(--below-box, 16px));
+}

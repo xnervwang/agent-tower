@@ -1,0 +1,252 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code page's request and question cards while they wait, as the Claude Code panel's new look lays them out:
+ * a request card on a view under 360 risen over the log with its answers kept in view and the row under its command's
+ * box stopping over them (media/claude-card-rise.js, media/claude-view-under.css), under 300 reaching nearer the message
+ * box; a question's card under 360, 330 and 300 (media/claude-ask-room.js, media/claude-ask-room.css); the lit answer
+ * under the pointer (claude-look.css), the question's row over its card (claude-row-look.css), the stop button beside a
+ * card over the message box (claude-card-states.css), a folded question card's fold button (claude-folded-ask.css), and
+ * the note of a review on a file's card (chat.css).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { rulesOf, of, specificity, compare } = require('./css-rules');
+const { at } = require('./page-order');
+
+const MEDIA = path.join(__dirname, '..', '..', 'media');
+const sheet = (name) => rulesOf(fs.readFileSync(path.join(MEDIA, name), 'utf8'));
+const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
+const ASK = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)';
+
+/* ---------- a card enough for claude-card-rise.js ---------- */
+
+/* A page with a log at `logTop` holding request card `opts` laid out `natural` high in a room `room` high, its foot at
+   `bottom`, its answers `answers` high with `gap` over them: { doc, log, card, row }. */
+function page({ view = 340, natural = 320, room = 300, bottom = 360, logTop = 35, state = 'over', folded = false, fontSize = 13, answers = 128, gap = 8 } = {}) {
+  const listeners = {};
+  const doc = { activeElement: null, defaultView: null, addEventListener: (k, f) => { (listeners[k] = listeners[k] || []).push(f); }, listeners };
+  const style = (props) => ({ getPropertyValue: (k) => props[k] || '', setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; }, props });
+  const node = (cls) => {
+    const attrs = new Map();
+    const e = { ownerDocument: doc, classes: new Set(cls.split(' ').filter(Boolean)), attrs, hidden: false, kids: [] };
+    e.classList = { contains: (c) => e.classes.has(c) };
+    e.getAttribute = (k) => (attrs.has(k) ? attrs.get(k) : null);
+    e.setAttribute = (k, v) => attrs.set(k, String(v));
+    e.removeAttribute = (k) => attrs.delete(k);
+    e.hasAttribute = (k) => attrs.has(k);
+    e.contains = (x) => x === e || e.kids.some((k) => k.contains(x));
+    return e;
+  };
+  const log = node('');
+  const card = node(`permission${folded ? ' folded' : ''}`);
+  const actions = node('perm-actions');
+  actions.offsetHeight = answers;
+  const row = node('cmd-row');
+  card.kids.push(row, actions);
+  log.kids.push(card);
+  log.getBoundingClientRect = () => ({ top: logTop });
+  log.querySelectorAll = () => [card].filter((c) => c.hasAttribute('data-rises'));
+  card.style = style({ '--view': `${view}px` });
+  if (state) card.setAttribute('data-card-state', state);
+  card.querySelector = (q) => (q === ':scope > .perm-actions' ? actions : null);
+  /* Risen it holds all of itself up to --risen; within its room it is over it by what does not fit. */
+  Object.defineProperty(card, 'clientHeight', { get: () => (card.hasAttribute('data-rises') ? Math.min(natural, parseFloat(card.style.props['--risen'])) : Math.min(natural, room)) });
+  card.scrollHeight = natural;
+  card.getBoundingClientRect = () => ({ bottom });
+  doc.getElementById = (id) => (id === 'log' ? log : null);
+  doc.defaultView = { getComputedStyle: (e) => (e === actions ? { marginTop: `${gap}px` } : { fontSize: `${fontSize}px` }) };
+  return { doc, log, card, row, actions };
+}
+const R = require('../../media/claude-card-rise.js');
+
+test('a request card over its room on a view under 360 rises up to 2px under the top of the log', () => {
+  const p = page({ view: 317, natural: 312, room: 261, bottom: 321, logTop: 35 });
+  R.paint(p.card);
+  assert.ok(p.card.hasAttribute('data-rises'));
+  assert.equal(p.card.style.props['--risen'], `${321 - 35 - 2}px`);
+  assert.equal(p.card.style.props['--answers'], `${128 + 8}px`, 'its answers and the margin over them, for the row to stop over');
+});
+
+test('a card does not rise on a view of 360 or more, within its room, folded, in the box\'s place or answered', () => {
+  for (const [why, opts] of [['view 360', { view: 360 }], ['view 397, under 400 alone', { view: 397 }], ['within its room', { natural: 290, room: 300 }],
+    ['folded', { folded: true }], ['in the box\'s place', { state: 'opened' }], ['folded to its title', { state: 'folded' }]]) {
+    const p = page(opts);
+    R.paint(p.card);
+    assert.ok(!p.card.hasAttribute('data-rises'), why);
+    assert.equal(p.card.style.props['--risen'], undefined, why);
+  }
+  const p = page();
+  p.card.classes.add('settled');
+  R.paint(p.card);
+  assert.ok(!p.card.hasAttribute('data-rises'), 'answered');
+});
+
+test('with the chat\'s text larger the step a card rises under grows with it, up to 600', () => {
+  assert.equal(R.lowView(400, 16 / 13), true, '360 at 16px is 443');
+  assert.equal(R.lowView(450, 16 / 13), false);
+  assert.equal(R.lowView(590, 2), true, 'up to 600');
+  assert.equal(R.lowView(0, 1), false, 'no view yet');
+});
+
+test('a card on a page without card states rises too, as an OpenCode card over the message box', () => {
+  const p = page({ state: null });
+  R.paint(p.card);
+  assert.ok(p.card.hasAttribute('data-rises'));
+});
+
+test('the focus on a row of the log keeps the card down and takes a rise off, the focus on the card does not', () => {
+  const p = page();
+  const other = { id: 'row' };
+  p.log.kids.push({ contains: (x) => x === other });
+  p.doc.activeElement = other;
+  R.paint(p.card);
+  assert.ok(!p.card.hasAttribute('data-rises'), 'not raised with the focus on a row');
+  p.doc.activeElement = p.actions;
+  R.paint(p.card);
+  assert.ok(p.card.hasAttribute('data-rises'), 'raised with the focus on its answers');
+  p.doc.activeElement = other;
+  for (const f of p.doc.listeners.focusin) f();
+  assert.ok(!p.card.hasAttribute('data-rises'), 'the focus going to a row takes the rise off');
+});
+
+test('claude-command-cap.js raises a card as it marks its last block, and takes the rise off with its steps', () => {
+  const C = require('../../media/claude-command-cap.js');
+  const p = page();
+  p.card.children = [p.row, p.actions];
+  for (const e of p.card.children) { e.getClientRects = () => [1]; }
+  p.row.classList = { contains: (c) => c === 'cmd-row' };
+  p.actions.classList = { contains: (c) => c === 'perm-actions' };
+  p.card.querySelectorAll = () => [];
+  C.markLast(p.card);
+  assert.ok(p.card.hasAttribute('data-rises'));
+  C.clearUnder(p.card);
+  assert.ok(!p.card.hasAttribute('data-rises'));
+  assert.deepEqual([p.card.style.props['--risen'], p.card.style.props['--answers']], [undefined, undefined]);
+  assert.ok(at('claude-card-rise.js') >= 0 && at('claude-card-rise.js') < at('claude-command-cap.js'), 'the page loads it before claude-command-cap.js');
+});
+
+test('a risen card is at most --risen high, its answers 4px under what is over them and kept at its foot, the row stopping over them', () => {
+  const rules = sheet('claude-view-under.css');
+  const risen = of(rules, `${CARD}:not(.folded)[data-rises]`);
+  assert.equal(risen['max-height'], 'var(--risen)');
+  const answers = of(rules, `${CARD}:not(.folded)[data-rises] > .perm-actions`);
+  assert.deepEqual([answers.position, answers.bottom, answers['margin-top'], answers['margin-bottom'], answers['padding-bottom'], answers.background],
+    ['sticky', '0', '4px', '-8px', '8px', 'inherit'], 'over the card\'s 8px padding under 360, in its fill');
+  const row = of(rules, `${CARD}:not(.folded)[data-rises] > .cmd-row`);
+  assert.deepEqual([row.position, row.bottom], ['sticky', 'var(--answers, 0px)']);
+  /* Over the 360 step's own height and margin. */
+  const low = `${CARD}:not(.folded)[data-view-under~="360"]`;
+  assert.ok(of(rules, low)['max-height'], 'the 360 step holds the card to its room');
+  assert.ok(rules.findIndex((r) => r.selector === low) < rules.findIndex((r) => r.selector === `${CARD}:not(.folded)[data-rises]`)
+    && compare(specificity(`${CARD}:not(.folded)[data-rises]`), specificity(low)) >= 0, 'the rise comes after the 360 step, as specific');
+});
+
+test('under 300 a card with a command or a reason reaches 4px over the message box\'s top edge', () => {
+  const rules = sheet('claude-view-under.css');
+  const sel = 'body[data-agent="Claude Code"] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))';
+  assert.equal(of(rules, sel)['--cc-card-gap'], 'calc(6px + 6px - var(--below-box, 16px))');
+  const gap = of(sheet('claude-card-gap.css'), 'body[data-agent="Claude Code"] #log > .permission:not(.settled)');
+  assert.ok(/var\(--cc-card-gap\)/.test(gap.bottom) && /var\(--cc-card-gap\)/.test(gap['margin-bottom']), 'the card stands on that gap');
+});
+
+/* ---------- a question's card ---------- */
+
+test('under 360 a question card is 8px over and under, its room inside that, its hint 6px under the button', () => {
+  const rules = sheet('claude-ask-room.css');
+  const low = of(rules, `${ASK}:not(.q-folded)[data-view-under~="360"]`);
+  assert.deepEqual([low['padding-top'], low['padding-bottom'], low['max-height']], ['8px', '8px', 'calc(var(--room) + 2 * (8px + 1px))']);
+  assert.equal(of(rules, `${ASK}[data-view-under~="360"] .prompt-hint`)['margin-top'], '6px');
+  const open = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint';
+  assert.ok(compare(specificity(`${ASK}[data-view-under~="360"] .prompt-hint`), specificity(open)) > 0, 'over the open card\'s 8px');
+});
+
+test('under 300 a question card leaves 64px less what of three lines it does not use, and reaches 4px over the box', () => {
+  const rules = sheet('claude-ask-room.css');
+  const low = of(rules, `${ASK}:not(.q-folded)[data-view-under~="300"]`);
+  assert.equal(low['--unused'], 'clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px)');
+  assert.equal(low['--around'], 'calc(64px - var(--unused))');
+  assert.equal(low['max-height'], 'calc(max(var(--view, 100vh) * .7, var(--room) - var(--unused)) + 2 * (8px + 1px))');
+  assert.equal(low['margin-bottom'], 'calc(6px + 6px - var(--below-box, 16px))');
+  const i300 = rules.findIndex((r) => r.selector === `${ASK}:not(.q-folded)[data-view-under~="300"]`);
+  const i360 = rules.findIndex((r) => r.selector === `${ASK}[data-view-under~="600"][data-view-under~="360"]`);
+  assert.ok(i360 >= 0 && i300 > i360, 'its margin comes after the 360 step\'s');
+});
+
+test('under 330 a box that scrolls takes the hint\'s place while that makes it taller', () => {
+  const A = require('../../media/claude-ask-room.js');
+  const make = (scroll, client, gains) => {
+    const attrs = new Map();
+    const card = { getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k), attrs };
+    const form = { scrollHeight: scroll };
+    Object.defineProperty(form, 'clientHeight', { get: () => client + (attrs.has(A.NO_HINT) ? gains : 0) });
+    return { card, form, view: 0 };
+  };
+  const s = make(250, 100, 24);
+  A.quietHint(s, [600, 480, 400, 360, 330]);
+  assert.ok(s.card.attrs.has('data-no-hint'), 'a box that scrolls under 330 gains the hint\'s room');
+  A.quietHint(s, [600, 480, 400, 360]);
+  assert.ok(!s.card.attrs.has('data-no-hint'), 'over 330 the hint shows');
+  const fits = make(100, 100, 24);
+  A.quietHint(fits, [600, 480, 400, 360, 330, 300]);
+  assert.ok(!fits.card.attrs.has('data-no-hint'), 'a box that does not scroll keeps the hint');
+  const same = make(250, 100, 0);
+  A.quietHint(same, [600, 480, 400, 360, 330]);
+  assert.ok(!same.card.attrs.has('data-no-hint'), 'nor one that would not grow');
+  const rules = sheet('claude-ask-room.css');
+  assert.equal(of(rules, `${ASK}[data-no-hint] .prompt-hint`).display, 'none');
+  assert.equal(of(rules, `${ASK}[data-view-under~="330"][data-no-hint] .q-form`)['max-height'], 'max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em))');
+});
+
+/* ---------- the rest of a waiting card ---------- */
+
+test('the lit answer keeps its fill and its ring under the pointer', () => {
+  const rules = sheet('claude-look.css');
+  const lit = `${CARD} .perm-actions > button.primary[data-decision]`;
+  assert.deepEqual(of(rules, `${lit}:hover`), { background: 'var(--at-main-button-fill)', 'box-shadow': 'inset 0 0 0 1px var(--at-accent)' });
+  const hc = of(rules, `body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]`);
+  assert.equal(hc.background, 'transparent', 'a high contrast theme keeps its own lit answer');
+});
+
+test('a question\'s row over its waiting card writes its name in the text\'s colour and a medium weight', () => {
+  const row = of(sheet('claude-row-look.css'), 'body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name');
+  assert.deepEqual([row['font-weight'], row.color], ['500', 'var(--cc-primary, var(--at-ink-read))']);
+  const quiet = 'body:where(:not([data-agent="Codex"])) .tool-head .tool-name';
+  assert.ok(compare(specificity('body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name'), specificity(quiet)) > 0, 'over the quiet ink of a row\'s name');
+});
+
+test('the stop button alone beside a card over the message box keeps 32px before it', () => {
+  const sel = 'body[data-agent="Claude Code"] #composer:has(#input[data-under-fold]) #tools:has(#send[hidden]) > .send-group > #stop:not([hidden])';
+  assert.equal(of(sheet('claude-card-states.css'), sel)['margin-left'], '32px');
+  assert.ok(compare(specificity(sel), specificity('.send-btn')) > 0);
+  const CS = require('../../media/claude-card-states.js');
+  assert.equal(CS.overBox(CS.OVER) && CS.overBox(CS.FOLDED) && !CS.overBox(CS.OPENED), true, 'the box is marked under a card over it or folded over it');
+});
+
+test('a folded question card\'s fold button stands at the row\'s end, without the margin it keeps before the cancel button', () => {
+  const sel = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold';
+  assert.equal(of(sheet('claude-folded-ask.css'), sel)['margin-right'], '0');
+  const open = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold';
+  assert.equal(of(sheet('claude-look.css'), open)['margin-right'], '6px');
+  assert.ok(compare(specificity(sel), specificity(open)) > 0);
+});
+
+test('a file card\'s note of a review is written as the panel\'s notes on its card, its button as their buttons', () => {
+  const rules = sheet('chat.css');
+  const note = of(rules, '.cc-file-note');
+  assert.deepEqual([note.margin, note.color, note['font-size'], note['line-height']],
+    ['2px 0', 'var(--cc-ink-read, var(--vscode-foreground))', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', '1.5']);
+  const button = of(rules, '.cc-file-version');
+  assert.deepEqual([button.padding, button['font-weight'], button.border, button['box-shadow'], button.background],
+    ['0 6px', '500', 'none', 'inset 0 0 0 1px var(--at-hairline-strong, var(--rule))', 'var(--at-fill-control, transparent)']);
+  assert.equal(button['font-size'], undefined, 'in the note\'s size');
+  assert.equal(of(rules, '.cc-file-version::after').inset, '-4px 0');
+  /* The note over a box while a line is cut has the same look. */
+  const cut = of(sheet('claude-box-cap.css'), `${CARD} > .cc-file-note.cc-cut-note`);
+  assert.deepEqual([cut.margin, cut.color, cut['font-size']], ['2px 0', 'var(--cc-ink-read)', note['font-size']]);
+});

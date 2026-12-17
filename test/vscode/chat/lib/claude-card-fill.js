@@ -10,7 +10,8 @@
  *
  *   dark theme       each line of a Bash command and the text of the box of a WebFetch's address and of a WebSearch's
  *                    query at a lightness of at least .76 and a chroma of at most .15; the box's "$", the command's
- *                    description, the name over a box and the sites a search keeps to as they are
+ *                    description and the sites a search keeps to as they are; no name drawn over a box, which is a
+ *                    group read out by its name
  *   light theme      as it is
  *   high contrast    as it is
  *
@@ -72,7 +73,9 @@ function readFill(what) {
   }
   const fg = rgba(getComputedStyle(document.body).getPropertyValue('--vscode-foreground').trim() || 'transparent');
   probe.remove();
-  return { kind, fg, theme: document.body.dataset.vscodeThemeId || '', lines: box.querySelectorAll(':scope > .cmd-line').length, pieces };
+  const text = what === 'command' ? null : box.querySelector('.perm-box-text');
+  const named = text ? `${text.getAttribute('role')} ${text.getAttribute('aria-label')}` : null;
+  return { kind, fg, theme: document.body.dataset.vscodeThemeId || '', lines: box.querySelectorAll(':scope > .cmd-line').length, pieces, named };
 }
 
 /* Whether colours `a` and `b` are the same within two of a channel and .01 of alpha. */
@@ -170,10 +173,11 @@ async function run(t) {
     if (!check(!!w, 'the WebFetch asks with its card', await f.evaluate(C.readCards))) return;
     const a1 = judge(`the address in Dark Modern with the text colour ${RED}`, await readIn(DARK, 'boxes'), 'its text drawn at a lightness of .76 or more and a chroma of .15 or less');
     parts('the address box', a1, (p) => p.part === 'text', true, `its text, ${FILL.url}, is lifted`);
-    parts('the address box', a1, (p) => p.part === 'label', false, 'the name Address over it keeps its own colour');
+    check(!!a1 && !a1.pieces.some((p) => p.part === 'label') && a1.named === 'group Address', 'the address box: no name is drawn over it, the box is a group read out as Address',
+      a1 && { named: a1.named, parts: a1.pieces.map((p) => p.part) });
     await pointerAway(page, f, until);
     await shot('card-fill-02-address-dark', { features: ['claude-card-fill'], part: C.EDITOR,
-      expect: `The card "Allow fetching this URL?" in Dark Modern with the text in red: the name "Address" in grey over a dark box whose text "${FILL.url}" is a lighter, softer salmon pink than the red question above it. Not: the address the same red as the question.` });
+      expect: `The card "Allow fetching this URL?" in Dark Modern with the text in red: right under the question a dark box whose text "${FILL.url}" is a lighter, softer salmon pink than the red question above it. Not: the address the same red as the question; not: a small grey "Address" over the box.` });
     keeps('the address in Light Modern', await readIn(LIGHT, 'boxes'));
     await tint(false);
     judge('the address in Dark Modern', await readIn(DARK, 'boxes'), "its text drawn as the formula gives it from its own colour, which Dark Modern's text already is", false);
