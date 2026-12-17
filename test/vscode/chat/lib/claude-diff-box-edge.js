@@ -9,7 +9,8 @@
  * (helper/stand-in-turns/claude-long-lines.js and claude-edit-failure.js; chat/media/claude-diff-box-edge.css):
  *   DE1 Dark Modern, Light Modern, Default High Contrast, a page 393px wide   the rows of the Edit and of the new file:
  *       the row's body draws no edge and the box draws a 1px solid one on each side, in the colour the body's edge
- *       (--box-edge) resolves to, its corners the body's; the box as wide and as high as the body, the room for its
+ *       resolves to, the panel's well border (--cc-well-border): unseen on Dark Modern, whose page is lighter than .2,
+ *       the hairline at 11% in Light Modern, the contrast border in high contrast; its corners the body's; the box as wide and as high as the body, the room for its
  *       lines what is inside that edge.
  *   DE2 the same themes   Tab from the element before the Edit's box focuses it with its ring 2px inside the box, so
  *       right inside the edge: in the window's picture, on the box's left side, the pixel inside the edge is in the
@@ -58,6 +59,7 @@ function readEdge({ has, mark }) {
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const alpha = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return cx.getImageData(0, 0, 1, 1).data[3] / 255; };
   /* What `expr` resolves to as an edge's colour in the body. */
   const edgeInk = (expr) => { const p = document.createElement('span'); p.style.borderLeft = `1px solid ${expr}`; body.appendChild(p); const v = getComputedStyle(p).borderLeftColor; p.remove(); return v; };
   const edgeOf = (e) => {
@@ -78,7 +80,7 @@ function readEdge({ has, mark }) {
     cut: !!box.querySelector('.diff-cut-end'), font: { editor, page: parseFloat(getComputedStyle(document.body).fontSize) || 13, mac: /Macintosh/.test(navigator.userAgent) },
     focused: document.activeElement === box,
     ring: box.matches(':focus-visible') ? { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: s.outlineColor } : null,
-    ink: { edge: edgeInk('var(--box-edge)'), accent, error: edgeInk('var(--cc-error-text)') }, accentRgb: rgb(accent),
+    ink: { edge: edgeInk('var(--cc-well-border)'), edgeAlpha: alpha(edgeInk('var(--cc-well-border)')), contrast: edgeInk('var(--vscode-contrastBorder)'), accent, error: edgeInk('var(--cc-error-text)') }, accentRgb: rgb(accent),
   };
 }
 
@@ -213,6 +215,9 @@ async function claudeCode(t, theme) {
         check(edgeOnBox(x, x && x.ink.edge),
           `${tag}: ${what}'s row body draws no edge; its box a 1px solid one on each side in the body's colour, its corners the body's, in the body's place, the room for its lines 2px less than the box`,
           x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
+        /* The panel's well border: none to see on Dark Modern, 11% in Light Modern, the contrast border in high contrast. */
+        const seen = tag === 'dark' ? !!x && x.ink.edgeAlpha === 0 : tag === 'light' ? !!x && Math.abs(x.ink.edgeAlpha - 0.11) <= 0.01 : !!x && x.ink.edge === x.ink.contrast;
+        check(seen, `${tag}: ${what}'s box edge is the panel's well border (${tag === 'dark' ? 'transparent' : tag === 'light' ? 'the hairline at 11%' : 'the contrast border'})`, x && { ink: x.ink.edge, alpha: x.ink.edgeAlpha });
       }
       // DE2. The ring right inside the edge.
       const focused = await tabTo('edit');
@@ -227,7 +232,7 @@ async function claudeCode(t, theme) {
         { pixels: px, accent: e && e.accentRgb });
       await page.mouse.move(2, 2);
       const look = { features: ['claude-diff-box-edge'], part: common.EDITOR };
-      if (tag === 'dark') await shot('claude-diff-box-edge-01-focus-dark', { ...look, expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its lines in red and green bands in a box with a faint grey edge; a thin blue ring right inside that edge, following its rounded corners. Not: a dark line between the grey edge and the blue ring, or the ring with square corners inside rounded ones.' });
+      if (tag === 'dark') await shot('claude-diff-box-edge-01-focus-dark', { ...look, expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its lines in red and green bands in a box whose edge cannot be seen against the page, as on the panel; a thin blue ring right inside where that edge is, following its rounded corners. Not: a grey edge round the box, a dark line outside the blue ring, or the ring with square corners inside rounded ones.' });
       if (tag === 'light') await shot('claude-diff-box-edge-02-focus-light', { ...look, expect: 'The same conversation in a light theme. The Edit\'s box has a light grey edge and a thin blue ring right inside it, round at the corners. Not: a white line between the edge and the ring, or the ring with square corners.' });
       if (tag === 'high-contrast') await shot('claude-diff-box-edge-03-focus-hc', { ...look, expect: 'The same conversation in the high contrast theme, black with white text. The Edit\'s box drawn with an orange ring 2 pixels wide where its edge is, round at the corners. Not: a blue edge left outside the orange ring.' });
       await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
