@@ -27,6 +27,7 @@ const FOOTER = read('media/claude-composer-footer.css');
 const MODES = read('media/claude-send-modes.css');
 const PLAN = read('media/claude-plan-states.css');
 const STOP = read('media/claude-stop-hint.css');
+const LINE = read('media/claude-permission-mode.css');
 
 test('after a first message the idle box offers the keys that focus it while the page does not have the keyboard', () => {
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to focus');
@@ -98,4 +99,9 @@ test('the mode button hovers as the others and is ringed whole; a recent row is 
   assert.match(FOOTER, /#tools \.mode-pick:has\(select:focus-visible\) \{\n {2}outline: var\(--at-focus-outline/);
   assert.match(CSS, /#recent \.recent-row:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
   assert.doesNotMatch(CSS, /#recent \.recent-row:hover, #recent \.recent-row:focus-visible/);
+});
+
+test('the mode line has Learn more ringed on its edge and a dashed outline on the hovered close in high contrast', () => {
+  assert.match(LINE, /\.cl-mode-line-more:focus-visible \{\n {2}outline-offset: 0;\n\}/);
+  assert.match(LINE, /body\.vscode-high-contrast \.cl-mode-line-close:hover:not\(:focus-visible\) \{\n {2}outline: 1px dashed var\(--at-accent\);/);
 });
