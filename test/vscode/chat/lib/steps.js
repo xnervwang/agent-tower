@@ -456,6 +456,7 @@ const NEEDS = {
   'claude-exit-details': [],
   'claude-side-left-as-found': [],
   'claude-keyboard-stops': [],
+  'cx-railcard': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
