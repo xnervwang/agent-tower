@@ -5171,6 +5171,9 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The box over a Codex conversation's context ring once the work plan is in its context: the work plan's line under
+       Total; the information box keeps its six rows (lib/cx-planhover.js). */
+    if (!real && step('cx-planhover')) await require('./lib/cx-planhover').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex page hides a quiet reply ("-", [[quiet]], [[quiet]] after a command) with its figures and the command's
        row, as the other pages do; a sub-agent's card on the agent map has a hover text that says the time its second
        line says as that line ticks, on a Codex, a Claude Code and an OpenCode page (lib/cx-mapquiet.js). */
