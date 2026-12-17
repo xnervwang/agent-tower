@@ -190,7 +190,8 @@ async function run(t) {
     const of = other ? await frameWith(page, '#input', 30000, other) : null;
     if (!check(!!of, 'a second conversation opens beside the empty page', { id, other })) return;
     await until(() => of.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
-    const went = await send(of, 'Recent rows check');
+    /* "Say: <words>" is answered with the words and nothing else (fake-backend.js), so no request is left waiting. */
+    const went = await send(of, 'Say: Recent rows check');
     const after = await until(async () => { const r = await rows(); return r.length && JSON.stringify(r) !== JSON.stringify(before) ? r : null; }, 15000) || await rows();
     check(went && after.length > 0 && JSON.stringify(after) !== JSON.stringify(before),
       'the empty page left open lists under Recent sessions the conversation sent its first message since it opened, as the Claude Code panel does', { went, before, after });
