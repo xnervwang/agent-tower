@@ -1281,4 +1281,7 @@
 ,{ "id": "claude-map-states", "what": "A Claude Code conversation's states as the Claude Code panel's new look draws them: a compaction's line takes the primary ink under the pointer; the plan bar keeps its own border under the pointer outside a high contrast theme, which outlines it in the focus colour; a slash command's name in a message you sent is semibold in the editor's font at nine tenths of the words' size; the Agent map marks what runs in the tab marks' green and rings the conversation's row in it, 12px across, while only work it started runs, and marks a subagent that finished in the success green; in a dark, a light and the high contrast theme",
   "steps": ["claude-map-states"], "looks": ["claude-map-states-01-dark", "claude-map-states-01-light"], "settings": [],
   "commands": [], "views": [] }
+,{ "id": "claude-empty-line", "what": "The line under the wordmark of a new Claude Code conversation's empty page, shown when the folder has no conversations: at most 280px wide as the Claude Code panel's new look holds its own, so that on a page wide enough it wraps on two lines, 'What to do first? Ask about this' over 'codebase or we can start writing code.', in Dark Modern and Light Modern",
+  "steps": ["claude-empty-line"], "looks": ["claude-empty-line-01-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

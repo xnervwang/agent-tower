@@ -43,3 +43,14 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover:no
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* The line under the wordmark at most 280px wide, as the panel's new look holds its own, so that it wraps where the
+   panel's does once the page is wider than that: "What to do first? Ask about this / codebase or we can start writing
+   code." on two lines rather than one. Its room at the page's sides stays chat.css's, and on a Claude Code page that of
+   claude-start-scroll.css, whose column is narrower than the page. */
+body:not([data-agent="Codex"]) #welcome .welcome-words > p {
+  max-width: min(280px, calc(100% - 40px));
+}
+body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p {
+  max-width: min(280px, calc(100% - 8px));
+}
