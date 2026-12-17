@@ -4706,6 +4706,18 @@ async function main() {
        fold button and round a header, the question's words in paragraphs, and one question's header cut while its card
        fits, in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ask-card-parts.js). */
     if (!real && step('claude-ask-card-parts')) await require('./lib/claude-ask-card-parts').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The new look's caret at the end of a Claude Code call's row: after Declined, pointed at on the pill or the caret, in
+       the text's colour; after Failed one button with it, "Failed, diff"; a count's button keeping its figures in a
+       selection and a double click or a press on its caret selecting nothing; a Write's "3 lines" while it writes, and
+       Command while a command's request waits, buttons with the caret; in a dark, a light and a high contrast theme, on
+       the stand-in claude program, which holds the Write's result back until the step lets it (lib/claude-row-carets.js). */
+    if (!real && step('claude-row-carets')) await require('./lib/claude-row-carets').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The request card's box for other words and Other's box on a question card, with the focus in them and the system's
+       colours forced: ringed 2px in the selection colour, on the stand-in claude program (lib/claude-forced-box-ring.js). */
+    if (!real && step('claude-forced-box-ring')) await require('./lib/claude-forced-box-ring').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The folder a Write's request card names for a path with a ".." name past the conversation's folder: in full, on
+       the stand-in claude program (lib/claude-card-folder-climbs.js). */
+    if (!real && step('claude-card-folder-climbs')) await require('./lib/claude-card-folder-climbs').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -2728,6 +2728,9 @@
   /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
      (claude-ended-fold.js). */
   const EFOLD = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
+  /* How long a change's row runs with no request waiting and no result before it opens on its own, on a Claude Code or
+     OpenCode page, as the Claude Code panel's row of an edit or a write does. */
+  const CHANGE_OPENS_AFTER = 3200;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -7100,7 +7103,9 @@
         entry.readLines = RL ? RL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         if (declined) entry.state.textContent = declined.label;
-        else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
+        /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
+           the panel's button that shows the command does. */
+        else if (shut && (!entry.open || (EFOLD && waiting)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
@@ -7168,6 +7173,16 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* On a Claude Code or OpenCode page one that runs with no request waiting opens once CHANGE_OPENS_AFTER has gone
+           by without its result, unless the user opened or shut it by then. */
+        if (EFOLD && change && item.state === 'running' && !waiting && !entry.shownOnce && !entry.opensLater && !(own && own.planFile)) {
+          entry.opensLater = setTimeout(() => {
+            if (entry.shownOnce || entry.touched || !entry.item || entry.item.state !== 'running') return;
+            entry.shownOnce = true;
+            setOpen(entry, true);
+            fill(entry, entry.item);
+          }, CHANGE_OPENS_AFTER);
+        }
         /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed),
            and one whose request was answered, before its result comes (HR.answered); shut by the user, it stays shut. */
         if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
@@ -7266,10 +7281,12 @@
            draws this row again as it folds, unfolds or is answered). */
         if (HR) HR.paint(entry, HR.holds(item, card), freed);
         /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js),
-           and so is the change's count, or a write's count of its lines while its folded card frees the row; after HR,
-           which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
-        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })
-          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);
+           and so is the change's count, or a write's count of its lines while no request holds the row or its folded
+           card frees it, and Command while a command's request waits; after HR, which gives a row that is not held its
+           arrow back, as this hides the row's arrow for the caret's. */
+        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
+          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
+          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
            head's button back (claude-read-row.js). */
         if (RR) RR.paint(entry, item, AGENT);
@@ -13613,6 +13630,9 @@
 
   /* ---------- clicks in the log ---------- */
 
+  /* Where the last press in the log was, for the click it ends (below). */
+  let pressedOn = null;
+  log.addEventListener('mousedown', (e) => { pressedOn = e.target; }, true);
   log.addEventListener('click', (e) => {
     const target = e.target;
     const shown = target.closest('.md img');
@@ -13825,7 +13845,14 @@
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
-      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { setOpen(entry, !entry.open); fill(entry, entry.item); }
+      /* On a Claude Code or OpenCode page a press that ends a drag over the head's words keeps what it selected and
+         opens and shuts nothing, as the Claude Code panel's row, whose head is no button, keeps it. */
+      const sel = EFOLD && e.detail === 1 && window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && sel.containsNode(toolHead, true)) return;
+      /* Nor does one pressed on the button at the head's end and let go off it, which the panel's button, the head no
+         button of its own, takes for no click. */
+      if (EFOLD && e.detail === 1 && pressedOn && pressedOn.closest && pressedOn.closest('.tool-state.ended-fold') && !target.closest('.tool-state.ended-fold')) return;
+      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });
   log.addEventListener('keydown', (e) => {

@@ -854,6 +854,19 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-r
 body:not(.vscode-dark):not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
   background: var(--vscode-input-background, transparent);
 }
+/* With the system's colours forced, the box for other words on a request card and Other's box, while they hold the
+   focus, are ringed 2px in the selection colour, as the panel rings them then; the ring's offset stays theirs. Other's
+   box keeps its edge in the text's colour then, as the panel's box round its field does, where the browser would draw
+   a field's edge with the focus in the selection colour too. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within,
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+    outline: 2px solid Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+    border-color: CanvasText !important;
+  }
+}
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other::placeholder {
   color: var(--cc-quiet);
   opacity: 1;
@@ -932,8 +945,9 @@ body:not([data-agent="Codex"]) #modelMenu .menu-item {
   border-radius: 4px;
 }
 /* Its scroll bar 9px wide (the panel's 8px and the 1px it gives a list of models more), kept 8px from the list's
-   ends, the thumb inset 2px with corners of 4px: the standard scrollbar-color VS Code puts on the page would draw its
-   own bar in place of this one. */
+   ends, the thumb inset 2px from the lane's right with corners of 4px and 3px from its left (the 2px and the 1px more
+   the lane has) with corners 1px rounder, so that it is drawn 4px wide 2px from the lane's right, as the panel's list
+   of models has it: the standard scrollbar-color VS Code puts on the page would draw its own bar in place of this one. */
 body:not([data-agent="Codex"]) #modelMenu > .model-list {
   scrollbar-color: auto;
 }
@@ -949,7 +963,8 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-butto
 body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
-  border-radius: 4px;
+  border-left-width: calc(2px + 1px);
+  border-radius: calc(4px + 1px) 4px 4px calc(4px + 1px) / 4px;
   background-clip: padding-box;
 }
 body:not([data-agent="Codex"]) #modelMenu > .model-switch-box {

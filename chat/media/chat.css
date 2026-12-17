@@ -975,13 +975,19 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   background: var(--done-dot, var(--ok));
 }
 /* On a Claude Code page that green is Claude's, as the Claude Code panel's new look draws the dot of a call that went
-   well (--cc-success-mark, claude-look.css). Only the colour is set here, so the rules that draw such a row's dot
-   otherwise (a background command's ring, its outcome) keep their place. */
+   well (--cc-success-mark, claude-look.css), and the red of a call that went wrong is its error mark (--cc-error-mark).
+   Only the colours are set here, so the rules that draw such a row's dot otherwise (a background command's ring, its
+   outcome, the ring of a call declined or stopped) keep their place. */
 body[data-agent="Claude Code"] .tl::before {
   --done-dot: var(--cc-success-mark);
+  --fail-dot: var(--cc-error-mark);
+}
+/* In a light high contrast theme that red is the error text's colour, as the panel's error mark is there. */
+body.vscode-high-contrast-light[data-agent="Claude Code"] .tl::before {
+  --fail-dot: var(--cc-error-text);
 }
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
-  background: var(--fail);
+  background: var(--fail-dot, var(--fail));
 }
 .tl.state-running::before {
   background: var(--vscode-progressBar-background);
@@ -1019,7 +1025,7 @@ body.vscode-high-contrast #log .tool.tl.bg-runs::before {
    Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
    as the row of a turn you stopped; one that completed keeps the row's own dot. */
 body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
-  background: var(--fail);
+  background: var(--fail-dot, var(--fail));
 }
 body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-sizing: border-box;
