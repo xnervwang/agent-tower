@@ -41,7 +41,7 @@ test('the Claude Code turn\'s Edits are in a folder of their own, and the comman
 test('the pointer the step wants over such a head is the one the page\'s sheet gives it', () => {
   const sheet = fs.readFileSync(path.join(MEDIA, 'claude-ended-fold.css'), 'utf8');
   assert.match(sheet, new RegExp(`\\.tool-head\\.state-folds \\{\\s*cursor: ${HC.OWN};\\s*\\}`));
-  assert.equal(HC.HAND, 'pointer');
+  assert.match(sheet, new RegExp(`\\.tool-head\\.state-folds > \\.tool-state\\.ended-fold \\{\\s*cursor: ${HC.HAND};\\s*\\}`));
 });
 
 test('the steps that shut an Edit\'s row with a click now click its count, the row\'s one button, not its name', () => {

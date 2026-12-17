@@ -8,8 +8,8 @@
  * folds it, for test/vscode/chat/run.js, as the Claude Code panel's new look has it (chat/media/claude-ended-fold.js
  * ignores and headOf, claude-ended-fold.css, chat/media/chat.js): the button alone opens and shuts the row. A click of
  * the pointer on the tool's name, on the file's folder or on the room between the head's words and the button, and a
- * double click on the name, open and shut nothing; the pointer over the head, its words and the button is the page's
- * own (auto), not the hand, and a file's name that is a link keeps the hand. Enter on the button still folds the row.
+ * double click on the name, open and shut nothing; the pointer over the head and its words is the page's own (auto),
+ * not the hand, while the button and a file's name that is a link have the hand, as the panel's. Enter on the button still folds the row.
  * On the stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-row-carets.js), in Dark 2026
  * and Light 2026:
  *   an Edit the user declined   Declined in its pill
@@ -32,7 +32,7 @@ const { pointerAway } = require('./pointer-away');
 const { DECLINED, FAILED, DONE, WRITING, BASH, END } = require('../helper/stand-in-turns/claude-row-carets');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
-/* The page's own pointer, as the panel's head and button have it, and the hand. */
+/* The page's own pointer, as the panel's head has it, and the hand, as its button has it. */
 const OWN = 'auto';
 const HAND = 'pointer';
 /* The OpenCode turn's edit. */
@@ -126,15 +126,16 @@ async function run(t) {
   }
 }
 
-/* The checks of one row `r` as read, `what` naming it: its head marked, the page's own pointer over the head, its
-   words and its button, a linked file's name keeping the hand, and the room between the words and the button the
-   head's own, under the page's pointer too. */
+/* The checks of one row `r` as read, `what` naming it: its head marked, the page's own pointer over the head and its
+   words, the hand over the button and a linked file's name, and the room between the words and the button the head's
+   own, under the page's pointer too. */
 function pointerChecks(check, r, what) {
   check(!!r && r.marked && r.role === 'button', `${what}: its state is the row's button and its head is marked as that row's`, r && { marked: r.marked, role: r.role, words: r.words });
   if (!r) return;
   const c = r.cursor;
-  check(c.head === OWN && c.name === OWN && c.state === OWN && (c.dir === null || c.dir === OWN),
-    `${what}: the pointer over the head, the tool's name, the folder and the button is the page's own (${OWN}), not the hand`, c);
+  check(c.head === OWN && c.name === OWN && (c.dir === null || c.dir === OWN),
+    `${what}: the pointer over the head, the tool's name and the folder is the page's own (${OWN}), not the hand`, c);
+  check(c.state === HAND, `${what}: over the button it is the hand`, c);
   if (r.link) check(c.file === HAND, `${what}: the file's name, a link, keeps the hand`, c);
   check(!!r.room && r.room.head && r.room.cursor === OWN, `${what}: the room between the head's words and its button is a part of the head other than the button, the page's own pointer over it`, r.room);
 }
@@ -174,8 +175,8 @@ async function claudePage(t, theme) {
     /* The Write's row, caught while the file is written: no click on it, which opens on its own after a while. */
     const writing = await readWhen((v) => { const r = rowOf(v, WRITING); return !!r && r.words === '3 lines'; }, 30000);
     const w = rowOf(writing, WRITING);
-    check(!!w && w.marked && w.role === 'button' && w.cursor.head === OWN && w.cursor.name === OWN && w.cursor.state === OWN,
-      'while a Write writes its file its count of lines is the row\'s button, its head marked, the page\'s own pointer over the head and the count', w);
+    check(!!w && w.marked && w.role === 'button' && w.cursor.head === OWN && w.cursor.name === OWN && w.cursor.state === HAND,
+      'while a Write writes its file its count of lines is the row\'s button, its head marked, the page\'s own pointer over the head and the hand over the count', w);
 
     for (const [themeName, tag] of THEMES) {
       await theme(themeName);

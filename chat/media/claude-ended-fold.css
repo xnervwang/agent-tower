@@ -92,8 +92,12 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold.named-fold {
 }
 
 /* The head of a row whose state is that button is no button, as the panel's is none, so that only the button opens and
-   shuts the row (claude-ended-fold.js headOf, ignores): the pointer over it, and over the button, is the page's own, an
-   arrow over the room between words and the text cursor over them, rather than the hand of a head that opens its row. */
+   shuts the row (claude-ended-fold.js headOf, ignores): the pointer over it is the page's own, an arrow over the room
+   between words and the text cursor over them, rather than the hand of a head that opens its row; over the button, and
+   the box round it that takes the pointer, it is the hand, as over the panel's. */
 body:not([data-agent="Codex"]) .tool-head.state-folds {
   cursor: auto;
+}
+body:not([data-agent="Codex"]) .tool-head.state-folds > .tool-state.ended-fold {
+  cursor: pointer;
 }

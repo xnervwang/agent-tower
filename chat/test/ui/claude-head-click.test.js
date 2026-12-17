@@ -9,7 +9,7 @@
  * Claude Code panel's new look has it (media/claude-ended-fold.js ignores and headOf, media/claude-ended-fold.css,
  * wired in media/chat.js): the button alone opens and shuts the row; a click of the pointer anywhere else on the head
  * (the tool's name, the file's folder, the room between them) does nothing, and the pointer over the head is the
- * page's own, not the hand. A click no pointer made (Enter or Space on the button, passed on to the head, or a find
+ * page's own, not the hand, which the button keeps. A click no pointer made (Enter or Space on the button, passed on to the head, or a find
  * that opens the row) still opens and shuts it. A head whose state is no such button is left as it was.
  */
 const test = require('node:test');
@@ -121,10 +121,13 @@ test('the page asks before the head opens or shuts the row, in the log\'s click 
   assert.match(PAGE, /const EFOLD = AGENT !== 'Codex' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/, 'not on a Codex page');
 });
 
-test('the pointer over such a head is the page\'s own, over the hand every head has', () => {
+test('the pointer over such a head is the page\'s own, over the hand every head has; the button keeps the hand', () => {
   const sel = `${PG} .tool-head.${EF.HEAD}`;
   assert.deepEqual(of(FOLD_SHEET, sel), { cursor: 'auto' });
   assert.equal(of(CHAT_SHEET, '.tool-head').cursor, 'pointer', 'every head has the hand');
   for (const other of ['.tool-head', '.tool.asking > .tool-head']) assert.ok(compare(specificity(sel), specificity(other)) > 0, `${sel} wins over ${other}`);
+  const button = `${sel} > .tool-state.ended-fold`;
+  assert.deepEqual(of(FOLD_SHEET, button), { cursor: 'pointer' }, 'the button, and the box round it that takes the pointer, which is its own');
+  assert.ok(compare(specificity(button), specificity(sel)) > 0);
   assert.equal(of(CHAT_SHEET, '.tool-summary.file-link').cursor, 'pointer', 'a file\'s name that is a link keeps its own hand');
 });
