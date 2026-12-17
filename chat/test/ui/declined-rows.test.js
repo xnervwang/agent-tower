@@ -62,7 +62,7 @@ test("the outcome the engine gives names the row's end in Claude Code's words, w
 test('a turn you stopped or that ended as you declined a request ends with an Interrupted row on every agent\'s page, as the new look ends it', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.ok(PAGE.includes('paintAchieved(entry, item);\n        paintInterrupted(entry, item);'), "drawn with the turn's figures");
-  assert.ok(PAGE.includes("if (item.reason !== 'aborted') {"), 'only for a turn stopped, a Codex page\'s too');
+  assert.ok(PAGE.includes("if (item.reason !== 'aborted' || stoppedCallEnds(item.turn)) {"), 'only for a turn stopped, a Codex page\'s too, but for a Claude Code turn whose last call you stopped');
   assert.ok(PAGE.includes("entry.stopRow = el('div', 'interrupted-row tl');"), 'a row of the line down the reply, as a step');
   assert.ok(PAGE.includes("entry.stopRow.append(el('span', 'interrupted-words', 'Interrupted'));"));
   assert.ok(PAGE.includes('if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }'), "before the figures' own row");

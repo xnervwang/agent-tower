@@ -1239,4 +1239,6 @@
 ,{ "id": "claude-asked-box-edges", "what": "The box of what else a Claude Code request is about, on a WebFetch's card, spaced as the Claude Code panel's new look spaces it: 2px under what is over it and 5px over and under the address, nothing over the boxes besides and 6px under them on the whole group, and under 400 the box 1px over and under once under 360 and the boxes as the last block before the answers keeping nothing under them.",
   "steps": ["claude-view-under"], "looks": ["claude-view-under-03-fetch"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-stop-high-contrast", "what": "A Claude Code page's Stop button while a request card waits, in Default High Contrast and Default High Contrast Light, as the Claude Code panel's new look draws it: filled in Claude's clay, rgb(198, 97, 63), its edge in the same clay, its square mark ivory, rgb(250, 249, 245); not the theme's black or dark blue button with a white edge",
+  "steps": ["claude-stopped-request"], "looks": ["stopped-request-00-stop-hc", "stopped-request-00-stop-hcl"], "settings": [], "commands": [], "views": [] }
 ]
