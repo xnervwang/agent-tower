@@ -649,6 +649,11 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--vscode-foreground));
 }
+/* On a Claude Code or OpenCode page, without that setting, in the strong ink the panel's new look writes a message in,
+   which their times are in too. */
+body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agent="Codex"]) #pinned:not(.peer) .pinned-text {
+  color: var(--own-text, var(--at-ink-strong));
+}
 .msg.user .bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -8945,6 +8950,10 @@ body .tool.diag-row .tool-out > .tool-row-label {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* Its problems on the call's box itself, as the panel lists them, without a code block's fill under them. */
+body .tool.diag-row .tool-out pre {
+  background: transparent;
 }
 /* The box of a Claude Code call of an MCP tool, the editor's problems' too, in 12px at the usual font size, where any
    other call's box is in .85em, as the Claude Code panel's new look sizes an MCP call's box (chat.js mcp-call). */
