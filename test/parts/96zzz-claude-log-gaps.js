@@ -55,7 +55,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     'and they light to the chat\'s ink under the pointer');
   has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]', { 'padding-bottom': '5px' },
     'a command in the background keeps 5px under its box before a reply');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '10.5px' },
+  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '12.75px' },
     'the retry line stands further under your message');
   has('body:not([data-agent="Codex"]) #log > #status[data-compacting]', { 'margin-top': '11px' },
     'so does the Compacting line');
@@ -63,8 +63,12 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     'so does a failed reply');
   has('body:not([data-agent="Codex"]) #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
     'so does a finished compaction\'s line');
-  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
-    'Try again is at 12/13 of the chat\'s size with no room over and under its words');
+  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', height: '24px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
+    'Try again is 24px high at 12/13 of the chat\'s size with no room over and under its words');
+  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways', { 'margin-left': '-5px', gap: '4px' }, 'its row starts 15px in from the log\'s edge, its buttons 4px apart');
+  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'and Copy in it is 24px square');
+  has('body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar', { color: 'color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong))' },
+    'in a high contrast theme the worktree bar\'s words lean more to the strong ink');
   has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px', 'padding-bottom': '5px' }, 'a hook\'s block has its title 7px under its top and 5px under its last line');

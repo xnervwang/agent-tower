@@ -18,7 +18,7 @@
  *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
  *                            lit to the chat's ink under the pointer; two such lines 4px apart
  *   a background command     5px under its open box before a reply (20px for any other call)
- *   the working line         10.5px under your message while it retries, 11px while it compacts
+ *   the working line         12.75px under your message while it retries, 11px while it compacts
  *   a failed reply           9.5px under your message; Try again at 12/13 of the chat's size, no room over and under its
  *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
  *   a finished compaction    6.5px under your message
@@ -55,7 +55,7 @@ function lgBuild() {
     mk('<div class="tool open lg-probe lg-bg" data-next="reply"><div class="tool-body" style="display:block"><div class="started-line">Started in the background</div></div></div>'),
     mk('<div class="tool open lg-probe lg-other" data-next="reply"><div class="tool-body" style="display:block"><pre>out</pre></div></div>'),
     user('before the error'),
-    mk('<div class="notice level-error turn-error tl lg-probe lg-err"><span class="meta"></span><span class="error-words"><span class="error-head">API Error:</span> Connection refused</span><div class="error-ways"><button type="button" class="error-way">Try again</button></div></div>'),
+    mk('<div class="notice level-error turn-error tl last-fail lg-probe lg-err"><span class="meta"></span><span class="error-words"><span class="error-head">API Error:</span> Connection refused</span><div class="error-ways"><button type="button" class="reply-act error-copy" aria-label="Copy error"><i class="codicon codicon-copy" aria-hidden="true"></i></button><button type="button" class="error-way">Try again</button></div></div>'),
     user('before the compaction'),
     mk('<div class="compaction status-completed lg-probe lg-cmp"><div class="compaction-line"><span class="compaction-label">Compacted · manual</span></div></div>'),
     user('before the hook'),
@@ -119,7 +119,9 @@ function lgRead() {
     bg: cs(q('#log .lg-bg')) && cs(q('#log .lg-bg')).paddingBottom, other: cs(q('#log .lg-other')) && cs(q('#log .lg-other')).paddingBottom,
     marks,
     err: err ? { marginTop: cs(err).marginTop, fontSize: cs(way).fontSize, wantSize: probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'),
-      padding: cs(way).padding, bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height } : null,
+      padding: cs(way).padding, bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height,
+      wayIn: box(way).left - box(err).left, copyIn: err.querySelector('.error-copy') ? box(err.querySelector('.error-copy')).left - box(err).left : null,
+      copyW: err.querySelector('.error-copy') ? box(err.querySelector('.error-copy')).width : null } : null,
     cmp: cs(q('#log .lg-cmp')) && cs(q('#log .lg-cmp')).marginTop,
     hook: hook ? { padTop: cs(hook).paddingTop, padBottom: cs(hook).paddingBottom, title: title ? title.getBoundingClientRect().top - hook.getBoundingClientRect().top : null,
       underUser: hook.previousElementSibling && hook.previousElementSibling.matches('.msg.user') ? hook.getBoundingClientRect().top - hook.previousElementSibling.querySelector('.user-box').getBoundingClientRect().bottom : null,
@@ -346,13 +348,15 @@ async function run(t) {
       // LG3. A background command and another call.
       check(r.bg === '5px' && r.other === '20px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 20px (${r.other})`, r);
       // LG4. The working line.
-      check(r.marks.retryAfterUser && r.marks.retry === '10.5px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
-        `${tag}: the working line stands 10.5px under your message while it retries (${r.marks.retry}), 11px while it compacts (${r.marks.compacting}), 4px otherwise (${r.marks.plain})`, r.marks);
+      check(r.marks.retryAfterUser && r.marks.retry === '12.75px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
+        `${tag}: the working line stands 12.75px under your message while it retries (${r.marks.retry}), 11px while it compacts (${r.marks.compacting}), 4px otherwise (${r.marks.plain})`, r.marks);
       // LG5. A failed reply and Try again.
       const e = r.err;
       if (check(!!e, `${tag}: the failed reply is in the log`, r)) {
         check(e.marginTop === '9.5px', `${tag}: a failed reply stands 9.5px under your message (${e.marginTop})`, e);
         check(e.fontSize === e.wantSize && e.padding === '0px 8px', `${tag}: Try again is ${e.wantSize} (${e.fontSize}) with no room over and under its words (${e.padding})`, e);
+        check(near(e.height, 24) && near(e.copyIn, 15) && near(e.copyW, 24) && near(e.wayIn, 43),
+          `${tag}: Copy and Try again stand as the panel's: Copy 24px wide 15px in from the log's edge, Try again 24px high 43px in (${[e.copyIn, e.copyW, e.height, e.wayIn].join(', ')})`, e);
         if (tag === 'light') check(e.bg === e.secondary && e.bg === 'rgb(234, 234, 234)', `light: Try again is on the secondary button's ground rgb(234, 234, 234) (${e.bg}, the theme's ${e.secondary})`, e);
         else check(e.bg === 'rgba(0, 0, 0, 0)', `dark: Try again has no ground of its own (${e.bg})`, e);
       }
