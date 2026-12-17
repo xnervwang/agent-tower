@@ -4966,6 +4966,10 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A new Codex conversation's first message, in a tab, in the sidebar's empty view and from New Codex Conversation in
+       the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
+       is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
+    if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
