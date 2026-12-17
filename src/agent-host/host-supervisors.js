@@ -48,6 +48,7 @@ const { createTurnEnds } = require('../supervisors/turn-ends');
 const { createLastTyped } = require('../supervisors/typed');
 const processStop = require('../supervisors/process-stop');
 const { sharedHome } = require('../files');
+const sessionStore = require('../session-store');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
@@ -216,11 +217,21 @@ function createHostSupervisors(api, deps) {
     return out;
   }
 
+  /* Archived in the session list, as the windows' tables give it (src/supervisors/window.js): a supervisor that is gives
+     up its leads at once (service.js). The host has no session list, so it reads every project's record. */
+  const storeDir = path.join(deps.shared || sharedHome(), sessionStore.STORE_DIR);
+  const archivedOn = (rows) => {
+    let marked = new Set();
+    try { marked = sessionStore.archivedIn(storeDir); } catch (_) { marked = new Set(); }
+    if (!marked.size || !Array.isArray(rows)) return rows;
+    return rows.map((r) => (r && marked.has(sessionStore.storeKey(r.sourceId, r.sessionId)) ? Object.assign({}, r, { archived: true }) : r));
+  };
+
   function make() {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)),
+      sessions: () => archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),

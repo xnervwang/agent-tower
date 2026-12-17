@@ -139,6 +139,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(owner.holder(owner.fileOf(shared)), null, 'a host that closes hands everything back');
   }
 
+  /* ── An archived supervisor gives up its leads in the host too, read from the session list's records ── */
+  {
+    const base = tmp('host-sup-arch');
+    const shared = tmp('shared-sup-arch');
+    const h = await hostWith(base, shared);
+    const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
+    const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
+    const link = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100 });
+    await link.module('modules.run', { on: true });
+    await until(() => h.mods.supervisors.service());
+    const svc = h.mods.supervisors.service();
+    await link.module('supervisors.panel', { op: 'tick', args: [kS, kC, true] });
+    const leadOfC = () => (svc.state().leads[kC] || {}).lead || '';
+    eq(await until(() => leadOfC() === kS), true, 'the supervisor leads the conversation it ticked');
+    const sessionStore = require(path.join(root, 'src', 'session-store.js'));
+    const store = sessionStore.createStore({ dir: path.join(shared, sessionStore.STORE_DIR), key: '0123456789abcdef', label: 'p' });
+    store.archive([[sid, S]], true);
+    const archivedFile = path.join(shared, sessionStore.STORE_DIR, '0123456789abcdef.json');
+    await until(() => { try { return JSON.parse(fs.readFileSync(archivedFile, 'utf8')).s; } catch (_) { return null; } });
+    eq(await until(() => leadOfC() === '', 8000), true, 'once a project archives it, the host has it give up its lead at once, open as it is');
+    store.archive([[sid, S]], false);
+    eq(await until(() => leadOfC() === kS, 8000), true, 'and unarchived, it leads the conversation again');
+    link.dispose();
+    await h.host.close({});
+  }
+
   /* ── A window and the host, one carrying the requests out at a time ── */
   {
     const base = tmp('host-switch');
