@@ -183,6 +183,11 @@ body.vscode-light {
 }
 /* High contrast themes draw every edge with their contrast border and fill nothing, and their quiet ink is the
    theme's colour for descriptions. */
+/* On a Claude Code page the raised surface in a light theme is white 40% into the editor's ground, in the side bar too,
+   as the panel's is; the line over the message box takes it, so the two stay one colour. */
+body.vscode-light[data-agent="Claude Code"]:not(.vscode-high-contrast) {
+  --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--at-bg)));
+}
 body.vscode-high-contrast {
   --at-hairline: var(--vscode-contrastBorder);
   --at-hairline-strong: var(--vscode-contrastBorder);
@@ -4771,6 +4776,12 @@ body:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked)
 body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
   --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
+/* On a Claude Code page a button in the box with the keyboard focus takes the box's edge back to its edge at rest, as
+   the panel's new look does; the line over the box follows (claude-trust-line.css). */
+body[data-agent="Claude Code"] #composer:focus-within:has(button:focus-visible) {
+  border-color: var(--box-at-rest, var(--at-hairline-strong));
+  outline-color: var(--box-at-rest, var(--at-hairline-strong));
+}
 /* The panel's error mark, from the theme's error colour: held to a lightness between .65 and .68 and a chroma of at least
    .19 in a dark theme, at most .55 light in a light one; in a high contrast theme between .7 and .78 (the dark one) or
    at most .47 (the light one). A grey or faint error colour first becomes a red. */
@@ -4780,6 +4791,11 @@ body.vscode-dark #composer {
 body.vscode-light #composer {
   --box-raised: color-mix(in srgb, white 40%, var(--page-bg));
   --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .55) a b / 1);
+}
+/* On a Claude Code page in a light theme the box's raised surface is white 40% into the editor's ground in the side bar
+   too, as the panel's is. */
+body.vscode-light[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)));
 }
 body.vscode-high-contrast #composer {
   --box-raised: var(--page-bg);
