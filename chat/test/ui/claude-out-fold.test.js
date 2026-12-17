@@ -235,7 +235,8 @@ test('a Claude Code page folds a command that did not fail with foldOf, trimmed,
   assert.match(body, /put\(entry\.outMore, CF \? CF\.moreWords\(fold\.hidden\) : `\$\{fold\.hidden\} more line\$\{fold\.hidden === 1 \? '' : 's'\}`\);/);
   assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest \} : undefined\);/,
     'the lines under the row and those it leaves out go to the box');
-  assert.match(PAGE, /if \(!pre \|\| !box\.contains\(pre\) \|\| e\.target\.closest\('button'\) \|\|/, 'a press of the count in the row does not also open the editor');
+  assert.match(PAGE, /const pre = e\.target\.closest && e\.target\.closest\('pre'\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(e\.target\.closest && e\.target\.closest\('button'\)\) return;\n\s*if \(!pre \|\| !box\.contains\(pre\)/,
+    'a press of the count in the row does not also open the editor');
   assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,200}entry\.outAll = true;/, 'the count in the row shows the whole output');
   assert.match(FIND, /if \(has\(foot, 'out-fold'\)\) return \[String\(foot\.outRest \|\| ''\)\];/, 'the search looks in the lines the row leaves out, not again in those under it');
 });

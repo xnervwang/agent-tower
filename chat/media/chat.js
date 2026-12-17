@@ -4428,7 +4428,8 @@
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
       /* A button in the box is its own: the count and Open in editor in the row of a fold (ClaudeOutLines.dock). */
-      if (!pre || !box.contains(pre) || e.target.closest('button') || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
+      if (e.target.closest && e.target.closest('button')) return;
+      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
       if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part });
