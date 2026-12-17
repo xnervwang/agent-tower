@@ -8,10 +8,10 @@
  * row is no wider than 440px it shows only its icon, as Codex's composer footer shows only the icon of its permissions
  * there, in a button as wide as the row's others; in a wider row its words show, or only its icon too where the row
  * has no room for every part whole (codex-panel-idewidth.test.js), the send button staying in the box. Its hover is Change permissions at every
- * width. In a side bar 240 pixels wide the buttons then stay on one line under the model's name: the information, Focus
- * view and sound buttons give way where that line has no room for them, which a 289 pixel side bar still has once the
- * context ring has gone up after the model's name. The figures are read from the rules themselves. The window step
- * cx-tl-plan reads the same row at those widths.
+ * width. In a side bar 240 pixels wide the buttons then stay on one line under the model's name, IDE context on the
+ * model's line after it: the information, Focus view and sound buttons give way where the buttons' line has no room
+ * for them, which side bars 262 and 289 pixels wide still have once the context ring has gone up after the model's
+ * name. The figures are read from the rules themselves. The window step cx-tl-plan reads the same row at those widths.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -89,7 +89,7 @@ test('its hover is Change permissions at every width, and a screen reader is giv
   assert.doesNotMatch(CHROME, /\.cx-mode(?![\w-])[^{]*\{[^}]*pointer-events:\s*none/, 'nothing takes the pointer off it');
 });
 
-test('in a side bar 240 pixels wide the buttons stay on one line under the model\'s name; at 289 the information, Focus view and sound buttons stay', (t) => {
+test('in a side bar 240 pixels wide the buttons stay on one line under the model\'s name; at 262 and 289 the information, Focus view and sound buttons stay', (t) => {
   /* A side bar this wide puts the model's name on a line of its own: its message box is no wider than 400px. */
   assert.ok(atRule(CSS, '@container composer (max-width: 400px) or style(--fit-lines: 1)'), "the box where the model's name takes a line of its own");
   const side = px(value(rule(CSS, ':root'), '--page-side'));
@@ -101,28 +101,27 @@ test('in a side bar 240 pixels wide the buttons stay on one line under the model
   const rowOf = (bar) => bar - 3 - 2 * side - border - pad;
   const gap = px(value(tools, 'gap'));
   const button = px(value(rule(CSS, '.tool-btn'), 'width'));
-  const margin = 2 * px(value(rule(CSS, '.pill'), 'margin'), 1);
-  /* IDE context its icon alone, as in a row no wider than 440px. */
-  const ide = value(rule(atRule(CHROME, '@container tools (max-width: 440px)'), 'body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display') === 'none'
-    ? px(value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'min-width')) + margin : Infinity;
+  /* IDE context on the model's line, as the selection's chip on the other pages, not on the buttons' line. */
+  const ideUp = value(rule(atRule(CHROME, '@container composer (max-width: 400px)'), 'body.cx-chrome #tools #ideCtx'), 'order') === value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order');
   const narrow = atRule(CHROME, NARROW);
   const mode = value(rule(narrow, WORDS), 'display') === 'none'
     ? 2 * px(value(rule(narrow, MODE), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .codicon'), 'width')) : Infinity;
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
-  /* The buttons' line of a new conversation with IDE context on: +, /, IDE context, the spacer, and the send button's
-     group with the approval mode; with the information, Focus view and sound buttons, and with the context ring where
-     it has not gone up after the model's name. */
+  /* The buttons' line of a new conversation with IDE context on: +, /, the spacer, and the send button's group with the
+     approval mode and the gap before the send button; with the information, Focus view and sound buttons, and with the
+     context ring where it has not gone up after the model's name. */
   const line = ({ three, ring }) => {
-    const parts = [button, button, ide, 0, mode + send, ...(three ? [button, button, button] : []), ...(ring ? [button] : [])];
+    const parts = [button, button, 0, mode + gap + send, ...(three ? [button, button, button] : []), ...(ring ? [button] : [])];
     return parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
   };
   const giveWay = threeGiveWay();
-  const at240 = rowOf(240), at289 = rowOf(289);
+  const at240 = rowOf(240), at262 = rowOf(262), at289 = rowOf(289);
   const withThree = line({ three: true, ring: false });
-  t.diagnostic(`rows ${at240}px and ${at289}px; with the three ${withThree}px, without them and with the ring ${line({ three: false, ring: true })}px; the three give way under ${giveWay}px`);
-  assert.ok([side, border, pad, gap, button, margin, ide, mode, send].every(Number.isFinite), 'every figure read from the rules');
+  t.diagnostic(`rows ${at240}px, ${at262}px and ${at289}px; with the three ${withThree}px, without them and with the ring ${line({ three: false, ring: true })}px; the three give way under ${giveWay}px`);
+  assert.ok(ideUp, 'IDE context on the model\'s line in the narrow box');
+  assert.ok([side, border, pad, gap, button, mode, send].every(Number.isFinite), 'every figure read from the rules');
   assert.ok(withThree > at240, `240 pixels wide the line has no room for the three (${withThree}px of ${at240}px)`);
   assert.equal(giveWay, withThree, 'so they give way exactly where the line has no room for them');
   assert.ok(at240 < giveWay && line({ three: false, ring: true }) <= at240, 'there, without them, the line has room for the rest, the ring too');
-  assert.ok(at289 >= giveWay, '289 pixels wide they stay, the ring having gone up after the model\'s name');
+  assert.ok(at262 >= giveWay && at289 >= giveWay, '262 and 289 pixels wide they stay, the ring having gone up after the model\'s name where the line has no room for it');
 });
