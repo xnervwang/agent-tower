@@ -57,6 +57,7 @@ const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) }
 function head() {
   const h = fakeEl('div');
   h.className = 'tool-head';
+  h.setAttribute('role', 'button');
   const state = fakeEl('span');
   state.className = 'tool-state';
   const chev = fakeEl('span');
@@ -130,13 +131,17 @@ test('a count that no longer folds gets back what it had: an image named for the
   assert.equal(carets(state).length, 0);
   assert.equal(chev.hidden, false, "the row's arrow is back");
 
-  /* Held again (claude-row-waits.js): its state is emptied, then the page paints it as folding nothing. */
+  /* Held again (claude-row-waits.js): its head no button and its arrow hidden, its state emptied, then the page paints
+     it as folding nothing. */
   const b = head();
   fillCount(b.state, EDIT, true);
+  b.h.removeAttribute('role');
+  b.chev.hidden = true;
   b.state.textContent = '';
   PAGE_FNS.countRole(b.state, '');
   EF.paint(b.state, false, true, DOC);
   assert.deepEqual(attrs(b.state), { role: null, tab: null, label: null, expanded: null }, 'an empty state has no name of its own');
+  assert.equal(b.chev.hidden, true, "the row's arrow stays hidden: the row opens nothing while it is held");
 
   /* How a call ended is no count: its button is not a count's. */
   const d = head();

@@ -112,7 +112,10 @@
     delete state.dataset.foldName;
     state.removeAttribute('aria-expanded');
     for (let c = caretIn(state); c; c = caretIn(state)) c.remove();
-    if (arrow) arrow.hidden = false;
+    /* The row's arrow back where its head still opens the row: a row its request holds has none, and its head is no
+       button then (claude-row-waits.js, which paints the row before this). */
+    const head = state.parentNode;
+    if (arrow && head && head.getAttribute && head.getAttribute('role') === 'button') arrow.hidden = false;
   }
 
   /* That button's state of being open, `open`, once the row is opened or folded; nothing for any other state. */

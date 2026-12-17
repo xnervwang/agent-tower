@@ -39,6 +39,7 @@ const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) }
 function head(words) {
   const h = fakeEl('div');
   h.className = 'tool-head';
+  h.setAttribute('role', 'button');
   const state = fakeEl('span');
   state.className = 'tool-state';
   state.textContent = words;
