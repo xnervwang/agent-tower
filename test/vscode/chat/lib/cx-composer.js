@@ -340,6 +340,37 @@ async function pageStep(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
 
+  /* The parts of the empty message box it shares with the Claude Code panel, as that panel's new look has them: the
+     text's room, the placeholder in the quiet ink, Focus view dimmed while off, the model a 26px button read out as
+     Switch model or effort. */
+  const shared = await chat.evaluate(() => {
+    const box = document.getElementById('input');
+    const cs = getComputedStyle(box);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--at-ink-quiet)';
+    document.body.appendChild(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.remove();
+    const focus = document.getElementById('focusBtn');
+    const model = document.getElementById('model');
+    return { empty: box.value === '', padding: cs.padding, height: box.getBoundingClientRect().height,
+      placeholder: getComputedStyle(box, '::placeholder').color, quiet,
+      /* The rule that colours the placeholder, from the page's own sheets, where the pseudo-element's computed style
+         is the box's own. */
+      placeholderRule: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
+        .filter((r) => { try { return /^[^,]*::placeholder$/.test(r.selectorText || '') && box.matches(r.selectorText.replace(/::placeholder$/, '')); } catch { return false; } })
+        .map((r) => r.style.getPropertyValue('color').trim()).pop() || '',
+      focusOpacity: focus && focus.getAttribute('aria-pressed') !== 'true' ? getComputedStyle(focus).opacity : '',
+      modelHeight: model ? model.getBoundingClientRect().height : 0, modelLabel: model ? model.getAttribute('aria-label') : '' };
+  });
+  check(shared.empty && shared.padding === '12px 3px 10px 11px' && Math.abs(shared.height - 41.5) <= 0.6,
+    'the empty message box\'s text 12px under its edge, 10px over the buttons, 11px in at the left and 3px at the right, the box 41.5px high, as the Claude Code panel\'s', shared);
+  check(!!shared.quiet && (shared.placeholder === shared.quiet || shared.placeholderRule === 'var(--at-ink-quiet)'),
+    'the placeholder in the quiet ink, as the Claude Code panel draws its own', shared);
+  check(shared.focusOpacity === '0.6', 'the Focus view button at 0.6 of its opacity while Focus view is off', shared);
+  check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
+    'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
+
   /* A long paste, through the clipboard and the key that pastes. */
   const words = filler(6000);
   await call('await vscode.env.clipboard.writeText(arg); return true;', words);
