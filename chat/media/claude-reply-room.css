@@ -2,7 +2,7 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The row of Copy and Bookmark under a reply of a Claude Code page, as the Claude Code panel's new look keeps it:
+/* The row of Copy and Bookmark under a reply of a Claude Code or OpenCode page, as the Claude Code panel's new look keeps it:
    chat.js markLines puts data-acts-room on each reply that has it (P.replyRooms), and the room sets three things, as
    the panel's do (--actions-height, --actions-gap, --actions-below): the row's height, its place under the words and
    the room under it, the reply's room ending with that. Hidden at rest except under the last reply, the row keeps its
@@ -20,21 +20,21 @@
    the panel's line has that much over it.
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
    5px out of the words' left edge, as the panel's. */
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] {
   --acts-height: max(24px, 1.2em);
   --acts-gap: 3px;
   --acts-below: 0px;
   padding-bottom: 0;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="last-later"] {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="last-later"] {
   --acts-below: 5px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] {
   --acts-height: max(20px, 1.2em);
   --acts-gap: -3px;
   --acts-below: 3px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
   box-sizing: border-box;
   height: var(--acts-height);
   gap: 0;
@@ -43,25 +43,25 @@ body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts {
 /* In-turn the row starts 3px into the words' line. A one-line reply's time line floats beside that line down to its
    foot, which a negative margin cannot go past (the row clears the float), so the row is drawn 3px up from its place
    under the words, the room under it 3px less: the same row and the same room. */
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
   position: relative;
   top: var(--acts-gap);
   margin-top: 0;
   margin-bottom: calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px));
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
   width: 24px;
   height: min(var(--acts-height), 24px);
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act .codicon {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act .codicon {
   font-size: 16px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
   margin-top: 10px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
   margin-top: 4px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room][data-acts-line] {
+body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
   --line-room: 2px;
 }

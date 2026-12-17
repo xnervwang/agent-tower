@@ -912,6 +912,12 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (view && !holder && !making && standbyKey()) { blank(); return; }
       tellHome();
     },
+    /* Codex wants a sign-in now, as after Log out: the empty view is drawn again, a new conversation's page that has
+       had no first message let go of, so that it shows the home page, Codex's sign-in page while one is wanted. */
+    signInWanted() {
+      if (!view || making) return;
+      if (standing) { drop(); shown = ''; blank(); } else if (!holder) blank();
+    },
     /* The conversation made for the empty view while the view shows it before its first message, or ''. */
     standbyOne: () => (holder && standing ? shown : ''),
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view

@@ -184,11 +184,11 @@ test("a Claude Code reply's figures are Claude Code Plus's: cost to three places
   };
   assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 medium');
   assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 medium');
-  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
+  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · sonnet-5-5 medium', 'an OpenCode reply names its model as the Claude Code panel does, its cost its own');
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tl\.state-running\.waiting::before, body\[data-agent="Claude Code"\] \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:not\(\[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');

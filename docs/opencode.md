@@ -186,6 +186,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.
 - OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update. The confirmation says `Rewinding is experimental in OpenCode.`
+- If the window closes or reloads while a rewind waits for your confirmation, the rewind stays pending in OpenCode. When the window opens again, the confirmation is gone and the chat page still shows every message, and you can go on chatting. In a Git repository, the files stay as the rewind put them back. A conversation you fork later leaves out the message you were rewinding to and the ones after it.
 
 ### Windows
 

@@ -785,9 +785,11 @@
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
      its change card; not while its permission request waits, when the Claude Code panel's row has no such button
-     until the request's card is folded (claude-row-waits.js opensDiff). */
+     until the request's card is folded (claude-row-waits.js opensDiff). A call that ended in an error has it only where
+     your answer ended it (Declined, Stopped, Interrupted: outcomeOf), as the panel's row of such a call keeps its change
+     and that button; one that failed changed nothing. */
   function opensDiff(item, agent) {
-    return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
+    return agent !== 'Codex' && !!item && item.kind === 'tool' && (item.state !== 'error' || !!outcomeOf(agent, item)) && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* The pages a WebSearch call found, [{ title, url, host }], from the "Links: [...]" line Claude Code's search gives
@@ -1081,9 +1083,9 @@
     return out;
   }
   /* Of `rows`, the log's rows in order as { reply, ends }, the indexes of the replies that no row ending them follows:
-     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code page shows
-     Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply while no
-     turn follows it. */
+     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code or OpenCode
+     page shows Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply
+     while no turn follows it. */
   function lastReplies(rows) {
     const out = [];
     let after = false;
@@ -2576,8 +2578,8 @@
   else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
-  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api,
-    render: () => renderAttachments(), inFolder: (t) => inFolder(t) }) : null;
+  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
+    render: () => renderAttachments(), note: (t) => showNote(t), inFolder: (t) => inFolder(t) }) : null;
   /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, the send
      button's name and Resume, and Persistent mode's Sleeping (codex-cmds.js). */
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
@@ -2682,6 +2684,17 @@
   let verbsOwn = null;
   /* The conversation the right-click menu acts on (menuOf). */
   let menuSession = '';
+  /* The words selected in a reply, or ''. */
+  function replyWords() {
+    const sel = window.getSelection ? window.getSelection() : null;
+    const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+    const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+    return at && at.closest('.msg.reply') ? String(sel) : '';
+  }
+  /* The words selected in a reply as the right button went down: Windows sends the contextmenu event only once it is
+     let go, by when the page taking the focus back may have put it in the message box and dropped the selection. */
+  let pressedWords = '';
+  document.addEventListener('pointerdown', (e) => { pressedWords = e.button === 2 ? replyWords() : ''; }, true);
   /* The right-click menu's items follow what it is opened on: a link, a link to a file, or words selected in a reply. VS
      Code reads data-vscode-context from the element clicked and those it is in, so it is put on the body first. */
   document.addEventListener('contextmenu', (e) => {
@@ -2690,10 +2703,8 @@
     const a = !fileEl && t ? t.closest('a[href]') : null;
     const href = a ? a.getAttribute('href') || '' : '';
     const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
-    const sel = window.getSelection ? window.getSelection() : null;
-    const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
-    const at = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
-    const selected = at && at.closest('.msg.reply') ? String(sel) : '';
+    const selected = replyWords() || pressedWords;
+    pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
     document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside() }));
   }, true);
@@ -2827,16 +2838,16 @@
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
-  /* The new text a click on an Edit's file selects in it on a Claude Code page, as the panel opens that file
-     (claude-edit-search.js). */
-  const EQ = AGENT === 'Claude Code' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
+  /* The new text a click on an Edit's file selects in it on a Claude Code or OpenCode page, as the panel opens that
+     file (claude-edit-search.js). */
+  const EQ = AGENT !== 'Codex' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
-  /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
-  const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
-  /* The room a Claude Code row's words keep at the end of a whole folder's first line (claude-status-room.js). */
-  const SRM = AGENT === 'Claude Code' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
+  /* A Claude Code Read's row or an OpenCode read's, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
+  const RR = AGENT !== 'Codex' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
+  /* The room a Claude Code or OpenCode row's words keep at the end of a whole folder's first line (claude-status-room.js). */
+  const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
   const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
   const diffReviews = new Map();
@@ -3135,18 +3146,18 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
-    if (AGENT === 'Codex' || AGENT === 'Claude Code') wrapTables(target);
+    wrapTables(target);
   }
 
-  /* On a Codex or Claude Code page a reply's table scrolls sideways in a box of its own, named Table, as the Claude Code
-     panel's new look draws one; the arrow keys scroll it too once it has the focus, and it is faded at a side that has
-     more to show. On a Claude Code page the table's edge, corners and fill are on the box around it (`boxed`), as that
-     panel's data-table-box has them, so that they stay in place while the table scrolls. */
+  /* A reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new look draws one; the
+     arrow keys scroll it too once it has the focus, and it is faded at a side that has more to show. On a Claude Code or
+     OpenCode page the table's edge, corners and fill are on the box around it (`boxed`), as that panel's data-table-box
+     has them, so that they stay in place while the table scrolls. */
   function wrapTables(target) {
     const tables = [...target.querySelectorAll('table')];
     if (!tables.length) return;
     tables.forEach((table) => {
-      const box = el('div', AGENT === 'Claude Code' ? 'md-table boxed' : 'md-table');
+      const box = el('div', AGENT !== 'Codex' ? 'md-table boxed' : 'md-table');
       const scroll = el('div', 'table-scroll');
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'group');
@@ -3214,8 +3225,8 @@
     put(entry.label, P.thoughtLabel(running, ms));
   }
   /* The model after a thinking row's time and delay on a Claude Code or OpenCode page, as Claude Code Plus writes it
-     there (view-model rowModel); on a Claude Code page the figures a call takes, without the parts a setting turns off,
-     as a call's row writes them (callFiguresInto). */
+     there (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
+     writes them (callFiguresInto). */
   function thoughtModelInto(entry, item) {
     const text = String(item.rowModel || '');
     if (!entry.rowModel) {
@@ -3223,7 +3234,7 @@
       entry.rowModel = el('span', 'call-figures');
       entry.label.before(entry.rowModel);
     }
-    if (AGENT === 'Claude Code') P.figuresInto(entry.rowModel, { text, durationMs: 0 }, partsOff());
+    if (AGENT !== 'Codex') P.figuresInto(entry.rowModel, { text, durationMs: 0 }, partsOff());
     else put(entry.rowModel, text);
   }
   /* The arrow after a thinking row's words on a Claude Code or OpenCode page, shaped as the Claude Code panel's new look's
@@ -3381,10 +3392,10 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a Claude Code page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked
-       here, where each change to the log's rows ends up. A style rule that asked each reply about the rows after it
-       would have the browser ask every reply of the log again each time a row goes in. */
-    if (AGENT === 'Claude Code') {
+    /* The replies a Claude Code or OpenCode page shows Copy and Bookmark under at rest (P.lastReplies, chat.css
+       .last-reply), marked here, where each change to the log's rows ends up. A style rule that asked each reply about the
+       rows after it would have the browser ask every reply of the log again each time a row goes in. */
+    if (AGENT !== 'Codex') {
       const kids = [...log.children];
       const last = new Set(P.lastReplies(kids.map((n) => {
         const c = n.classList;
@@ -4425,9 +4436,9 @@
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
-    /* On a Claude Code page it also folds as the panel's new look folds it: a listing's first lines over the count of
-       the rest, any other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
-    const CF = OL && AGENT === 'Claude Code' ? OL : null;
+    /* There it also folds as the panel's new look folds it: a listing's first lines over the count of the rest, any
+       other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
+    const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
     const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
@@ -7607,6 +7618,11 @@
           if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
           else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
+        }
+        /* An OpenCode page asks about a command in the same words: "Allow this bash command?" for its bash tool, "Allow
+           this shell command?" for its other shell tool. */
+        if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && req.command && P.isShell(req.tool)) {
+          Object.assign(lines, { label: `Allow this ${/^bash$/i.test(String(req.tool)) ? 'bash' : 'shell'} command?`, tool: '' });
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
@@ -12688,8 +12704,8 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    /* A Codex page's own cards go with them: the file ranges an @ named. */
-    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips);
+    /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -12959,6 +12975,7 @@
   });
 
   input.addEventListener('paste', (e) => {
+    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) { if (pasteText(e)) e.preventDefault(); return; }
@@ -14967,6 +14984,8 @@
         paintSend();
       }
       input.focus();
+    } else if (m.type === 'pastedFile') {
+      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {
@@ -15039,7 +15058,7 @@
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
       /* An answered question's row writes them from its call's item (figuresFrom), not from the question's own. */
       for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.figuresFrom || e.item);
-      if (AGENT === 'Claude Code') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
+      if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */

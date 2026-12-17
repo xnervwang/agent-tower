@@ -19,6 +19,7 @@
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 
@@ -126,7 +127,7 @@ async function run(t) {
         return x && x.cls.includes(kind === 'vscode-high-contrast' ? 'q-declined' : 'q-declined') && (await c.f.evaluate((k) => document.body.classList.contains(k), kind)) ? x : null;
       }, 15000, 200);
       if (!check(!!r, `${name}: the cancelled questions leave a declined row in the log`, r)) continue;
-      await t.page.mouse.move(2, 2);
+      await pointerAway(t.page, c.f, until);
       const p = r.pill;
       check(!!p && p.text === 'Declined' && p.weight === '500' && p.radius >= p.height / 2 - 0.5 && p.top >= r.title.top - 0.5 && p.bottom <= r.title.bottom + 0.5 && near(p.right, r.title.right, 20),
         `${name}: "Declined" at the right end of the title's line, a pill of round ends (corners at least half its height) in a weight of 500`, { pill: p, title: r.title });

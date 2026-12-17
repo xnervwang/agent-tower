@@ -171,12 +171,11 @@ const ids = (box) => box.children.filter((c) => c.nodeType === 1).map((c) => c.i
 
 /* ---- the header ---- */
 
-test("a Codex page in a tab has the header the other agents' pages have there, Bookmarks in it; in the sidebar it has none", () => {
+test("a Codex page in a tab keeps its header, the title a heading and Bookmarks in it; in the sidebar it has none", () => {
   const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
-  /* A Claude Code page's header is the Claude Code panel's own (claude-page-head.test.js). */
-  assert.equal(codex, head('opencode'), 'the same header');
+  assert.match(codex, /^<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">/, 'its title a heading, before its buttons');
   assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
