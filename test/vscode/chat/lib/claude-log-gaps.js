@@ -8,7 +8,8 @@
  * for test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). First an Edit is declined with
  * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box of
  * your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
- * reader only, and not in its OUT box. Then, after a first reply, /copy
+ * reader only, and not in its OUT box. Then, after a first reply, an Artifact call (stand-in-turns/claude-log-gaps-artifact.js)
+ * reads "Created: Open artifact ↗" in its body over its output, the link in code type, not in the row's head; and /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, nothing over the message box. Then, in
  * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
  *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
@@ -30,6 +31,7 @@ const { pointerAway } = require('./pointer-away');
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const COPIED = 'Copied to clipboard (5 characters, 1 line)';
 const DENY_WORDS = 'Change only the first line instead';
+const ARTIFACT_URL = require('../helper/stand-in-turns/claude-log-gaps-artifact').ART.url;
 
 /* In the page: puts the rows in, reads them, and leaves them in for the shot (lgClear takes them out). */
 function lgBuild() {
@@ -156,6 +158,20 @@ function lgDeclined() {
       fontSize: probe('font-size', 'var(--vscode-chat-font-size, 13px)') } };
 }
 
+/* In the page: the Artifact call's row, where its link is and what goes before it. */
+function lgArtifact() {
+  const row = [...document.querySelectorAll('#log .tool')].find((e) => /Artifact/.test((e.querySelector('.tool-head') || {}).textContent || ''));
+  if (!row) return null;
+  const line = row.querySelector('.tool-artifact-line');
+  const link = row.querySelector('a.tool-artifact');
+  const out = row.querySelector('.tool-out');
+  return { inHead: !!link && !!link.closest('.tool-head'), inLine: !!link && !!line && line.contains(link), lineShown: !!line && !line.hidden,
+    text: line ? line.textContent.replace(/\s+/g, ' ').trim() : '', href: link ? link.getAttribute('href') : '',
+    beforeOut: !!line && !!out && !!(line.compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING),
+    opacity: line ? getComputedStyle(line).opacity : '', linkFont: link ? getComputedStyle(link.parentElement).fontFamily : '',
+    lineFont: line ? getComputedStyle(line).fontFamily : '', open: row.classList.contains('open') };
+}
+
 /* t: { page, call, check, shot, until } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -202,6 +218,17 @@ async function run(t) {
     check(!!two, 'a second /copy leaves a second line', two || await c.f.evaluate(lgCopied).catch(() => null));
     const copied = await call('return vscode.env.clipboard.readText();');
     check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
+
+    // LG9. An Artifact call's link is in its body, over its output, after what the call did.
+    await c.send('[turn:claude-log-gaps-artifact] Make the totals page.');
+    check(!!(await c.ended('The artifact is ready.')), 'the stand-in makes an artifact', await c.state().catch(() => null));
+    let art = await c.f.evaluate(lgArtifact).catch(() => null);
+    if (art && !art.open) { await c.f.click('#log .tool:has(a.tool-artifact) .tool-head'); art = await until(async () => { const x = await c.f.evaluate(lgArtifact).catch(() => null); return x && x.open ? x : null; }, 10000, 200) || art; }
+    check(!!art && !art.inHead && art.inLine && art.lineShown && art.text === 'Created: Open artifact \u2197' && art.href === ARTIFACT_URL && art.beforeOut
+      && art.opacity === '0.5' && art.linkFont !== art.lineFont,
+      `the Artifact call's body reads "Created: Open artifact \u2197" over its output, the link to ${ARTIFACT_URL} in code type, not in the row's head`, art);
+    await shot('claude-log-gaps-03-artifact', { features: ['claude-log-gaps'], part: common.EDITOR,
+      expect: 'A Claude Code chat tab in Dark 2026 with the row "Artifact" open: in its body, before its output, a dim line "Created: Open artifact \u2197", the link part in a monospace type in the link colour. Not: "Open artifact" at the right end of the row\'s head.' });
 
     for (const [name, tag] of THEMES) {
       await theme(name);

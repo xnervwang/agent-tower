@@ -92,6 +92,20 @@ module.exports = async ({ ok, bad, eq, root }) => {
   has('body:not([data-agent="Codex"]) .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
   has('body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
 
+  /* An Artifact call's link: in its body after what the call did on a Claude Code or OpenCode page, in its head on a
+     Codex page. */
+  const P = require(path.join(root, 'chat', 'media', 'chat.js'));
+  const art = (result) => ({ kind: 'tool', name: 'Artifact', state: 'done', result });
+  eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
+    P.artifactWord(art('Published version 2 at https://claude.ai/artifact/x1')), P.artifactWord(art('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z'))],
+  ['Created', 'Created', 'Updated', 'Updated'], 'the word before Open artifact says whether the call made the artifact');
+  if (/entry\.diffAct, \.\.\.\(entry\.artifactLine \? \[\] : \[entry\.artifactAct\]\), entry\.copyCmd\)/.test(page) && /entry\.inBox, \.\.\.\(entry\.artifactLine \? \[entry\.artifactLine\] : \[\]\), entry\.outBox/.test(page)
+    && /if \(AGENT !== 'Codex'\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);/.test(page))
+    ok('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
+  else bad('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
+  has('body:not([data-agent="Codex"]) .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');
+  has('body:not([data-agent="Codex"]) .tool-artifact-tail', { 'font-size': '0.85em' }, 'the link in code type at 0.85 of the size');
+
   const { copiedLine, copyPick } = require(path.join(root, 'chat', 'src', 'host', 'transcript'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model'));
   const pick = copyPick([{ kind: 'text', text: 'two\nlines', turn: 't1' }], '', { perMessage: true });

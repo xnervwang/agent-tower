@@ -842,6 +842,13 @@
     if (found.length !== 1) return '';
     try { const u = new URL(found[0][1]); return u.protocol === 'http:' || u.protocol === 'https:' ? found[0][1] : ''; } catch (_) { return ''; }
   }
+  /* What an Artifact call that links one did, as the Claude Code panel's new look says it before the link: Created for a
+     call that made the artifact, Updated for any other. */
+  const ARTIFACT_MADE = ['Created a new Artifact at http', 'An earlier attempt of this call already created the Artifact at http'];
+  function artifactWord(item) {
+    const said = String((item && item.result) || '').replace(/^\[Version \S+ of this artifact [^\]\n]*\]\n\n/, '');
+    return ARTIFACT_MADE.some((w) => said.startsWith(w)) ? 'Created' : 'Updated';
+  }
 
   /* The longest sentence a denial carries. */
   const DENY_MAX = 4000;
@@ -2288,7 +2295,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, artifactWord, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -6433,7 +6440,17 @@
           const href = P.artifactLink(entry.item);
           if (href) api.postMessage({ type: 'openLink', href });
         });
-        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, entry.artifactAct, entry.copyCmd);
+        /* On a Claude Code or OpenCode page it is in the call's body, over its output, after what the call did, as the
+           panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
+        if (AGENT !== 'Codex') {
+          entry.artifactLine = el('div', 'tool-artifact-line');
+          entry.artifactLine.hidden = true;
+          entry.artifactWord = el('span', 'tool-artifact-word');
+          const tail = el('span', 'tool-artifact-tail');
+          tail.append(entry.artifactAct);
+          entry.artifactLine.append(entry.artifactWord, ': ', tail);
+        }
+        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, ...(entry.artifactLine ? [] : [entry.artifactAct]), entry.copyCmd);
         /* Request after the row's state on a Claude Code page, for an MCP call's input (paintRequest). */
         if (NEW_LOOK && AGENT === 'Claude Code') {
           entry.reqFold = requestFold(entry);
@@ -6494,7 +6511,7 @@
           if (!t.closest('.findings-open') && sel && !sel.isCollapsed && entry.reviewBox.contains(sel.anchorNode)) return;
           api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'input' });
         });
-        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, entry.outBox, entry.endLine);
+        entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, ...(entry.artifactLine ? [entry.artifactLine] : []), entry.outBox, entry.endLine);
         /* The words at the end of a row that open a part of the call (dataset.opens: "No problems reported" its result,
            "No findings" its input) do so in an editor, as the Claude Code panel's do, and leave the row as it is. */
         const opensPart = (e) => {
@@ -7813,6 +7830,10 @@
           const href = P.artifactLink(item);
           entry.artifactAct.hidden = !href;
           if (href) { entry.artifactAct.href = href; entry.artifactAct.title = href; }
+          if (entry.artifactLine) {
+            entry.artifactLine.hidden = !href;
+            if (href) entry.artifactWord.textContent = P.artifactWord(item);
+          }
         }
         if (learn()) learn().noteCall(item);
         if (entry.bgBtn) paintCardBg(entry, item);

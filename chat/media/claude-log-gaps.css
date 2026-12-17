@@ -149,3 +149,27 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
     clip-path: none;
   }
 }
+
+/* Open artifact ↗ of an Artifact call, in the call's body over its output: what the call did, a colon, then the link in
+   code type at 0.85 of the size, in the link colour with no line under it until the pointer is on it; the line at half
+   strength, 4px over and under it. */
+body:not([data-agent="Codex"]) .tool-artifact-line {
+  margin: 4px 0;
+  opacity: 0.5;
+  word-break: break-word;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-artifact-tail {
+  font-family: var(--mono, var(--vscode-editor-font-family));
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact:hover {
+  text-decoration: underline;
+}
