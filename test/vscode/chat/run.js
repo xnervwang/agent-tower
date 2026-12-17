@@ -4741,6 +4741,10 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The / and @ lists' corners and shadow, the / list's inks, its lit row and where a row's words start, and the
+       words of an empty list of files, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-menu-look.js). */
+    if (!real && step('claude-menu-look')) await require('./lib/claude-menu-look').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
