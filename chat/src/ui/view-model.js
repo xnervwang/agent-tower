@@ -2030,6 +2030,12 @@ function onOther(s, ev, at) {
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
   /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
   if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
+  /* A Codex review started in a conversation of its own (reviewDelivery 'detached'): the row opens that conversation
+     (`reviewChat`, its session id) rather than showing what names it. */
+  if (otherKind === 'review' && run && typeof run.sessionId === 'string' && run.sessionId) {
+    patch.reviewChat = run.sessionId.slice(0, 200);
+    patch.detail = '';
+  }
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }

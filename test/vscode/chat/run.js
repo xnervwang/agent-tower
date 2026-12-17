@@ -4839,6 +4839,9 @@ async function main() {
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
        stand-in program (lib/claude-ask-room.js). */
     if (!real && step('claude-ask-room')) await require('./lib/claude-ask-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* /review with agentTower.chat.codex.reviewDelivery at 'detached' on a Codex page: the review's conversation opens
+       in a tab of its own, and the row left where /review was typed brings it to the front (lib/cx-reviewopen.js). */
+    if (!real && step('cx-reviewopen')) await require('./lib/cx-reviewopen').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
