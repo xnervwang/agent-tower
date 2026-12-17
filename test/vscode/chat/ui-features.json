@@ -1084,4 +1084,6 @@
   "commands": ["agentTower.chat.openSidebar"], "views": [] }
 ,{ "id": "codex-host-sidebar-signin", "what": "With agentTower.chat.runInBackground on, new conversations Codex's and Codex signed out, the chat sidebar opened while the window is not connected to the conversation host (after Stop Background Conversations, or before the window first connects) shows Codex's sign-in page, as without the host, and holds no Codex conversation waiting for its first message: the sidebar starts the host and asks Codex there whether it wants a sign-in before it makes one (held by the unit check chat/test/ui/codex-panel-standbysign.test.js)",
   "steps": ["cx-standbysign"], "looks": ["cxsbs1-host-signin"], "settings": ["agentTower.chat.runInBackground", "agentTower.chat.engine", "agentTower.chat.codex.channels"], "commands": [], "views": [] }
+,{ "id": "codex-reply-image-limit", "what": "On a Codex page a reply's local image is held to the 8 MB limit of the Claude Code and OpenCode pages: one within it is drawn, and in place of a larger file, a real PNG or bytes that are no image, the page says the file's size is over the 8 MB limit for images, as the Claude Code page does (chat/test/ui/codex-panel-replyimg.test.js)",
+  "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": ["agentTower.chat.replyImages"], "commands": [], "views": [] }
 ]
