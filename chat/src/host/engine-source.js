@@ -949,9 +949,11 @@ function createEngineSource(agent, deps) {
         }
         return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
       }
-      /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. */
+      /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. A
+         tab VS Code restored with its window and nobody has looked at yet has no page, and closes as a shown one does,
+         as a supervisor asks it to through the conversation host (src/agent-host/host-supervisors.js close). */
       if (action === 'close') {
-        if (!source.shows(id)) return { sessionId: id, outcome: 'refused', reason: 'Not closed: it is not shown in this window.' };
+        if (!source.shows(id) && !restored(id)) return { sessionId: id, outcome: 'refused', reason: 'Not closed: it is not shown in this window.' };
         if (typeof deps.closeTabs !== 'function') return { sessionId: id, outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' };
         await deps.closeTabs(id);
         return { sessionId: id, outcome: 'done', reason: '' };

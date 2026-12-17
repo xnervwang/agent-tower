@@ -67,7 +67,8 @@ test('a code block that names a language is coloured with highlight.js; one with
 test('the page loads highlight.js before its own script, and colours its classes with the theme\'s variables', () => {
   const { panel, chat } = setup();
   try {
-    assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n<script src="[^"]*media\/kit\.js/);
+    assert.match(panel.webview.html, /cdn-assets\/highlight\.min\.js"><\/script>\n(?:<script src="[^"]*"[^>]*><\/script>\n)*<script src="[^"]*media\/kit\.js/,
+      'highlight.js comes before kit.js, other scripts may come between them');
     assert.match(PAGE, /window\.markdownit\(\{ html: false, linkify: true, breaks: true, highlight: codeHtml \}\)/,
       'a single line break is a line break on every agent\'s page');
     for (const [cls, v] of [['keyword', 'debugTokenExpression-boolean'], ['string', 'debugTokenExpression-string'], ['number', 'debugTokenExpression-number'],

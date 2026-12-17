@@ -7,8 +7,11 @@
  * AGENT_TOWER_CHAT_TEST_BACKEND for the chat checks: createOpenCode's shape (src/opencode/index.js) with the scripted
  * conversation of test/ui/fake-conversation.js as each session, so no OpenCode and no model are needed. A session's
  * first turn draws every kind of item, a permission request included; a message "Say: <text>" is answered with <text>,
- * for a reply the test writes itself, and "Demo: <name>" plays the turn listed under <name> in DEMOS, for the pictures
- * that compare the page with Claude Code's. Sessions and the events each one emitted are kept in
+ * for a reply the test writes itself, "Demo: <name>" plays the turn listed under <name> in DEMOS, for the pictures
+ * that compare the page with Claude Code's, and a last line "Play: <steps>", a JSON list of steps for
+ * fake-conversation.js (the engine's events, waits, and permission requests that wait for their answer), plays those,
+ * for a window test that makes a turn of its own; the lines before it are the message's words, which name the
+ * conversation. Sessions and the events each one emitted are kept in
  * <AGENT_TOWER_CHAT_HOME>/fake-backend.json, so a reloaded window finds them again.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
@@ -338,6 +341,14 @@ const replayed = (events) => {
   return [...out, { type: 'turnEnd', turnId: open.turnId, reason: 'endTurn', ...(last && last.at != null ? { at: last.at } : {}) }];
 };
 const capital = (w) => (w ? w[0].toUpperCase() + w.slice(1) : w);
+/* The steps of a message whose last line is "Play: <JSON list>", each an object; null for any other message. */
+function playedSteps(text) {
+  const m = /(?:^|\n)Play: (\[.*\])$/.exec(String(text));
+  if (!m) return null;
+  let steps = null;
+  try { steps = JSON.parse(m[1]); } catch (_) { return null; }
+  return Array.isArray(steps) && steps.length && steps.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? steps : null;
+}
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
 
 /*
@@ -859,6 +870,8 @@ function createOpenCode(opts = {}) {
       const asked = body !== null ? (body.trim().split(/\r?\n/).pop() || '').trim() : text.trim();
       const demo = body !== null ? /^Demo: ([\w-]+)$/.exec(asked) : null;
       if (demo && DEMOS[demo[1]]) return DEMOS[demo[1]]();
+      const play = playedSteps(asked);
+      if (play) return play;
       for (const [re, make] of PROMPTS) {
         const m = re.exec(asked);
         if (m) return make(m, t);
@@ -1125,4 +1138,4 @@ function createOpenCode(opts = {}) {
   };
 }
 
-module.exports = { createOpenCode, MODELS, PROMPTS, pngColour, received };
+module.exports = { createOpenCode, MODELS, PROMPTS, pngColour, received, playedSteps };

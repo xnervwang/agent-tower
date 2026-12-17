@@ -5155,6 +5155,17 @@ async function main() {
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
+       step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
+       whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
+       edit selected in the file a click on its row opens (lib/opencode-edit-search.js); the figures of a reply over its
+       rows of words and thinking (lib/opencode-row-figures.js); Open diff on a waiting change's row once its card is
+       folded, opening the request's whole file (lib/opencode-folded-open-diff.js). */
+    if (!real && step('opencode-read-row')) await require('./lib/opencode-read-row').run({ page, call, check, shot, until, folder: p.folder });
+    if (!real && step('opencode-whole-folder')) await require('./lib/opencode-whole-folder').run({ page, call, check, shot, until, folder: p.folder, root });
+    if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
+    if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
+    if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
