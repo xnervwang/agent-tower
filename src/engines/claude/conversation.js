@@ -2582,6 +2582,13 @@ function createConversation(opts) {
     const file = transcript();
     return Promise.resolve(file ? sessions.userMessagesOf(file, ends()) : []);
   };
+  /* The folder the conversation's last message was written in, as its transcript says (sessions.js summarize): the
+     worktree it entered with EnterWorktree, or back where it started once it left; '' before it has a message. */
+  conv.workingFolder = () => {
+    const file = transcript();
+    const s = file ? sessions.summarize(file) : null;
+    return s && typeof s.cwd === 'string' ? s.cwd : '';
+  };
   /*
    * Rewinds the conversation to before its message `before`, the conversation only: the files stay as they are. The
    * program goes on from `at`, the record before that message, at its next start (--resume-session-at), so a program

@@ -1180,4 +1180,7 @@
 ,{ "id": "claude-subagent-only-rows", "what": "A subagent picked in a Claude Code page's subagent filter shows that subagent's rows alone, as the Claude Code panel's filter does: with Focus view on no line of the main conversation's calls and not its last answer, and no Interrupted row of a main turn after the subagent's call; back to All the line and the answer come back",
   "steps": ["claude-subagent-only-rows"], "looks": ["claude-subagent-only-rows-01-focus"], "settings": ["agentTower.chat.claude.channels", "agentTower.chat.focusView"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
+  "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

@@ -1376,6 +1376,8 @@ ${files.scripts}
     /* The end of a turn cancels its requests but a Claude Code subagent's, which outlives it (view-model endTurn) and keeps
        its diff. */
     if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending);
+    /* A turn may have moved the conversation into a worktree or out of one: the bar at the top follows, once it ends. */
+    if (ev && ev.type === 'turnEnd' && this.ready) this.postWorktree();
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     if (headBefore !== null) this.followQueue(headBefore, ev);
@@ -3679,7 +3681,11 @@ ${files.scripts}
      Claude Code's panel's: its name, and Open, which opens it in a new window (worktreeOf gives { name, dir } or null). */
   postWorktree() {
     if (!this.worktreeOf) return;
-    Promise.resolve().then(() => this.worktreeOf(this.conversation && this.conversation.cwd)).then((w) => {
+    /* The folder its last message was written in when the conversation says it (a Claude Code conversation that moved
+       into a worktree with EnterWorktree, as the panel follows it), else the one it started in. */
+    const c = this.conversation;
+    const now = () => { try { return (c && typeof c.workingFolder === 'function' && c.workingFolder()) || ''; } catch (_) { return ''; } };
+    Promise.resolve().then(() => this.worktreeOf(now() || (c && c.cwd))).then((w) => {
       if (this.disposed) return;
       this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
       this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });

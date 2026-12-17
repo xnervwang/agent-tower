@@ -2185,7 +2185,9 @@ function start(context, log, gate, channel, core) {
     });
   }).catch(() => []);
   /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
-     the window's own tree. */
+     the window's own tree. The innermost one, so that a worktree Claude Code made inside the folder
+     (.claude/worktrees/<name>) is found; not one that holds the window folder itself. A miss reads the list once more,
+     for a worktree made since it was last read (git-info.js keeps it a few seconds). */
   const worktreeGit = createGitInfo();
   async function worktreeOf(cwd) {
     const home = folder();
@@ -2193,9 +2195,14 @@ function start(context, log, gate, channel, core) {
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const at = real(cwd);
     const own = real(home);
-    if (at === own || at.startsWith(own + path.sep)) return null;
-    const trees = await worktreeGit.worktreesOf(home);
-    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+    if (at === own) return null;
+    const holds = (dir, p) => p === dir || p.startsWith(dir + path.sep);
+    const pick = (trees) => trees.filter((t) => holds(real(t.dir), at) && !holds(real(t.dir), own))
+      .sort((a, b) => real(b.dir).length - real(a.dir).length)[0] || null;
+    const hit = pick(await worktreeGit.worktreesOf(home));
+    if (hit) return hit;
+    worktreeGit.forget();
+    return pick(await worktreeGit.worktreesOf(home));
   }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
