@@ -11,7 +11,8 @@
  * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's read
  * ink rather than a request note's grey, and Send and Decline side by side on one line at the card's left, 8px apart,
  * each at least 91px wide and 28px high with its words in the middle at the regular weight; Send in the main button's
- * colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge. A currency picked and Send pressed, the card goes and the turn ends with
+ * colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; the field's name
+ * in the primary ink at a weight of 500, a pixel under the chat's text. A currency picked and Send pressed, the card goes and the turn ends with
  * the currency the server was given. Colours are compared with what the page's own names for them resolve to on the
  * card, lengths within half a pixel. The theme is put back as it was.
  */
@@ -47,6 +48,8 @@ function readForm(sel) {
     main: { color: probe('color', 'var(--vscode-button-foreground)'), bg: probe('background-color', 'var(--vscode-button-background)') },
     second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)') },
     buttons,
+    name: (() => { const n = card.querySelector('.cl-mcp-label'); if (!n) return null; const s = getComputedStyle(n); return { text: n.textContent, size: s.fontSize, weight: Number(s.fontWeight), color: s.color }; })(),
+    primary: probe('color', 'var(--cc-primary)'), nameSize: probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) - 1px)'),
   };
   return out;
 }
@@ -91,6 +94,9 @@ async function run(t) {
         x.card && { words: x.card.words && x.card.words.color, read: x.card.read, quiet: x.card.quiet });
       check(laidOut(x), `${themeName}: Send and Decline side by side at the card's left, 8px apart, each at least 91px wide and 28px high, its words in the middle at the regular weight, Send in the main button's colours, Decline in the quiet button's words on a control's fill inside the quiet button's edge`,
         x.card && { words: x.card.words, buttons: x.card.buttons, main: x.card.main, second: x.card.second });
+      const nm = x.card && x.card.name;
+      check(!!nm && nm.weight === 500 && nm.size === x.card.nameSize && nm.color === x.card.primary,
+        `${themeName}: the field's name is in the primary ink at a weight of 500, a pixel under the chat's text`, x.card && { name: nm, primary: x.card.primary, size: x.card.nameSize });
       if (tag === 'dark') {
         await shot('claude-mcp-form-card-01-dark', { features: ['claude-mcp-form-card'], part: C.EDITOR,
           expect: 'A Claude Code chat tab in Dark 2026 with a card over the message box: the bold title "MCP server “ledger” asks for your input", under it "Which currency is the statement in?" in light text as bright as the reply\'s words, a "Currency" list showing "Choose…", and under it two small buttons side by side at the left: a blue "Send" and a dark grey "Decline" a little lighter than the card, with a thin grey edge. Not: a blue edge round Decline, Send and Decline as two bars across the whole card one above the other, the question in dim grey.' });
