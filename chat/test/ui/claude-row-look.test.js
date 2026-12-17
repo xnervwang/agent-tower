@@ -82,9 +82,10 @@ test('an open request stays as wide as the message box: wider than the log\'s co
   /* chat.css's own value, a Codex page's, is the same sum for its log's right padding of 35px and the scrollbar. */
   assert.match(CHAT_CSS, /\nbody \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 35px - var\(--page-side\) \+ var\(--sb, 0px\)\)\);/);
   assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
-  /* For a page 393px wide whose log keeps the rail's 35px at its right, the scrollbar's 10px among them: the message box
-     and the request both 361px. */
-  const page = 393, edge = 16, room = 35;
+  /* The rail's room is its 35px beside the scrollbar. For a page 393px wide whose log keeps it at its right, the
+     scrollbar 10px: the message box and the request both 361px. */
+  assert.equal(decls(PAGE)['--rail-room'], 'calc(35px + var(--sb, 0px))');
+  const page = 393, edge = 16, room = 35 + 10;
   const column = page - edge - room;
   assert.equal(Math.min(1280, column + Math.max(0, room - edge)), page - 2 * edge);
 });

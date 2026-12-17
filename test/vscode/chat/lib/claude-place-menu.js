@@ -25,6 +25,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -79,11 +80,14 @@ function spot(anchor, size, view, checked, cardLeft) {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const nearBox = (a, b) => !!a && !!b && ['left', 'top', 'right', 'bottom'].every((k) => near(a[k], b[k]));
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

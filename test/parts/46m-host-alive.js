@@ -50,6 +50,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(a.has('claude-code', CC), true, 'the file is read again only after everyMs');
     t += 5000;
     eq(a.has('claude-code', CC), false, 'and once the host lets go of a conversation, it is not open');
+    writeState(instances, 'live', { pid: process.pid, startedAt: 100, conversations: row('claude', CC, 'working') });
+    eq([a.has('claude-code', CC), a.has('claude-code', CC, true), a.has('claude-code', CC)], [false, true, true],
+      'asked for a fresh reading, it reads the file now: a conversation the host began to hold since the last reading is open');
   }
 
   /* The core with a conversation host whose state file names `conversations`. */
@@ -178,6 +181,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     asked.length = 0;
     const r2 = await change();
     eq([r2.outcome, requests().length > 0], ['set', true], 'one another window shows is asked of that window first');
+    h.close();
+  }
+  /* ── A link right after the host began to hold a conversation, the core's reading of its state taken a moment before
+     that, opens it here at once too ── */
+  {
+    const h = withHost({}, {}, { viewOptions: { ...viewOptions, openWaitMs: 300 } });
+    const here = [];
+    const asked = () => { try { return fs.readdirSync(path.join(h.b.home, 'open')).length; } catch (_) { return 0; } };
+    h.b.api.registerSource({ protocol: 1, id: 'opencode', label: 'OpenCode', features: ['openHere'], listConversations: async () => [],
+      reveal: async () => false, openHere: async (x) => { here.push(x); return true; } });
+    await wait(60);
+    /* A link to one the host does not hold reads its state, and goes the slow way. */
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: 'ses_0000aaaa0005Other', title: 'Other', cwd: '/w' });
+    const before = asked();
+    here.length = 0;
+    writeState(dirs(process.env.AGENT_TOWER_HOST_HOME).instances, 'live', { pid: process.pid, startedAt: 100, conversations: row('opencode', OC, 'working') });
+    const at = Date.now();
+    await h.b.control.state.handlers['agentTower.openConversation']({ sourceId: 'opencode', sessionId: OC, title: 'Alive', cwd: '/w' });
+    eq([before > 0, here, asked() - before, Date.now() - at < 250], [true, [OC], 0, true],
+      'a link to a conversation the host began to hold after the core last read its state opens it here at once, asking no other window');
     h.close();
   }
   {

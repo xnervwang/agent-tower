@@ -96,6 +96,9 @@ const STYLES = Object.freeze([
   /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
      to. */
   ['media', 'claude-read-lines.css'],
+  /* A Claude Code Read's row that opens nothing, after chat.css, whose pointer for a call's head it replaces, and
+     claude-file-name-link.css, whose link it adds the keyboard's ring to. */
+  ['media', 'claude-read-row.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
@@ -104,6 +107,9 @@ const STYLES = Object.freeze([
   /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
      claude-diff-fold.css, whose rules for its lines it adds to. */
   ['media', 'claude-line-cut.css'],
+  /* The edge round a row's change drawn by its box rather than the row's body, after chat.css, whose edge of the body
+     it moves, and claude-line-cut.css, whose focus ring of the box it puts right inside that edge. */
+  ['media', 'claude-diff-box-edge.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
@@ -171,6 +177,9 @@ const STYLES = Object.freeze([
   /* The dot before a folded card's title on a Claude Code or OpenCode page, after chat.css and claude-look.css, whose
      rules for the folded title it adds to. */
   ['media', 'claude-folded-dot.css'],
+  /* A Claude Code question's card folded to its headers, after chat.css and claude-look.css, whose spacing of the card
+     and its row of headers and whose ink for one question's header it replaces there. */
+  ['media', 'claude-folded-ask.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -248,6 +257,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
   ['media', 'claude-read-lines.js'],
+  ['media', 'claude-read-row.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
@@ -275,6 +285,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
+  ['media', 'claude-edit-search.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

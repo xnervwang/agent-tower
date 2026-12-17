@@ -10,9 +10,10 @@
  * it is not shown while the card shows it (claude-row-waits.css). The card folded to its title, or answered, gives the
  * row back as it was. With the card folded and the request still waiting, the row opens on its own, once, on its change,
  * a count and an arrow at its right, as the panel's does (freed), and on a Claude Code page with Open diff in its head
- * (opensDiff); unfolded, the card holds it again. The page paints a row with it in fill (media/chat.js) and draws the
- * row again as the card folds, unfolds or is answered; the tests require this file; the page loads it as
- * window.ClaudeRowWaits before chat.js.
+ * (opensDiff); unfolded, the card holds it again. Once the request is answered, the row of a call whose card was drawn
+ * opens the same way at once, before the call's result comes, as the panel's does (answered). The page paints a row
+ * with it in fill (media/chat.js) and draws the row again as the card folds, unfolds or is answered; the tests require
+ * this file; the page loads it as window.ClaudeRowWaits before chat.js.
  */
 (function (root, factory) {
   const api = factory();
@@ -21,7 +22,8 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /* The class of such a row. */
   const HELD = 'waits-card';
-  /* The class of a row whose request waits with its card folded to its title. */
+  /* The class of a row whose request waits with its card folded to its title, or was answered while its call has no
+     result yet. */
   const FREED = 'waits-folded';
 
   /* What the page knows of the card of the request call `item` waits on: { decided, folded } from its entry in `nodes`
@@ -57,10 +59,21 @@
     return agent === 'Claude Code' && freed(item, ask) && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
-  /* Paints row `entry` ({ el, head }) as held or not, and as freed (its card folded) or not. Held, its head loses its
-     button role, its place in the tab order, its aria-expanded and its hover title, and its arrow is hidden; given
-     back, the head is a button in the tab order again with its arrow. The caller sets aria-expanded and the title
-     before, as it does for any row. */
+  /* Whether row `entry` of call `item` shows its change as a freed row does once the request its call waited on is
+     answered, while the call runs on without its result: the panel opens such a row at once when the request's card
+     was drawn, whatever the answer. `ask` is the card while the call waits (cardOf), which the row notes on `entry`
+     as having been drawn. A change the user cut down in the diff before allowing it (the view model's `reviewed`)
+     waits for the result, as the panel keeps a row shut whose request was edited. */
+  function answered(item, entry, ask) {
+    if (!entry) return false;
+    if (ask) entry.cardDrawn = true;
+    return !!entry.cardDrawn && !!item && item.kind === 'tool' && item.state === 'running' && !item.permissionItem && !!item.change && !item.reviewed;
+  }
+
+  /* Paints row `entry` ({ el, head }) as held or not, and as freed (its card folded, or its request answered before
+     its call's result) or not. Held, its head loses its button role, its place in the tab order, its aria-expanded
+     and its hover title, and its arrow is hidden; given back, the head is a button in the tab order again with its
+     arrow. The caller sets aria-expanded and the title before, as it does for any row. */
   function paint(entry, held, folded) {
     const head = entry && entry.head;
     if (!head) return;
@@ -83,5 +96,5 @@
   /* Whether the head of row `entry` opens and shuts it on a click. */
   const opens = (entry) => !!entry && !!entry.el && !entry.el.classList.contains(HELD);
 
-  return { cardOf, holds, freed, opensDiff, paint, opens, HELD, FREED };
+  return { cardOf, holds, freed, opensDiff, answered, paint, opens, HELD, FREED };
 }));

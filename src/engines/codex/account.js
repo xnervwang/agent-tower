@@ -20,7 +20,8 @@
  * reading had has the account read again at once, since the window may be gone from the account; account/updated,
  * account/login/completed and a finished account/gatewayOAuth/changed have it read again, at most once every DIRTY_MS.
  * These notifications do not say which app-server sent them: with one running they are its channel's, and with more
- * they are merged into none and have every channel read again.
+ * they are merged into none and have every channel read again. A channel that starts Codex otherwise after the
+ * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged).
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
@@ -716,6 +717,14 @@ function create(api) {
     onNotification(method, p, channel) {
       onNotification(method, p, channel);
       sandbox.onNotification(method, p, channel);
+    },
+    /* The window's channels changed, and `names` start Codex otherwise now or are gone (index.js channelsChanged): their
+       readings came from an app-server started as they were, which may have been signed in to another account, and the
+       next accountInfo() reads them from the one they start now. The part may have changed as well, with a Channel row
+       for two channels or more, and its listeners are told. */
+    channelsChanged(names = []) {
+      for (const name of names) states.delete(name);
+      fire();
     },
     dispose() { listeners.clear(); sandbox.dispose(); },
   };

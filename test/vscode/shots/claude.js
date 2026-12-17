@@ -198,7 +198,19 @@ const shots = [
       if (!open) t.log('claude-mcp-dialog: the MCP servers dialog did not open in 20 s');
       await t.sleep(800);
     },
-    area: (t) => t.editor(),
+    /* The editor down to a little under the dialog: the message box under it names the stand-in's model. */
+    async area(t) {
+      const ed = await t.editor();
+      const f = await t.open('claude');
+      const marked = f && await f.evaluate(() => {
+        const all = [...document.querySelectorAll('body *')].filter((e) => /MCP servers/.test(e.textContent) && /Learn more about MCP/.test(e.textContent));
+        const box = all.filter((e) => !all.some((o) => o !== e && e.contains(o))).pop();
+        if (box) box.setAttribute('data-shot', 'mcp');
+        return !!box;
+      });
+      const b = marked && await t.box(f, '[data-shot="mcp"]');
+      return b ? { ...ed, height: Math.min(ed.height, b.y + b.height + 48 - ed.y) } : ed;
+    },
     async restore(t) {
       await t.page.keyboard.press('Escape');
       const f = await t.open('claude');

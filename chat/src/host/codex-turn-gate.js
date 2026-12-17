@@ -18,7 +18,11 @@
  * While such a message waits for the question's dialog, the user may be looking at another window or program, and the
  * conversation's page would show nothing of it. Its page says what it waits for instead, over its message box
  * (chat/media/codex-composer.js), for as long as the dialog waits for its answer: not while nothing waits on a dialog,
- * and not while only the reading of config.toml is waited for.
+ * and not while only the reading of config.toml is waited for. A message from the page's own box goes through send()
+ * too, and the page shows a Codex conversation's message only once Codex has it, after its first: while it waits it
+ * is in nothing but that line. Before the dialog there may be a pass to wait for, the window's first, which after an
+ * update installs the new plugin and lists its hooks (codex-work-plan.js checking()); for as long as it runs the page
+ * says that it waits for the plugin to be set up, the line going straight to the dialog's question once it asks.
  *
  *   gateTurns(conv, before, wait)
  *                              wraps conv.send and conv.sendNotice, where present, so that each awaits before() first,
@@ -28,14 +32,19 @@
  *                              { run, settled }: run() starts reload() and keeps its promise; settled() resolves once
  *                              the latest one has settled, or after ms
  *   createTrustWait()          what the pages say while messages wait:
- *     from(plan)               takes the dialog's question from plan.asking() and plan.onDidChangeAsking
+ *     from(plan)               takes the dialog's question from plan.asking() and plan.onDidChangeAsking, and whether a
+ *                              pass is still to list the hooks from plan.checking() and plan.onDidChangeChecking
  *                              (codex-work-plan.js); returns a disposable
  *     hold(conv)               a message to conv waits from now; returns the function that ends that wait
  *     line(conv)               the question while a message to conv waits and the dialog waits for its answer, else ''
+ *     state(conv)              what the page of conv is told: { question } as line(conv), and `checking` true while a
+ *                              message to conv waits, no dialog asks and a pass is still to list the hooks
  *     page(conv, { post, webview })
- *                              posts WAIT_MESSAGE { question } to a page of conv each time line(conv) changes, at once
- *                              when it is not '', and again once the page says it has loaded ('codexReady' from
- *                              webview); returns the function that stops
+ *                              posts WAIT_MESSAGE { question, checking? } to a page of conv each time state(conv)
+ *                              changes, at once when it says anything, and again once the page says it has loaded
+ *                              ('codexReady' from webview); returns the function that stops. The end of checking() is
+ *                              told a turn of the event loop later, so that a pass that ends by asking goes from its
+ *                              line straight to the question
  */
 const GATED = Object.freeze(['send', 'sendNotice']);
 const RELOAD_MS = 10 * 1000;
@@ -83,15 +92,22 @@ function createTrustWait() {
     try { q = plan ? plan.asking() : ''; } catch (_) { q = ''; }
     return typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '';
   };
+  const checking = () => { try { return !!plan && typeof plan.checking === 'function' && plan.checking() === true; } catch (_) { return false; } };
   const line = (conv) => ((held.get(conv) || 0) > 0 ? question() : '');
+  const state = (conv) => {
+    if (!((held.get(conv) || 0) > 0)) return { question: '' };
+    const q = question();
+    return q || !checking() ? { question: q } : { question: '', checking: true };
+  };
   const paint = () => { for (const p of [...pages]) p.paint(); };
+  const paintSoon = () => { setImmediate(paint); };
+  const on = (source, name, fn) => { try { return source && typeof source[name] === 'function' ? source[name](fn) : null; } catch (_) { return null; } };
   return {
     from(source) {
       plan = source || null;
-      let sub = null;
-      try { sub = source && typeof source.onDidChangeAsking === 'function' ? source.onDidChangeAsking(paint) : null; } catch (_) { sub = null; }
+      const subs = [on(source, 'onDidChangeAsking', paint), on(source, 'onDidChangeChecking', (v) => (v === true ? paint() : paintSoon()))];
       paint();
-      return { dispose() { if (sub && typeof sub.dispose === 'function') sub.dispose(); if (plan === source) { plan = null; paint(); } } };
+      return { dispose() { for (const sub of subs) if (sub && typeof sub.dispose === 'function') sub.dispose(); if (plan === source) { plan = null; paint(); } } };
     },
     hold(conv) {
       held.set(conv, (held.get(conv) || 0) + 1);
@@ -106,16 +122,18 @@ function createTrustWait() {
       };
     },
     line,
+    state,
     page(conv, { post, webview } = {}) {
+      const keyOf = (st) => (st.checking ? '\u0000checking' : st.question);
       let said = '';
-      const say = (q) => { said = q; try { post({ type: WAIT_MESSAGE, question: q }); } catch (_) { /* the page has gone */ } };
-      const p = { paint: () => { const q = line(conv); if (q !== said) say(q); } };
+      const say = (st) => { said = keyOf(st); try { post({ type: WAIT_MESSAGE, ...st }); } catch (_) { /* the page has gone */ } };
+      const p = { paint: () => { const st = state(conv); if (keyOf(st) !== said) say(st); } };
       pages.add(p);
       p.paint();
       let heard = null;
       try {
         heard = webview && typeof webview.onDidReceiveMessage === 'function'
-          ? webview.onDidReceiveMessage((m) => { if (m && m.type === PAGE_READY && pages.has(p)) say(line(conv)); }) : null;
+          ? webview.onDidReceiveMessage((m) => { if (m && m.type === PAGE_READY && pages.has(p)) say(state(conv)); }) : null;
       } catch (_) { heard = null; }
       return () => { pages.delete(p); if (heard && typeof heard.dispose === 'function') heard.dispose(); };
     },

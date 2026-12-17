@@ -68,7 +68,11 @@ async function run(t) {
   const pagesNow = async () => new Set((await ext('return api.test.chatPages();')) || []);
   const newPage = async (before) => until(async () => ((await ext('return api.test.chatPages();')) || []).find((x) => !before.has(x)) || null, 20000);
 
-  /* The chat's group about WIDTH wide beside an empty one, the page `f` in it measured until its width is WIDTH. */
+  /* The chat's group about WIDTH wide beside an empty one, the page `f` in it measured until its width is WIDTH, as
+     near as whole device pixels let it be: within one of them, which in a window zoomed out, as on a macOS runner, is
+     more than a CSS pixel (1.44 at level -2), so that 392 may read 391 or 393 there. */
+  let onePx = 1;
+  const isWide = (w) => Math.abs(w - WIDTH) < onePx;
   const narrow = async (f) => {
     const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
     let share = all ? WIDTH / all : 0.3;
@@ -76,8 +80,10 @@ async function run(t) {
     for (let i = 0; i < 5; i++) {
       await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
       await sleep(500);
-      width = await f.evaluate(() => window.innerWidth).catch(() => 0);
-      if (Math.abs(width - WIDTH) <= 0.5 || !all) break;
+      const [w, dpr] = await f.evaluate(() => [window.innerWidth, window.devicePixelRatio || 1]).catch(() => [0, 1]);
+      width = w;
+      onePx = Math.max(1, 1 / dpr);
+      if (isWide(width) || !all) break;
       share += (WIDTH - width) / all;
     }
     return width;
@@ -138,7 +144,7 @@ async function run(t) {
       const idle = went && await until(() => c.f.evaluate(() => (document.body.dataset.status === 'idle' && /One problem/.test(document.getElementById('log').textContent)) || null), 60000, 500);
       check(!!idle, 'the Claude Code conversation has its turn', went);
       const width = await narrow(c.f);
-      check(Math.abs(width - WIDTH) <= 0.5, `the Claude Code page is ${WIDTH}px wide`, width);
+      check(isWide(width), `the Claude Code page is ${WIDTH}px wide`, width);
       await menus({ key: 'claude', name: 'Claude Code', f: c.f, width, modelGap: 8 });
     }
     await single();
@@ -156,7 +162,7 @@ async function run(t) {
       const replied = await until(() => o.evaluate(() => (document.body.dataset.status !== 'working' && /\bReady\b/.test(document.getElementById('log').textContent)) || null), 30000, 500);
       check(!!replied, 'the OpenCode conversation has its turn');
       const width = await narrow(o);
-      check(Math.abs(width - WIDTH) <= 0.5, `the OpenCode page is ${WIDTH}px wide`, width);
+      check(isWide(width), `the OpenCode page is ${WIDTH}px wide`, width);
       await menus({ key: 'opencode', name: 'OpenCode', f: o, width, modelGap: 8 });
     }
     await single();
@@ -174,7 +180,7 @@ async function run(t) {
     if (check(!!x, 'a Codex conversation with an earlier turn opens a Codex chat page')) {
       await until(() => x.evaluate(() => (!/Loading/.test(document.getElementById('model').textContent) && /Earlier answer/.test(document.getElementById('log').textContent)) || null), 20000);
       const width = await narrow(x);
-      check(Math.abs(width - WIDTH) <= 0.5, `the Codex page is ${WIDTH}px wide`, width);
+      check(isWide(width), `the Codex page is ${WIDTH}px wide`, width);
       await menus({ key: 'codex', name: 'Codex', f: x, width, modelGap: 4 });
     }
     await single();

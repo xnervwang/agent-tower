@@ -17,6 +17,7 @@
  */
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-write-open] Write the plan and the notes.';
 const CONTENT_SCHEME = 'agent-tower-content';
@@ -54,10 +55,13 @@ function bringIn() {
   return true;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { PLAN, NEW, DONE } = C.turnOf('claude-write-open');
   C.putFiles(folder, { [PLAN.file]: PLAN.before });
@@ -78,9 +82,15 @@ async function run(t) {
   const hovered = async (name, nth) => {
     const at = await rowOf(name, nth);
     if (!at) return null;
-    await f.evaluate(bringIn);
-    await f.locator('[data-wo-row] > .tool-head').hover({ position: { x: 10, y: 8 } }).catch(() => {});
-    return until(async () => { const x = await rowOf(name, nth); return x && x.button && x.button.hovered && x.button.opacity === '1' ? x : null; }, 10000, 200) || rowOf(name, nth);
+    /* The row brought in and the mouse put on its head again each time: the log lays its rows out again while the
+       editors beside it open, and a row moved from under the mouse is no longer hovered. */
+    const onIt = async () => {
+      await f.evaluate(bringIn);
+      await f.locator('[data-wo-row] > .tool-head').hover({ position: { x: 10, y: 8 }, timeout: 3000 }).catch(() => {});
+      const x = await rowOf(name, nth);
+      return x && x.button && x.button.hovered && x.button.opacity === '1' ? x : null;
+    };
+    return (await until(onIt, 15000, 300)) || rowOf(name, nth);
   };
   /* A click on the row's button, the mouse brought onto the row again first: the button takes the mouse only while its
      row is under it, and a row moves when the editors beside the conversation open or close. */

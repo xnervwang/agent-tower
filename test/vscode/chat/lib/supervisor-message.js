@@ -101,6 +101,9 @@ async function run(t) {
       bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor, barWidth: getComputedStyle(m.querySelector('.user-box')).borderLeftWidth,
       words: getComputedStyle(m.querySelector('.bubble')).color, tint: getComputedStyle(m.querySelector('.user-box')).backgroundColor }));
     const grey = (() => { const d = document.createElement('div'); d.style.cssText = 'color: var(--vscode-descriptionForeground); position: absolute;'; log.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })();
+    /* What a 3px bar computes to on this page: zoomed out, as on a macOS runner, a border is drawn in whole device
+       pixels, 3px at level -2 coming to 2.88px. */
+    const bar3 = (() => { const d = document.createElement('div'); d.style.cssText = 'border-left: 3px solid; position: absolute;'; log.append(d); const w = getComputedStyle(d).borderLeftWidth; d.remove(); return w; })();
     /* The theme's blue, focus colour, page background and input background, as the page resolves them. */
     const probe = document.createElement('div');
     probe.style.cssText = 'color: var(--vscode-charts-blue); background: var(--page-bg); position: absolute; width: 0; height: 0;';
@@ -113,7 +116,7 @@ async function run(t) {
     probe2.remove();
     const replies = [...log.querySelectorAll('.msg.reply')].map((m) => ({ at: kids.indexOf(m), text: m.textContent }));
     return {
-      sups, own, replies, blue, pageBg, focus, inputBg, grey, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
+      sups, own, replies, blue, pageBg, focus, inputBg, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
       /* The queue, the log's last row: each message in it your message's box with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
         edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
@@ -157,16 +160,16 @@ async function run(t) {
   /* It is the user's message: drawn in the user's own box, with its time in front as Claude Code Plus writes it, and
      Claude Code Plus's purple bar where the user's own have the blue one. */
   check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.tint === mine.tint && s1.words === mine.words
-    && s1.bar === PURPLE && s1.barWidth === '3px' && mine.barWidth === '3px',
+    && s1.bar === PURPLE && s1.barWidth === after1.bar3 && mine.barWidth === after1.bar3,
   "it is drawn in the user's own box: the same fill and words' colour, its time, and a purple bar as wide as the user's blue one", { s1, mine });
   /* With agentTower.chat.userMessageEdge off the user's own messages lose their bar; the supervisor's keeps it. */
   await helpers.setting('agentTower.chat.userMessageEdge', false);
   const edgeOff = await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === '0px' ? l : null; }, 5000);
-  check(!!edgeOff && edgeOff.sups[0].bar === PURPLE && edgeOff.sups[0].barWidth === '3px',
+  check(!!edgeOff && edgeOff.sups[0].bar === PURPLE && edgeOff.sups[0].barWidth === edgeOff.bar3,
     "with agentTower.chat.userMessageEdge off the user's own message has no bar and the supervisor's keeps its 3px purple one",
     edgeOff ? { own: [edgeOff.own[0].bar, edgeOff.own[0].barWidth], sup: [edgeOff.sups[0].bar, edgeOff.sups[0].barWidth] } : await look(chat));
   await helpers.setting('agentTower.chat.userMessageEdge', undefined);
-  await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === '3px' ? l : null; }, 5000);
+  await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === l.bar3 ? l : null; }, 5000);
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
@@ -204,7 +207,7 @@ async function run(t) {
   check(!!busy && !!r2 && r2.outcome === 'submitted' && !!waiting && waiting.status === 'working' && waiting.sups.length === 1
     && waiting.queued.length === 1 && waiting.queued[0].from === 'Relayed by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n')
     && waiting.queued[0].last && waiting.queued[0].edge === 'dashed' && waiting.queued[0].state === 'Queued'
-    && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === '3px',
+    && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === waiting.bar3,
   "during a turn a supervisor's message waits at the end of the conversation, a dashed box with its purple bar and Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
     expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Relayed by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
@@ -336,7 +339,7 @@ async function run(t) {
   check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.inputBg, 0.12))),
     "in the light theme the user's own messages have the focus colour for their bar and a fill of 12% of the theme's blue over the input background",
     light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.inputBg, 0.12) });
-  check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === '3px' && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
+  check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === light.bar3 && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
     'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
   await centreLast(chat);
   await picture('sm4-supervisor-chinese-light', { features: ['supervisor message', 'light theme'],
@@ -345,7 +348,7 @@ async function run(t) {
   const hc = await until(async () => { const l = await look(chat); return l.contrast && !l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!hc && hc.own.every((o) => o.tint === hc.pageBg && o.bar === hc.focus),
     "in a high contrast theme the user's own messages have the theme's focus colour for their bar and no fill", hc && { own: hc.own.map((o) => [o.bar, o.tint]), page: hc.pageBg, focus: hc.focus });
-  check(!!hc && hc.sups.every((s) => s.bar === PURPLE && s.barWidth === '3px' && s.tint === hc.pageBg),
+  check(!!hc && hc.sups.every((s) => s.bar === PURPLE && s.barWidth === hc.bar3 && s.tint === hc.pageBg),
     "in a high contrast theme it is drawn in the user's own frame with no fill, its bar the purple of a dark theme as Claude Code Plus draws it there",
     hc && { focus: hc.focus, sups: hc.sups.map((s) => [s.bar, s.barWidth, s.tint]) });
   /* Claude Code Plus highlights them there with a purple fill and pale purple words, as in a dark theme. */

@@ -36,9 +36,9 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) {
 
 /* The line: 8px over and under its words and 11px before them, 6px after Hide where the panel keeps room for its
    scroll bar; its words at 12/13 of the chat's on lines 1.65 high, at least one line and 17px high; its icon, words and
-   Hide 7px apart. Its edge is the message box's: the box's own at rest (the strong hairline, as the panel's docked lines
-   take the edge of the box under them), the focus colour (Claude's orange on a Claude Code page) while the box has the
-   focus, the warning colour in a high contrast theme. */
+   Hide 7px apart. Its edge is the message box's, as the panel's docked lines take the edge of the box under them: the
+   box's own at rest (the strong hairline, a third of the way to the accent in plan mode on a Claude Code page), the
+   colour of the box's mode while the box has the focus (see below), the warning colour in a high contrast theme. */
 body:not([data-agent="Codex"]) #dock > .trust-line {
   position: relative;
   z-index: 1;
@@ -49,7 +49,7 @@ body:not([data-agent="Codex"]) #dock > .trust-line {
   min-height: calc(1lh + 17px);
   margin: 0;
   padding: 8px 6px 8px 11px;
-  border: 1px solid var(--at-hairline-strong);
+  border: 1px solid var(--cc-trust-at-rest, var(--at-hairline-strong));
   border-bottom: none;
   border-radius: 12px 12px 0 0;
   background: var(--cc-amber-tray);
@@ -69,8 +69,23 @@ body:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line
   border-bottom: none;
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line {
-  border-color: var(--cc-edge);
+  border-color: var(--cc-trust-mode, var(--cc-edge));
   border-bottom: none;
+}
+/* On a Claude Code page the line follows the box's mode as the box does (chat.css #composer): with the focus in the box
+   its edge is the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of
+   it too, and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. The
+   page's raised surface (--at-raised) and error mark (--cc-error-mark) are the box's ground and red worked out on the
+   page, as the panel works out both edges from the same two. */
+body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="acceptEdits"]:checked) > .trust-line {
+  --cc-trust-mode: var(--cc-primary);
+}
+body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="plan"]:checked) > .trust-line {
+  --cc-trust-mode: var(--at-accent);
+  --cc-trust-at-rest: color-mix(in srgb, var(--cc-trust-mode) 30%, var(--at-raised));
+}
+body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="bypassPermissions"]:checked) > .trust-line {
+  --cc-trust-mode: oklch(from var(--cc-error-mark) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line,
 body.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {

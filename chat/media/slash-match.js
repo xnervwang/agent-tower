@@ -249,8 +249,8 @@
     const score = codexMatcher(words);
     return (Array.isArray(names) ? names : []).reduce((best, n) => (typeof n === 'string' && n ? Math.max(best, score(n)) : best), 0);
   }
-  /* Codex's own ids of the commands the pages name otherwise, which Codex's menu scores too. */
-  const CODEX_IDS = Object.freeze({ ide: 'ide-context', plan: 'plan-mode' });
+  /* Codex's own ids of the commands the pages name otherwise, which Codex's menu scores in place of those names. */
+  const CODEX_IDS = Object.freeze({ ide: 'ide-context', plan: 'plan-mode', review: 'review-mode', approve: 'autoreview' });
 
   /* ---------- Claude Code's ---------- */
 

@@ -42,8 +42,14 @@ test('composer-fit.js marks a wide box whose row does not fit even squeezed, rea
   assert.match(SCRIPT, /function fit\(\) \{\n\s*queued = false;\n\s*stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n\s*if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/,
     'the mark taken off first, so the row is read on one line; a box narrow by its width needs none');
   assert.match(SCRIPT, /if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
-  /* The row fits by its parts' real right edge: a send button 0.14px past the box's edge is past it. */
-  assert.match(SCRIPT, /end = Math\.max\(end, e\.getBoundingClientRect\(\)\.right \+ px\(c\.marginRight\)\);\n\s*\}\n\s*return end <= edge;/);
+  /* The row fits by its parts' real right edge: a send button 0.14px past the box's edge is past it, at a device pixel
+     a CSS pixel or smaller; one flush with a padding laid out in 64ths of a device pixel, in a window zoomed out as on
+     a macOS runner, is not (0.005px past a 5px padding read as set). */
+  assert.match(SCRIPT, /end = Math\.max\(end, e\.getBoundingClientRect\(\)\.right \+ px\(c\.marginRight\)\);\n\s*\}\n\s*return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/);
+  const grain = Number(/const GRAIN = ([\d.]+) \/ (\d+);/.exec(SCRIPT).slice(1).reduce((a, b) => a / b));
+  for (const dpr of [1, 2]) assert.ok(0.14 > grain / dpr, `0.14px past the edge is past it at a device pixel ratio of ${dpr}`);
+  assert.ok(0.005 <= grain / (1 / 1.44), 'a part flush with the padding at two zoom levels down fits');
+  assert.ok(grain / (1 / 1.44) < 0.14, 'and 0.14px past it there still does not');
   assert.match(SCRIPT, /const edge = tools\.getBoundingClientRect\(\)\.right - px\(s\.borderRightWidth\) - px\(s\.paddingRight\);/);
   assert.doesNotMatch(SCRIPT, /scrollWidth > tools\.clientWidth \+ 1/, 'no whole pixel of slack');
   /* The mark is on #composer, outside the row it watches, so setting it fits nothing again. */

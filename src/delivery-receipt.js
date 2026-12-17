@@ -34,10 +34,14 @@
  *             is not that
  *   left      from such a conversation, send() ended with nothing after that userMessage and before userMessageTaken,
  *             with nothing letting the conversation go: the host hands over, leaving the program to run the message
- *   steered   a userMessage of the text from a Codex conversation that was working when it was sent: Codex steers it
- *             into the running turn, and queues it where it cannot
- *   started   a userMessage of the text, then a turnStart, from a Codex conversation that was not working: Codex began
- *             the turn
+ *   steered   from a Codex conversation that was working when it was sent, a userMessageTaken of the clientId of the
+ *             userMessage of the text, where the conversation's steerSignal is true: its engine gives it once Codex
+ *             answered the turn/steer of the message, which it queues or starts a turn for where Codex will not take
+ *             it into the running turn; from one without steerSignal, that userMessage alone
+ *   started   a userMessage of the text, then a turnStart, from a Codex conversation: Codex began the turn, also for a
+ *             message it would not take into the running turn
+ *   kept      send() ended with a turnEnd of an error that says the program has the message all the same (`kept`):
+ *             Codex reported it or wrote it down before its app-server exited unanswered, and it is not sent again
  *   answered  a userMessage of the text, then an event of the agent's in that turn (text, a tool call, ...): it got the
  *             prompt
  *   quiet     a userMessage of the text and nothing against it for graceMs, from a conversation that gives no
@@ -49,7 +53,8 @@
  *   ran       send() ended with a turnEnd that is not an error or a stop
  *   sent      send() ended with nothing at all, not even null: a conversation that gives no receipt, taken as sent
  *   handed    a Codex conversation let go of after it showed the message (cancel)
- * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
+ * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted', neither `kept` nor `unsure`, before
+ * it was taken (for Claude Code,
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
  * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass; for
  * one from a conversation with takenSignal, such a turnEnd before userMessageTaken, the programs having exited
@@ -59,7 +64,9 @@
  * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
  * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`),
  * unless its send() then ends in an error: one that ends with nothing then ended so as the window closed its connection,
- * which says nothing of whether the host had the message.
+ * which says nothing of whether the host had the message; and send() ended with a turnEnd that says whether the program
+ * has the message is not known (`unsure`), as a Codex one whose app-server exited unanswered and whose record cannot be
+ * read.
  *
  * The text is compared without its white space, as Claude Code's engine matches a replayed message. A synthetic
  * userMessage (a line a plugin added) is not the message. Its timers keep the process up until it answers: none runs
@@ -83,10 +90,20 @@ function reasonOf(end) {
   return `the conversation could not start on it${said ? `: ${said.slice(0, 200)}` : ''}`;
 }
 
+/* Why it is not known whether the program has a message, from an end that says so (`unsure`). */
+function unsureOf(end) {
+  const said = end && end.error && typeof end.error.message === 'string' ? end.error.message.trim() : '';
+  return `it is not known whether the conversation took the message${said ? `: ${said.slice(0, 200)}` : ''}`;
+}
+
 function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log } = {}) {
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
   const steering = kind === 'codex' && !!conv && conv.status === 'working';
+  /* The engine gives a userMessageTaken of the clientId of a message it steered into the running turn once Codex took
+     it there; without this, the message's userMessage says so. */
+  const steerSignal = steering && conv.steerSignal === true;
+  let clientId = '';
   /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
      once, and the grace answers for one that shows nothing of it until the turn that takes it begins. */
   const queuing = kind === 'opencode' && !!conv && conv.status === 'working';
@@ -160,13 +177,17 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     }
     if (ev.type === 'userMessageTaken') {
       if (written && messageId && ev.messageId === messageId) taken('taken');
+      else if (steerSignal && ours && clientId && ev.clientId === clientId) taken('steered');
       return;
     }
     if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
       if (ours && ev.held !== true) return;
       ours = true;
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
+      if (typeof ev.clientId === 'string' && ev.clientId) clientId = ev.clientId;
       if (ev.held === true) { takenSoon('held'); return; }
+      /* Shown, and on its way into the turn: taken once Codex says so, queues it, or starts a turn for it. */
+      if (steerSignal) return;
       if (steering) { takenSoon('steered'); return; }
       /* Written: the program's once the engine says it took it. */
       if (signals) { written = true; return; }
@@ -188,6 +209,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     }
     if (!ours || written) return;
     if (kind === 'codex' && ev.type === 'turnStart' && ev.unsolicited !== true) { takenSoon('started'); return; }
+    /* The running turn's own events say nothing of a message on its way into it. */
+    if (steerSignal) return;
     if (AGENT.has(ev.type)) takenSoon('answered');
   }
 
@@ -213,6 +236,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (ev === undefined) { taken('sent'); return; }
     if (unsent) { notTaken(letGo !== null ? letGo : reasonOf(ev)); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
+    else if (ev && ev.type === 'turnEnd' && ev.kept === true) taken('kept');
+    else if (ev && ev.type === 'turnEnd' && ev.unsure === true) decide({ taken: false, unsure: true, reason: letGo !== null ? letGo : unsureOf(ev) });
     else if (ev === null && letGo !== null && elsewhere) decide({ taken: false, unsure: true, reason: letGo });
     else if (ev === null && written && letGo === null) taken('left');
     else notTaken(letGo !== null ? letGo : reasonOf(ev));

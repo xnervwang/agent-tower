@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-context] Raise the version, the rate and the limit, update the notes and rename the plan.';
 
@@ -81,11 +82,16 @@ function bringIn(arg) {
   return !!tool;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.n}:${r.t}`);
+/* Whether a border read as "<width> <style>" is a solid edge of 1px as the screen draws it (screen-px.js). */
+const hairline = (border) => { const [w, style] = String(border).split(' '); return SP.isEdge(w, 1, PX) && style === 'solid'; };
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { CONFIG, PLAN, NOTES, DENIED } = C.turnOf('claude-row-context');
   C.putFiles(folder, { [CONFIG.file]: CONFIG.before, [PLAN.file]: PLAN.before, [NOTES.file]: NOTES.before });
@@ -125,7 +131,7 @@ async function run(t) {
       'the Edit of plan.py shows its two changes, the line after the second, and "13 unchanged lines" between them: no blank line beside a change, no break between hunks', r2 && said(r2.rows));
     const g = r2 && r2.fold;
     const looks = (x) => !!x && x.display === 'flex' && x.padding === '0px 10px' && x.gap === '8px' && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && near(x.fontSize, x.small)
-      && x.before.content === '""' && x.after.content === '""' && x.before.border === '1px solid' && x.after.border === '1px solid' && x.after.grow === '1'
+      && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.after.grow === '1'
       /* 10px in, the short hairline at its full 12px on a row this wide, and 8px after it, as measured on the panel. */
       && near(x.wordsAt, 30);
     check(looks(g), 'the row of lines left out: its words not slanted, on one line, at 0.85 of the chat\'s size, between a hairline of at most 12px and one that runs on, 8px from each, 10px in', g);

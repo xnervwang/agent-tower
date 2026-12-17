@@ -53,8 +53,11 @@ const PAGE = [{ name: 'new', description: 'Start a blank chat in the same worksp
 const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:${c.action ? c.label : c.name}`);
 
 test("with no words the commands that do what the panel's actions do are under its sections, Codex's own under Codex where its slash commands are", () => {
+  /* Codex's own by their titles, as Codex lists its commands with no words (codex-panel-slashfuzzy.test.js): Branch
+     chat, Code review, Compact, Feedback, Goal, IDE context, MCP, Plan mode, Reasoning, then those shown by their
+     /command. */
   assert.deepEqual(shown(''), ['Session:Export session', 'Customize:Instructions',
-    'Codex:fork', 'Codex:goal', 'Codex:feedback', 'Codex:reasoning', 'Codex:mcp', 'Codex:settings', 'Codex:copy', 'Codex:plan', 'Codex:ide', 'Codex:compact', 'Codex:review',
+    'Codex:fork', 'Codex:review', 'Codex:compact', 'Codex:feedback', 'Codex:goal', 'Codex:ide', 'Codex:mcp', 'Codex:plan', 'Codex:reasoning', 'Codex:copy', 'Codex:settings',
     'Support:Status', 'Support:View help docs']);
   assert.deepEqual(C.CODEX_SHARED, ['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
   assert.equal(C.CODEX_SECTION, 'Codex');

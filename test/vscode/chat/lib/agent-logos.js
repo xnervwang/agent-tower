@@ -141,13 +141,16 @@ function readLook() {
 
 /* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the right edge of the
    log's column and the scrollbar's width, the edges of your message's row and of the reply's, the header's left
-   padding, and the message box's two edges. */
+   padding, and the message box's two edges. `vw` is the page's width as clientWidth rounds it and `width` as it is
+   laid out: in a window zoomed out, as on a macOS runner, a page is a whole number of device pixels wide, which is a
+   fraction of a CSS pixel more or less than clientWidth says; `dpr` the size of a device pixel in CSS pixels' terms. */
 function readSides() {
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
   const log = document.getElementById('log'), head = document.getElementById('pageHead');
   const logRight = log ? r1(log.getBoundingClientRect().left + log.clientWidth - (parseFloat(getComputedStyle(log).paddingRight) || 0)) : 0;
-  return { body: document.body.className, vw: document.documentElement.clientWidth, logPad: log ? getComputedStyle(log).paddingLeft : '',
+  return { body: document.body.className, vw: document.documentElement.clientWidth, width: document.documentElement.getBoundingClientRect().width,
+    dpr: window.devicePixelRatio || 1, logPad: log ? getComputedStyle(log).paddingLeft : '',
     logRight, sb: log ? log.offsetWidth - log.clientWidth : 0,
     user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
     headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
@@ -219,14 +222,17 @@ function readShort() {
   const probe = document.createElement('span');
   document.body.appendChild(probe);
   probe.style.color = 'var(--vscode-contrastBorder)';
-  const contrast = getComputedStyle(probe).color;
+  /* What a 1px line computes to on this page: zoomed out, as on a macOS runner, a border is drawn in whole device
+     pixels, 1px at level -2 coming to 1.44px. */
+  probe.style.borderTop = '1px dashed';
+  const contrast = getComputedStyle(probe).color, hair = getComputedStyle(probe).borderTopWidth;
   probe.remove();
   return { agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth, vh: window.innerHeight,
     chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13, cell: px(welcome, '--cell'), above: px(welcome, '--above-start'), late: px(welcome, '--late-offer'),
     welcome: box(welcome), words: box(words), wordmark: box(welcome && welcome.querySelector('.wordmark')), list,
     listShown: !!list && list.x < (box(words) || box(welcome)).right, formTop: r1(document.getElementById('composer').getBoundingClientRect().top),
     input: input ? { h: r1(input.getBoundingClientRect().height), scroll: input.scrollHeight, lh: parseFloat(getComputedStyle(input).lineHeight) || 0, pad: parseFloat(getComputedStyle(input).paddingTop) + parseFloat(getComputedStyle(input).paddingBottom) } : null,
-    send: sc ? { empty: send.classList.contains('empty'), style: sc.borderTopStyle, edge: sc.borderTopColor, width: sc.borderTopWidth, fill: sc.backgroundColor, opacity: sc.opacity } : null, contrast };
+    send: sc ? { empty: send.classList.contains('empty'), style: sc.borderTopStyle, edge: sc.borderTopColor, width: sc.borderTopWidth, fill: sc.backgroundColor, opacity: sc.opacity } : null, contrast, hair };
 }
 
 /*
@@ -739,13 +745,13 @@ async function run(t) {
           const ready = await until(async () => { const x = await g.evaluate(readShort).catch(() => null); return x && x.body.split(' ').includes(th.body) && x.send && x.send.empty ? x : null; }, 10000);
           const x = ready || await g.evaluate(readShort).catch(() => null);
           const s = x && x.send;
-          if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}), fill ${s.fill}, opacity ${s.opacity}`);
+          if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}, a 1px line ${x.hair}), fill ${s.fill}, opacity ${s.opacity}`);
           if (agent === 'codex') {
             check(!!s && s.empty && s.style !== 'dashed', `send button, ${th.name}: a Codex page's send button with nothing to send keeps its own edge`, x && x.send);
             continue;
           }
-          check(!!s && s.empty && s.style === 'dashed' && s.width === '1px' && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
-            `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast });
+          check(!!s && s.empty && s.style === 'dashed' && s.width === x.hair && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
+            `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast, hair: x.hair });
           if (agent !== 'claude') continue;
           await page.mouse.move(5, 5);
           await clear();
@@ -781,16 +787,23 @@ async function run(t) {
             return v && v.body.split(' ').includes(BODY[which]) && v.user && v.composer ? v : null;
           }, 15000);
           const v = sides || await g.evaluate(readSides).catch(() => null);
-          const side = v ? Math.max(16, (v.vw - 1280) / 2) : 16;
-          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= 0.5;
+          /* Each edge is laid out to a whole device pixel, so it may be as much as half of one from where it is meant
+             to be: half a CSS pixel, and more in a window zoomed out. A padding is laid out in 64ths of a device pixel
+             and reads back that close to what it is set to (15.9975px for 16px at level -2). */
+          const vw = v ? v.width : 0;
+          const side = v ? Math.max(16, (vw - 1280) / 2) : 16;
+          const near = v ? Math.max(0.5, 0.5 / v.dpr) : 0.5;
+          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= near;
+          const pad = (x) => typeof x === 'string' && Math.abs(parseFloat(x) - side) < 0.05;
           if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
-          check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
-            && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
+          check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || pad(v.headPad))
+            && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
-          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px, on a Claude Code
-             or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its right. */
-          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35);
-          check(!!v && !!v.user && at(v.logRight, v.vw - right) && at(v.user.right, v.vw - right) && (!v.reply || at(v.reply.right, v.vw - right)),
+          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the
+             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its
+             right. */
+          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
+          check(!!v && !!v.user && at(v.logRight, vw - right) && at(v.user.right, vw - right) && (!v.reply || at(v.reply.right, vw - right)),
             `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
           await clear();

@@ -341,8 +341,9 @@ test("a Claude Code request's second answer names the grant the engine gives wit
     'in the new look the rule by its content and the folder by its last two names are bold, the place is underlined');
   assert.deepEqual(cc({ label: 'Bash(npm test:*) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '' }).parts.slice(0, 2),
     [{ t: 'Yes, allow ' }, { t: 'npm test *', k: 'b' }], 'a command prefix as Claude Code writes it');
-  assert.match(PAGE, /function putGrant\(entry, grant\) \{[\s\S]*?const more = el\('span', 'perm-more'\);[\s\S]*?b\.replaceChildren\(words, more\);/, 'an arrow at the end of the answer');
-  assert.match(PAGE, /const grantMore = target\.closest\('\.perm-more'\);\n\s*if \(grantMore\) \{\n[^\n]*\n\s*if \(entry\) \{ entry\.grantOpen = !entry\.grantOpen; paintGrant\(entry\); \}\n\s*return;/, 'which opens the list under it without answering');
+  assert.match(PAGE, /function putGrant\(entry, grant\) \{[\s\S]*?const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\) : null;[\s\S]*?b\.replaceChildren\(words, \.\.\.\(more \? \[more\] : \[\]\)\);/,
+    'an arrow at the end of the answer only where it opens the menu of places');
+  assert.doesNotMatch(PAGE, /target\.closest\('\.perm-more'\)|grantOpen|paintGrant/, 'and nothing else opens from it');
   assert.equal(cc({ label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).text,
     'Yes, allow Bash(npm test *) for this project (just you)');
   assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });
