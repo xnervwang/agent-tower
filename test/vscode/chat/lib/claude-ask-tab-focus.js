@@ -53,10 +53,13 @@ function readFocus() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -92,7 +95,7 @@ async function run(t) {
     };
     /* Whether `r` has the focus on answer `at` alone, ringed `width` px of `color` `width` px inside its edge. */
     const ringed = (r, at, width, color) => !!r && r.at === at && !r.header && r.on === 'INPUT:radio'
-      && r.rows[at].ring.style === 'solid' && near(r.rows[at].ring.width, width) && near(r.rows[at].ring.offset, -width) && same(r.rows[at].ring.color, color)
+      && r.rows[at].ring.style === 'solid' && SP.isEdge(r.rows[at].ring.width, width, PX) && near(r.rows[at].ring.offset, -SP.edge(width, PX)) && same(r.rows[at].ring.color, color)
       && r.rows.every((x, i) => i === at || x.ring.style === 'none');
 
     let want = await inTheme(THEMES.dark);
