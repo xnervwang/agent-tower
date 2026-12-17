@@ -104,6 +104,6 @@ SlashShortcutCommand and ArrowUp (chat/media/claude-footer-marks.css: the comman
 message's Send now and the side question's send button), Hand and Code (chat/media/chat.js DRAWN_ICONS: the Manual and
 Accept edits modes), File and Folder (chat/media/claude-file-rows.css: the @ list), ArrowOutSquare
 (chat/media/claude-write-open.js: Open in editor) and Copy (chat/media/claude-error-ink.css: the turn error's Copy).
-The badges of a Claude Code conversation's tab (chat/src/host/logo.js) take the place, size and colours of the
-extension's resources/claude-logo-pending.svg and claude-logo-done.svg and of the running ring it draws in
-extension.js. Copyright Anthropic PBC.
+chat/images/logos/claude-pending.svg and claude-done.svg are the extension's resources/claude-logo-pending.svg and
+claude-logo-done.svg, copied unchanged; the running badge of a Claude Code conversation's tab (chat/src/host/logo.js)
+is written as the extension's extension.js writes it. Copyright Anthropic PBC.
