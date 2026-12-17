@@ -39,6 +39,15 @@ body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts {
   gap: 0;
   margin: var(--acts-gap) 0 var(--acts-below) -5px;
 }
+/* In-turn the row starts 3px into the words' line. A one-line reply's time line floats beside that line down to its
+   foot, which a negative margin cannot go past (the row clears the float), so the row is drawn 3px up from its place
+   under the words, the room under it 3px less: the same row and the same room. */
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
+  position: relative;
+  top: var(--acts-gap);
+  margin-top: 0;
+  margin-bottom: calc(var(--acts-below) + var(--acts-gap));
+}
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
   width: 24px;
   height: min(var(--acts-height), 24px);

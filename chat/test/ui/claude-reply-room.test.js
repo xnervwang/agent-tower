@@ -99,6 +99,11 @@ test('claude-reply-room.css gives the rooms, on a Claude Code page only, after c
   assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'var(--acts-gap) 0 var(--acts-below) -5px', 'the row in its place, 5px out of the words\' left edge');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
+  const IN = `${CC}[data-acts-room="in-turn"] > .reply-acts`;
+  assert.equal(v(IN, 'position'), 'relative', 'in-turn: drawn up into the words\' line, which a floating time line\'s foot would stop a margin at');
+  assert.equal(v(IN, 'top'), 'var(--acts-gap)');
+  assert.equal(v(IN, 'margin-top'), '0');
+  assert.equal(v(IN, 'margin-bottom'), 'calc(var(--acts-below) + var(--acts-gap))', 'the same room under it: 20px under the words');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
