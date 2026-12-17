@@ -61,4 +61,9 @@
   body[data-agent="Claude Code"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state.ef-word {
     margin-right: 15px;
   }
+  /* A change's count that folds its lines, the arrow in its button (claude-ended-fold.css): its arrow tucked no further
+     than the folder's right edge, so the count stands 3px and the arrow's width in from it. */
+  body[data-agent="Claude Code"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state.ended-fold {
+    --cc-fold-tuck: 0px;
+  }
 }

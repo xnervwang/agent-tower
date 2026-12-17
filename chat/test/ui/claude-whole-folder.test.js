@@ -196,3 +196,13 @@ test('the page loads the sheet after those whose rules it replaces, and the scri
   for (const f of ['tool-file-row.css', 'claude-row-look.css', 'claude-ended-fold.css', 'claude-edit-failure.css']) assert.ok(at('claude-whole-folder.css') > at(f), f);
   assert.ok(at('claude-status-room.js') >= 0 && at('claude-status-room.js') < at('chat.js'));
 });
+
+test('a count that folds its change, its arrow in its button, ends with the arrow at the folder\'s right edge', () => {
+  const sel = `${CC} .tool-head:has(> ${WHOLE}) > .tool-state.ended-fold`;
+  assert.deepEqual(of(SHEET, sel), { '--cc-fold-tuck': '0px' });
+  const fold = 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold';
+  const FOLD = rulesOf(read('claude-ended-fold.css'));
+  assert.equal(of(FOLD, fold)['--cc-fold-tuck'], '2px', 'elsewhere tucked 2px past the column');
+  assert.equal(of(FOLD, fold)['--cc-fold-room'], 'calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck))', 'the room follows it');
+  assert.ok(compare(specificity(sel), specificity(fold)) > 0);
+});
