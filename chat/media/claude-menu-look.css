@@ -5,8 +5,9 @@
 /* The / list and the @ list of a Claude Code or OpenCode page as the Claude Code panel's new look draws its menus: the
    corners of a large control (8px) and the menu's shadow (none in a high contrast theme), as the model menu has them
    (claude-look.css). The / list's rows in the menu's ink, the words beside a name in the menu's quiet ink, the theme's
-   own ink in a high contrast theme. Its lit row, by the keys or under the pointer, on the menu's light fill inside a
-   1px ring of the focus colour, its name in the menu's ink and its words in the quiet ink as they are unlit. The sheet
+   own ink in a high contrast theme. Its lit row, by the keys or under the pointer, on the menu's light fill, inside a
+   1px ring of the focus colour while the keys lit it, its name in the menu's ink and its words in the quiet ink as
+   they are unlit. The sheet
    comes after chat.css, claude-look.css, claude-command-rows.css, claude-command-sections.css and
    claude-menu-hover.css, whose rules for the lists it replaces, and uses claude-look.css's inks. A Codex page keeps
    its own lists. */
@@ -28,6 +29,10 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item :is(.menu-des
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active {
   background: var(--at-fill);
   color: var(--cc-menu-ink);
+}
+/* The ring only while the keys lit the row last: none under the pointer or while the pointer leads the list
+   (data-pointer-leads, media/claude-pointer-leads.js), as the panel drops its lit command's ring. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-pointer-leads]) .menu-item.active:not(:hover) {
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
