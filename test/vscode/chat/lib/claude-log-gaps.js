@@ -281,7 +281,8 @@ async function run(t) {
         await pointerAway(page, c.f, until);
       }
       // LG3. A background command and another call.
-      check(r.bg === '5px' && r.other === '20px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 20px (${r.other})`, r);
+      /* Another call's box keeps the 14.5px claude-box-foot.css leaves before a reply's words (b403). */
+      check(r.bg === '5px' && r.other === '14.5px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 14.5px (${r.other})`, r);
       // LG4. The working line.
       check(r.marks.retryAfterUser && r.marks.retry === '10.5px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
         `${tag}: the working line stands 10.5px under your message while it retries (${r.marks.retry}), 11px while it compacts (${r.marks.compacting}), 4px otherwise (${r.marks.plain})`, r.marks);
