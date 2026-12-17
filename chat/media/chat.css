@@ -10565,6 +10565,10 @@ body[data-agent="Codex"] {
   --cx-accent-fill: var(--cx-green);
   --cx-on-accent: #07210f;
   --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+  /* The accent the shared rules take for the message box's edge with the focus in it and for focus rings. A dark theme
+     works it out on the root, from the theme's own focus colour, which would leave those blue there; so a Codex page
+     gives it its own here, in every theme (--cx-accent is the theme's focus colour in a high contrast one). */
+  --at-accent: var(--cx-accent);
 }
 body.vscode-light[data-agent="Codex"] {
   --cx-accent: var(--cx-green-deep);
@@ -10601,10 +10605,4 @@ body.vscode-high-contrast-light[data-agent="Codex"] #stop {
    the text colour above. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
   stroke: var(--cx-accent);
-}
-/* The message box's edge with the focus in it in the page's accent, as a Claude Code page's is in its orange. The box
-   takes it from --at-accent elsewhere, which a dark theme works out on the root from the theme's own focus colour, so
-   a Codex page sets it here; high contrast keeps the theme's focus colour. */
-body[data-agent="Codex"]:not(.vscode-high-contrast) #composer {
-  --box-mode: var(--cx-accent);
 }

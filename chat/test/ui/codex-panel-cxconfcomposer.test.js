@@ -41,15 +41,27 @@ const CODEX = rulesOf(read('codex-composer.css'));
 const ROWS = rulesOf(read('claude-composer-rows.css'));
 
 test('a Codex page’s message box is edged in the page’s green with the focus in it, in a dark and a light theme; high contrast keeps the theme’s focus colour', () => {
-  /* The box's edge with the focus in it is the colour of its mode. */
+  /* The box's edge with the focus in it is the colour of its mode: the page's own edge, else the accent. */
   assert.equal(valueIn(CHAT, '#composer:focus-within', 'border-color'), 'var(--box-mode)');
-  /* On a Codex page that is the page's accent. --at-accent is worked out where it is declared, on the root in a dark
-     theme, from the theme's own focus colour, so the box cannot take the page's green from it there. */
-  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"]:not(.vscode-high-contrast) #composer', '--box-mode'), 'var(--cx-accent)',
-    'a Codex page’s box takes the green as the colour of its edge with the focus in it');
+  assert.equal(valueIn(CHAT, '#composer', '--box-mode'), 'var(--cc-edge, var(--at-accent))');
+  const sets = (prop, page) => CHAT.filter(([sel, body]) => declOf(body, prop) !== undefined
+    && sel.split(',').some((s) => new RegExp(`\\[data-agent="${page}"\\]`).test(s.replace(/:not\([^)]*\)/g, ''))));
+  assert.deepEqual(sets('--cc-edge', 'Codex'), [], 'a Codex page has no page edge of its own, so its box takes the accent');
+  /* A dark theme works --at-accent out on the root, from the theme's own focus colour, so a Codex page sets it on its
+     body to its accent: the green, the deep green in a light theme, the theme's focus colour in a high contrast one.
+     The rule is as specific as the light and high contrast themes' own and comes after them. */
+  const at = CHAT.findIndex(([sel, body]) => sel === 'body[data-agent="Codex"]' && declOf(body, '--at-accent') !== undefined);
+  assert.ok(at >= 0, 'a Codex page sets the accent on its body');
+  assert.equal(declOf(CHAT[at][1], '--at-accent'), 'var(--cx-accent)');
+  for (const theme of ['body.vscode-light', 'body.vscode-high-contrast']) {
+    const own = CHAT.findIndex(([sel, body]) => sel === theme && declOf(body, '--at-accent') !== undefined);
+    assert.ok(own >= 0 && own < at, `${theme}'s accent comes before a Codex page's`);
+  }
+  assert.deepEqual(sets('--at-accent', 'Codex').map(([sel]) => sel), ['body[data-agent="Codex"]'], 'no other rule gives a Codex page another accent');
   assert.equal(valueIn(CHAT, 'body[data-agent="Codex"]', '--cx-accent'), 'var(--cx-green)', 'the green in a dark theme');
   assert.equal(valueIn(CHAT, 'body.vscode-light[data-agent="Codex"]', '--cx-accent'), 'var(--cx-green-deep)', 'the deep green in a light theme');
-  /* Nothing sets it for a high contrast theme, whose ring and edge stay the theme's focus colour. */
+  assert.equal(valueIn(CHAT, 'body.vscode-high-contrast[data-agent="Codex"]', '--cx-accent'), 'var(--vscode-focusBorder)', 'the theme’s focus colour in high contrast');
+  /* Nothing gives a Codex page's box in a high contrast theme an edge colour of its own. */
   const hc = CHAT.filter(([sel, body]) => /vscode-high-contrast/.test(sel.replace(/:not\([^)]*\)/g, '')) && /#composer/.test(sel)
     && /\[data-agent="Codex"\]/.test(sel.replace(/:not\([^)]*\)/g, '')) && declOf(body, '--box-mode') !== undefined);
   assert.deepEqual(hc, [], 'no rule gives a Codex page’s box in a high contrast theme an edge colour of its own');
