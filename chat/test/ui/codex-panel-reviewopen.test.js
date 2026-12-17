@@ -7,12 +7,13 @@
  * A Codex review started in a conversation of its own (agentTower.chat.codex.reviewDelivery at 'detached'): the row the
  * engine leaves in the conversation /review was typed in (src/engines/codex/conversation.js runReview, the row of kind
  * 'review' whose detail names the new conversation) is folded into the page's items as the view model does
- * (chat/src/ui/view-model.js) and drawn by the page's timeline part (chat/media/codex-timeline.js) as chat.js would.
- * The new conversation opens in its tab by itself when the row appears, as Codex's page goes to the review's
- * conversation once it has started; a click on the row opens it again, or brings its tab to the front, through the
- * page's openSibling message, the one the line a forked conversation starts with sends for the conversation it names;
- * the row has no details to show. The page does not draw the row (codex-timeline.js reviewElsewhere, as Codex's page
- * adds nothing to the conversation the review was asked from): it is what carries the new conversation's id.
+ * (chat/src/ui/view-model.js) and built by the page's timeline part (chat/media/codex-timeline.js paintReviewChat),
+ * which keeps it out of sight (reviewElsewhere), as Codex's page adds nothing to the conversation /review was typed
+ * in; the row only carries the new conversation's id and has no details to show. The new conversation opens in its
+ * tab by itself when the row appears, as Codex's page goes to the review's conversation once it has started. The
+ * row's head also opens it, or brings its tab to the front, on a click, which these checks make on the row as built,
+ * through the page's openSibling message, the one the line a forked conversation starts with sends for the
+ * conversation it names.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

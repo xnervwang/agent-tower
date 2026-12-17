@@ -6,13 +6,13 @@
 /*
  * The row under the message box of a Codex page that is a little narrower than a split editor, with plan mode on, IDE
  * context on and the sub-agent filter shown (media/codex-chrome.css over media/chat.css): the information, Focus view
- * and sound buttons and the context ring go to a line under the row where it has no room for every part whole
- * (codex-panel-cx101bar.test.js); then Plan and IDE context give their words up first, as Codex's composer footer
- * gives up the words of its lesser controls, taking for them only the room the row has left, Plan showing its icon
- * alone where the row is no wider than 440px, the width at which Codex's footer hides its Plan label, and IDE context
- * where it is no wider than 325px; narrower still the sub-agent filter's words are cut short. The row's least width,
- * read from the rules' own figures, then fits the narrowest message box wider than the narrow one, and so does the
- * line under it, so the send button stays in the box and the page does not scroll sideways. The window step cx-tl-plan
+ * and sound buttons and the context ring move to a line under the row when it cannot fit every part whole
+ * (codex-panel-cx101bar.test.js). Then Plan and IDE context hide their words first, as Codex's composer footer does
+ * for its lesser controls, which get only the room left in the row: Plan shows its icon alone where the row is no
+ * wider than 440px, the width at which Codex's footer hides its Plan label, and IDE context where the row is no wider
+ * than 325px; narrower still the sub-agent filter's words are cut short. The row's minimum width, worked out from the
+ * rules' own figures, then fits the narrowest message box that keeps the model's name in the row, and so does the line
+ * under it, so the send button stays in the box and the page does not scroll sideways. The window step cx-tl-plan
  * measures the same row on a page 460px wide.
  */
 const test = require('node:test');
@@ -68,7 +68,7 @@ test('Plan and IDE context keep their icons and take for their words only the ro
     'the words shrink to nothing, cut short with an ellipsis on the way');
 });
 
-test("where the row is no wider than 440px, as Codex's footer hides its Plan label there, Plan shows its icon alone, and IDE context where it is no wider than 325px", () => {
+test("Plan shows its icon alone where the row is no wider than 440px, where Codex's footer hides its Plan label, and IDE context at 325px", () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #planToggle > span:not(.codicon)'), 'display'), 'none');
@@ -88,7 +88,7 @@ test("narrower still, the sub-agent filter's words are cut short, and only there
   assert.ok(!/(^|\n)body\.cx-chrome #tools #subBtn \{/.test(CHROME), 'wider, it keeps its words as on the other pages');
 });
 
-test('the least width of the row, with plan mode, IDE context and the sub-agent filter, and of the line under it, fit the narrowest message box wider than the narrow one', (t) => {
+test('the minimum width of the row with plan mode, IDE context and the sub-agent filter, and of the line under it, fits the narrowest message box that keeps the model\'s name in the row', (t) => {
   /* The narrowest message box whose row keeps the model's name on it: one wider than where the model's name takes a
      line of its own on every page. */
   assert.ok(atRule(CSS, '@container composer (max-width: 400px) or style(--fit-lines: 1)'), "the box where the model's name takes a line of its own");
@@ -100,18 +100,18 @@ test('the least width of the row, with plan mode, IDE context and the sub-agent 
   const modelPad = 2 * px(value(rule(CSS, '.model-pill'), 'padding'), 1);
   const model = px(value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width')) + modelPad + margin;
   const send = px(value(rule(atRule(CHROME, '@container composer (min-width: 401px)'), 'body.cx-chrome #tools .send-group'), 'min-width'));
-  /* A switch at its least is its icon alone where its words are given up (data-cx-icons); a switch with no rule for
-     that keeps its words, whose width no rule bounds. */
+  /* At its narrowest a switch is its icon alone, once its words are hidden (data-cx-icons); a switch with no rule for
+     that keeps its words, and no rule bounds their width. */
   const givenUp = value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),\nbody.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon),\nbody.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words'), 'display') === 'none';
   const sw = givenUp ? px(value(rule(CHROME, SWITCHES), 'min-width')) + margin : Infinity;
-  /* With the line under the row (data-cx-line), the model's name from its least width. */
+  /* With the line under the row (data-cx-line), the model's name starts from its minimum width. */
   const lineModel = value(rule(CHROME, 'body.cx-chrome #tools[data-cx-line] .model-pill'), 'flex');
   const narrower = atRule(CHROME, '@container tools (max-width: 400px)');
   const subRule = narrower ? rule(narrower, 'body.cx-chrome #tools #subBtn') : null;
   const sub = subRule && value(subRule, 'flex-shrink') === '1' && value(subRule, 'box-sizing') === 'border-box' ? px(value(subRule, 'min-width')) + margin : Infinity;
-  /* As the window step's page has them: +, /, the model, Plan, IDE context, the spacer, the sub-agent filter, and the
-     approval mode with the send button in the row; the information, Focus view and sound buttons and the context ring
-     on the line under it. */
+  /* The parts as the window step's page has them: +, /, the model, Plan, IDE context, the spacer, the sub-agent
+     filter, and the approval mode with the send button in the row; the information, Focus view and sound buttons and
+     the context ring on the line under it. */
   const parts = { attach: button, slash: button, model, plan: sw, ide: sw, spacer: 0, filter: sub, send };
   const under = { info: button, focus: button, sound: button, ring: button };
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0) + gap * (Object.keys(o).length - 1);
@@ -119,7 +119,7 @@ test('the least width of the row, with plan mode, IDE context and the sub-agent 
   const shown = JSON.stringify(parts, (k, v) => (v === Infinity ? 'no bound' : v));
   t.diagnostic(`least ${least}px of ${room}px: ${shown}, gaps of ${gap}px; the line under it ${line}px`);
   assert.ok(Object.values(parts).every((w) => !Number.isNaN(w)), `every figure read from the rules: ${shown}`);
-  assert.equal(String(lineModel).split(/\s+/)[2], `${px(value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width'))}px`, 'the model\'s name from its least width there');
+  assert.equal(String(lineModel).split(/\s+/)[2], `${px(value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width'))}px`, 'the model\'s name starts from its minimum width there');
   assert.ok(least <= room, `the row needs at least ${least}px of the ${room}px it has: ${shown}`);
   assert.ok(line <= room, `the line under it ${line}px of the ${room}px`);
 });

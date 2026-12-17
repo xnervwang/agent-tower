@@ -4,24 +4,25 @@
 
 'use strict';
 /*
- * What a Codex page draws as Codex's own page draws it:
+ * Parts of a Codex page that match Codex's own page:
  *
- *   the message box's cards     each card's × (a paste's, a selection's, a whole file's) is Codex's 12px cross, on a
- *                               16px disc in the colour of descriptions, the cross in the colour of the editor's
- *                               drop-downs (media/codex-messages.js REMOVE_SVG, media/codex-messages.css)
+ *   the message box's cards     the × on every card (paste, selection, whole file) is Codex's 12px cross, on a
+ *                               16px disc in the colour of descriptions, the cross in the editor's drop-down background
+ *                               colour (media/codex-messages.js REMOVE_SVG, media/codex-messages.css)
  *                               a selection's card and a whole file's square open their file on a click, and under the
  *                               pointer take Codex's shade: the list's hover colour at 30% over a selection's card, the
- *                               words' colour at 5% over the square with its line inside the edge at 12% in place of 8%
- *   the goal bar                its target at 70% of the colour of descriptions, its buttons' icons in that colour, as
- *                               bright as the objective; a button pressed while the extension answers turns Codex's
- *                               spinner, 12px, once in 2 s in 60 steps, still where motion is reduced; Goal achieved's
- *                               icon is Codex's check in a ring, 16px (media/goal-bar.js)
+ *                               text colour at 5% over the square, with the line inside its edge at 12% instead of 8%
+ *   the goal bar                its target at 70% of the description colour, its buttons' icons in the full description
+ *                               colour, as bright as the objective; a button pressed while the extension answers turns
+ *                               Codex's spinner, 12px, one turn every 2 s in 60 steps, even where motion is reduced;
+ *                               the Goal achieved icon is Codex's check in a ring, 16px (media/goal-bar.js)
  *   Hook feedback               its link opens the Codex settings at the layer of the hooks that gave the feedback: the
  *                               page sends their sources (media/codex-timeline.js), the host the one layer they are in
  *                               (src/host/codex-hooks.js, codex-commands.js, codex-settings-panel.js), and the Hooks
  *                               section opens that layer's lists and folds the others (media/codex-settings.js)
  *
- * Each icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js).
+ * Each icon is stored as Codex's viewBox, the number of its paths and a digest of them
+ * (test/vscode/chat/lib/cx-icons.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,7 +56,7 @@ function isOfficial(svg, key, what) {
 }
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The declarations of the rule whose selector list is `sel`, in a sheet of one rule a block; null with none. */
+/* The declarations of the rule whose selector list is `sel`, in a stylesheet with one rule per block, or null. */
 function rule(css, sel) {
   const m = new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n?([^}]*)\\}`).exec(String(css || ''));
   return m ? m[1] : null;
@@ -85,9 +86,9 @@ function cards() {
   return { cm, posted, range, whole };
 }
 
-test("each card's × is Codex's 12px cross: a paste's, a selection's and a whole file's", () => {
+test("the × on every card (paste, selection, whole file) is Codex's 12px cross", () => {
   isOfficial(M.REMOVE_SVG, 'remove', 'the cross');
-  assert.deepEqual([drawing(M.REMOVE_SVG).width, drawing(M.REMOVE_SVG).height], ['12', '12'], 'at its own 12px');
+  assert.deepEqual([drawing(M.REMOVE_SVG).width, drawing(M.REMOVE_SVG).height], ['12', '12'], 'drawn at 12px');
   const { range, whole } = cards();
   for (const [name, card] of [['a selection\'s', range], ['a whole file\'s', whole]]) {
     const x = card.children.find((c) => c.className === 'cx-res-remove');
@@ -102,18 +103,18 @@ test("each card's × is Codex's 12px cross: a paste's, a selection's and a whole
   assert.doesNotMatch(src, /x\.append\(icon\('close'\)\)/, 'no codicon close left on a card');
 });
 
-test("the × is a disc in the colour of descriptions over the drop-downs' colour, its cross in the drop-downs' colour, 12px", () => {
+test("the × is a disc in the description colour over the drop-downs' background colour, with a 12px cross in the drop-downs' background colour", () => {
   const disc = 'linear-gradient(var(--vscode-descriptionForeground, var(--muted)), var(--vscode-descriptionForeground, var(--muted))),\n    var(--vscode-dropdown-background, var(--vscode-editor-background, var(--page-bg)))';
   for (const sel of [`${B} .cx-res-remove`, `${B} .att-paste .att-remove`]) {
     const r = rule(MSG_CSS, sel);
     assert.ok(r, sel);
-    assert.ok(r.includes(`background: ${disc};`), `${sel}: the disc is the descriptions' colour over the drop-downs'`);
+    assert.ok(r.includes(`background: ${disc};`), `${sel}: the disc is the description colour over the drop-downs' colour`);
     assert.equal(value(r, 'color'), 'var(--vscode-dropdown-background, var(--vscode-editor-background, var(--page-bg)))', `${sel}: the cross in the drop-downs' colour`);
     assert.equal(value(r, 'box-shadow'), '0 1px 2px -1px rgb(0 0 0 / 8%)', `${sel}: Codex's small shadow`);
     assert.deepEqual([value(r, 'width'), value(r, 'height'), value(r, 'border-radius')], ['16px', '16px', '50%'], `${sel}: 16px round`);
   }
   const svg = rule(MSG_CSS, `${B} .cx-res-remove svg,\n${B} .att-paste .att-remove svg`);
-  assert.ok(svg, 'a rule for the cross in each');
+  assert.ok(svg, 'a rule for the cross in each kind of card');
   assert.deepEqual([value(svg, 'display'), value(svg, 'width'), value(svg, 'height')], ['block', '12px', '12px']);
   assert.ok(!rule(MSG_CSS, `${B} .cx-res-remove .codicon`), 'no rule left for a codicon in it');
 });
@@ -129,7 +130,7 @@ test("a selection's card and a whole file's square open their file on a click, n
   assert.equal(posted.length, 2, 'a click on the × opens nothing');
 });
 
-test("under the pointer a selection's card takes the list's hover colour at 30%, a whole file's square the words' colour at 5% and its 12% line", () => {
+test("under the pointer a selection's card takes the list's hover colour at 30%, and a whole file's square 5% of the text colour with a 12% line", () => {
   const card = rule(MSG_CSS, `${B} .att-card.cx-res:hover`);
   assert.ok(card, 'a hover rule of the selection\'s card');
   const shade = 'color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)';
@@ -154,7 +155,7 @@ test("the goal's target is at 70% of the colour of descriptions, its buttons' ic
   assert.equal(value(rule(css, '.goal-bar .goal-objective, .goal-bar .goal-figure'), 'color'), 'var(--vscode-descriptionForeground)', 'the objective\'s colour');
 });
 
-test("a button pressed while the extension answers turns Codex's spinner, 12px, once in 2 s in 60 steps, still where motion is reduced", () => {
+test("a button pressed while the extension answers shows Codex's 12px spinner, one turn every 2 s in 60 steps, even where motion is reduced", () => {
   isOfficial(GB.SPINNER, 'spinner', 'the spinner');
   const css = goalCss();
   const turn = rule(css, '.goal-bar button.codicon-loading::before');
@@ -165,14 +166,14 @@ test("a button pressed while the extension answers turns Codex's spinner, 12px, 
     assert.match(v || '', /center \/ 12px 12px no-repeat$/, `${prop} at 12px`);
     isOfficial(maskSvg(v), 'spinner', prop);
   }
-  assert.equal(value(turn, 'animation'), 'codicon-spin 2s steps(60, end) infinite', 'once in 2 s in 60 steps, as Codex\'s spinner turns');
+  assert.equal(value(turn, 'animation'), 'codicon-spin 2s steps(60, end) infinite', 'one turn every 2 s in 60 steps, as Codex\'s spinner turns');
   assert.equal(value(rule(css, '.goal-bar button.codicon-loading.codicon-modifier-spin'), 'animation'), 'none !important', 'the button itself stands still');
   assert.equal(value(rule(css, '.goal-bar button.codicon-loading'), 'display'), 'inline-flex', 'the spinner in the button\'s middle');
   assert.equal(value(rule(css, 'body.vscode-reduce-motion .goal-bar button.codicon-loading::before'), 'animation'), 'none');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.goal-bar button\.codicon-loading::before \{ animation: none; \} \}/);
 });
 
-test("Goal achieved's icon is Codex's check in a ring, 16px, over the codicon the page puts there", () => {
+test("the Goal achieved icon is Codex's check in a ring, 16px, over the codicon the page puts there", () => {
   isOfficial(GB.ACHIEVED, 'achieved', 'the check');
   const css = goalCss();
   const mark = rule(css, '.goal-achieved .codicon-pass::before');
@@ -215,7 +216,7 @@ const clickHook = (t, entry) => {
   return t.posted.slice(before);
 };
 
-test("Hook feedback's link sends the sources of the Stop hooks whose feedback it is, among the runs its turn ended with", () => {
+test("Hook feedback's link sends the sources of the Stop hooks that gave the feedback, taken from the runs at the end of its turn", () => {
   const words = 'The plan still has open rows. Carry on.';
   const fb = feedback('a1', words, 't1');
   const t = timeline([fb, figures('t1', [
@@ -225,7 +226,7 @@ test("Hook feedback's link sends the sources of the Stop hooks whose feedback it
     run('stop', 'mdm', [{ kind: 'feedback', text: 'Something else.' }]),
   ])]);
   t.p.paintTimeline();
-  assert.deepEqual(clickHook(t, fb), [{ type: 'codexHooksSettings', sources: ['user'] }], 'a Stop hook\'s feedback of the same words; not a warning, another event\'s or other words');
+  assert.deepEqual(clickHook(t, fb), [{ type: 'codexHooksSettings', sources: ['user'] }], 'a Stop hook\'s feedback with the same text as the clicked entry; not a warning, another event\'s or other words');
 
   const two = feedback('a2', words, 't2');
   const t2 = timeline([two, figures('t2', [run('stop', 'plugin', [{ kind: 'feedback', text: words }]), run('stop', 'plugin', [{ kind: 'feedback', text: words }]),
@@ -234,7 +235,7 @@ test("Hook feedback's link sends the sources of the Stop hooks whose feedback it
   assert.deepEqual(clickHook(t2, two), [{ type: 'codexHooksSettings', sources: ['plugin', 'system'] }], 'each source once, in the runs\' order');
 });
 
-test('feedback between turns takes the runs of the turn before it; with none known the link opens Hooks as before', () => {
+test('feedback between turns uses the runs of the turn before it; with no runs known the link sends no sources', () => {
   const words = 'Stop hook: the lint still fails.';
   const loose = feedback('a1', words, null);
   const t = timeline([figures('t0', [run('stop', 'admin', [{ kind: 'feedback', text: words }])]), figures('t1', [run('stop', 'user', [{ kind: 'feedback', text: words }])]), loose]);
@@ -266,7 +267,7 @@ test('the host opens the Codex settings at the one layer the sources are in, as 
   assert.deepEqual(['plugin', 'user', 'project', 'sessionFlags', 'legacyManagedConfigMdm', 'whatever'].map(S.layerOf), ['plugin', 'user', 'project', 'sessionFlags', 'admin', 'unknown']);
 });
 
-test('Codex Settings, opened with a source, tells the page the layer with Hooks, and once', async () => {
+test('Codex Settings opened with a source sends its page that layer with the Hooks section until the page has the layer', async () => {
   const { vscode, control } = fake.create();
   const posts = [];
   vscode.window.createWebviewPanel = () => ({
@@ -280,15 +281,15 @@ test('Codex Settings, opened with a source, tells the page the layer with Hooks,
   await s.onMessage({ type: 'ready' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks', source: 'user' }, 'and when its page is ready');
   await s.onMessage({ type: 'ready' });
-  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'only once the page has been told');
+  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'without the source once the page has been told');
   s.open({ section: 'hooks', source: 'admin' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks', source: 'admin' }, 'an open tab brought to the front');
   s.open({ section: 'hooks' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' });
   s.open({ section: 'hooks', source: 'nowhere' });
-  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'a layer Codex has not');
+  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'a layer Codex does not have');
   s.open({ section: 'general', source: 'user' });
-  assert.deepEqual(shows().pop(), { type: 'show', section: 'general' }, 'a layer with Hooks only');
+  assert.deepEqual(shows().pop(), { type: 'show', section: 'general' }, 'a layer goes only with the Hooks section');
 
   const opened = [];
   const backend = { engines: () => [], engine: () => null, engineOf: () => '' };
@@ -322,7 +323,7 @@ function settingsPage() {
   return { say, folds, data: { hooks, pluginNames: { 'wp@m': 'Work plan' }, warnings: [], errors: [] } };
 }
 
-test("the Hooks section, shown at a layer, opens that layer's lists and folds the others, as Codex's page goes to that layer", () => {
+test("the Hooks section shown at a layer opens that layer's lists and folds the others, as Codex's page does", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'hooks', source: 'user' });
   p.say({ type: 'section', section: 'hooks', data: p.data });
@@ -331,12 +332,12 @@ test("the Hooks section, shown at a layer, opens that layer's lists and folds th
   assert.deepEqual(p.folds(), [['Work plan', 'false'], ['User config', 'false'], ['Project config', 'false'], ['Other sources', 'true']], 'the admin\'s: the managed hooks');
   p.say({ type: 'show', section: 'hooks', source: 'plugin' });
   p.say({ type: 'section', section: 'hooks', data: p.data });
-  assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'the plugins\', read again: once, as it was opened');
+  assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'the plugins\' layer still open after the section is read again');
   p.say({ type: 'show', section: 'hooks' });
   assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'shown with no layer: as the user left it');
 });
 
-test('Codex Settings opens at General unless it is asked for a section, as after Hook feedback opened it at Hooks', () => {
+test('Codex Settings opens at General unless asked for a section, also after Hook feedback has opened it at Hooks', () => {
   const { vscode } = fake.create();
   const posts = [];
   const panels = [];
@@ -352,7 +353,7 @@ test('Codex Settings opens at General unless it is asked for a section, as after
   s.open({ section: 'hooks', source: 'user' });
   assert.equal(shown(), 'hooks');
   s.open({});
-  assert.equal(shown(), 'general', 'the tab in front goes to General, as each Settings entry of Codex goes there');
+  assert.equal(shown(), 'general', 'the tab in front goes to General, as every Settings entry point of Codex does');
   panels[0].dispose();
   s.open({});
   assert.equal(panels.length, 2);

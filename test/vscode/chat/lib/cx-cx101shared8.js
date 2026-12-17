@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * A Codex request to change one file, on a Codex page, whose change's lines a Claude Code page's card draws, for
- * test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
- * (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the extension posts one.
+ * A Codex request to change one file: on a Codex page its card draws the change's lines the way a Claude Code page's
+ * card does. The step, run by test/vscode/chat/run.js on the fake backend, opens a new Codex conversation in a tab on
+ * the stand-in app-server (lib/cx-timeline-rows.js) and posts a made-up turn to its page the way the extension posts one.
  *
- *   cx-cx101shared8  a line added and a line removed on the card filled as the other pages fill them (the theme's
- *                    inserted and removed text, worked out as the page's root has it), not with the fills the rest of
- *                    the Codex page keeps; a line of the card's change longer than the panel keeps cut, with its words
- *                    in the quiet ink at the meta size, the card's only cut line. The extension gives a Codex page
- *                    each line already cut short (src/ui/view-model.js clipRow), so the long line is put into the view
- *                    the page is posted; that a Codex page's call rows do not cut theirs is
- *                    chat/test/ui/codex-panel-cx101shared8.test.js's.
+ *   cx-cx101shared8  added and removed lines on the card get the other pages' fills (the theme's inserted and removed
+ *                    text colours, worked out as the page's root does), not the fills the rest of the Codex page
+ *                    keeps; a line of the card's change longer than the panel keeps is cut, with a note in the quiet
+ *                    ink at the meta size, and it is the only cut line on the card. The extension hands a Codex page
+ *                    each line already cut short (src/ui/view-model.js clipRow), so the step puts the long line into
+ *                    the view it posts to the page. That a Codex page's call rows do not cut their lines is checked
+ *                    in chat/test/ui/codex-panel-cx101shared8.test.js.
  */
 const fs = require('fs');
 const os = require('os');
@@ -28,12 +28,12 @@ const CHOICES = [
   { id: 'acceptForSession', label: 'Allow for this session' },
   { id: 'decline', label: 'Deny' },
 ];
-/* The characters of the long line the card is given, and those the panel keeps of a line. */
+/* LONG is the length of the long line the card is given, and KEPT how many characters of a line the panel keeps. */
 const LONG = 900;
 const KEPT = 500;
 
-/* In the page: the open request card's lines added and removed, filled; what the same fills give a row outside the
-   card and what the root's give one; and the card's cut words. */
+/* Reads the fills of the open request card's added and removed lines, the fills a row outside the card gets from the
+   page and from the root's formulas, and the card's cut-off note. */
 function readLines() {
   const card = document.querySelector('#log .permission:not(.settled)');
   const box = card && card.querySelector(':scope > .perm-diff');
@@ -41,8 +41,8 @@ function readLines() {
   const bg = (n) => (n ? getComputedStyle(n).backgroundColor : null);
   const add = box.querySelector('.diff-rows > .diff-row.d-add');
   const del = box.querySelector('.diff-rows > .diff-row.d-del');
-  /* A row outside the card, as a call's row of the page is filled, and one filled with the root's formulas, which the
-     other pages' rows take; each taken out again. */
+  /* Two probe rows outside the card, each removed again once read: one filled as the page fills a call's row, and one
+     filled with the root's formulas, which the other pages' rows use. */
   const probe = (cls, style) => {
     const n = document.createElement('div');
     n.className = cls;
@@ -92,7 +92,7 @@ async function run(t) {
         request: { kind: 'edit', tool: 'apply_patch', heading: 'Edit files', title: 'Allow Codex to edit the following file?', summary: `Edit ${file}`, path: file,
           diff: { path: file, before, after }, files: [{ path: file }], choices: CHOICES } },
     ], now);
-    /* The line added in place of the short note, LONG characters long, as a page given it whole would have it. */
+    /* Replace the short added line with one LONG characters long, as if the page had been given it whole. */
     const long = `const NOTE = "${'y'.repeat(LONG - 16)}";`;
     const ask = view.items.find((it) => it.kind === 'permission');
     if (!check(!!ask && !!ask.change && ask.change.rows.some((r) => r.k === '+' && /NOTE = "short"/.test(r.t)), 'the view has the request with its change', ask && ask.change)) return;
@@ -101,14 +101,14 @@ async function run(t) {
 
     const r = await until(async () => { const s = await chat.evaluate(readLines); return s && s.add && s.del && s.cut ? s : null; }, 8000) || await chat.evaluate(readLines);
     check(!!r && !!r.add && r.add === r.rootAdd && r.add !== r.rowAdd,
-      'a line added on the card is filled as the other pages fill one, not with the fill the rest of the Codex page keeps', r && { add: r.add, root: r.rootAdd, row: r.rowAdd });
+      'an added line on the card has the other pages\' fill, not the fill the rest of the Codex page keeps', r && { add: r.add, root: r.rootAdd, row: r.rowAdd });
     check(!!r && !!r.del && r.del === r.rootDel && r.del !== r.rowDel,
-      'a line removed so too', r && { del: r.del, root: r.rootDel, row: r.rowDel });
+      'and so does a removed line', r && { del: r.del, root: r.rootDel, row: r.rowDel });
     const left = r && r.cut ? /^… ([\d,]+) more characters(, with changes)?$/.exec(r.cut.text) : null;
     check(!!left && r.cut.kept > KEPT - 20 && r.cut.kept <= KEPT && r.cut.kept + Number(left[1].replace(/,/g, '')) === LONG && r.cut.count === 1,
-      `the card's long line, alone, is cut to at most its first ${KEPT} characters, the rest counted after it`, r && r.cut);
+      `only the card's long line is cut, to at most its first ${KEPT} characters, with the rest counted after it`, r && r.cut);
     check(!!r && !!r.cut && r.cut.white === 'normal' && r.cut.display === 'inline-block' && parseFloat(r.cut.size) < parseFloat(r.page || '13') && r.cut.color !== r.cut.ink,
-      'its words in the quiet ink at the meta size, on a row of their own when they do not fit', r && { cut: r.cut, page: r.page });
+      'the note is in the quiet ink at the meta size, on a row of its own when it does not fit', r && { cut: r.cut, page: r.page });
     console.log(`  note  Codex file request lines ${JSON.stringify(r)}`);
     await cx.pointerAway(chat);
     await shot('cxs8-1-card-lines', { features: ['codex request change lines'], part: EDITOR,

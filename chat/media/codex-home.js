@@ -78,15 +78,10 @@
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
-  /* The icon the approval mode shows in place of its words where the toolbar has room for no words: Codex's own, as a
-     conversation's page draws it (codex-chrome.js modeButtonMark), a hand for Ask for approval and the icon of its
-     menu row for each other mode. */
+  /* Codex's icon for the approval mode, which shows in place of its name when the toolbar has no room for text. */
   const modeMark = (mode) => chromeOf().modeButtonMark(mode);
-  /* The approval menu's rows as a conversation's page draws them (codex-chrome.css .cx-pop.cx-modes): Codex's icon of
-     each mode 18px, 11px in from the menu's edge and 5px from its name, and Codex's check of the one in use 16px at the
-     row's right end, both at three quarters until the row is under the pointer or has the focus; a row Codex rules out
-     greyed, and Full access in Codex's warning colour. The sidebar's page draws the rest of its menus
-     (chat/src/host/chat-sidebar.js); these rules go into it with the first such menu (modesStyle). */
+  /* These rules copy the approval menu's look from codex-chrome.css (.cx-pop.cx-modes). The sidebar's page draws the
+     rest of its menus (chat/src/host/chat-sidebar.js). */
   const MODES_STYLE = [
     '.home-pop.home-modes .home-item { gap: 5px; align-items: center; }',
     '.home-pop.home-modes .home-item:disabled { opacity: 0.55; cursor: default; }',
@@ -362,8 +357,7 @@
     /* The asks made before the host's 'failed' is drawn as one, each telling the page again (homeRetryModels). */
     const homeRetries = CH.modelRetries({ ask: () => api.postMessage({ type: 'homeRetryModels' }), win: window });
     const modelInfo = () => (H.codex && H.codex.model) || null;
-    /* A toolbar button's icon (the page's `iconName`, or `markup` of its own), shown when the row has no room for its
-       words, then its words. */
+    /* A toolbar button's icon followed by its label; the icon shows alone when the row has no room for the label. */
     const iconWords = (btn, iconName, words, markup) => {
       const ico = svg(iconName, markup);
       ico.classList.add('home-ico');
@@ -548,7 +542,6 @@
       const first = pop.querySelector('.home-item:not(:disabled)');
       if (first && focusFirst) first.focus();
     }
-    /* The approval menu's style (MODES_STYLE), put into the page once. */
     function modesStyle() {
       if (document.getElementById('homeModesStyle')) return;
       const s = node('style');
@@ -556,9 +549,8 @@
       s.textContent = MODES_STYLE;
       (document.head || document.body).append(s);
     }
-    /* rows: [{ id, label, description?, current?, mark?, tick?, warn?, disabled? }], a row with Codex's icon (`mark`) and
-       check (`tick`) drawing them in place of the text check, as the approval menu's rows; head: { text, learn } of the
-       mode menu; cls: the popup's class. */
+    /* rows: [{ id, label, description?, current?, mark?, tick?, warn?, disabled? }]; `mark` and `tick` are Codex's icon
+       and check, drawn in place of the text check, as in the approval menu. head: { text, learn } of the mode menu. */
     function openList(anchor, rows, onPick, { above = false, head = null, cls = '' } = {}) {
       const again = popFor === anchor;
       closePop(false);
@@ -1117,8 +1109,6 @@
     gear.addEventListener('click', () => openList(gear, SETTINGS_ROWS, (r) => api.postMessage({ type: 'homeSettings', id: r.id })));
     addBtn.addEventListener('click', openPlus);
     /* Full access only once Codex's dialog is confirmed, as its composer asks on the home page too. */
-    /* The approval menu's rows as a conversation's page has them (codex-chrome.js approvalRows): Codex's icon of each mode
-       and its check of the one in use. */
     const modeRows = () => CH.approvalRows((H.codex && H.codex.modes) || [], H.mode)
       .map((r) => ({ id: r.value, label: r.name, description: r.description, current: r.current, mark: r.mark, tick: r.tick, warn: r.warn, disabled: r.disabled }));
     modeBtn.addEventListener('click', () => { modesStyle(); openList(modeBtn, modeRows(),

@@ -176,7 +176,7 @@ test("a Codex page in a tab keeps its header, the title a button that renames it
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button"[^>]*aria-description="Rename session">[\s\S]*?<\/button><\/div><div class="page-acts">/,
-    'its title a button that renames it, before its buttons');
+    'the title is a button that renames the conversation and comes before the other buttons');
   assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
@@ -258,7 +258,7 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
 }));
 
-test("the approval mode's button is drawn as Codex's permissions button, no fill: 28px tall and round, its name where the row is wider than 440px, else Codex's icon in its place", () => {
+test("the approval mode's button is drawn as Codex's permissions button with no fill, 28px tall and round, showing its name where the row is wider than 440px and Codex's icon otherwise", () => {
   const box = rule('.cx-mode');
   for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 28px;', 'padding: 0 6px;', 'border: 1px solid transparent;', 'border-radius: 9999px;', 'background: transparent;', 'color: inherit;', 'font-size: 12px;']) assert.ok(box.includes(decl), decl);
   assert.match(rule('.cx-mode .cx-mode-mark'), /flex: none;\n\s*display: none;\n\s*width: 16px;\n\s*height: 16px;/, 'Codex\'s icon, 16px, only where the name gives way, as Codex\'s button shows one or the other (codex-panel-cx101icon2.test.js)');

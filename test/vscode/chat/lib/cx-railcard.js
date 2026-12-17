@@ -14,7 +14,10 @@
  * is under the rail, the point in the middle of each is the button's own, and so is the point in the middle of each
  * of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide as the box, as
  * Codex's question in its box's place is, no button of any card runs past the page's sides, and where the rail
- * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
+ * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail. On a card with a file's
+ * change, the answers stand clear of the change's box and the row under it, with the card scrolled to its top and to
+ * its end: a card risen on a low view keeps its answers at its foot while what is over them scrolls
+ * (claude-view-under.css), where they would cover that row.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -151,6 +154,33 @@ function readRailCard() {
   };
 }
 
+/* In the page: the open request's answers against its change's box and the row under it (claude-box-cap.js), with the
+   card scrolled to its top and to its end, and those of the two the answers reach over at either; null for a card
+   without answers or without a change's box. The card's scroll is put back as it was. */
+function readAnswersClear() {
+  const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0
+    && getComputedStyle(e).visibility !== 'hidden';
+  const card = [...document.querySelectorAll('.permission:not(.settled)')].filter(shownEl).pop();
+  if (!card) return null;
+  const answers = card.querySelector(':scope > .perm-actions');
+  const parts = [...card.querySelectorAll(':scope > .perm-diff, :scope > .box-row')].filter(shownEl);
+  if (!shownEl(answers) || !parts.length) return null;
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10 }; };
+  const meets = (a, b) => a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5;
+  const was = card.scrollTop;
+  const at = [];
+  try {
+    for (const to of [0, card.scrollHeight]) {
+      card.scrollTop = to;
+      at.push({ scroll: card.scrollTop, answers: box(answers), parts: parts.map((e) => ({ what: e.classList.contains('box-row') ? 'row' : 'box', box: box(e) })) });
+    }
+  } finally {
+    card.scrollTop = was;
+  }
+  const over = at.flatMap((x) => x.parts.filter((q) => meets(x.answers, q.box)).map((q) => ({ scroll: x.scroll, what: q.what, box: q.box, answers: x.answers })));
+  return { rises: card.hasAttribute('data-rises'), scroll: was, scrolls: card.scrollHeight - card.clientHeight, card: box(card), at, over };
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
@@ -171,18 +201,19 @@ async function run(t) {
     await sleep(500);
   };
   /* Each request posted to `frame` and read once its card and the rail show, in the window as it is and SHORT high;
-     `where` names the page's place. */
-  const measure = async (frame, where, width) => {
+     `where` names the page's place, `width` is the page's width and `asked` the one of TAB_WIDTHS or SIDE_WIDTHS it was
+     brought to, a few pixels off at times. */
+  const measure = async (frame, where, width, asked) => {
     for (const low of [false, true]) {
       if (low) { sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]); await heightTo(SHORT); }
       try {
-        for (const c of cases) await measureOne(frame, low ? `${where} short` : where, width, c);
+        for (const c of cases) await measureOne(frame, low ? `${where} short` : where, width, asked, c);
       } finally {
         if (low && sized) { await heightTo(sized[1]); sized = null; }
       }
     }
   };
-  const measureOne = async (frame, where, width, c) => {
+  const measureOne = async (frame, where, width, asked, c) => {
     await post(frame, viewOf(c, Date.now()));
     await cx.pointerAway(frame);
     const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
@@ -203,15 +234,24 @@ async function run(t) {
         `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
     }
     check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });
+    const clear = await frame.evaluate(readAnswersClear);
+    if (clear) {
+      console.log(`    answers ${at}: ${JSON.stringify(clear)}`);
+      check(!clear.over.length, `${at}: the card's answers are clear of its change's box and the row under it, with the card scrolled to its top and to its end`, clear);
+    }
     const reaches = !!r.ground && !!r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5;
     if (reaches) check(r.ground.right <= r.rail.left + 0.5, `${at}: where the rail reaches into the bottom bar past its fading strip, the bar's ground ends short of the rail`, { ground: r.ground, rail: r.rail, bottom: r.bottom });
-    if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
+    if (where === 'tab' && asked === TAB_WIDTHS[0] && c.name === 'edit') {
       await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
         expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
     }
-    if (where === 'side' && width === SIDE_WIDTHS[1] && c.name === 'command') {
+    if (where === 'side' && asked === SIDE_WIDTHS[1] && c.name === 'command') {
       await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
         expect: 'The secondary side bar, narrow, with a Codex conversation: right above the message box the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
+    }
+    if (where === 'side short' && asked === SIDE_WIDTHS[1] && c.name === 'edit') {
+      await shot('cx-railcard-3-edit-side-short', { features: ['codex rail clear of a request'], part: AUX,
+        expect: 'The secondary side bar, narrow, in a window 600 pixels high, with a Codex conversation: the open request "Make this edit to totals.js?" fills the log over the message box, its folder line, the box of the change and under the box its row "N more lines" with a down arrow, whole, then the answers "Allow once", "Allow for this session" and "Deny". No answer stands over the row or the box. The strip of five buttons on the right stands beside the card, clear of it.' });
     }
   };
 
@@ -235,7 +275,7 @@ async function run(t) {
           }
         }
         if (!check(Math.abs(got - width) <= 4 || (width === TAB_WIDTHS[0] && got >= width - 4), `the Codex page in a tab is brought to about ${width} pixels wide`, got)) continue;
-        await measure(chat, 'tab', got);
+        await measure(chat, 'tab', got, width);
       }
       await single();
       await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
@@ -292,7 +332,7 @@ async function run(t) {
             const got = await widthTo(want);
             if (!check(Math.abs(got - want) <= 1, `the secondary side bar is dragged to ${want} pixels`, got)) continue;
             const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - want) <= 4 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-            await measure(f, 'side', w);
+            await measure(f, 'side', w, want);
           }
         }
       } finally {
@@ -312,4 +352,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readRailCard, viewOf, casesOf };
+module.exports = { run: sideLeftAsFound(run), readRailCard, readAnswersClear, viewOf, casesOf };

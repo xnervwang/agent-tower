@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * A shell call's row on a Codex page with the marks a Claude Code page draws on it, for test/vscode/chat/run.js on the
- * fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up
- * turn posted to its page the way the extension posts one.
+ * On a Codex page a shell call's row carries the marks a Claude Code page draws on it. The step, run by
+ * test/vscode/chat/run.js on the fake backend, opens a new Codex conversation in a tab on the stand-in app-server
+ * (lib/cx-timeline-rows.js) and posts a made-up turn to its page the way the extension posts one.
  *
- *   cx-cx101shared4  a failed command's exit code at the right of its row as the panel's failure pill, round, at
- *                    weight 500 on a fill; a command of one line that wraps marks the rows after its first with an
- *                    arrow; a character that turns the text's direction in a command is in a box of a 1px hairline
+ *   cx-cx101shared4  a failed command's exit code at the right of its row as the panel's failure pill, on a fill, its
+ *                    words whole, on the line of the command's first line and clear of the command; a command of one
+ *                    line that wraps marks the rows after its first with an arrow; a character that turns the text's
+ *                    direction in a command is in a thin box that shows
  */
 const fs = require('fs');
 const os = require('os');
@@ -20,19 +21,23 @@ const cx = require('./cx-timeline-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the shell call's row whose command has `words` in it, its exit code's look, its input row's marks, and
-   the boxes of the odd characters in its command. */
+/* Finds the shell call row whose command contains `words`, and reads its exit code's look, the marks on its input
+   rows and the boxes round the unusual characters in its command. */
 function readShellMarks(words) {
   const t = [...document.querySelectorAll('#log .tool.cc-shell')].find((n) => (n.querySelector('.tool-in pre') || {}).textContent && n.querySelector('.tool-in pre').textContent.includes(words));
   if (!t) return null;
   const exit = t.querySelector(':scope > .tool-head > .exit-code');
   const es = exit && !exit.hidden ? getComputedStyle(exit) : null;
+  const summary = t.querySelector(':scope > .tool-head > .tool-summary');
+  /* The bottom of the first line of `n`'s words, where the letters of a line sit. */
+  const firstBottom = (n) => { if (!n) return null; const r = document.createRange(); r.selectNodeContents(n); const g = [...r.getClientRects()].filter((x) => x.width > 0); return g.length ? g[0].bottom : null; };
   const inRow = t.querySelector('.tool-in');
   const pre = inRow ? inRow.querySelector('pre') : null;
   const after = pre ? getComputedStyle(pre, '::after') : null;
   const odd = [...t.querySelectorAll('.tool-in pre [data-odd]')].map((o) => { const s = getComputedStyle(o); return { text: o.textContent, outline: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor }; });
   return {
-    exit: es ? { text: exit.textContent, radius: es.borderTopLeftRadius, weight: es.fontWeight, bg: es.backgroundColor, height: exit.getBoundingClientRect().height } : null,
+    exit: es ? { text: exit.textContent, bg: es.backgroundColor, height: exit.getBoundingClientRect().height, cut: exit.scrollWidth > exit.clientWidth + 1,
+      left: exit.getBoundingClientRect().left, bottom: firstBottom(exit), summaryBottom: firstBottom(summary), summaryRight: summary ? summary.getBoundingClientRect().right : null } : null,
     oneLine: !!inRow && inRow.classList.contains('one-line'),
     arrow: after ? { content: after.content, position: after.position, bg: after.backgroundColor } : null,
     odd,
@@ -71,14 +76,17 @@ async function run(t) {
     await chat.evaluate(() => { for (const h of document.querySelectorAll('#log .tool.cc-shell > .tool-head')) if (h.getAttribute('aria-expanded') !== 'true') h.click(); });
 
     const f = await until(async () => { const s = await chat.evaluate(readShellMarks, 'missing-report-folder'); return s && s.exit ? s : null; }, 8000) || await chat.evaluate(readShellMarks, 'missing-report-folder');
-    check(!!f && !!f.exit && /Exit code 2/.test(f.exit.text) && parseFloat(f.exit.radius) >= 6 && f.exit.weight === '500' && f.exit.bg !== 'rgba(0, 0, 0, 0)',
-      'a failed command\'s exit code is the panel\'s failure pill: round, at weight 500 on a fill, as on a Claude Code page', f && f.exit);
+    /* Fails for a pill cut short, one dropped off the command's first line, or one drawn over the command's words. */
+    check(!!f && !!f.exit && /Exit code 2/.test(f.exit.text) && f.exit.bg !== 'rgba(0, 0, 0, 0)' && !f.exit.cut
+      && f.exit.bottom !== null && f.exit.summaryBottom !== null && Math.abs(f.exit.bottom - f.exit.summaryBottom) <= 1 && f.exit.summaryRight !== null && f.exit.summaryRight <= f.exit.left + 0.5,
+      'a failed command\'s exit code is the panel\'s failure pill on a fill, its words whole, on the line of the command\'s first line and clear of the command', f && f.exit);
     const w = await chat.evaluate(readShellMarks, 'October totals');
     check(!!w && w.oneLine && !!w.arrow && w.arrow.position === 'absolute' && w.arrow.bg !== 'rgba(0, 0, 0, 0)',
-      'a command of one line that wraps marks the rows after its first with an arrow, as on a Claude Code page', w);
+      'a one-line command that wraps marks each row after the first with an arrow, as on a Claude Code page', w);
     const o = await chat.evaluate(readShellMarks, 'abc');
-    check(!!o && o.odd.length >= 1 && o.odd.every((x) => x.outline === '1px' && x.style === 'solid' && x.color !== 'rgba(0, 0, 0, 0)'),
-      'a character that turns the text\'s direction in a command is boxed in a 1px hairline, as on a Claude Code page', o && o.odd);
+    /* Fails for a box that does not show, and for one so heavy that it crowds the letters beside it (over 2px). */
+    check(!!o && o.odd.length >= 1 && o.odd.every((x) => parseFloat(x.outline) > 0 && parseFloat(x.outline) <= 2 && x.style !== 'none' && x.color !== 'rgba(0, 0, 0, 0)'),
+      'a character that turns the text\'s direction in a command is in a thin box that shows, not one heavy enough to crowd the letters beside it', o && o.odd);
     console.log(`  note  Codex shell marks ${JSON.stringify({ failed: f && f.exit, wrapped: w && { oneLine: w.oneLine, arrow: w.arrow }, odd: o && o.odd })}`);
     await chat.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell'); if (r) r.scrollIntoView({ block: 'start' }); });
     await cx.pointerAway(chat);

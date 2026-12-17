@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The section the Codex Settings tab opens on (src/host/codex-settings-panel.js open): each Settings entry of Codex's
- * page goes to its General section whatever the page showed before, so the tab opened with no section asked for shows
- * General, also after Hook feedback had it on Hooks, whether that tab was closed meanwhile or is still open; a section
- * asked for is the one shown.
+ * The section the Codex Settings tab opens on (src/host/codex-settings-panel.js open). Each Settings entry of Codex's
+ * page goes to the General section whatever the page showed before: opened with no section, the tab shows General,
+ * even after Hook feedback left it on Hooks, and whether or not that tab was closed in between. Opened with a
+ * section, it shows that section.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fake = require('../host/fake-vscode');
 const { createCodexSettings } = require('../../src/host/codex-settings-panel');
 
-/* The host's tab: the panels it made, and the section each 'show' it posted names, in order. */
+/* The host's tab: the panels it made, and the section named by each 'show' message it posted, in order. */
 function host() {
   const { vscode } = fake.create();
   const shown = [];
@@ -33,7 +33,7 @@ function host() {
   return { s, shown, made };
 }
 
-test('opened with no section after Hook feedback had it on Hooks and the tab was closed, a new tab opens on General', () => {
+test('opened with no section after Hook feedback left it on Hooks and the tab was closed, a new tab opens on General', () => {
   const t = host();
   t.s.open({ sessionId: 'cx-a', section: 'hooks' });
   assert.deepEqual(t.shown, ['hooks'], 'Hook feedback opens it on Hooks');
@@ -43,7 +43,7 @@ test('opened with no section after Hook feedback had it on Hooks and the tab was
   assert.deepEqual(t.shown, ['hooks', 'general'], 'on General, not on the section the closed tab showed');
 });
 
-test('opened with no section while the tab is open on Hooks, it comes to the front on General', () => {
+test('no section asked for while the tab is open on Hooks: it comes to the front on General', () => {
   const t = host();
   t.s.open({ section: 'hooks' });
   t.s.open({});
@@ -51,7 +51,7 @@ test('opened with no section while the tab is open on Hooks, it comes to the fro
   assert.deepEqual(t.shown, ['hooks', 'general']);
 });
 
-test('a section asked for is the one shown, and a name that is no section is taken as none', () => {
+test('a section asked for is shown, and an unknown section name counts as none', () => {
   const t = host();
   t.s.open({ section: 'plugins' });
   t.s.open({ section: 'mcp' });

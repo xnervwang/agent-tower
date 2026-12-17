@@ -9,12 +9,11 @@
  * Codex's composer footer shows a control's words whole or not at all. Where the row has no room for every part whole,
  * the approval mode keeps its words where they fit, then Plan, then IDE context in the room left, as Codex's footer
  * keeps the words of its permissions and of its Plan down to a fixed width and shows IDE context's by the room it has
- * after them; where the row is no wider than 440px, the width at which Codex's footer shows only the icons of its
- * permissions and of its Plan, those two show their icons alone, and IDE context its icon alone where the row is no
- * wider than 325px, as Codex's footer writes its words on a page 393 pixels wide. The words give way only once the
- * information, Focus view and sound buttons and the context ring have gone to the line under the row (rowLayout,
- * codex-panel-cx101bar.test.js). The window step cx-tl-plan reads the row of a Codex conversation in an editor tab 346
- * to 786 pixels wide.
+ * after them. Where the row is no wider than 440px, the approval mode and Plan show their icons alone, as Codex's
+ * footer does at that width; IDE context shows its icon alone where the row is no wider than 325px, matching Codex's
+ * footer on a page 393 pixels wide. The words give way only once the information, Focus view and sound buttons and
+ * the context ring have gone to the line under the row (rowLayout, codex-panel-cx101bar.test.js). The window step
+ * cx-tl-plan reads the row of a Codex conversation in an editor tab 346 to 786 pixels wide.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -81,9 +80,9 @@ test('the 541 and 500px editor tabs of a Codex conversation, with the rows the w
      context 95.9px with its words and 28 as its icon, the approval mode 111.9px with its words and 30 as its icon, as
      Codex's permissions button, and the rest (+, /, the context ring, the information, Focus view and sound buttons, the
      send button and the gaps between them), 522.7px in all on one line, which the window reads as 522.8 (a row of 741px
-     with 218.2 between its groups): more than the 496px row at 541 and the 521px one at 566, so the three buttons and
-     the ring go to the line under it, and the 410.7px left keep every word. One line needs the official panel's 8px
-     between its groups as well (codex-panel-cx101row.test.js). */
+     with 218.2 between its groups). That is more than the row is wide in a 541px tab (496px) or a 566px one (521px),
+     so the three buttons and the ring go to the line under it, and the 410.7px left are enough for every word. One
+     line needs the official panel's 8px between its groups as well (codex-panel-cx101row.test.js). */
   const gap = 2;
   const parts = (line, off) => ({ attach: 26, slash: 26, model: 106.9, ide: off.includes('ide') ? 28 : 95.9, mode: off.includes('mode') ? 30 : 111.9, send: 28,
     ...(line ? {} : { ring: 26, info: 26, focus: 26, sound: 26 }) });
@@ -96,7 +95,7 @@ test('the 541 and 500px editor tabs of a Codex conversation, with the rows the w
   assert.deepEqual(at(741), { line: false, off: [] }, '786: one line');
 });
 
-test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button 30px wide as Codex\'s permissions button', () => {
+test('codex-chrome.css: a button whose words are hidden shows its icon alone, the approval mode in a button 30px wide as Codex\'s permissions button', () => {
   const given = rule(CHROME, GIVEN);
   assert.ok(given, 'a rule for the words given up');
   assert.equal(value(given, 'display'), 'none');
@@ -107,7 +106,7 @@ test('codex-chrome.css: given up, each shows its icon alone, the approval mode i
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');
 });
 
-test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer has its permissions and its Plan, those two show their icons alone, IDE context at 325px', () => {
+test('codex-chrome.css: the approval mode and Plan show their icons alone where the row is no wider than 440px, as in Codex\'s footer, and IDE context at 325px', () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, MODE), 'display'), 'none', 'the approval mode');

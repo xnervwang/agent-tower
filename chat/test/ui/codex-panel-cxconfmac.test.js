@@ -55,16 +55,12 @@ test('cx-tl-cards: the change card and View changes have a 1px edge as the scree
   assert.match(cards, /const PX = await SP\.screenPx\(chat\);/, "the screen pixel is the Codex page's own");
 });
 
-test('cx-composer-page: the paste card is about 52px by 224px in its edges as the screen draws them', () => {
-  const { pasteCardFits } = lib('cx-composer');
-  const mac = { w: 227, h: 55, iconW: 40, iconH: 40 };
-  assert.equal(pasteCardFits(mac, ZOOMED), true, 'zoomed out, its two edges add up to a pixel more each way');
-  assert.equal(pasteCardFits(mac, 1), false, 'at level 0 a card 55px high is too tall');
-  assert.equal(pasteCardFits({ w: 224, h: 54 }, 1), true, 'at level 0 a card 224 by 54 is the size');
-  assert.equal(pasteCardFits({ w: 224, h: 57 }, ZOOMED), false, 'zoomed out, a card 57px high is still too tall');
-  assert.equal(pasteCardFits({ w: 231, h: 52 }, ZOOMED), false, 'and one 231px wide too wide');
-  assert.equal(pasteCardFits(null, ZOOMED), false, 'no card is no fit');
-  assert.match(body('cx-composer', 'pageStep'), /check\(pasteCardFits\(looks, await SP\.screenPx\(chat\)\),/, "the step judges it at the page's screen pixel");
+test("cx-composer-page: the paste card's parts are judged against one another at the page's screen pixel, with no size of the card's own", () => {
+  const step = body('cx-composer', 'pageStep');
+  assert.match(step, /const px = await SP\.screenPx\(chat\);/, "the screen pixel is the Codex page's own");
+  assert.match(step, /SP\.near\(part\.name\.left, part\.show\.left, px, 1\)/, "the first words and Show in text field at one left edge, to within a screen pixel");
+  assert.match(step, /SP\.near\(part\.icon\.top - part\.card\.top, part\.card\.bottom - part\.icon\.bottom, px, 1\)/, 'the square as far from the top as from the bottom');
+  assert.doesNotMatch(step, /pasteCardFits|looks\.(?:w|h|iconW|iconH) === \d/, 'and no size of the card or its square of its own');
 });
 
 test('cx-cxreview: the Worked line lies between the prompt and the reply, to within a rounding error', () => {

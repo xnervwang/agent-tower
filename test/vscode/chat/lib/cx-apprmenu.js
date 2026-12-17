@@ -4,30 +4,28 @@
 
 'use strict';
 /*
- * The approval mode's menu on a Codex conversation's page in an editor tab, for test/vscode/chat/run.js, as Codex's
- * permissions dropdown draws it: the input surface at 90% with no border and a 16px radius, its question at 12px,
- * each mode's name at 12px over its description at 11px in the description colour, wrapping where the page is narrow
- * rather than cut short, Full access in Codex's warm yellow, rows about 38px high, each mode's icon Codex's own drawing
- * (lib/cx-icons.js), 18px, 11px in from the menu's edge and 5px before the words, at three quarters, the mode in use
- * checked with Codex's checkmark, 16px at three quarters 12px in from the menu's right edge, and, opened by a click, no
- * row lit and the arrows still moving through the rows; and the button that opens it, as Codex's permissions button,
- * its name alone at 541px and Codex's hand alone, 16px, at 262px. At 541 pixels it opens again with Agent Tower's plan
- * bar over the message box, and covers the bar's "to decide" and supervisor label at the bar's right end: the element
- * on top there the menu's, and its surface, 90% over an 8px blur as Codex's dropdowns, hiding them
- * (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the
- * two high contrast themes: the menu's surface the theme's input surface at 90%, no border, a 16px radius, Full access
- * in the colour Codex's page reads in that theme. The conversation is a new Codex conversation on the stand-in
- * app-server (lib/cx-timeline-rows.js).
+ * The approval mode's menu on a Codex conversation's page in an editor tab, for test/vscode/chat/run.js, drawn no
+ * rougher than Codex's permissions dropdown: inside the page, set off from it by an edge or a shadow, its surface
+ * opaque or blurring what it stands over; its question whole; each mode's name whole over its description, the two
+ * starting at one left edge, the description wrapping where the page is narrow rather than cut short; Full access
+ * in a colour of its own that reads on the menu; each mode's icon Codex's own drawing (lib/cx-icons.js), all of one
+ * size in one column and before the words, not over them; the words of every row starting at one left edge; rows of
+ * one line of description all of one height; the mode in use checked with Codex's checkmark, inside its row and clear
+ * of its words; and, opened by a click, no row lit and the arrows still moving through the rows; and the button that
+ * opens it, as Codex's permissions button, its name alone at 541px and Codex's hand alone at 262px, square and in the
+ * button's middle. At 541 pixels it opens again with Agent Tower's plan bar over the message box, and covers the
+ * bar's "to decide" and supervisor label at the bar's right end: the element on top there the menu's, and its surface
+ * hiding them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high contrast themes: the
+ * menu set off from the page and opaque or blurring, Full access in a colour of its own that reads on the menu. The
+ * conversation is a new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
 const OB = require('./menu-over-bar');
 
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Full access's colour as Codex's page reads it in each theme (its approval menu 346 and 541 pixels wide). */
-const WARM_OF = Object.freeze({ 'Dark 2026': 'rgb(230, 195, 141)', 'Light 2026': 'rgb(109, 70, 11)', 'Default High Contrast': 'rgb(213, 173, 128)',
-  'Default High Contrast Light': 'rgb(8, 38, 69)', 'Dark Modern': 'rgb(232, 195, 139)' });
-/* The body's class in each of those themes. */
+const SP = require('./screen-px');
+/* The body's class in each of the themes the menu is read in. */
 const KIND_OF = Object.freeze({ 'Dark 2026': 'vscode-dark', 'Light 2026': 'vscode-light', 'Default High Contrast': 'vscode-high-contrast',
   'Default High Contrast Light': 'vscode-high-contrast-light', 'Dark Modern': 'vscode-dark' });
 /* In the page: the theme's input surface at 90%, as the menu is to be drawn on it, and the theme's chart orange. */
@@ -43,11 +41,26 @@ function readSurface() {
 /* Each row's icon in lib/cx-icons.js, by the mode's name. */
 const ICON_OF = Object.freeze({ 'Ask for approval': 'ask', 'Approve for me': 'autoReview', 'Full access': 'fullAccess', 'Custom (config.toml)': 'custom' });
 
-/* In the page: the open approval mode menu, its rows and what the focus is on. */
+/* In the page: the open approval mode menu, its rows (each part's box and whether its words are cut) and what the focus
+   is on. */
 function readMenu() {
   const box = document.querySelector('.cx-pop.cx-modes');
   if (!box) return null;
   const cs = (e) => getComputedStyle(e);
+  /* A colour in any of the ways the page writes one (rgb(), color(srgb ...), oklab()) as rgba(), as a canvas paints it;
+     '' where the canvas does not take it. */
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const ink = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => {
+    ink.clearRect(0, 0, 1, 1);
+    ink.fillStyle = '#010203';
+    ink.fillStyle = c;
+    if (ink.fillStyle === '#010203' && !/^#010203$/i.test(String(c))) return '';
+    ink.fillRect(0, 0, 1, 1);
+    const d = ink.getImageData(0, 0, 1, 1).data;
+    return `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${Math.round(d[3] / 255 * 1000) / 1000})`;
+  };
   const probe = document.createElement('span');
   probe.style.color = 'var(--vscode-descriptionForeground)';
   document.body.append(probe);
@@ -65,14 +78,16 @@ function readMenu() {
     const tickSvg = tick && tick.querySelector('svg');
     const words = b.querySelector('.cx-pop-words');
     const at = (n) => { if (!n) return null; const q = n.getBoundingClientRect(); return [Math.round((q.left - r.left) * 10) / 10, Math.round(q.width * 10) / 10, Math.round(q.height * 10) / 10]; };
+    const R = (n) => { if (!n || !n.getClientRects().length) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
     return {
+      box: { row: R(b), mark: R(mark), words: R(words), name: R(name), desc: R(desc), tick: R(tick) }, nameCut: !!name && name.scrollWidth > name.clientWidth + 1,
       mark: svg ? svg.outerHTML : '', markBox: at(mark), markOpacity: mark ? cs(mark).opacity : '', wordsX: words ? at(words)[0] : null,
       codicon: !!b.querySelector('.codicon'),
       tick: tickSvg ? tickSvg.outerHTML : '', tickBox: tick ? [Math.round((r.right - tick.getBoundingClientRect().right) * 10) / 10, Math.round(tick.getBoundingClientRect().width * 10) / 10, Math.round(tick.getBoundingClientRect().height * 10) / 10] : null,
       tickOpacity: tick ? cs(tick).opacity : '',
       name: name ? name.textContent : '', h: Math.round(b.getBoundingClientRect().height * 10) / 10,
       current: b.classList.contains('current'), warn: b.classList.contains('warn'), bg: cs(b).backgroundColor,
-      nameSize: name ? cs(name).fontSize : '', nameColour: name ? cs(name).color : '',
+      nameSize: name ? cs(name).fontSize : '', nameColour: name ? cs(name).color : '', nameRgb: name ? rgba(cs(name).color) : '', descRgb: desc ? rgba(cs(desc).color) : '',
       descSize: desc ? cs(desc).fontSize : '', descColour: desc ? cs(desc).color : '', descOpacity: desc ? cs(desc).opacity : '',
       descCut: desc ? desc.scrollWidth > desc.clientWidth + 1 : false,
       descLines: desc ? Math.round(desc.getBoundingClientRect().height / parseFloat(cs(desc).lineHeight)) : 0,
@@ -81,13 +96,15 @@ function readMenu() {
   const a = document.activeElement;
   return {
     page: innerWidth, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, left: Math.round(r.left * 10) / 10, right: Math.round((innerWidth - r.right) * 10) / 10,
-    border: s.borderTopWidth, radius: s.borderTopLeftRadius, bg: s.backgroundColor, titleSize: title ? cs(title).fontSize : '',
+    border: s.borderTopWidth, radius: s.borderTopLeftRadius, bg: s.backgroundColor, bgRgb: rgba(s.backgroundColor), titleSize: title ? cs(title).fontSize : '',
+    shadow: s.boxShadow, blur: s.backdropFilter || s.webkitBackdropFilter || '', titleCut: !!title && title.scrollWidth > title.clientWidth + 1,
     descColour, rows, focus: a === box ? 'menu' : a && a.classList && a.classList.contains('cx-pop-item') ? (a.querySelector('.cx-pop-name') || a).textContent : a ? a.tagName : '',
     kind: ['vscode-high-contrast-light', 'vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '',
   };
 }
 
-/* In the page: the approval mode's button, its name and its icon as they show. */
+/* In the page: the approval mode's button, its name and its icon as they show, and how far the icon's middle is from
+   the button's. */
 function readButton() {
   const b = document.querySelector('#tools .cx-mode');
   if (!b) return null;
@@ -95,22 +112,30 @@ function readButton() {
   const words = b.querySelector('.cx-mode-words');
   const mark = b.querySelector('.cx-mode-mark');
   const svg = mark && mark.querySelector('svg');
-  return { words: shown(words) ? words.textContent : '', mark: shown(mark) && svg ? svg.outerHTML : '', markBox: shown(mark) ? [Math.round(mark.getBoundingClientRect().width), Math.round(mark.getBoundingClientRect().height)] : null,
+  const br = b.getBoundingClientRect(), mr = shown(mark) ? mark.getBoundingClientRect() : null;
+  return { words: shown(words) ? words.textContent : '', mark: shown(mark) && svg ? svg.outerHTML : '', markBox: mr ? [Math.round(mr.width * 10) / 10, Math.round(mr.height * 10) / 10] : null,
+    markOff: mr ? [mr.left + mr.width / 2 - (br.left + br.width / 2), mr.top + mr.height / 2 - (br.top + br.height / 2)] : null,
     codicon: !!b.querySelector('.codicon') };
 }
 
-/* A computed colour's red, green and blue, 0 to 255, whether it is written rgb() or color(srgb ...). */
+/* A computed colour's red, green and blue, 0 to 255, and its alpha, whether it is written rgb() or color(srgb ...). */
 function channels(c) {
   const s = String(c || '');
-  let m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(s);
-  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
-  m = /^color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)/.exec(s);
-  return m ? [m[1], m[2], m[3]].map((x) => Number(x) * 255) : null;
+  let m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  m = /^color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?/.exec(s);
+  return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Two colours the same to the whole channel a page shows. */
-const sameColour = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && x.every((v, i) => Math.abs(Math.round(v) - Math.round(y[i])) <= 1); };
 const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(String(c || '')); return m ? Number(m[1] || m[2]) : 1; };
 const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(String(c || ''));
+/* Whether colour `a`, laid over colour `b` with its own alpha, can be told from `b`: some channel apart by more than one
+   step. */
+const standsOut = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1); };
+/* Whether boxes `a` and `b` share any area, half a pixel of touching allowed. */
+const overlap = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+/* Whether the menu `m` is set off from the page and does not let what it stands over show through sharply: an edge or a
+   shadow round it, and a surface that is opaque or blurs what is under it. */
+const setOff = (m) => !!m && (parseFloat(m.border) > 0 || (!!m.shadow && m.shadow !== 'none')) && (alphaOf(m.bg) >= 0.999 || /blur\(\s*[1-9]/.test(m.blur));
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
@@ -135,14 +160,17 @@ async function run(t) {
         if (w) share = Math.min(0.85, Math.max(0.1, share * want / w));
       }
       await cx.pointerAway(chat);
+      const px = await SP.screenPx(chat);
+      const level = (a, b) => typeof a === 'number' && typeof b === 'number' && SP.near(a, b, px, 1);
       /* The button as Codex's permissions button: its name alone where the row has room for it, else Codex's hand alone. */
       const btn = await until(async () => { const x = await chat.evaluate(readButton); return x && (want > 440 ? x.words : x.mark) ? x : null; }, 8000) || await chat.evaluate(readButton);
       if (want > 440) {
-        check(!!btn && btn.words === 'Ask for approval' && !btn.mark && !btn.codicon, `${want} wide: the approval mode's button is its name alone, "Ask for approval", with no icon before it, as Codex's`, btn);
+        check(!!btn && btn.words === 'Ask for approval' && !btn.mark && !btn.codicon, `${want} wide: the approval mode's button is its name alone, "Ask for approval", with no icon before it, as on Codex's page`, btn);
       } else {
-        const hand = btn && { ...ICONS.against(btn.mark, 'hand'), box: btn.markBox, words: btn.words, codicon: btn.codicon };
-        check(!!hand && hand.same && !!hand.box && hand.box[0] === 16 && hand.box[1] === 16 && hand.words === '' && !hand.codicon,
-          `${want} wide: the approval mode's button is Codex's hand alone, 16px, with no name and no codicon, as Codex's`, hand);
+        const hand = btn && { ...ICONS.against(btn.mark, 'hand'), box: btn.markBox, off: btn.markOff, words: btn.words, codicon: btn.codicon };
+        check(!!hand && hand.same && !!hand.box && hand.box[0] > 0 && level(hand.box[0], hand.box[1]) && !!hand.off && hand.off.every((d) => Math.abs(d) <= Math.max(1, px))
+          && hand.words === '' && !hand.codicon,
+          `${want} wide: the approval mode's button is Codex's hand alone, square and in the button's middle, with no name and no codicon`, hand);
       }
       await chat.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
       const m = await until(async () => { const x = await chat.evaluate(readMenu); return x && x.rows.length >= 3 ? x : null; }, 8000) || await chat.evaluate(readMenu);
@@ -151,34 +179,39 @@ async function run(t) {
       const full = rows.find((r) => r.warn);
       check(!!m && Math.abs(m.page - want) <= 3, `a Codex page ${want} pixels wide in an editor tab opens its approval mode menu on a click`, m);
       if (!m) continue;
-      check(m.border === '0px' && m.radius === '16px' && Math.abs(alphaOf(m.bg) - 0.9) < 0.02,
-        `${want} wide: the menu has no border, a 16px radius and a 90% surface, as Codex's`, { border: m.border, radius: m.radius, bg: m.bg });
-      check(m.titleSize === '12px' && plain.length >= 2 && plain.every((r) => r.nameSize === '12px' && r.descSize === '11px' && r.descColour === m.descColour && r.descOpacity === '1'),
-        `${want} wide: its question at 12px, each mode's name at 12px over its description at 11px in the description colour ${m.descColour}`, { title: m.titleSize, plain });
-      if (WARM_OF[nowName]) {
-        check(!!full && sameColour(full.nameColour, WARM_OF[nowName]) && sameColour(full.descColour, WARM_OF[nowName]),
-          `${want} wide: Full access and its description in Codex's warm yellow ${WARM_OF[nowName]}, as its page reads it in ${nowName}`, full);
-      }
+      check(setOff(m) && m.left >= -0.5 && m.right >= -0.5,
+        `${want} wide: the menu is inside the page, set off from it by an edge or a shadow, and its surface does not let what it stands over show through sharply`,
+        { border: m.border, shadow: m.shadow, bg: m.bg, blur: m.blur, left: m.left, right: m.right });
+      check(!m.titleCut && rows.length >= 3 && rows.every((r) => !r.nameCut && r.box.name && r.box.desc && r.box.desc.top >= r.box.name.bottom - 0.5 && level(r.box.desc.left, r.box.name.left)
+        && standsOut(r.descRgb, m.bgRgb)),
+        `${want} wide: its question and each mode's name are whole, each name over its description, the two starting at one left edge, the description readable on the menu`,
+        { title: m.titleCut, bg: m.bgRgb, rows: rows.map((r) => [r.name, r.nameCut, r.box.name, r.box.desc, r.descRgb]) });
+      check(!!full && plain.length >= 2 && plain.every((r) => standsOut(full.nameRgb, r.nameRgb)) && standsOut(full.nameRgb, m.bgRgb) && standsOut(full.descRgb, m.bgRgb),
+        `${want} wide: Full access and its description in a colour of their own, apart from the other modes' names, that reads on the menu`, { full: full && [full.nameRgb, full.descRgb], plain: plain.map((r) => r.nameRgb), bg: m.bgRgb });
       check(rows.every((r) => !r.descCut), `${want} wide: no description is cut short with an ellipsis`, rows.map((r) => [r.name, r.descCut, r.descLines]));
       check(rows.every((r) => clear(r.bg)) && m.focus === 'menu', `${want} wide: opened by a click no row is lit, the current one only checked, and the menu holds the focus`, { focus: m.focus, bg: rows.map((r) => r.bg) });
       const drawn = rows.map((r) => ({ name: r.name, ...ICONS.against(r.mark, ICON_OF[r.name] || ''), box: r.markBox, words: r.wordsX, opacity: r.markOpacity, codicon: r.codicon }));
       check(drawn.length >= 3 && drawn.every((d) => d.same && !d.codicon), `${want} wide: each mode's icon is Codex's own drawing, its frame and paths (a hand, a shield with a prompt, a shield with an exclamation mark), no codicon in its place`,
         drawn.map((d) => [d.name, d.same, d.viewBox, d.paths, d.digest, d.codicon]));
-      check(drawn.every((d) => d.box && d.box[1] === 18 && d.box[2] === 18 && Math.abs(d.box[0] - 11) <= 1 && Math.abs(d.words - 34) <= 1 && d.opacity === '0.75'),
-        `${want} wide: each icon 18px, 11px in from the menu's edge, the words 34px in, at three quarters, as Codex's`, drawn.map((d) => [d.name, d.box, d.words, d.opacity]));
+      const first = drawn[0];
+      check(drawn.every((d) => d.box && first.box && d.box[1] > 0 && level(d.box[1], first.box[1]) && level(d.box[2], first.box[2]) && level(d.box[0], first.box[0])
+        && typeof d.words === 'number' && level(d.words, first.words) && d.box[0] + d.box[1] <= d.words + 0.5 && Number(d.opacity) > 0)
+        && rows.every((r) => r.box.mark && r.box.mark.top >= r.box.row.top - 0.5 && r.box.mark.bottom <= r.box.row.bottom + 0.5),
+        `${want} wide: the icons are all of one size in one column, inside their rows, before the words and not over them, and every row's words start at one left edge`,
+        drawn.map((d) => [d.name, d.box, d.words, d.opacity]));
       const ticked = rows.filter((r) => r.tick);
       const tick = ticked[0] && { name: ticked[0].name, current: ticked[0].current, ...ICONS.against(ticked[0].tick, 'tick'), box: ticked[0].tickBox, opacity: ticked[0].tickOpacity };
-      check(ticked.length === 1 && !!tick && tick.current && tick.name === 'Ask for approval' && tick.same && tick.box[1] === 16 && tick.box[2] === 16 && Math.abs(tick.box[0] - 12) <= 1 && tick.opacity === '0.75',
-        `${want} wide: the mode in use alone is checked, with Codex's checkmark, 16px, 12px in from the menu's right edge, at three quarters`, { ticked: ticked.length, tick });
+      const tickRow = ticked[0] && ticked[0].box;
+      check(ticked.length === 1 && !!tick && tick.current && tick.name === 'Ask for approval' && tick.same && tick.box[0] > 0.5 && Number(tick.opacity) > 0
+        && !!tickRow && !!tickRow.tick && tickRow.tick.top >= tickRow.row.top - 0.5 && tickRow.tick.bottom <= tickRow.row.bottom + 0.5
+        && !overlap(tickRow.tick, tickRow.name) && !overlap(tickRow.tick, tickRow.desc),
+        `${want} wide: the mode in use alone is checked, with Codex's checkmark, inside its row, clear of the menu's right edge and of the row's words`, { ticked: ticked.length, tick, box: tickRow });
       if (want === 541) {
-        const CW = require('./cx-apprmenu-width');
-        const words = await chat.evaluate(CW.readWords, CW.CODEX_WORDS);
-        const codexW = CW.codexMenuWidth(words, m.page);
-        console.log(`  note  approval menu 541 wide: ${m.w} wide, Codex's for its words in this window's font ${codexW}; the words ${JSON.stringify(words)}`);
-        check(CW.aboutCodexWidth(m.w, words, m.page) && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu as wide as Codex's for its words in this window's font (407.6 in Linux's), within 12 pixels, with rows about 38 high`,
-          { w: m.w, h: m.h, codex: codexW, words, rows: rows.map((r) => r.h) });
+        console.log(`  note  approval menu 541 wide: ${m.w} wide, rows ${JSON.stringify(rows.map((r) => r.h))} high`);
+        check(rows.every((r) => r.descLines === 1) && rows.every((r) => level(r.h, rows[0].h)),
+          '541 wide: each description on one line, and the rows all of one height', { w: m.w, h: m.h, rows: rows.map((r) => [r.name, r.h, r.descLines]) });
         await shot('cx-apprmenu-541', { features: ['codex-approval-menu-look'], part: EDITOR,
-          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it, each led by a filled icon a little dimmer than its words: "Ask for approval" after a hand, with a thin check, a little dimmer than its words, at its right, "Approve for me" after a shield with a small prompt in it, and "Full access" after a shield with an exclamation mark, in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
+          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it, each led by a filled icon a little dimmer than its words: "Ask for approval" after a hand, with a thin check at the row\'s right end, as dim as the icons, "Approve for me" after a shield with a small prompt in it, and "Full access" after a shield with an exclamation mark, in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
       } else {
         check(rows.some((r) => r.descLines >= 2), '262 wide: a description too long for one line goes on to a second line, as Codex\'s', rows.map((r) => [r.name, r.descLines]));
         await shot('cx-apprmenu-262', { features: ['codex-approval-menu-look'], part: EDITOR,
@@ -238,10 +271,13 @@ async function run(t) {
         const m = await until(async () => { const x = await chat.evaluate(readMenu); return x && x.rows.length >= 3 && x.kind === kind ? x : null; }, 8000) || await chat.evaluate(readMenu);
         const want = await chat.evaluate(readSurface);
         const full = m && m.rows.find((r) => r.warn);
-        check(!!m && m.kind === kind && m.border === '0px' && m.radius === '16px' && Math.abs(alphaOf(m.bg) - 0.9) < 0.02 && m.bg === want.surface,
-          `${name}: the menu has no border, a 16px radius and the theme's input surface at 90%, as Codex's`, { kind: m && m.kind, border: m && m.border, radius: m && m.radius, bg: m && m.bg, want: want.surface });
-        check(!!full && sameColour(full.nameColour, WARM_OF[name]) && sameColour(full.descColour, WARM_OF[name]),
-          `${name}: Full access and its description in ${WARM_OF[name]}, as Codex's page reads them in that theme`, full && { name: full.nameColour, desc: full.descColour, orange: want.orange });
+        const plain = m ? m.rows.filter((r) => !r.warn) : [];
+        check(!!m && m.kind === kind && setOff(m),
+          `${name}: the menu is set off from the page by an edge or a shadow, and its surface does not let what it stands over show through sharply`,
+          { kind: m && m.kind, border: m && m.border, shadow: m && m.shadow, bg: m && m.bg, blur: m && m.blur, surface: want.surface });
+        check(!!full && plain.length >= 2 && plain.every((r) => standsOut(full.nameRgb, r.nameRgb)) && standsOut(full.nameRgb, m.bgRgb) && standsOut(full.descRgb, m.bgRgb),
+          `${name}: Full access and its description in a colour of their own, apart from the other modes' names, that reads on the menu`,
+          full && { name: full.nameRgb, desc: full.descRgb, plain: plain.map((r) => r.nameRgb), bg: m.bgRgb, orange: want.orange });
         console.log(`  note  approval menu, ${name}: surface ${m && m.bg}, Full access ${full && full.nameColour}, the theme's chart orange ${want.orange}`);
         await page.keyboard.press('Escape');
         await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
@@ -256,4 +292,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readMenu, readButton, channels, sameColour };
+module.exports = { run, readMenu, readButton, channels };

@@ -7,8 +7,8 @@
  * A Codex sub-agent that asks to run a command once the turn of the parent that started it is over, on the parent's
  * page: the request card names the sub-agent and the background agents panel is put away under it; answered, the panel
  * lists the sub-agent again, with Stop all, and the parent shows no turn at work (no Working line, the send button);
- * after Stop all the panel goes with the stopped sub-agent and the parent still runs nothing, and the message box no
- * longer asks for an agent tagged, as it does while the panel shows one. Then a sub-agent that asks
+ * after Stop all the panel goes away with the stopped sub-agent, the parent still runs nothing, and the message box
+ * stops asking to tag an agent, which it does only while the panel shows one. Then a sub-agent that asks
  * while its parent's turn runs, and the turn ends: the card stays open after that turn, with its answers, and answered,
  * the panel is back and the parent runs nothing. The events are those the Codex engine gives for each order on the
  * stand-in app-server (test/fake-codex/cxbgstop.js, "bgask spawn" and "bgask inturn").
@@ -42,15 +42,15 @@ const ASK_IN_TURN = { type: 'permission', requestId: '1000', toolId: 'cmd-sleep'
     choices: [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }] } };
 const IN_TURN = [...SPAWN.slice(0, -2), ASK_IN_TURN, ...SPAWN.slice(-2)];
 const ANSWERED_IN_TURN = { type: 'permissionSettled', requestId: '1000', decision: 'allowOnce', choice: 'accept' };
-/* The message box's words while a sub-agent shows over it, Codex's own, and once none does, the words every page's idle
-   box has (chat.js). */
+/* The message box's placeholder: Codex's own words while a sub-agent shows over it, and the idle words every page uses
+   once none does (chat.js). */
 const TAG_WORDS = 'Ask for follow up changes or @ to tag an agent';
 const IDLE_WORDS = 'Ask Codex';
 const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Hume', status: active ? 'active' : 'done' }] });
 
 /* What the parent's page shows: the request card's tag and the answers of the open one, the panel (its line, whether it
-   is open, its rows and Stop all), the Working line of a turn at work, which of send and stop the message box shows,
-   and the message box's placeholder. */
+   is open, its rows and Stop all), the Working line shown while a turn runs, whether the message box shows send or
+   stop, and the message box's placeholder. */
 function readPage() {
   const vis = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -103,7 +103,7 @@ async function run(t) {
     check(open.placeholder === TAG_WORDS, `while the panel shows the sub-agent the message box says "${TAG_WORDS}"`, open.placeholder);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-1-answered', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row and the reply "A sub-agent is sleeping."; over the message box the panel opened, "1 background agent (@ to tag agents)" with a square stop button at its right, and one row under it: a mark, Hume and "is working". No Working line in the log, and the message box, empty, reads "Ask for follow up changes or @ to tag an agent" and shows the send arrow, not a stop button.' });
+      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row and the reply "A sub-agent is sleeping."; over the message box the panel opened, "1 background agent (@ to tag agents)" with a square stop button at its right, and one row under it: a mark, Hume and "is working". No Working line in the log, and the empty message box reads "Ask for follow up changes or @ to tag an agent" and shows the send arrow, not a stop button.' });
 
     /* ── Stop all ── */
     await chat.click('.cx-agents-stop', { timeout: 5000 }).catch(() => {});
@@ -114,10 +114,10 @@ async function run(t) {
     check(!gone.panel, 'after Stop all the panel goes with the stopped sub-agent', gone);
     check(!gone.working && gone.send && !gone.stop, 'and the parent still runs nothing: no Working line, the send button', gone);
     const said = await until(() => chat.evaluate(readPage).then((r) => (r.placeholder === IDLE_WORDS ? r : null)), 5000) || await chat.evaluate(readPage);
-    check(said.placeholder === IDLE_WORDS, `and with the panel gone the message box no longer asks for an agent tagged: "${IDLE_WORDS}"`, said.placeholder);
+    check(said.placeholder === IDLE_WORDS, `with the panel gone the message box stops asking to tag an agent and says "${IDLE_WORDS}"`, said.placeholder);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-2-stopped', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'The same Codex conversation after Stop all: no background agents panel over the message box, no Working line in the log, and the message box, empty, reads "Ask Codex" with no word of tagging an agent and shows the send arrow, not a stop button.' });
+      expect: 'The same Codex conversation after Stop all: no background agents panel over the message box, no Working line in the log, and the empty message box reads "Ask Codex" and shows the send arrow, not a stop button.' });
 
     /* ── asked while the parent's turn runs, which then ends ── */
     await post(chat, view(IN_TURN));

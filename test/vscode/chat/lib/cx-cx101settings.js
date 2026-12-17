@@ -5,17 +5,25 @@
 'use strict';
 /*
  * Codex's suggestion of settings on a Codex page, for test/vscode/chat/run.js on the fake backend: a new Codex
- * conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a turn that asks it posted to its
- * page the way the extension posts one, then the same turn with it answered.
+ * conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a turn that asks for settings
+ * posted to its page the way the extension posts one, then the same turn with the question answered.
  *
  *   cx-cx101settings  the card waits under Work locally, in the message box's place: the box's words out of the page,
- *                     the information and sound buttons and the context ring under the card at its left edge; the
+ *                     the information and sound buttons and the context ring under the card at its left edge, as tall
+ *                     as each other and level, none over another; the
  *                     card's words as Codex's page words them; in the log "codex_settings requests information" while
  *                     it waits and "codex_settings requested information" once answered, as Codex's page draws a line
  *                     for each MCP server's form; then an MCP server's own form (docs) in the same place with the same
  *                     row under it, and two forms waiting at once: one card over the box, the latest, the other's line
  *                     in the log until the first is answered; a question of Codex's own and an approval waiting at
- *                     once: one card at a time, the question first, the approval once it is answered
+ *                     once: one card at a time, the question first, the approval once it is answered; the question
+ *                     over the box exactly as wide as the box, its × whole on the page and the point in the middle of
+ *                     the × the ×'s own, on pages 262, 393 and 541 pixels wide and as wide as the editor, in a dark
+ *                     and a light theme, and the row of the command held back behind the question with whole words on
+ *                     each line of its command, which has the room its row leaves it and crosses neither Command nor
+ *                     the arrow, its Copy command, pointed at on the page 262 pixels wide, clear of both; then on that
+ *                     page the rows of a read, a search, a command that printed nothing, a long one and a failed one,
+ *                     each the same, its Copy command clear of its exit code too
  */
 const cx = require('./cx-timeline-rows');
 
@@ -34,7 +42,8 @@ function readSettings() {
   const kept = ['infoBtn', 'sound', 'ring'].map(inRow);
   const others = tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [];
   const lines = [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim());
-  /* Where the line's words start against the reply's, and whether its row has a timeline dot. */
+  /* Where the line's text starts compared with the text of Codex's reply, and whether the line's row has a timeline
+     dot. */
   const lineAt = (() => { const n = [...document.querySelectorAll('#log .cx-form-wait .cx-line-label, #log .cx-form-line .cx-line-label')].find((x) => box(x).shown); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const replyAt = (() => { const n = [...document.querySelectorAll('#log .msg.reply .md')].pop(); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const done = document.querySelector('#log .question.cx-form-done');
@@ -46,17 +55,16 @@ function readSettings() {
     order: dock ? [...dock.children].filter((n) => n === card || n === where || n === composer).map((n) => (n === card ? 'card' : n === where ? 'where' : 'box')) : [],
     kept, others, lines,
     title: title ? title.textContent : null, sub: sub ? sub.textContent : null,
-    /* Where the card is: the dock's children and the card's ancestors, for a reading that finds it elsewhere. */
+    /* Where the card is: the dock's children and the card's ancestors. */
     dockKids: dock ? [...dock.children].map((n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''}`) : [],
     cardPath: (() => { const c = document.querySelector('.cx-settings-card'); const out = []; for (let n = c; n && n !== document.body; n = n.parentElement) out.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}`); return out; })(),
     slots: [...document.querySelectorAll('#log .q-slot')].map((n) => ({ hidden: n.hidden, cls: n.className, text: n.textContent.trim() })),
-    /* The page scrolls sideways when something is wider than it. */
     lineAt, replyAt, dot,
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
 }
 
-/* The turn that asks for the settings, and once answered (`action`) the same turn with its answer. */
+/* The events of the turn that asks for the settings; with `action`, the same turn after the answer. */
 function events(at, action) {
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
@@ -94,8 +102,8 @@ function readForms() {
   };
 }
 
-/* A turn that asks with an MCP server's form (docs); `two`, with Codex's suggestion of settings asked before it;
-   `answered`, the form answered. */
+/* A turn that asks with an MCP server's form (docs). With `two`, Codex's suggestion of settings is asked first; with
+   `answered`, the form has been answered. */
 function formEvents(at, { two = false, answered = false } = {}) {
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
@@ -111,8 +119,8 @@ function formEvents(at, { two = false, answered = false } = {}) {
   return out;
 }
 
-/* In the page: the requests that wait and are shown (in the dock or in the log), those held back in the log, the
-   rows of the log, and the box's words. */
+/* In the page: the waiting requests that are shown (in the dock or in the log), those held back in the log, the
+   log's rows, and the text in the message box. */
 function readAsks() {
   const shown = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && r.height > 0 && !n.hidden; };
   const dock = document.getElementById('dock');
@@ -124,12 +132,38 @@ function readAsks() {
     input: shown(document.getElementById('input')),
   };
 }
+/* In the page: the question of Codex's own waiting over the message box and the box, their sides; the question's ×,
+   whether all of it is on the page and whose the point in the middle of it is; the theme's kind; and how far the page
+   scrolls sideways. */
+function readAskFit() {
+  const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10 }; };
+  const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0 && getComputedStyle(n).visibility !== 'hidden';
+  const named = (n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).join('.')}` : ''}`;
+  const card = document.querySelector('#dock > .question.cc-ask.docked:not(.settled)');
+  const composer = document.getElementById('composer');
+  const close = card ? card.querySelector('.q-card-close') : null;
+  const x = shown(close) ? box(close) : null;
+  const at = x ? document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2) : null;
+  const kind = ['vscode-high-contrast-light', 'vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '';
+  return {
+    page: innerWidth, kind, card: shown(card) ? box(card) : null, box: shown(composer) ? box(composer) : null, close: x,
+    closeWhole: !!x && x.left >= 0 && x.right <= innerWidth && x.top >= 0 && x.bottom <= innerHeight,
+    closeOwn: !!at && (at === close || close.contains(at)), at: at ? named(at) : null,
+    sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
+  };
+}
+/* The question's sides within 1px of the box's, and its × all on the page, the point in its middle the ×'s own: a ×
+   the page's side cuts still has its middle on the page while less than half of it is past the side. */
+const askFits = (r) => !!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1 && r.closeWhole && r.closeOwn;
+/* The pages the question is read on: 0 for the editor's own width. */
+const ASK_WIDTHS = [262, 393, 541, 0];
+const ASK_THEMES = [['Dark 2026', 'vscode-dark'], ['Light 2026', 'vscode-light']];
 const ASK = 'Which date format should the report use?';
 const ASK_SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
   oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
 const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
-/* A turn that asks to run a command, then asks Codex's own question (request_user_input); `answered`, the question
-   answered. */
+/* A turn that asks to run a command, then asks Codex's own question (request_user_input). With `answered`, the
+   question has been answered. */
 function askEvents(at, { answered = false } = {}) {
   const out = [
     { type: 'userMessage', text: 'Write the monthly report.', at: at(1) }, { type: 'turnStart', turnId: 'q1', at: at(1) },
@@ -142,9 +176,132 @@ function askEvents(at, { answered = false } = {}) {
   return out;
 }
 
+/* Whether the row's parts `kept` that show stand level as a row of one kind of button: each as tall as the first, to
+   within 1px, their middles on one line, to within 1px. A part drawn taller or dropped half a line fails. */
+const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
+  && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
+/* In the page: each call's row in the log, its head's parts (their boxes and the styles that place them), the lines its
+   words (`.tool-summary`) are drawn on and the room the row leaves them: the head's width after where the words start,
+   less the gap before each part laid out after them (one with no words, say an empty state, still has its gap) and
+   the width of each of those that is shown. A part laid out but not shown (a visibility: hidden button) is given no
+   width, so one taking room unseen leaves the words less than the room. */
+function readCallRows() {
+  const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, width: Math.round(r.width * 10) / 10 }; };
+  const drawn = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
+  const seen = (n) => drawn(n) && getComputedStyle(n).visibility !== 'hidden';
+  const named = (n) => `${n.tagName.toLowerCase()}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).join('.')}` : ''}`;
+  const rows = [...document.querySelectorAll('#log .tool.tl')].filter((n) => seen(n) && n.querySelector(':scope > .tool-head > .tool-summary'));
+  return rows.map((row) => {
+    const head = row.querySelector(':scope > .tool-head');
+    const summary = head.querySelector(':scope > .tool-summary');
+    const hs = getComputedStyle(head);
+    const at = box(head);
+    const end = at.right - parseFloat(hs.paddingRight || '0') - parseFloat(hs.borderRightWidth || '0');
+    const gap = parseFloat(hs.columnGap) || 0;
+    /* Each character's line, by the top of its box. */
+    const lines = [];
+    const range = document.createRange();
+    const walk = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
+    let textWidth = 0;
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      for (let i = 0; i < t.data.length; i++) {
+        range.setStart(t, i); range.setEnd(t, i + 1);
+        const r = range.getClientRects()[0];
+        if (!r) continue;
+        textWidth += r.width;
+        let line = lines.find((l) => Math.abs(l.top - r.top) <= 2);
+        if (!line) { line = { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, text: '' }; lines.push(line); }
+        line.text += t.data[i];
+      }
+    }
+    lines.sort((a, b) => a.top - b.top);
+    const words = summary.textContent.trim().split(/\s+/).filter(Boolean);
+    const sum = box(summary);
+    const parts = [...head.children].map((n) => {
+      const c = getComputedStyle(n);
+      return { part: named(n), text: n.textContent.trim().slice(0, 24), hidden: n.hidden, drawn: drawn(n), seen: seen(n), ...box(n),
+        display: c.display, visibility: c.visibility, order: c.order, flex: `${c.flexGrow} ${c.flexShrink} ${c.flexBasis}`, minWidth: c.minWidth,
+        marginLeft: c.marginLeft, whiteSpace: c.whiteSpace, overflowWrap: c.overflowWrap, textOverflow: c.textOverflow };
+    });
+    const kids = [...head.children];
+    const place = (n) => [Number(getComputedStyle(n).order) || 0, kids.indexOf(n)];
+    const [so, si] = place(summary);
+    const after = kids.filter((n) => {
+      if (n === summary || !n.getClientRects().length || getComputedStyle(n).position === 'absolute') return false;
+      const [o, i] = place(n);
+      return o > so || (o === so && i > si);
+    });
+    const room = end - sum.left - after.reduce((w, n) => w + gap + (seen(n) ? n.getBoundingClientRect().width : 0), 0);
+    /* The words, the state at the row's right and its arrow, where they cross. */
+    const own = [['words', summary], ['state', head.querySelector(':scope > .tool-state')], ['arrow', head.querySelector(':scope > .chev')]].filter(([, n]) => seen(n));
+    const overlaps = [];
+    for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) {
+      const a = own[i][1].getBoundingClientRect(), b = own[j][1].getBoundingClientRect();
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) overlaps.push(`${own[i][0]}/${own[j][0]}`);
+    }
+    /* Copy command: whether it is shown, its box, whether the point in its middle is its own, whether all of it is in
+       the head, and which of the state, the arrow and the exit code it crosses. */
+    const copyNode = head.querySelector(':scope > .tool-copy:not([hidden])');
+    const copy = copyNode && seen(copyNode) ? (() => {
+      const c = copyNode.getBoundingClientRect();
+      const hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
+      const crosses = [['state', head.querySelector(':scope > .tool-state')], ['arrow', head.querySelector(':scope > .chev')], ['exit code', head.querySelector(':scope > .exit-code')]]
+        .filter(([, n]) => seen(n)).filter(([, n]) => { const b = n.getBoundingClientRect(); return Math.min(c.right, b.right) - Math.max(c.left, b.left) > 0.5 && Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top) > 0.5; }).map(([w]) => w);
+      return { ...box(copyNode), own: !!hit && (hit === copyNode || copyNode.contains(hit)), inside: c.left >= at.left - 0.5 && c.right <= at.right + 0.5, crosses };
+    })() : null;
+    const mid = (at.top + at.bottom) / 2;
+    return {
+      cls: String(row.className), name: (head.querySelector(':scope > .tool-name') || {}).textContent || '', words: summary.textContent.trim(),
+      page: innerWidth, head: at, end: Math.round(end * 10) / 10, gap, summary: sum, textWidth: Math.round(textWidth * 10) / 10, room: Math.round(room * 10) / 10,
+      lines: lines.map((l) => l.text), wordsWhole: lines.map((l) => l.text.trim()).filter(Boolean).join(' ') === words.join(' '),
+      overlaps, parts, copy,
+      log: (() => { const l = document.getElementById('log'); if (!l) return null; const c = getComputedStyle(l); return { ...box(l), paddingRight: c.paddingRight, scrollbar: l.offsetWidth - l.clientWidth }; })(),
+      rightOf: document.elementsFromPoint(Math.min(innerWidth - 1, at.right + 6), mid).slice(0, 3).map(named),
+    };
+  });
+}
+/* A row whose words keep whole words on each of their lines (no word broken from one line to the next), have at least
+   the room their row leaves them or all they need of it, and cross neither the state at the row's right nor its
+   arrow. */
+const rowRoomy = (r) => !!r && r.wordsWhole && r.summary.width >= Math.min(r.textWidth, r.room) - 1 && r.overlaps.length === 0;
+/* The row of the command the question's turn asks to run. */
+const COMMAND = 'touch report.md';
+const rowOf = (rows, words) => (Array.isArray(rows) ? rows.find((r) => r.words === words) || null : null);
+const commandRow = (rows) => rowOf(rows, COMMAND);
+/* Copy command shown on a row pointed at: all of it in the row's head, the point in its middle its own, crossing
+   neither the state's words, the arrow nor the exit code. */
+const copyClear = (r) => !!r && !!r.copy && r.copy.own && r.copy.inside && r.copy.crosses.length === 0;
+/* The rows of other calls read on a narrow page: a read, a search, a command that printed nothing, a long one and one
+   that failed, by their words. */
+const LONG = 'python3 scripts/build_monthly_report.py --month 2024-03 --out report.md';
+const FAILED = 'ls missing-report-folder';
+const CALL_ROWS = [['read', 'monthly-report.md'], ['search', 'for quarterly_total in src/reports'], ['command that printed nothing', COMMAND], ['long command', LONG], ['failed command', FAILED]];
+function callRowEvents(at) {
+  const run = (id, command, actions, content, isError = false) => [
+    { type: 'toolCall', id, name: 'shell', input: { command, ...(actions ? { commandActions: actions } : {}) }, at: at(2) },
+    { type: 'toolResult', id, content, isError, at: at(2) }];
+  return [
+    { type: 'userMessage', text: 'Write the monthly report.', at: at(1) }, { type: 'turnStart', turnId: 'cr1', at: at(1) },
+    ...run('cr-read', "/bin/bash -lc 'cat docs/reports/monthly-report.md'", [{ type: 'read', command: 'cat docs/reports/monthly-report.md', name: 'monthly-report.md', path: 'docs/reports/monthly-report.md' }], '# Report\n'),
+    ...run('cr-search', 'rg quarterly_total src/reports', [{ type: 'search', command: 'rg quarterly_total src/reports', query: 'quarterly_total', path: 'src/reports' }], 'src/reports/total.py:3:quarterly_total = 0\n'),
+    ...run('cr-done', COMMAND, null, ''),
+    ...run('cr-long', LONG, null, 'built\n'),
+    ...run('cr-fail', FAILED, null, "ls: cannot access 'missing-report-folder': No such file or directory\nExit code: 2", true),
+  ];
+}
+/* Points at the head of the row whose words are `words` and waits for its Copy command to show; the reading of its
+   row then, or the last one read. */
+async function pointAtRow(chat, until, words) {
+  const i = await chat.evaluate((w) => [...document.querySelectorAll('#log .tool.tl > .tool-head')].findIndex((h) => { const s = h.querySelector(':scope > .tool-summary'); return !!s && s.textContent.trim() === w; }), words).catch(() => -1);
+  if (i < 0) return null;
+  await chat.locator('#log .tool.tl > .tool-head').nth(i).hover({ timeout: 5000 }).catch(() => {});
+  return await until(async () => { const r = rowOf(await chat.evaluate(readCallRows), words); return r && r.copy ? r : null; }, 3000, 100)
+    || rowOf(await chat.evaluate(readCallRows).catch(() => null), words);
+}
+
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
-  const { call, check, shot, until } = t;
+  const { page, call, check, shot, until } = t;
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   try {
     const opened = await cx.codexPage(t, {}, 'Settings card stand-in');
@@ -156,18 +313,18 @@ async function run(t) {
     await post(cx.viewOf(events(at, null), now));
 
     const w = await until(async () => { const s = await chat.evaluate(readSettings); return s && s.card && s.card.shown ? s : null; }, 8000) || await chat.evaluate(readSettings);
-    /* Work locally and the box are one panel, the box over Work locally's foot (codex-chrome.css .cx-where): the card
-       stands on it as the box does, and is as wide as the box is once it is back. */
+    /* Work locally and the box form one panel, the box over the bottom edge of Work locally (codex-chrome.css
+       .cx-where). The card sits on Work locally the same way and is as wide as the box once the box is back. */
     check(!!w.card && w.card.shown && w.order.join(' ') === 'where card box' && !!w.where && w.card.top > w.where.top + w.where.height / 2 && w.card.top <= w.where.bottom + 1,
       'the settings card waits under Work locally, in the message box\'s place', { order: w.order, card: w.card, where: w.where });
     check(!!w.input && !w.input.shown && w.others.every((o) => !o.shown),
-      'the message box\'s words and the rest of its row are out of the page while the card waits', { input: w.input, others: w.others });
+      'the message box\'s input and the rest of its row are hidden while the card waits', { input: w.input, others: w.others });
     const shown = w.kept.filter((k) => k && !k.hidden);
-    check(shown.some((k) => k.id === 'ring') && shown.every((k) => k.shown && k.height === 20 && k.top >= w.card.bottom - 1 && k.left >= w.card.left - 1 && k.right <= w.card.left + 140)
-      && shown.every((k, i) => i === 0 || k.left >= shown[i - 1].right - 1),
-      'under the card stay the information and sound buttons and the context ring, in that order at its left edge, 20px high', w.kept);
+    check(shown.some((k) => k.id === 'ring') && shown.every((k) => k.shown && k.top >= w.card.bottom - 1 && k.left >= w.card.left - 1 && k.right <= w.card.left + 140)
+      && shown.every((k, i) => i === 0 || k.left >= shown[i - 1].right - 1) && level(shown),
+      'under the card stay the information and sound buttons and the context ring, in that order at its left edge, as tall as each other and level, none over another or over the card', w.kept);
     check(w.title === 'Update settings for better results?' && w.sub === 'ChatGPT suggested these changes based on your request.',
-      'the card says Update settings for better results? and ChatGPT suggested these changes based on your request., as Codex\'s page words it', { title: w.title, sub: w.sub });
+      'the card says "Update settings for better results?" over "ChatGPT suggested these changes based on your request.", as on Codex\'s page', { title: w.title, sub: w.sub });
     check(w.lines.includes('codex_settings requests information') && !w.lines.includes('codex_settings requested information'),
       'while it waits the log says codex_settings requests information', w.lines);
     console.log(`  note  Codex settings card waiting ${JSON.stringify(w)}`);
@@ -180,18 +337,18 @@ async function run(t) {
     check(a.lines.includes('codex_settings requested information') && !a.lines.includes('codex_settings requests information'),
       'once answered the log says codex_settings requested information', a.lines);
     check(a.dot === 'none' && w.lineAt != null && a.lineAt != null && Math.abs(w.lineAt - a.lineAt) <= 1 && (w.replyAt == null || Math.abs(w.lineAt - w.replyAt) <= 2),
-      'the line has no timeline dot and starts where the reply\'s words do, waiting and answered alike', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
-    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'answered, the card is gone from over the box and the message box is back', { card: a.card, input: a.input });
+      'the line has no timeline dot and starts where the reply\'s words do, both while it waits and once it is answered', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
+    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'once answered, the card leaves the box\'s place and the message box comes back', { card: a.card, input: a.input });
     check(!!w.card && !!a.composer && Math.abs(w.card.left - a.composer.left) <= 1 && Math.abs(w.card.right - a.composer.right) <= 1 && w.sideways <= 0
       && Math.abs((w.card.top - w.where.bottom) - (a.composer.top - a.where.bottom)) <= 1,
-      'the card stood where the box stands, as wide as it and over Work locally\'s foot as it is, the page not scrolling sideways',
+      'the card was where the box is now, as wide as the box and over the bottom edge of Work locally like it, and the page did not scroll sideways',
       { card: w.card, box: a.composer, sideways: w.sideways, whereThen: w.where, whereNow: a.where });
     console.log(`  note  Codex settings card answered ${JSON.stringify(a)}`);
     await cx.pointerAway(chat);
     await shot('cxst-2-settings-answered', { features: ['codex settings card'], part: EDITOR,
       expect: 'The same conversation: under the reply line a grey row "codex_settings requested information"; the card is gone and the message box is back under Work locally with its row of buttons. Not there: the line "codex_settings requests information".' });
 
-    /* An MCP server's own form: the same place over the box, the same row under it. */
+    /* An MCP server's own form. */
     await post(cx.viewOf(formEvents(at), now));
     const f = await until(async () => { const s = await chat.evaluate(readForms); return s && s.card && s.card.shown && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
     check(f.cards.length === 1 && /\bcx-form\b/.test(f.cards[0].cls) && f.order.join(' ') === 'where card box' && !!f.where && f.card.top > f.where.top + f.where.height / 2 && f.card.top <= f.where.bottom + 1,
@@ -199,16 +356,16 @@ async function run(t) {
     check(f.inLog === 0 && f.lines.includes('docs requests information'), 'in the log only its line: docs requests information', { lines: f.lines, inLog: f.inLog });
     const fk = f.kept.filter((k) => k && !k.hidden);
     check(!!f.input && !f.input.shown && f.others.every((o) => !o.shown) && fk.some((k) => k.id === 'ring')
-      && fk.every((k) => k.shown && k.height === 20 && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140),
-      'under the form only the information and sound buttons and the context ring, at its left edge, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
+      && fk.every((k) => k.shown && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140) && level(fk),
+      'under the form only the information and sound buttons and the context ring, at its left edge, level with each other and clear of the form, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
     check(!!w.card && Math.abs(f.card.left - w.card.left) <= 1 && Math.abs(f.card.right - w.card.right) <= 1 && f.sideways <= 0,
-      'the form is as wide as the settings card was, the page not scrolling sideways', { form: f.card, settings: w.card, sideways: f.sideways });
+      'the form is as wide as the settings card was, and the page does not scroll sideways', { form: f.card, settings: w.card, sideways: f.sideways });
     console.log(`  note  MCP form waiting ${JSON.stringify(f)}`);
     await cx.pointerAway(chat);
     await shot('cxst-3-form-waiting', { features: ['codex settings card'], part: EDITOR,
       expect: 'A Codex conversation: your message, "I’ll ask the docs server.", then a grey line "docs requests information". At the foot: Work locally, under it the form card headed MCP server “docs” asks for your input with "Which page should I open?", a Page box, Send and Decline; under the card at its left edge only the ℹ and ♪ buttons and the context ring. Not there: the message box\'s text area, its + and / buttons, the model pill and the send button, and any form card in the log.' });
 
-    /* Two waiting at once: one card over the box, the latest; the other's line in the log; the next once it is answered. */
+    /* Two forms waiting at once. */
     await post(cx.viewOf(formEvents(at, { two: true }), now));
     const two = await until(async () => { const s = await chat.evaluate(readForms); return s && s.lines.includes('codex_settings requests information') && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
     check(two.cards.length === 1 && /\bcx-form\b/.test(two.cards[0].cls) && !/\bcx-settings\b/.test(two.cards[0].cls) && two.inLog === 0,
@@ -224,20 +381,111 @@ async function run(t) {
     check(next.cards.length === 1 && /\bcx-settings\b/.test(next.cards[0].cls) && next.heading === 'Update settings for better results?' && next.order.join(' ') === 'where card box',
       'the docs form answered: the settings card takes the box\'s place', { cards: next.cards, heading: next.heading, order: next.order });
     check(next.lines.includes('docs requested information') && next.lines.includes('codex_settings requests information') && !next.lines.includes('docs requests information') && next.inLog === 0,
-      'the log says docs requested information, and codex_settings requests information still', { lines: next.lines, inLog: next.inLog });
+      'the log says docs requested information, and still says codex_settings requests information', { lines: next.lines, inLog: next.inLog });
     console.log(`  note  next form over the box ${JSON.stringify(next)}`);
 
-    /* A question of Codex's own and an approval waiting at once: one card at a time, the question first, as Codex's
-       page gives a turn's question before its approval; the approval once the question is answered. */
+    /* Codex's page shows a turn's question before its approval. */
     await post(cx.viewOf(askEvents(at), now));
     const both = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.some((o) => o.inDock && o.words.includes(ASK)) ? s : null; }, 8000) || await chat.evaluate(readAsks);
     check(both.open.length === 1 && both.open[0].inDock && both.open[0].words.includes(ASK) && both.held === 1,
-      'a question of Codex\'s own and an approval waiting at once: the question alone over the box, the approval held back', both);
+      'a question of Codex\'s own and an approval waiting at once: only the question is over the box and the approval is held back', both);
     check(both.rows.includes('Question'), 'the log keeps the question\'s Question row while it waits', both.rows);
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);
     await shot('cxst-5-ask-first', { features: ['codex-request-one-at-a-time'], part: EDITOR,
       expect: `A Codex conversation: your message "Write the monthly report.", then rows of the turn, among them a row "Question". At the foot, over the message box area, one card only: Codex's question "${ASK}" with its answers ISO 8601 and US. Not there: a second card, the command request "Create the report file" with Allow once and Deny, anywhere on the page.` });
+    /* The question over the box is as wide as the box and its × is whole and its own, at each width of the page and in
+       a dark and a light theme: the page made each width by the share of the editor its group takes, an empty group
+       beside it. */
+    const full = await chat.evaluate(() => innerWidth);
+    const all = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    const widthNear = (want) => until(() => chat.evaluate((n) => (Math.abs(innerWidth - n) <= 2 ? innerWidth : null), want).catch(() => null), 3000, 100);
+    const pageAt = async (want) => {
+      if (!want) { await single(); return widthNear(full); }
+      let share = all > 0 ? Math.min(0.85, Math.max(0.1, want / all)) : 0.45;
+      for (let i = 0; i < 4; i++) {
+        await layout(share);
+        if (await widthNear(want)) return true;
+        const w = await chat.evaluate(() => innerWidth).catch(() => 0);
+        if (w) share = Math.min(0.85, Math.max(0.1, share * want / w));
+      }
+      return false;
+    };
+    const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return { set: i ? i.globalValue : undefined };').catch(() => null);
+    const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+    try {
+      for (const [theme, kind] of ASK_THEMES) {
+        await setTheme(theme);
+        if (!check(!!(await until(() => chat.evaluate((k) => (document.body.classList.contains(k) ? true : null), kind).catch(() => null), 10000)),
+          `the Codex page takes ${theme}`, await chat.evaluate(() => document.body.className).catch(() => null))) continue;
+        for (const want of ASK_WIDTHS) {
+          const sized = await pageAt(want);
+          const wide = want || full;
+          const where = `${want ? `${want}px` : `the editor's width, ${full}px`}, ${theme}`;
+          if (!check(!!sized, `${where}: the Codex page is that wide`, await chat.evaluate(() => innerWidth).catch(() => null))) continue;
+          await cx.pointerAway(chat);
+          const r = await until(async () => { const x = await chat.evaluate(readAskFit); return x && Math.abs(x.page - wide) <= 2 && x.kind === kind && askFits(x) ? x : null; }, 5000, 100)
+            || await chat.evaluate(readAskFit);
+          console.log(`  note  question over the box, ${where}: ${JSON.stringify(r)}`);
+          check(!!r && !!r.card && !!r.box && Math.abs(r.card.left - r.box.left) <= 1 && Math.abs(r.card.right - r.box.right) <= 1,
+            `${where}: the question over the message box is as wide as the box, its left and right sides within 1px of the box's`, r && { card: r.card, box: r.box, page: r.page });
+          check(!!r && !!r.close && r.closeWhole && r.closeOwn, `${where}: the question's × is whole on the page and the point in its middle is the ×'s own`, r && { close: r.close, at: r.at, page: r.page });
+          /* The row of the command held back behind the question: its words have the room the row leaves them, whole
+             words on each line, clear of Command and of the arrow at its right. */
+          const row = await until(async () => { const x = commandRow(await chat.evaluate(readCallRows)); return x && Math.abs(x.page - wide) <= 2 && rowRoomy(x) ? x : null; }, 3000, 100)
+            || commandRow(await chat.evaluate(readCallRows).catch(() => null));
+          console.log(`  note  command row behind the question, ${where}: ${JSON.stringify(row)}`);
+          check(rowRoomy(row), `${where}: the row of the command held back behind the question keeps whole words on each line of its command, the command has the room its row leaves it, and neither crosses Command or the arrow`,
+            row && { lines: row.lines, summary: row.summary, room: row.room, textWidth: row.textWidth, overlaps: row.overlaps });
+          if (want === 262) {
+            const pointed = await pointAtRow(chat, until, COMMAND);
+            check(copyClear(pointed), `${where}: pointed at, that row's Copy command is in the row and its own, clear of Command and of the arrow`, pointed && { copy: pointed.copy, parts: pointed.parts.filter((x) => x.seen).map((x) => `${x.part} ${x.left}-${x.right}`) });
+            await cx.pointerAway(chat);
+          }
+          if (want === 262) {
+            const look = { features: ['codex-request-one-at-a-time'], part: EDITOR,
+              expect: `A Codex conversation whose page is 262px wide at the editor's left, in the ${theme} theme, an empty group beside it. At the foot, over Work locally and the message box, Codex's question "${ASK}" in a card exactly as wide as the message box under it, its left and right edges in line with the box's; in its top right corner the × whole, nothing over it; its answers ISO 8601 and US and their descriptions whole, wrapped rather than cut off. Not there: a card running past the page's right side.` };
+            if (kind === 'vscode-light') await shot('cxst-5c-ask-262-light', look);
+            else await shot('cxst-5b-ask-262-dark', look);
+          }
+        }
+      }
+      /* The rows of other calls on a page 262 pixels wide, with no question over the box: each keeps whole words on
+         its lines and has the room its row leaves it, clear of its state and its arrow (rowRoomy); pointed at, its
+         Copy command is in the row and its own, clear of its state, its arrow and its exit code. */
+      await post(cx.viewOf(callRowEvents(at), now));
+      for (const [theme, kind] of ASK_THEMES) {
+        await setTheme(theme);
+        if (!check(!!(await until(() => chat.evaluate((k) => (document.body.classList.contains(k) ? true : null), kind).catch(() => null), 10000)),
+          `the Codex page takes ${theme} again`, await chat.evaluate(() => document.body.className).catch(() => null))) continue;
+        if (!check(!!(await pageAt(262)), `262px, ${theme}: the Codex page with the other calls' rows is that wide`, await chat.evaluate(() => innerWidth).catch(() => null))) continue;
+        await cx.pointerAway(chat);
+        const all = await until(async () => { const x = await chat.evaluate(readCallRows); return CALL_ROWS.every(([, w]) => rowRoomy(rowOf(x, w))) ? x : null; }, 5000, 100)
+          || await chat.evaluate(readCallRows).catch(() => null);
+        for (const [what, w] of CALL_ROWS) {
+          const r = rowOf(all, w);
+          console.log(`  note  ${what}'s row, 262px, ${theme}: ${JSON.stringify(r)}`);
+          check(rowRoomy(r), `262px, ${theme}: a ${what}'s row keeps whole words on each line of its words, they have the room the row leaves them, and they cross neither its state nor its arrow`,
+            r ? { lines: r.lines, summary: r.summary, room: r.room, textWidth: r.textWidth, overlaps: r.overlaps } : { words: w, rows: (all || []).map((x) => x.words) });
+        }
+        for (const [what, w] of CALL_ROWS) {
+          const pointed = await pointAtRow(chat, until, w);
+          check(copyClear(pointed), `262px, ${theme}: pointed at, a ${what}'s row's Copy command is in the row and its own, clear of its state, its arrow and its exit code`,
+            pointed ? { copy: pointed.copy, parts: pointed.parts.filter((x) => x.seen).map((x) => `${x.part} ${x.left}-${x.right}`) } : { words: w });
+        }
+        await cx.pointerAway(chat);
+        const look = { features: ['codex-call-rows-narrow'], part: EDITOR,
+          expect: `A Codex conversation whose page is 262px wide at the editor's left, in the ${theme} theme, an empty group beside it: rows "Read monthly-report.md" (its folder after it), "Searched for quarterly_total in src/reports", "Shell touch report.md" with No output at its right, "Shell python3 scripts/build_monthly_report.py …" and "Shell ls missing-report-folder" with Exit code 2 at its right, each on one line, its words cut short with an ellipsis where the row is too narrow for them, what is at its right whole. Not there: words broken one or two letters to a line, or running into what is at the row's right.` };
+        if (kind === 'vscode-light') await shot('cxst-7b-rows-262-light', look);
+        else await shot('cxst-7-rows-262-dark', look);
+      }
+    } finally {
+      await single();
+      await setTheme(themeWas ? themeWas.set : undefined).catch(() => {});
+      await widthNear(full);
+    }
     await post(cx.viewOf(askEvents(at, { answered: true }), now));
     const after = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.length === 1 && /\bpermission\b/.test(s.open[0].cls) ? s : null; }, 8000) || await chat.evaluate(readAsks);
     check(after.open.length === 1 && /\bpermission\b/.test(after.open[0].cls) && after.open[0].words.includes('Create the report file') && after.held === 0,

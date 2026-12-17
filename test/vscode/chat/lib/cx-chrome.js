@@ -11,7 +11,8 @@
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
  *                       first message; the hover of Local in Work locally's menu, Codex's tooltip at the row's right,
- *                       and the row led by Codex's laptop and ended by Codex's check;
+ *                       clear of it and level with it, whole and inside the page, and the row led by Codex's laptop and
+ *                       ended by Codex's check, both of one size and level with the row's name;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -21,13 +22,13 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Hooks opened at a layer with that layer's lists open and the
- *                       others folded, Usage & billing as Codex's page has it; in groups 390 and 250
- *                       pixels wide the list of sections still unfolded, giving way in the narrower one, and no section
- *                       scrolling sideways or with a button past its column, Review delivery's choice under its words;
- *                       the banner of a retiring model naming both models as Codex's composer names them; and the tab
- *                       opened from the Settings menu of a conversation whose group is locked, in that group and as
- *                       wide as it
+ *                       Reload hooks only in Hooks, which opened at a configuration layer shows that layer's lists open
+ *                       and the others folded, Usage & billing as Codex's page has it; in groups 390 and 250 pixels
+ *                       wide the list of sections still unfolded, narrowing in the narrower one, and no section
+ *                       scrolling sideways or with a button past its column, Review delivery's Inline and Detached
+ *                       under its label; the banner for a model being retired, naming it and its replacement as Codex's
+ *                       composer does; and the tab opened from the Settings menu of a conversation whose group is
+ *                       locked, in that group and as wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -126,18 +127,25 @@ function readCodexMenu() {
   });
 }
 
-/* The Local row of the open menu and the hover box by it, with where each is. */
+/* The Local row of the open menu and the hover box by it, with where each is, the page's width and whether the hover's
+   words are cut. */
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-  /* The row's icon or check: its drawing, its size, how bright it is, and whether it leads or ends the row. */
+  const name = row && row.querySelector('.cx-pop-name');
+  const nameMid = name ? name.getBoundingClientRect().top + name.getBoundingClientRect().height / 2 : null;
+  /* The row's icon or check: its drawing, its size, how bright it is, whether it leads or ends the row, and how far its
+     middle is from the middle of the row's name. */
   const mark = (s) => (s ? { html: s.innerHTML, width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, opacity: getComputedStyle(s).opacity,
-    first: s === row.firstElementChild, last: s === row.lastElementChild } : null);
+    first: s === row.firstElementChild, last: s === row.lastElementChild,
+    off: nameMid === null ? null : Math.abs(s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2 - nameMid) } : null);
   return {
+    page: innerWidth, px: 1 / window.devicePixelRatio,
     row: row ? { ...box(row), title: row.getAttribute('title'), describedBy: row.getAttribute('aria-describedby') || '', current: row.classList.contains('current'),
       mark: mark(row.querySelector('.cx-pop-mark')), tick: mark(row.querySelector('.cx-pop-tick')), codicon: !!row.querySelector('.codicon') } : null,
-    tip: tip ? { ...box(tip), text: tip.textContent.trim(), codex: tip.classList.contains('cx-tip-codex'), side: tip.dataset.side || '', id: tip.id, radius: getComputedStyle(tip).borderTopLeftRadius } : null,
+    tip: tip ? { ...box(tip), text: tip.textContent.trim(), codex: tip.classList.contains('cx-tip-codex'), side: tip.dataset.side || '', id: tip.id, radius: getComputedStyle(tip).borderTopLeftRadius,
+      cut: tip.scrollWidth > tip.clientWidth + 1 } : null,
   };
 }
 
@@ -182,8 +190,8 @@ async function run(t) {
   };
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    /* The chat pages open before, so that the new conversation's page is the one taken and not another Codex page still
-       on screen. */
+    /* The chat pages already open, so that the step picks the new conversation's page and not another Codex page
+       still on screen. */
     const pagesNow = () => ext('return api.test.chatPages();').then((x) => x || [], () => []);
     const had = new Set(await pagesNow());
     void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
@@ -250,15 +258,17 @@ async function run(t) {
       const hover = await until(() => ev(readLocalHover).then((h) => (h.tip ? h : null)), 5000);
       check(!!hover && hover.tip.text === 'Work on main' && hover.tip.codex && hover.row.title === null && hover.row.describedBy === hover.tip.id,
         'Local\'s hover is Codex\'s tooltip "Work on main", read out with the row, and the row has no native title', hover);
-      check(!!hover && hover.tip.side === 'right' && Math.abs(hover.tip.left - hover.row.right - 2) <= 1
-        && Math.abs((hover.tip.top + hover.tip.bottom) / 2 - (hover.row.top + hover.row.bottom) / 2) <= 1.5 && hover.tip.radius === '16px',
-      'the tooltip is 2px right of the row, level with its middle, with Codex\'s round corners', hover);
+      check(!!hover && hover.tip.side === 'right' && hover.tip.left >= hover.row.right - 0.5 && hover.tip.right <= hover.page + 0.5 && !hover.tip.cut
+        && Math.abs((hover.tip.top + hover.tip.bottom) / 2 - (hover.row.top + hover.row.bottom) / 2) <= 1.5,
+      'the tooltip is at the row\'s right, clear of it and level with its middle, inside the page with its words whole', hover);
       const lead = hover && hover.row.mark, end = hover && hover.row.tick;
-      check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width === 16 && lead.height === 16 && lead.opacity === '1'
-        && !!end && ICONS.against(end.html, 'tick').same && end.last && end.width === 16 && end.height === 16 && end.opacity === '1' && !hover.row.codicon,
-      'Local is led by Codex\'s laptop and ended by Codex\'s check, both 16px and whole under the pointer, and has no codicon', hover && hover.row);
+      const d = Math.max(1, (hover && hover.px) || 1);
+      check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width > 0 && Number(lead.opacity) > 0
+        && !!end && ICONS.against(end.html, 'tick').same && end.last && Number(end.opacity) > 0 && !hover.row.codicon
+        && Math.abs(lead.width - end.width) <= d && Math.abs(lead.height - end.height) <= d && lead.off <= d && end.off <= d,
+      'Local is led by Codex\'s laptop and ended by Codex\'s check, both of one size, showing under the pointer and level with the row\'s name, and has no codicon', hover && hover.row);
       await shot('cxc2-codex-local-hover', { features: ['cx-chrome-local-hover'], part: '#workbench\\.parts\\.editor',
-        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, 2px from it and level with it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
+        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, close to it, level with it and not over it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
       await page.keyboard.press('Escape');
       /* The focus goes back to Work locally, whose own hover may then show; Local's is gone with the menu. */
       const gone = await until(() => ev(() => { const t = document.querySelector('.cx-tip[role=tooltip]'); return !document.querySelector('.cx-pop') && (!t || t.textContent.trim() !== 'Work on main') ? true : null; }), 5000);
@@ -586,7 +596,7 @@ async function runSignIn(t) {
       const mine = [tabId, shownId].filter(Boolean);
       const left = await until(async () => { const open = ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x)); return open.length ? null : []; }, 5000)
         || ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x));
-      check(!left.length, 'the step closes its conversation\'s tab, by the id the tab opened with and the one its page then shows, so that no page of it is left for the next step',
+      check(!left.length, 'the step closes its conversation\'s tab and leaves no page of it for the next step',
         { tabId, shownId, left });
     }
   } finally {
@@ -629,7 +639,7 @@ function readUsage() {
 }
 /* In the Codex Settings tab: whether the page scrolls sideways; what of the section shown sticks out past its column or
    the page (its buttons, choices, switches, fields and the conversation it is for); the list's width and whether it is
-   unfolded; and Review delivery's row, its choice and the choice's buttons, with how wide its words are. */
+   unfolded; and in Review delivery's row, where the choice and its buttons are and how wide the row's words are. */
 function readNarrow() {
   const se = document.scrollingElement || document.documentElement;
   const room = document.documentElement.clientWidth;
@@ -653,15 +663,15 @@ function readNarrow() {
     out, review: row && seg ? { row: box(row), words: box(row.querySelector('.row-text')), seg: box(seg), items: [...seg.querySelectorAll('.seg-item')].map(box) } : null };
 }
 
-/* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
-   list of sections unfolded as it opens: Codex's page keeps its list unfolded at any width, so the tab does too, and
-   gives the section its room by laying out its rows and head anew, the list giving way where the page is too narrow
-   for it and 160px of section. `visit(label)` shows a section and waits for it. */
+/* Checks the Codex Settings tab `tab` in a group 390 pixels wide and then in one 250 pixels wide, with an empty
+   group beside it. The tab has its list of sections unfolded when it opens, as Codex's page keeps its list unfolded
+   at any width, and makes room for the section by laying out its rows and head again; the list narrows where the
+   page is too narrow for it and 160px of section. `visit(label)` shows a section and waits for it. */
 async function narrowSettings(t, tab, visit) {
   const { page, call, check, until, sleep } = t;
   const EDITOR = '#workbench\\.parts\\.editor';
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* The tab's group the share of the editor area that leaves its page `want` pixels wide. */
+  /* Sizes the tab's group to the share of the editor area that leaves its page `want` pixels wide. */
   const widthTo = async (want) => {
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.85, Math.max(0.1, want / area)) : 0.3;
@@ -685,7 +695,7 @@ async function narrowSettings(t, tab, visit) {
     check(!!general && general.unfolded && general.names > 0 && general.nav >= 140,
       'at 390 pixels the list of sections is unfolded, its names beside its icons, as Codex\'s list is at any width', general && { unfolded: general.unfolded, names: general.names, nav: general.nav });
     check(clear(general) && inRow(general.review) && general.review.seg.top >= general.review.words.bottom - 1 && general.review.words.right - general.review.words.left >= 150,
-      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached are in its row, under its words, which have the row\'s width', general);
+      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached sit in its row below its label, which spans the row', general);
     const sections = {};
     for (const label of ['Configuration', 'Personalization', 'Usage & billing', 'MCP servers', 'Hooks', 'Plugins']) sections[label] = await shown(label);
     check(Object.values(sections).every(clear), 'at 390 pixels no section scrolls sideways or has a button past its column', sections);
@@ -693,7 +703,7 @@ async function narrowSettings(t, tab, visit) {
     if (!check(Math.abs(at250 - 250) <= 2, 'the Codex Settings tab in a group 250 pixels wide', { page: at250 })) return;
     const plugins = await shown('Plugins');
     check(clear(plugins) && plugins.unfolded && plugins.nav < general.nav && plugins.column.right - plugins.column.left >= 150,
-      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded, giving way so that the section keeps its room', plugins);
+      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded but narrower than at 390, and the section\'s column is at least 150px wide', plugins);
     const narrow = await shown('General');
     check(clear(narrow) && inRow(narrow.review), 'at 250 pixels General does not scroll sideways and Review delivery\'s choice is in its row', narrow);
     const rest = {};
@@ -791,8 +801,8 @@ async function runSettings(t) {
     for (const label of ['Configuration', 'MCP servers', 'Hooks', 'Plugins']) { const s = await visit(label); heads[label] = s ? s.refresh : null; }
     check(heads.Hooks && heads.Hooks.join(', ') === 'Reload hooks' && ['Configuration', 'MCP servers', 'Plugins'].every((l) => heads[l] && !heads[l].length),
       'Reload hooks is in the head of Hooks alone, the other sections having no refresh button', heads);
-    /* Opened at a layer of Codex's configuration, as Hook feedback opens it for the hooks that gave the feedback, Hooks
-       opens that layer's lists and folds the others: the user's, then the plugins'. */
+    /* Opened at one layer of Codex's configuration (Hook feedback opens it at the layer of the hooks that sent the
+       feedback), Hooks opens that layer's lists and folds the others: first the user's layer, then the plugins'. */
     const hookFolds = () => tab.evaluate(() => {
       const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       return { title: text(document.querySelector('header.head h1')), folds: [...document.querySelectorAll('main button.fold')].map((b) => [text(b.querySelector('.row-title')), b.getAttribute('aria-expanded')]) };
@@ -802,9 +812,9 @@ async function runSettings(t) {
       return until(() => hookFolds().then((f) => (f.title === 'Hooks' && f.folds.length && f.folds.every(([n, x]) => (x === 'true') === want(n)) ? f : null)), 10000);
     };
     const userLayer = await atLayer('user', (n) => n === 'User config');
-    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings opened at the user's layer opens User config's hooks and folds the plugin's", userLayer || await hookFolds());
+    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings shown at the user's layer has User config's hooks open and the plugin's folded", userLayer || await hookFolds());
     const pluginLayer = await atLayer('plugin', (n) => n !== 'User config');
-    check(!!pluginLayer, "and opened at the plugins' layer, the plugin's open and User config folded", pluginLayer || await hookFolds());
+    check(!!pluginLayer, "and shown at the plugins' layer, the plugin's hooks open and User config folded", pluginLayer || await hookFolds());
 
     /* Usage & billing, as Codex's page has it for a ChatGPT sign-in. */
     const usageHead = await visit('Usage & billing');

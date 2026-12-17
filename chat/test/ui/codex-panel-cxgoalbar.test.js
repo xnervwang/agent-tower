@@ -6,9 +6,9 @@
 /*
  * The goal bar of a Codex conversation (media/goal-bar.js) and Work locally under it (media/codex-chrome.css) as
  * Codex's own panel draws them: the bar's words at 13px on a 20px line, its buttons' icons at 14px in 24px buttons;
- * the label kept whole and the objective cut short with the dot after it, and the figure after them in the same box,
- * so that a narrow bar shows the label alone; the figure the time Codex counted for a goal that is not active; the row
- * of Work locally further under the goal's row; and Work locally as its icon alone on a narrow page.
+ * in one box, the label kept whole, then the objective cut short with the dot after it, then the figure, so that a
+ * narrow bar shows the label alone; for a goal that is not active, the figure the time Codex counted; the row of Work
+ * locally further under the goal's row; and Work locally as its icon alone on a narrow page.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -53,7 +53,7 @@ test("the bar's words are 13px on a 20px line, as on Codex's panel", () => {
   assert.match(bar, /line-height: 20px;/);
 });
 
-test("the bar's buttons are 24px with 14px icons, as Codex's panel's", () => {
+test("the bar's buttons are 24px with 14px icons, as on Codex's panel", () => {
   const css = styleOf();
   const button = ruleOf(css, '.goal-bar button');
   assert.match(button, /width: 24px; height: 24px;/);
@@ -87,14 +87,14 @@ test("Work locally's row stands further under the goal's row, as on Codex's pane
   assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), /margin-top: 7px;/);
 });
 
-test('on a page no wider than 348px, where Codex\'s footer is no wider than 300px, Work locally shows its icon alone', () => {
+test('on a page up to 348px wide, where Codex\'s footer is at most 300px wide, Work locally shows its icon alone', () => {
   const css = fs.readFileSync(path.join(__dirname, '../../media/codex-chrome.css'), 'utf8');
   const at = css.indexOf('@media (max-width: 348px) {\n  .cx-where-btn > span:not(.codicon) {');
   assert.ok(at >= 0, 'a rule for the narrow page');
   assert.match(css.slice(at, css.indexOf('}', at) + 1), /display: none;/);
 });
 
-test("the goal bar's buttons have the page's own hover box and the theme's list hover fill under the pointer, as on Codex's panel", () => {
+test("under the pointer the goal bar's buttons have the page's own hover box, filled with the theme's list hover colour, as on Codex's panel", () => {
   assert.match(ruleOf(styleOf(), '.goal-bar button:not(:disabled):hover'), /background: var\(--vscode-list-hoverBackground\);/);
   const js = fs.readFileSync(path.join(__dirname, '../../media/codex-chrome.js'), 'utf8');
   assert.match(js, /closest\('\.goal-bar button\[data-goal\]'\)[\s\S]{0,200}tip\(b, \(\) => \[b\.getAttribute\('aria-label'\) \|\| words\], \{ around: true, side: 'top' \}\);/);

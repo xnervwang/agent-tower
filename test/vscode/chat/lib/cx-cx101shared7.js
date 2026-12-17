@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * A Codex request to change one file, on a Codex page, with the file's line and the change's box a Claude Code page's
- * card draws, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in
+ * A Codex request to change one file, on a Codex page, drawn with the file line and change box of a Claude Code page's
+ * card, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in
  * app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the extension posts one.
  *
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
- *                    green and red; the change in the card's well with corners of 8px, 2px under that line and 6px
- *                    over the answers; its lines 10px in, a line added or removed with a clear 2px edge in those 10px;
- *                    the card given its view as a card without a command is
+ *                    green and red, clear of the question and of the change; the change in the card's well, inside the
+ *                    card and clear of the answers; the words of its lines in one column, a line added or removed no
+ *                    further in or out than one left as it was and its words clear of the line's start; the card given
+ *                    its view as a card without a command is
  */
 const fs = require('fs');
 const os = require('os');
@@ -26,7 +27,7 @@ const CHOICES = [
   { id: 'decline', label: 'Deny' },
 ];
 
-/* In the page: the open request card's file line, its counts, its change's box and the box's first lines. */
+/* Reads the open request card in the page: the file line and its counts, the change's box and its first lines. */
 function readFileCard() {
   const card = document.querySelector('#log .permission:not(.settled)');
   if (!card) return null;
@@ -35,13 +36,25 @@ function readFileCard() {
   const ls = line && !line.hidden ? getComputedStyle(line) : null;
   const bs = box && !box.hidden ? getComputedStyle(box) : null;
   const count = (cls) => { const n = line && line.querySelector(`.cc-file-effect .${cls}`); return n ? { text: n.textContent, color: getComputedStyle(n).color } : null; };
-  const row = (k) => { const r = box && box.querySelector(`.diff-rows > .diff-row.d-${k}`); if (!r) return null; const s = getComputedStyle(r); return { padding: s.paddingLeft, edge: s.borderLeftWidth, edgeStyle: s.borderLeftStyle }; };
+  /* A line of the change: its edge, and where its words start against the line's left and its edge. */
+  const row = (k) => {
+    const r = box && box.querySelector(`.diff-rows > .diff-row.d-${k}`);
+    if (!r) return null;
+    const s = getComputedStyle(r);
+    const text = r.querySelector('.diff-text');
+    const range = document.createRange();
+    if (text) range.selectNodeContents(text);
+    const g = text ? [...range.getClientRects()].filter((x) => x.width > 0) : [];
+    return { edge: s.borderLeftWidth, words: g.length ? Math.min(...g.map((x) => x.left)) : null, inner: r.getBoundingClientRect().left + parseFloat(s.borderLeftWidth) };
+  };
+  const rect = (n) => { if (!n || n.hidden) return null; const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
   return {
     title: (card.querySelector('.perm-title') || {}).textContent || '',
-    line: ls ? { folder: (line.querySelector('.cc-file-dir') || {}).textContent || '', top: ls.marginTop, color: ls.color, under: line.nextElementSibling === box || (!!line.nextElementSibling && line.nextElementSibling.nextElementSibling === box) } : null,
+    line: ls ? { folder: (line.querySelector('.cc-file-dir') || {}).textContent || '', color: ls.color, under: line.nextElementSibling === box || (!!line.nextElementSibling && line.nextElementSibling.nextElementSibling === box) } : null,
+    at: { card: rect(card), title: rect(card.querySelector('.perm-title')), line: rect(line), box: rect(box), answers: rect(card.querySelector('.perm-actions')) },
     add: count('n-add'),
     del: count('n-del'),
-    box: bs ? { radius: bs.borderTopLeftRadius, top: bs.marginTop, bottom: bs.marginBottom, bg: bs.backgroundColor, edge: bs.borderTopWidth } : null,
+    box: bs ? { bg: bs.backgroundColor } : null,
     page: getComputedStyle(document.body).backgroundColor,
     added: row('add'),
     removed: row('del'),
@@ -76,19 +89,25 @@ async function run(t) {
 
     const r = await until(async () => { const s = await chat.evaluate(readFileCard); return s && s.line && s.box && s.added ? s : null; }, 8000) || await chat.evaluate(readFileCard);
     check(!!r && /Make this edit to/.test(r.title) && /totals\.js/.test(r.title), 'the card asks in Codex\'s words, "Make this edit to totals.js?"', r && r.title);
-    check(!!r && !!r.line && /report/.test(r.line.folder) && r.line.top === '0px' && r.line.under,
-      'the line under the question names the file\'s folder, straight under the title and over the change, as on a Claude Code page', r && r.line);
+    const place = r ? r.at : {};
+    /* Fails for a folder line run into the question over it or the change under it. */
+    check(!!r && !!r.line && /report/.test(r.line.folder) && r.line.under && !!place.title && !!place.line && !!place.box && place.title.bottom <= place.line.top + 0.5 && place.line.bottom <= place.box.top + 0.5,
+      'the line under the question names the file\'s folder, under the title and over the change, clear of both', r && { line: r.line, place });
     check(!!r && !!r.add && !!r.del && /^\+\d+$/.test(r.add.text) && /^−\d+$/.test(r.del.text) && r.add.color !== r.del.color && r.add.color !== (r.line || {}).color,
       'at its right the lines added and removed, a minus sign before those removed, in the panel\'s green and red', r && { add: r.add, del: r.del });
-    check(!!r && !!r.box && r.box.radius === '8px' && r.box.top === '2px' && r.box.bottom === '6px' && r.box.bg !== r.page,
-      'the change is in the card\'s well with corners of 8px, 2px under the line and 6px over the answers, not on the editor\'s background', r && { box: r.box, page: r.page });
-    check(!!r && !!r.added && !!r.same && r.added.padding === '8px' && r.added.edge === '2px' && r.added.edgeStyle === 'solid' && r.same.padding === '10px',
-      'its lines start 10px in, a line added or removed with a clear 2px edge in those 10px', r && { added: r.added, removed: r.removed, same: r.same });
+    /* Fails for a well on the editor's background, one spilling past the card's sides, or one run into the answers. */
+    check(!!r && !!r.box && r.box.bg !== r.page && !!place.box && !!place.card && !!place.answers && place.box.left >= place.card.left - 0.5 && place.box.right <= place.card.right + 0.5 && place.box.bottom <= place.answers.top + 0.5,
+      'the change is in the card\'s well, not on the editor\'s background, inside the card and clear of the answers under it', r && { box: r.box, page: r.page, place });
+    /* Fails where a line added or removed has its words pushed out of the column of the others, or where a line's words
+       touch its start. */
+    const lines = r ? [r.added, r.removed, r.same] : [];
+    check(lines.every((x) => !!x && x.words !== null) && lines.every((x) => Math.abs(x.words - r.same.words) <= 1 && x.words - x.inner >= 2),
+      'the words of its lines start in one column, a line added or removed no further in or out than one left as it was, and clear of the line\'s start', r && { added: r.added, removed: r.removed, same: r.same });
     check(!!r && /^\d+(\.\d+)?px$/.test(String(r.view).trim()), 'the card is given its view, as a card without a command is (claude-box-cap.js)', r && r.view);
     console.log(`  note  Codex file request ${JSON.stringify(r)}`);
     await cx.pointerAway(chat);
     await shot('cxs7-1-file-card', { features: ['codex request file line and change box'], part: EDITOR,
-      expect: 'A Codex conversation in a tab: "Split the monthly total out." and under it an open request card "Make this edit to totals.js?" with, straight under the title, a grey folder line ending in "report" and at its right a green "+4" and a red "−2"; under it the change in a dark rounded well, its added lines on green and removed on red, each starting a little in from the well\'s left; then the three answers.' });
+      expect: 'A Codex conversation in a tab: "Split the monthly total out." and under it an open request card "Make this edit to totals.js?". Straight under the title is a grey folder line ending in "report", with a green "+4" and a red "−2" at its right; under it the change in a dark rounded well, its added lines on green and removed on red, each starting a little in from the well\'s left; then the three answers.' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);

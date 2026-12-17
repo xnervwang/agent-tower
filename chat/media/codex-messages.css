@@ -109,10 +109,10 @@ body[data-agent="Codex"] .cx-pill-name {
 
 /* The message box's cards of Codex's own: bottoms in line, 8px apart. A file range an @ named, which Codex's panel
    sends as a card rather than in the words, is a card with the file's icon in a square, its name, and its type and
-   lines (codex-messages.js resourceCard), which a click opens at its lines. Each card's × is Codex's cross and shows
-   while the pointer is on it, and until then the pointer goes through it, as Codex's panel's does; where nothing can
-   hover it shows all along. A picture and a selection the editor added are the page's own chips, as on the other
-   agents' pages. */
+   lines (codex-messages.js resourceCard); a click on the card opens the file at those lines. As in Codex's panel,
+   each card's × is Codex's cross, shown only while the card is hovered and letting clicks through until then; on a
+   device that cannot hover it always shows. A picture and a selection the editor added are the page's own chips, as
+   on the other agents' pages. */
 body[data-agent="Codex"] #attachments {
   align-items: flex-end;
   gap: 8px;
@@ -186,16 +186,16 @@ body[data-agent="Codex"] #attachments .cx-res-remove {
   top: 5px;
   right: 5px;
 }
-/* Its cross, Codex's 12px one (codex-messages.js REMOVE_SVG), in the colour of the editor's drop-downs on a disc in
-   the colour of descriptions, as Codex's card draws its ×. */
+/* The remove icon on the file range cards and on a long paste's card (below) is Codex's 12px cross (codex-messages.js
+   REMOVE_SVG), in the colour of the editor's drop-downs on a disc in the colour of descriptions. */
 body[data-agent="Codex"] #attachments .cx-res-remove svg,
 body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
   display: block;
   width: 12px;
   height: 12px;
 }
-/* A selection's card opens its lines on a click, and under the pointer is a shade lighter, as Codex's card is under its
-   own: the list's hover colour at 30% over its fill (as the paste's card). */
+/* A file range's card (above) opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30%
+   over the card's fill, as on a long paste's card. */
 body[data-agent="Codex"] #attachments .att-card.cx-res:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
@@ -272,8 +272,8 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remov
   opacity: 1;
   pointer-events: auto;
 }
-/* A whole file's square opens it on a click, and under the pointer takes Codex's tint, the words' colour at 5% over it
-   all, its line inside the edge at 12% in place of 8%; the × stays over the tint. */
+/* A whole file's square opens the file on a click and takes Codex's tint on hover: the text colour at 5% over the whole
+   square, with its inner line going from 8% to 12%. The × stays above the tint. */
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
   background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
@@ -286,7 +286,8 @@ body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
   display: none;
 }
 
-/* A long paste in the message box: its first words and Show in text field under it (codex-messages.js pasteCard). */
+/* A long paste's card in the message box: the first words of the paste, with Show in text field under them
+   (codex-messages.js pasteCard). */
 body[data-agent="Codex"] .att-paste .cx-paste-words {
   display: flex;
   flex-direction: column;
@@ -315,11 +316,7 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 /* The paste's card over the message box takes the look of Codex's panel's attachment card, as a selection's card
-   does: 52px high and at most 224px wide, Codex's pasted-text mark in a 40px rounded square, the first words in the
-   page's own size and colour, cut at 144px, over Show in text field in small grey type, and a 16px round × in the top
-   right corner that shows while the pointer or the focus is on the card (always, where nothing can hover) and that the
-   pointer goes through until it shows. Once its file is written a click opens it, and the card is a shade lighter
-   under the pointer, as Codex's card is under its own. */
+   does. Once the long paste has been saved as a file a click opens it, and on hover the card turns a shade lighter. */
 body[data-agent="Codex"] #attachments .att-card.att-paste {
   position: relative;
   gap: 10px;
@@ -343,7 +340,8 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
   color: var(--vscode-descriptionForeground, var(--muted));
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-/* The mark is Codex's pasted text, drawn over the card's codicon: four corners round two lines, its 20px frame at 24px. */
+/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; the mark's 20px viewBox
+   is drawn at 24px. */
 body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;
@@ -654,11 +652,8 @@ body[data-agent="Codex"] .msg.user .cx-reply-q {
   color: var(--vscode-descriptionForeground, var(--muted));
 }
 
-/* A reply's table as Codex's own page lays one out (its Markdown's table wrapper and table): at least as wide as the
-   reply, a wider one scrolling in its box (chat.js wrapTables); no edge, corners or fill round it; a stronger line
-   under the head and a light one between rows; the head in the table's own size; each cell's room after its words
-   only (six quarters of the text's size), a row's room above and below two and a half quarters, the head's two, and
-   under the last row as much as after a cell. */
+/* Replies' tables follow Codex's page (its Markdown table wrapper and table): at least as wide as the reply, a wider
+   one scrolling in its box (chat.js wrapTables). */
 body[data-agent="Codex"] .md .md-table > .table-scroll > table {
   display: table;
   width: fit-content;
