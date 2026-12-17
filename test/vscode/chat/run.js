@@ -5485,6 +5485,9 @@ async function main() {
        ended row keeps its title beside the name, in a dark and a light theme, on the stand-in claude program
        (lib/claude-plan-row-wrap.js). */
     if (!real && step('claude-plan-row-wrap')) await require('./lib/claude-plan-row-wrap').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* Rows of a Claude Code page's log placed as the Claude Code panel's new look places them, and the line /copy leaves,
+       on the stand-in claude program (lib/claude-log-gaps.js). */
+    if (!real && step('claude-log-gaps')) await require('./lib/claude-log-gaps').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

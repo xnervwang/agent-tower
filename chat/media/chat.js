@@ -884,6 +884,13 @@
     if (found.length !== 1) return '';
     try { const u = new URL(found[0][1]); return u.protocol === 'http:' || u.protocol === 'https:' ? found[0][1] : ''; } catch (_) { return ''; }
   }
+  /* What an Artifact call that links one did, as the Claude Code panel's new look says it before the link: Created for a
+     call that made the artifact, Updated for any other. */
+  const ARTIFACT_MADE = ['Created a new Artifact at http', 'An earlier attempt of this call already created the Artifact at http'];
+  function artifactWord(item) {
+    const said = String((item && item.result) || '').replace(/^\[Version \S+ of this artifact [^\]\n]*\]\n\n/, '');
+    return ARTIFACT_MADE.some((w) => said.startsWith(w)) ? 'Created' : 'Updated';
+  }
 
   /* The longest sentence a denial carries. */
   const DENY_MAX = 4000;
@@ -2407,7 +2414,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord };
 }));
 
 (function () {
@@ -4670,6 +4677,21 @@
     return entry.inputText;
   }
   /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
+  /* Row `entry`'s box for the words you gave when you declined its call, made the first time there are some: "You:"
+     for a screen reader, then the words. Hidden without any. */
+  function paintDeclinedWords(entry, words) {
+    if (!words && !entry.declinedBox) return;
+    if (!entry.declinedBox) {
+      entry.declinedBox = el('div', 'declined-words');
+      const lead = el('span', 'declined-lead');
+      lead.append(el('b', '', 'You:'), ' ');
+      entry.declinedText = el('span', 'declined-text');
+      entry.declinedBox.append(lead, entry.declinedText);
+      entry.outBox.after(entry.declinedBox);
+    }
+    entry.declinedBox.hidden = !words;
+    if (entry.declinedText.textContent !== words) entry.declinedText.textContent = words;
+  }
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
@@ -8099,6 +8121,20 @@
           const href = P.artifactLink(item);
           entry.artifactAct.hidden = !href;
           if (href) { entry.artifactAct.href = href; entry.artifactAct.title = href; }
+          /* On a Claude Code or OpenCode page it goes into the call's body once there is one, over its output, after what
+             the call did, as the panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
+          if (href && AGENT !== 'Codex' && !entry.artifactLine) {
+            entry.artifactLine = el('div', 'tool-artifact-line');
+            entry.artifactWord = el('span', 'tool-artifact-word');
+            const tail = el('span', 'tool-artifact-tail');
+            tail.append(entry.artifactAct);
+            entry.artifactLine.append(entry.artifactWord, ': ', tail);
+            entry.outBox.before(entry.artifactLine);
+          }
+          if (entry.artifactLine) {
+            entry.artifactLine.hidden = !href;
+            if (href) entry.artifactWord.textContent = P.artifactWord(item);
+          }
         }
         if (learn()) learn().noteCall(item);
         if (entry.bgBtn) paintCardBg(entry, item);
@@ -8107,6 +8143,11 @@
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
+        /* On a Claude Code or OpenCode page the words you gave when you declined the call are a box of their own under
+           its command, in the text's type, as the panel's new look draws them (claude-log-gaps.css), not its output. */
+        const yours = AGENT !== 'Codex' && declined && declined.label === 'Declined' && !feedback ? declined.reason : '';
+        if (yours) entry.outBox.hidden = true;
+        paintDeclinedWords(entry, yours);
         entry.outBox.classList.remove('no-output');
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
         const made = O.generatedImage(item.name, item.state, result, item.display) || viewed;
@@ -12561,6 +12602,7 @@
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
+      statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
       if (asked) {
         statusEl.className = 'waiting';
@@ -12580,6 +12622,7 @@
     statusEl.hidden = head.status === 'waiting' && !r;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
+      statusEl.removeAttribute('data-compacting');
       statusEl.className = 'waiting';
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
@@ -12622,6 +12665,8 @@
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
       paintStopHint();
+      /* The line stands further under the message it follows while it says Compacting… (claude-log-gaps.css). */
+      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
     }
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */

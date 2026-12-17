@@ -134,7 +134,7 @@ async function executeCode(vscode, code, { token, removals, jupyter, log = () =>
   const ed = vscode.window.activeNotebookEditor;
   if (!ed) return said('No active notebook editor found.');
   let api;
-  try { api = await jupyter(); } catch (_) { return said('The Jupyter extension could not be asked for the notebook\'s kernel: it is not installed or did not start.'); }
+  try { api = await jupyter(); } catch (_) { return said('Unable to request Jupyter extension API. It is either not installed or not activated.'); }
   const kernel = api && api.kernels && typeof api.kernels.getKernel === 'function' ? await api.kernels.getKernel(ed.notebook.uri) : null;
   if (!kernel) return said('No kernel found for the active notebook. Please connect to a kernel.');
   if (kernel.language !== 'python') return said(`Kernel language is ${kernel.language}, not python.`);

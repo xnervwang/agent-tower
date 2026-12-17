@@ -1,0 +1,158 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Rows of the log on a Claude Code or OpenCode page placed as the Claude Code panel's new look places them, after
+   chat.css and retry-note.css, whose rules for these rows it changes there. */
+
+/* A command that runs on in the background keeps 5px under its open box before a reply. */
+body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"] {
+  padding-bottom: 5px;
+}
+
+/* The working line that says the model call is retried, or that the conversation is compacted, the failed reply's
+   line and the line of a finished compaction stand as far under your message as the panel's: 20.8px, 26px, 24.5px and
+   25px from its box to their words or line. */
+body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
+  margin-top: 10.5px;
+}
+body:not([data-agent="Codex"]) #log > #status[data-compacting] {
+  margin-top: 11px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .notice.turn-error.tl {
+  margin-top: 9.5px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .compaction {
+  margin-top: 6.5px;
+}
+
+/* Try again under a failed reply: at 12/13 of the chat's size with no room over and under its words, on the
+   secondary button's ground in a light theme. */
+body:not([data-agent="Codex"]) .turn-error .error-way {
+  padding: 0 8px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way {
+  border-color: var(--vscode-button-secondaryBackground, var(--at-hairline-strong));
+  background: var(--vscode-button-secondaryBackground, transparent);
+}
+body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
+  background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
+}
+
+/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line. */
+body:not([data-agent="Codex"]) .notice.prompt-blocked {
+  padding-top: 5px;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  align-self: flex-start;
+  margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 16px) / 2);
+}
+
+/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
+   each side, 1px edge, 12px corners on a ground a step under the page's, its words at 12/13 of the chat's size; the
+   tree's name in code type on a faint fill with 4px corners; Open a bordered button at weight 500. */
+body:not([data-agent="Codex"]) #worktreeBar {
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 4px 16px;
+  padding: 5px 5px 5px 12px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--at-fg) 4%, var(--vscode-editor-background, transparent));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: var(--at-ink-strong);
+  font-family: var(--mono, var(--vscode-editor-font-family));
+  font-size: 0.975em;
+  font-weight: normal;
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: var(--at-fill-hover);
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
+  background: color-mix(in srgb, var(--at-fg) 20%, transparent);
+}
+
+/* The words you gave when you declined a call, under its command: a box of your message's fill with a 1px edge and the
+   page's large corners, 8px under the command and 4px over what follows, in the strong ink at the chat's size on lines
+   1.5 high, 7px over and under them and 11px at their sides. "You:" before them is for a screen reader only, shown in a
+   high contrast theme and with forced colours. */
+body:not([data-agent="Codex"]) .declined-words {
+  position: relative;
+  box-sizing: border-box;
+  margin: 8px 0 4px;
+  padding: 7px 11px;
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius, 12px);
+  background: color-mix(in srgb, var(--at-fg) 10%, var(--page-bg));
+  color: var(--at-ink-strong);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+body.vscode-light:not([data-agent="Codex"]) .declined-words {
+  background: color-mix(in srgb, var(--at-fg) 7%, var(--page-bg));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .declined-words {
+  background: var(--page-bg);
+}
+body:not([data-agent="Codex"]) .declined-words[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .declined-lead {
+  position: absolute;
+  clip-path: inset(50%);
+}
+body:not([data-agent="Codex"]) .declined-lead > b {
+  font-weight: 600;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
+  position: static;
+  clip-path: none;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .declined-lead {
+    position: static;
+    clip-path: none;
+  }
+}
+
+/* Open artifact ↗ of an Artifact call, in the call's body over its output: what the call did, a colon, then the link in
+   code type at 0.85 of the size, in the link colour with no line under it until the pointer is on it; the line at half
+   strength, 4px over and under it. */
+body:not([data-agent="Codex"]) .tool-artifact-line {
+  margin: 4px 0;
+  opacity: 0.5;
+  word-break: break-word;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-artifact-tail {
+  font-family: var(--mono, var(--vscode-editor-font-family));
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact:hover {
+  text-decoration: underline;
+}
