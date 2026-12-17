@@ -1012,7 +1012,9 @@
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
  *                    program names them, with `form` ('note', 'note_and_more' or 'columns') when the program says the
- *                    answer is a note of that form, `status` 'failed' for what it wrote to stderr, and also a line the program gave
+ *                    answer is a note of that form, `outcome` (its kind) when it says how the command came out, and
+ *                    `plugin: true` for a command a plugin started (`command` '' when only the outcome is known),
+ *                    `status` 'failed' for what it wrote to stderr, and also a line the program gave
  *                    the user (an informational message, such as a model its organization's settings refuse), with its
  *                    `level`, its id starting with 'informational:', the same live and replayed; 'promptBlocked' is a message a
  *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,

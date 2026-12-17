@@ -148,7 +148,7 @@ test('a note\'s time is the hour on a twelve-hour clock and the minutes', () => 
 });
 
 test('a turn whose command the program answered with a note shows no figures, as one that only compacted', () => {
-  assert.match(PAGE, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && !!it\.noteForm\)\)\)\) return false;/);
+  assert.match(PAGE, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true\)\)\)\)\) return false;/);
 });
 
 test('the /clear a new session shows offers nothing to fork, rewind or edit, and the session still has nothing to fork', () => {
@@ -164,4 +164,32 @@ test('a message the program recorded as a command it ran gives its name whether 
   assert.equal(X.sentCommandName('no slash', [[], []], true), '', 'a message with no name gives none');
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/);
   assert.match(PAGE, /X\.sentCommandName\(s, \[commands, hostCommands\], recorded\)/);
+});
+
+test('a command\'s answer in no form is drawn as a reply of its own: its time and Copy as a note\'s, no note form', () => {
+  const CN = require('../../media/claude-command-note.js');
+  const item = { otherKind: 'localCommand', commandAnswer: true, state: 'done', at: new Date(2026, 11, 17, 9, 4).getTime(), text: 'Estimated cost: $0.04' };
+  assert.equal(CN.kindOf(item), 'answer');
+  const { entry, d } = dom();
+  CN.paint(entry, item, 'answer', d);
+  const row = entry.el;
+  assert.ok(row.classList.contains('command-answer') && row.classList.contains('said-note') && !row.classList.contains('note-form'));
+  assert.equal(row.dataset.noteForm, undefined);
+  assert.equal(entry.lineTime.textContent, '9:04 AM');
+  assert.equal(entry.noteActs.children[0].title, 'Copy message');
+  assert.equal(CN.kindOf({ ...item, noteForm: 'note' }), 'note', 'a note is a note');
+});
+
+test('its words are a reply\'s, 20px in, as far under your message as a reply\'s, after a dash in the quiet ink level with their first line, and its turn has no figures', () => {
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer'), 'position: relative; margin-top: 0; padding: 14.5px 0 0 20px; font-size: var(--vscode-chat-font-size, 13px); line-height: 1.5; color: var(--at-ink-read);');
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer::before'), 'content: ""; position: absolute; left: 3px; top: calc(14.5px + var(--vscode-chat-font-size, 13px) * 0.75 - 0.75px); width: 7px; height: 0; border-top: 1.5px solid var(--at-ink-quiet);');
+  assert.match(PAGE, /it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true\)/);
+});
+
+test('an answer shows its lines without the spaces they start with, as the panel\'s Markdown does, the spaces between words kept; a note as said', () => {
+  const CN = require('../../media/claude-command-note.js');
+  assert.equal(CN.shown('answer', 'Usage by model:\n    claude-x:  1.0k input\nTotal:   3s'), 'Usage by model:\nclaude-x:  1.0k input\nTotal:   3s');
+  assert.equal(CN.shown('note', '  Session renamed to: x'), '  Session renamed to: x');
+  assert.equal(CN.shown('', '  x'), '  x');
+  assert.match(PAGE, /else entry\.lineBody\.replaceChildren\(\.\.\.spans\(CN \? CN\.shown\(noted, said\) : said\)\);/);
 });

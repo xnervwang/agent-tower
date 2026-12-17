@@ -7,7 +7,8 @@
  * What a Claude Code conversation gives the page for a command the program ran by itself, as Claude Code's panel draws
  * it: the form the program gives the command's answer in (`form`, its commandRun in a transcript and local_command_run
  * live) on the line's detail, by which the page draws a note (src/engines/claude/mapper.js localCommandOf, history.js),
- * and a message the transcript records as a slash command it ran marked `command`, so that the page draws its name in
+ * how the command came out and whether a plugin started it, by which the page draws the answer of one in no form as a
+ * reply of its own, and a message the transcript records as a slash command it ran marked `command`, so that the page draws its name in
  * the command font before it knows the program's commands (history.js typedMessage). The view of them: `noteForm` on
  * the line, `command` on the message, and the /clear a new session shows after one (chat/src/ui/view-model.js
  * ui.cleared). The transcript is shaped as Claude Code 2.1.347 writes a /rename; the ids are made up.
@@ -63,6 +64,19 @@ module.exports = async ({ eq, tmp, root }) => {
     { command: 'rename', args: 'Noted name' })])));
   eq(older && older.detail, { command: 'rename', args: 'Noted name' }, 'a program that names no form gives the line no form');
 
+  /* ---------- a command's answer in no form of a note ---------- */
+  const usage = lineOf(await events(write('usage', [...head, printedBy(5, 4, '<local-command-stdout>Estimated cost:        $0.0467\nTotal duration (API):  3s</local-command-stdout>', 9,
+    { command: 'usage', args: '' })])));
+  eq(usage && [usage.title, usage.detail], ['Estimated cost:        $0.0467', { command: 'usage', args: '' }], 'a command\'s answer in no form names its command and no form');
+  const headless = { ...printedBy(5, 4, '<local-command-stdout>/release-notes isn\'t available in this environment.</local-command-stdout>', 9), commandOutcome: { kind: 'unavailable_headless' } };
+  const unavailable = lineOf(await events(write('headless', [...head, headless])));
+  eq(unavailable && unavailable.detail, { command: '', args: '', outcome: 'unavailable_headless' }, 'one the program says could not run here names how it came out, with no command');
+  const plugged = lineOf(await events(write('plugin', [...head, printedBy(5, 4, '<local-command-stdout>Done by a plugin</local-command-stdout>', 9,
+    { command: 'tool', args: '', plugin: 'some-plugin' })])));
+  eq(plugged && plugged.detail, { command: 'tool', args: '', plugin: true }, 'one a plugin started says so');
+  const bare = lineOf(await events(write('bare', [...head, printedBy(5, 4, '<local-command-stdout>Something the program said</local-command-stdout>', 9)])));
+  eq(bare && bare.detail, undefined, 'a line that names no command and no outcome has no detail');
+
   /* ---------- live ---------- */
   const T0 = Date.parse('2026-12-05T10:00:00.000Z');
   let seq = 0;
@@ -74,6 +88,14 @@ module.exports = async ({ eq, tmp, root }) => {
       local_command_source: `<local-command-stdout>${printed}</local-command-stdout>`, local_command_run: { command: 'rename', args: 'Live name', form: 'note' }, session_id: SID, uuid: 'out-1' }]
     .flatMap((x) => m.feed(x));
   const liveLine = lineOf(live);
+  const m2 = M.createMapper({ now: () => T0, durable: () => [], newTurnId: () => `own-${++seq}`, claudeDir: () => '' });
+  m2.startTurn('t2');
+  const said2 = '/add-dir isn\'t available in this environment.';
+  const live2 = lineOf([{ type: 'system', subtype: 'init', session_id: SID, model: 'claude-x', tools: [], cwd: '/w' },
+    { type: 'assistant', message: { model: '<synthetic>', id: 'syn-2', role: 'assistant', content: [{ type: 'text', text: said2 }] }, parent_tool_use_id: null,
+      local_command_source: `<local-command-stdout>${said2}</local-command-stdout>`, local_command_outcome: { kind: 'unavailable_headless' }, session_id: SID, uuid: 'out-2' }]
+    .flatMap((x) => m2.feed(x)));
+  eq(live2 && live2.detail, { command: '', args: '', outcome: 'unavailable_headless' }, 'live, one the program says could not run here names how it came out');
   eq(liveLine && [liveLine.title, liveLine.detail], [printed, { command: 'rename', args: 'Live name', form: 'note' }],
     'live, what /rename printed is a line whose detail carries the form the program gives with it');
 
@@ -86,6 +108,15 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(lineItem(view([other({ command: 'cost', args: '', form: 'columns' })])).noteForm, 'columns', 'and one answered in columns that form');
   eq(lineItem(view([other({ command: 'rename', args: 'x' })])).noteForm, undefined, 'a line with no form has none');
   eq(lineItem(view([other({ command: 'rename', args: 'x', form: 'note' }, 'failed')])).noteForm, undefined, 'nor has what a command wrote as an error');
+  const answerOf = (detail, status) => { const it = lineItem(view([other(detail, status)])); return [it.noteForm, it.commandAnswer]; };
+  eq(answerOf({ command: 'usage', args: '' }), [undefined, true], 'a line of a command in no form is a command\'s answer');
+  eq(answerOf({ command: '', args: '', outcome: 'unavailable_headless' }), [undefined, true], 'and so is one the program says could not run here');
+  eq(answerOf({ command: 'rename', args: 'x', form: 'note' }), ['note', undefined], 'a note is not');
+  eq(answerOf({ command: 'usage', args: '', outcome: 'failed' }), [undefined, undefined], 'nor one that failed');
+  eq(answerOf({ command: 'tool', args: '', plugin: true }), [undefined, undefined], 'nor one a plugin started');
+  eq(answerOf({ command: 'usage', args: '' }, 'failed'), [undefined, undefined], 'nor what a command wrote as an error');
+  eq(lineItem(view([{ type: 'other', kind: 'localCommand', id: 'local:bare', title: 'Bypass on', text: 'Bypass on', status: 'done', at: T0 }])).commandAnswer, undefined,
+    'nor a line of the program\'s that names no command');
   const typedItems = view([{ type: 'userMessage', text: '/p9-zz some words', at: T0, messageId: u(7), command: true }, { type: 'userMessage', text: 'plain words', at: T0, messageId: u(8), command: true }])
     .items.filter((it) => it.kind === 'user').map((it) => [it.text, it.command === true]);
   eq(typedItems, [['/p9-zz some words', true], ['plain words', false]], 'a message the program recorded as a command it ran is marked command, one that starts with no slash is not');

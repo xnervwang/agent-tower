@@ -912,7 +912,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
         flushCompaction();
         lastAt = at;
-        localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, id: r.uuid, at }), offset);
+        localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
       } else if (r.subtype === 'informational' && r.isSidechain !== true) {
         /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
         const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });

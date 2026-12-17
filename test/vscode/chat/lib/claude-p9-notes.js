@@ -16,12 +16,16 @@
  *   N3 the note's time, as the panel stamps a reply ("10:33 AM"), at the right of a 24px row 3px under its words, and
  *      its one button, Copy message, at the row's start 5px left of the words: shown at rest while the note is the
  *      conversation's last reply, and with a turn after it only on pointing at it.
+ *   N4 a command's answer in no form of a note is a reply of its own: after the same dash, its words in a reply's size,
+ *      on its lines and in its reading ink, 20px in and 22.5px under your message, its turn with no figures, and its
+ *      time and Copy message as a note's.
  * Sizes within half a pixel, colours as the page resolves the theme's variables. The channel setting, the theme and the
  * tabs are put back.
  */
 const path = require('path');
 const { kit, litRow, readMenu, sentIn, STAND_IN, EDITOR } = require('./t1-menu');
 const { P9_NOTES } = require('../helper/stand-in-turns/claude-p9-notes');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 const near = (a, b, by = 0.5) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= by;
@@ -50,7 +54,8 @@ function readNote({ words, command }) {
   const tail = { note: box(n), wordsLeft: wr.length ? wr[0].left : null, wordsBottom: wr.length ? wr[wr.length - 1].bottom : null,
     time: t ? { ...box(t), text: t.textContent, title: t.title, hidden: t.hidden, size: parseFloat(ts.fontSize), color: ts.color, opacity: opac(t) } : null,
     copy: copy ? { ...box(copy), title: copy.title, name: copy.getAttribute('aria-label'), opacity: opac(copy), buttons: copy.parentElement.querySelectorAll('button').length } : null,
-    last: !!n && n.classList.contains('last-reply') };
+    last: !!n && n.classList.contains('last-reply'), answer: !!n && n.classList.contains('command-answer'),
+    padTop: cs ? parseFloat(cs.paddingTop) : 0, read: probe('color:var(--at-ink-read)') };
   return { ...tail, found: !!n, note: !!n && n.classList.contains('note-form'), form: n ? n.dataset.noteForm || '' : '',
     font: cs ? parseFloat(cs.fontSize) : 0, line: cs ? parseFloat(cs.lineHeight) : 0, weight: cs ? cs.fontWeight : '', color: cs ? cs.color : '',
     padLeft: cs ? parseFloat(cs.paddingLeft) : 0,
@@ -116,7 +121,7 @@ async function run(t) {
     check(lastOne.last && lastOne.time.opacity === 1 && lastOne.copy.opacity === 1, 'the note is the conversation\'s last reply: its time and Copy show at rest, as the panel shows them under the last one', lastOne);
     check(await k.send(f, log, '[turn:echo] After the note.'), 'another message goes to the stand-in program', sentIn(log));
     await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && document.getElementById('log').innerText.includes('After the note.\n'))) || null, 30000, 300);
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const rest = await until(async () => { const x = await f.evaluate(readNote, want); return !x.last ? x : null; }, 15000, 200) || await f.evaluate(readNote, want);
     check(!rest.last && rest.time.opacity === 0 && rest.copy.opacity === 0, 'with a turn after it, its time and Copy do not show at rest, keeping their place', rest);
     await f.locator('#log .notice.said-note').first().hover();
@@ -130,7 +135,24 @@ async function run(t) {
     await shot('claude-p9-notes-04-pointed-dark', { features: ['claude-p9-notes'], part: EDITOR,
       expect: `The pointer on the grey line "${want.words}": under its words at their left a small copy button, and at the right end of that row its time, such as "10:33 AM", in small grey letters.`,
       avoid: 'No time before the grey line\'s words, no bookmark button, and no line of figures under it.' });
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
+
+    // N4. A command's answer in no form of a note: a reply of its own after the dash.
+    const ans = { words: P9_NOTES.answer.printed, command: P9_NOTES.answer.command };
+    check(await k.send(f, log, '[turn:claude-p9-notes] answer'), 'a message for a command answered in no form goes to the stand-in program', sentIn(log));
+    const a1 = await until(async () => { const x = await f.evaluate(readNote, ans); return x.found && (await f.evaluate(() => document.body.dataset.status)) === 'idle' ? x : null; }, 30000, 300)
+      || await f.evaluate(readNote, ans);
+    check(a1.found && a1.answer && !a1.note && a1.form === '', `what the command printed, "${ans.words.split('\n')[0]}", is a command's answer, not a note`, a1);
+    check(near(a1.font, a1.chat) && near(a1.line, a1.chat * 1.5) && a1.weight === '400' && a1.color === a1.read && near(a1.padLeft, 20),
+      `its words are a reply's: ${a1.chat}px on lines half as tall again, weight 400, in the reading ink ${a1.read}, 20px in`, a1);
+    check(!!a1.dash && near(a1.dash.width, 7) && near(a1.dash.left, 3) && a1.dash.color === a1.quiet && near(a1.dash.top, a1.padTop + a1.chat * 0.75 - 0.75),
+      'after a short dash 7px long 3px in, in the quiet ink, level with the middle of its first line', a1.dash);
+    check(near(a1.gap + a1.padTop, 22.5), 'its words start 22.5px under the box of the message before it, as a reply\'s', { gap: a1.gap, padTop: a1.padTop });
+    check(a1.figuresAfter.length === 0 && a1.last && a1.time.opacity === 1 && a1.copy.opacity === 1 && a1.copy.title === 'Copy message',
+      'its turn shows no figures, and as the conversation\'s last reply it shows its time and Copy message', a1);
+    await shot('claude-p9-notes-05-answer-dark', { features: ['claude-p9-notes'], part: EDITOR,
+      expect: `Under the message "[turn:claude-p9-notes] answer" a short grey dash and, after it, two lines in the reply's text colour and size: "${ans.words.split('\n')[0]}" and "${ans.words.split('\n')[1]}"; under them a small copy button at their left and a time at the right.`,
+      avoid: 'No small grey line with a time and "0s" in front, no line of figures (ctx, cost, model) under the answer, and no red error card.' });
 
     // N2. The copy, read from its transcript.
     const tabsBefore = ((await k.tabs()) || []).map((x) => x.id);

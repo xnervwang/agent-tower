@@ -7,16 +7,21 @@
  * The line of what a command the program ran itself said, on a Claude Code or OpenCode page, as the Claude Code panel's
  * new look draws it (chat.js fillOther, claude-command-note.css):
  *
- *   kindOf(item)           'note' for an answer the program gives as a note (`noteForm`), 'cleared' for the line under a
- *                          /clear whose words were not sent (`cleared`), '' for any other line (one that failed, a
- *                          warning, a line of the program's that is no command's answer)
+ *   kindOf(item)           'note' for an answer the program gives as a note (`noteForm`), 'answer' for one in no form of
+ *                          a note (`commandAnswer`), drawn as a reply of its own, 'cleared' for the line under a /clear
+ *                          whose words were not sent (`cleared`), '' for any other line (one that failed, a warning, a
+ *                          line of the program's that is no command's answer)
  *   paint(entry, item, kind, d)
- *                          marks the line's row (entry.el) for `kind`: its classes and form; for a note its time
- *                          (entry.lineTime) as the panel stamps a reply, the full one in its title, with no delay
- *                          after it, and under its words a row with its Copy button (entry.noteActs), both shown while
- *                          the pointer or the focus is on it, or under the conversation's last reply; for the line
- *                          under a /clear no time and no row. `d`: { el, actButton, stamp } of chat.js. A line of no
- *                          kind loses what an earlier paint gave it.
+ *                          marks the line's row (entry.el) for `kind`: its classes and form; for a note or an answer
+ *                          its time (entry.lineTime) as the panel stamps a reply, the full one in its title, with no
+ *                          delay after it, and under its words a row with its Copy button (entry.noteActs), both shown
+ *                          while the pointer or the focus is on it, or under the conversation's last reply; for the
+ *                          line under a /clear no time and no row. `d`: { el, actButton, stamp } of chat.js. A line of no
+ *                          kind loses what an earlier paint gave it. The Copy button keeps its own words in data-words
+ *                          and data-name, which chat.js gives back to it once it has shown that it copied.
+ *
+ *   shown(kind, said)      the words a line of `kind` shows of what the command said: an answer's lines without the
+ *                          spaces they start with, as the panel's Markdown draws a paragraph
  *
  * The tests require this file; the page loads it as window.ClaudeCommandNote before chat.js.
  */
@@ -32,15 +37,17 @@
   function kindOf(item) {
     if (!item || item.otherKind !== 'localCommand' || item.state === 'error' || item.level === 'warning') return '';
     if (item.noteForm) return item.cleared === true ? 'cleared' : 'note';
+    if (item.commandAnswer === true) return 'answer';
     return '';
   }
 
   function paint(entry, item, kind, d) {
     const row = entry.el;
     const noted = kind === 'note' || kind === 'cleared';
-    const kept = kind === 'note';
+    const kept = kind === 'note' || kind === 'answer';
     row.classList.toggle('note-form', noted);
     row.classList.toggle('cleared-note', kind === 'cleared');
+    row.classList.toggle('command-answer', kind === 'answer');
     row.classList.toggle('said-note', kept);
     if (noted) row.dataset.noteForm = item.noteForm; else delete row.dataset.noteForm;
     const time = entry.lineTime;
@@ -72,5 +79,12 @@
     }
   }
 
-  return { kindOf, paint, COPY, COPY_NAME };
+  /* The words line `kind` shows of what the command said, `said`: an answer's as the panel's Markdown shows a paragraph,
+     each line without the spaces it starts with, the spaces between its words kept; any other's as it said them. */
+  function shown(kind, said) {
+    const s = String(said == null ? '' : said);
+    return kind === 'answer' ? s.replace(/^[ \t]+/gm, '') : s;
+  }
+
+  return { kindOf, paint, shown, COPY, COPY_NAME };
 }));

@@ -2093,6 +2093,12 @@ function onOther(s, ev, at) {
   /* The form a command's answer takes when the program gives one, by which Claude Code's panel draws it as a note
      (`noteForm`: a short dash, then its words small in the quiet ink); not for what it wrote to stderr. */
   if (otherKind === 'localCommand' && run && NOTE_FORMS.has(run.form) && state !== 'error') patch.noteForm = run.form;
+  /* The answer of a command the program names, or says how it came out, in no form of a note (`commandAnswer`), which
+     the panel draws as a reply of its own after a short dash; not what a command wrote as an error, one that failed,
+     nor one a plugin started. A line of the program's that names no command is neither. */
+  else if (otherKind === 'localCommand' && run && (run.command || run.outcome) && run.outcome !== 'failed' && run.plugin !== true && state !== 'error') {
+    patch.commandAnswer = true;
+  }
   const id = typeof ev.id === 'string' ? ev.id : '';
   const known = id ? s.others[id] : '';
   if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };

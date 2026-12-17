@@ -5138,7 +5138,7 @@
           entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
           entry.el.classList.add('code-rewind');
           entry.el.classList.toggle('code-rewind-skipped', !!skipped);
-        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(said));
+        } else if (warned) { warningLine(entry, said, spans); } else entry.lineBody.replaceChildren(...spans(CN ? CN.shown(noted, said) : said));
       }
       entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
@@ -6744,7 +6744,7 @@
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
-      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && !!it.noteForm)))) return false;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
       said = true;
     }
     return said;
@@ -6771,7 +6771,7 @@
     }
     /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
        look, one that only compacted the conversation, whose message a hook blocked or whose command the program
-       answered with a note (/rename's). */
+       answered by itself (/rename's note, /cost's answer). */
     entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
     if (unfigured(item)) entry.row.classList.add('quiet');
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);

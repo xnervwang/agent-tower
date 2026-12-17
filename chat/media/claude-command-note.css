@@ -80,3 +80,25 @@ body:not([data-agent="Codex"]) .notice.said-note:is(:hover, :focus-within, .last
 body:not([data-agent="Codex"]) .notice.said-note:is(:hover, :focus-within, .last-reply) > .reply-acts > .reply-act {
   opacity: 1;
 }
+
+/* The answer of a command in no form of a note (`command-answer`), as the panel draws it, a reply of its own: its words
+   20px in, in the chat's size on its lines and the reading ink of a reply, as far under your message as a reply's
+   (the room over a reply's words), and after the same short dash, in the quiet ink, level with the middle of its first
+   line. */
+body:not([data-agent="Codex"]) .notice.level-local.command-answer {
+  position: relative;
+  margin-top: 0;
+  padding: 14.5px 0 0 20px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .notice.level-local.command-answer::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: calc(14.5px + var(--vscode-chat-font-size, 13px) * 0.75 - 0.75px);
+  width: 7px;
+  height: 0;
+  border-top: 1.5px solid var(--at-ink-quiet);
+}
