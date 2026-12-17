@@ -1741,6 +1741,15 @@ textarea.cl-memory-text {
 .cl-mcp-box {
   max-width: 574px;
 }
+/* Where the page follows Claude Code's panel, its dialogs as wide as the panel's: MCP servers 600px, Account and usage
+   426px, both at most the page less 32px. */
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-mcp-box {
+  width: min(600px, calc(100vw - 32px));
+  max-width: none;
+}
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-usage-box {
+  width: min(426px, calc(100vw - 32px));
+}
 .cl-mcp-list {
   display: flex;
   flex-direction: column;

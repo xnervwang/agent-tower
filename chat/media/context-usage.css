@@ -178,3 +178,85 @@ button.cu-more {
 button.cu-more:hover {
   text-decoration: underline;
 }
+
+/* On the pages that follow Claude Code's panel (not Codex's), the dialog as its new look draws it: at most 466px wide,
+   in the chat's font size with the column heads, the counts and the figures a step apart; a bar 10px high on the
+   stronger hairline, its segments parted by a line of the dialog's fill and the space kept for compacting at its right
+   end; corners of 3px on the swatches; names in the reading ink, counts in the foreground and shares in the quiet ink,
+   Free space included. Under 23em of its own width Compact takes a whole line under the title and long names wrap. */
+body:not([data-agent="Codex"]) .cl-dialog-box.cu-box {
+  width: min(466px, calc(100vw - 32px));
+}
+body:not([data-agent="Codex"]) .cu-body {
+  container-type: inline-size;
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+body:not([data-agent="Codex"]) .cu-compact {
+  padding: 0 12px;
+  line-height: 24px;
+}
+body:not([data-agent="Codex"]) .cu-model {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .cu-figures {
+  color: var(--at-ink-strong);
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cu-track {
+  height: 10px;
+  background: var(--at-hairline-strong);
+}
+body:not([data-agent="Codex"]) .cu-seg {
+  box-sizing: border-box;
+  min-width: 3px;
+  border-right: 1px solid var(--at-raised);
+}
+body:not([data-agent="Codex"]) .cu-seg.sw-buffer {
+  margin-left: auto;
+  border-right: 0;
+}
+body:not([data-agent="Codex"]) .cu-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+body:not([data-agent="Codex"]) .cu-row {
+  padding: 2px 0;
+}
+body:not([data-agent="Codex"]) .cu-row.cu-head {
+  margin-bottom: 2px;
+  padding: 2px 0 4px;
+  border-bottom-color: var(--at-hairline);
+  color: var(--at-ink-strong);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cu-sw {
+  border-radius: 3px;
+}
+body:not([data-agent="Codex"]) .cu-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-name {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-tokens {
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-pct {
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+@container (width < 23em) {
+  body:not([data-agent="Codex"]) .cu-compact {
+    position: static;
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  body:not([data-agent="Codex"]) .cu-header {
+    padding-right: 0;
+  }
+}

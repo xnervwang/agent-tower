@@ -1,0 +1,81 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Context usage, Account and usage and MCP servers dialogs where the page follows Claude Code's panel: their widths,
+ * the Context usage dialog's sizes, bar and inks, and its narrow layout (media/context-usage.css,
+ * media/claude-extras.css); and that the box over the ring does not call a missing account a failure before the first
+ * reply (media/context-usage.js).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const U = require('../../media/context-usage.js');
+
+const MEDIA = path.join(__dirname, '..', '..', 'media');
+const CU = fs.readFileSync(path.join(MEDIA, 'context-usage.css'), 'utf8');
+const EX = fs.readFileSync(path.join(MEDIA, 'claude-extras.css'), 'utf8');
+const SCOPE = 'body:not([data-agent="Codex"]) ';
+
+/* The declarations of the rule whose selector is exactly `sel`, as a map of property to value. */
+function rule(css, sel) {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = flat.split('}').map((b) => b.split('{')).find((p) => p.length === 2 && p[0].trim() === sel);
+  assert.ok(at, `a rule for ${sel}`);
+  return Object.fromEntries(at[1].split(';').map((d) => d.split(':')).filter((d) => d.length >= 2)
+    .map(([k, ...v]) => [k.trim(), v.join(':').trim()]));
+}
+
+test('the Context usage dialog is at most 466px wide and in the chat font size, with the figures a step larger', () => {
+  assert.equal(rule(CU, `${SCOPE}.cl-dialog-box.cu-box`).width, 'min(466px, calc(100vw - 32px))');
+  assert.equal(rule(CU, `${SCOPE}.cu-body`)['font-size'], 'var(--vscode-chat-font-size, 13px)');
+  const fig = rule(CU, `${SCOPE}.cu-figures`);
+  assert.equal(fig['font-size'], 'calc(var(--vscode-chat-font-size, 13px) + 1px)');
+  assert.equal(fig.color, 'var(--at-ink-strong)');
+  const head = rule(CU, `${SCOPE}.cu-row.cu-head`);
+  assert.equal(head['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
+  assert.equal(head.color, 'var(--at-ink-strong)');
+  assert.equal(rule(CU, `${SCOPE}.cu-compact`)['line-height'], '24px');
+});
+
+test('its bar is 10px on the stronger hairline with the space kept for compacting at the right end', () => {
+  const track = rule(CU, `${SCOPE}.cu-track`);
+  assert.equal(track.height, '10px');
+  assert.equal(track.background, 'var(--at-hairline-strong)');
+  assert.equal(rule(CU, `${SCOPE}.cu-seg.sw-buffer`)['margin-left'], 'auto');
+  assert.equal(rule(CU, `${SCOPE}.cu-seg`)['border-right'], '1px solid var(--at-raised)');
+  assert.equal(rule(CU, `${SCOPE}.cu-sw`)['border-radius'], '3px');
+});
+
+test('names are in the reading ink, counts in the foreground and every share, Free space\'s too, in the quiet ink', () => {
+  assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-name`).color, 'var(--at-ink-read)');
+  assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-tokens`).color, 'var(--vscode-foreground)');
+  assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-pct`).color, 'var(--at-ink-quiet)');
+  assert.equal(rule(CU, `${SCOPE}.cu-name`)['white-space'], 'normal', 'long names wrap rather than end in an ellipsis');
+});
+
+test('under 23em Compact takes a whole line', () => {
+  const m = /@container \(width < 23em\) \{([\s\S]*?)\n\}/.exec(CU);
+  assert.ok(m, 'a container query at 23em');
+  const inner = rule(m[1], `${SCOPE}.cu-compact`);
+  assert.equal(inner.position, 'static');
+  assert.equal(inner.width, '100%');
+  assert.equal(rule(CU, `${SCOPE}.cu-body`)['container-type'], 'inline-size');
+});
+
+test('MCP servers is at most 600px wide and Account and usage 426px', () => {
+  assert.equal(rule(EX, `${SCOPE}.cl-dialog-box.cl-mcp-box`).width, 'min(600px, calc(100vw - 32px))');
+  assert.equal(rule(EX, `${SCOPE}.cl-dialog-box.cl-usage-box`).width, 'min(426px, calc(100vw - 32px))');
+});
+
+test('before the first reply an agent that gives no account is not shown as failing', () => {
+  const ask = { state: 'failed', reason: 'the agent gave no breakdown' };
+  const fresh = U.usageView({}, { breakdown: true, ask });
+  assert.equal(fresh.failed, '');
+  assert.equal(fresh.message, 'Context usage shows after the first reply.');
+  const used = U.usageView({ contextUsed: 1000, contextWindow: 100000 }, { breakdown: true, ask });
+  assert.equal(used.failed, 'Couldn’t load context usage: the agent gave no breakdown', 'after a reply it still is');
+});
