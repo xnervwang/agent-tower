@@ -1534,6 +1534,33 @@
       box.replaceChildren(text, more);
     }
 
+    /* A review started in a conversation of its own (reviewDelivery 'detached'; item.reviewChat, its session id): its
+       row opens that conversation in its tab, as a row of the conversation list does, and the row does so by itself
+       when it appears, as Codex's page goes to the review's conversation once it has started. A row drawn again from
+       the log, after a reload, opens nothing by itself. */
+    const REVIEW_CHAT_FRESH_MS = 10000;
+    const reviewChatsSeen = new Set();
+    const openReviewChat = (id) => { if (id && deps.api) deps.api.postMessage({ type: 'openConversation', sourceId: 'codex', sessionId: id }); };
+    function paintReviewChat(entry, item) {
+      const id = item.otherKind === 'review' && typeof item.reviewChat === 'string' ? item.reviewChat : '';
+      entry.el.classList.toggle('cx-review-chat', !!id);
+      if (entry.cxReviewOpen) entry.cxReviewOpen.hidden = !id;
+      entry.cxReviewChat = id;
+      if (!id || !entry.head) return;
+      if (!entry.cxReviewOpen) {
+        const go = el('span', 'tool-act cx-review-chat-open');
+        go.setAttribute('aria-hidden', 'true');
+        go.append(icon('link-external'));
+        entry.cxReviewOpen = go;
+        entry.head.addEventListener('click', () => openReviewChat(entry.cxReviewChat));
+      }
+      if (entry.cxReviewOpen.parentNode !== entry.head) entry.head.append(entry.cxReviewOpen);
+      entry.head.setAttribute('aria-label', 'Open the review chat');
+      entry.head.title = 'Open the review chat in a tab';
+      if (reviewChatsSeen.has(id)) return;
+      reviewChatsSeen.add(id);
+      if (Number(item.at) > 0 && Math.abs(now() - Number(item.at)) < REVIEW_CHAT_FRESH_MS) openReviewChat(id);
+    }
     /* An other row's detail, which chat.js shows as it is: none for automatic review. A model change or a rerouted
        request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
@@ -1550,6 +1577,7 @@
       paintRecourse(entry, item);
       if (entry.detailBox && !otherDetailShown(item)) entry.detailBox.hidden = true;
       paintAutoReview(entry, item);
+      paintReviewChat(entry, item);
       if (entry.head) tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
       if (entry.summary) tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
       const d = dividerOf(item);
