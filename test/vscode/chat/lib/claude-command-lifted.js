@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Bash row over its permission request's card folded to its title, as the Claude Code panel's new look shows it, for
+ * A Bash row over its permission request's card folded to its title, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
  * helper/stand-in-turns/claude-command-lifted.js, chat/media/claude-command-fold.js lifted). On a page about 541 pixels
  * wide, the one-line command asks for permission with its card, its row shut; the card folded to its title, the row

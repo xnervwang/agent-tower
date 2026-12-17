@@ -135,7 +135,7 @@ function readDialog() {
     })() };
 }
 
-/* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
+/* In the page: the Effort row's tooltips, the slider's box and the page's tip for it. */
 function readEffort() {
   const box = document.querySelector('#modelMenu > .model-effort-box');
   const slider = box && box.querySelector('[role="slider"]');

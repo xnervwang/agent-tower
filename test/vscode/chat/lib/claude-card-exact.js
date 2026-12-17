@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code request card standing exactly 6px over the message box, an MCP tool's grant named "this tool", and a
- * folded question card's fold button at the end of its row, as the Claude Code panel's new look draws them, for
+ * folded question card's fold button at the end of its row, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-card-exact.js).
  *
  * The turn asks to call an MCP tool, suggesting a rule for the whole tool. Its card's second answer reads "Yes, allow
@@ -14,8 +14,9 @@
  * (open, with two lines typed in the message box, and folded to its title), whatever fraction of a pixel the bar under
  * the log is high: the card takes up the part of the bar's height beyond the whole pixels of the log's padding.
  * Allowed, the turn asks one question and then two on one card; each card open has its cancel button at the end of its
- * row, and folded its fold button stands where that button stood, within half a pixel, with no cancel button. Cancelled
- * from its ×, the turn ends with its reply, the page logging no error. The theme is put back as it was.
+ * row, and when the card is folded its fold button stands where that button stood, within half a pixel, with no cancel
+ * button. Cancelled from its ×, the turn ends with its reply, the page logging no error. The theme is put back as it
+ * was.
  */
 const C = require('./t2-cards');
 

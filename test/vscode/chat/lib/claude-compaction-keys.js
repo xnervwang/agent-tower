@@ -56,7 +56,7 @@ async function run(t) {
   try {
     await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 21000, summary: SUMMARY } });
     const first = await until(() => c.evaluate(readLine), 15000, 200);
-    if (!check(!!first, 'the finished compaction shows its line with its summary to open')) return;
+    if (!check(!!first, 'the finished compaction shows its line, with a summary that can be opened')) return;
     check(first.role === 'button' && first.tabIndex === 0 && first.expanded === 'false', 'the line is a button that takes the focus, its summary marked collapsed (aria-expanded)', first);
     /* Presses Tab from the page's title, the page's first focusable element, until the line has the focus. */
     await c.evaluate(() => { const h = document.querySelector('#pageHead .page-title button, #pageHead .title-text, #pageHead button'); if (h) h.focus(); });

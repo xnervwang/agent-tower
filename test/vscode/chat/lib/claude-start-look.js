@@ -16,10 +16,10 @@
  *     line too long for the box breaks before "auto-compact." and never at its hyphen; the line under it is the quiet
  *     ink .03 lighter in a dark theme, the quiet ink in a light one and the text colour in a high contrast one.
  *   - The sign-in page's heading is Claude Code's drawn wordmark: read as "Sign in to Claude Code", the drawing hidden
- *     from a screen reader, 1.5 times the chat's text size high (at most 11% of the page's width), as wide as its
- *     172 by 24 drawing, its star in Claude orange and its letters in the panel's strong ink, 14px over the question
- *     under it. The page is brought up as the host brings it, with { type: 'claudeSignIn', needed: true }, and put away
- *     again with needed: false.
+ *     from a screen reader, 1.5 times the chat's text size high (at most 11% of the page's width), as wide as its 172
+ *     by 24 drawing, its star in Claude orange and its letters in the panel's strong ink, 14px over the question under
+ *     it. The page is opened the way the host opens it, with { type: 'claudeSignIn', needed: true }, and put away again
+ *     with needed: false.
  *
  * Colours are compared as [r, g, b] in 0-255, within NEAR_INK; lengths within NEAR.
  */
@@ -182,7 +182,7 @@ async function run(t) {
 
       // SL2. The box over the ring: its lines wrap with text-wrap: pretty, the second in its own ink.
       const box = await hoverRing(t, f, (b) => b.remaining.length >= 2);
-      if (check(!!box, `claude-start-look, ${name}: hovered, the ring's box shows its two lines`, box)) {
+      if (check(!!box, `claude-start-look, ${name}: on hover, the ring's box shows its two lines`, box)) {
         const b = await f.evaluate(inks, 'box');
         console.log(`  note  claude-start-look, ${name}: the box's lines ${JSON.stringify(b.box.map((x) => ({ wrap: x.wrap, rows: x.rows, colour: round(x.colour) })))}, the line under the first should be ${JSON.stringify(round(b.hint))}`);
         check(b.box.length === 2 && b.box.every((x) => x.wrap === 'pretty'), `claude-start-look, ${name}: both lines of the box wrap with text-wrap: pretty, as the panel's box does`, b.box);

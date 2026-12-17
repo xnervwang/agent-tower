@@ -169,7 +169,7 @@ async function run(t) {
         && near(end.rect.x, card.box.rect.x + 9, 0.5), `${key}: the note's last line under them in the box's font and size and the text colour, 8px in`, end && { end, box: card.box, fg: x.vars.fg });
       check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && row.border === x.vars.boxBorder,
         `${key}: the row meets the box, the box's foot without corners, the row's sides in the box edge's colour`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
-      check(!!row && near(row.rect.h, 1 + 22.44 + card.box.line + 6, 1), `${key}: the row a line of the button and a line of the note high`, row && row.rect);
+      check(!!row && near(row.rect.h, 1 + 22.44 + card.box.line + 6, 1), `${key}: the row as high as a line of the button plus a line of the note`, row && row.rect);
       if (key === 'dark') {
         await shot('claude-own-cards-03-note-row-dark', { features: ['claude-own-cards'], part: common.EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern with the card "Allow MCP tool note from ledger?" and a dark box of "title Q3" and the note\'s lines, cut off by a row under it: "N more lines" with a down arrow at its left, grey "End of text" at its right, and under them "line 60 of the quarterly note" in the box\'s monospace. Not wanted: the box scrolling with nothing under it.' });

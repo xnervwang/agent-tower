@@ -7,7 +7,7 @@
  * The Context usage dialog of a Claude Code page, sized as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css): at
  * most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
- * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
+ * ink, Compact 26px high, 4px under the top of the dialog's contents, with corners of 4px and its fill kept under the
  * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline,
  * worked out in the page from the theme's variables. Each length within half a pixel; a colour a channel off by one at
  * most. The channel setting and the theme are put back as they were.

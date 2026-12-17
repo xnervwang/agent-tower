@@ -10,8 +10,8 @@
  *
  *   dark theme       each line of a Bash command and the text in a WebFetch's address box and a WebSearch's query box
  *                    at a lightness of at least .76 and a chroma of at most .15; the box's "$", the command's
- *                    description and the sites a search keeps to as they are; no name drawn over a box, which is a
- *                    group read out by its name
+ *                    description and the sites a search is limited to stay as they are; no name drawn over a box, which
+ *                    is a group read out by its name
  *   light theme      as it is
  *   high contrast    as it is
  *

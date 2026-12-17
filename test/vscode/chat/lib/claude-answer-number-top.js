@@ -279,8 +279,8 @@ async function run(t) {
     await oc.press('#input', 'Enter');
     const asked = await until(async () => { const x = await oc.evaluate(readAnswers); return x && x.answers.length >= 3 ? x : null; }, 30000, 300);
     if (!check(!!asked, 'the OpenCode turn stops at its request to edit a file, with its three answers', asked || await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
-    /* "Yes, and don't ask again" fits on one line of a card as narrow as an editor group goes at 13px; chat.fontSize at
-       OPENCODE_FONT wraps it; the page takes the new size at once (src/ui/chat-fonts.js). */
+    /* "Yes, and don't ask again" fits on one line of a card as narrow as an editor group can be at 13px; chat.fontSize
+       at OPENCODE_FONT wraps it; the page takes the new size at once (src/ui/chat-fonts.js). */
     fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;');
     fontSet = true;
     await chatFont(OPENCODE_FONT);

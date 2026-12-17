@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A command's answer drawn as a note and a recorded command's name, as the Claude Code panel's new look has them, for
+ * A command's answer drawn as a note and a recorded command's name, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (turn stand-in-turns/claude-p9-notes.js, which plays a command
  * the program ran by itself and writes its transcript as Claude Code 2.1.347 does), in Dark Modern and Light Modern
  * (chat/media/claude-command-note.css, chat.js fillOther and notesOnly, src/engines/claude/mapper.js localCommandOf):
@@ -142,7 +142,7 @@ async function run(t) {
 
     // N4. A command's answer in none of the note forms: a reply of its own after the dash.
     const ans = { words: P9_NOTES.answer.printed, command: P9_NOTES.answer.command };
-    check(await k.send(f, log, '[turn:claude-p9-notes] answer'), 'a message for a command answered in no form goes to the stand-in program', sentIn(log));
+    check(await k.send(f, log, '[turn:claude-p9-notes] answer'), 'a message for a command whose answer is in none of the note forms goes to the stand-in program', sentIn(log));
     const a1 = await until(async () => { const x = await f.evaluate(readNote, ans); return x.found && (await f.evaluate(() => document.body.dataset.status)) === 'idle' ? x : null; }, 30000, 300)
       || await f.evaluate(readNote, ans);
     check(a1.found && a1.answer && !a1.note && a1.form === '', `what the command printed, "${ans.words.split('\n')[0]}", is a command's answer, not a note`, a1);

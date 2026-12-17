@@ -9,8 +9,8 @@
  * profile):
  *   selected words   a reply's selected words, and the message box's, in the colours the panel works out from the
  *                    theme (media/claude-page-inks.css), in Dark Modern, Light Modern and Default High Contrast;
- *   links            in Monokai, whose editor ground is a middling dark one, a reply's link and the page's link
- *                    colour lifted once: the theme's link colour mixed half and half with the white the ground's
+ *   links            in Monokai, whose editor ground is middling dark, a reply's link and the page's link colour lifted
+ *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
  *   time line        a reply's first word where it is in the same reply with its time line put at the start of its
  *                    first paragraph as a box of the same lines, as Claude Code Plus puts it: as far under the reply's
@@ -26,7 +26,7 @@ const { pointerAway } = require('./pointer-away');
 const { FIRST, LAST_LINE, STOPPED } = require('../helper/stand-in-turns/claude-reply-body');
 
 /* In the page, with the words of the last full reply selected: the selection colours of a paragraph of it and of the
-   message box with its words selected, and the same worked out from the theme's colours as the panel works them out
+   message box with its words selected, and the same colours worked out from the theme's colours the way the panel does
    (the accent from the focus colour, the page's ground, the text colour). */
 function readSelection(words) {
   const paintIn = (css) => { const c = document.createElement('canvas'); c.width = 1; c.height = 1; const x = c.getContext('2d'); x.fillStyle = css; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };

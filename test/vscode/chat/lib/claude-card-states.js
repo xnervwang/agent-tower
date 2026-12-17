@@ -222,7 +222,7 @@ async function run(t) {
       'under the folded card the command\'s row is open on its command, with no Command word at its right, as the panel\'s Bash row', freed.row2);
     await page.keyboard.press('1');
     const digit = await once((y) => y.box.value.endsWith('1'));
-    check(digit.box.value === `${DRAFT} more1` && !!digit.card && digit.card.state === 'folded', '1 typed in the box is typed as text, the folded card left waiting', digit);
+    check(digit.box.value === `${DRAFT} more1` && !!digit.card && digit.card.state === 'folded', '1 typed in the box types, the folded card left waiting', digit);
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Shift+Tab');
     const toFold = await once((y) => y.active === 'fold');

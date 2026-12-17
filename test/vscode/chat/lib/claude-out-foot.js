@@ -8,15 +8,15 @@
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-out-foot.js), as the Claude Code panel's new
  * look draws a Bash row (chat/media/claude-out-fold.css, claude-out-tail.css, claude-call-marks.css). In Dark Modern,
  * Light Modern and Default High Contrast the caret after "31 more lines" is a 12px shape in the button's colour, 3px
- * after its words and 1px before its end, its foot 3px under their baseline. In Dark Modern, sizes within half a
- * pixel (a screen pixel in a zoomed-out window): under the listing's box the count's button reaches 4px over and under Open in editor's line and starts 8px
- * before the lines; Open in editor is 3px under the last line. In a box too narrow for both, Open in editor goes onto
- * the next line at the lines' right, straight under the count's line, as does the script's in the row of its fold. The
- * script unfolded has Show less under it as tall as the count was, 8px over Open in editor on a line of its own. The
- * long command's rows after its first start where its first one's words do, its ↳ 2.25ch before them and level with
- * the row; its words with a hyphen are the pieces the panel keeps on one row and a row may break after a path's slash
- * as the panel lets it (chat/media/claude-shell-words.js); the command of two lines has its second under the first
- * one's words. The theme is put back.
+ * after its words and 1px before its end, its foot 3px under their baseline. In Dark Modern, sizes within half a pixel
+ * (a screen pixel in a zoomed-out window): under the listing's box the count's button reaches 4px over and under Open
+ * in editor's line and starts 8px before the lines; Open in editor is 3px under the last line. In a box too narrow for
+ * both, Open in editor goes onto the next line at the lines' right, straight under the count's line, as does the
+ * script's in the row of its fold. The script unfolded has Show less under it as tall as the count was, 8px over Open
+ * in editor on a line of its own. The long command's later rows line up with the words of its first row, its ↳ 2.25ch
+ * before them and level with the row; its words with a hyphen are the pieces the panel keeps on one row and a row may
+ * break after a path's slash as the panel lets it (chat/media/claude-shell-words.js); the command of two lines has its
+ * second under the first one's words. The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-foot');
@@ -212,7 +212,7 @@ async function run(t) {
     });
     if (check(!!got && got.text === command('wrap'), 'the long command\'s text is as it was', got && got.text)) {
       check(JSON.stringify(got.words.map((x) => x.text)) === JSON.stringify(want.filter((x) => x.word).map((x) => x.text)),
-        'its words with a hyphen are the pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
+        'its hyphenated words are pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
       check(got.words.every((x) => x.rows === 1 && x.ws === 'pre'), 'each piece on one row, not wrapped at its hyphen', got.words);
       check(got.wbr === want.filter((x) => x.wbr).length && got.wbr > 0, 'a row may break after a slash where the panel allows it', { got: got.wbr, want: want.filter((x) => x.wbr).length });
     }

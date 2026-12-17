@@ -14,7 +14,7 @@
  *                        first word fits after the time line, the heading's second line starts at the column's edge,
  *                        under the time line, not beside it
  *   a reply that starts with a paragraph
- *                        its first word on the time line's line, 0.7 of the time line's type after it
+ *                        its first word on the same line as the time line, 0.7 of the time line's type size after it
  * Lengths are allowed half a pixel. The theme and the row's width are put back as they were.
  */
 const common = require('./t3-replies-common');

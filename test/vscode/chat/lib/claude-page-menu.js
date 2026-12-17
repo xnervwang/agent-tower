@@ -45,7 +45,7 @@ const sixteen = (css) => Math.abs(parseFloat(css) - 16) <= 0.5;
 /* A channel whose program waits until it is stopped, so that the terminal it runs in stays open to be looked at. */
 const HOLD = Object.freeze({ name: 'Stand-in hold', program: process.execPath, args: ['-e', 'setInterval(() => {}, 60000)'], env: {} });
 
-/* In the workbench: the groups of the menu shown, each the words of its items in order. */
+/* In the workbench: for each group of the shown menu, the words of its items in order. */
 function groupsOf(items) {
   const groups = [[]];
   for (const li of items) {
@@ -236,7 +236,7 @@ async function run(t) {
       const order = await page.evaluate(sheetOrder);
       const drawn = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 3000, 200);
       if (kind !== 'vs') {
-        check(!!drawn && sixteen(drawn.width) && sixteen(drawn.size), `${tag}: the terminal's tab draws that logo 16px wide, as the tab of Claude Code's panel's terminal does`,
+        check(!!drawn && sixteen(drawn.width) && sixteen(drawn.size), `${tag}: the terminal's tab draws that logo 16px wide, as the tab of the terminal of Claude Code's panel does`,
           drawn || { tabs: await page.evaluate(terminalTabs), order, rules: await page.evaluate(iconRules) });
       } else {
         check(order.fileIcons >= 0 && order.terminals >= 0 && !!drawn === order.fileIcons < order.terminals,

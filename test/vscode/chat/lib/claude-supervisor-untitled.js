@@ -7,7 +7,7 @@
  * The Supervisor panel with a new Claude Code conversation in front that has no message yet, for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t7-bg-kit.js): its heading names it the way Claude Code
  * Plus's panel names a new conversation, "Managed by this new conversation: 0", not by the title the session list gives
- * it ("New conversation"), and the Supervisor box, where it shows, lists no "New conversation (Claude Code)".
+ * it ("New conversation"), and the Supervisor box, when shown, lists no "New conversation (Claude Code)".
  */
 const kit = require('./t7-bg-kit');
 
