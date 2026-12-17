@@ -101,11 +101,13 @@ A Codex conversation uses the chat page all three agents share. Agent Tower adds
 
 ![A banner above a Codex conversation: This is open in another app, Close it there to continue here, with a Retry button.](../images/shots/codex-open-elsewhere.png)
 
-Codex lets one program at a time continue a conversation. If the conversation is open on Codex's own page, in `codex` in a terminal or in another program such as `codex exec`, a banner above the history says `This is open in another app` and `Close it there to continue here.` You can still read the history. To continue on the chat page, close the conversation in the other program, then click **Retry**.
+Codex lets one program at a time continue a conversation. If the conversation is open on Codex's own page, in `codex` in a terminal or in another program such as `codex exec`, a notice in place of the message box says `This is open in another app` and `Close it there to continue here.` You can still read the history. To continue on the chat page, close the conversation in the other program, then click **Retry**.
 
 ### The header and reply menu
 
-Click the conversation's title in the header to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon spins while any Codex conversation is running a turn. You have the same header in the Agent Tower Chat view in the sidebar.
+In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. The history button opens the list of recent conversations and turns into a spinner while any Codex conversation is running a turn.
+
+In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation has no sidebar header until it has a message.
 
 ![The Settings menu in a Codex conversation's header: the signed-in email, Personal account, Codex settings, Keyboard shortcuts and Log out.](../images/shots/codex-header-menus.png)
 
@@ -115,7 +117,7 @@ Use **Chat actions** to rename or archive the conversation, or its **Copy** subm
 
 On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in the header to open the conversation that started it.
 
-Under each reply are **Copy** and **Bookmark**. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
+Under each reply are **Copy** and **Bookmark**. They stay visible under the last reply; hover over an earlier reply to see them there. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
 Open **More** to see which Codex memories the reply cited, or choose **Auto-review stats** for the actions Codex's [automatic review](#automatic-review) approved or denied in that turn. If the turn ran hooks, **Hook stats** in the same menu lists them.
 
@@ -131,7 +133,7 @@ The plan switch appears under the message box while [plan mode](#plan-mode) is o
 
 To see where Codex runs, open the menu in the **Work locally** row above the message box. The menu heading is **Work in** before the conversation starts and **Continue in** after it starts; the only item is **Local**. Hover over **Local** to see which branch is checked out. The **Work locally** row is hidden when you set [`agentTower.chat.codex.conversationDetailMode` to `STEPS_PROSE`](#how-much-of-each-turn-the-log-shows). It is also hidden before the conversation starts if the folder is outside any git repository.
 
-As the page narrows, first the approval mode menu, then the model button and **IDE context**, show only their icons.
+When the row under the message box has no room for all its buttons, the information button, **Focus** button and note button, the context ring and the background pill move to a line under it. As the page narrows further, first the approval mode menu, **Plan** and **Goal**, then **IDE context**, show only their icons.
 
 ### Find a command
 
@@ -172,7 +174,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Codex’s plan` and the plan's title | The plan Codex proposes in [plan mode](#plan-mode) |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
-| `Hook feedback: …` | What a hook told Codex to carry on with. Click it to read the whole text |
+| A hook's words on the right, with **Hook feedback** under them | What a hook told Codex to carry on with. Click the words to read the whole text; **Hook feedback** opens the hooks in [Codex Settings](#codex-settings) |
 | A warning-coloured banner above the message box | What the hooks of the last turn warned about. It goes when you dismiss it or when the next turn starts. Its pulse button opens **Hook stats** |
 | **Hook stats** | A turn's hook runs: how many ran, were blocked or failed, and each run with its event, where the hook is set up and what it said. Open it from that banner, or from **More** under the turn's reply |
 | An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
@@ -186,11 +188,13 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | A button with the sub-agent's dot at the right of its row | Opens the sub-agent's own conversation in a tab of its own |
 | A command whose row still has its running dot after the turn | A command Codex left running; its row gets the output when the command ends. The stop button and Esc stop only a turn: stop the command with **Stop** on its card under **Background processes** in the [Agent map](chat.md#agent-map), or **Stop all background terminals** there |
 | `Action required` | An MCP server asks you to open a page. **Open link** opens it in your browser, https pages only, and becomes **Continue**, which tells Codex you are done; **Not now** declines |
+| `<server> requests information` | An MCP server's form, which waits for your answer in place of the message box; Codex's `Update settings for better results?` card waits there too. Once you answer, the row says `<server> requested information`; click it to see the request and your answer |
 | A suggestion card | A connector or plugin Codex suggests, with why. **Connect** opens the page where you connect or install it, and **Enable** the one where you turn it on; **Continue** tells Codex you did, **Not now** that you did not |
 | `Reconnect MCP server "<name>"` | An MCP server's sign-in has expired, while `mcp_startup_authentication` is on in `config.toml`: [Codex Settings](#codex-settings) |
 | Banners over the message box | [Safety stops](#safety-stops), [The Windows sandbox](#the-windows-sandbox), [a retiring model](#when-a-model-is-hidden-missing-or-retiring) |
 | `/status` | The conversation's ID, the context left and, with a [ChatGPT sign-in](#what-depends-on-how-codex-is-signed-in), the account's rate limits with their reset times |
 | `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. It asks once more before it sends ([What is different from the Codex extension](#what-is-different-from-the-codex-extension)) |
+| A grey line such as `Copied to clipboard (<n> characters, <n> lines)` | What `/copy` copied, or why it copied nothing |
 | `/settings`, `/mcp` | Open [Codex Settings](#codex-settings), and list Codex's MCP servers in an output channel |
 | The `/` menu | Commands that do what an action of Claude Code's panel does are under that panel's sections, by its names: **Export session** under Session (**New session** and **Resume session** once you type), **Instructions** under Customize, **Status** and **View help docs** under Support. Codex's other commands are under **Codex**, as Codex names them; **Branch chat**, **MCP** and **Reasoning** open their own lists. What you type after `/` is matched as Codex matches it: [Find a command](#find-a-command) |
 
@@ -205,6 +209,8 @@ Use the approval mode menu under the message box to choose how much Codex can do
 | Ask for approval | Always ask to edit external files and use the internet |
 | Approve for me | Only ask for actions detected as potentially unsafe |
 | Full access | Unrestricted access to the internet and any file on your computer |
+
+When you choose **Full access** in the menu, the page first asks `Turn on Full Access?` and lists what Codex can then do. The mode changes only when you choose **Confirm**; **Cancel**, Esc or a click outside the dialog keeps the current mode.
 
 If the approval settings in `config.toml` match none of the three modes, the menu adds `Custom (config.toml)` with the description `Uses permissions defined in config.toml`. You can also choose any permission profile defined in a `[permissions.<id>]` table in `config.toml`. The menu shows each profile's id and description, or `Uses the permissions defined by this profile` if the profile has no description. To edit the file, run **Open Codex config.toml** ([Codex Settings](#codex-settings)).
 
@@ -289,7 +295,7 @@ The goal bar shows the objective, its status and the time spent on it. For a goa
 
 From the bar, you can pause a goal marked `Pursuing goal`, and resume one marked `Paused goal`, `Goal stalled` or `Goal usage limited`. A goal marked `Goal limited` has spent its token budget, and you cannot resume it.
 
-You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and `Goal achieved in <time>` appears under the reply.
+You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and `Goal achieved in <time>` appears under the reply until you set another goal.
 
 Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
 
@@ -315,7 +321,7 @@ In a git repository or a project folder, type `/review` and choose **Review unco
 
 ![The /review menu: Review uncommitted changes, and the branch main under Review against a base branch.](../images/shots/codex-review.png)
 
-Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation when it can. Set it to `detached` to run the review in a separate conversation that opens in a tab. You see the findings in a `Code review` row in the log.
+Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation when it can. Set it to `detached` to run the review in a separate conversation that opens in a tab; the current conversation shows no row for it. You see the findings in a `Code review` row in the log.
 
 ## Skills, plugins and AGENTS.md
 
@@ -383,7 +389,7 @@ Agent Tower sends the value with the request to start or open a conversation and
 
 ## Codex Settings
 
-Run **Codex Settings** to change Codex's configuration in an editor tab. From a Codex conversation, you can also type `/settings` or choose **Codex settings** from the header's **Settings** menu. Changes you make to Codex's configuration are written to `config.toml` or `AGENTS.md` and apply on Codex's own page and in the terminal.
+Run **Codex Settings** to change Codex's configuration in an editor tab. From a Codex conversation, you can also type `/settings` or choose **Codex settings** from the header's **Settings** menu. Each of these opens the tab at **General**; **Hook feedback** in a conversation opens it at **Hooks**. Changes you make to Codex's configuration are written to `config.toml` or `AGENTS.md` and apply on Codex's own page and in the terminal.
 
 ![The General section of the Codex Settings tab: app language, review delivery, speed and the message box options.](../images/shots/codex-settings.png)
 
@@ -557,7 +563,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 | **Codex Settings**, **Open Codex config.toml** | Open the Codex Settings tab, or Codex's `config.toml` in the editor: [Codex Settings](#codex-settings) |
 | **Cycle Codex Speed** | Switches Codex to its next speed, with a ChatGPT or Amazon Bedrock sign-in: [Speed](#speed) |
 | **Open Codex Command Menu** | Opens VS Code's **Show All Commands**, as Codex's command of that name does. Shown while a Codex program is found |
-| **Show MCP Servers** | When the chat tab in front is a Codex conversation, shows Codex's MCP servers and their state |
+| **Show MCP Servers** | When the chat tab in front is a Codex conversation, shows Codex's MCP servers and their state in two groups, those in `config.toml` and those from plugins, each sorted by name |
 
 ## Limits
 
