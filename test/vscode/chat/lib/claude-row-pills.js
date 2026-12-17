@@ -8,8 +8,11 @@
  * footer then, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-map-look.js on
  * the background profile of lib/t7-bg-kit.js): a subagent that finished and a Monitor and a command left in the
  * background, so that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "All · 1".
- * In Dark Modern, the chat's group narrowed so that its page is 346, 400 and 262px wide (media/composer-fit.js,
- * media/claude-map-look.css):
+ * First, before the turn, the page 262px wide in plan mode, as the panel's footer with Claude Code Plus's information,
+ * Focus view and sound buttons lays out then: the / button and those three go up off the buttons' line and the mode
+ * says "Plan" whole, its words as wide as "Auto" (media/claude-mode-pill.css), the fitting counting what is cut of
+ * them from that room. Then, in Dark Modern, the chat's group narrowed so that its page is 346, 400 and 262px wide
+ * (media/composer-fit.js, media/claude-map-look.css):
  *   lifted        the pill goes up to the model's line ('agents-up', or 'pills' where that line has room for the pill
  *                 though not for 8em), and the subagent button goes up with it: on its line right after it where
  *                 nothing else went up, as the panel takes that button up with its pill; never on the buttons' line
@@ -73,6 +76,22 @@ async function run(t) {
     return w;
   };
   try {
+    // Plan mode at 262px, before any background work.
+    const was = await c.f.evaluate(() => document.getElementById('mode').value);
+    const hasPlan = await c.f.evaluate(() => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === 'plan')) return false; s.value = 'plan'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; });
+    if (check(hasPlan, 'the mode list has Plan')) {
+      const w = await sizeTo(262);
+      const plan = await when((x) => x.width === w && /\bmenu\b/.test(x.lowered), 15000) || await now();
+      const words = await c.f.evaluate(() => { const s = document.getElementById('mode'), cs = getComputedStyle(s); const x = document.createElement('canvas').getContext('2d');
+        x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return { shown: s.getBoundingClientRect().width, auto: x.measureText('Auto').width, mode: document.body.dataset.clMode || '' }; });
+      const off = (id) => !!plan.parts[id] && Math.abs(plan.parts[id].mid - plan.buttons) > 3;
+      check(words.mode === 'plan' && /\breadings\b/.test(plan.lowered) && /\bmenu\b/.test(plan.lowered) && ['slashBtn', 'infoBtn', 'focusBtn', 'sound'].every(off),
+        `${w}px in plan mode: the / button and the information, Focus view and sound buttons go up off the buttons' line (data-lowered "${plan.lowered}")`, plan);
+      check(words.shown >= words.auto - 0.5, `${w}px in plan mode: the mode says "Plan" whole, its words as wide as "Auto" (${Math.round(words.auto * 100) / 100}px)`, words);
+      await shot('claude-row-pills-00-plan-262', { features: ['claude-row-pills'], part: kit.EDITOR,
+        expect: 'A Claude Code chat tab narrowed to a strip about 262px wide in a dark theme, an empty group beside it, no message yet. Under the message box three lines: the Focus view and sound buttons (and maybe the information button) on the top one; the model\'s name with the / button and the context ring on the middle one; + at the left and the mode "Plan" whole after its page icon and the send button at the right on the lowest. Not: "Plan" cut short, or the / button on the lowest line.' });
+      await c.f.evaluate((v) => { const s = document.getElementById('mode'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, was);
+    }
     check(await c.send('[turn:claude-map-look] List the expense files, then watch the log and wait in the background.'), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.label === '2 tasks' && /^All · 1$/.test(r.sub), 60000);
     if (!check(!!left, 'the turn ends with the agent map\'s pill saying "2 tasks" and the subagent button "All · 1"', left || await now())) return;

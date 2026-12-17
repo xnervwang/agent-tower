@@ -136,3 +136,10 @@ test("the model button's effort is 4px after the name, the space its words start
   assert.deepEqual([r.display, r['margin-left'], r.color], ['inline-block', '4px', 'var(--cc-quiet)']);
   assert.match(chatJs, /el\('span', 'model-effort', ` \$\{effort\.name\}`\)/, "the button's text keeps the space");
 });
+
+test("the fitting counts what is cut of plan mode's words from the room of \"Auto\" they keep, as the panel counts its held words", () => {
+  const fit = read('composer-fit.js');
+  assert.match(fit, /const hold = document\.body\.dataset\.agent === 'Claude Code' && document\.body\.dataset\.clMode === 'plan' && window\.ClaudeModeHold\n\s*\? wordsWidth\(select, window\.ClaudeModeHold\.HOLD\) : 0;/);
+  assert.match(fit, /const need = Math\.max\(wordsWidth\(select, select\.options\[select\.selectedIndex\]\.text\), hold\);/);
+  assert.ok(at('claude-mode-hold.js') < at('composer-fit.js'), 'the room is known to the page before the fitting reads it');
+});

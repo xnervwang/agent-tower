@@ -241,7 +241,11 @@
     const select = tools.querySelector('.send-group .mode-pick select');
     let modeCut = 0, modeShown = 0, font = 0;
     if (shown(select) && select.selectedIndex >= 0) {
-      const need = wordsWidth(select, select.options[select.selectedIndex].text);
+      /* In plan mode on a Claude Code page the words keep the room of "Auto" (claude-mode-pill.css, claude-mode-hold.js),
+         and the panel counts what is cut of them from that room, as its words hold it. */
+      const hold = document.body.dataset.agent === 'Claude Code' && document.body.dataset.clMode === 'plan' && window.ClaudeModeHold
+        ? wordsWidth(select, window.ClaudeModeHold.HOLD) : 0;
+      const need = Math.max(wordsWidth(select, select.options[select.selectedIndex].text), hold);
       modeShown = select.clientWidth;
       modeCut = Math.max(0, need - modeShown - 1);
       font = px(getComputedStyle(select).fontSize);
