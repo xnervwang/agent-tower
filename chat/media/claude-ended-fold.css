@@ -9,7 +9,9 @@
    The arrow is the panel's small icon, 1px less than the chat's text rounded down to an even size, 3px after the pill
    and its right edge 2px past the words' column, in the row's quiet ink, pointing down while the change shows; the
    pill stands that much further in. Held by the keyboard, the button has the page's focus ring (--at-focus-outline,
-   chat.css: the panel's accent) round the pill and the arrow, 4px past them at either side, at least 24px high. */
+   chat.css: the panel's accent) round the pill and the arrow, 4px past them at either side, at least 24px high; that
+   box takes the pointer too. Pointed at, the arrow is in the text's colour (the pill keeps its own), as the panel's
+   button for it is, with no underline under the pill. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
   --cc-fold-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   --cc-fold-gap: 3px;
@@ -54,13 +56,14 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
    panel draws its count with the caret after it. Its words are underlined 2px under them: in no colour at rest, in 75%
    of their ink while the keyboard holds the button and always in a high contrast theme; pointed at, its words, the
    underline and the caret are in the text's colour (the figures keep their own). The box that takes the pointer is the
-   focus ring's, and that ring is the only one: the words have none of their own, which the browser would draw. */
+   focus ring's, as for the pill, and that ring is the only one: the words have none of their own, which the browser
+   would draw. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold {
   text-decoration: underline transparent;
   text-underline-offset: 2px;
   outline: none;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold::after {
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -77,6 +80,6 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   text-decoration-color: currentColor;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover > .ended-caret {
-  stroke: currentColor;
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:hover > .ended-caret {
+  stroke: var(--cc-primary, var(--vscode-foreground));
 }

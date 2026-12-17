@@ -154,17 +154,21 @@ test('a count that no longer folds gets back what it had: an image named for the
 test("its look: the pill's caret and room, its words underlined in no colour, in 75% of their ink held by the keyboard or in a high contrast theme, in the text's colour pointed at", () => {
   assert.deepEqual(of(SHEET, COUNT), { 'text-decoration': 'underline transparent', 'text-underline-offset': '2px', outline: 'none' },
     "the panel underlines a button's words 2px under them; the focus ring is the button's, not one of the browser's round the words");
-  assert.deepEqual(of(SHEET, `${COUNT}::after`), {
+  /* The box that takes the pointer is every such button's, a pill's as well as a count's (claude-pill-caret-hover.test.js). */
+  const box = `${PG} .tool-head > .tool-state.ended-fold::after`;
+  assert.deepEqual(of(SHEET, box), {
     content: "''", position: 'absolute', top: '50%', right: 'calc(-4px - var(--cc-fold-room))', left: '-4px', height: 'max(24px, 1lh + 4px)', translate: '0 -50%',
   }, 'the box that takes the pointer');
   const ring = of(SHEET, `${PG} .tool-head > .tool-state.ended-fold:focus-visible::before`);
-  for (const k of ['top', 'right', 'left', 'height', 'translate']) assert.equal(of(SHEET, `${COUNT}::after`)[k], ring[k], `as the focus ring's ${k}`);
+  for (const k of ['top', 'right', 'left', 'height', 'translate']) assert.equal(of(SHEET, box)[k], ring[k], `as the focus ring's ${k}`);
   const held = `${COUNT}:focus-visible`;
   const contrast = `${PG}.vscode-high-contrast .tool-head > .tool-state.count-fold`;
   for (const s of [held, contrast]) assert.deepEqual(of(SHEET, s), { 'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)' }, s);
   const over = `${COUNT}:hover`;
   assert.deepEqual(of(SHEET, over), { color: 'var(--cc-primary, var(--vscode-foreground))', 'text-decoration-color': 'currentColor' });
-  assert.deepEqual(of(SHEET, `${over} > .ended-caret`), { stroke: 'currentColor' });
+  /* The caret pointed at is in the text's colour on every such button, the count's words' colour then. */
+  const overCaret = `${PG} .tool-head > .tool-state.ended-fold:hover > .ended-caret`;
+  assert.deepEqual(of(SHEET, overCaret), { stroke: of(SHEET, over).color });
   /* Pointed at while held, or in a high contrast theme, the text's colour: as specific as those, and after them. */
   const at = (s) => SHEET.findIndex((r) => r.selector === s);
   for (const s of [held, contrast]) {
@@ -173,7 +177,7 @@ test("its look: the pill's caret and room, its words underlined in no colour, in
   }
   const caret = `${PG} .tool-head > .tool-state.ended-fold > .ended-caret`;
   assert.equal(of(SHEET, caret).stroke, 'var(--cc-quiet, var(--at-ink-quiet))', 'at rest the caret is in the quiet ink, as the count');
-  assert.ok(compare(specificity(`${over} > .ended-caret`), specificity(caret)) > 0, "pointed at, the caret's ink wins over that");
+  assert.ok(compare(specificity(overCaret), specificity(caret)) > 0, "pointed at, the caret's ink wins over that");
   assert.ok(compare(specificity(over), specificity(`${PG} .tool-head > .tool-state`)) > 0, "and the words' over their quiet ink (claude-row-look.css)");
   assert.equal(of(LOOK, `${PG} .tool-head > .tool-state`).color, 'var(--cc-quiet, var(--at-ink-quiet))');
   for (const r of SHEET) assert.doesNotMatch(r.selector, /[+~]/, 'no sibling selector in the log');
