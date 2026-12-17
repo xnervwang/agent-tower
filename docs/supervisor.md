@@ -153,7 +153,7 @@ If the stop fails, you'll see `The old process of "<title>" was not stopped: <re
 
 Agent Tower can also stop a process without asking you. If another process has a window open for the same conversation, Agent Tower stops the process whose extension host lost its window once the conversation has been idle there for two minutes.
 
-After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs.
+After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs. When the process left running is not one Agent Tower runs, such as `claude` in a terminal, the message goes to that process's inbox socket, the `messagingSocketPath` in its session record. If the message reaches neither, as on Windows, where Agent Tower does not post to an inbox, the lead is told that it did not reach the conversation, with the list of that work.
 
 ## Ask a supervisor to act
 

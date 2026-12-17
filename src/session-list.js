@@ -117,6 +117,8 @@ function sessionOf(raw) {
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
     /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */
     ...(sources.get(e, 'background') === true ? { background: true } : {}),
+    /* The start of the process there, from which the hover says how long it has run (rowView). */
+    ...(moment(sources.get(e, 'startedAt')) ? { startedAt: moment(sources.get(e, 'startedAt')) } : {}),
   }));
   const badges = (Array.isArray(g('badges')) ? g('badges') : []).slice(0, 20)
     .map((b) => ({ text: str(sources.get(b, 'text'), 40), tooltip: str(sources.get(b, 'tooltip'), 300), dim: sources.get(b, 'dim') === true }))
@@ -1366,7 +1368,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
     /* Another program that has it open while this window does too is named after this window, in the words it has once
        the tab is closed. */
-    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
+    /* How long a process there has run is said as of now from its start, not as its source said it when it last
+       listed the row: a source lists a row again only when something changes or a minute later, and one whose
+       background process was stopped not at all. */
+    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`); }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
