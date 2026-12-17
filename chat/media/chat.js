@@ -10117,6 +10117,7 @@
       const waiting = !e.ended && subWaiting(e);
       const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
       const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      if (MS && MS.finished(e)) c.querySelector('.map-dot').classList.add('dot-done');
       /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
       if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
       /* A row, as on the panel: how it is doing at the left, how long it has run and its tokens at the right. One that
@@ -10509,7 +10510,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', `map-dot dot-${subDot(shown)}`), el('h3', 'map-title', shown.title || 'Subagent'), shut);
+      top.append(back, el('span', `map-dot dot-${subDot(shown)}${MS && MS.finished(shown) ? ' dot-done' : ''}`), el('h3', 'map-title', shown.title || 'Subagent'), shut);
       body.append(subDetail(shown));
       dlg.append(top, body);
       return dlg;

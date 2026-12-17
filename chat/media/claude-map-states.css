@@ -27,6 +27,11 @@ body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
   --map-working-mark: #22c55e;
 }
+/* A subagent that finished, in the success green rather than the grey of one that was stopped. */
+body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done {
+  background: var(--cc-success-mark);
+  opacity: 1;
+}
 body:not([data-agent="Codex"]) .map-main .map-dot.dot-background,
 body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
   background: transparent;

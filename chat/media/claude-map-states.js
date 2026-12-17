@@ -13,6 +13,8 @@
  *   for more than one subagent, then "Click to open the agent map".
  * - meDot(me, entries): the dot of the conversation's own row in the map: working while its turn runs (waiting on you
  *   included), a ring while only work it started runs (`entries`, the map's rows), else stopped.
+ * - finished(e): whether a subagent ended by finishing, neither failed nor stopped, which the map marks in the success
+ *   green (dot-done).
  *
  * The page loads this file as window.ClaudeMapStates before chat.js.
  */
@@ -50,5 +52,7 @@
     return (Array.isArray(entries) ? entries : []).some(runs) ? 'background' : 'stopped';
   }
 
-  return { commandParts, idleTip, meDot };
+  const finished = (e) => !!e && typeof e === 'object' && e.ended === true && e.status !== 'failed' && e.status !== 'stopped';
+
+  return { commandParts, idleTip, meDot, finished };
 });

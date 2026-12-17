@@ -49,6 +49,17 @@ test('the conversation row is ringed while only work it started runs', () => {
   assert.equal(S.meDot({}, []), 'stopped');
 });
 
+test('a subagent that finished is told from one that failed or was stopped', () => {
+  assert.equal(S.finished({ ended: true, status: 'completed' }), true);
+  assert.equal(S.finished({ ended: true }), true);
+  assert.equal(S.finished({ ended: true, status: 'failed' }), false);
+  assert.equal(S.finished({ ended: true, status: 'stopped' }), false);
+  assert.equal(S.finished({ dot: 'working' }), false);
+  assert.match(rule('body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done'), /background:\s*var\(--cc-success-mark\);\s*opacity:\s*1/);
+  assert.match(CHAT, /if \(MS && MS\.finished\(e\)\) c\.querySelector\('\.map-dot'\)\.classList\.add\('dot-done'\)/);
+  assert.match(CHAT, /dot-\$\{subDot\(shown\)\}\$\{MS && MS\.finished\(shown\) \? ' dot-done' : ''\}/);
+});
+
 test('the compaction line takes the primary ink under the pointer', () => {
   assert.match(rule('.compaction.has-summary > .compaction-line:hover'), /color:\s*var\(--cc-primary\)/);
 });

@@ -11,7 +11,7 @@
  *   - the plan bar under the pointer keeping its own border outside a high contrast theme;
  *   - a slash command's name in a message you sent semibold, in the editor's font at nine tenths of the words' size;
  *   - in the Agent map (opened with /tasks), what runs marked in the tab marks' green, and the conversation's row ringed
- *     in it while only work it started runs.
+ *     in it while only work it started runs, and a subagent that finished in the success green (--cc-success-mark).
  * The line, the bar and the message are put on the page as the page draws them (chat.js), so that their styles are read
  * without a compaction, a plan or a command run by the program; the theme and the tab are put back as they were.
  */
@@ -86,12 +86,23 @@ function read() {
   const dlg = document.querySelector('#background .map-dialog');
   let mark = '';
   let ring = null;
+  let done = null;
   if (dlg) {
     const probe = document.createElement('span');
     probe.style.color = 'var(--map-working-mark)';
     dlg.append(probe);
     mark = getComputedStyle(probe).color;
+    probe.style.color = 'var(--cc-success-mark)';
+    dlg.append(probe);
+    const success = getComputedStyle(probe).color;
     probe.remove();
+    const host = dlg.querySelector('.map-tree') || dlg;
+    const fin = document.createElement('span');
+    fin.className = 'map-dot dot-idle dot-done';
+    host.append(fin);
+    const fs = getComputedStyle(fin);
+    done = { fill: fs.backgroundColor, opacity: fs.opacity, success };
+    fin.remove();
     const main = dlg.querySelector('.map-main .map-line') || dlg.querySelector('.map-main');
     if (main) {
       const dot = document.createElement('span');
@@ -112,7 +123,7 @@ function read() {
     wordsSize: words ? parseFloat(words.fontSize) : 0,
     editorFamily: ink('var(--vscode-editor-font-family, monospace)', 'fontFamily'),
     chatSize: parseFloat(ink('var(--vscode-chat-font-size, 13px)', 'fontSize')),
-    open: !!dlg, mark, ring,
+    open: !!dlg, mark, ring, done,
   };
 }
 
@@ -150,6 +161,8 @@ async function run(t) {
       check(!!map && map.mark === GREEN, `${tag}: the Agent map marks what runs in the tab marks' green, ${GREEN}`, map || await now());
       check(!!map && map.ring.color === GREEN && Math.abs(map.ring.size * Number(map.ring.scale) - 12) <= 0.5 && Math.abs(map.ring.width * Number(map.ring.scale) - 2) <= 0.5,
         `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 2px in that green`, map || await now());
+      check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
+        `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
       if (tag !== 'hc') {
         await shot(`claude-map-states-01-${tag}`, { features: ['claude-map-states'], part: common.EDITOR,
           expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row. Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` });
