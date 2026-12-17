@@ -111,7 +111,7 @@ test('the page\'s search counts the lines a listing shows without those it holds
 test('the foot is 3px under the lines, a row and a half of the row\'s font high, the count reaching out of it', () => {
   const rules = rulesOf(CSS);
   const foot = of(rules, `${BOX} .out-foot`);
-  assert.equal(foot['margin-top'], '3px');
+  assert.equal(foot['margin-top'], undefined, 'the box already sets it 3px under the lines');
   assert.equal(foot['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 0.85)');
   assert.equal(foot['line-height'], '1.5');
   assert.equal(foot['font-family'], 'var(--at-page-font)');

@@ -74,6 +74,8 @@ async function run(t) {
     const ended = await c.ended(OUT.done);
     check(!!ended, 'the turn of three calls ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the boxes of three calls');
+    /* A PowerShell call's row opens on a press of its head, as any call's that is not Bash's. */
+    await c.f.evaluate(() => { for (const t of document.querySelectorAll('#log .tool.tl:not(.open):not(.cc-shell)')) { const h = t.querySelector('.tool-head'); if (h) h.click(); } });
 
     for (const [name, cls] of THEMES) {
       await theme(name);

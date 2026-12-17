@@ -57,11 +57,10 @@ body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-mor
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* Under a box, its count of more lines, Show more and Open in editor in a row 3px under the box's last line, in the
-   row's font and a row and a half of it high, as the panel draws the foot of a listing; the count's button reaches 3px
-   over and under the row and 8px out at its left, as in the row of a fold. */
+/* Under a box, its count of more lines, Show more and Open in editor in a row in the row's font and a row and a half of
+   it high, as the panel draws the foot of a listing, 3px under the box's last line as the box already sets it; the
+   count's button reaches 3px over and under the row and 8px out at its left, as in the row of a fold. */
 body[data-agent="Claude Code"] .tool-out.out-lined .out-foot {
-  margin-top: 3px;
   font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   line-height: 1.5;
