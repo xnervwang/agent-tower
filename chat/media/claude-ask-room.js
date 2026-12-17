@@ -76,7 +76,7 @@
 
   /* The view of card `card` on page `doc`: the log's and the bar's under it heights and the strip over them, at most the
      page's, less the blocks of the bar and the button to the latest message (claude-command-cap.js viewOf, underOf,
-     jumpOf), the card's own room in the bar, margins and all, not among them. */
+     jumpOf), the card's own room in the bar, margins and all, and the figure over it not among them. */
   function viewFor(card, doc) {
     const win = doc.defaultView;
     const log = doc.getElementById('log');
@@ -85,8 +85,11 @@
     const jump = C.asksOnly(log) ? 0 : C.jumpOf(doc.getElementById('toBottom'), win);
     const cs = win.getComputedStyle(card);
     const own = card.isConnected ? (card.offsetHeight || 0) + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0;
+    /* Nor the figure on the card's top edge, right before it (claude-perch.js), which the panel leaves out too. */
+    const perch = card.previousElementSibling;
+    const lift = perch && perch.classList && perch.classList.contains('cc-perch') ? perch.offsetHeight || 0 : 0;
     const column = (log ? log.clientHeight : win.innerHeight) + (bar ? bar.offsetHeight || 0 : 0);
-    return C.viewOf(column, page, Math.max(0, C.underOf(bar, win) + jump - own));
+    return C.viewOf(column, page, Math.max(0, C.underOf(bar, win) + jump - own - lift));
   }
 
   const held = new WeakMap();
