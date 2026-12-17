@@ -224,6 +224,9 @@ const STYLES = Object.freeze([
   /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
      rules for them it replaces. */
   ['media', 'claude-empty-page.css'],
+  /* Your pinned message, a reply's table in a light theme and the focus ring in a reply on a Claude Code or OpenCode
+     page, after chat.css and claude-row-look.css, whose rules for them it replaces. */
+  ['media', 'claude-reply-ring.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
