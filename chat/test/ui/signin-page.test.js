@@ -188,6 +188,52 @@ test('Claude Code\'s page covers the conversation with the panel\'s name, questi
   assert.equal(p.middle.inert, true, 'the conversation under it takes no focus');
 });
 
+test("Claude Code's heading is a copy of the official wordmark the page's empty view holds, in a part a screen reader passes over, named Sign in to Claude Code, as the panel's", () => {
+  const doc = domOf();
+  /* The empty view's wordmark (chat-panel.js AGENT_WORDMARKS), which the heading copies. */
+  const art = new Node(doc, 'svg');
+  art.className = 'wordmark-art';
+  art.setAttribute('role', 'img');
+  art.setAttribute('aria-label', 'Claude Code');
+  const copies = [];
+  art.cloneNode = (deep) => { const c = new Node(doc, 'svg'); c.className = art.className; c.attrs = { ...art.attrs }; c.deep = deep; copies.push(c); return c; };
+  const asked = [];
+  doc.querySelector = (sel) => { asked.push(sel); return sel === '#welcome .wordmark-art' ? art : null; };
+  const middle = new Node(doc, 'div');
+  const input = new Node(doc, 'textarea');
+  middle.append(input);
+  doc.body.append(middle);
+  const part = Claude.create({ api: { postMessage() {} }, doc, input });
+  part.onMessage({ type: 'claudeSignIn', needed: true });
+  const box = doc.body.find((n) => n.id === 'clSignIn');
+  const logo = byCls(box, 'signin-logo');
+  assert.ok(asked.includes('#welcome .wordmark-art'), 'it asks the page for the empty view\'s wordmark');
+  assert.equal(logo.className, 'signin-logo signin-wordmark');
+  assert.deepEqual([logo.getAttribute('role'), logo.getAttribute('aria-level'), logo.getAttribute('aria-label'), logo.tabIndex], ['heading', '2', 'Sign in to Claude Code', -1]);
+  assert.equal(logo.ownText, '', 'no name in words beside it');
+  assert.equal(logo.children.length, 1);
+  const holder = logo.children[0];
+  assert.deepEqual([holder.tagName, holder.getAttribute('aria-hidden')], ['DIV', 'true'], 'the drawing in a part a screen reader passes over, the heading named for it');
+  assert.equal(copies.length, 1, 'one copy, made once');
+  assert.deepEqual(holder.children, [copies[0]]);
+  assert.equal(copies[0].deep, true, 'the whole drawing');
+  assert.notEqual(copies[0], art, 'a copy: the empty view keeps its own');
+  assert.equal(doc.activeElement, logo, 'the heading has the focus');
+  part.onMessage({ type: 'claudeSignIn', needed: true, failed: true });
+  assert.equal(byCls(doc.body.find((n) => n.id === 'clSignIn'), 'signin-logo'), logo, 'the same heading when the step is drawn again');
+  assert.equal(copies.length, 1);
+});
+
+test("a heading that is the official wordmark is 1.5 times the page's text size high, at most 11% of its width, as wide as its drawing at that height, with 14px under it, as the panel's", () => {
+  const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
+  const decls = (body) => Object.fromEntries(body.split(';').map((x) => /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(x)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.deepEqual(decls(rule('.signin-wordmark svg')), { display: 'block', width: 'auto', height: 'min(1.5em, 11vw)', 'margin-bottom': '14px' },
+    "the panel's [data-look=new] .logo svg");
+  assert.deepEqual(decls(rule('.signin-logo.signin-wordmark')), { margin: '0', 'font-size': 'inherit' }, 'at the page\'s text size, its room under it the drawing\'s');
+  assert.match(rule('.signin-root'), /font-size: var\(--vscode-chat-font-size, 13px\);/, 'the page at the chat\'s text size');
+  assert.match(rule('.signin-logo'), /color: var\(--signin-ink-strong\);/, 'the name in the strong ink, which the drawing\'s letters take as their colour');
+});
+
 test('Claude.ai subscription and Anthropic Console ask the host and say "Signing in…", then where to finish once the terminal is open; Bedrock, Foundry, or Vertex opens the guide', () => {
   const p = claudePage();
   p.part.onMessage({ type: 'claudeSignIn', needed: true });

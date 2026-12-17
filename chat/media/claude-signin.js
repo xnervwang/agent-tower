@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A Claude Code conversation's page while Claude Code has no sign-in: the sign-in page the kinds of conversation share
- * (signin-page.js), over the whole page, as the Claude Code panel shows its own, with Claude Code's name and the ways in
- * the panel lists under "How do you want to sign in?".
+ * (signin-page.js), over the whole page, as the Claude Code panel shows its own, with Claude Code's official wordmark as
+ * its heading (a copy of the one the page's empty view holds, chat-panel.js AGENT_WORDMARKS; the name in words on a page
+ * with none) and the ways in the panel lists under "How do you want to sign in?".
  *
  *   Claude.ai subscription        the host signs in in a terminal, as Sign In to Claude Code does ('claudeSignIn')
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
@@ -131,7 +132,8 @@
     }
     /* The heading stays the same element while the page shows, as the panel's does, so a step drawn again leaves the
        focus on it; only the part under it is drawn anew. */
-    const logo = K.logo(WORDS.title, WORDS.signInTo);
+    const art = typeof doc.querySelector === 'function' ? doc.querySelector('#welcome .wordmark-art') : null;
+    const logo = K.logo(WORDS.title, WORDS.signInTo, art && typeof art.cloneNode === 'function' ? art.cloneNode(true) : null);
     logo.tabIndex = -1;
     const head = K.el('div', 'signin-head');
     head.append(logo);
