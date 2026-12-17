@@ -1062,7 +1062,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1407,6 +1407,10 @@ function createEngine(ctx = {}) {
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
+    /* Asks the program of conversation `sessionId` for its figures again (account.js refresh()), for the Account and
+       usage dialog as it opens; resolves with accountInfo(sessionId) once that has the answer. One of the remoteCalls,
+       so that a window reads the answer from the host that runs the conversation rather than its own earlier copy. */
+    refreshUsage: async (sessionId) => { await account.refresh(String(sessionId || '')); return account.accountInfo(String(sessionId || '')); },
     /*
      * Gives the transcripts of `ids` a later modification time before Claude Code's cleanup reaches them
      * (retention.js), in every Claude Code folder the channels use. `folders` are the folders a claude process may be

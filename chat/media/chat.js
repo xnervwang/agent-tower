@@ -11742,7 +11742,7 @@
   }
   const usage = AGENT !== 'Codex' && CU ? CU.create({
     el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
-    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
+    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p), models: () => models.list,
     memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
   }) : null;
   /* Opens the dialog, or where it is not there the box over the ring, kept open. */
