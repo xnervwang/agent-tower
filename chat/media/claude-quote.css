@@ -1,0 +1,16 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A quote in a reply on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one: no fill, a 2px
+   bar at its start in a control's edge colour (claude-look.css --cc-control-border, the contrast border in a high
+   contrast theme), its words 10px in from the bar in the primary ink, and nothing over or under them, so that the
+   margins of its paragraphs meet the reply's own and one quoted line is one line high. After chat.css, whose rules for a
+   quote it replaces there. A Codex page keeps chat.css's. */
+
+body:not([data-agent="Codex"]) .md blockquote {
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--cc-control-border);
+  background: none;
+  color: var(--cc-primary);
+}

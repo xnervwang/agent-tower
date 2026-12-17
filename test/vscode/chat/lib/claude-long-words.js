@@ -14,7 +14,8 @@
  *       that does not wrap, each on one row; the unchanged line above the Edit's has neither, nor do the arrows of the
  *       prose file's lines; the text of every line is all there;
  *   LW2 each line wraps onto the rows the panel's does where its text is as many columns wide (PANEL_ROWS, measured on
- *       the panel with the same lines);
+ *       the panel with the same lines), the page moved a few pixels where the machine's monospace font gives a line
+ *       other columns at that width (claude-long-words-columns.js);
  *   LW3 copied, the line of arrows gives its text as it is.
  * The theme, the layout and the clipboard are put back.
  */
@@ -24,9 +25,11 @@ const common = require('./t3-replies-common');
 const { WORDS, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-words');
 const LC = require('../../../../chat/media/claude-line-cut.js');
 const DF = require('../../../../chat/media/claude-diff-fold.js');
+const COL = require('./claude-long-words-columns');
 
-const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark'], [346, 'Default Dark Modern', 'dark'], [346, 'Default Light Modern', 'light'],
-  [700, 'Default Dark Modern', 'dark']]);
+/* Each page width and theme, with the columns the panel's rows below were measured at for it (PANEL_ROWS). */
+const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark', 41], [346, 'Default Dark Modern', 'dark', 34], [346, 'Default Light Modern', 'light', 34],
+  [700, 'Default Dark Modern', 'dark', 68]]);
 /* The rows the panel (Claude Code 2.1.347's new look) draws the lines of each row on, by the columns its new file's
    text is wide: the call, the arrows, the command (cut where the box is narrow), and the Edit's unchanged line, removed
    line and added line, whose text is a column narrower. Each row as its characters are, the indent that takes no room
@@ -224,13 +227,31 @@ async function run(t) {
       return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, words), words } : null;
     }, 20000, 200));
 
-    for (const [px, name, tag] of WIDTHS) {
+    for (const [px, name, tag, want] of WIDTHS) {
       await theme(name);
       const got = await sizeTo(px);
       check(Math.abs(got - px) <= 2, `${tag}: the chat's page is about ${px} pixels wide`, got);
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
-      const seen = await settled(tag);
+      let seen = await settled(tag);
       if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, seen)) continue;
+      /* The columns a page of this width gives a line depend on the machine's monospace font: the page is moved a
+         little at a time until the new file's line holds those the panel's rows were measured at and the Edit's added
+         line one fewer, as the panel's (claude-long-words-columns.js nextWidth). */
+      let page = got;
+      const tried = [];
+      for (let i = 0; i < 12 && seen; i++) {
+        const first = seen.rows[0].lines[0];
+        const added = seen.rows[3].lines.find((l) => l.kind === '+') || first;
+        const held = COL.columnsOf(first.width, first.ch);
+        const edit = COL.columnsOf(added.width, added.ch);
+        tried.push({ page, cols: held, edit, ch: first.ch });
+        const next = COL.nextWidth(page, held, edit, want);
+        if (next === page) break;
+        page = await sizeTo(next);
+        await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+        seen = await settled(tag);
+      }
+      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn again for the width of their box`, tried)) continue;
       const { rows, longest, words } = seen;
       if (px === 700) {
         check(rows[0].box >= DF.WIDE && rows[0].editorFont * 13 > rows[0].font * 12 && words === rows[0].lines[0].size,
@@ -240,7 +261,9 @@ async function run(t) {
       const lines = [fetchRow.lines[0], orderRow.lines[0], runRow.lines[0], ...notesRow.lines];
       check(lines.length === 6 && notesRow.lines.map((l) => l.kind).join('') === ' -+',
         `${tag} at ${px}px: the three new files' lines and the Edit's unchanged, removed and added line`, lines.map((l) => [l.kind, l.text]));
-      const cols = Math.round((fetchRow.lines[0].width - fetchRow.lines[0].ch / 2) / fetchRow.lines[0].ch);
+      const cols = COL.columnsOf(fetchRow.lines[0].width, fetchRow.lines[0].ch);
+      const editCols = COL.columnsOf(notesRow.lines[2].width, notesRow.lines[2].ch);
+      check(cols === want && editCols === want - 1, `${tag} at ${px}px: the new file's line holds the ${want} columns the panel's rows were measured at and the Edit's ${want - 1} (${tried.map((t) => `${t.page}px: ${t.cols}/${t.edit} of ${t.ch}px`).join(', ')})`, tried);
 
       // LW1. Each line's <wbr>s and kept arrows where the panel puts them, for the characters a row of its box holds.
       const texts = [WORDS.call, WORDS.arrows, null, WORDS.see, WORDS.old, WORDS.new];
@@ -260,7 +283,8 @@ async function run(t) {
 
       // LW2. The rows the panel draws them on at as many columns.
       const panel = PANEL_ROWS[cols];
-      if (check(!!panel, `${tag} at ${px}px: the panel's rows were measured at ${cols} columns`, { cols, measured: Object.keys(PANEL_ROWS) })) {
+      if (check(!!panel, `${tag} at ${px}px: the panel's rows were measured at ${cols} columns`, { cols, measured: Object.keys(PANEL_ROWS),
+        want, tried, width: fetchRow.lines[0].width, ch: fetchRow.lines[0].ch, size: fetchRow.lines[0].size, box: fetchRow.box, rows: lines.map((l) => l.rows) })) {
         lines.forEach((l, i) => check(JSON.stringify(l.rows) === JSON.stringify(panel[i]), `${tag} at ${px}px, line ${i + 1}: on the rows the panel's is on`, { got: l.rows, panel: panel[i] }));
       }
 

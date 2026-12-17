@@ -257,7 +257,8 @@ function resultMetaOf(list, id) {
  * makes it: the transcript keeps why the call did not run as toolDenialKind, that it never ran as toolDenialBeforeRun
  * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
  * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
- * rewrite as toolResultRewritten and changed input as executedInput. null when the record says none of these.
+ * rewrite as toolResultRewritten and changed input as executedInput, and what refused the call as the program says it
+ * live (refused_by, refusedByOf()). null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -273,8 +274,33 @@ function transcriptResultMeta(r) {
     ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
     ...(rewritten ? { rewritten_by_plugin: true } : {}),
     ...(rec.executedInput !== undefined && rec.executedInput !== null ? { input_changed: true } : {}),
+    ...(refusedByOf(rec) ? { refused_by: refusedByOf(rec) } : {}),
   };
   return Object.keys(entry).length ? entry : null;
+}
+
+/* What refused a call without asking the user, as the program says it live (tool_result_meta refused_by): a hook, a
+   rule of the settings, Don't ask mode or auto mode. */
+const REFUSERS = new Set(['rule', 'hook', 'auto_mode', 'dont_ask']);
+/* The kinds of a call auto mode turned down, as a transcript keeps them (toolDenialKind). */
+const AUTO_KINDS = new Set(['automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
+
+/*
+ * refused_by for transcript record `r`, as Claude Code's panel works it out from the record once it reads the
+ * conversation from its transcript, the program writing it there only as the decision it made (permissionDecision):
+ * auto_mode for a call auto mode turned down; for a rejection, hook for one a hook gave, dont_ask for one Don't ask mode
+ * gave, rule for one a rule of the settings gave. '' for any other, and for one the editor gave (toolDenialFromHost).
+ */
+function refusedByOf(r) {
+  const rec = r && typeof r === 'object' ? r : {};
+  const d = rec.permissionDecision && typeof rec.permissionDecision === 'object' ? rec.permissionDecision : {};
+  if (rec.toolDenialFromHost) return '';
+  if (AUTO_KINDS.has(rec.toolDenialKind)) return 'auto_mode';
+  if (d.decision !== 'reject') return '';
+  if (d.reasonType === 'hook' || d.source === 'hook') return 'hook';
+  if (rec.toolDenialAfterRun) return '';
+  if (d.reasonType === 'mode' && d.reasonCode === 'mode:dontAsk') return 'dont_ask';
+  return (d.reasonType === 'rule' || (d.reasonType === 'subcommandResults' && typeof d.ruleSource === 'string')) && !d.notByDenyRule ? 'rule' : '';
 }
 
 /*
@@ -315,12 +341,14 @@ function fileRefusalOf(entry) {
 }
 
 /* What a failed call's row says of why it failed, by the program's entry for it (`entry`): the file tool's refusal
-   (fileRefusalOf) as `fileRefusal`, and `inputChanged` when the call ran with input other than its own. null for a
-   result that did not fail, or an entry that says neither. */
+   (fileRefusalOf) as `fileRefusal`, `inputChanged` when the call ran with input other than its own, and what refused
+   the call without asking (REFUSERS) as `refusedBy`, unless a plugin rewrote its result. null for a result that did
+   not fail, or an entry that says none of these. */
 function failureOf(entry, isError) {
   if (!isError || !entry || typeof entry !== 'object') return null;
   const refusal = fileRefusalOf(entry);
-  const out = { ...(refusal ? { fileRefusal: refusal } : {}), ...(entry.input_changed === true ? { inputChanged: true } : {}) };
+  const by = REFUSERS.has(entry.refused_by) && !entry.rewritten_by_plugin ? entry.refused_by : '';
+  const out = { ...(refusal ? { fileRefusal: refusal } : {}), ...(entry.input_changed === true ? { inputChanged: true } : {}), ...(by ? { refusedBy: by } : {}) };
   return Object.keys(out).length ? out : null;
 }
 
@@ -661,6 +689,9 @@ function failedCall(msg) {
   return m.model === '<synthetic>' && typeof msg.error === 'string' && msg.error !== '';
 }
 
+/* The words of a model call that failed in its connection: refused, reset, timed out, or with no answer. */
+const CONNECTION_FAILED = /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)\b|\bConnection (?:refused|error|reset|closed)\b|\brequest timed out\b/i;
+
 /* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
 function errorOf(result) {
   /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
@@ -671,6 +702,9 @@ function errorOf(result) {
   if (status === 429) return { kind: 'throttled', message: words };
   if (/prompt is too long|context (?:length|window)|too many tokens/i.test(words)) return { kind: 'contextTooLong', message: words };
   if (status === 400 || status === 404 || status === 422) return { kind: 'badRequest', message: words };
+  /* A call that never reached the provider or got no answer from it may pass when sent again, as Claude Code's panel
+     offers Try again for a failure of the connection ("Connection refused" is not the model refusing). */
+  if (!status && CONNECTION_FAILED.test(words)) return { kind: 'unavailable', message: words };
   if (/refus/i.test(words)) return { kind: 'refused', message: words };
   return { kind: 'unavailable', message: words };
 }
@@ -711,6 +745,10 @@ function grantOf(suggestions, at = '') {
 
 /* A rule as Claude Code's settings write it: Bash(npm test *), or the tool's name alone for the whole tool. */
 const ruleText = (r) => (r && r.toolName ? (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName)) : '');
+/* Whether rule `rule` (ruleText()) is a Read rule on a whole folder, Read(//<folder>/**), its folder without any
+   character the panel writes out. */
+const wholeFolderRule = (rule) => /^Read\(\/\/[^/*?[\]{}!\\<\u00ab][^*?[\]{}!\\<\u00ab]*\/\*\*\)$/.test(rule)
+  && !/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(rule);
 
 /*
  * What allowing a call in the project grants (PermissionRequest.allowSession in src/engines/contract.js), from the
@@ -740,7 +778,9 @@ function allowSessionOf(suggestions, at = '') {
   if (!rules.length && !directories.length && !mode) return null;
   if (!destination) destination = (granted.find((s) => typeof s.destination === 'string') || {}).destination || 'session';
   const place = DESTINATIONS[destination] || { where: destination, file: '' };
-  const named = rules.length === 1 ? rules[0] : rules.length === 2 ? `${rules[0]} and ${rules[1]}` : rules.length ? `${rules[0]} and ${rules.length - 1} more` : '';
+  /* A Read rule on a whole folder is named after the other rules, as Claude Code's panel orders them. */
+  const ordered = [...rules.filter((r) => !wholeFolderRule(r)), ...rules.filter(wholeFolderRule)];
+  const named = ordered.length === 1 ? ordered[0] : ordered.length === 2 ? `${ordered[0]} and ${ordered[1]}` : ordered.length ? `${ordered[0]} and ${ordered.length - 1} more` : '';
   const folders = directories.length === 1 ? directories[0] : directories.length ? `${directories.length} directories` : '';
   const modeWords = mode === 'acceptEdits' ? 'all edits and deletes this session' : mode === 'default' ? 'switching back to normal mode' : mode ? `${mode} mode this session` : '';
   const access = destination === 'session' ? 'access' : 'lasting access';
@@ -835,7 +875,8 @@ const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.tri
  *   description      what a Bash or PowerShell call says its command does (its input's description), which the panel
  *                    shows under the command
  * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
- * detail.
+ * detail. Any other call's request carries its input as it is in `input`, beside its JSON in `detail`, and a Read's
+ * the file it reads in `path`.
  */
 function requestOf(req) {
   const tool = String(req.tool_name || '');
@@ -877,7 +918,9 @@ function requestOf(req) {
   else if (tool === 'EnterPlanMode') out.summary = 'Enter plan mode';
   else {
     const detail = JSON.stringify(input);
-    if (detail !== '{}') out.detail = detail;
+    if (detail !== '{}') Object.assign(out, { detail, input });
+    /* A Read names the file it reads, which the panel's card is headed by. */
+    if (tool === 'Read' && file) out.path = file;
   }
   return out;
 }
@@ -1596,9 +1639,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 }
 
 /* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
-   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. */
+   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. A built-in
+   command whose name starts with "__" is the program's own and is left out, as Claude Code's panel lists none of them. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
+    .filter((c) => !(c.builtin === true && c.name.startsWith('__')))
     .map((c) => {
       const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
       return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };
@@ -1607,4 +1652,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf };

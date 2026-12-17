@@ -32,7 +32,7 @@ test('a short or a very long run is left whole, and no part after a break is und
 });
 
 test('a reply on any page but Codex\'s gets the breaks once markdown-it has drawn it, and the page loads the file before chat.js', () => {
-  assert.match(PAGE, /if \(AGENT !== 'Codex' && window\.ClaudeWordBreaks\) window\.ClaudeWordBreaks\.apply\(target\);\n\s*if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/);
+  assert.match(PAGE, /if \(AGENT !== 'Codex' && window\.ClaudeWordBreaks\) window\.ClaudeWordBreaks\.apply\(target\);\n\s*wrapTables\(target\);/);
   assert.ok(at('claude-word-breaks.js') >= 0 && at('claude-word-breaks.js') < at('chat.js'));
 });
 

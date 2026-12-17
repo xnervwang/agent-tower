@@ -122,8 +122,12 @@ async function run(t) {
       `on a page about ${LOWER * 100}% as high the view is again the page less the blocks under the card and ${PANEL_JUMP}px, and the box is held to 40% of it`,
       low ? { page: low.page, set: low.viewSet, under: low.under, blocks: low.blocks, max: low.max } : await f.evaluate(readView));
     if (low) {
-      check(near(x.viewSet - low.viewSet, x.page - low.page) && low.height <= low.max + 0.5,
-        `the lower page's view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`, { views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
+      /* Each view is checked against its own page above; across the two pages only the blocks under the card are
+         compared, since two readings of a view rounded apart can differ by a pixel. */
+      const shifted = movedBlocks(x.blocks, low.blocks);
+      check(!shifted.length && low.height <= low.max + 0.5,
+        `the lower page lays out the blocks under the card as the taller one does, so its view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`,
+        { moved: shifted, views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
     }
     await layout(share, 1);
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);

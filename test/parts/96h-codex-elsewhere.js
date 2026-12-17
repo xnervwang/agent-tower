@@ -279,6 +279,26 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([told, again && again.elsewhere], [true, undefined], 'when its holder changes the list is told, and a holder letting go puts no place on the row');
       locks();
     }
+    /* Listed rows given again with no app-server running: marked from the lock list now, and watched from then on. */
+    {
+      locks();
+      const e = use(make({}, { serverIdleMs: 200, listReuseMs: 0 }));
+      const events = [];
+      e.onDidChangeSessions((ev) => events.push(ev));
+      const first = (await e.listSessions()).find((r) => r.id === L);
+      const idle = await until(() => e.appServers().length === 0, 8000);
+      locks(lockLine(1, FP(4801), L));
+      const row = (await e.listSessions({ background: true })).find((r) => r.id === L);
+      unlessWindows('a row given again with no app-server, open in the terminal interface', () => eq(
+        [!!first, first && first.elsewhere, idle, row && row.elsewhere && row.elsewhere.map((p) => [p.kind, p.label])],
+        [true, undefined, true, [['terminal', 'terminal pts/9 in ~/proj']]],
+        'with no app-server running, a background listing marks a row the terminal interface has opened since the last listing'));
+      locks();
+      const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));
+      const again = (await e.listSessions({ background: true })).find((r) => r.id === L);
+      eq([told, again && again.elsewhere, e.appServers().length], [true, undefined, 0],
+        'and once it is closed there the list is told and the row loses its place, with no app-server started for it');
+    }
     /* Listed rows: Codex's own panel holds it, under a desktop VS Code's extension host (whose command line is rewritten),
        and the window asking (opts.hostPid) tells whether that panel is its own. */
     {

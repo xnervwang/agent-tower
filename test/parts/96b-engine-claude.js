@@ -684,7 +684,14 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
 
   /* A turn's id is that of the replay's turns: the first turn shown is "turn 1". */
   const turnNo = (list) => { const ids = [...new Set(list.filter((e) => e.turnId).map((e) => e.turnId))]; return (e) => (e.turnId ? `turn ${ids.indexOf(e.turnId) + 1}` : ''); };
-  const evs = await S.historyOf(path.join(dir, `${A}.jsonl`));
+  /* A conversation opens from its last compaction, as Claude Code's panel opens it; the page before it goes in front. */
+  const replayAll = async (file) => {
+    const opened = await S.historyOf(file);
+    return opened[0] && opened[0].type === 'earlierHistory' ? [...await S.historyOf(file, { before: opened[0].before }), ...opened.slice(1)] : opened;
+  };
+  const opensAt = (await S.historyOf(path.join(dir, `${A}.jsonl`))).slice(0, 2).map((e) => e.type);
+  eq(opensAt, ['earlierHistory', 'compaction'], 'a short transcript with a compaction opens from it, an earlierHistory event before it');
+  const evs = await replayAll(path.join(dir, `${A}.jsonl`));
   {
     /* A turn ends at its last record, not when the next message is sent. */
     const two = path.join(tmp('claude-two-turns'), 'aaaaaaaa-1111-4222-8333-444444444444.jsonl');
@@ -695,8 +702,8 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   const tA = turnNo(evs);
   eq(evs.map((e) => [e.type, tA(e) || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
-      ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
-    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction, and ends with the title');
+      ['turnEnd', 'turn 1'], ['compaction', 'completed'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
+    'the history replays each typed message as a turn with its replies and tools, leaves out model-only, subagent and interruption records, marks the compaction where the page it opens with begins, and ends with the title');
   eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ')],
     ['claude/claude-x', 'u-1', true],
     'the replay keeps the model of each turn and the id of each message, and names a turn begun by a typed message after that message\'s uuid');
@@ -716,7 +723,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       rec({ type: 'assistant', effort: 'high', message: { model: 'claude-y', role: 'assistant', content: [{ type: 'text', text: 'A square.' }], usage: { input_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 90, output_tokens: 5 } }, timestamp: '2026-12-01T10:08:00.000Z', cwd }),
       rec({ type: 'custom-title', customTitle: 'Counting' }),
     ].join('\n') + '\n');
-    const h = await S.historyOf(path.join(dir, `${D}.jsonl`));
+    const h = await replayAll(path.join(dir, `${D}.jsonl`));
     eq(h.map((e) => [e.type, e.text || e.delta || e.reason || e.summary || e.title || (e.type === 'usage' ? e.contextUsed : '')]),
       [['turnStart', ''], ['userMessage', '/review the parser'], ['other', 'Reviewed.'], ['text', 'Looking.'], ['turnEnd', 'endTurn'], ['turnStart', ''], ['userMessage', 'Count to a million'], ['text', '1 2 3'],
         ['turnEnd', 'aborted'], ['compaction', 'Summary: counted to three.'], ['turnStart', ''], ['userMessage', 'What is this?'], ['text', 'A square.'], ['usage', 1000], ['turnEnd', 'endTurn'],
@@ -872,7 +879,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     fs.writeFileSync(path.join(dir, `${G}.jsonl`), [...turn(0, huge), ...many].join('\n') + '\n');
     const large = await S.historyOf(path.join(dir, `${G}.jsonl`));
     eq([small[0].type, asked(small).length, large[0].type, asked(large).length, asked(large)[0]], ['turnStart', H.TURNS + 1, 'turnStart', H.TURNS + 2, 'Q0'],
-      'a transcript of up to WHOLE_MAX bytes is given whole, and so is a longer one with no compaction');
+      'a transcript with no compaction is given whole, short or long');
     fs.unlinkSync(path.join(dir, `${G}.jsonl`));
   }
 

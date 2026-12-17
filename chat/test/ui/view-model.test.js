@@ -262,7 +262,7 @@ test('reply figures: duration, context share, cost so far and model', () => {
   assert.equal(f.contextPct, 33);
   assert.ok(Math.abs(f.costUsd - 0.42) < 1e-9);
   assert.equal(f.model, 'grok-4.7 (US)');
-  assert.equal(f.text, '2m10s · ctx 33% · cost $0.42 · grok-4.7 (US)');
+  assert.equal(f.text, '2m10s · ctx 33% · cost $0.42 · grok-4.7');
 
   const s2 = vm.reduceAll([
     { type: 'turnStart', turnId: 't2', at: T0 + 200000 },
@@ -272,7 +272,7 @@ test('reply figures: duration, context share, cost so far and model', () => {
   const f2 = s2.items[s2.items.length - 1];
   assert.ok(Math.abs(f2.turnCostUsd - 0.08) < 1e-9, 'the turn cost is its own');
   assert.ok(Math.abs(f2.costUsd - 0.5) < 1e-9, 'the shown cost is the conversation so far');
-  assert.equal(f2.text, '5s · ctx 35% · cost $0.50 · grok-4.7 (US)');
+  assert.equal(f2.text, '5s · ctx 35% · cost $0.50 · grok-4.7');
 });
 
 test('figures leave out what is unknown: no price, no context window', () => {
@@ -357,7 +357,7 @@ test('a saved session is restored with its turns, tool cards and figures', () =>
   assert.equal(f1.durationMs, 8000, 'a restored turn ends at its last record');
   assert.equal(f1.model, 'grok-4.7 (US)');
   assert.equal(f1.contextUsed, 9500);
-  assert.equal(f1.text, '8s · ctx 5% · cost $0.03 · grok-4.7 (US)');
+  assert.equal(f1.text, '8s · ctx 5% · cost $0.03 · grok-4.7');
   assert.equal(s.items[6].text, 'thanks\n[1 image]');
   assert.equal(s.items[8].model, 'v3.2', 'the model record changes the model of later turns');
   assert.equal(s.items[8].durationMs, 2000);

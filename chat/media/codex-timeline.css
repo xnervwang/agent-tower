@@ -655,6 +655,28 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
+/* An open request's title on a Codex page, as the Claude Code panel lays it out however narrow the card: its words wrap
+   in the room left of the fold button, which stays at the right end of the title's first line, centred on it, rather
+   than moving to a line of its own; a name the question does not have takes no room between them. */
+body[data-agent="Codex"] .permission:not(.settled) .perm-title {
+  position: relative;
+  padding-right: 24px;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
+  display: none;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .perm-fold {
+  position: absolute;
+  top: calc(.5lh - 10px);
+  right: 0;
+  box-sizing: border-box;
+  height: 20px;
+  margin: 0;
+  line-height: inherit;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .perm-fold::before {
+  line-height: 1;
+}
 /* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
    as large as a form's, the address with its host in strong type, the server's words, and Open in browser, I'm done,
    continue and Decline side by side at the left, Open in browser filled. */
@@ -958,36 +980,18 @@ body.cx-tl #implementAsk:not([hidden]) {
   min-width: 1em;
   opacity: 0.7;
 }
-/* A code review's prompt, drawn as the message of yours the review answers, in place of the review's line; a hook's
-   feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback and its anchor under
-   it. */
+/* A code review's prompt, drawn as the message of yours the review answers is (codex-timeline.js paintReview), in place
+   of the review's line, with that message's look and room around it; the rows of the review's work its Worked line
+   folds away; a hook's feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback
+   and its anchor under it. */
 body.cx-tl #log .review-start.cx-review-bubble > .compaction-line,
-body.cx-tl #log .review-start.cx-review-bubble > details > summary,
+body.cx-tl #log .review-start.cx-review-bubble > details,
+body.cx-tl #log .cx-review-work-out,
 body.cx-tl #log details.aside.cx-hook > summary {
   display: none;
 }
 body.cx-tl #log .review-start.cx-review-bubble {
-  --own: var(--vscode-charts-blue, #3794ff);
-  --own-bar: var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own)));
-  --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
-}
-body.vscode-light.cx-tl #log .review-start.cx-review-bubble {
-  --own: var(--vscode-charts-blue, #1a85ff);
-  --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
-}
-body.vscode-high-contrast.cx-tl #log .review-start.cx-review-bubble {
-  --own-bg: var(--page-bg);
-}
-body.cx-tl #log .review-start.cx-review-bubble > details > .md {
-  display: flow-root;
-  margin: 10px 0;
-  padding: 4px 6px 4px 8px;
-  white-space: pre-wrap;
-  color: var(--vscode-foreground);
-  background: var(--own-bg);
-  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
-  border-left: 3px solid var(--own-bar);
-  border-radius: 6px;
+  margin: 0;
 }
 body.cx-tl #log details.aside.cx-hook {
   padding: 6px 0;
@@ -1013,14 +1017,84 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
 .cx-hook-label[hidden] {
   display: none;
 }
+/* A hook's feedback is no row of the turn's: no dot and no line down the left, as on Codex's page. Its words keep to
+   the right part of the log, cut on their one line with an ellipsis where that is too narrow for them, its time on a
+   line over them, and Hook feedback a small block 34px under them with a Copy message button beside it while the
+   pointer is on the feedback. */
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
+  display: none;
+}
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text {
+  max-width: 62%;
+  margin-left: auto;
+}
+.cx-hook-time[hidden],
+body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
+  display: none;
+}
+.cx-hook-time {
+  display: block;
+  margin-bottom: 11px;
+  line-height: 14.6px;
+  text-align: right;
+}
 .cx-hook-label {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: var(--small);
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 12px;
   color: var(--muted);
+}
+.cx-hook-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  line-height: 16px;
+}
+/* A link on Codex's page: its dim words light up to the page's own colour under the pointer. */
+.cx-hook-link:hover {
+  color: var(--vscode-foreground);
+}
+.cx-hook-anchor {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.cx-hook-anchor svg {
+  display: block;
+}
+.cx-hook-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  visibility: hidden;
+}
+.cx-hook-copy .codicon {
+  font-size: 16px;
+}
+.cx-hook-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+body.cx-tl #log details.aside.cx-hook:hover .cx-hook-copy,
+.cx-hook-copy:focus-visible {
+  visibility: visible;
 }
 
 /* A compaction is a row of the turn with its icon, in the size of the other rows' words, and a sub-agent one line of
@@ -1142,6 +1216,13 @@ body.cx-tl #log .tool.cc-shell .tool-out {
   cursor: pointer;
 }
 .cx-retry[hidden] {
+  display: none;
+}
+/* The line under a turn that failed because Codex is not signed in, and its Sign in. */
+.cx-auth-note {
+  margin-top: 6px;
+}
+.cx-auth-note[hidden] {
   display: none;
 }
 
@@ -1323,7 +1404,7 @@ body.cx-tl #log .changes-card .changes-head.cx-changes-head {
   z-index: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
 }
@@ -1354,6 +1435,87 @@ body.cx-tl #log .changes-card .cx-changes-head:focus-within .changes-counts {
 body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
+}
+/* The card as Codex's page draws it, in every theme, high contrast too: on the page's own ground (the editor's
+   background at half strength over it) in a 1px edge of the words' colour at 8%, rounded 10px; its head 64px high, 12px
+   in at either side; the icon 24px, in the words' colour at 65%, in the middle of a 40px cell with no block under it;
+   the title 13px and medium; the counts 12px, on one line under it, 4px apart; Undo and View changes 28px high, rounded
+   10px, in 12px words, Undo's arrow 14px, View changes on a 2.5% fill in a 1px edge at 8% of the words' colour. Where the
+   card is narrow the title and the counts give up their room first, cut at the edge, and are gone before Undo and View
+   changes give up any. */
+body.cx-tl #log .changes-card .changes-box {
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 50%, transparent);
+}
+body.cx-tl #log .changes-card .changes-head {
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 12px;
+}
+body.cx-tl #log .changes-card .changes-icon {
+  width: 40px;
+  height: 24px;
+  border-radius: 0;
+  background: none;
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+body.cx-tl #log .changes-card .changes-icon .codicon {
+  font-size: 24px;
+}
+body.cx-tl #log .changes-card .changes-words {
+  overflow: hidden;
+}
+body.cx-tl #log .changes-card .changes-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19.5px;
+}
+body.cx-tl #log .changes-card .changes-counts,
+body.cx-tl #log .changes-card .cx-changes-hover {
+  height: 18px;
+  font-size: 12px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+body.cx-tl #log .changes-card .changes-counts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+body.cx-tl #log .changes-card .changes-undo,
+body.cx-tl #log .changes-card .changes-view {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 10px;
+}
+body.cx-tl #log .changes-card .changes-undo {
+  border: 1px solid transparent;
+}
+body.cx-tl #log .changes-card .changes-undo .codicon {
+  font-size: 14px;
+}
+body.cx-tl #log .changes-card .changes-view {
+  margin-left: -2px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  background: color-mix(in srgb, var(--vscode-foreground) 2.5%, transparent);
+  color: var(--vscode-foreground);
+}
+/* Under the pointer Codex's page fills View changes with 8% of white (of black on a light theme) and keeps its edge. */
+body.cx-tl #log .changes-card .changes-view:hover {
+  border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  background: rgb(255 255 255 / 8%);
+}
+body.vscode-light.cx-tl #log .changes-card .changes-view:hover {
+  background: rgb(0 0 0 / 8%);
+}
+body.cx-tl #log .changes-card .changes-view[hidden],
+body.cx-tl #log .changes-card .changes-undo[hidden] {
+  display: none;
 }
 /* The card stands at the log's edge, under the reply's words, with no dot of its own, as on Codex's page: it is a card
    only Codex's page has, not one of the rows the other pages share, which keep their dots. Its file rows run from the

@@ -99,7 +99,7 @@ test('the hover of a conversation that compacts from its ring says what a click 
 test('a conversation that compacts on its own request does it from the Context usage dialog, never while a turn runs, and the ring then is dimmed', () => {
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /denyMessage: m\.denyMessage === true, compact: m\.compact === true[,}]/, 'caps.compact from the host');
-  assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/, 'the dialog offers Compact by the caps too');
+  assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/, 'the dialog offers Compact by the caps too');
   assert.match(PAGE, /if \(caps\.compact\) api\.postMessage\(\{ type: 'compact' \}\);\n\s*else api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/,
     'a message of its own for that agent, the slash command for the others');
   assert.doesNotMatch(PAGE, /ring\.addEventListener\('click', compactFromRing\)/, 'a click on the ring itself only opens the box');

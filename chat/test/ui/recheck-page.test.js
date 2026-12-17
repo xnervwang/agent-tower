@@ -75,6 +75,17 @@ test("another conversation's message is not cut to its first line: its lines sho
   assert.doesNotMatch(CSS, /\.peer-rest|\.peer-first/);
 });
 
+test("a supervisor's own sentences show the fill and words Claude Code Plus shows them with in a dark and a light theme", () => {
+  /* Its highlight over its message's purple fill over the page: one fill of the page with this much of the purple. */
+  const over = (row, highlight) => Math.round((1 - (1 - row) * (1 - highlight)) * 1000) / 10;
+  const dark = rule('.msg.user.supervisor, .chip.chip-sup, #pinned.supervisor');
+  assert.match(dark, new RegExp(`--sup-own-bg: color-mix\\(in srgb, #c084fc ${over(0.10, 0.24)}%, var\\(--page-bg\\)\\);`));
+  assert.match(dark, /--sup-own-fg: #e9d5ff;/);
+  const light = rule('body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor');
+  assert.match(light, new RegExp(`--sup-own-bg: color-mix\\(in srgb, #7c3aed ${over(0.06, 0.13)}%, var\\(--page-bg\\)\\);`));
+  assert.match(light, /--sup-own-fg: #4c1d95;/);
+});
+
 test("in a high contrast theme a supervisor's own sentences have a purple fill, as Claude Code Plus highlights them, and no dashed line", () => {
   const SUP = (theme) => `body.${theme} .msg.user.supervisor, body.${theme} .chip.chip-sup, body.${theme} #pinned.supervisor`;
   const dark = rule(SUP('vscode-high-contrast'));
@@ -97,7 +108,7 @@ test("a Claude Code conversation's map pill says, as the Claude Code panel does,
   assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
     'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
   assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "Claude Code Plus's own work keeps the page's words");
-  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| PILL_TITLE\[dot\] : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+  assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| \(MS && dot === 'idle' \? MS\.idleTip\(m\) : PILL_TITLE\[dot\]\) : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
 });
 
 test("a running subagent's card says its step, how long it has run and its tokens, an ended one Finished, and a background command its kind, as the Claude Code panel's", () => {

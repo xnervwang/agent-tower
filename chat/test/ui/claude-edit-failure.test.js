@@ -33,7 +33,7 @@ test('a failed edit, write or notebook edit says Failed, and nothing else does',
   for (const name of ['Edit', 'Write', 'NotebookEdit', 'edit', 'write']) assert.equal(E.failedWord(edit({ name })), 'Failed', name);
   assert.equal(E.failedWord(edit({ name: 'edit' }), 'OpenCode'), 'Failed', 'an OpenCode page says it too');
   assert.equal(E.failedWord(edit(), 'Codex'), '', 'a Codex page keeps its row');
-  for (const name of ['Read', 'Bash', 'REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name })), '', `${name} is not drawn as a change of its own`);
+  for (const name of ['Bash', 'REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name })), '', `${name} is not drawn as a change of its own`);
   assert.equal(E.failedWord(edit({ state: 'done' })), '');
   assert.equal(E.failedWord(edit({ state: 'running' })), '');
   assert.equal(E.failedWord(edit({ state: 'aborted' })), '');

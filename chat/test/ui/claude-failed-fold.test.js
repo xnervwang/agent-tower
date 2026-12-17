@@ -91,7 +91,7 @@ test('Command while a command\'s request waits is a button named Command with th
 test('the page tells the button a failed row and a waiting command, and keeps Command on an open row while it waits', () => {
   assert.ok(PAGE.includes('EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })'));
   assert.ok(PAGE.includes('EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })'));
-  assert.ok(PAGE.includes("else if (shut && (!entry.open || (EFOLD && waiting)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';"));
+  assert.ok(PAGE.includes("else if (shut && (!entry.open || (EFOLD && heldShut)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';"));
   const failedAt = PAGE.indexOf('        const failedWord = ');
   assert.ok(failedAt > 0 && failedAt < PAGE.indexOf('EFOLD.folds({ item, words'), 'failedWord is known by then');
 });

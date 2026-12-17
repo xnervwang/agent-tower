@@ -20,14 +20,16 @@
  *       change, one on Show more does not.
  *   OB3 light and high contrast   the ring in the theme's accent, 2px wide in high contrast; there the box's edge dashed
  *       in the accent under the pointer.
- *   OB4 a request that waits   while its card is open, and with the card folded to its title, the Edit's box takes no
- *       focus and says nothing of opening; once allowed it does.
+ *   OB4 a request that waits   while its card is open the Edit's box takes no focus and says nothing of opening; with the
+ *       card folded to its title it takes the focus and says what Enter does, as the panel's does then (its dialog is
+ *       lib/claude-diff-preview.js); once allowed it does too.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the layout and the
  * tabs are put back.
  */
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const C = require('./t2-cards');
 const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lines');
 
@@ -35,7 +37,8 @@ const WIDE = 393;
 /* Narrow enough that a box under 264px cuts the Edit's 126-character lines, whatever the box's margins. */
 const NARROW = 320;
 const NEAR = 0.5;
-const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
 const EDIT_HINT = 'Press Enter to open the diff.';
 const TEXT_HINT = 'Press Enter to open the full text in an editor tab';
 const FOLDS = 'Stand-in open box';
@@ -124,6 +127,7 @@ function pressAndClick({ mark, selected }) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, LONG.edit);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -241,14 +245,16 @@ async function run(t) {
     let on = await tabTo('edit');
     e = await boxOf('SUMMARY', 'edit');
     check(on === 'box' && !!e && !!e.ring, 'Tab from the element before it puts the focus on the box, from the keyboard', { on, ring: e && e.ring });
-    check(!!e && !!e.ring && e.ring.style === 'solid' && near(e.ring.width, 1) && near(e.ring.offset, -2) && e.ring.color === e.accent,
+    check(!!e && !!e.ring && e.ring.style === 'solid' && SP.isEdge(e.ring.width, 1, PX) && near(e.ring.offset, -SP.edge(2, PX)) && e.ring.color === e.accent,
       'the focus ring 1px wide 2px inside the box, in the accent', e && { ring: e.ring, accent: e.accent });
     check(!!e && !!e.head && e.head.opacity === '1' && e.head.display !== 'none', 'with the box focused the row\'s own Open diff shows, as when the row is pointed at', e && e.head);
     await shot('claude-diff-open-box-01-focus-393', { features: ['claude-diff-open-box'], part: common.EDITOR,
       expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its two long lines wrapped whole in their red and green bands; a thin blue ring drawn just inside the box of those lines, and at the row\'s right, before "+1 −1", the small Open diff icon. Not: no ring round the lines, the ring outside the box\'s edge, or the Open diff icon missing.' });
     n = await diffTabs();
     await page.keyboard.press('Enter');
-    opened = await until(async () => ((await diffTabs()) > n ? true : null), 15000, 100);
+    /* A diff of the same change still open from the clicks above is shown again rather than opened beside itself:
+       then the box's one run with a diff of it open is the change opened. */
+    opened = await until(async () => ((await diffTabs()) > n || ((await runs('edit')) === 1 && (await diffTabs()) > 0) ? true : null), 15000, 100);
     check(!!opened && await runs('edit') === 1, 'Enter on the box opens the change in a diff, once', { tabs: await diffTabs(), runs: await runs('edit') });
     await back();
     on = await tabTo('edit');
@@ -300,7 +306,7 @@ async function run(t) {
       const x0 = await boxIn('SUMMARY', 'edit', (v) => v.theme === tag);
       on = await tabTo('edit');
       const x = await boxOf('SUMMARY', 'edit');
-      check(!!x0 && on === 'box' && !!x && !!x.ring && x.ring.style === 'solid' && near(x.ring.width, ring) && near(x.ring.offset, -2) && x.ring.color === x.accent,
+      check(!!x0 && on === 'box' && !!x && !!x.ring && x.ring.style === 'solid' && SP.isEdge(x.ring.width, ring, PX) && near(x.ring.offset, -SP.edge(2, PX)) && x.ring.color === x.accent,
         `${tag}: the focus ring ${ring}px wide 2px inside the box, in the theme's accent`, x && { on, ring: x.ring, accent: x.accent });
       check(!!x && (!x.words || x.words.color === x.primary), `${tag}: the words under the lines in the read ink while the box is focused`, x && { words: x.words, primary: x.primary });
       if (tag === 'high-contrast') {
@@ -323,7 +329,7 @@ async function run(t) {
     await c.close();
   }
 
-  // OB4. A request that waits: the box takes no focus while its card is open or folded to its title; allowed, it does.
+  // OB4. A request that waits: the box takes no focus while its card is open; folded to its title, or allowed, it does.
   const { LEVELS, DONE: FOLDED_DONE } = C.turnOf('claude-row-folds');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });
   const conv = await C.open(t, { channel: FOLDS });
@@ -343,7 +349,7 @@ async function run(t) {
     check(!!waiting && waiting.running && !waiting.shown && waiting.tabindex === null && waiting.hint === null, 'while the card is open the Edit\'s box is not drawn and takes no focus', waiting);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     const freed = await editWhen((v) => v.running && v.shown) || await editBox();
-    check(!!freed && freed.shown && freed.tabindex === null && freed.hint === null, 'with the card folded to its title the box shows its change and still takes no focus, says nothing of opening', freed);
+    check(!!freed && freed.shown && freed.tabindex === '0' && freed.hint === EDIT_HINT, 'with the card folded to its title the box shows its change, takes the focus and says what Enter does', freed);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`);
     const ran = await editWhen((v) => !v.running && v.tabindex === '0', 30000) || await editBox();

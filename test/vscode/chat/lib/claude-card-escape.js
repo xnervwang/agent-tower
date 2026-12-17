@@ -20,6 +20,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
 const { readRows } = require('./claude-stop-kinds');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -139,7 +140,7 @@ async function run(t) {
     };
     await judge('dark', 'dark', 3, ['Declined', 'Declined', 'Declined']);
     await f.fill('#input', '');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-card-escape-01-dark', { features: ['claude-card-escape'], part: C.EDITOR,
       expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines, then a turn-end row "Interrupted". Each Edit row ends in a pill "Declined", the three pills drawn alike. The message box is empty. Not: a card still open, "Interrupted" at the end of an Edit row, or the words "use t2 instead" or "put it in notes/t3" anywhere in the log.' });
 
@@ -156,7 +157,7 @@ async function run(t) {
       check(esc.length === 1 && esc[0].prevented === true && after.open && after.folded && after.focus === 'fold' && after.status !== 'idle',
         'folded: Esc is taken and does nothing: the card still waits, folded, the focus on its fold button, the turn running', { after, esc });
       check((await f.evaluate(() => document.getElementById('input').value)) === DRAFT, 'folded: the message box keeps its draft alone', await f.evaluate(() => document.getElementById('input').value));
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('claude-card-escape-02-folded-light', { features: ['claude-card-escape'], part: C.EDITOR,
         expect: 'In the light theme: after the earlier turns, a fourth turn with the line "I will count each item in the total." and its "Edit total.js" row showing its change, and under it the card folded to its title "Make this edit to total.js?" with its fold button, the Stop button showing as the turn still runs; the message box holds "draft words"; beside the conversation the change\'s diff tab "total.js · Claude Code" may be open. Not: the card\'s answers, a pill "Declined" or "Interrupted" on the fourth Edit row, or the words "use t4 please" in the message box.' });
       await C.tap(f, `${CARD} button.perm-fold`);
@@ -175,7 +176,7 @@ async function run(t) {
     const cards = await f.evaluate(C.readCards);
     check(!cards.broken.length && !C.BROKEN.test(cards.log) && !cards.errors.length && cards.log.includes(OPENING), 'the page draws the four turns and logs no error', { broken: cards.broken, errors: cards.errors });
     await f.fill('#input', '');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-card-escape-03-light', { features: ['claude-card-escape'], part: C.EDITOR,
       expect: 'The same conversation in the light theme, on white, four turns: each "Edit total.js" row ends in a pill "Declined" in a dark ink on a light grey fill, and each turn in a row "Interrupted". The message box is empty. Not: a card still open, "Interrupted" at the end of an Edit row, or the words "use t4 please" in the log.' });
     await theme(DARK);
@@ -191,7 +192,7 @@ async function run(t) {
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
     await judge('opened again, dark', 'dark', 4, ['Declined', 'Declined', 'Declined', 'Declined']);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-card-escape-04-reopened', { features: ['claude-card-escape'], part: C.EDITOR,
       expect: 'The conversation opened again from its transcript, in the dark theme: four turns, each "Edit total.js" row ending in a pill "Declined", each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped", or a card.' });
   } finally {

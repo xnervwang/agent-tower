@@ -13,11 +13,14 @@
  * quiet ink, its hairline in the theme's hairline colour and Open in editor underlined 2px under its words (sizes within
  * half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
  * five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy of the folded box has
- * all twelve lines and none of the row's words; a press of the count shows the whole output without opening an editor,
- * and Find in session finds a word of the lines left out and shows them. The theme and the tab are put back.
+ * all twelve lines and none of the row's words; a press of the count shows 40 more lines without opening an editor,
+ * and Find in session finds a word of the lines left out and shows them. The listing's count has no fill under the
+ * pointer; pressed, its box is drawn whole and not scrolling under a Show less at the right of its first line, 3px over
+ * it and 6px past the lines, in the quiet ink, that folds it again. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
@@ -140,7 +143,7 @@ async function run(t) {
         `${tag}: a script's 1234 lines show three, "1,226 more lines" and the last five`, many && { text: many.text, fold: many.fold && many.fold.more });
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const expect = `A Claude Code conversation in ${tag}. The row "Bash Run the long script" and its box: "$ sh long.sh", then "line 1 of 12 prints a few words" to "line 3 of 12 …", then a row with "4 more lines" and a small down arrow at the left, a faint line across, and "Open in editor" underlined at the right, then "line 8 of 12 …" to "line 11 of 12 …" and "line 12 of 12: the quick brown fox…" on two rows, the second set in by two characters. Under it "Bash Run the eleven script" with eleven lines and no count. Not: lines 4 to 7, a count or Open in editor under the script's box, the row's words in the lines' font.`;
       if (cls === 'vscode-dark') await shot('claude-out-fold-01-dark', { features: ['claude-out-fold'], part: common.EDITOR, expect });
       else if (cls === 'vscode-light') await shot('claude-out-fold-02-light', { features: ['claude-out-fold'], part: common.EDITOR, expect });
@@ -179,11 +182,11 @@ async function run(t) {
     check(!!shownLong && shownLong.text.join('\n') === long.join('\n'), 'going to it shows the script\'s twelve lines', shownLong && shownLong.text);
     await page.keyboard.press('Escape');
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-out-fold-04-shown', { features: ['claude-out-fold'], part: common.EDITOR,
       expect: 'The Dark Modern conversation after Find in session went to "line 5 of 12": the long script\'s box shows its twelve lines, "line 1 of 12 prints a few words" to "line 12 of 12: the quick brown fox…" wrapping onto more rows, with no row of a fold and no count in it, Open in editor under the box. Not: "4 more lines", lines 4 to 7 left out.' });
 
-    // OF8. A press of the count shows the whole output and opens no editor. The page's requests to the extension cannot
+    // OF8. A press of the count shows more lines and opens no editor. The page's requests to the extension cannot
     // be watched from here, so the editors it opens are: a press of the listing's Open in editor after it opens one, and
     // the page's requests are handled in order, so by then any the count's press had made would have opened too.
     const opened = () => api('return vscode.workspace.textDocuments.filter((d) => d.uri.scheme === "agent-tower-content").map((d) => d.getText().split("\\n")[0]);');
@@ -197,14 +200,69 @@ async function run(t) {
       return true;
     }, call('many').command);
     check(pressed, 'the count is there to press in the row of the 1234 lines', pressed);
-    const whole = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 1234 && !b.fold ? b : null; }, 10000, 100);
-    check(!!whole && whole.parts.every((p) => p.cls === 'out-line out-wraps') && whole.foot.join('|') === 'Open in editor',
-      'pressed, the box shows its 1234 lines, each wrapping, and Open in editor under it', whole && { n: whole.text.length, foot: whole.foot });
+    /* A press shows more of the lines left out, not all of them (claude-out-tail.js; its own step measures how many). */
+    const stepped = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length > 8 && b.text.length < 1234 ? b : null; }, 10000, 100);
+    check(!!stepped && stepped.text[3] === 'n 4' && stepped.foot.some((w) => /^[\d,]+ more lines$/.test(w)),
+      'pressed, the box shows more of its lines, the rest still counted', stepped && { n: stepped.text.length, foot: stepped.foot });
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.out-foot .out-open').click(); }, call('listing').command);
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);
     check(!after.includes('n 1'), 'the press of the count opened none', after);
     await api('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
+
+    // OF9. The listing's count under its box: under the pointer its words in the text's colour, nothing drawn behind
+    // them. Pressed, the box is drawn whole, as tall as its lines and not scrolling, under a Show less floating at the
+    // right of its first line, 3px over it and 6px out past the lines' right, in the quiet ink, the text's colour under
+    // the pointer; Show less folds it again, the count back under the box.
+    const listingCmd = call('listing').command;
+    const controls = (cmd) => c.f.evaluate((x) => {
+      const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x);
+      const pre = r.querySelector('.tool-out pre');
+      const cs = getComputedStyle(pre);
+      const pb = pre.getBoundingClientRect();
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;color:var(--vscode-foreground)';
+      const probe2 = document.createElement('span');
+      probe2.style.cssText = 'position:absolute;color:var(--at-ink-quiet)';
+      document.body.append(probe);
+      pre.parentElement.append(probe2);
+      const fg = getComputedStyle(probe).color, quiet = getComputedStyle(probe2).color;
+      probe.remove();
+      probe2.remove();
+      const more = r.querySelector('.out-foot > .out-more');
+      const less = pre.querySelector(':scope > .out-less[data-out-whole]');
+      const lb = less && less.getBoundingClientRect();
+      const ls = less && getComputedStyle(less);
+      return { fg, quiet, lines: pre.querySelectorAll('.out-line').length, maxH: cs.maxHeight, scrolls: pre.scrollHeight - pre.clientHeight > 1,
+        whole: r.querySelector('.tool-out').classList.contains('out-whole'), first: pre.firstElementChild && pre.firstElementChild.className,
+        more: more && !more.hidden ? { text: more.textContent, color: getComputedStyle(more).color, bg: getComputedStyle(more).backgroundColor } : null,
+        less: less ? { top: lb.top, right: lb.right, color: ls.color, words: getComputedStyle(less, '::before').content, text: less.textContent, label: less.getAttribute('aria-label'), cls: less.className,
+          lineTop: pb.top + parseFloat(cs.paddingTop), linesRight: pb.right - parseFloat(cs.paddingRight) } : null };
+    }, cmd);
+    await c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x); r.dataset.ofListing = ''; r.scrollIntoView({ block: 'start' }); }, listingCmd);
+    const LISTING = '#log .tool.cc-shell[data-of-listing]';
+    await c.f.hover(`${LISTING} .out-foot > .out-more`);
+    const hovered = await controls(listingCmd);
+    check(!!hovered.more && hovered.more.text === '7 more lines' && hovered.more.color === hovered.fg && hovered.more.bg === 'rgba(0, 0, 0, 0)',
+      'under the pointer the listing\'s "7 more lines" is in the text\'s colour with nothing drawn behind it', hovered.more && { more: hovered.more, fg: hovered.fg });
+    await c.f.click(`${LISTING} .out-foot > .out-more`);
+    const open = await until(async () => { const x = await controls(listingCmd); return x.lines === 12 && x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
+    check(open.lines === 12 && open.whole && open.maxH === 'none' && !open.scrolls, 'pressed, the listing\'s twelve lines are drawn whole, the box as tall as they are, not scrolling', open);
+    check(!!open.less && open.first === 'out-less out-less-top' && open.less.words === '"Show less" / ""' && open.less.text === '' && open.less.label === 'Show less'
+      && open.less.color === open.quiet,
+      'Show less is first in the box, its words not among the output\'s, in the quiet ink', open.less && { ...open.less, quiet: open.quiet });
+    check(!!open.less && near(open.less.top, open.less.lineTop - 3) && near(open.less.right, open.less.linesRight + 6),
+      'Show less reaches 3px over the first line and 6px past the lines\' right', open.less);
+    await page.mouse.move(2, 450);
+    await shot('claude-output-controls-01-whole', { features: ['claude-output-controls'], part: common.EDITOR,
+      expect: 'A Dark Modern conversation: the row "Bash Print twelve.txt" and its box, "$ cat twelve.txt" then all twelve lines "row 1 of 12 prints a few words" to "row 12 of 12 prints a few words", the box as tall as they are with no scroll bar, and at the right of the first line "Show less" with a small up arrow, in grey. Under the box only "Open in editor". Not: "7 more lines", a scroll bar in the box, the box cut short.' });
+    await c.f.hover(`${LISTING} .tool-out pre > .out-less[data-out-whole]`);
+    const lit = await controls(listingCmd);
+    check(!!lit.less && lit.less.color === lit.fg, 'under the pointer Show less is in the text\'s colour', lit.less && { color: lit.less.color, fg: lit.fg });
+    await c.f.click(`${LISTING} .tool-out pre > .out-less[data-out-whole]`);
+    const folded = await until(async () => { const x = await controls(listingCmd); return x.lines === 5 && !x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
+    check(folded.lines === 5 && !folded.less && !folded.whole && !!folded.more && folded.more.text === '7 more lines',
+      'Show less folds the listing again: five lines, "7 more lines" back under the box, no Show less', folded);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();

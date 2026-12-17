@@ -130,7 +130,10 @@ module.exports = async ({ eq, tmp, root }) => {
     rec({ parentUuid: ID(6), type: 'system', subtype: 'compact_boundary', uuid: ID(7), timestamp: iso(65), content: 'Conversation compacted', compactMetadata: { trigger: 'auto', preTokens: 1000, postTokens: 100 } }),
     rec({ parentUuid: ID(7), type: 'user', uuid: ID(8), timestamp: iso(66), isCompactSummary: true, message: { role: 'user', content: 'Summary of the work so far.' } }),
   ].join(''));
-  const replayed = await historyOf(file);
+  /* Opened from its compaction, as Claude Code's panel opens it, with the page before it in front. */
+  const openedAt = await historyOf(file);
+  eq(openedAt[0] && openedAt[0].type, 'earlierHistory', 'replayed, the conversation opens from its compaction');
+  const replayed = [...await historyOf(file, { before: openedAt[0].before }), ...openedAt.slice(1)];
   eq(shown(replayed).map((e) => [e.type, e.delta, e.at]), [['reasoning', 'Read the file first.', at(24)], ['text', 'Let me look.', at(26)], ['text', 'It says hello.', at(33)]],
     'replayed, each text and reasoning event carries the time of its record');
   /* The reply each run of events is of, a run of deltas as one. */

@@ -1029,7 +1029,9 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
-      worktreeOf: (cwd) => worktreeOf(cwd),
+      /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
+         the folder its transcript's last message was written in, else the one it started in. */
+      worktreeOf: (cwd) => worktreeOf((conv.engine === 'claude' && claudeFolderNow(entry.id, cwd)) || cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
@@ -1084,8 +1086,11 @@ function start(context, log, gate, channel, core) {
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
-        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
-        if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
+        /* With words, from the title button of a Claude Code conversation's header (media/claude-page-head.js): the new
+           title, with no box to ask for it. */
+        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id, typeof text === 'string' ? text : undefined);
+        /* As Claude Code's panel forks in its sidebar: the copy takes the sidebar's place there, not a tab of its own. */
+        if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
@@ -1706,9 +1711,9 @@ function start(context, log, gate, channel, core) {
     return true;
   }
 
-  /* A copy of the whole conversation `id`, opened in a tab of its own: { id, opened }, or null when its engine cannot
-     make one or making it failed, which the user is told. */
-  async function forkWhole(id) {
+  /* A copy of the whole conversation `id`, opened in a tab of its own, or in the sidebar with `where` 'sidebar':
+     { id, opened }, or null when its engine cannot make one or making it failed, which the user is told. */
+  async function forkWhole(id, where = 'tab') {
     if (!backend.canFork(id)) { tell(`${engineLabel(id)} cannot fork this conversation from here.`); return null; }
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
@@ -1732,7 +1737,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(f.id);
     folders.set(f.id, f.cwd);
     log(`forked ${id} as ${f.id}`);
-    return { id: f.id, opened: (await openSession(f.id)) === true };
+    return { id: f.id, opened: (await openSession(f.id, where)) === true };
   }
   const NOTHING_TO_FORK = 'There is nothing to fork yet.';
   const STILL_WORKING = 'Claude is still working. Fork the session once it has finished.';
@@ -1753,8 +1758,8 @@ function start(context, log, gate, channel, core) {
   /* /fork [prompt]: the copy opens and, with words typed after the command, they go to it as its first message once
      its chat page is there; a page that does not come in time gets them in its box instead. */
   const FORK_SEND_MS = 15000;
-  async function forkThenSend(id, words) {
-    const f = await forkWhole(id);
+  async function forkThenSend(id, words, where = 'tab') {
+    const f = await forkWhole(id, where);
     const text = String(words || '').trim();
     if (!f || !f.opened || !text) return !!f && f.opened;
     const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === f.id) || null;
@@ -2193,17 +2198,36 @@ function start(context, log, gate, channel, core) {
     });
   }).catch(() => []);
   /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
-     the window's own tree. */
+     the window's own tree. The innermost one, so that a worktree Claude Code made inside the folder
+     (.claude/worktrees/<name>) is found; not one that holds the window folder itself. A miss reads the list once more,
+     for a worktree made since it was last read (git-info.js keeps it a few seconds). */
   const worktreeGit = createGitInfo();
+  /* The folder a Claude Code conversation's last message was written in, as its transcript says (sessions.js
+     summarize, which reads the file's head and tail): a worktree it entered, or back where it started once it left;
+     '' when there is no transcript yet. */
+  function claudeFolderNow(id, cwd) {
+    try {
+      const S = require('../src/engines/claude/sessions');
+      const claude = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+      const file = S.transcriptOf(id, { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: claude.home(process.env, os.homedir()) } });
+      const s = file ? S.summarize(file) : null;
+      return s && typeof s.cwd === 'string' ? s.cwd : '';
+    } catch (_) { return ''; }
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const at = real(cwd);
     const own = real(home);
-    if (at === own || at.startsWith(own + path.sep)) return null;
-    const trees = await worktreeGit.worktreesOf(home);
-    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+    if (at === own) return null;
+    const holds = (dir, p) => p === dir || p.startsWith(dir + path.sep);
+    const pick = (trees) => trees.filter((t) => holds(real(t.dir), at) && !holds(real(t.dir), own))
+      .sort((a, b) => real(b.dir).length - real(a.dir).length)[0] || null;
+    const hit = pick(await worktreeGit.worktreesOf(home));
+    if (hit) return hit;
+    worktreeGit.forget();
+    return pick(await worktreeGit.worktreesOf(home));
   }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
@@ -2430,6 +2454,9 @@ function start(context, log, gate, channel, core) {
   async function codexStandby(key, was = null) {
     const e = backend.engine('codex');
     try {
+      /* With the conversation host, signInState comes with the host's hello and answers through a connection: the view
+         connects first, as making the conversation would. */
+      if (e && typeof e.connect === 'function') await e.connect();
       if (e && typeof e.signInState === 'function' && (await e.signInState({})).needed === true) return null;
     } catch (err) { log(`whether Codex is signed in, for the sidebar's new conversation: ${(err && err.message) || err}`); }
     const picks = was && was.picks && typeof was.picks === 'object' ? was.picks : {};
@@ -2598,9 +2625,13 @@ function start(context, log, gate, channel, core) {
      once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
      The title is the one this window knows, else the one the record of its chat tabs kept. */
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
-  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.nameOfUri(u),
-    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t) => ap.tabName(t),
-    uriOf: (id, t) => ap.uriOf(id, t), viewType: ap.VIEW_TYPE, log });
+  /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
+     is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
+  const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
+  const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
+  const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
+    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t, id) => restoredName(id, t),
+    uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
   let namesStarted = false;
   let namesSoon = null;
   const nameRestoredSoon = () => {
@@ -2788,17 +2819,22 @@ function start(context, log, gate, channel, core) {
       if (arg !== undefined && !id) return false;
       return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
-    /* From a chat tab's editor title bar and its tab's context menu. */
-    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
+    /* From a chat tab's editor title bar and its tab's context menu, and from a page's /rename. `given`: a title to
+       rename it with, without asking; a menu's second argument, which is not a string, is ignored. */
+    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg, given) => {
       const id = conversationOf(arg);
       if (!id) return false;
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
-      /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
-      const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
-      const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
-        validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
+      /* A Codex conversation's box asks as Codex Plus's does, the others' as Claude Code's Rename Session Tab; the title
+         it starts with is selected whole. */
+      const codexBox = backend.engineOf(id) === 'codex';
+      const prompt = codexBox ? 'A new title for this Codex conversation' : 'Rename session tab';
+      const empty = codexBox ? 'Enter a title.' : 'Enter a session name';
+      const title = typeof given === 'string' && plainTitle(given).trim() ? given
+        : await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
+          validateInput: (v) => (plainTitle(v).trim() ? null : empty) });
       if (title === undefined || !plainTitle(title).trim()) return false;
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */
@@ -2860,7 +2896,7 @@ function start(context, log, gate, channel, core) {
       const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
       const r = await core.addToGroup(source, id);
       if (r === 'gone') tell('This conversation is not in the Conversations list.');
-      else if (r === 'archived') tell('An archived conversation cannot go into a group. Unarchive it first.');
+      else if (r === 'archived') tell('This conversation is archived. Unarchive it to add it to a group.');
       else if (r === 'refused') tell('Groups change only in a trusted workspace.');
       return r === 'done';
     }),
@@ -3090,7 +3126,13 @@ function start(context, log, gate, channel, core) {
       const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
       const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
-      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
+      if (open.length) {
+        const front = frontChat();
+        const engine = front && front.conversation ? front.conversation.engine : '';
+        warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
+        return false;
+      }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
       /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says
@@ -3783,7 +3825,7 @@ function start(context, log, gate, channel, core) {
         if (c && typeof c.conversation.dispose === 'function') c.conversation.dispose();
         return !!c;
       },
-      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne(), ahead: sidebar.aheadOne() !== null }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),

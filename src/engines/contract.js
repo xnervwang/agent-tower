@@ -651,6 +651,7 @@
  *   blockedDomains?: string[],
  *   host?: string,
  *   outsideSandbox?: true,
+ *   input?: object,
  *   files?: Array<{ path: string, movePath?: string, kind: 'add' | 'delete' | 'update', added: number, removed: number, tooLarge?: true, patch?: string }>
  * }} PermissionRequest
  * Codex's approval to edit files lists each file in `files`: its lines added and removed, and its git-style diff in `patch`
@@ -695,7 +696,9 @@
  * fields of its own, which `detail` then carries in place of the call's whole input: `url` the address WebFetch fetches,
  * which a page shows and does not open; `query` what WebSearch searches for, with `allowedDomains` the only sites it
  * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
- * marks a command the model asks to run outside the sandbox.
+ * marks a command the model asks to run outside the sandbox. `input`, from Claude Code, is the call's input as the
+ * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
+ * the input's fields. A Read's `other` request names the file it reads in `path`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
  * conversation waits for it with waitingKind 'choice'.
@@ -830,7 +833,8 @@
  *                    beyond the usage events before it, as the program counts it when a request of the turn was
  *                    answered; the usage of the turn's result then has the rest.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
- *                    is not known.
+ *                    is not known. Claude Code's replay of a turn gives its usage `replayed: true`: the figures are the
+ *                    turn's reply's, not its rows'.
  *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
  *                    line it added, else the first it removed, else 1, as Codex's page opens it from the row.
  *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
@@ -1199,7 +1203,8 @@
  *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
  *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
  *                    edits); with allowSession, `destination`, one of the request's `places`, keeps the
- *                    grant there in place of the place it suggests. Codex's takes, in place of the decision, the `id`
+ *                    grant there in place of the place it suggests; with 'deny', `byEscape` says the user declined
+ *                    with Esc, as Claude Code's card tells its program. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -1269,6 +1274,9 @@
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
+ *   commandOutput    optional (Claude Code): Promise of what the command a `foreground` event named has printed so far,
+ *                    { output, totalBytes, truncated } (`output` its end when `truncated`), or null when the call is no
+ *                    such command any more, the program does not run or does not answer.
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
  *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
  *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
@@ -1391,7 +1399,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
@@ -1401,6 +1409,7 @@
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
+ *   commandOutput?(toolId: string): Promise<{ output: string, totalBytes: number, truncated: boolean } | null>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,

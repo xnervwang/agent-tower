@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* On a Claude Code page, the row of a fold over the middle of an output (claude-out-lines.js paint), as the panel's new
-   look draws it: the count of the lines left out, its words where the box's lines start, then a hairline across to Open
-   in editor at the box's right; in the quiet ink and the chat's font at 0.85 of its size, a row and a half high, 1px
-   under the lines over it and 2px over those under it. Its words are not copied with the box's. */
-body[data-agent="Claude Code"] .tool-out.out-lined .out-fold {
+/* On a Claude Code or OpenCode page, the row of a fold over the middle of an output (claude-out-lines.js paint), as the
+   panel's new look draws it: the count of the lines left out, its words where the box's lines start, then a hairline
+   across to Open in editor at the box's right; in the quiet ink and the chat's font at 0.85 of its size, a row and a
+   half high, 1px under the lines over it and 2px over those under it. Its words are not copied with the box's. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-fold {
   display: flex;
   align-items: center;
   column-gap: 8px;
@@ -19,13 +19,13 @@ body[data-agent="Claude Code"] .tool-out.out-lined .out-fold {
   white-space: nowrap;
   user-select: none;
 }
-body[data-agent="Claude Code"] .tool-out.out-lined .out-fold::after {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-fold::after {
   content: "";
   flex: 1;
   margin-left: -6px;
   border-top: 1px solid var(--at-hairline);
 }
-body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-more {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-fold > .out-more {
   align-self: auto;
   margin: -1px 0 -1px -8px;
   padding: 0 5px 0 7px;
@@ -33,27 +33,71 @@ body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-more {
   font-size: inherit;
   line-height: inherit;
 }
-body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-open {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-fold > .out-open {
   order: 1;
   margin: 0;
   font-size: inherit;
   line-height: inherit;
 }
 /* The count's arrow no taller than itself, so that the row stays a row and a half high. */
-body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-more::after {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-fold > .out-more::after {
   line-height: 1;
 }
 /* Open in editor, in the row or under the box (one button the page moves), underlined 2px under its words in 75% of
    their ink, as the panel underlines it; in a high contrast theme in the whole of it. */
-body[data-agent="Claude Code"] .tool-out.out-lined .out-open {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-open {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
 }
-body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open {
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-open {
   text-decoration-color: currentColor;
 }
 /* In a high contrast theme the count is underlined too, 2px under its words, as the panel marks its buttons there. */
-body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-more {
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-more {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* A listing's output shown whole, once its count under the box is pressed (claude-out-lines.js less), as the panel's
+   new look draws it: the lines it shows, the box as tall as they are and not scrolling, under the Show less at the
+   right of its first line that claude-out-tail.css draws, its words drawn here, not among the output's. Every Show less, as the panel draws its buttons of more or fewer
+   lines: under the pointer only its words change, to the text's colour, with nothing drawn behind them; its focus
+   ring is 2px inside its edge; a high contrast theme underlines it. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-whole pre {
+  max-height: none;
+  overflow: visible;
+}
+body:not([data-agent="Codex"]) .tool-out button.out-less[data-out-whole]::before {
+  content: "Show less" / "";
+}
+body:not([data-agent="Codex"]) .tool-out button.out-less:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out button.out-less {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Under a box, its count of more lines, Show more and Open in editor in the row's font, a row and a half of it high, as
+   the panel draws the foot of a listing; where they stand, 3px under the box's last line with the count's button
+   reaching out of the row, is the shell box's (claude-row-look.css). */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot {
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot > :is(.out-more, .out-open) {
+  font-size: inherit;
+  line-height: inherit;
+}
+/* A count under the pointer only takes the text colour, in the row of a fold or under the box; in a high contrast
+   theme a dashed line 1px inside it too, while it is not marked as focused. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-more:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
 }

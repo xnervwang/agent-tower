@@ -63,6 +63,12 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const call = (from, to, text) => api.send(`opencode:${from}`, `call ${JSON.stringify({ name: 'message_conversation', input: { to, text } })}`);
   const request = (from, to, text, kind = 'send') => messages.writeRequest(home, { kind, from: { sourceId: sid, sessionId: from }, to, text, via: 'tool' });
 
+  /* B's engine counts every message in its lastUserAt, as Codex's does. */
+  const convB = host.records.get(`opencode:${B}`).conv;
+  const sendB = convB.send;
+  convB.send = function (...args) { convB.lastUserAt = Date.now(); return sendB.apply(this, args); };
+  const userAtB = () => { const r = (api.sessions() || []).find((x) => x.sessionId === B); return r ? r.lastUserAt : -1; };
+
   await call(A, `${sid}:${B}`, 'hello B');
   const k1 = request(A, `${sid}:${B}`, 'hello B');
   const r1 = await resultOf(k1);
@@ -72,6 +78,8 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const want = line.compose({ title: line.cleanTitle('first', A), sourceId: sid, sessionId: A, text: 'hello B' });
   eq(got, [want], 'the other conversation takes it as its next message, after the line that names the sender');
   eq(line.isMessage(got[0] || ''), true, 'which reads as a message from another conversation');
+  eq([convB.lastUserAt > 0, userAtB()], [true, 0],
+    "the host's list leaves another conversation's message out of when the user last wrote in it, which the limit of messages in a row starts again from");
   /* state.json says whose turn each last was, so that a window does not tell the user of a reply to that message. */
   const rowOf = (id) => { try { const dir = fs.readdirSync(d.instances).map((n) => path.join(d.instances, n, 'state.json')).find((f) => fs.existsSync(f)); return JSON.parse(fs.readFileSync(dir, 'utf8')).conversations[`opencode:${id}`] || null; } catch (_) { return null; } };
   const rowB = await until(() => { const r = rowOf(B); return r && r.lastTurnByUser === false ? r : null; });
@@ -79,6 +87,7 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   eq((rowOf(A) || {}).lastTurnByUser, undefined, "and the one whose turn its user's message started none");
 
   /* B waits for an approval. */
+  const askAt = Date.now();
   const asking = api.send(`opencode:${B}`, 'ask');
   await until(() => api.record(`opencode:${B}`).status === 'waiting');
   await call(A, `${sid}:${B}`, 'are you there');
@@ -87,6 +96,7 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   eq(r2 && [r2.outcome, /waiting/.test(r2.reason)], ['notReceived', true], 'a message to a conversation waiting for an approval is not received, saying it waits');
   for (const ev of host.records.get(`opencode:${B}`).ring.all()) if (ev.type === 'permission') host.records.get(`opencode:${B}`).conv.respondPermission(ev.requestId, 'allowOnce');
   await asking;
+  eq(userAtB() >= askAt, true, 'and a message the user wrote in it counts');
   const after = await until(() => { const r = rowOf(B); return r && r.lastTurnByUser === undefined ? r : null; });
   eq(after && after.lastTurnByUser, undefined, 'after a turn its user started, the row says nothing of whose turn it was');
 
@@ -100,6 +110,34 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   const k4 = request(A, '', '', 'list');
   const r4 = await resultOf(k4);
   eq(r4 && [r4.outcome, (r4.conversations || []).map((c) => c.key)], ['listed', [`${sid}:${B}`]], 'a list request lists the other conversation the host runs');
+  eq(r4 && (r4.conversations || []).map((c) => [c.open, c.background]), [[false, true]],
+    'which no window shows: it is listed as running in the background, not as open in a window');
+
+  /* The session table's rows as the list takes them, and a Codex conversation with no message yet left out. */
+  {
+    const { indexOf } = H('host-messages.js');
+    const rows = [
+      { sourceId: 's', sessionId: 'bg', open: true, shown: false, running: true },
+      { sourceId: 's', sessionId: 'win', open: true, shown: true, running: true },
+      { sourceId: 's', sessionId: 'listed', open: false, shown: false, running: true },
+      { sourceId: 's', sessionId: 'new', open: true, shown: true, running: true, unstarted: true },
+    ];
+    eq(indexOf(rows).map((c) => [c.sessionId, c.open, c.background, c.unstarted]),
+      [['bg', false, true, false], ['win', true, false, false], ['listed', false, false, false], ['new', true, false, true]],
+      'a row the host runs and no window shows is in the background; one a window shows is open; unstarted is kept');
+    const src = { protocol: 1, id: 's', label: 'S', features: ['messages'], messaging: { generic: true, channels: [] }, madeRequest: async () => true };
+    const reg = { entry: (id) => (id === 's' ? { id: 's', source: src } : null), get: (id) => (id === 's' ? src : null) };
+    const mhome = tmp('host-messages-index');
+    const m = messages.createMessages({ home: mhome, registry: reg, deliver: async () => ({ outcome: 'submitted' }), claimLaterMs: 0,
+      index: () => indexOf([{ sourceId: 's', sessionId: 'me', open: true, shown: true, running: true }].concat(rows)) });
+    const k = messages.writeRequest(mhome, { kind: 'list', from: { sourceId: 's', sessionId: 'me' } });
+    m.pump();
+    const got = await until(() => { try { return JSON.parse(fs.readFileSync(path.join(mhome, messages.DIR, `${k}.result.json`), 'utf8')); } catch (_) { return null; } });
+    eq(got && (got.conversations || []).map((c) => [c.key, c.open, c.background]),
+      [['s:win', true, false], ['s:bg', false, true], ['s:listed', false, false]],
+      'the list puts the one a window shows first, says which runs in the background, and leaves out the Codex one that has had no message yet');
+    m.dispose();
+  }
 
   /* Between stop() and start() nothing is taken. */
   await mail.stop();

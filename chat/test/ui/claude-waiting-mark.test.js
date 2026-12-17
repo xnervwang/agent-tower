@@ -184,11 +184,11 @@ test('each rule that draws in the mark reaches only pages that have it', () => {
   }
 });
 
-test("the rows' dot stays a Claude Code page's and the folded card's dot a Claude Code and an OpenCode page's", () => {
-  assert.deepEqual(reach('chat.css'), ['Claude Code']);
+test("the rows' dot and the folded card's dot are a Claude Code and an OpenCode page's", () => {
+  assert.deepEqual(reach('chat.css'), ['Claude Code', 'OpenCode']);
   assert.deepEqual(USES.filter((u) => u.file === 'chat.css').map((u) => u.sel).sort(), [
-    'body[data-agent="Claude Code"] .tl.state-running.waiting::before',
-    'body[data-agent="Claude Code"] .tool.asking::before',
+    'body:not([data-agent="Codex"]) .tl.state-running.waiting::before',
+    'body:not([data-agent="Codex"]) .tool.asking::before',
   ]);
   assert.deepEqual(reach('claude-folded-dot.css'), ['Claude Code', 'OpenCode']);
   assert.deepEqual(USES.filter((u) => u.file === 'claude-folded-dot.css').map((u) => u.sel), [

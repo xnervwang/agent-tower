@@ -240,7 +240,7 @@
       },
       {
         "command": "agentTower.chat.tabBarOpenCodexSidebar",
-        "title": "Agent Tower: Open Codex in Side Bar",
+        "title": "Agent Tower: Open Codex Sidebar",
         "icon": {
           "light": "chat/images/editor-title-codex-light.svg",
           "dark": "chat/images/editor-title-codex-dark.svg"
@@ -1227,7 +1227,7 @@
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
-          "when": "isWorkspaceTrusted"
+          "when": "!agentTower.chat.codexLogOutHidden && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.logOutOfClaude",
@@ -2039,7 +2039,7 @@
           "enum": ["tab", "sidebar", "off"],
           "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex in Side Bar, which shows the Codex conversation the sidebar holds, or starts one there."
+          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",
@@ -2152,7 +2152,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab."
+          "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab. If a group already has chat tabs, the conversation opens there."
         },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",
@@ -2313,7 +2313,7 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
@@ -2507,21 +2507,21 @@
           {
             "id": "agentTower.chatWalkthrough.start",
             "title": "Start a conversation",
-            "description": "Run New Conversation from the Command Palette, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor.\n[Start a conversation](command:agentTower.chat.newConversation)",
-            "media": { "image": "images/icon.png", "altText": "Agent Tower" },
+            "description": "Click the Agent Tower button in the top right corner of the editor, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor, to start a conversation or go back to your last one.\n[Start a conversation](command:agentTower.chat.newConversation)",
+            "media": { "markdown": "images/walkthrough/start.md" },
             "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.newConversationInEditor", "onCommand:agentTower.chat.focusInput"]
           },
           {
             "id": "agentTower.chatWalkthrough.chat",
             "title": "Chat with the agent",
             "description": "Type a message and press Enter. Type @ to mention files or folders, / for commands, or select code in the editor first to ask about it.",
-            "media": { "image": "images/icon.png", "altText": "Agent Tower" }
+            "media": { "markdown": "images/walkthrough/chat.md" }
           },
           {
             "id": "agentTower.chatWalkthrough.conversations",
             "title": "Find your conversations",
             "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. The history button under the message box, or /history, lists this folder's.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
-            "media": { "image": "images/icon.png", "altText": "Agent Tower" },
+            "media": { "markdown": "images/walkthrough/conversations.md" },
             "completionEvents": ["onView:agentTower.sessions"]
           }
         ]

@@ -145,7 +145,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(nudges().length, 0, 'approvals given to a sub-agent\'s requests are not counted, as Codex\'s panel counts only the conversation\'s own');
       for (let k = 4; k <= 6; k++) await ask(k, false);
       eq([nudges().length, conv.holdsAutomaticTurns()], [1, true], 'the third of its own suggests Approve for me, and while it stands the turns nobody asked for wait');
-      eq(await conv.sendNotice('Agent Tower notice, not a message from the user: a command ended'), null, 'a notice is not sent then, as Codex\'s panel defers its automatic turns');
+      const told = await conv.sendNotice('Agent Tower notice, not a message from the user: a command ended');
+      eq([!!told && told.type === 'turnEnd', conv.holdsAutomaticTurns()], [true, true],
+        'a notice goes all the same, being no turn Codex\'s panel defers, and the suggestion still stands');
       conv.dismissNudge();
       eq(conv.holdsAutomaticTurns(), false, 'once the suggestion is answered they go on');
       for (let k = 7; k <= 9; k++) await ask(k, false);

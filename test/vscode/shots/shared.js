@@ -86,6 +86,57 @@ async function openCode(t, n = 0) {
 /* Waits until the frame `f` of a chat page shows no turn at work. */
 const idle = (t, f) => t.until(() => f.evaluate(() => { const s = document.getElementById('stop'); return !s || s.hidden; }), 30000);
 
+/*
+ * The walkthrough's pictures (images/walkthrough/, package.json walkthroughs), each 750 by 492 CSS pixels, 1500 by 984
+ * at the shots' pixel density, as Claude Code's walkthrough pictures are 1500 by 985.
+ */
+const WALK = { width: 750, height: 492 };
+/* The demo project's file that the walkthrough's pictures show. */
+const WALK_FILE = ['expenses', 'report.py'];
+/* The file in an editor of its own, the active one, and that editor's group. */
+const showFile = (t, beside) => t.call(`const doc = await vscode.workspace.openTextDocument(arg.file);
+  await vscode.window.showTextDocument(doc, { preview: false, viewColumn: arg.beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active });
+  return true;`, { file: path.join(t.demo.folder, ...WALK_FILE), beside: !!beside });
+/* A ring around the editor title bar's button whose label begins with `label`, and under it a box with `text` hanging
+   from a line, as Claude Code's walkthrough pictures point at its buttons. Drawn over the window, gone with unmark(). */
+const mark = (t, label, text) => t.page.evaluate(({ label, text }) => {
+  const b = [...document.querySelectorAll('.editor-group-container.active .editor-actions .action-label')]
+    .find((e) => (e.getAttribute('aria-label') || e.title || '').startsWith(label) && e.offsetWidth);
+  if (!b) return false;
+  const r = b.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.id = 'shots-walkthrough-mark';
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:100000;';
+  const add = (css, words) => { const e = document.createElement('div'); e.style.cssText = `position:fixed;${css}`; if (words) e.textContent = words; layer.append(e); return e; };
+  const pad = 4, cx = Math.round(r.left + r.width / 2), top = r.bottom + pad;
+  add(`left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad - 4}px;height:${r.height + 2 * pad - 4}px;border:2px dashed #3794ff;border-radius:5px;`);
+  add(`left:${cx - 1}px;top:${top}px;width:3px;height:70px;background:#0078d4;`);
+  const box = add('background:#0078d4;color:#fff;font:600 21px system-ui,sans-serif;padding:12px 18px;white-space:nowrap;', text);
+  document.body.append(layer);
+  const w = box.getBoundingClientRect().width;
+  box.style.left = `${cx + 2 - w}px`;
+  box.style.top = `${top + 70}px`;
+  return true;
+}, { label, text });
+const unmark = (t) => t.page.evaluate(() => { const e = document.getElementById('shots-walkthrough-mark'); if (e) e.remove(); });
+/* The box of the visible editor group whose tabs do (`has`) or do not hold a tab whose label begins with `label`. */
+const groupBox = (t, label, has) => t.page.evaluate(({ label, has }) => {
+  const g = [...document.querySelectorAll('.part.editor .editor-group-container')].filter((e) => e.offsetWidth)
+    .find((e) => [...e.querySelectorAll('.tab')].some((x) => (x.getAttribute('aria-label') || '').startsWith(label)) === has);
+  if (!g) return null;
+  const b = g.getBoundingClientRect();
+  return { x: b.left, y: b.top, width: b.width, height: b.height };
+}, { label, has });
+/* The window back as every picture starts from: no editor, one group, the side bar 460 px wide with the list. */
+async function walkBack(t) {
+  await unmark(t).catch(() => {});
+  await t.exec('workbench.action.closeAllEditors').catch(() => {});
+  await t.exec('workbench.action.editorLayoutSingle').catch(() => {});
+  await t.list();
+  await t.sideTo(460);
+  await t.sleep(800);
+}
+
 const shots = [
   {
     /* The notice Agent Tower gives once it has copied the old extensions' data, at the window's first start. */
@@ -477,6 +528,92 @@ const shots = [
     /* The editor group that shows it, which VS Code may open beside the others. */
     area: async (t) => (await winBox(t, '.editor-group-container.active')) || t.editor(),
     restore: (t) => t.exec('workbench.action.closeActiveEditor').catch(() => {}),
+  },
+  {
+    /* The walkthrough's Start a conversation: a file of the demo project in the editor, and the Agent Tower button at
+       the right end of the editor's tab bar marked, as Claude Code's picture marks its own button. The side bar is
+       widened so that the editor area is the picture's width. */
+    name: 'walkthrough-start',
+    file: 'images/walkthrough/start.png',
+    async arrange(t) {
+      await t.exec('workbench.action.closeAllEditors');
+      const sb = await t.sidebar(), ed = await t.editor();
+      if (sb && ed) await t.sideTo(sb.width + ed.width - WALK.width);
+      await showFile(t);
+      await t.sleep(1500);
+      await t.away();
+      if (!await mark(t, 'Agent Tower: Open', 'Click here to open Agent Tower')) t.log('walkthrough-start: no Agent Tower button on the tab bar');
+      await t.sleep(400);
+    },
+    async area(t) {
+      const ed = await t.editor();
+      return ed && { x: ed.x + Math.max(0, ed.width - WALK.width), y: ed.y, width: Math.min(ed.width, WALK.width), height: WALK.height };
+    },
+    restore: walkBack,
+  },
+  {
+    /* The walkthrough's Chat with the agent: the demo Claude Code conversation in a chat tab beside the file, with lines
+       of the file taken along by Ctrl+Esc from its editor and a message typed. The picture is the foot of the chat tab:
+       the end of a reply, the plan bar and the message box. */
+    name: 'walkthrough-chat',
+    file: 'images/walkthrough/chat.png',
+    async arrange(t) {
+      await t.exec('workbench.action.closeAllEditors');
+      await t.exec('workbench.action.closeSidebar');
+      await showFile(t);
+      const f = await t.open('claude');
+      if (!f) return;
+      const groups = await t.call('return vscode.window.tabGroups.all.length;');
+      if (groups < 2) { await t.exec('workbench.action.moveEditorToRightGroup'); await t.sleep(1500); }
+      const ed = await t.editor();
+      const chatAt = await t.call(`return vscode.window.tabGroups.all.findIndex((g) => g.tabs.some((x) => x.input instanceof vscode.TabInputCustom || x.input instanceof vscode.TabInputWebview));`);
+      const sizes = [ed.width - WALK.width, WALK.width];
+      await t.exec('vscode.setEditorLayout', { orientation: 0, groups: chatAt === 0 ? [{ size: sizes[1] }, { size: sizes[0] }] : [{ size: sizes[0] }, { size: sizes[1] }] });
+      await t.sleep(1000);
+      await t.call(`const ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === arg);
+        if (!ed) return false;
+        const shown = await vscode.window.showTextDocument(ed.document, { viewColumn: ed.viewColumn, preserveFocus: false });
+        shown.selection = new vscode.Selection(16, 0, 26, 0);
+        shown.revealRange(shown.selection);
+        return true;`, path.join(t.demo.folder, ...WALK_FILE));
+      await t.sleep(600);
+      await t.exec('agentTower.chat.focusInput', 'editor');
+      await t.sleep(1200);
+      await f.type('#input', 'Is there a safer way to build this table?', { delay: 25 });
+      /* The conversation's program starts here, and Claude Code asks once whether to trust the demo folder. */
+      const trust = t.page.locator('.monaco-dialog-box .monaco-button', { hasText: 'Trust folder' }).first();
+      if (await t.until(async () => (await trust.count()) > 0, 8000, 300)) { await trust.click(); await t.sleep(1500); }
+      await t.away();
+    },
+    async area(t) {
+      const g = await groupBox(t, WALK_FILE[WALK_FILE.length - 1], false);
+      return g && { x: g.x + Math.max(0, g.width - WALK.width), y: g.y + Math.max(0, g.height - WALK.height), width: Math.min(g.width, WALK.width), height: Math.min(g.height, WALK.height) };
+    },
+    async restore(t) {
+      const f = await t.chat(t.demo.claude[0]);
+      if (f) await f.fill('#input', '').catch(() => {});
+      await walkBack(t);
+    },
+  },
+  {
+    /* The walkthrough's Find your conversations: the Conversations side bar with the demo conversations, the activity bar
+       beside it, the side bar widened to the picture's width and the picture as tall as the list, 300 CSS pixels or more. */
+    name: 'walkthrough-conversations',
+    file: 'images/walkthrough/conversations.png',
+    async arrange(t) {
+      await t.exec('workbench.action.closeAllEditors');
+      await t.list();
+      const sb = await t.sidebar();
+      if (sb) await t.sideTo(WALK.width - sb.x);
+      await t.sleep(1000);
+      await t.away();
+    },
+    async area(t) {
+      const sb = await t.sidebar();
+      const bottom = await listBottom(await t.list());
+      return sb && { x: 0, y: sb.y, width: WALK.width, height: Math.min(WALK.height, Math.max(300, (bottom || 0) - sb.y + 32)) };
+    },
+    restore: walkBack,
   },
 ];
 

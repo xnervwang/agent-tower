@@ -175,6 +175,7 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
@@ -262,6 +263,21 @@ function packedMark(engine) {
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
 const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+/* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
+   see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
+   agent's name. Other agents keep their mark beside their name. */
+function wordmarkOf(engine, agent) {
+  if (engine === 'claude') {
+    let svg = '';
+    try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'claude-code-wordmark.svg'), 'utf8'); } catch (_) { svg = ''; }
+    const open = /<svg\b[^>]*>/.exec(svg);
+    if (open) {
+      const drawing = svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/\s*\n\s*/g, '').trim();
+      return `<svg class="wordmark-graphic" role="img" aria-label="${String(agent).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" width="172" height="24" viewBox="0 0 172 24" fill="none">${drawing}</svg>`;
+    }
+  }
+  return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
+}
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
@@ -328,9 +344,11 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
+const claudeOpenColumn = require('../host/claude-open-column');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
 const editSearch = require('../host/claude-edit-search');
+const { drawnAgain } = require('../host/claude-drawn-again');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -461,22 +479,33 @@ function contextEventOf(u) {
 }
 
 /* Forgets the diffs of `panel`'s request `requestId`, or of all its requests but those `keep` (an object by request id,
-   such as a view's `pending`) has, and closes their tabs. */
-function forgetDiffs(panel, requestId, keep) {
+   such as a view's `pending`) has, and closes their tabs; with `focusBack`, the page takes the focus back from a tab
+   of them in front of the active group (closeDiffTabs()), unless the request was answered in that tab's title bar. */
+function forgetDiffs(panel, requestId, keep, focusBack = false) {
   let gone = false;
   const closed = [];
   const goes = (v) => v.panel === panel && (requestId === undefined || v.requestId === requestId) && !(keep && Object.prototype.hasOwnProperty.call(keep, v.requestId));
-  for (const [k, v] of openDiffs) if (goes(v)) { openDiffs.delete(k); closed.push(k); gone = true; }
+  let fromDiff = false;
+  for (const [k, v] of openDiffs) if (goes(v)) { openDiffs.delete(k); closed.push(k); gone = true; if (answeredInDiff.delete(k)) fromDiff = true; }
   for (const [k, v] of reviews) if (goes(v)) { reviews.delete(k); gone = true; }
   if (gone) publishDiffs();
-  if (closed.length) closeDiffTabs(closed);
+  if (closed.length) closeDiffTabs(closed, focusBack && !fromDiff ? panel : null);
 }
-function closeDiffTabs(paths) {
+/* The right sides of the diffs whose request was answered in the diff's title bar (answerFromDiff()), until forgetDiffs()
+   closes them. */
+const answeredInDiff = new Set();
+/* Closes the diff tabs whose right side has one of `paths`. When one of them is in front of the active group, the
+   focus is in it, and VS Code leaves it nowhere once the tab closes: `panel`, when given, takes it back then
+   (ChatPanel.focusAfterDiff()), as Claude Code's panel has the focus in its message box once a request whose diff
+   opened in front is answered there. */
+function closeDiffTabs(paths, panel = null) {
   const vscode = diffKeyVscode;
   if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return;
   const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.scheme === DIFF_SCHEME && paths.includes(t.input.modified.path));
-  if (tabs.length) Promise.resolve(vscode.window.tabGroups.close(tabs, true)).catch(() => {});
+  if (!tabs.length) return;
+  const inFront = !!panel && tabs.some((t) => t.isActive && t.group && t.group.isActive);
+  Promise.resolve(vscode.window.tabGroups.close(tabs, true)).then(() => { if (inFront) panel.focusAfterDiff(); }).catch(() => {});
 }
 /* The tab of an open diff whose right side is `right`, or null. */
 function diffTabOf(vscode, right) {
@@ -541,9 +570,10 @@ function answerFromDiff(uri, decision) {
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   if (input) d.panel.showReviewed(d.requestId);
+  answeredInDiff.add(key);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision)))
     .then((taken) => {
-      if (taken === false) return;
+      if (taken === false) { answeredInDiff.delete(key); return; }
       forgetDiffs(d.panel, d.requestId);
       /* Allowed in its title bar: the user is going through the diffs still (watchReview()). */
       if (decision !== 'deny') watchReview(diffKeyVscode, d.panel, uri);
@@ -591,7 +621,7 @@ function decideChange(thread, accept) {
      Claude Code's card does (media/claude-request-card.js reviewOf). */
   const total = createReview(v.review.before, v.review.proposal).changes().length;
   const rejected = Math.max(0, total - v.review.changes().length);
-  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text, v.panel.state && v.panel.state.engine) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';
@@ -1051,7 +1081,10 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
+       same buttons, its title a heading. */
+    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
+      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1071,7 +1104,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span></div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1369,10 +1402,12 @@ ${files.scripts}
        gives it back. */
     const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
     if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
-    if (ev && ev.type === 'permissionSettled') forgetDiffs(this, ev.requestId);
+    if (ev && ev.type === 'permissionSettled') forgetDiffs(this, ev.requestId, undefined, true);
     /* The end of a turn cancels its requests but a Claude Code subagent's, which outlives it (view-model endTurn) and keeps
        its diff. */
-    if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending);
+    if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending, true);
+    /* A turn may have moved the conversation into a worktree or out of one: the bar at the top follows, once it ends. */
+    if (ev && ev.type === 'turnEnd' && this.ready) this.postWorktree();
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     if (headBefore !== null) this.followQueue(headBefore, ev);
@@ -1747,7 +1782,7 @@ ${files.scripts}
      not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
   replay(events, model) {
     if (this.disposed) return;
-    events = this.cutReplay(Array.isArray(events) ? events : []);
+    events = this.cutReplay(this.savedEvents(Array.isArray(events) ? events : []));
     this.replaying = true;
     try {
       /* The view's items are copied once for the whole replay (view-model inBatch, as reduceAll does), not once for each
@@ -1791,11 +1826,17 @@ ${files.scripts}
     this.post({ type: 'historyFailed', failed: false });
   }
 
+  /* A conversation's saved events as this page draws them again: on a Claude Code page, a call stopped while its request
+     waited is declined (host/claude-drawn-again.js), as Claude Code's panel reads it from the transcript. */
+  savedEvents(events) {
+    return this.conversation && this.conversation.engine === 'claude' ? drawnAgain(events) : events;
+  }
+
   /* After a rewind: rebuilds the view from `events`, sends it whole, and offers `draft` for the input. */
   replaceHistory(events, draft) {
     if (this.disposed) return;
     const now = this.now();
-    const list = this.cutReplay((Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
+    const list = this.cutReplay((Array.isArray(events) ? this.savedEvents(events) : []).filter((e) => e && typeof e.type === 'string')
       .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now })));
     const model = this.state.model;
     let state = this.rebuilt(list);
@@ -2083,6 +2124,18 @@ ${files.scripts}
     if (this.ready) this.post({ type: 'focus' }); else this.waiting.push({ type: 'focus' });
   }
 
+  /* A request's diff in front of the active group closed as the request was answered here (closeDiffTabs()): on a
+     Claude Code page whose tab is then in front of the active group, the page takes the focus, into its message box,
+     as Claude Code's panel has it. */
+  focusAfterDiff() {
+    if (this.disposed || this.state.engine !== 'claude' || this.panel.inSidebar === true || !this.panel.visible) return;
+    const groups = this.vscode.window && this.vscode.window.tabGroups;
+    const front = groups && groups.activeTabGroup;
+    if (!front || front.viewColumn !== this.panel.viewColumn || !diffGroup.isChatTab(this.vscode, front.activeTab)) return;
+    this.panel.reveal(this.panel.viewColumn, false);
+    this.focusInput();
+  }
+
   /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
      'focusLast' } for Focus Last Message. */
   pageKey(msg) {
@@ -2226,7 +2279,9 @@ ${files.scripts}
       /* The size the answer leaves, which its own count sets in the view. */
       this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction, model };
       if (this.disposed) return;
-      this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
+      /* An agent that keeps no account of what fills its window (OpenCode) answers with nothing: that is not a failure, and
+         the box over the ring and the dialog show the totals they have, as the Claude Code panel shows its two lines. */
+      this.post({ type: 'contextUsage', state: ev ? 'done' : 'none' });
     }, (err) => {
       this.contextAsking = false;
       if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
@@ -2440,8 +2495,10 @@ ${files.scripts}
     if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
-  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js). */
-  async openFile(ref, line, col, searchText = '') {
+  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js);
+     `end`, from a Read's row there, is the last line of those from `line` selected. A Claude Code page's file opens in
+     the group Claude Code's panel picks (claude-open-column.js), any other page's beside the conversation. */
+  async openFile(ref, line, col, searchText = '', end = 0) {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
@@ -2453,11 +2510,14 @@ ${files.scripts}
     }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
-    if (ViewColumn) options.viewColumn = ViewColumn.Beside;
+    if (this.state.engine === 'claude') {
+      const column = claudeOpenColumn.openColumn(this.vscode, this.chatTab(), Uri.file(file), { lock: this.groupOptions().lock, last: diffGroup.lastEditorColumn() });
+      if (column !== undefined) options.viewColumn = column;
+    } else if (ViewColumn) options.viewColumn = ViewColumn.Beside;
     if (searchText) return editSearch.openAt(this.vscode, Uri.file(file), options, searchText, () => commands.executeCommand('vscode.open', Uri.file(file), options));
     if (line > 0 && typeof Range === 'function') {
       const c = col > 0 ? col - 1 : 0;
-      options.selection = new Range(line - 1, c, line - 1, c);
+      options.selection = end >= line ? new Range(line - 1, 0, end, 0) : new Range(line - 1, c, line - 1, c);
     }
     await commands.executeCommand('vscode.open', Uri.file(file), options);
   }
@@ -2940,9 +3000,10 @@ ${files.scripts}
       case 'image': {
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
-        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it. */
+        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it;
+           a Codex page reads it up to CODEX_MAX_BYTES. A reply's image is read up to MAX_BYTES on every page. */
         if (!id || !(msg.own === true ? !!this.loadImage : this.drawsImages())) break;
-        Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
+        Promise.resolve().then(() => this.loadImage(src, msg.own === true && this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
         break;
@@ -2975,7 +3036,8 @@ ${files.scripts}
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
         if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
-        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine)).catch((err) => this.showError(err));
+        const end = this.state.engine === 'claude' ? Math.floor(Number(msg.end)) || 0 : 0;
+        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine), end).catch((err) => this.showError(err));
         break;
       }
       case 'setFocusView':
@@ -3091,8 +3153,11 @@ ${files.scripts}
           const input = command !== null ? { ...(reviewed || {}), command } : reviewed;
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
-          /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
-          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}) };
+          /* An allow the page gives after the user read a request's message to its end says so (readToEnd), and a deny
+             a Claude Code page gives with Esc says that (byEscape), as Claude Code's own card says it. */
+          const escaped = msg.decision === 'deny' && msg.byEscape === true && !!this.conversation && this.conversation.engine === 'claude';
+          const opts = message ? { message, ...(escaped ? { byEscape: true } : {}) } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}),
+            ...(escaped ? { byEscape: true } : {}) };
           Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
@@ -3107,6 +3172,19 @@ ${files.scripts}
         const answer = (r) => this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' && r ? r : 'failed' });
         if (typeof this.conversation.runInBackground !== 'function') { answer('notFound'); break; }
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
+        break;
+      }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
         break;
       }
       case 'openToolDiff':
@@ -3638,7 +3716,7 @@ ${files.scripts}
     }
     /* Answered while its tab opened (at once from the page, or an edit allowed without asking): the tab, whose title
        bar has no answers now, goes again. */
-    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path]); return; }
+    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path], this); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus && !behind) await focusGroupOf(this.vscode, right);

@@ -1,0 +1,152 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The box of a Claude Code request's input on its card (claude-input-box.js; chat.js marks the card's detail box
+   cc-inputs), as the Claude Code panel's new look draws the call of a tool it has no card of its own for: the card's
+   dark well 2px under the title and 6px over what follows, corners of 8px, a clear 1px edge (the contrast border in
+   a high contrast theme), 5px over and under its rows and 8px in at its left, in the editor's font at .9 of the chat's
+   size on lines 1.5 high, in the read ink. Its fields are a grid: the names in a column of at most 44% of the box in
+   the chat's font and the quiet ink, the values in the rest, 3px between rows and 12px between the columns; a field of
+   rows of its own takes both columns, its value 2ch in under its name, each of its lines going on with a hooked arrow
+   in the 2ch before it as a command's line does (command-lines.css). With data-long-names a row's value goes under its
+   name when they do not fit side by side, 12px in. The words on unusual characters over the box are a caution in the
+   warning colours, a warning sign at their start (command-odd.css). */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs {
+  box-sizing: border-box;
+  margin: 2px 0 6px;
+  padding: 5px 0 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--cc-card-well) border-box;
+  font-family: var(--mono);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .9);
+  line-height: 1.5;
+  color: var(--cc-ink-read);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+  tab-size: 2;
+  user-select: text;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs {
+  border-color: var(--at-box-border);
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list {
+  display: grid;
+  grid-template-columns: fit-content(44%) minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 0;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs :is(.cc-input-row, .cc-input-rows) {
+  grid-column: 1 / -1;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-name {
+  margin: 0;
+  color: var(--cc-quiet);
+  font-family: var(--at-page-font);
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row > .cc-input-name {
+  padding-left: 1.5ch;
+  text-indent: -1.5ch;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-value {
+  margin: 0;
+  white-space: break-spaces;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-rows > .cc-input-value {
+  margin-left: 2ch;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line {
+  position: relative;
+  min-height: 1.5em;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line::after {
+  content: '';
+  position: absolute;
+  inset: 1lh auto 0 0;
+  width: 1.5ch;
+  background: var(--cc-control-border);
+  mask: var(--cc-goes-on-sign) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line[data-goes-on] {
+  text-indent: 0;
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line[data-goes-on]::after {
+  top: 0;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-blanks {
+  color: var(--cc-quiet);
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+}
+body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
+  display: inline-block;
+  text-indent: 0;
+}
+/* On a page of at most 22em, as the panel's: a row's value wraps under its name, 12px in, when the box has long names
+   and long values (data-long-names), else it runs on after the name with no hanging indent. */
+@container (width <= 22em) {
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value {
+    padding-left: 0;
+    text-indent: 0;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value::after {
+    content: none;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value > .cc-input-word {
+    display: inline;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > .cc-input-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > div > .cc-input-value {
+    margin-left: 12px;
+  }
+}
+
+.cc-inputs-caution {
+  display: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden]) {
+  display: block;
+  position: relative;
+  margin: 4px 0;
+  padding: 4px 8px 4px calc(var(--cc-icon) + 12px);
+  border: 1px solid var(--cc-warning-border);
+  border-radius: 8px;
+  background: var(--cc-warning-fill);
+  color: var(--cc-ink-read);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  width: var(--cc-icon);
+  height: 1lh;
+  background: var(--cc-warning-mark);
+  mask: var(--cc-sign-warning) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

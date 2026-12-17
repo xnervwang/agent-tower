@@ -15,6 +15,7 @@
  */
 const common = require('./t3-replies-common');
 const { GAP, DONE } = require('../helper/stand-in-turns/claude-shell-box-gap');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -103,7 +104,7 @@ async function run(t) {
         `${tag}: that row's box starts ${GAP_PX}px under that line, ${2 * LINE + GAP_PX}px from the name line's top`,
         { margin: changed.margin, boxFromLine: l && l.boxFromLine, boxFromName: changed.boxFromName });
       if (tag === 'high-contrast-light') continue;
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-shell-box-gap'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Bash Print a word" with a box under it holding "$ ${GAP.plain.command}" and "plain-row"; then "Bash Print another word", under it the grey line "Claude's request, before it was changed", and under that line a box holding "$ ${GAP.changed.command}", "asked" and "changed"; then the reply "${DONE}". Each box starts a little below the line over it, with a thin clear gap; no box touching the call's name or the grey line, and no grey line on the first row.` };
       if (tag === 'dark') await shot('claude-shell-box-gap-01-dark', opts);
