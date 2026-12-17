@@ -59,6 +59,9 @@ function withModelChoice(inner, deps) {
     /* Whether a message steered into the running turn has a userMessageTaken of its clientId once the program took
        it there (src/engines/contract.js), for the window's receipt of a message it hands on (src/delivery-receipt.js). */
     get steerSignal() { return inner.steerSignal === true; },
+    /* Whether a message that begins a turn has a userMessageTaken once its program takes it (Claude Code's and
+       OpenCode's), so that the same receipt waits for the program to take the message. */
+    get takenSignal() { return inner.takenSignal === true; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
     /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of

@@ -84,7 +84,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   try {
     /* ── steerSignal through the host, for each agent ── */
-    const read = {};
+    const read = {}, taken = {};
     for (const engine of ['claude', 'codex', 'opencode']) {
       const base = tmp(`steersig-${engine}`);
       const { window } = await hostOf(engine, base);
@@ -92,6 +92,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       try {
         const c = await w.createSession(tmp(`steersig-${engine}-cwd`), {});
         read[engine] = [c.steerSignal === true, viewOf(c).steerSignal === true];
+        taken[engine] = [c.takenSignal === true, viewOf(c).takenSignal === true];
         c.dispose();
       } finally {
         await w.dispose();
@@ -99,6 +100,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     }
     eq(read.codex, [true, true], "a window's view of a Codex conversation in the host says it gives a userMessageTaken of a message steered into the running turn (steerSignal), and so does the view its chat pages and session manager hold");
     eq([read.claude, read.opencode], [[false, false], [false, false]], "the views of a Claude Code and of an OpenCode conversation in the host do not say so");
+    eq([taken.claude, taken.opencode, taken.codex], [[true, true], [true, true], [false, false]],
+      "the views of a Claude Code and of an OpenCode conversation in the host, and the view its chat pages and session manager hold, say they give a userMessageTaken of a message that begins a turn (takenSignal); a Codex one's do not");
 
     /* ── A message a window sends into a Codex conversation's running turn ── */
     {
