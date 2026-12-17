@@ -5468,8 +5468,9 @@ async function main() {
     if (!real && step('claude-supervisor-untitled')) await require('./lib/claude-supervisor-untitled').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Claude Code page's right-click menu, as Claude Code's panel has it: on the conversation Cut, Copy and Paste, then
        Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation; on a link to a web page or a file only
-       its two items; and the terminal Open Claude Code in Terminal opens with Claude Code's logo on its tab, in a dark and
-       a light theme, on the stand-in claude program (lib/claude-page-menu.js). */
+       its two items; on words selected in a reply Quote Reply Text between the two groups; and the terminal Open Claude
+       Code in Terminal opens with Claude Code's logo on its tab, in a dark, a light and the high contrast themes, on the
+       stand-in claude program (lib/claude-page-menu.js). */
     if (!real && step('claude-page-menu')) await require('./lib/claude-page-menu').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The states of a Claude Code request card's controls as the Claude Code panel's new look draws them: the fold button
        with the keys' focus ringed inside its edge on the faint fill, under the pointer in a high contrast theme framed by a

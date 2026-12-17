@@ -1422,12 +1422,22 @@
         },
         {
           "command": "agentTower.chat.quoteSelection",
-          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && !agentTowerChatCodex",
+          "group": "6_agentTower.reply@1"
+        },
+        {
+          "command": "agentTower.chat.askAboutSelection",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion && !agentTowerChatCodex",
+          "group": "6_agentTower.reply@2"
+        },
+        {
+          "command": "agentTower.chat.quoteSelection",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatCodex",
           "group": "2_reply@1"
         },
         {
           "command": "agentTower.chat.askAboutSelection",
-          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion && agentTowerChatCodex",
           "group": "2_reply@2"
         },
         {

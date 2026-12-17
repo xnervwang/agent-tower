@@ -42,7 +42,7 @@ test('the menu offers each item only where it applies, and none in the Command P
   const page = "webviewId =~ /^agentTower\\.chat\\./";
   const whenOf = (c) => (menu.find((e) => e.command === `agentTower.chat.${c}`) || {}).when;
   assert.deepEqual(['openLinkInBrowser', 'revealLink', 'copyLink', 'quoteSelection'].map(whenOf),
-    [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected`]);
+    [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected && !agentTowerChatCodex`]);
   assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addToGroup').map((e) => e.when),
     [`${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`, `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`],
     'Add to Group on the page itself, while the Conversations list is there: a Codex page\'s and the others\'');
