@@ -43,3 +43,15 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .per
   background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
   border-color: var(--vscode-button-hoverBackground, var(--vscode-button-background));
 }
+/* A field's name in the primary ink at a weight of 500, a pixel under the chat's text, and "(optional)" after it in the
+   quiet ink at the regular weight, as the panel's new look names a form's fields, in place of claude-extras.css's
+   small grey bold name. */
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) .cl-mcp-label {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 500;
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) .cl-mcp-label > span {
+  font-weight: 400;
+  color: var(--at-ink-quiet);
+}
