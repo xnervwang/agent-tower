@@ -33,7 +33,9 @@ function readRows() {
     const summary = head.querySelector('.tool-summary');
     const pattern = summary.querySelector(':scope > .tool-pattern');
     return { tool: row.dataset.tool || '', name: head.querySelector('.tool-name').textContent, words: summary.textContent, rest: look(summary),
-      pattern: pattern ? { text: pattern.textContent, first: summary.firstChild === pattern, ...look(pattern) } : null,
+      pattern: pattern ? { text: pattern.textContent, first: summary.firstChild === pattern, ...look(pattern),
+        quotes: [getComputedStyle(pattern, '::before').content, getComputedStyle(pattern, '::after').content] } : null,
+      inFolder: (() => { const f = summary.querySelector(':scope > .tool-folder'); return f ? { text: f.textContent, marks: [getComputedStyle(f, '::before').content, getComputedStyle(f, '::after').content] } : null; })(),
       folder: !!head.querySelector(':scope > .tool-dir:not([hidden])') };
   });
   const theme = document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark';
@@ -72,8 +74,11 @@ async function run(t) {
         check(!!r && !!r.pattern && r.pattern.weight === '500' && r.pattern.family === got.mono && near(r.pattern.size, r.rest.size * 0.9) && r.pattern.colour === got.primary,
           `${what}: the pattern in weight 500, the editor's monospaced font at 0.9 of the words' size and the text's colour`, r && { pattern: r.pattern, rest: r.rest, mono: got.mono, primary: got.primary });
         check(!!r && r.rest.weight === '400' && r.rest.colour === got.quiet, `${what}: the words after it in weight 400 and the quiet ink`, r && { rest: r.rest, quiet: got.quiet });
+        check(!!r && !!r.pattern && r.pattern.quotes.join() === '"\\"","\\""', `${what}: the pattern drawn in quotes`, r && r.pattern && r.pattern.quotes);
+        check(!!r && (want.folder ? !!r.inFolder && r.inFolder.text === `in ${want.folder}` && r.inFolder.marks.join() === '"(",")"' : !r.inFolder),
+          `${what}: ${want.folder ? 'the folder\'s words drawn in brackets' : 'no folder\'s words'}`, r && r.inFolder);
       });
-      const expect = `A Claude Code conversation in a ${tag === 'high-contrast' ? 'high contrast' : tag} theme. In the log: "Read report.py" with report.py in the link colour, then four rows: "Grep def total in expenses", "Grep import json", "Glob **/*.py in tests" and "Glob *.toml". In each the pattern (def total, import json, **/*.py, *.toml) is in a monospaced font, slightly smaller and heavier than the words around it and in the text's colour; "in expenses" and "in tests" are in the same quieter colour as the tool's name and not bold. Not: a pattern in the same font as "in expenses", "in expenses" as bright or as heavy as the pattern, or a folder in small grey words at the end of a search's row. Then the reply "${SEARCH.done}".`;
+      const expect = `A Claude Code conversation in a ${tag === 'high-contrast' ? 'high contrast' : tag} theme. In the log: "Read report.py" with report.py in the link colour, then four rows: 'Grep "def total" (in expenses)', 'Grep "import json"', 'Glob "**/*.py" (in tests)' and 'Glob "*.toml"'. In each the pattern in quotes ("def total", "import json", "**/*.py", "*.toml") is in a monospaced font, slightly smaller and heavier than the words around it and in the text's colour; "(in expenses)" and "(in tests)" are in the same quieter colour as the tool's name and not bold. Not: a pattern in the same font as "in expenses", "in expenses" as bright or as heavy as the pattern, or a folder in small grey words at the end of a search's row. Then the reply "${SEARCH.done}".`;
       const opts = { features: ['claude-search-row'], part: common.EDITOR, expect };
       if (tag === 'dark') await shot('claude-search-row-01-dark', opts);
       else if (tag === 'light') await shot('claude-search-row-02-light', opts);

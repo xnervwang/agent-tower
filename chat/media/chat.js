@@ -4512,6 +4512,10 @@
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
     }
     if (tailed) TF.footOf(entry, again);
+    /* On a Claude Code page a listing's output, folded under the box, is drawn as tall as the lines it shows once its
+       count is pressed, all of them or some more at each press, under Show less (ClaudeOutLines.less); an output folded
+       over its middle has ClaudeOutTail's. */
+    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -14481,6 +14485,21 @@
         if (AGENT !== 'OpenCode') sayToReader('Copied to clipboard');
         setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
+      return;
+    }
+    /* Show less over a listing pressed open folds it again, its presses forgotten, the focus going to its count when
+       the button had it (ClaudeOutTail's own Show less handles its presses itself). */
+    const outLess = target.closest('button.out-less[data-out-whole]');
+    if (outLess) {
+      const entry = nodes.get(outLess.closest('[data-id]').dataset.id);
+      if (entry && entry.item) {
+        const focused = outLess.ownerDocument.activeElement === outLess;
+        entry.outAll = false;
+        entry.outPresses = 0;
+        const declined = P.outcomeOf(AGENT, entry.item);
+        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        if (focused && !entry.outMore.hidden) entry.outMore.focus({ preventScroll: true });
+      }
       return;
     }
     const more = target.closest('button.out-more');

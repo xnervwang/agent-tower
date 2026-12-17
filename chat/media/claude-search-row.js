@@ -18,7 +18,8 @@
  * or the words keep only its first line or its first 200 characters) it is what comes before the folder's words, when
  * the call names a folder, else all of the words. null when the input gives no pattern.
  * paint(node, parts, doc) makes the row's words element `node` hold the pattern in a span.tool-pattern and the rest
- * after it; with no parts, or an empty pattern, it gives back plain words. It leaves the node as it is when it already
+ * after it, the folder's words ("in" and the folder) in a span.tool-folder after the two spaces before them; with no
+ * parts, or an empty pattern, it gives back plain words. It leaves the node as it is when it already
  * holds those parts.
  */
 (function (root, factory) {
@@ -60,12 +61,20 @@
       return;
     }
     const rest = parts.rest || '';
-    if (had && first === node.firstChild && first.textContent === parts.pattern && node.childNodes.length === (rest ? 2 : 1)
-      && (!rest || node.lastChild.textContent === rest)) return;
+    /* The folder's words, "in" and the folder, in a span.tool-folder the sheet puts in brackets, after the two spaces. */
+    const folder = rest.startsWith(IN) ? rest.slice(2) : '';
+    const tail = folder ? 2 : rest ? 1 : 0;
+    if (had && first === node.firstChild && first.textContent === parts.pattern && node.childNodes.length === 1 + tail
+      && node.textContent === parts.pattern + rest) return;
     const span = doc.createElement('span');
     span.className = 'tool-pattern';
     span.textContent = parts.pattern;
-    node.replaceChildren(span, ...(rest ? [doc.createTextNode(rest)] : []));
+    if (folder) {
+      const words = doc.createElement('span');
+      words.className = 'tool-folder';
+      words.textContent = folder;
+      node.replaceChildren(span, doc.createTextNode(rest.slice(0, 2)), words);
+    } else node.replaceChildren(span, ...(rest ? [doc.createTextNode(rest)] : []));
   }
 
   return { isSearch, patternParts, paint, IN };
