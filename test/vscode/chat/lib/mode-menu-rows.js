@@ -11,7 +11,7 @@
  *          the mode in use reaching under its check, as far as the row's words go, as wide as another mode's line
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
  *          400, each key 1.35 of its text high in its 1px edge (16.9px at 13px), at weight 500 with 4px corners
- *   pill   the mode pill as wide as its words and 32px more: 5px, its 16px icon and 5px before them, 6px after them
+ *   pill   the mode pill as wide as its words and 31px more: 5px, its 16px icon and 4px before them, 6px after them
  * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. The Claude Code page runs
  * the stand-in claude program; the OpenCode page is a new conversation of the run's OpenCode.
  */
@@ -122,7 +122,7 @@ async function run(t) {
         if (near(x.chat, 13, 0.01) && modes === 'default,acceptEdits,plan,auto') {
           check(near(x.menu.box.height, 211, 1), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s', x.menu.box);
         } else check(true, `Claude Code: the menu's height not compared (chat ${x.chat}px, modes ${modes})`);
-        check(!!x.pill && near(x.pill.width - x.pill.words, 32), 'Claude Code: the mode pill as wide as its words and 32px more', x.pill);
+        check(!!x.pill && near(x.pill.width - x.pill.words, 31), 'Claude Code: the mode pill as wide as its words and 31px more', x.pill);
         await shot('mode-menu-rows-01-claude', { features: ['mode-menu-rows'], part: EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern with the mode menu open over the message box: "Mode" with the keys Shift and Tab and "to switch" on one line at its top, then Manual, Accept edits, Plan and Auto, each name over a grey line on one line; Auto checked at its right, its line "Runs what it judges lower-risk, blocks the rest, rarely asks" on one line, running under the check\'s column. Not: Auto\'s line wrapping onto a second line.' });
         await page.keyboard.press('Escape').catch(() => {});
@@ -142,7 +142,7 @@ async function run(t) {
     const y = await open(f, 'OpenCode');
     if (y) {
       checkMenu(check, y, 'OpenCode');
-      check(!!y.pill && near(y.pill.width - y.pill.words, 32), 'OpenCode: the mode pill as wide as its words and 32px more', y.pill);
+      check(!!y.pill && near(y.pill.width - y.pill.words, 31), 'OpenCode: the mode pill as wide as its words and 31px more', y.pill);
       await shot('mode-menu-rows-02-opencode', { features: ['mode-menu-rows'], part: EDITOR,
         expect: 'An OpenCode chat tab in Dark Modern with the mode menu open: "Mode" with Shift, Tab and "to switch" at its top, then Ask before edits, Edit automatically and Plan, each name over a grey line on one line, the mode in use checked at its right.' });
       await page.keyboard.press('Escape').catch(() => {});
