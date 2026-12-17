@@ -94,12 +94,16 @@ body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
   bottom: 0;
 }
 
-/* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side; a high contrast
+/* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
+   at 7% in a light theme; a high contrast
    theme gives it the theme's own colours for code in text, which a light one draws white on dark blue. */
 body:not([data-agent="Codex"]) .msg.user .bubble code {
   font-size: 0.9em;
   padding: 1px 3px;
   color: var(--at-ink-strong);
+}
+body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code {
+  background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code {
   color: var(--vscode-textPreformat-foreground, var(--at-ink-strong));

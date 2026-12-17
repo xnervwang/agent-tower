@@ -52,6 +52,7 @@ test('an opened message scrolls inside a box at most two fifths of the window hi
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {
   assert.strictEqual(rule(`${P} .msg.user .bubble code`), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
   assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code')));
+  assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
 });
 
 test('Fork or rewind is a 24px square inside the box, 6px from its right, with a 16px arrow on the message\'s fill', () => {
