@@ -19,7 +19,9 @@
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
  *                                quietAt?, waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped',
  *                                `attached` the number of windows that show it and `quietAt` when its latest turn ended,
- *                                when that turn answered with quiet replies only (state.js)
+ *                                when that turn answered with quiet replies only (state.js); not one made for a page
+ *                                that waits for its first message (state.js `standby`), which is no conversation yet,
+ *                                though has() and engineOf() still name it
  *   The file is read again at most every `everyMs`.
  *
  *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', or OpenCode's id
@@ -57,6 +59,7 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
         if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
         if (r.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') r.waitingFor = c.waitingFor;
+        if (c.standby === true) r.standby = true;
         return r;
       });
     return rows;
@@ -71,7 +74,7 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
       const r = read().find((x) => x.sessionId === sessionId);
       return r ? r.engine : '';
     },
-    list: () => read().map((r) => ({ ...r })),
+    list: () => read().filter((r) => !r.standby).map((r) => ({ ...r })),
   };
 }
 

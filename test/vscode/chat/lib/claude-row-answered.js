@@ -17,6 +17,7 @@
  */
 const C = require('./t2-cards');
 const { readRow } = require('./claude-row-folds');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-answered] Raise the level, add the second file and raise the level again.';
 /* How far two lengths may be apart and still be the same. */
@@ -66,7 +67,7 @@ async function run(t) {
   const { f } = conv;
   const row = (tool) => f.evaluate(readRow, tool);
   const rowWhen = (tool, pred, ms = 15000) => until(async () => { const x = await row(tool); return pred(x) ? x : null; }, ms, 200);
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   const fold = () => C.tap(f, '#log .permission:not(.settled) button.perm-fold');
   const allow = (request) => C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${request}"]`);
   const nameOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head .tool-name >> nth=-1`;
@@ -84,8 +85,8 @@ async function run(t) {
     await allow(edit.request);
     await away();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
-    check(opened(open1) && open1.title === 'Hide the input and result',
-      'once allowed the row opens at once, its call still running and no request waiting: a button in the tab order, aria-expanded true, its arrow down', open1);
+    check(opened(open1) && open1.title === '',
+      'once allowed the row opens at once, its call still running and no request waiting: a button in the tab order, aria-expanded true, its arrow down, no hover on its head', open1);
     check(C.fileText(folder, LEVELS.file) === LEVELS.before.replace(LEVELS.old, LEVELS.new), 'the call made its change, its result still held back', C.fileText(folder, LEVELS.file));
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });

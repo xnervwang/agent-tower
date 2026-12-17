@@ -7,12 +7,14 @@
    marks a folded card. The dot is 6px across and 8px before what follows it, in the panel's waiting mark
    (claude-look.css --cc-waiting-mark); it is not drawn on an open card nor on an answered one. */
 
-/* The folded title: one line cut with an ellipsis, 4px under the card's top padding and none under it. The fold button
-   inside it is placed in the card, so the title is not positioned: the dot floats at the start of the line, centred on
-   it, where the panel places it. */
+/* The folded title: one line cut with an ellipsis, 4px under the card's top padding and none under it, its words 14px
+   in, where a second line of an MCP tool's question starts too, as the panel's new look sets them. The fold button
+   inside it is placed in the card, so the title is not positioned: the dot floats in those 14px at the start of the
+   first line, centred on it, where the panel places it, and takes no room from the lines. */
 body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
   padding-top: 4px;
   padding-bottom: 0;
+  padding-left: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -28,7 +30,7 @@ body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::b
   float: left;
   width: 6px;
   height: 6px;
-  margin: calc(.5lh - 3px) 8px 0 0;
+  margin: calc(.5lh - 3px) 8px 0 -14px;
   border-radius: 50%;
   background: var(--cc-waiting-mark);
 }

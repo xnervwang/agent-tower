@@ -1,0 +1,208 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A reply's words on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws a message's
+   markdown, after chat.css, whose rules for .md it replaces there; a Codex page keeps chat.css's. Sizes are in em of the
+   chat's text, so they follow its font size as the panel's do, and the inks are claude-look.css's. */
+
+/* The words in the panel's reading ink; headings and bold in its strong ink, at a weight of 600. Inside a thinking row
+   they keep the row's own colour, as the panel's do inside its details. */
+body:not([data-agent="Codex"]) .msg.reply .md:not(details .md) {
+  color: var(--cc-ink-read, inherit);
+}
+body:not([data-agent="Codex"]) .md {
+  --md-lead: var(--cc-ink-strong, currentColor);
+}
+body:not([data-agent="Codex"]) details .md {
+  --md-lead: currentColor;
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6) {
+  --hs: 1;
+  margin: 1.3em 0 0;
+  color: var(--md-lead);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+body:not([data-agent="Codex"]) .md h1 {
+  --hs: 1.38;
+  margin-top: 1.1em;
+  font-size: 1.38em;
+  letter-spacing: -.01em;
+}
+body:not([data-agent="Codex"]) .md h2 {
+  --hs: 1.21;
+  margin-top: 1.2em;
+  font-size: 1.21em;
+  letter-spacing: -.005em;
+}
+body:not([data-agent="Codex"]) .md h3 {
+  --hs: 1.08;
+  font-size: 1.08em;
+}
+body:not([data-agent="Codex"]) .md :is(h5, h6) {
+  --hs: .92;
+  font-size: .92em;
+}
+body:not([data-agent="Codex"]) .md strong {
+  color: var(--md-lead);
+  font-weight: 600;
+}
+
+/* Blocks are spaced by the room over each: .65em over a paragraph, a list or a quote, .85em over a code block or a
+   table and 4px under it, .45em under a heading, .35em between a paragraph and the list it leads into, .85em after a
+   code block or a table. The room after a heading or a paragraph is taken out of their own margin under them, which
+   collapses with the room over what follows, so that no rule has to find a block by the tag of the one before it. */
+body:not([data-agent="Codex"]) .md :is(p, ul, ol, blockquote) {
+  margin: .65em 0 0;
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ :is(p, ul, ol, blockquote)) {
+  margin-bottom: calc(-.2em / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ hr) {
+  margin-bottom: calc(-.65em / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ h1) {
+  margin-bottom: calc(-.65em * 1.38 / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ h2) {
+  margin-bottom: calc(-.75em * 1.21 / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ h3) {
+  margin-bottom: calc(-.85em * 1.08 / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ h4) {
+  margin-bottom: calc(-.85em / var(--hs));
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6):has(+ :is(h5, h6)) {
+  margin-bottom: calc(-.85em * .92 / var(--hs));
+}
+body:not([data-agent="Codex"]) .md p:has(+ :is(ul, ol)) {
+  margin-bottom: -.3em;
+}
+body:not([data-agent="Codex"]) .md .code {
+  margin: .85em 0 4px;
+}
+body:not([data-agent="Codex"]) .md p + .code {
+  margin-top: .6em;
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6) + .code {
+  margin-top: .45em;
+}
+body:not([data-agent="Codex"]) .md :is(.code, .md-table.boxed):has(+ :is(p, ul, ol, blockquote)) {
+  margin-bottom: .85em;
+}
+body:not([data-agent="Codex"]) .md > :first-child {
+  margin-top: 0;
+}
+body:not([data-agent="Codex"]) .md > :last-child {
+  margin-bottom: 0;
+}
+
+/* A list's words 1.8em in from its edge, its items .25em apart, and a list inside an item .25em under it; a list two
+   levels in marks its items with a dash. */
+body:not([data-agent="Codex"]) .md :is(ul, ol) {
+  padding-left: 1.8em;
+}
+body:not([data-agent="Codex"]) .md li:not(:first-child) {
+  margin-top: .25em;
+}
+body:not([data-agent="Codex"]) .md li > :is(ul, ol) {
+  margin-top: .25em;
+}
+body:not([data-agent="Codex"]) .md li::marker {
+  font-variant-numeric: tabular-nums;
+}
+body:not([data-agent="Codex"]) .md li li ul {
+  list-style-type: "\2013  ";
+}
+
+/* Code in a line: its words 55% of the way from the words around it to the strong ink, on 8% of the text colour, with
+   room of 1px over and under it and 3px at its sides, its corners round by 4px; in a link, the link's colour over the
+   text colour. A high contrast theme keeps the text colour itself. */
+body:not([data-agent="Codex"]) .md :not(pre) > code {
+  color: color-mix(in srgb, currentColor 55%, var(--cc-ink-strong, currentColor));
+  background: color-mix(in srgb, var(--cc-primary, currentColor) 8%, transparent);
+  font-size: max(.9em, calc(var(--vscode-chat-font-size, 13px) * .9));
+  padding: 1px 3px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+body:not([data-agent="Codex"]) .md a code {
+  color: color-mix(in srgb, currentColor 75%, var(--cc-primary, currentColor));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .md :not(pre) > code {
+  color: var(--cc-primary, currentColor);
+}
+body:not([data-agent="Codex"]) .md :is(h1, h2, h3, h4, h5, h6) code {
+  box-decoration-break: slice;
+  -webkit-box-decoration-break: slice;
+}
+
+/* A link has no line under it until the pointer or the keyboard is on it, unless the editor is set to underline links
+   (--text-link-decoration); in a high contrast theme it always has one, in its own colour. */
+body:not([data-agent="Codex"]) .md a:not(.conv-link) {
+  text-decoration: var(--text-link-decoration, none);
+  text-underline-offset: 2px;
+}
+body:not([data-agent="Codex"]) .md a:not(.conv-link):is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .md a:not(.conv-link) {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+/* In a dark theme a link's colour, and its colour under the pointer, is the theme's mixed half and half with the faint
+   light that lifts a middling dark page (claude-look.css --cc-lift), its see-through doubled, as the panel lifts its link
+   colour: lighter on a side bar of a middling dark, the theme's own on a darker page. */
+body.vscode-dark:not([data-agent="Codex"]) .md a:not(.conv-link) {
+  color: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+body.vscode-dark:not([data-agent="Codex"]) .md a:not(.conv-link):hover {
+  color: rgb(from color-mix(in srgb, var(--vscode-textLink-activeForeground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+
+/* A code block in a 1px edge: the page's background at a lightness of .32, shown only while the page is darker than .2;
+   the page's hairline in a light theme; the contrast border in a high contrast one, on the page's own ground in a light
+   high contrast theme. Its code starts 10px in from the edge, its language's name is in the quiet ink, and its copy
+   button sits 3px under the edge's top and 6px in from its right. */
+body:not([data-agent="Codex"]) .md pre {
+  border: 1px solid oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1));
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.vscode-light:not([data-agent="Codex"]) .md pre {
+  border-color: var(--at-hairline);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .md pre {
+  border-color: var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .md pre {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .md .code > .code-lang {
+  left: 11px;
+  color: var(--cc-quiet);
+}
+body:not([data-agent="Codex"]) .md .code > .copy {
+  top: 3px;
+  right: 6px;
+}
+/* Its mark is in the panel's text colour whether or not the pointer is on it, as the panel draws a code block's copy
+   button, whose mark is not the one its quiet rule for copy buttons colours. */
+body:not([data-agent="Codex"]) .md .code > .copy:not(.copied) {
+  color: var(--cc-primary);
+}
+
+/* On a page no wider than 500px a table's cells keep 5px at their sides, inside the 10px at the table's own sides. */
+@media (max-width: 500px) {
+  body:not([data-agent="Codex"]) .md :is(th, td):not(:first-child) {
+    padding-left: 5px;
+  }
+  body:not([data-agent="Codex"]) .md :is(th, td):not(:last-child) {
+    padding-right: 5px;
+  }
+}

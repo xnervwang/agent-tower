@@ -280,7 +280,13 @@ const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 /* How many of the ids of the messages it wrote a conversation keeps, to know them in its transcript. */
 const WROTE_KEPT = 1000;
-const DENIED = 'The user declined this tool use.';
+/* What Claude Code's own card answers a call the user declines without saying what to do instead: the program's own
+   sentence for such a call, which is also what the model reads in its place. */
+const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
+/* What Claude Code's own card adds to a denial the user gave on it, with which the program records the call as refused
+   (call_ended, toolCallEnded in the transcript); Esc there adds BY_ESCAPE as well. */
+const USER_REJECT = Object.freeze({ decisionClassification: 'user_reject' });
+const BY_ESCAPE = Object.freeze({ byEscape: true });
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
    words follow it. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
@@ -2289,7 +2295,8 @@ function createConversation(opts) {
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
-   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()),
+   * for what the user says next; `opts.byEscape` says the user declined it with Esc. A denial carries USER_REJECT, as
+   * one the user gives on Claude Code's own card does. allowSession applies what the request's allowSession names (mapper.js grantOf()),
    * kept where `opts.destination` says when it is one of the request's `places` (localSettings, userSettings,
    * projectSettings, session), as Claude Code's prompt keeps it where the user moved it with the arrow keys.
    * With an allowing decision, `opts.input` changes the call's input before it runs, its fields over the call's own
@@ -2310,9 +2317,11 @@ function createConversation(opts) {
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
-    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false });
-    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
+    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
+    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true, ...escaped(opts), ...USER_REJECT });
   };
+  /* BY_ESCAPE for a denial the user gave with Esc (`opts.byEscape`), which carries no words. */
+  const escaped = (opts) => (opts && typeof opts === 'object' && opts.byEscape === true ? BY_ESCAPE : {});
 
   /*
    * Answers an ExitPlanMode request with one of its choices (planRequest()), or with a common decision from a page that
@@ -2328,8 +2337,8 @@ function createConversation(opts) {
     if (decision === 'deny') {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
-      const denial = PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
-        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true };
+      const denial = { ...(PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
       return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
@@ -2346,7 +2355,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    if (!answer || answer.action !== 'accept') return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED });
+    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
+       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    if (!answer || answer.action !== 'accept') {
+      mapper.interrupted();
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+    }
     const input = ask.req.input || {};
     const answers = {};
     /* An answer of the user's own (q<i>_custom, Other) stands for the question when no option was chosen, and joins
@@ -3207,4 +3221,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, DENIED, USER_REJECT, PLAN_KEEP, LIVE_FORMAT };

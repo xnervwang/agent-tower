@@ -323,6 +323,8 @@ function rulesOf(css) {
     const head = body.slice(i, open).trim();
     let depth = 1, j = open + 1;
     while (j < body.length && depth) { if (body[j] === '{') depth++; else if (body[j] === '}') depth--; j++; }
+    /* The rules of a container query, each with the query it holds under (`at`). */
+    if (head.startsWith('@container')) { out.push(...rulesOf(body.slice(open + 1, j - 1)).map((r) => ({ ...r, at: head }))); i = j; continue; }
     const decl = {};
     for (const part of body.slice(open + 1, j - 1).split(/;(?![^(]*\))/)) {
       const colon = part.indexOf(':');
@@ -334,7 +336,8 @@ function rulesOf(css) {
   return out;
 }
 const sheet = (file) => rulesOf(fs.readFileSync(path.join(MEDIA, file), 'utf8'));
-const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
+/* What the rules for `selector` set whatever the box's size: not those of a container query. */
+const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
 const FOLD = sheet('claude-diff-fold.css');
 const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
@@ -379,7 +382,8 @@ test('a card\'s change is held to 40% of the view or 13.5 lines (11 when long), 
   assert.equal(box['max-height'], 'calc(min(var(--view, 100vh) * .4, var(--vscode-chat-font-size, 13px) * var(--cap, 13.5)) + var(--spare))');
   assert.equal(box['--spare'], 'calc(var(--vscode-chat-font-size, 13px) * 1.85)');
   assert.equal(box['overflow-y'], 'auto');
-  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, 5.25em))'], 'what gives way on the card');
+  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, var(--vscode-chat-font-size, 13px) * .99 * 5.25))'],
+    'what gives way on the card, keeping 5.25 lines of the panel\'s box, whose text is .99 of the chat\'s size');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-long]`)['--cap'], '11');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-full]`)['--spare'], '0px');
   const lines = declOf(CAP, `${CARD} > .perm-diff > .diff-rows`);

@@ -216,7 +216,7 @@ test('chat.js makes the part for a Claude Code page and uses it as it paints a r
   assert.match(PAGE, /if \(CLOUD\) CLOUD\.paint\(entry, req, decided, lines\);\n\s+entry\.heading\.replaceChildren\(/);
   assert.match(PAGE, /return CLOUD \? CLOUD\.ownRow\(item\) : null;/);
   assert.match(PAGE, /const read = decision !== 'deny' && !!CLOUD && CLOUD\.readToEnd\(entry\);/);
-  assert.match(PAGE, /\.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
+  assert.match(PAGE, /\.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
   assert.match(CSS, /\.cc-project-message \{[^}]*max-height: 40vh;/);
 });
 

@@ -306,15 +306,18 @@ function create(deps) {
   };
 
   /* '' when the user typed in conversation `asker` no more than SAID_MS before time `at`, else why not. The latest
-     message typed there does not count when Agent Tower typed it for someone else (typed.js). */
+     message typed there does not count when Agent Tower typed it for someone else (typed.js). The time is the later of
+     what its agent reports and the latest typed message this place saw reach it: a source that writes its record at the
+     end of a turn (Codex) still reports the message before the one that started the turn the request comes from. */
   const userSaid = (asker, at) => {
     let last = 0;
     try { last = Number(deps.userAt(asker)) || 0; } catch (_) { last = 0; }
+    let latest = null;
+    try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
+    if (latest && Number(latest.at) > last) last = Number(latest.at);
     const label = keys.labelOf(asker) || 'its agent';
     if (!last) return { at: 0, why: `${label} reports no message the user typed in this supervisor conversation` };
     if (at - last > SAID_MS) return { at: last, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
-    let latest = null;
-    try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
     if (latest && typed.typedForOthers(deps.dir, latest.text, now())) {
       return { at: last, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
         + 'from its Answer view' };

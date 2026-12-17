@@ -86,7 +86,7 @@ test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, en
   assert.match(PAGE, /const CTX_OPEN_MS = 300;/);
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
   assert.match(PAGE, /ring\.addEventListener\('mouseleave', \(\) => \{ clearTimeout\(ctxOpenTimer\); ctxOpenTimer = 0; leaveCtxBox\(\); \}\);/);
-  assert.match(PAGE, /ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - r\.top \+ \(codex \? 6 : 4\)\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
+  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, \$\('composer'\)\.getBoundingClientRect\(\)\.top - 7\);\n\s*ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - over\)\}px`;\n\s*const left = codex \? r\.right - d\.left - ctxBox\.offsetWidth : r\.left - d\.left;/);
   assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
 });
 
@@ -98,7 +98,7 @@ test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode a
 
 test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
   assert.match(PAGE, /\.\.\.\(typeof m\.error === 'string' && m\.error \? \{ error: m\.error \} : \{\}\) \};/);
-  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : 'No file matches'/);
+  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : \(AGENT === 'Codex' \? 'No file matches' : 'No files found'\)/);
   assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'slash' && CH\) rows\.push\(el\('div', 'menu-empty', 'No commands'\)\);/,

@@ -266,6 +266,8 @@ body[data-agent="Codex"] .att-paste .cx-paste-words {
   flex-direction: column;
   min-width: 0;
 }
+/* A long paste in the message box: its first words and Show in text field under it (codex-messages.js pasteCard). */
+body[data-agent="Codex"] .att-paste .cx-paste-show,
 body[data-agent="Codex"] .att-paste .cx-paste-sub {
   display: inline-flex;
   align-items: center;
@@ -276,7 +278,16 @@ body[data-agent="Codex"] .att-paste .cx-paste-sub {
   color: var(--muted);
   font: inherit;
   font-size: var(--small);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+body[data-agent="Codex"] .att-paste .cx-paste-sub {
+  text-decoration: none;
   cursor: default;
+}
+body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
+  font-size: 10px;
 }
 
 /* ---------- your messages, a supervisor's and another conversation's ---------- */

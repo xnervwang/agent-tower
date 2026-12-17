@@ -241,12 +241,12 @@ test('lastReplies picks the replies that no step of a turn or message of the use
   assert.deepEqual(P.lastReplies([]), []);
 });
 
-test('a Claude Code page marks those replies as it marks the lines, and shows their Copy and Bookmark by that mark', () => {
+test('a Claude Code or OpenCode page marks those replies as it marks the lines, and shows their Copy and Bookmark by that mark', () => {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  assert.match(body, /if \(AGENT === 'Claude Code'\) \{[\s\S]*P\.lastReplies\(kids\.map\(/);
+  assert.match(body, /if \(AGENT !== 'Codex'\) \{[\s\S]*P\.lastReplies\(kids\.map\(/);
   assert.match(body, /ends: c\.contains\('tl'\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\)/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
-  assert.ok(CSS.includes('body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.ok(!/last-reply/.test(CSS.replace(/body\[data-agent="Claude Code"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
+  assert.ok(CSS.includes('body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.ok(!/last-reply/.test(CSS.replace(/body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
 });

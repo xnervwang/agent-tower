@@ -15,8 +15,10 @@
  * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
  * higher under 360. The same in Dark Modern and Light Modern. Then a write's card (the turn of
  * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
- * and then two, its change keeping 3.4 em of the panel's box under 400, and no margin under the change, its last block,
- * there. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
+ * and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under the change, its last block,
+ * there. Then a WebFetch's card (the turn of helper/stand-in-turns/claude-request-view.js) on the whole group and under
+ * 400: its address box 2px under what is over it and 5px over and under its words, the boxes with nothing over them and
+ * 6px under them, none as the last block under 400. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
  * were.
  */
 const path = require('path');
@@ -27,11 +29,25 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
 /* The turn that asks to write a file and then to edit it (helper/stand-in-turns/claude-card-diffbox.js). */
 const DIFF_TURN = '[turn:claude-card-diffbox]';
+/* The turn that asks to run a command and then to fetch a page (helper/stand-in-turns/claude-request-view.js). */
+const FETCH_TURN = '[turn:claude-request-view]';
 const WIDTH = 346;
 /* The views aimed at, one in each step and one over them all. */
 const AIMS = [640, 540, 440, 380, 345, 315, 285];
 /* The panel's steps, and the margin its room leaves under each. */
 const STEPS = [600, 480, 400, 360, 330, 300];
+/* The editor area as one group, the layout the step starts from. */
+const SINGLE = { orientation: 0, groups: [{}] };
+/* The editor area's layout with the chat's group `left` of its width and `high` of its height at its top left, its
+   first cell, an empty group under it while `high` is under 1, and an empty group at the right; with the editor area's
+   `box` ({ width, height }) the sizes are its pixels, which the grid lays out the same whether it takes them as shares
+   or, as it can after a step that split and joined the groups, as pixels, keeping a cell of a share's few pixels at a
+   group's least size (220 by 70). */
+function layoutOf(left, high, box) {
+  const w = box && box.width > 0 ? box.width : 1;
+  const h = box && box.height > 0 ? box.height : 1;
+  return { orientation: 0, groups: [high < 1 ? { size: left * w, groups: [{ size: high * h }, { size: (1 - high) * h }] } : { size: left * w }, { size: (1 - left) * w }] };
+}
 
 /* In the page: the open command card and the measures this step checks. */
 function readCard() {
@@ -69,9 +85,33 @@ function readWrite() {
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
     over: [card, diff].some((e) => e.scrollHeight - e.clientHeight > 1),
-    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
+    /* The last block is the change, or the row under it once it scrolls, the change then joined to the row. */
+    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'),
+    diffBottom: px(getComputedStyle(card.querySelector(':scope > .box-row[data-last-block]') || diff).marginBottom) };
 }
 
+/* In the page: the open WebFetch's card, its address box and the boxes around it. */
+function readFetch() {
+  const text = document.querySelector('.permission:not(.settled) .perm-boxes .perm-box-text');
+  if (!text || !text.getClientRects().length) return null;
+  const card = text.closest('.permission');
+  const boxes = text.closest('.perm-boxes');
+  const px = (v) => parseFloat(v) || 0;
+  const t = getComputedStyle(text), b = getComputedStyle(boxes);
+  return { page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under') || '',
+    textTop: px(t.marginTop), padTop: px(t.paddingTop), padBottom: px(t.paddingBottom), boxesTop: px(b.marginTop), boxesBottom: px(b.marginBottom),
+    last: boxes.hasAttribute('data-last-block') };
+}
+
+/* The least height kept for the editor group under the chat's: VS Code's least height of a group, 70px, and a margin. */
+const LEAST_GROUP = 90;
+/* The chat's group's share of the column's height for a share `h` asked, on a column about `page` pixels high: at least
+   12% and at most the whole, and the whole when the group under it would be lower than LEAST_GROUP, as VS Code does not
+   lay such a group out as asked and the editor groups can then stay at their least sizes for the layouts after it. */
+function shareOf(h, page) {
+  const x = Math.min(1, Math.max(0.12, h));
+  return x < 1 && (1 - x) * page < LEAST_GROUP ? 1 : x;
+}
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 const round = (v) => Math.round(v * 100) / 100;
 /* The steps a view is under as the panel lists them, the steps between 300 and 600 growing with the card's text, and
@@ -96,8 +136,9 @@ async function run(t) {
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left, high) => call(`const [l, h] = arg; await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0,
-    groups: [h < 1 ? { size: l, groups: [{ size: h }, { size: 1 - h }] } : { size: l }, { size: 1 - l }] }); return true;`, [left, high]);
+  /* The editor area's size, read once it is one group. */
+  let box = null;
+  const layout = (left, high) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", arg); return true;', layoutOf(left, high, box));
   const log = path.join(root, 'claude-view-under.jsonl');
   let id = '';
   try {
@@ -113,7 +154,11 @@ async function run(t) {
        of the places the layout below hands out. */
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;');
     await until(async () => (await page.evaluate(() => document.querySelectorAll('.editor-group-container').length === 1)) || null, 10000, 200);
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+    /* The editor area's grid laid out anew as that one group, and its size read from it for the splits below. */
+    await call('await vscode.commands.executeCommand("vscode.setEditorLayout", arg); return true;', SINGLE);
+    await until(async () => (await f.evaluate(() => innerHeight)) > 200 || null, 10000, 200);
+    box = await page.evaluate((s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null; }, EDITOR);
+    const area = box ? box.width : 0;
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
     for (let i = 0; i < 4; i++) {
       await layout(share, 1);
@@ -143,6 +188,9 @@ async function run(t) {
     const layoutTo = async (high, want) => {
       let y = null;
       for (let i = 0; i < 3; i++) {
+        /* A try after the first splits the chat's column again from one whole group, rather than asking the grid for
+           the layout it already failed to give. */
+        if (i > 0 && high < 1) await layout(share, 1);
         await layout(share, high);
         y = await settle(want);
         if (want(y)) break;
@@ -170,11 +218,26 @@ async function run(t) {
       seen[s.join(' ')] = y;
     };
     checkAt(whole, 'the editor area');
+    /* The group's share for a view in the step of `aim`: first from the page's height less the view on the whole group,
+       then moved by what the view read is off its aim, as the bar under the log and the page's head need not take the
+       same height on every group, until the view is in the aim's step. */
+    const clampHigh = (h) => shareOf(h, groupPage);
+    const stepOf = (v, size) => stepsFor(v, size).join(' ');
+    const aimAt = async (aim) => {
+      let high = clampHigh((aim + less) / groupPage);
+      let y = null;
+      for (let i = 0; i < 6; i++) {
+        const at = high;
+        y = await layoutTo(at, (x) => listed(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1);
+        if (!listed(y) || stepOf(y.view, y.size) === stepOf(aim, y.size)) break;
+        high = clampHigh(high + (aim - y.view) / groupPage);
+        if (high === at) break;
+      }
+      return { y, high };
+    };
     let shotDark = false;
     for (const aim of AIMS) {
-      const high = Math.min(1, Math.max(0.12, (aim + less) / groupPage));
-      const want = (y) => listed(y) && Math.abs(y.width - WIDTH) <= 2 && Math.abs(y.page - (aim + less)) < groupPage * 0.15;
-      const y = await layoutTo(high, want);
+      const { y, high } = await aimAt(aim);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
       checkAt(y, aim);
       if (!shotDark && y.under === '600 480') {
@@ -220,7 +283,9 @@ async function run(t) {
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
       for (const aim of [440, 380]) {
-        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15;
+        /* A card read as the page has its new size but before its view was worked out again for it keeps a view of a
+           size the group passed through, far under the page's: such a reading is not yet the card's. */
+        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15 && x.view > x.page / 2;
         let y = null;
         for (let i = 0; i < 3 && !fits(y); i++) {
           await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
@@ -228,10 +293,11 @@ async function run(t) {
         }
         if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
         const under400 = y.under.split(' ').includes('400');
-        const least = under400 ? chatSize * 0.99 * 3.4 : null;
+        const lines = under400 ? 3.4 : 5.25;
+        const least = chatSize * 0.99 * lines;
         check(y.whole === (under400 ? '3em' : '6em'), `at the view ${round(y.view)}px the folder over the change shows at most ${under400 ? 'its last two lines' : 'its last four lines'} (--whole ${under400 ? '3em' : '6em'})`, y.whole);
-        if (under400) check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least 3.4 em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
-        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
+        check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least ${lines} em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
+        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, or the row under it, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
       }
     }
     /* The write and then the edit, each denied once its card is open. */
@@ -246,6 +312,55 @@ async function run(t) {
     }
     const ended = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!ended, 'the write\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+
+    /* A WebFetch's card (the second request of helper/stand-in-turns/claude-request-view.js), its command's card denied
+       first: on the whole group and under 400, its address box 2px under what is over it and 5px over and under its
+       words (-2px and 1px under 360), the boxes with nothing over them and 6px under them, none as the last block under
+       400. */
+    const deny = '.permission:not(.settled) .perm-actions > button[data-decision="deny"]';
+    await layout(share, 1);
+    const sentFetch = await k.send(f, log, FETCH_TURN);
+    check(sentFetch && !!(await k.readIn(log, (w) => w.startsWith(FETCH_TURN))), 'the third message goes to the stand-in program', sentIn(log));
+    const bash = await until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-what.mono'))) || null, 30000, 300);
+    if (bash) {
+      const before = await settledNow();
+      await f.locator(deny).first().click();
+      await until(async () => ((await settledNow()) > before) || null, 15000, 200);
+    }
+    const fetched = await until(async () => (await f.evaluate(readFetch)) || null, 30000, 300);
+    if (check(!!fetched, 'the turn asks to fetch a page, and its card shows the address in a box', await f.evaluate(() => document.body.innerText.slice(-300)))) {
+      for (const aim of [0, 380]) {
+        const low = aim > 0;
+        const under = (x, v) => !!x && x.under.split(' ').includes(String(v));
+        let high = low ? clampHigh((aim + less) / groupPage) : 1;
+        let y = null;
+        for (let i = 0; i < 6; i++) {
+          const at = high;
+          await layout(share, at);
+          y = (await until(async () => { const x = await f.evaluate(readFetch); return x && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1 ? x : null; }, 8000, 200))
+            || await f.evaluate(readFetch);
+          if (!y || !(y.view > 0) || under(y, 400) === low) break;
+          high = clampHigh(high + (aim - y.view) / groupPage);
+          if (high === at) break;
+        }
+        if (!check(!!y && under(y, 400) === low, `the WebFetch's card is laid out ${low ? 'under' : 'over'} 400`, y)) continue;
+        const v360 = under(y, 360);
+        check(near(y.textTop, v360 ? -2 : 2) && near(y.padTop, v360 ? 1 : 5) && near(y.padBottom, v360 ? 1 : 5),
+          `at the view ${round(y.view)}px the address box is ${v360 ? '1px over and under its words, 2px higher' : '2px under what is over it and 5px over and under its words'}`, y);
+        check(near(y.boxesTop, 0) && near(y.boxesBottom, low && y.last ? 0 : 6),
+          `at the view ${round(y.view)}px the boxes keep nothing over them and ${low && y.last ? '0px under them, the last block before the answers' : '6px under them'}`, y);
+      }
+    }
+    await shot('claude-view-under-03-fetch', { features: ['claude-asked-box-edges'], part: EDITOR,
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, low, with the card asking to fetch a page over the message box: its title, the small name "Address" and under it a box holding the long address https://example.com/klmnopqrst..., close to its top and foot, then the answers 1 to 4. The address box is not cut by the message box.` });
+    for (let i = 0; i < 2; i++) {
+      if (!(await f.evaluate((s) => !!document.querySelector(s), deny))) break;
+      const before = await settledNow();
+      await f.locator(deny).first().click();
+      await until(async () => ((await settledNow()) > before) || null, 15000, 200);
+    }
+    const fetchEnded = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
+    check(!!fetchEnded, 'the fetch\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -257,4 +372,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, readWrite, stepsFor, aroundFor };
+module.exports = { run, readCard, readWrite, readFetch, stepsFor, aroundFor, layoutOf, SINGLE, shareOf, LEAST_GROUP };

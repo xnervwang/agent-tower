@@ -43,3 +43,9 @@ body:not([data-agent="Codex"]) .tool.waits-folded.open > .tool-head:has(> .tool-
 body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .tool-act.tool-open-diff:not([hidden]) {
   margin-right: 6px;
 }
+/* An MCP call's row, the editor's problems among them, while the call waits on its permission request (its card open
+   or folded), and once it was declined or stopped with no words said (chat.js mcp-blank), has nothing under its head,
+   as the Claude Code panel's new look draws it: no box, not even an empty one. */
+body[data-agent="Claude Code"] .tool.mcp-blank > .tool-body {
+  display: none;
+}

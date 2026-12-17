@@ -26,6 +26,7 @@ const { kit, sentIn } = require('./t1-menu');
 const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
 const { inks, EXPECT: LOOK } = require('./claude-styleset');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
@@ -164,7 +165,7 @@ async function run(t) {
     const command = await cardOf('bash command');
     if (check(!!command, 'the turn asks to run a bash command', command || await f.evaluate(readCard))) {
       await f.locator('.permission:not(.settled) .perm-actions .perm-more').first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const open = await until(async () => { const x = await f.evaluate(readCard); return x && x.menu && x.menu.focused ? x : null; }, 5000, 200);
       if (check(!!open, 'the arrow at the end of the second answer opens the menu of places with the focus on a row', open || await f.evaluate(readCard))) {
         for (const th of THEMES) {
@@ -191,7 +192,7 @@ async function run(t) {
     const ask = await until(() => f.evaluate(readAnswers), 30000, 300);
     if (check(!!ask, 'the turn asks two questions', ask)) {
       await f.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const sizes = (x, th, want) => {
         const r = x.rows;
         const gaps = r.slice(1).map((b, i) => b.y - r[i].bottom);

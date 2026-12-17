@@ -149,11 +149,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const done = rows([...head, costOnly(0.0432, 20100), { type: 'toolResult', id: 'tu2', content: 'ok', isError: false }, { type: 'toolResult', id: 'tu3', content: 'ok', isError: false },
       { type: 'text', delta: 'DONE' }, use(20150), use(20150, { costUsd: 0.0058 }), { type: 'turnEnd', turnId: 'T1', reason: 'endTurn' }]);
     eq([calls(done), done.filter((it) => it.kind === 'figures').map((it) => it.text)],
-      [['Read: ctx 2% · opus-5-5', 'Edit: ctx 2% · cost $0.043 · opus-5-5', 'Write: ctx 2% · cost $0.043 · opus-5-5'], ['ctx 2% · cost $0.049 · opus-5-5']],
-      'a cost that comes after a reply\'s usage goes on that reply\'s calls while it is the newest; the reply that came before it, and the reply of text after it, keep theirs, and the turn\'s end has the whole');
+      [['Read: ctx 2% · opus-5-5', 'Edit: ctx 2% · opus-5-5', 'Write: ctx 2% · cost $0.043 · opus-5-5'], ['ctx 2% · cost $0.049 · opus-5-5']],
+      'a cost that comes after a reply\'s usage goes on the newest of that reply\'s calls while it is the newest; the reply that came before it, and the reply of text after it, keep theirs, and the turn\'s end has the whole');
     const declined = rows([...head, use(20100, { costUsd: 0.119 }), { type: 'turnEnd', turnId: 'T1', reason: 'aborted' }]);
-    eq(calls(declined), ['Read: ctx 2% · opus-5-5', 'Edit: ctx 2% · cost $0.119 · opus-5-5', 'Write: ctx 2% · cost $0.119 · opus-5-5'],
-      'a turn that ends at its calls, as when one is declined, puts its cost on the calls of its newest reply');
+    eq(calls(declined), ['Read: ctx 2% · opus-5-5', 'Edit: ctx 2% · opus-5-5', 'Write: ctx 2% · cost $0.119 · opus-5-5'],
+      'a turn that ends at its calls, as when one is declined, puts its cost on the newest call of its newest reply');
     const late = rows([...head, { type: 'reasoning', delta: 'next' }, costOnly(0.0432, 20100)]);
     eq(calls(late).slice(1), ['Edit: ctx 2% · opus-5-5', 'Write: ctx 2% · opus-5-5'], 'once the model has written again after the calls, a cost that comes later is not theirs');
     /* A cost alone is no reply: the model the newest reply came from, and its count, stay as they were. */
@@ -206,7 +206,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'the count read at the first answer comes as a usage event with only the cost; the second answer\'s finds nothing added, and the result\'s usage has the rest');
     const shown = page(bedrock.events);
     eq([calls(shown), shown.filter((it) => it.kind === 'figures').map((it) => it.text.replace(/^\d+s · /, ''))],
-      [['Edit: ctx 10% · cost $0.040 · fake-1', 'Edit: ctx 10% · cost $0.040 · fake-1'], ['ctx 10% · cost $0.046 · fake-1']],
+      [['Edit: ctx 10% · fake-1', 'Edit: ctx 10% · cost $0.040 · fake-1'], ['ctx 10% · cost $0.046 · fake-1']],
       'the page writes the cost on the calls that asked, and the turn\'s whole cost under its reply');
     eq(bedrock.kept.map((k) => [k.costUsd, k.turnCostUsd]), [[0.046, 0.046]], 'the reply kept for the conversation has the cost so far and what the whole turn cost');
 
@@ -224,7 +224,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
     const declined = await run('declined', { apiProvider: 'bedrock' }, () => 'deny', true);
     const after = page(declined.events);
-    eq([r6(costs(declined.events).reduce((n, [v]) => n + v, 0)), calls(after)], [0.04, ['Edit: ctx 10% · cost $0.040 · fake-1', 'Edit: ctx 10% · cost $0.040 · fake-1']],
+    eq([r6(costs(declined.events).reduce((n, [v]) => n + v, 0)), calls(after)], [0.04, ['Edit: ctx 10% · fake-1', 'Edit: ctx 10% · cost $0.040 · fake-1']],
       'a declined call ends the turn at its reply, whose calls show what the turn cost, counted once');
   }
 };

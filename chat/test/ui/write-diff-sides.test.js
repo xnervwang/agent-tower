@@ -107,8 +107,8 @@ test('the changed parts where the rows do not account for the whole file, and no
   const { item: many } = written({ file_path: FILE, content: bigAfter }, { type: 'update', filePath: FILE, content: bigAfter, originalFile: bigBefore, structuredPatch: [hunk] });
   assert.ok(many.change.more > 0);
   assert.equal(toolDiffSides(many, bigAfter).whole, false);
-  /* A line removed that the row cut short is not known whole. */
-  const long = `x${'y'.repeat(600)}`;
+  /* A line removed that the row cut short is not known whole: past the characters of a line a Claude Code page is given. */
+  const long = `x${'y'.repeat(4600)}`;
   const { item: cut } = written({ file_path: FILE, content: 'a\nb\n' }, { type: 'update', filePath: FILE, content: 'a\nb\n', originalFile: `a\n${long}\n`,
     structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: [' a', `-${long}`, '+b'] }] });
   assert.equal(toolDiffSides(cut, 'a\nb\n').whole, false);

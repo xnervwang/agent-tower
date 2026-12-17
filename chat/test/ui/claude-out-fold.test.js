@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * A long command output on a Claude Code page folds as the Claude Code panel's new look folds it
+ * A long command output on a Claude Code or OpenCode page folds as the Claude Code panel's new look folds it
  * (media/claude-out-lines.js foldOf and paint, media/claude-out-fold.css, their wiring in media/chat.js,
  * media/claude-find.js and src/ui/page-files.js). A listing keeps its first five lines, more when a line of dashes
  * under a table's heads is among them, over a count of the rest; any other command keeps its first three lines, a row
  * with the count of the lines left out and Open in editor, then its last five, the last of them wrapping. A GitHub CLI
- * view lists only when its output folds. Other pages keep their fold.
+ * view lists only when its output folds. A Codex page keeps its own fold.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +23,9 @@ const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
-const ROW = 'body[data-agent="Claude Code"] .tool-out.out-lined .out-fold';
+/* A Claude Code or an OpenCode page; not a Codex page. */
+const PAGES = 'body:not([data-agent="Codex"])';
+const ROW = `${PAGES} .tool-out.out-lined .out-fold`;
 
 /* An output of `n` lines, "line 1" to "line n". */
 const out = (n, at1 = 1) => Array.from({ length: n }, (_, i) => `line ${i + at1}`).join('\n');
@@ -56,8 +58,8 @@ test('blank lines at the edges of what is left out stay in it, and the output is
 
 test('a listing\'s output keeps its first five lines over the count of the rest, more when a table\'s rule is among them', () => {
   assert.equal(L.foldOf('cat twelve.txt', out(8)), null, 'eight lines show whole');
-  assert.deepEqual(L.foldOf('cat twelve.txt', out(9)), { head: out(5), hidden: 4, total: 9 }, 'nine fold, unlike another command\'s');
-  assert.deepEqual(L.foldOf('grep -n x a.txt', out(12)), { head: out(5), hidden: 7, total: 12 }, 'no row under the count, no last lines');
+  assert.deepEqual(L.foldOf('cat twelve.txt', out(9)), { head: out(5), hidden: 4, rest: out(4, 6), total: 9 }, 'nine fold, unlike another command\'s');
+  assert.deepEqual(L.foldOf('grep -n x a.txt', out(12)), { head: out(5), hidden: 7, rest: out(7, 6), total: 12 }, 'no row under the count, no last lines');
   const table = ['Listing of the sample folder', '', 'Name        Size', '----        ----', ...out(10).split('\n')];
   assert.deepEqual([count(L.foldOf('cat table.txt', table.join('\n')).head), L.foldOf('cat table.txt', table.join('\n')).hidden], [7, 7],
     'as the panel folds it: the rule on the fourth line keeps three more under it');
@@ -170,7 +172,7 @@ test('a listing folded behind its count keeps the count under the box; another p
   const { entry, pre, foot } = fakeDom();
   const f = L.foldOf('cat twelve.txt', out(12));
   L.paint(entry, f.head, 'cat twelve.txt', true, false, { total: f.total, tail: f.tail, rest: f.rest });
-  assert.deepEqual(pre.children.map((s) => s.className), Array(5).fill('out-line'));
+  assert.deepEqual(pre.children.map((s) => s.className), [...Array(5).fill('out-line'), 'out-rest'], 'its lines left out hidden after them, for a copy');
   assert.deepEqual(foot.children, [entry.outMore, entry.outOpen]);
   L.paint(entry, out(4), 'gh pr view 1', false, false);
   assert.deepEqual(pre.children.map((s) => s.className), Array(4).fill('out-line'), 'without the page\'s fold, a GitHub CLI view lists always');
@@ -214,29 +216,72 @@ test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its si
   }, 'its words where the lines start, as high as the row');
   assert.deepEqual(of(rules, `${ROW} > .out-open`), { order: '1', margin: '0', 'font-size': 'inherit', 'line-height': 'inherit' }, 'after the hairline');
   assert.deepEqual(of(rules, `${ROW} > .out-more::after`), { 'line-height': '1' }, 'the arrow no taller than itself');
-  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .tool-out.out-lined .out-open'), {
+  assert.deepEqual(of(rules, `${PAGES} .tool-out.out-lined .out-open`), {
     'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)', 'text-underline-offset': '2px' }, 'underlined as the panel underlines it');
-  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open'), { 'text-decoration-color': 'currentColor' });
-  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-more'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+  assert.deepEqual(of(rules, `${PAGES}.vscode-high-contrast .tool-out.out-lined .out-open`), { 'text-decoration-color': 'currentColor' });
+  assert.deepEqual(of(rules, `${PAGES}.vscode-high-contrast .tool-out.out-lined .out-more`), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
     'the count underlined in a high contrast theme');
-  assert.ok(rules.every((r) => r.selector.startsWith('body[data-agent="Claude Code"]')), 'a Claude Code page\'s alone');
+  assert.ok(rules.every((r) => r.selector.startsWith(PAGES)), 'a Claude Code or OpenCode page\'s, not a Codex page\'s');
   assert.ok(at('claude-out-fold.css') > at('claude-out-lines.css') && at('claude-out-fold.css') > at('chat.css'), 'after the sheets whose rules it sets again');
 });
 
 /* ---------- the page ---------- */
 
-test('a Claude Code page folds a command that did not fail with foldOf, trimmed, its count in the panel\'s words', () => {
+test('a Claude Code or OpenCode page folds a command that did not fail with foldOf, trimmed, its count in the panel\'s words', () => {
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.match(body, /const CF = OL && AGENT === 'Claude Code' \? OL : null;/, 'only a Claude Code page, and not for a failed command (OL)');
+  assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
+  assert.match(body, /const CF = OL;/, 'the page that draws the lines folds them');
   assert.match(body, /if \(CF\) result = CF\.trimmed\(result\);/);
-  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
+  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
   assert.match(body, /put\(entry\.outMore, CF \? CF\.moreWords\(fold\.hidden\) : `\$\{fold\.hidden\} more line\$\{fold\.hidden === 1 \? '' : 's'\}`\);/);
-  assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest \} : undefined\);/,
+  assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest, \.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\) \} : undefined\);/,
     'the lines under the row and those it leaves out go to the box');
   assert.match(PAGE, /const pre = e\.target\.closest && e\.target\.closest\('pre'\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(e\.target\.closest && e\.target\.closest\('button'\)\) return;\n\s*if \(!pre \|\| !box\.contains\(pre\)/,
     'a press of the count in the row does not also open the editor');
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,200}entry\.outAll = true;/, 'the count in the row shows the whole output');
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
   assert.match(FIND, /if \(has\(foot, 'out-fold'\)\) return \[String\(foot\.outRest \|\| ''\)\];/, 'the search looks in the lines the row leaves out, not again in those under it');
+});
+
+/* showOutput run on a page of `agent` for a command that printed `text`: what it told ClaudeOutLines and the page. */
+function shown(agent, text, state = 'done') {
+  const body = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/)[0];
+  const calls = [];
+  const OL = {
+    trimmed: (t) => { calls.push('trimmed'); return t; },
+    foldOf: (cmd, t) => { calls.push('foldOf'); return { head: 'head', hidden: 4, total: t.split('\n').length, tail: 'tail', rest: 'rest' }; },
+    moreWords: (n) => `${n} more lines`,
+    linesOf: (t) => t.split('\n'),
+    paint: (e, t, cmd, folded, whole, page) => calls.push({ paint: t, folded, page }),
+    clear: () => calls.push('clear'),
+  };
+  const P = {
+    exitLess: (n, r) => r, isShell: (n) => n === 'bash', commandOf: (input) => JSON.parse(input).command,
+    headFold: () => { calls.push('headFold'); return { head: 'first five', hidden: 7 }; },
+  };
+  const put = (node, words) => { node.words = words; };
+  const setText = (entry, key, node, value) => { node.text = value; };
+  /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not. */
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, put, setText);
+  const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
+  run(entry, text);
+  return { calls, entry };
+}
+
+test('an OpenCode page folds a long output as a Claude Code page does; a Codex page and a failed command keep the first lines', () => {
+  const twelve = out(12);
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const { calls, entry } = shown(agent, twelve);
+    assert.deepEqual(calls.slice(0, 2), ['trimmed', 'foldOf'], `${agent}: trimmed, then folded as the panel folds it`);
+    assert.equal(calls.includes('headFold'), false, `${agent}: not the first lines over a count`);
+    const paint = calls.find((c) => c && c.paint);
+    assert.deepEqual(paint.page, { total: 12, tail: 'tail', rest: 'rest' }, `${agent}: the lines under the row and those left out go to the box`);
+    assert.equal(entry.outMore.words, '4 more lines', `${agent}: the count in the panel's words`);
+  }
+  const codex = shown('Codex', twelve);
+  assert.deepEqual(codex.calls, ['headFold', 'clear'], 'a Codex page: its first lines over a count, not drawn line by line');
+  assert.equal(codex.entry.outMore.words, '7 more lines');
+  const failed = shown('OpenCode', twelve, 'error');
+  assert.deepEqual(failed.calls, ['headFold', 'clear'], 'a failed command on an OpenCode page keeps its first lines over a count');
 });

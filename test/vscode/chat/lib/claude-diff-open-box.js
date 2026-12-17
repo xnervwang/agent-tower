@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const C = require('./t2-cards');
 const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lines');
 
@@ -35,7 +36,8 @@ const WIDE = 393;
 /* Narrow enough that a box under 264px cuts the Edit's 126-character lines, whatever the box's margins. */
 const NARROW = 320;
 const NEAR = 0.5;
-const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
 const EDIT_HINT = 'Press Enter to open the diff.';
 const TEXT_HINT = 'Press Enter to open the full text in an editor tab';
 const FOLDS = 'Stand-in open box';
@@ -124,6 +126,7 @@ function pressAndClick({ mark, selected }) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, LONG.edit);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -241,14 +244,16 @@ async function run(t) {
     let on = await tabTo('edit');
     e = await boxOf('SUMMARY', 'edit');
     check(on === 'box' && !!e && !!e.ring, 'Tab from the element before it puts the focus on the box, from the keyboard', { on, ring: e && e.ring });
-    check(!!e && !!e.ring && e.ring.style === 'solid' && near(e.ring.width, 1) && near(e.ring.offset, -2) && e.ring.color === e.accent,
+    check(!!e && !!e.ring && e.ring.style === 'solid' && SP.isEdge(e.ring.width, 1, PX) && near(e.ring.offset, -SP.edge(2, PX)) && e.ring.color === e.accent,
       'the focus ring 1px wide 2px inside the box, in the accent', e && { ring: e.ring, accent: e.accent });
     check(!!e && !!e.head && e.head.opacity === '1' && e.head.display !== 'none', 'with the box focused the row\'s own Open diff shows, as when the row is pointed at', e && e.head);
     await shot('claude-diff-open-box-01-focus-393', { features: ['claude-diff-open-box'], part: common.EDITOR,
       expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its two long lines wrapped whole in their red and green bands; a thin blue ring drawn just inside the box of those lines, and at the row\'s right, before "+1 −1", the small Open diff icon. Not: no ring round the lines, the ring outside the box\'s edge, or the Open diff icon missing.' });
     n = await diffTabs();
     await page.keyboard.press('Enter');
-    opened = await until(async () => ((await diffTabs()) > n ? true : null), 15000, 100);
+    /* A diff of the same change still open from the clicks above is shown again rather than opened beside itself:
+       then the box's one run with a diff of it open is the change opened. */
+    opened = await until(async () => ((await diffTabs()) > n || ((await runs('edit')) === 1 && (await diffTabs()) > 0) ? true : null), 15000, 100);
     check(!!opened && await runs('edit') === 1, 'Enter on the box opens the change in a diff, once', { tabs: await diffTabs(), runs: await runs('edit') });
     await back();
     on = await tabTo('edit');
@@ -300,7 +305,7 @@ async function run(t) {
       const x0 = await boxIn('SUMMARY', 'edit', (v) => v.theme === tag);
       on = await tabTo('edit');
       const x = await boxOf('SUMMARY', 'edit');
-      check(!!x0 && on === 'box' && !!x && !!x.ring && x.ring.style === 'solid' && near(x.ring.width, ring) && near(x.ring.offset, -2) && x.ring.color === x.accent,
+      check(!!x0 && on === 'box' && !!x && !!x.ring && x.ring.style === 'solid' && SP.isEdge(x.ring.width, ring, PX) && near(x.ring.offset, -SP.edge(2, PX)) && x.ring.color === x.accent,
         `${tag}: the focus ring ${ring}px wide 2px inside the box, in the theme's accent`, x && { on, ring: x.ring, accent: x.accent });
       check(!!x && (!x.words || x.words.color === x.primary), `${tag}: the words under the lines in the read ink while the box is focused`, x && { words: x.words, primary: x.primary });
       if (tag === 'high-contrast') {

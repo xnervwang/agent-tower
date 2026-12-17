@@ -703,6 +703,77 @@ async function cards(t) {
   const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
   check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  /* The card's head, as Codex's page draws it in every theme: a faint 1px edge rounded 10px, a 64px head, the icon on no
+     block of its own, the title 13px and medium, the counts 12px on one line, Undo and View changes 28px high, rounded
+     10px, in 12px words, View changes a 2.5% fill in an 8% edge of the words' colour. The stand-in's turn gives no
+     change, so View changes is hidden on this card: it is shown while the card is read, and hidden again after. */
+  await pointerAway(chat);
+  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
+  const look = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const s = (n) => (n ? getComputedStyle(n) : null);
+    const h = (n) => (n ? Math.round(n.getBoundingClientRect().height * 10) / 10 : null);
+    const box = c.querySelector('.changes-box');
+    const icon = c.querySelector('.changes-icon');
+    const glyph = icon && icon.querySelector('.codicon');
+    const title = c.querySelector('.changes-title');
+    const add = c.querySelector('.changes-counts .n-add');
+    const del = c.querySelector('.changes-counts .n-del');
+    const undo = c.querySelector('.changes-undo:not([hidden])');
+    const view = c.querySelector('.changes-view');
+    const wasHidden = view.hidden;
+    view.hidden = false;
+    const btn = (n) => (n ? { font: s(n).fontSize, height: h(n), radius: s(n).borderTopLeftRadius, edge: s(n).borderTopColor, edgeWidth: s(n).borderTopWidth, fill: s(n).backgroundColor,
+      glyph: n.querySelector('.codicon') ? s(n.querySelector('.codicon')).fontSize : null } : null);
+    const out = { edge: s(box).borderTopColor, edgeWidth: s(box).borderTopWidth, radius: s(box).borderTopLeftRadius, head: h(c.querySelector('.changes-head')),
+      iconFill: s(icon).backgroundColor, iconBox: [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)], glyph: glyph ? s(glyph).fontSize : null,
+      title: { font: s(title).fontSize, weight: s(title).fontWeight }, counts: { font: s(add).fontSize, oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1, add: s(add).color },
+      undo: btn(undo), view: btn(view) };
+    /* Where the words start from the card's left, the room between Undo and View changes and after View changes. */
+    const bx = box.getBoundingClientRect();
+    const wl = c.querySelector('.changes-words').getBoundingClientRect().left;
+    const ur = undo ? undo.getBoundingClientRect().right : NaN;
+    const vr = view.getBoundingClientRect();
+    out.place = { words: Math.round((wl - bx.left) * 10) / 10, undoToView: Math.round((vr.left - ur) * 10) / 10, afterView: Math.round((bx.right - vr.right) * 10) / 10 };
+    view.hidden = wasHidden;
+    return out;
+  });
+  check(look.edgeWidth === '1px' && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
+    'the change card has a 1px edge of the words\' colour at 8%, rounded 10px, and a 64px head', look);
+  check(look.iconFill === 'rgba(0, 0, 0, 0)' && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 24,
+    'its icon is 24px in a 40px cell with no block under it', look);
+  check(look.title.font === '13px' && look.title.weight === '500' && look.counts.font === '12px' && look.counts.oneLine,
+    'its title is 13px and medium, its counts 12px on one line', look);
+  check(!!look.undo && look.undo.font === '12px' && look.undo.height === 28 && look.undo.radius === '10px' && look.undo.glyph === '14px' && alpha(look.undo.fill) === 0,
+    'Undo is 28px high, rounded 10px, in 12px words with a 14px arrow, on no fill', look.undo);
+  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && look.view.edgeWidth === '1px'
+    && Math.abs(alpha(look.view.edge) - 0.08) < 0.01 && Math.abs(alpha(look.view.fill) - 0.025) < 0.01,
+    'View changes is 28px high, rounded 10px, in 12px words, a 2.5% fill in a 1px edge at 8% of the words\' colour', look.view);
+  check(Math.abs(look.place.words - 63) <= 1 && Math.abs(look.place.undoToView - 8) <= 1 && Math.abs(look.place.afterView - 13) <= 1,
+    'its words start 63px in from the card\'s left, View changes 8px after Undo and 12px in from the card\'s right edge', look.place);
+  /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
+     than folded onto a second line: at 192px (a 262px page) they are gone, at 276px (346) the title is cut short. */
+  const narrowCard = async (w) => chat.evaluate((width) => {
+    const c = document.querySelector('#log .changes-card');
+    const box = c.querySelector('.changes-box');
+    box.style.width = `${width}px`;
+    const words = c.querySelector('.changes-words');
+    const add = c.querySelector('.changes-counts .n-add');
+    const del = c.querySelector('.changes-counts .n-del');
+    const view = c.querySelector('.changes-view');
+    const wasHidden = view.hidden;
+    view.hidden = false;
+    const b = box.getBoundingClientRect();
+    const out = { words: Math.round(words.getBoundingClientRect().width), oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
+      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), viewIn: view.getBoundingClientRect().left < b.right, undo: !!c.querySelector('.changes-undo:not([hidden])') };
+    box.style.width = '';
+    view.hidden = wasHidden;
+    return out;
+  }, w);
+  const n262 = await narrowCard(192);
+  const n346 = await narrowCard(276);
+  check(n262.words <= 1 && n262.oneLine && n262.head === 64 && n262.viewIn, 'on a 192px card the title and the counts are gone, not folded, and View changes still starts in the card', n262);
+  check(n346.words > 0 && n346.oneLine && n346.head === 64, 'on a 276px card the title is cut short and the counts stay on one line', n346);
   /* The line it was forked with (1005). */
   await pointerAway(chat);
   const fork = await chat.evaluate(() => {

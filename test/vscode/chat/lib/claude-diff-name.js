@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-name] Make the changes.';
 const DARK = 'Default Dark Modern';
@@ -81,7 +82,7 @@ async function run(t) {
 
     // DN1. A new file's card, dark and light.
     await judgeCard('the Write of a new file, dark', 'dark', 'New file report.js');
-    await t.page.mouse.move(5, 5);
+    await pointerAway(t.page, f, t.until);
     await shot('diff-name-01-card-dark', { features: ['claude-diff-name'], part: C.EDITOR,
       expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the three lines of the new file, each with its number 1 to 3 at the left and no plus sign: "const a = 1;", "const b = 2;", "module.exports = a + b;". At the right the diff tab of report.js the request opens. The names a screen reader reads ("Proposed change", "New file report.js") are not drawn. Not: an empty box in the card, a second box in it, or two columns.' });
     await theme(LIGHT);
@@ -115,7 +116,7 @@ async function run(t) {
       if (yaml !== null) {
         check(rowsWant.every((l) => new RegExp(group(l)).test(yaml)), `${kind}: the accessibility tree has a group for each row's change`, yaml.slice(0, 2500));
       }
-      await t.page.mouse.move(5, 5);
+      await pointerAway(t.page, f, t.until);
       if (kind === 'dark') {
         await shot('diff-name-02-rows-dark', { features: ['claude-diff-name'], part: C.EDITOR,
           expect: 'The conversation after the turn: the rows "Write report.js" (+3, its three numbered lines in colour), "Edit total.js" and "Write extra.js" each marked Declined with their lines drawn without colour, and a last "Edit total.js" marked Stopped whose lines (one removed, two added) are drawn without colour, then the reply "report.js is written; the other changes were not made." The names a screen reader reads are not drawn. Not: a card still open, or a row without its lines.' });

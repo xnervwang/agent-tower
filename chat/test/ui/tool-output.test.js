@@ -67,7 +67,7 @@ test('a running call cut in the middle of a character written as two code units 
 
 test('on a Codex page chat.js writes a running command whole, and its box does not open in an editor on a click, as Codex\'s page', () => {
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /const live = !!CT && shell && it\.state === 'running';\n\s*const fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/,
+  assert.match(PAGE, /const live = !!CT && shell && it\.state === 'running';\n[\s\S]{0,1200}?\n\s*let fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/,
     'not first folded to its first lines, which the Codex timeline would write over');
   assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && entry\.item\.state === 'running' && P\.isShell\(entry\.item\.name\)\)\n\s*&& P\.partCut\(/,
     'a click on it opens nothing while it runs on a Codex page');

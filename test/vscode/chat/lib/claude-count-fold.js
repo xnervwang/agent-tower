@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { EDIT, NEW, END } = require('../helper/stand-in-turns/claude-count-fold');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
@@ -83,6 +84,7 @@ function readRing(name) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  const PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, EDIT.file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -98,7 +100,7 @@ async function run(t) {
     const ended = await c.ended(END);
     check(!!ended, 'the turn of an edit and a new file, both gone through, ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their counts');
-    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const near = (a, b) => SP.near(a, b, PX, NEAR);
     const away = async () => {
       await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
       await until(() => c.f.evaluate(() => !document.querySelector('#log .tool-head:hover')), 5000, 100);
@@ -168,7 +170,7 @@ async function run(t) {
       check(!!b && b.open && b.expanded === 'true' && b.body && b.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', b);
       check(!!b && b.held && b.line === `underline ${back.faint}` && /^none /.test(b.own), 'held by the keyboard, its count is underlined in 75% of its ink, with no ring of its own', b && { held: b.held, line: b.line, own: b.own, faint: back.faint });
       const ring = await c.f.evaluate(readRing, name(EDIT));
-      check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === back.ring && /^solid 1px /.test(ring.outline) && ring.offset === '-1px' && ring.radius === '6px',
+      check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === back.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], 1, PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px',
         `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${back.ring}), inside a box with 6px corners`, { ring, page: back.ring });
       check(!!ring && near(ring.left, ring.count.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.count.top + ring.count.height / 2 - 12),
         'that ring round the count and the caret, 4px past their ends, 24px high on their middle', ring);

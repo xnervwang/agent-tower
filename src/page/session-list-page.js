@@ -286,6 +286,10 @@ function dimShare(fg, bg, least) {
   top.append(newRow, tools, searchBox, notes);
   const body = el('div', 'sl-body');
   const nullText = el('div', 'sl-empty sl-hidden', 'No conversations yet');
+  /* Until the agents have listed their conversations once: a turning ring over the words, as Claude Code's view. */
+  const loadingBox = el('div', 'sl-loading sl-hidden');
+  loadingBox.setAttribute('role', 'status');
+  loadingBox.append(el('div', 'sl-spinner'), el('div', 'sl-loading-text', 'Loading conversations\u2026'));
   const noneText = el('div', 'sl-empty sl-hidden', 'No conversations match');
   /* When the filter leaves out every row that the agents shown and the search leave, it says so, with a button that
      clears the filter, as Claude Code's view does. */
@@ -295,7 +299,7 @@ function dimShare(fg, bg, least) {
   clearFilterBtn.dataset.tool = 'clearFilter';
   unmatched.append(unmatchedText, clearFilterBtn);
   const hoverBox = el('div', 'sl-hover sl-hidden');
-  root.append(top, body, nullText, noneText, unmatched, hoverBox);
+  root.append(top, body, loadingBox, nullText, noneText, unmatched, hoverBox);
 
   /* ── sections ── */
   /* Ungrouped and Archived have no icon; a blank as wide as one takes its place, so that every section's label starts
@@ -578,7 +582,8 @@ function dimShare(fg, bg, least) {
     searchBox.classList.toggle('sl-hidden', !ui.searchOpen);
     clearBtn.classList.toggle('sl-hidden', !ui.search);
     if (searchInput.value !== ui.search) searchInput.value = ui.search;
-    nullText.classList.toggle('sl-hidden', !model.empty || on);
+    loadingBox.classList.toggle('sl-hidden', !model.loading);
+    nullText.classList.toggle('sl-hidden', !model.empty || on || !!model.loading);
     const byFilter = on && shown === 0 && !model.empty && chosen > 0 && viewed > 0;
     setText(unmatchedText, unmatchedWords(ui.filter, !!term()));
     unmatched.classList.toggle('sl-hidden', !byFilter);

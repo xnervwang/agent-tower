@@ -14,6 +14,12 @@
  *   the slashes, dots and brackets at either end stay where the path has them. Its hover is the folder (paintFolder).
  * - A file outside the conversation's folders has its folder written from the root (isWhole): the row shows the whole
  *   of it, under the name, as the panel shows such a folder.
+ * - On a Claude Code page, a Read's, an Edit's, a Write's or a NotebookEdit's path with a "./" or "../" segment or two
+ *   separators in a row is written as it is, from its start (keepsWhole), rather than cut to the conversation's folder
+ *   or tidied, as the panel writes such a path.
+ * - On a Claude Code page, a character in the folder that turns the direction of the text around it is written as its
+ *   escape, \u202E, in a box of its own (paintFolder's `odd`), as the panel writes it, so that the folder cannot read as
+ *   another one.
  */
 (function (root, factory) {
   const api = factory();
@@ -45,22 +51,50 @@
     return !!p && p === shown && /^(?:[\\/]|[A-Za-z]:[\\/])/.test(p);
   }
 
+  /* The calls whose row names a file by its path, which keepsWhole() is for. */
+  const PATH_CALLS = new Set(['Read', 'Edit', 'Write', 'NotebookEdit']);
+  /* A "./" or "../" segment, or two separators in a row after the path's first character. */
+  const UNTIDY = /(^|[\\/])\.\.?[\\/]|.[\\/]{2}/;
+  /* Whether the row of call `name` writes its file's `path` as it is, from its start, rather than inside the
+     conversation's folder: a path that is not tidy (UNTIDY). */
+  function keepsWhole(name, path) {
+    return PATH_CALLS.has(name) && typeof path === 'string' && UNTIDY.test(path);
+  }
+
+  /* The characters that turn the direction of the text around them, which `odd` writes as escapes. */
+  const TURNS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+  /* Such an escape, as written. */
+  const TURN_ESCAPE = /(\\u(?:061C|200[EF]|202[A-E]|206[6-9]))/;
+  /* `text` with each character that turns the direction of the text around it written as its escape, \u202E. */
+  function escaped(text) {
+    return String(text).replace(TURNS, (c) => `\\u${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+  }
+
   /* Writes `folder` in the folder's box `dir`, its words in `words` (folderBox): the hover is the folder, and data-whole
-     marks one written from the root (isWhole), which may break after each slash that ends a folder's name, as the panel
-     breaks it. */
-  function paintFolder(dir, words, folder, whole) {
-    const f = typeof folder === 'string' ? folder : '';
+     marks one written from its start (isWhole, keepsWhole), which may break after each separator that ends a folder's
+     name and has a name after it, as the panel breaks it. With `odd` (a Claude Code page) each character of the folder
+     that turns the direction of the text around it is its escape, in a span of its own (TURN_ESCAPE), in the words and
+     the hover alike. */
+  function paintFolder(dir, words, folder, whole, odd) {
+    const raw = typeof folder === 'string' ? folder : '';
+    const f = odd === true ? escaped(raw) : raw;
     const all = !!f && whole === true;
-    if (words.textContent !== f || dir.hasAttribute('data-whole') !== all) {
-      if (!all) words.textContent = f;
+    const boxes = odd === true && TURN_ESCAPE.test(f);
+    if (words.textContent !== f || dir.hasAttribute('data-whole') !== all || !!words.querySelector('[data-odd]') !== boxes) {
+      if (!all && !boxes) words.textContent = f;
       else {
         const doc = words.ownerDocument;
-        const parts = f.split(/(?<=[^\\/][\\/])(?=.)/);
-        words.replaceChildren(...parts.flatMap((p, i) => {
-          if (!i) return [p];
-          const wbr = doc.createElement('wbr');
-          wbr.setAttribute('aria-hidden', 'true');
-          return [wbr, p];
+        const wbr = () => { const b = doc.createElement('wbr'); b.setAttribute('aria-hidden', 'true'); return b; };
+        const runs = boxes ? f.split(TURN_ESCAPE) : [f];
+        words.replaceChildren(...runs.flatMap((r, k) => {
+          if (k % 2 === 0) {
+            const parts = all ? r.split(/(?<=[^\\/][\\/])(?=[^\\/])/) : [r];
+            return parts.flatMap((p, i) => (!p ? [] : i ? [wbr(), p] : [p]));
+          }
+          const box = doc.createElement('span');
+          box.setAttribute('data-odd', '');
+          box.textContent = r;
+          return all ? [wbr(), box, wbr()] : [box];
         }));
       }
     }
@@ -68,5 +102,5 @@
     dir.toggleAttribute('data-whole', all);
   }
 
-  return { lead, folderBox, isWhole, paintFolder };
+  return { lead, folderBox, isWhole, keepsWhole, escaped, paintFolder };
 }));

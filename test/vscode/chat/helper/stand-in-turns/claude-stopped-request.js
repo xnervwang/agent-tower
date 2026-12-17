@@ -8,12 +8,14 @@
    profile stand-in-profiles/claude-stopped-request.js and the transcript on (CLAUDE_STAND_IN_TRANSCRIPT=1). The model
    says what it is about to do and asks to Edit EDIT.file, replacing EDIT.old with EDIT.new, and waits for the answer.
    A deny gets the error the program gives a call it did not run, with its tool_result_meta, as Claude Code 2.1.347
-   gives them: user-rejected, and as call_ended refused for an answer of no, stopped_before_run for a call whose turn was
-   stopped while it waited (the profile heard an interrupt request before the answer); a no that carries the user's
-   words gets them as the program words such a result (REASON). The transcript keeps the same as toolDenialKind,
-   toolDenialBeforeRun and toolCallEnded. Then the turn ends as the program ends one the user's answer stopped: the
-   message "[Request interrupted by user for tool use]" and a result whose terminal reason is aborted_tools. An allow
-   writes the file. */
+   gives them: user-rejected, and as call_ended stopped_before_run for a call whose turn was stopped while it waited (the
+   profile heard an interrupt request before the answer), refused for an answer of no that says the user gave it on the
+   card (decisionClassification user_reject, as Claude Code's card says it), and none for one that does not; a no that
+   carries the user's words gets them as the program words such a result (REASON). The transcript keeps the same as
+   toolDenialKind, toolDenialBeforeRun and toolCallEnded. With CLAUDE_STAND_IN_LOG set, each answer goes to that log as
+   a line { pid, answered }, for a check of what a denial carried. Then the turn ends as the program ends one the
+   user's answer stopped: the message "[Request interrupted by user for tool use]" and a result whose terminal reason
+   is aborted_tools. An allow writes the file. */
 const fs = require('fs');
 const path = require('path');
 
@@ -41,19 +43,20 @@ async function play(ctx) {
   ctx.answer([{ type: 'text', text: OPENING }, { type: 'tool_use', id: toolId, name: 'Edit', input }], 'tool_use');
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Edit', display_name: 'Edit', input, tool_use_id: toolId, description: path.basename(file),
     permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] });
+  if (process.env.CLAUDE_STAND_IN_LOG) fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, answered: answer })}\n`);
   if (answer && answer.behavior === 'allow') {
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(EDIT.old, EDIT.new));
     ctx.result(toolId, `The file ${file} has been updated successfully.`, { filePath: file, oldString: EDIT.old, newString: EDIT.new, structuredPatch: [], userModified: false, replaceAll: false });
     ctx.end('');
     return;
   }
-  const ended = { call_ended: stopped ? 'stopped_before_run' : 'refused' };
+  const ended = stopped ? { call_ended: 'stopped_before_run' } : answer && answer.decisionClassification === 'user_reject' ? { call_ended: 'refused' } : {};
   const said = answer && typeof answer.message === 'string' && answer.message.startsWith(REASON) ? answer.message : DECLINE;
   const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: said, is_error: true }] };
   ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',
     tool_result_meta: [{ id: toolId, non_execution_kind: 'user-rejected', ...ended }] });
   ctx.keep({ type: 'user', message, toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected', toolDenialBeforeRun: true,
-    toolCallEnded: ended.call_ended });
+    ...(ended.call_ended ? { toolCallEnded: ended.call_ended } : {}) });
   const note = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
   ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
   ctx.keep({ type: 'user', message: note });
