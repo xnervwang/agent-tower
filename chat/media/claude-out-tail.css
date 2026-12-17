@@ -1,0 +1,58 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A long output folded between its first and last lines on a Claude Code page (claude-out-tail.js), as the Claude Code
+   panel's new look draws it. After chat.css and claude-out-lines.css, whose rules for the box and its lines these add
+   to. */
+/* The row between the head and the tail: the count, a line across in the hairline ink, and Open in editor at the right. */
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold {
+  align-items: center;
+  margin: 1px 0 2px;
+}
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold::after {
+  content: '';
+  flex: 1;
+  margin-left: -6px;
+  border-top: 1px solid var(--at-hairline);
+}
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-open {
+  order: 1;
+}
+/* The head and the tail meet the row with no room of their own between. */
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-wrap > pre.out-head {
+  padding-bottom: 0;
+}
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold + pre.out-tail {
+  padding-top: 0;
+}
+/* Show less at the top right of an unfolded output, the lines going round it, and beside the count. */
+body[data-agent="Claude Code"] .tool-out .out-less {
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: var(--small);
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+body[data-agent="Claude Code"] .tool-out .out-less:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+body[data-agent="Claude Code"] .tool-out .out-less-top {
+  float: right;
+  margin: -3px -6px -8px 6px;
+}
+/* An unfolded line longer than the rows the presses show, cut to them. */
+body[data-agent="Claude Code"] .tool-out.out-lined .out-rows {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--rows);
+  overflow: hidden;
+}
