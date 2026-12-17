@@ -76,6 +76,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels } = require('./src/host/models');
+const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
@@ -321,10 +322,13 @@ function start(context, log, gate, channel, core) {
   /* After a download the backend finds OpenCode on its next start; refound() then reads again what this window could
      not learn without it: whether Rename works, the version and the list. */
   const fetcher = createOpenCodeDownload({ vscode, ask, tell, log, done: (r) => refound(r) });
-  /* Many who use these pages never use OpenCode. So OpenCode is offered for download, and the session list says it is
-     missing, only once a conversation started or opened here is OpenCode's, never because a list read in the
-     background found no OpenCode. */
+  /* Many who use these pages never use OpenCode. So OpenCode is offered for download only once a conversation started
+     or opened here is OpenCode's, never because a list read in the background found no OpenCode. The session list
+     says it is missing then too, and also where OpenCode is wanted (src/host/opencode-wanted.js): it is the agent of
+     new conversations or of the model setting, it kept conversations on this machine, or a window of this machine
+     started or opened one of its conversations before, as OpenCode Agent Plus's list said at once. */
   let openCodeUsed = false;
+  const wantedOpenCode = () => openCodeWanted({ config: vscode.workspace.getConfiguration(brand.prefix), memo: context.globalState });
   /* The same for Codex: the session list says its program is missing (engine-source.js) once a conversation started or
      opened here is Codex's. */
   let codexUsed = false;
@@ -347,7 +351,7 @@ function start(context, log, gate, channel, core) {
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
-    if (!openCodeUsed) { openCodeUsed = true; if (sessionListChanged) sessionListChanged(); }
+    if (!openCodeUsed) { openCodeUsed = true; noteOpenCodeWanted(context.globalState); if (sessionListChanged) sessionListChanged(); }
     if (e && e.code === 'notFound') fetcher.offer(e);
   };
   /* Each engine's EngineContext (src/engines/contract.js). */
@@ -3494,7 +3498,7 @@ function start(context, log, gate, channel, core) {
     timeZone: () => timeZone,
     canDownload: () => require('./src/opencode/download').available(),
     configuredOpenCode: openCodeConfigured,
-    missingNoted: () => openCodeUsed,
+    missingNoted: () => openCodeUsed || wantedOpenCode(),
     commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
