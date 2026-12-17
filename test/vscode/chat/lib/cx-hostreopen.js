@@ -1,0 +1,110 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Codex conversation started in a window whose conversations run in the conversation host
+ * (agentTower.chat.runInBackground), answered, its tab closed while the host keeps it, then opened again with no
+ * message sent, from its id as the session list opens a row and with Reopen Closed Conversation, for
+ * test/vscode/chat/run.js (step cx-hostreopen). Its last activity as the window has it, which the session list's row
+ * takes when it is later than Codex's (chat/src/host/engine-source.js toSession) and shows as its time and its hover's
+ * Last active, stays that of its last reply, not the moment it opened again; read at once and again a few seconds on.
+ * A window of its own, with a home of its own, so that its host is its own; its Codex channel is the stand-in
+ * app-server (test/fake-codex-app-server.js). The window and its host are stopped at the end.
+ */
+const path = require('path');
+const { hostProcesses } = require('./agent-host');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const SCHEME = 'agent-tower-chat';
+const EDITOR = '#workbench\\.parts\\.editor';
+/* How long the tab stays closed before it opens again: long enough that a time taken at the opening is told apart. */
+const CLOSED_MS = 8000;
+
+/* The user settings of the step's window. */
+function settings(log) {
+  return {
+    'agentTower.chat.runInBackground': true,
+    'agentTower.chat.engine': 'codex',
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: log } }],
+  };
+}
+
+/* t: { check, shot, until, sleep, frameWith, open, home }: open() the step's window, as lib/window.js open() returns it
+   with ext() for the chat's handle, on home `home` with the user settings of settings(). */
+async function run(t) {
+  const { check, shot, until, sleep, frameWith, home } = t;
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const base = path.join(home, '.agent-tower');
+  const d = dirs(base);
+  let w = null;
+  try {
+    w = await t.open();
+    const { page, call, ext } = w;
+    if (!check(await ext('return api.test.usesHost();').catch(() => false), 'cx-hostreopen: the window\'s conversations run in the conversation host')) return;
+    const activeId = () => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return t && t.input instanceof vscode.TabInputCustom && String(t.input.uri.scheme) === ${JSON.stringify(SCHEME)} ? String(t.input.uri.path).replace(/^\\/+/, '').split('/')[0] : null;`).catch(() => null);
+    const snap = (id) => ext('return api.test.snapshot(arg);', id).catch(() => null);
+    const listed = async (id) => ((await ext('return api.test.conversations();').catch(() => [])) || []).find((c) => c && c.sessionId === id) || null;
+
+    /* A new Codex conversation in a tab, answered once. */
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+    const standbyId = await until(activeId, 30000);
+    const chat = standbyId ? await frameWith(page, 'body[data-agent="Codex"] #input', 30000, standbyId) : null;
+    if (!check(!!chat, 'cx-hostreopen: New Codex Conversation opens a Codex tab', { standbyId })) return;
+    await chat.fill('#input', 'Hello from a background window');
+    await chat.press('#input', 'Enter');
+    const done = await until(async () => {
+      const id = await activeId();
+      const s = id && id !== standbyId ? await snap(id) : null;
+      return s && s.activity !== 'working' && s.activity !== 'waiting' && Number(s.lastReplyAt) > 0 ? { id, s } : null;
+    }, 40000);
+    if (!check(!!done, 'cx-hostreopen: the conversation the message starts answers it', done)) return;
+    const id = done.id;
+    await sleep(1500);
+    const before = await snap(id);
+    const last = Math.max(Number(before && before.lastUserAt) || 0, Number(before && before.lastReplyAt) || 0);
+    /* Its last message or reply, give or take a second for the events that close its turn. */
+    const near = (at) => Number(at) > 0 && Math.abs(Number(at) - last) <= 1000;
+
+    /* Its tab closed; the host keeps the conversation. */
+    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await until(async () => !(await snap(id)), 15000);
+    await sleep(CLOSED_MS);
+    const reads = async (how) => {
+      const opened = Date.now();
+      const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000, id);
+      if (!check(!!f, `cx-hostreopen: ${how} opens it again in a tab`)) return;
+      const first = await until(async () => { const s = await snap(id); return s && Number(s.lastActiveAt) > 0 ? s : null; }, 15000);
+      const row = await listed(id);
+      check(!!first && near(first.lastActiveAt) && !!row && near(row.lastActiveAt) && last < opened - CLOSED_MS / 2,
+        `cx-hostreopen: ${how}, with no message sent, its last activity is its last reply, not the moment it opened again`,
+        { lastActiveAt: first && first.lastActiveAt, listed: row && row.lastActiveAt, want: last, opened });
+      await sleep(5000);
+      const later = await snap(id);
+      check(!!later && near(later.lastActiveAt), `cx-hostreopen: ${how}, it is still so a few seconds on`, { lastActiveAt: later && later.lastActiveAt, want: last });
+    };
+    /* From its id, as the session list opens its row. */
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
+    await reads('opened from its id');
+    await page.mouse.move(2, 450);
+    await shot('cxhr1-reopened', { on: page, features: ['codex reopened time in the host'], part: EDITOR,
+      expect: 'A Codex conversation tab with the message "Hello from a background window" and the stand-in\'s reply under it (thinking, a command, a changed file and its text); nothing sent since, and its message box is empty and ready for a message.' });
+    /* Closed again, and back with Reopen Closed Conversation. */
+    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await until(async () => !(await snap(id)), 15000);
+    await sleep(CLOSED_MS);
+    await call('return vscode.commands.executeCommand("agentTower.reopenClosedConversation");').catch(() => {});
+    await reads('Reopen Closed Conversation');
+  } finally {
+    if (w) await w.close().catch(() => {});
+    await askHost('stop', { d }).catch(() => null);
+    await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    await sleep(300);
+  }
+}
+
+module.exports = { run, settings };
