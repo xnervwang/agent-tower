@@ -9804,20 +9804,25 @@
      The log is the panels' list of messages: a region named for the session (Conversation on Codex's page) that a
      click on its empty room, or Tab once the conversation has a row (paintLogStop), gives the focus to, with no ring
      (chat.css). A press on it that brings the focus back counts as nothing focused on a Claude Code or OpenCode page,
-     as on Claude Code's panel, and keeps it there on Codex's, as on Codex's panel. */
+     as on Claude Code's panel, and keeps it there on Codex's, as on Codex's panel. A press on words selected in the
+     log keeps the focus where the press put it, as Claude Code's panel leaves a selection of the page's words alone.
+     Nor does anything move once the right button has gone down or a menu has been asked for since the page lost the
+     focus: VS Code opens its menu for the page over it, and taking the focus from there would shut that menu and drop
+     the words selected for it. Once the menu is gone, VS Code gives the page the focus back, which goes as above. */
   log.tabIndex = 0;
   log.setAttribute('role', 'region');
   log.setAttribute('aria-label', AGENT === 'Codex' ? 'Conversation' : `${AGENT} session`);
   paintLogStop();
   const lastFocus = { place: '', el: null };
-  let pressedAt = -1, leftAt = 0;
+  let pressedAt = -1, menuAt = -1, leftAt = 0;
   document.addEventListener('focusin', (e) => {
     const t = e.target;
     if (t === input) { lastFocus.place = 'box'; lastFocus.el = null; return; }
     if (t && typeof t.closest === 'function' && t.closest('.cc-place-cover')) { lastFocus.place = 'card'; lastFocus.el = null; return; }
     if (waitingAsk(t)) { lastFocus.place = 'card'; lastFocus.el = t; }
   });
-  window.addEventListener('pointerdown', () => { pressedAt = performance.now(); }, true);
+  window.addEventListener('pointerdown', (e) => { pressedAt = performance.now(); if (e.button === 2) menuAt = pressedAt; }, true);
+  window.addEventListener('contextmenu', () => { menuAt = performance.now(); }, true);
   window.addEventListener('blur', () => { leftAt = performance.now(); });
   window.addEventListener('focus', () => { setTimeout(focusBack, 0); });
   /* The request still waiting whose card holds `at`, or with no `at` the first one waiting: a permission request, a
@@ -9833,11 +9838,16 @@
   /* Whether `x` is on the page, shown and enabled, so that it can take the focus; `canFocusIn`, whether dialog `d` is shown. */
   const canFocus = (x) => !!x && x.isConnected && !x.hidden && !x.disabled && x.getClientRects().length > 0;
   const canFocusIn = (d) => !d.hidden && d.getClientRects().length > 0;
+  /* Whether words in the log are selected: a selection of some length that starts or ends there. */
+  const selectedInLog = () => {
+    const s = document.getSelection();
+    return !!s && s.type === 'Range' && (log.contains(s.anchorNode) || log.contains(s.focusNode));
+  };
   function focusBack() {
-    if (!document.hasFocus()) return;
+    if (!document.hasFocus() || menuAt > leftAt) return;
     const at = document.activeElement;
     const pressed = pressedAt > leftAt;
-    if (at && at !== document.body && at !== document.documentElement && !(at === log && pressed && AGENT !== 'Codex')) return;
+    if (at && at !== document.body && at !== document.documentElement && !(at === log && pressed && AGENT !== 'Codex' && !selectedInLog())) return;
     if ([...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
     const waiting = waitingAsk();
     if (AGENT === 'Codex') {
