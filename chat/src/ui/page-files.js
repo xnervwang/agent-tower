@@ -96,6 +96,9 @@ const STYLES = Object.freeze([
   /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
      to. */
   ['media', 'claude-read-lines.css'],
+  /* A Claude Code Read's row that opens nothing, after chat.css, whose pointer for a call's head it replaces, and
+     claude-file-name-link.css, whose link it adds the keyboard's ring to. */
+  ['media', 'claude-read-row.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
@@ -248,6 +251,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
   ['media', 'claude-read-lines.js'],
+  ['media', 'claude-read-row.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */

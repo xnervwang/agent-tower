@@ -4582,6 +4582,12 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* A Claude Code Read's row that opens nothing, as the Claude Code panel's new look draws it, for a read of part of a
+       file, of the whole, of an empty file and of a range, and one that failed with and without the panel's sentence:
+       its head no button and no tab stop, no arrow pointed at, a click on it changing nothing, no input under it, its
+       file's name a link that Tab reaches and Enter opens, in a dark, a light and a high contrast theme, on the stand-in
+       claude program (lib/claude-read-row.js). */
+    if (!real && step('claude-read-row')) await require('./lib/claude-read-row').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
