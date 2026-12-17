@@ -2531,7 +2531,11 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
+      /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
+         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the count it held then
+         (`stale`), which the turn's own end may report again, does not count. */
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: s.contextUsed } } : {};
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
     /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
@@ -2603,6 +2607,7 @@ function reduce(s, ev, now) {
          it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
       s = { ...s, contextUsed: used, retry: null };
+      if (s.ringReset && used > 0 && used !== s.ringReset.stale) s = { ...s, ringReset: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
@@ -2967,6 +2972,7 @@ function head(s) {
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
     contextDetail: s.contextDetail || null,
+    ...(s.ringReset ? { contextReset: true } : {}),
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
     windowFrom: s.meter ? s.meter.windowFrom || null : null,
