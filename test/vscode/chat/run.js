@@ -5168,6 +5168,10 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* Bypass permissions picked on a Claude Code page whose program started before the setting allowed it: the
+       program refuses, the mode stays, the conversation gets Claude Code's line and the program keeps running
+       (lib/claude-bypass-refused.js). */
+    if (!real && step('claude-bypass-refused')) await require('./lib/claude-bypass-refused').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
