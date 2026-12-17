@@ -277,11 +277,15 @@
     const mac = /Macintosh/.test(String(win.navigator && win.navigator.userAgent));
     const sizes = () => {
       const s = win.getComputedStyle(doc.body);
-      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13];
+      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13,
+        parseFloat(s.getPropertyValue('--cc-chosen-code-size')) || 0];
     };
-    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words'. */
+    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words';
+       both the size the user chose for the chat's code where there is one, the size the lines are drawn at then
+       (chat.css .tool-diff.cc-row). */
     const sized = (s, width) => {
-      const [editor, page] = sizes();
+      const [editor, page, chosen] = sizes();
+      if (chosen > 0) return { width, fontSize: chosen, wordSize: chosen };
       return { width, fontSize: lineFont(editor, page, mac), wordSize: wordFont(editor, page, mac, width, !!(s.opts && s.opts.notApplied)) };
     };
     const widthNow = (box, s) => (s.measured ? s.width : box.clientWidth || (widthOf ? widthOf(box) : 0) || 0);
