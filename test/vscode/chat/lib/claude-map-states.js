@@ -16,6 +16,7 @@
  * without a compaction, a plan or a command run by the program; the theme and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
 const GREEN = 'rgb(34, 197, 94)';
@@ -142,7 +143,7 @@ async function run(t) {
     await c.f.evaluate(place);
     for (const [tag, name] of THEMES) {
       await theme(name);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const calm = await when((r) => r.theme === tag && !!r.line);
       check(!!calm && calm.line !== calm.primary || tag === 'hc', `${tag}: a compaction's line off the pointer is in its quiet ink, not the primary one`, calm || await now());
       await c.f.hover('#ms-compaction > .compaction-line');
@@ -155,7 +156,7 @@ async function run(t) {
       const n = bar && bar.name;
       check(!!n && n.weight === '600' && Math.abs(n.size - bar.chatSize * 0.9) <= 0.5 && n.family === bar.editorFamily,
         `${tag}: a slash command's name in a message is semibold, in the editor's font at nine tenths of the words' size`, bar || await now());
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.fill('#input', '/tasks');
       await c.f.press('#input', 'Enter');
       const map = await when((r) => r.theme === tag && r.open && !!r.ring);
