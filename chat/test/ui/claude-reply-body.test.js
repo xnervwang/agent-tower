@@ -152,3 +152,10 @@ test('the media query holds only the narrow buttons', () => {
   const qs = [...strip(BODY).matchAll(/@media\s*([^{]+)\{/g)].map((x) => x[1].trim());
   assert.deepEqual(qs, ['(max-width: 380px)']);
 });
+
+test("on a Claude Code or OpenCode page a table's box is measured again for its fade once it has a size", () => {
+  const m = /function wrapTables\(target\) \{([\s\S]*?)\n  \}\n/.exec(CHAT_JS);
+  assert.ok(m, 'chat.js wraps a reply\'s tables');
+  assert.match(m[1], /requestAnimationFrame\(fade\);/);
+  assert.match(m[1], /if \(AGENT !== 'Codex' && typeof ResizeObserver === 'function'\) new ResizeObserver\(fade\)\.observe\(scroll\);/);
+});

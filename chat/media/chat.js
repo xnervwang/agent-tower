@@ -3243,6 +3243,9 @@
       };
       scroll.addEventListener('scroll', fade, { passive: true });
       requestAnimationFrame(fade);
+      /* A reply is often put in the log after that frame, its table then measuring nothing; on a Claude Code or
+         OpenCode page the box is measured again once it has a size, and whenever that changes. */
+      if (AGENT !== 'Codex' && typeof ResizeObserver === 'function') new ResizeObserver(fade).observe(scroll);
       scroll.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();

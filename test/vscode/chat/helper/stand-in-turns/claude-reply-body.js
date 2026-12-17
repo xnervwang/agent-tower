@@ -16,7 +16,8 @@ const BIG = 'body-big.png';
 const TEXT = 'body-notes.txt';
 
 function reply(cwd) {
-  const wide = Array.from({ length: 9 }, (_, i) => `column-${i + 1}-with-a-long-name`);
+  /* Words with no place to break, so that the table cannot narrow to the reply by wrapping its cells. */
+  const wide = Array.from({ length: 9 }, (_, i) => `Columnnumber${i + 1}withalongname`);
   return [
     'BODY-FIRST the first paragraph of this reply is long enough to run over more than one line of the reply at the width the chat is opened at, so its width is that of its lines.',
     '',
@@ -24,7 +25,7 @@ function reply(cwd) {
     '',
     `| ${wide.join(' | ')} |`,
     `| ${wide.map(() => '---').join(' | ')} |`,
-    `| ${wide.map((w) => w.replace('column', 'cell')).join(' | ')} |`,
+    `| ${wide.map((w) => w.replace('Column', 'Cell')).join(' | ')} |`,
     '',
     '```',
     'plain words in a block',
