@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * A Codex page's request card and shell call's row drawn as the other pages draw them, after the Claude Code panel's
- * new look:
+ * A Codex page's request card and shell call row, drawn the way the other pages draw them with the Claude Code
+ * panel's new look:
  *
- *   - the request card's frame, title and fold button (claude-look.css, the request card) and the card's room and its
- *     command box's heights (claude-command-cap.css) reach every page, and the card on a Codex page is given the tokens
- *     they are worked out from; codex-timeline.css no longer places the fold button in the title on a Codex page;
- *   - a shell call's exit code pill, its failed box's edge in a high contrast theme and the arrows on the rows a
- *     wrapped command runs onto (claude-call-marks.css) reach a Codex page's shell call, whose row is given the error
- *     inks they take (claude-error-ink.css, claude-edit-failure.css), and chat.js marks a command without a line break
- *     on every page;
- *   - a character that turns the text's direction in a shell call's command is boxed on a Codex page too
- *     (claude-call-parts.css), in the edge command-odd.css gives that row.
+ *   - The request card's frame, title and fold button (claude-look.css, the request card), the card's spacing and its
+ *     command box's heights (claude-command-cap.css) apply on every page, and the card on a Codex page gets the
+ *     tokens they are computed from. codex-timeline.css does not place the fold button in the title on a Codex page.
+ *   - A shell call's exit code pill, its failed box's edge in a high contrast theme and the arrows on the rows a
+ *     wrapped command runs onto (claude-call-marks.css) apply to a Codex page's shell call, whose row gets the error
+ *     inks those rules use (claude-error-ink.css, claude-edit-failure.css). chat.js marks a command without a line
+ *     break on every page.
+ *   - A character that changes the text's direction in a shell call's command is boxed on a Codex page too
+ *     (claude-call-parts.css), with the edge that command-odd.css gives that row.
  *
- * Claude Code and OpenCode pages keep each rule as it was: a `:not([data-agent="Codex"])` becomes `[data-agent]`, of the
- * same weight, and the items added for a Codex page are new items in a selector list.
+ * On Claude Code and OpenCode pages each rule keeps its specificity: `[data-agent]` weighs the same as
+ * `:not([data-agent="Codex"])`, and each part for a Codex page is an extra entry in a selector list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ const decl = (body, prop) => {
   return m ? m[1].trim() : null;
 };
 
-test('the request card\'s frame, title and fold button reach a Codex page', () => {
+test('the request card\'s frame, title and fold button apply on a Codex page', () => {
   const all = rules(read('claude-look.css'));
   const card = all.filter((r) => r.sels.some((s) => /\.permission(\.folded)?:not\(\.settled\)( \.perm-(title|fold)\b|:focus-within|$)/.test(s)) && !onlyTokens(r.body));
   const frame = card.find((r) => decl(r.body, 'border-radius') === '12px' && decl(r.body, 'box-shadow') === 'var(--cc-card-shadow)');
@@ -74,7 +74,7 @@ test('the request card\'s frame, title and fold button reach a Codex page', () =
   }
 });
 
-test('a Codex page\'s request card is given the tokens of the card\'s look', () => {
+test('a Codex page\'s request card gets the tokens of the card\'s look', () => {
   const all = rules(read('claude-look.css'));
   const tokens = all.filter((r) => onlyTokens(r.body) && r.sels.some((s) => /\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s)));
   assert.ok(tokens.length >= 9, 'token rules with a Codex shell row: ' + tokens.length);
@@ -87,7 +87,7 @@ test('a Codex page\'s request card is given the tokens of the card\'s look', () 
   function r0(r, p) { return decl(r.body, p) !== null; }
 });
 
-test('codex-timeline.css no longer places the fold button in the title of a Codex page\'s card', () => {
+test('codex-timeline.css does not place the fold button in the title of a Codex page\'s card', () => {
   const all = rules(read('codex-timeline.css'));
   for (const r of all) for (const s of r.sels) {
     assert.ok(!/\.perm-fold/.test(s), s + ' draws the fold button its own way');
@@ -98,7 +98,7 @@ test('codex-timeline.css no longer places the fold button in the title of a Code
   }
 });
 
-test('the card\'s room and its command box\'s heights reach a Codex page', () => {
+test('the card\'s spacing and its command box\'s heights apply on a Codex page', () => {
   const all = rules(read('claude-command-cap.css'));
   const room = all.filter((r) => /max-height|--room|--rows|--around|--command-height|--command-share|flex-shrink|flex/.test(r.body) && !r.sels.some((s) => /scrollbar|perm-row|cap-row/.test(s)));
   const card = room.find((r) => decl(r.body, '--room'));
@@ -129,7 +129,7 @@ test('a Codex page\'s shell call has the exit code pill, the failed edge and the
   for (const r of wrap) assert.ok(r.sels.every((s) => s.startsWith('body[data-agent] .tool.cc-shell ')), r.sels.join(', '));
 });
 
-test('a Codex page\'s shell call\'s row is given the error inks its exit code takes', () => {
+test('a Codex page\'s shell call row gets the error inks its exit code pill uses', () => {
   for (const [name, props] of [['claude-error-ink.css', ['--cc-error', '--cc-error-text']], ['claude-edit-failure.css', ['--ef-error-mark', '--ef-error-label']]]) {
     const all = rules(read(name)).filter((r) => onlyTokens(r.body) && props.some((p) => decl(r.body, p)));
     assert.ok(all.length >= 3, name + ': ' + all.length);
@@ -139,7 +139,7 @@ test('a Codex page\'s shell call\'s row is given the error inks its exit code ta
   }
 });
 
-test('the odd characters in a Codex page\'s shell command are boxed in the edge command-odd.css gives its row', () => {
+test('the odd characters in a Codex page\'s shell command are boxed with the edge that command-odd.css gives its row', () => {
   const odd = rules(read('command-odd.css')).find((r) => decl(r.body, '--cc-odd-character-border'));
   assert.ok(odd.sels.includes('body[data-agent="Codex"] .tool.cc-shell'), odd.sels.join(', '));
   assert.ok(odd.sels.includes('body:not([data-agent="Codex"])'));

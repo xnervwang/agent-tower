@@ -4,22 +4,22 @@
 
 'use strict';
 /*
- * A Codex page's request card answers drawn as the other pages draw theirs, after the Claude Code panel's new look
- * (claude-look.css): 4px apart and 8px under the question (8px apart in a high contrast theme), each 28px high with
- * its number in the first 16px, medium weight, corners of 6px, the lit one in the main button's colours inside a ring
- * of the page's accent, Esc at the right of the answer that declines in the quiet ink; a high contrast theme frames
- * every answer and rings the one with the focus. The words on them stay Codex's own (chat.js paintChoices).
+ * A Codex page's request card answers, drawn the way the other pages draw theirs with the Claude Code panel's new
+ * look (claude-look.css): 4px apart and 8px under the question (8px apart in a high contrast theme), each 28px high
+ * with its number in the first 16px, medium weight, 6px corners, the lit one in the main button's colours inside a
+ * ring of the page's accent, and Esc in the quiet ink at the right of the answer that declines; a high contrast theme
+ * frames every answer and rings the one with the focus. The words on them are Codex's own (chat.js paintChoices).
  *
- * A Codex card that opens a link keeps its own side by side answers (codex-timeline.css): the opened rules leave out
- * `.cx-link`. The parts of a request card a Codex card never has keep their rules for the other pages alone: the
- * words of the second of the common three answers with its place and its arrow (chat.js putGrant, which a card of
- * the agent's own answers does not reach, and the arrow only with Claude Code's request card), the menu of places
- * (Claude Code's request card alone opens it) and the box for words to deny with (only an agent that takes them has
- * it, and Codex takes none).
+ * A Codex card that opens a link keeps its own side by side answers (codex-timeline.css): the shared rules leave out
+ * `.cx-link`. The parts of a request card that a Codex card never has keep rules for the other pages only: the words
+ * of the second of the three common answers, with its place and its arrow (chat.js putGrant, which a card of the
+ * agent's own answers does not reach, and the arrow only with Claude Code's request card), the menu of places (only
+ * Claude Code's request card opens it) and the deny message box (only an agent that takes a deny message has it, and
+ * Codex takes none).
  *
- * Claude Code and OpenCode pages keep each rule as it was: a `:not([data-agent="Codex"])` becomes `[data-agent]` and a
- * `:not(.settled)` becomes `:not(.settled, .cx-link)`, both of the same weight, and no page but a Codex one has
- * `.cx-link`.
+ * On Claude Code and OpenCode pages the shared rules keep their specificity: `[data-agent]` weighs the same as
+ * `:not([data-agent="Codex"])`, and `:not(.settled, .cx-link)` the same as `:not(.settled)`; no page but a Codex one
+ * has `.cx-link`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,21 +94,21 @@ function weight(sel) {
 }
 
 /* The rules of claude-look.css for a request card's answers themselves: not for the words, place and arrow of the
-   second of the common three, not for the box for other words, not for a Claude Code page alone. */
+   second of the three common answers, not for the deny message box, not for a Claude Code page alone. */
 const PARTS_NOT_ON_CODEX = /\.perm-words|\.perm-place|\.perm-more|allowSession|\.perm-deny-row|contenteditable|\[data-agent="Claude Code"\]/;
 const answerRules = (css) => rules(css).flatMap((r) => r.sels.filter((s) => /\.permission\b/.test(s) && /\.perm-actions\b/.test(s)
   && !PARTS_NOT_ON_CODEX.test(s)).map((s) => ({ sel: s, body: r.body })));
 
-test('the answers of a request card reach a Codex page in claude-look.css, but for a Codex card that opens a link', () => {
+test('claude-look.css draws a request card\'s answers on a Codex page too, except on a Codex card that opens a link', () => {
   const found = answerRules(read('claude-look.css'));
   assert.equal(found.length, 17, `the rules for the answers: ${found.map((x) => x.sel).join('\n')}`);
   for (const { sel } of found) {
-    assert.ok(!sel.includes(NOT_CODEX), `still not on a Codex page: ${sel}`);
+    assert.ok(!sel.includes(NOT_CODEX), `leaves a Codex page out: ${sel}`);
     assert.match(sel, /^body(\.vscode-high-contrast)?\[data-agent\](:not\(\.vscode-high-contrast\))? \.permission:not\(\.settled, \.cx-link\) \.perm-actions/, sel);
   }
 });
 
-test('each opened rule for the answers weighs as it did, so Claude Code and OpenCode pages draw them as before', () => {
+test('each shared rule for the answers weighs the same as its selector with :not([data-agent="Codex"]) and :not(.settled)', () => {
   for (const { sel } of answerRules(read('claude-look.css'))) {
     const before = sel.replace(/^body\[data-agent\]/, `body${NOT_CODEX}`)
       .replace(/^body\.vscode-high-contrast\[data-agent\]/, `body.vscode-high-contrast${NOT_CODEX}`)
@@ -119,7 +119,7 @@ test('each opened rule for the answers weighs as it did, so Claude Code and Open
   assert.deepEqual(weight('body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]'), [0, 5, 2]);
 });
 
-test('the answers keep the drawing of the Claude Code panel\'s new look, which a Codex page now takes', () => {
+test('the answers are drawn with the Claude Code panel\'s new look, on a Codex page too', () => {
   const all = rules(read('claude-look.css'));
   const body = (sel) => { const r = all.find((x) => x.sels.includes(sel)); assert.ok(r, sel); return r.body; };
   const P = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
@@ -165,7 +165,7 @@ test('a Codex card that opens a link keeps its own answers, side by side', () =>
   }
 });
 
-test('the parts a Codex card never has keep their rules for the other pages, and chat.js still makes none of them there', () => {
+test('the parts a Codex card never has keep rules for the other pages only, and chat.js makes none of them on a Codex page', () => {
   const css = read('claude-look.css');
   const kept = rules(css).flatMap((r) => r.sels).filter((s) => (/\.permission\b/.test(s) && /\.perm-words|\.perm-place|\.perm-more|\.perm-deny-row/.test(s)) || /^body[^ ]* \.cc-place-(menu|item|check)/.test(s));
   assert.ok(kept.length >= 30, `${kept.length}`);
@@ -176,13 +176,13 @@ test('the parts a Codex card never has keep their rules for the other pages, and
   assert.match(js, /const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\)/);
   /* Claude Code's request card, which opens the menu of places, on a Claude Code page alone. */
   assert.match(js, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard/);
-  /* The box for words to deny with, shown only for an agent that takes them, which Codex does not. */
+  /* The deny message box, shown only for an agent that takes a deny message (Codex does not). */
   assert.match(js, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/);
   const panel = fs.readFileSync(path.join(SRC, 'ui', 'chat-panel.js'), 'utf8');
   assert.match(panel, /const DENY_MESSAGE_ENGINES = new Set\(\['claude'(?:, 'opencode')?\]\);/);
 });
 
-test('a Codex card\'s Deny says Esc at its right, which the opened rule draws', () => {
+test('a Codex card\'s Deny shows Esc at its right, drawn by the shared rule', () => {
   const js = read('chat.js');
   assert.match(js, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);\s*if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);
 });

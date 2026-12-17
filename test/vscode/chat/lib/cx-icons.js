@@ -4,22 +4,19 @@
 
 'use strict';
 /*
- * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
- * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-composer-menu, cx-safety, cx-cx101toolbar)
- * and for
+ * Codex's own drawings of the icons a Codex page draws too, for the window steps that check them (cx-apprmenu,
+ * cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-composer-menu, cx-safety, cx-cx101toolbar) and for
  * chat/test/ui/codex-panel-cx101icon.test.js, codex-panel-cx101icon2.test.js, codex-panel-cx101goalbar.test.js,
  * codex-panel-cx101messages.test.js, codex-panel-cx101timeline.test.js, codex-panel-cx101toolbar.test.js,
- * codex-panel-cx101icons3.test.js and codex-panel-cx101icons4.test.js: each one's
- * frame (viewBox),
- * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
- * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
- * these.
+ * codex-panel-cx101icons3.test.js and codex-panel-cx101icons4.test.js. Each entry holds the icon's frame (viewBox),
+ * its number of paths, and a digest of the path data and fill rule of each path, in order. A drawing read off the
+ * page, as markup or as a mask's url(), is the same icon when its frame, path count and digest match these.
  */
 const crypto = require('crypto');
 
 const OFFICIAL = Object.freeze({
   /* The approval mode's menu, Codex's permissions dropdown: Ask for approval's hand, Approve for me's shield with a
-     prompt in it, Full access's shield with an exclamation mark, Custom's gear, and a named profile's, the same gear. */
+     prompt in it, Full access's shield with an exclamation mark, Custom's gear, and the same gear for a named profile. */
   ask: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'ee6d881655126e0c' }),
   autoReview: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '9c5c33564423e3be' }),
   fullAccess: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '1483b94f51395534' }),
@@ -38,7 +35,7 @@ const OFFICIAL = Object.freeze({
   /* The arrow up and out to the right after View changes, in the counts' place while the pointer is on the card's
      head. */
   viewChanges: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'dea4c85376d70799' }),
-  /* The hook before Hook feedback under a hook's feedback. */
+  /* The hook drawn before the "Hook feedback" label under a hook's feedback. */
   hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
   /* The goal's row over the message box: the target before its words (also before Sent as goal under a message), and
      its buttons' trash, pause in a ring, play in a ring and pencil. */
@@ -49,17 +46,17 @@ const OFFICIAL = Object.freeze({
   goalEdit: Object.freeze({ viewBox: '0 0 20 21', paths: 1, digest: 'cada7488f96e7726' }),
   /* The card of a long paste over the message box: four corners round two lines. */
   pastedText: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'e88f5973579a4907' }),
-  /* The spinner Codex draws while something it waits on runs (Undo's while a press is under way): a ring under an arc
-     (the ring drawn at 30%). */
+  /* The spinner Codex shows while it waits for something (Undo shows it while a press is being handled): a ring under
+     an arc, the ring drawn at 30%. */
   spinner: Object.freeze({ viewBox: '0 0 24 24', paths: 2, digest: '7b9a04494a19592f' }),
   /* A blocked turn's suggestions: the arrow curving round to the right before each one (the status line before them
      has `hand`). */
   recourseArrow: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '74ea7fbc5f663e71' }),
-  /* The shield with a prompt in it before how many actions automatic review denied, beside Worked for. */
+  /* The shield with a prompt in it, before the count of actions automatic review denied, next to Worked for. */
   denied: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: '8187c7c93743ce25' }),
-  /* The × of the message box's cards, a paste's, a selection's and a whole file's: a 12px cross. */
+  /* The × that removes a card over the message box (a paste, a selection or a whole file): a 12px cross. */
   remove: Object.freeze({ viewBox: '0 0 12 12', paths: 1, digest: '03c639dea8acdca1' }),
-  /* The check in a ring before Goal achieved in … under the turn that achieved a goal. */
+  /* The check in a ring before "Goal achieved in …", shown under the turn that met the goal. */
   achieved: Object.freeze({ viewBox: '0 0 16 16', paths: 2, digest: '041ffcc3bf2f84c3' }),
   /* The row under the message box: IDE context's pointer with the rays of a click, Plan's light bulb with rays and
      Goal's target with an arrow in it, 16px. */

@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The goal bar of a Codex conversation (media/goal-bar.js) as Codex's own panel draws its goal's row: its target and
- * its buttons' icons are Codex's drawings at 14px, and so is the mark of Sent as goal under a message; the row's room
- * is Codex's (10px inside the edges, the target 8px before the words, 24px buttons 4px apart, 8px between the words
- * and the buttons), so that the words have as much room as on Codex's panel at the same width; the figure is in the
- * box that is cut short, after the objective; and Work locally's row stays as far under the goal's as on Codex's.
+ * The goal bar of a Codex conversation (media/goal-bar.js), drawn like the goal's row on Codex's own panel. Its target
+ * and its buttons' icons are Codex's drawings at 14px, and so is the mark of Sent as goal under a message. The row's
+ * spacing is Codex's (10px inside the edges, the target 8px before the words, 24px buttons 4px apart, 8px between the
+ * words and the buttons), so its words get as much room as on Codex's panel at the same width. The figure sits after
+ * the objective in the box that is cut short, and Work locally's row stays as far under the goal's as on Codex's.
  *
- * Codex's readings the numbers come from, at 18 page widths from 262 to 786 in six themes: the panel's edges 21px in
- * from the page's, the goal's words starting at 54 and their box ending 120px before the page's right edge; the
+ * The numbers come from Codex's panel measured at 18 page widths from 262 to 786 in six themes: the panel's edges 21px
+ * in from the page's, the goal's words starting at 54 and their box ending 120px before the page's right edge; the
  * target 14px at 32; the buttons' icons 14px, 28px apart, 5px inside their buttons; the panel's top edge 7px over the
  * label's; Sent as goal's mark 14px, 8px before its words.
  */
@@ -51,7 +51,7 @@ const ruleOf = (css, selector) => {
   assert.ok(at >= 0, `a rule for ${selector}`);
   return css.slice(at + 1, css.indexOf('}', at) + 1);
 };
-/* A length a rule gives `prop`, in pixels: one value, or the list of a shorthand's values. */
+/* The pixel length `rule` gives `prop`: one number, or a list of numbers for a shorthand. */
 const px = (rule, prop) => {
   const m = new RegExp(`(?:^|[;{\\s])${prop}:\\s*([^;}]+)`).exec(rule);
   assert.ok(m, `${prop} in ${rule.slice(0, 40)}`);
@@ -106,7 +106,7 @@ test("Sent as goal's mark under a message is Codex's target at 14px, 8px before 
   assert.doesNotMatch(css, /\.sent-goal \.codicon \{/, 'no 12px codicon rule left for it');
 });
 
-test("the bar's room is Codex's row's, so that its words have Codex's room at the same width", () => {
+test("the bar's spacing is Codex's, so its words get as much room as on Codex's panel at the same width", () => {
   const css = styleOf();
   const bar = ruleOf(css, '.goal-bar');
   const [padTop, padSide, padBottom = padTop] = [].concat(px(bar, 'padding'));
@@ -132,7 +132,7 @@ test("the bar's room is Codex's row's, so that its words have Codex's room at th
   assert.strictEqual(px(ruleOf(css, '.goal-bar .goal-figure'), 'margin-left'), 6, 'the figure 6px after the objective');
 });
 
-test('the figure is in the box that is cut short, after the objective, so that a narrow bar cuts it off after the label', () => {
+test('the figure follows the objective in the words\' box, which is cut short, so a narrow bar cuts the figure off after the label', () => {
   const css = styleOf();
   const text = ruleOf(css, '.goal-bar .goal-text');
   for (const part of [/flex: 1 1 0;/, /min-width: 0;/, /display: flex;/, /overflow: hidden;/, /white-space: nowrap;/]) assert.match(text, part);
@@ -148,9 +148,9 @@ test('the figure is in the box that is cut short, after the objective, so that a
   assert.deepStrictEqual(parts.map((c) => c.textContent.trim()), ['Goal stalled', 'Ship the parser fix with its tests•', '4s']);
 });
 
-test("Work locally's words stay as far under the goal's as on Codex's panel, the row now 4px higher", () => {
+test("Work locally's words stay as far under the goal's as on Codex's panel", () => {
   const css = styleOf();
-  /* The words' box grew from the 20px line to Codex's 28 while the padding went from 6 over and 2 under to 2 and 2: the
-     row is 4px higher, its label where it was. Work locally's button moves up 3 of them. */
+  /* The goal's row is 32px high: Codex's 28px words' box with 2px over and 2px under. Work locally's button sits 7px
+     down in its own row, so that its words keep Codex's distance under the goal's words. */
   assert.strictEqual(px(ruleOf(css, '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), 'margin-top'), 7);
 });

@@ -9,12 +9,13 @@
  *
  *   the menu's edge        two 0.5px rings and Codex's extra large shadow (8px down, 16px soft) round its surface,
  *                          which blurs what it stands over by 8px; its question on 16px lines
- *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, modal and of a fixed
- *                          size, with its title, its three kinds each with a coloured icon, Learn more, Cancel and
- *                          Confirm; the button still the mode in use while it is open; Cancel and a click beside it
- *                          leave the mode, Confirm turns it on, and no VS Code dialog asks
- *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground for its
- *   theme                  ground and the dropdowns' colour for its words
+ *   Full access            picked in the menu, it opens Codex's dialog inside the page, over the dimmed page, modal
+ *                          and of a fixed size, with its title, its three kinds each with a coloured icon, Learn more,
+ *                          Cancel and Confirm. While the dialog is open the button still shows the mode in use; Cancel
+ *                          and a click beside it leave the mode as it was, Confirm turns Full access on, and no VS Code
+ *                          dialog asks
+ *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground as
+ *   theme                  its background and the dropdowns' colour as its text
  *
  * The unit check chat/test/ui/codex-panel-cx101menu.test.js reads the same rules and the page's code for them.
  */
@@ -31,7 +32,7 @@ function readEdge() {
   return { border: s.borderTopWidth, shadow: s.boxShadow, blur: s.backdropFilter || s.webkitBackdropFilter || '', titleLine: title ? getComputedStyle(title).lineHeight : '',
     titleSize: title ? getComputedStyle(title).fontSize : '' };
 }
-/* In the page: the dialog before Full access, if one is open, and the approval mode's button's words. */
+/* In the page: the dialog before Full access, if one is open, and the words on the approval mode's button. */
 function readDialog() {
   const words = document.querySelector('#tools .cx-mode .cx-mode-words');
   const d = document.querySelector('.cx-fa');
@@ -48,8 +49,8 @@ function readDialog() {
     inPage: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, focus: document.activeElement && document.activeElement.className,
     coverTakes: cover ? getComputedStyle(cover).pointerEvents : '', resize: getComputedStyle(d).resize };
 }
-/* In the page: the hover of one of Codex's controls, its ground and words against the theme's foreground and the
-   dropdowns' colour. */
+/* In the page: the hover of one of Codex's controls, with its background and text colours next to the theme's
+   foreground and the dropdowns' colour. */
 function readTip() {
   const tip = document.querySelector('.cx-tip.cx-tip-codex');
   if (!tip) return null;
@@ -69,7 +70,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
   const opened = await cx.codexPage(t);
-  if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab, for its approval mode menu and hovers')) return;
+  if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
   let { chat } = opened;
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return { set: i ? i.globalValue : undefined };').catch(() => null);
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -91,8 +92,8 @@ async function run(t) {
     const edge = await chat.evaluate(readEdge);
     const rings = edge ? (edge.shadow.match(/0px 0px 0px 0\.5px/g) || []).length : 0;
     check(!!edge && edge.border === '0px' && rings === 2 && /0px 8px 16px -4px/.test(edge.shadow) && edge.blur === 'blur(8px)',
-      'the menu has no border, two 0.5px rings and the 8px down, 16px soft shadow round it, and blurs what it stands over by 8px, as Codex\'s', edge);
-    check(!!edge && edge.titleSize === '12px' && edge.titleLine === '16px', 'its question at 12px on 16px lines, as Codex\'s', edge && { size: edge.titleSize, line: edge.titleLine });
+      'the menu has no border, two 0.5px rings, Codex\'s shadow (8px down, 16px blur) and an 8px blur of what is under it', edge);
+    check(!!edge && edge.titleSize === '12px' && edge.titleLine === '16px', 'its question is 12px on 16px lines, as in Codex\'s menu', edge && { size: edge.titleSize, line: edge.titleLine });
     await shot('cx101menu-1-menu', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A new Codex conversation in a tab, its approval mode menu open over the message box\'s row: round corners, a hairline of a slightly lighter shade all round it and a soft shadow under it, no hard border. At its top a grey "How should Codex actions be approved?" and "Learn more", then "Ask for approval" with a check, "Approve for me" and a yellow "Full access", each over a smaller grey line.' });
     await page.keyboard.press('Escape');
@@ -101,7 +102,7 @@ async function run(t) {
     /* Full access: the dialog in the page, then Cancel. */
     const before = await dialogs();
     const d = await pickFull();
-    check(!!d && d.open && d.cover && d.inPage && d.title === 'Turn on Full Access?', 'Full access picked in the menu opens Codex\'s dialog in the page, over the page dimmed', d);
+    check(!!d && d.open && d.cover && d.inPage && d.title === 'Turn on Full Access?', 'picking Full access in the menu opens Codex\'s dialog inside the page, over the dimmed page', d);
     check(!!d && d.button === 'Ask for approval', 'while it is open the button still names the mode in use', d && d.button);
     check(!!d && d.caps.length === 3 && d.caps.map((c) => c.title).join(', ') === 'Files and folders, Terminal commands, Internet and connected apps'
       && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] === 24 && c.iconBox[1] === 24),
@@ -109,7 +110,7 @@ async function run(t) {
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog asks instead', { before, now: await dialogs() });
-    check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal, its dimmed layer taking the clicks beside it, and has no corner to drag its size by', d && { cover: d.coverTakes, resize: d.resize });
+    check(!!d && d.coverTakes === 'auto' && d.resize === 'none', 'it is modal: the dimmed layer takes the clicks beside it, and it cannot be resized', d && { cover: d.coverTakes, resize: d.resize });
     await shot('cx101menu-2-full-access', { features: ['codex-full-access-dialog'], part: EDITOR,
       expect: 'A Codex conversation in a tab, dimmed, with a dialog in the middle of the page: a warning triangle and "Turn on Full Access?", a grey paragraph, a rounded panel with three rows, a blue folder, a grey terminal and a green globe, each before a bold name over a grey line ("Files and folders", "Terminal commands", "Internet and connected apps"), then "This comes with risks like loss or exposure of sensitive data and prompt injection. You can turn this off. Learn more" and at the bottom "Cancel" and a dark red "Confirm" with a warning triangle. Under the dim the toolbar still reads "Ask for approval".' });
     await chat.click('.cx-fa-cancel', { timeout: 5000 }).catch(() => {});
@@ -120,7 +121,7 @@ async function run(t) {
 
     /* A click beside it. */
     const beside = await pickFull();
-    if (check(!!beside, 'Full access picked again opens the dialog again, for a click beside it')) {
+    if (check(!!beside, 'picking Full access again opens the dialog, to try a click beside it')) {
       await chat.click('.cx-fa-cover', { position: { x: 6, y: 6 }, timeout: 5000 }).catch(() => {});
       const shut = await until(async () => { const x = await chat.evaluate(readDialog); return x && !x.open ? x : null; }, 5000);
       await sleep(600);
@@ -130,7 +131,7 @@ async function run(t) {
 
     /* Then Confirm. */
     const again = await pickFull();
-    check(!!again, 'Full access picked again opens the dialog again');
+    check(!!again, 'picking Full access a third time opens the dialog');
     if (again) {
       await chat.click('.cx-fa-confirm', { timeout: 5000 }).catch(() => {});
       const on = await until(async () => { const x = await chat.evaluate(readDialog); return x && !x.open && x.button === 'Full access' ? x : null; }, 10000);

@@ -4,29 +4,29 @@
 
 'use strict';
 /*
- * The rest of the row under a Codex page's message box as Codex's composer footer and the official panel's controls
- * draw it (media/codex-chrome.js, media/codex-chrome.css):
+ * The rest of the row under a Codex page's message box, drawn like Codex's composer footer and the official panel's
+ * controls (media/codex-chrome.js, media/codex-chrome.css):
  *
- *   the approval mode's button   Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear
- *                                edge, its name in 12px words, so 30px wide as its icon alone
- *   one line or the line under   the row on one line only with at least the official panel's 8px between its two
- *                                groups (its ROW_KEEP), else with the line under it; so a page 566 pixels wide, whose
- *                                row holds every part whole with less than that to spare, takes two lines, as the
- *                                official footer does
+ *   the approval mode's button   the size of Codex's permissions button: 28px tall and round, 6px in from a 1px
+ *                                clear edge, its name in 12px words, and 30px wide when it shows only its icon
+ *   one line or two              the row stays on one line only while its two groups keep at least the official
+ *                                panel's 8px between them (its ROW_KEEP), and otherwise takes the line under it. A
+ *                                page 566 pixels wide, whose row fits every part whole with less than 8px to spare,
+ *                                so takes two lines, as the official footer does
  *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
- *                                room for them beside the approval mode's 30px icon; no rule by the window's width for
- *                                IDE context's words, which the row's own width decides
- *   Work locally                 its icon alone on a page no wider than 348px, where Codex's footer, 48px narrower
- *                                than its page, is no wider than the 300px at which Codex gives up the words of its
+ *                                room for them beside the approval mode's 30px icon; IDE context's words depend on
+ *                                the row's own width, with no rule keyed to the window's width
+ *   Work locally                 only its icon on a page no wider than 348px, where Codex's footer, 48px narrower
+ *                                than its page, is no wider than the 300px at which Codex drops the words of its
  *                                smallest controls
- *   the context ring             the share of the window in use after it, a whole percent, as the official panel's
- *                                meter writes it beside its ring
+ *   the context ring             followed by the share of the context window in use, as a whole percent, as the
+ *                                official panel's meter shows it beside its ring
  *   the model's effort           the colour of the model's name under the pointer and while the model's menu is open,
- *                                as a Claude Code page has it
- *   the placeholder              "@ to tag an agent" as the background agents panel shows: with the host's word on the
- *                                sub-agents, as the panel itself decides
+ *                                as on a Claude Code page
+ *   the placeholder              "@ to tag an agent" whenever the background agents panel would show agents, taking
+ *                                the host's word on the sub-agents as the panel does
  *
- * The window steps cx-tl-plan, cx-goalpill, cx-composer-page and cx-apprmenu read the same in a window.
+ * The window steps cx-tl-plan, cx-goalpill, cx-composer-page and cx-apprmenu check the same row in a running window.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -61,9 +61,9 @@ function atRule(css, head) {
 }
 const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m = /^(-?\d+(?:\.\d+)?)px$/.exec(parts[nth] || ''); return m ? Number(m[1]) : NaN; };
 
-/* Codex's permissions button as its page reads in an editor tab (Dark 2026): 30 by 28 as its icon alone at 262 to 440
-   pixels wide, 111.9 by 28 with "Ask for approval" from 500, 6px of padding either side of a 1px clear edge, round,
-   its words 12px. */
+/* Codex's permissions button as measured on its page in an editor tab (Dark 2026): 30 by 28 with only its icon at
+   262 to 440 pixels wide, 111.9 by 28 with "Ask for approval" from 500, 6px of padding either side of a 1px clear
+   edge, round, its words 12px. */
 const OFFICIAL_BUTTON = Object.freeze({ icon: [30, 28], words: [111.9, 28], radius: '9999px', size: '12px' });
 
 /* ---- a page of elements enough for create() ---- */
@@ -173,7 +173,7 @@ const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } fin
 
 /* ---- the approval mode's button ---- */
 
-test("codex-chrome.css: the approval mode's button is Codex's permissions button's size, 28px tall and round, 6px in from a 1px clear edge, 12px words", () => {
+test("codex-chrome.css: the approval mode's button has the size of Codex's permissions button: 28px tall and round, 6px in from a 1px clear edge, with 12px words", () => {
   const box = rule(CHROME, '.cx-mode');
   assert.ok(box, 'a rule for the button');
   assert.equal(value(box, 'box-sizing'), 'border-box', 'its height and width take its edge in');
@@ -185,14 +185,14 @@ test("codex-chrome.css: the approval mode's button is Codex's permissions button
   const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
   const across = 2 * (px(value(box, 'padding'), 1) + px(value(box, 'border')));
   assert.equal(across + icon, OFFICIAL_BUTTON.icon[0], `as its icon alone ${across + icon}px wide, as Codex's ${OFFICIAL_BUTTON.icon[0]}`);
-  /* With its words the button is as much wider than them as Codex's: 111.9 less its 97.9 of words. */
+  /* With its words, the button keeps Codex's room around them: of Codex's 111.9px, 97.9px is left for the words. */
   assert.equal(Math.round((OFFICIAL_BUTTON.words[0] - across) * 10) / 10, 97.9, 'the same room around its words as Codex\'s');
   assert.doesNotMatch(CHROME, /#tools(?:\[data-cx-icons~="mode"\])? \.cx-mode \{\n\s*padding:/, 'the same padding where its words give way');
 });
 
 /* ---- one line, or the line under it ---- */
 
-test("codex-chrome.js: the row on one line keeps at least the official panel's 8px between its groups, else it takes the line under it", () => {
+test("codex-chrome.js: the row stays on one line only while its groups keep the official panel's 8px between them, and otherwise takes the line under it", () => {
   assert.equal(CH.ROW_KEEP, 8, "the official panel's ROW_KEEP");
   assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
@@ -200,15 +200,16 @@ test("codex-chrome.js: the row on one line keeps at least the official panel's 8
     'only the one line keeps it: with the line under it the row is Codex\'s own');
   /* The parts of a new conversation's row on one line as the window step cx-tl-plan reads them: 522.8px, the row of
      741 less the 218.2 between its groups, with the approval mode's words in a button 111.9 wide as Codex's; with the
-     line under it, 410.7. A row of `row` pixels laid out so, the approval mode's button `narrower` than that. */
+     line under it, 410.7. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button
+     `narrower` pixels narrower than that. */
   const lay = (row, narrower = 0) => CH.rowLayout((line) => (line ? 410.7 - narrower <= row : row - (522.8 - narrower) >= CH.ROW_KEEP));
   assert.deepEqual(lay(521), { line: true, off: [] }, 'a page 566 pixels wide in an editor tab (a 521px row): the line under it, as the official footer');
   assert.deepEqual(lay(519), { line: true, off: [] }, 'a side bar 566 pixels wide (a 519px row): the same');
   assert.deepEqual(lay(741), { line: false, off: [] }, 'a page 786 pixels wide: one line, as the official footer');
   assert.deepEqual(lay(530), { line: true, off: [] }, '7.2px to spare: still the line under it');
   assert.deepEqual(lay(531), { line: false, off: [] }, '8.2px to spare: one line');
-  /* The button 5.9px narrower, its words in the row's smaller type and its padding the row's: 4.1px to spare at 566, and
-     the line under the row still, by the 8px. */
+  /* With the button 5.9px narrower (its words in the row's smaller type, with the row's padding), a 566px page has
+     4.1px to spare, under the 8px, so the row still takes the line under it. */
   assert.deepEqual(lay(521, 5.9), { line: true, off: [] }, 'a narrower button does not put the 566px page on one line');
 });
 
@@ -232,7 +233,7 @@ test("codex-chrome.css: the information, Focus view and sound buttons give way w
   assert.ok(rowOf(240) < need, `240 pixels wide they give way (${rowOf(240)}px of ${need}px)`);
 });
 
-test("codex-chrome.css: no rule by the window's width for IDE context's words, which the row's own width decides", () => {
+test("codex-chrome.css: IDE context's words depend on the row's own width, with no rule keyed to the window's width", () => {
   assert.doesNotMatch(CHROME, /@media \(max-width: 302px\)/);
   assert.doesNotMatch(CHROME, /@media[^{]*\{\n\s*body\.cx-chrome #ideCtx/);
   assert.equal(value(rule(atRule(CHROME, '@container tools (max-width: 325px)'), 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
@@ -240,7 +241,7 @@ test("codex-chrome.css: no rule by the window's width for IDE context's words, w
 
 /* ---- Work locally ---- */
 
-test("codex-chrome.css: Work locally shows its icon alone on a page no wider than 348px, as Codex's footer gives up its smallest controls' words at 300px", () => {
+test("codex-chrome.css: Work locally shows only its icon on a page no wider than 348px, where Codex's footer drops its smallest controls' words at 300px", () => {
   /* Codex's composer footer is 48px narrower than its page: 518 of 566, 298 of 346, 345 of 393. */
   assert.equal(566 - 518, 48);
   const narrow = atRule(CHROME, `@media (max-width: ${300 + 48}px)`);
@@ -251,7 +252,7 @@ test("codex-chrome.css: Work locally shows its icon alone on a page no wider tha
 
 /* ---- the context ring ---- */
 
-test('codex-chrome.js: the share of the window in use after the context ring, a whole percent, as the official panel\'s meter writes it', () => {
+test('codex-chrome.js: after the context ring, the share of the context window in use as a whole percent, as the official panel\'s meter shows it', () => {
   assert.equal(CH.ringShareWords(2), '2%');
   assert.equal(CH.ringShareWords(1.4), '1%');
   assert.equal(CH.ringShareWords(0.6), '1%');
@@ -261,7 +262,7 @@ test('codex-chrome.js: the share of the window in use after the context ring, a 
   assert.equal(CH.ringShareWords(undefined), '');
 });
 
-test('the ring has the share after it while the head says it, and nothing while it does not', () => withPage({ head: { status: 'idle', contextPct: 1.6 } }, (p) => {
+test('the ring is followed by the share while the head reports one, and by nothing while it does not', () => withPage({ head: { status: 'idle', contextPct: 1.6 } }, (p) => {
   p.chrome.paint();
   const shares = () => p.ring.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-ring-share'));
   assert.equal(shares().length, 1, 'one share');
@@ -284,7 +285,7 @@ test('codex-chrome.css: the ring with its share is a 12px pill as the official p
 
 /* ---- the approval menu's Full access ---- */
 
-test("codex-chrome.css: Full access is Codex's warning colour, the theme's chart orange mixed as Codex's page mixes it, which gives the readings of Codex's page", () => {
+test("codex-chrome.css: Full access uses Codex's warning colour, the theme's chart orange mixed the way Codex's page mixes it, which matches the colours read on Codex's page", () => {
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   /* `color-mix(in srgb, <orange> <pct>%, <to>)` as the page works it out, rounded to whole channels. */
   const mix = (orange, pct, to) => hex(orange).map((c) => Math.round(c * pct / 100 + (to === 'white' ? 255 : 0) * (1 - pct / 100)));
@@ -306,9 +307,9 @@ test("codex-chrome.css: Full access is Codex's warning colour, the theme's chart
 
 /* ---- the model's effort ---- */
 
-test("codex-chrome.css: the effort takes the model's colour under the pointer and while the model's menu is open, as a Claude Code page has it", () => {
+test("codex-chrome.css: the effort takes the model's colour under the pointer and while the model's menu is open, as on a Claude Code page", () => {
   const hot = 'body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort';
-  assert.equal(value(rule(CHROME, hot), 'color'), 'inherit', "the model's own colour, which its name has");
+  assert.equal(value(rule(CHROME, hot), 'color'), 'inherit', "the colour of the model's name");
   assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #tools .model-pill #model .model-effort'), 'color'), 'var(--at-ink-quiet)', 'the quiet ink at rest');
   const cc = read('media', 'claude-model-pill.css');
   assert.equal(value(rule(cc, 'body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort'), 'color'), 'var(--cc-primary)', 'as a Claude Code page, whose model\'s name is --cc-primary');
@@ -319,14 +320,15 @@ test("codex-chrome.css: the effort takes the model's colour under the pointer an
 /* ---- the placeholder ---- */
 
 const MINE = Object.freeze({ id: 'kid', name: 'Halley', status: 'active' });
-/* A latest turn that started the sub-agent, then a row with its latest status. */
+/* A log whose last turn started the sub-agent, then a row with the sub-agent's latest status. */
 const logOf = (status) => [{ kind: 'user', turn: 1 }, { kind: 'tool', turn: 1, child: { childId: MINE.id, status: 'running' } }, { kind: 'subagent', turn: 1, childId: MINE.id, status }];
 
-test("codex-chrome.js: the background agents' words in the placeholder follow the panel, with the host's word as the panel has it", () => {
+test("codex-chrome.js: the placeholder offers \"@ to tag an agent\" whenever the panel would show agents, taking the host's word as the panel does", () => {
   /* The log alone: a sub-agent stopped shows no agent. */
   assert.equal(CH.agentsShown(logOf('running'), null), true);
   assert.equal(CH.agentsShown(logOf('stopped'), null), false);
-  /* With the host's word, as the panel decides: one the host says runs again shows, one the host does not list does not. */
+  /* With the host's word, decided as the panel decides: a sub-agent the host says runs again is shown, and one the
+     host does not list is not. */
   assert.equal(CH.agentsShown(logOf('stopped'), { agents: [MINE], canStop: true }), true, 'the host says it runs again');
   assert.equal(CH.agentsShown(logOf('running'), { agents: [], canStop: false }), false, 'the host lists none');
   const agents = require('../../media/codex-agents.js');

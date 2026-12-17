@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * An open request's title on a Codex page keeps its fold button out of its words however narrow the card is, as the
- * Claude Code panel does: the base title is a wrapping row of the question, the name it asks about, who asked and the
- * fold button (media/chat.css .perm-title), so the button would otherwise take a line of its own once the question and
- * the gaps beside an empty name no longer leave it room. The request card's look (media/claude-look.css) makes the
- * title one run of words and puts the button in the card's top right corner on every page; media/codex-timeline.css
- * keeps only an empty name from taking room.
+ * On a Codex page the fold button of an open request stays clear of the title's text however narrow the card is, as
+ * on the Claude Code panel. The base title (media/chat.css .perm-title) is a wrapping row of the question, the name it
+ * asks about, who asked and the fold button, so the button would drop to a line of its own once the question and the
+ * gaps beside an empty name left it no room. The request card's look (media/claude-look.css) makes the title one
+ * block of text and puts the button in the card's top right corner on every page; media/codex-timeline.css only keeps
+ * an empty name from taking room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,15 +43,15 @@ test('the shared title wraps its parts and puts the fold button after them, whic
   assert.equal(ruleOf(read('chat.css'), '.perm-fold')['margin-left'], 'auto');
 });
 
-test('on a Codex page the open title leaves room at its right for the fold button, as on every page', () => {
+test('the open title on a Codex page takes the shared rule, which leaves room at its right for the fold button', () => {
   assert.equal(ruleOf(CX, TITLE), null, 'no title of its own');
   const title = ruleOf(LOOK, 'body[data-agent] .permission:not(.settled) .perm-title');
   assert.ok(title, 'the shared rule for an open title');
-  assert.equal(title.display, 'block', 'one run of words, not a wrapping row');
+  assert.equal(title.display, 'block', 'one block of text, not a wrapping row');
   assert.equal(title['padding-right'], '28px');
 });
 
-test('on a Codex page the fold button sits in the card’s top right corner, out of the title’s words, as on every page', () => {
+test('the fold button on a Codex page takes the shared rule, which puts it in the card\'s top right corner clear of the title', () => {
   assert.equal(ruleOf(CX, `${TITLE} > .perm-fold`), null, 'no fold button of its own');
   assert.equal(ruleOf(CX, `${TITLE} > .perm-fold::before`), null);
   const fold = ruleOf(LOOK, 'body[data-agent] .permission:not(.settled) .perm-fold');
