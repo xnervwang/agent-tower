@@ -68,6 +68,8 @@ const STYLES = Object.freeze([
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
+  /* How the lines of a running command's box fade as it scrolls, after claude-row-look.css, which draws the box. */
+  ['media', 'claude-live-box.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -321,6 +323,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
+     as it draws the card. */
+  ['media', 'claude-live-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],

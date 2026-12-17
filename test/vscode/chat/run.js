@@ -4741,6 +4741,11 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code shell call's box framed as the Claude Code panel's new look frames a Bash row's box, its rows, the
+       foot of a folded output and its fill in a tab and in the side bar, and the box of what a command running in the
+       foreground has printed, joined under its card, in a dark, a light and the high contrast themes, on the stand-in
+       claude program, which holds each such command until the step lets it end (lib/claude-shell-frame.js). */
+    if (!real && step('claude-shell-frame')) await require('./lib/claude-shell-frame').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

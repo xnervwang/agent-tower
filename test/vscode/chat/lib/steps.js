@@ -349,6 +349,7 @@ const NEEDS = {
   'claude-start-scroll': [],
   'claude-floating-bars': [],
   'claude-diff-copy': [],
+  'claude-shell-frame': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

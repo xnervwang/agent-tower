@@ -3109,6 +3109,19 @@ ${files.scripts}
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
         break;
       }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
+        break;
+      }
       case 'openToolDiff':
         this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
         break;

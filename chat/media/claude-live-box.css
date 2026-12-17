@@ -1,0 +1,25 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The box of what a Claude Code command running in the foreground has printed so far (claude-live-box.js), which
+   claude-row-look.css joins under the command's card. Outside a high contrast theme, lines out of sight fade at the
+   box's edge as the Claude Code panel's do: half a line at its top once it is scrolled down, 16px at its foot until it
+   is scrolled to within 4px of its end; nothing in a box that does not scroll. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cc-live-box > .cc-live-out {
+  --cc-live-above: 0px;
+  --cc-live-below: 0px;
+  mask-image: linear-gradient(transparent, black var(--cc-live-above) calc(100% - var(--cc-live-below)), transparent);
+  animation-name: cc-live-above, cc-live-below;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-fill-mode: both, none;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 0 1px, 0 calc(100% - 4px);
+}
+@keyframes cc-live-above {
+  to { --cc-live-above: 0.5lh; }
+}
+@keyframes cc-live-below {
+  0%, to { --cc-live-below: 16px; }
+}
