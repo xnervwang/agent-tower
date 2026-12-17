@@ -556,6 +556,10 @@ async function runSignIn(t) {
         check(!!signed && !!gone, 'signed in in that terminal, once it closes the error row keeps its 401 and loses "Codex is not signed in." and Sign in, before any next message',
           { signed, gone, asked: asked(keyLog).slice(-12) });
       }
+      /* The tab shows the conversation of the thread its first message started, by an id other than the one the tab
+         opened with: both are closed, so that the steps after this one find no page of it. */
+      const shownId = await tab.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      if (shownId && shownId !== tabId) await closeTabs(call, { id: shownId });
       await closeTabs(call, { id: tabId });
     }
   } finally {
