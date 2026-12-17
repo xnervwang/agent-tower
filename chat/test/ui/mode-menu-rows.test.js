@@ -55,5 +55,10 @@ test('the line of the mode in use runs on under its check, broken where it reads
   assert.equal(gap, '10px', 'the row\'s gap before the check');
   assert.equal(check.color, 'var(--at-ink-strong)');
   assert.deepEqual(set(`${CC} .mode-menu .mode-row > .codicon-check`), { flex: 'none', width: '16px', 'text-align': 'center' }, 'the check 16px wide, as the panel\'s');
-  assert.equal(set(`${CC} .mode-menu .mode-row.current .menu-desc`)['margin-right'], 'calc(-10px - 16px)', 'the gap and the 16px check');
+  /* On these pages the row's gap is the panel's 8px (claude-menu-inks.css), not chat.css's: the line runs on under the
+     check and that gap, to the row's padding, and no further. */
+  assert.equal(set(`${CC} .mode-menu .mode-row`).gap, '8px', 'the gap before the check on these pages');
+  const line = set(`${CC} .mode-menu .mode-row.current .menu-desc`);
+  assert.equal(line['margin-inline-end'], '-24px', 'the 8px gap and the 16px check');
+  assert.equal(line['margin-right'], undefined, 'and no margin of the gap chat.css gives other pages');
 });
