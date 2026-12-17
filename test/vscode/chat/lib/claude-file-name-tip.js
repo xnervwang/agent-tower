@@ -42,6 +42,8 @@ function readRows() {
       hover: tipped ? tipped.getAttribute('title') : null,
       folder: d && !d.hidden ? { words: d.textContent, title: d.getAttribute('title'), whole: d.hasAttribute('data-whole') } : null,
       rowTitle: head.getAttribute('title') || '',
+      plan: s.hasAttribute('data-plan-link') ? { role: s.getAttribute('role'), tab: s.getAttribute('tabindex'), line: getComputedStyle(s).textDecorationLine,
+        style: getComputedStyle(s).textDecorationStyle, offset: getComputedStyle(s).textUnderlineOffset } : null,
     };
   }).filter(Boolean);
   return { rows, theme: document.body.className, status: document.body.dataset.status || '' };
@@ -102,6 +104,27 @@ async function run(t) {
         const r = x.rows.find((y) => y.tool === tool && PLAN_FILE.test(y.path));
         check(!!r && r.words === 'plan' && r.linked && r.title === r.path && r.hover === r.path && path.isAbsolute(r.path) && !r.folder,
           `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan", its hover the plan file's whole path, no folder`, r);
+        // FT3b. As the panel's: a link of its own in the tab order, underlined with dots 3px under it at rest.
+        check(!!r && !!r.plan && r.plan.role === 'link' && r.plan.tab === '0' && r.plan.line === 'underline' && r.plan.style === 'dotted' && r.plan.offset === '3px',
+          `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan" is a link of its own in the tab order, dotted 3px under its words at rest`, r && r.plan);
+      }
+      // FT3c. The keys reach "plan" on its own, from its row's head, and show its tip, the plan file's path, as the panel
+      //       shows a tip the keys reach; a key on it does not open or shut its row.
+      if (name === 'dark') {
+        const at = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); if (!s) return null;
+          const h = s.closest('.tool-head'); h.focus(); return { open: h.getAttribute('aria-expanded'), path: s.getAttribute('title') }; });
+        await page.keyboard.press('Tab');
+        const tip = await until(() => f.evaluate(() => { const a = document.activeElement; const b = document.querySelector('.plan-link-tip');
+          return a && a.hasAttribute('data-plan-link') && b && !b.hidden && b.textContent ? { words: b.textContent, focusVisible: a.matches(':focus-visible'),
+            outline: getComputedStyle(a).outlineStyle, line: getComputedStyle(a).textDecorationStyle, gap: b.getBoundingClientRect().top - a.getBoundingClientRect().bottom,
+            above: a.getBoundingClientRect().top - b.getBoundingClientRect().bottom } : null; }), 5000, 100);
+        check(!!at && !!tip && tip.words === at.path && tip.focusVisible && tip.outline === 'solid' && tip.line === 'solid' && (Math.abs(tip.gap - 6) <= 0.5 || Math.abs(tip.above - 6) <= 0.5),
+          'Tab from the Edit plan row\'s head puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows 6px from it', { at, tip });
+        await page.keyboard.press(' ');
+        const still = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); const b = document.querySelector('.plan-link-tip');
+          return { open: s.closest('.tool-head').getAttribute('aria-expanded'), tipHidden: !b || b.hidden }; });
+        check(!!at && still.open === at.open && still.tipHidden, 'a key on "plan" leaves its row as it was and puts the tip away', { at, still });
+        await f.evaluate(() => document.activeElement && document.activeElement.blur());
       }
 
       if (name === 'dark') {
