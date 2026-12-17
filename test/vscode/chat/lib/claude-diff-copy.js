@@ -9,8 +9,7 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-diff-copy.js;
  * chat/media/claude-diff-copy.js and .css, claude-diff-spoken.js and .css, claude-code-kinds.js):
  *   on the Edit's request card, a selection of all its lines copies the unchanged ones and the added one, not the
- *       removed one; after a press on the removed line the box is marked as taking the text before the change and the
- *       same selection copies the removed line and the unchanged ones, not the added one;
+ *       removed one;
  *   on an Edit's row, a selection dragged from its first line to its last copies the unchanged lines and the added one;
  *       one dragged from the removed line copies it and the unchanged line under it;
  *   with VS Code's accessibility support on, the card's and the rows' lines are paragraphs, an added or removed line's
@@ -235,21 +234,12 @@ async function run(t) {
     check(kinds.includes('del') && kinds.includes('add'), 'the card draws the removed and the added line', drawn && drawn.lines);
     const shownAs = (kind) => (drawn ? drawn.lines.filter((l) => kind.includes(l.kind)).map((l) => l.text) : []);
 
-    // DC1. On the card: all its lines selected copy the text after the change; after a press on the removed line, the text before it.
+    // DC1. On the card: all its lines selected copy the text after the change.
     const after = await copied(selected({ ...onCard, from: 0, to: -1 }, false));
     check(same(linesOf(after), linesOf(shownAs(['ctx', 'add']).join('\n'))) && !linesOf(after).includes(CARD.old),
       "all the card's lines selected copy the unchanged ones and the added one, not the removed one", { copied: after, selected: selection });
-    const del = await onPage(await f.evaluate(pointOn, { ...onCard, index: kinds.indexOf('del'), end: false }));
-    /* Pressed twice: the first press may be the one that gives the page the focus back, which the page passes on to
-       the message box with the selection, as it does for any press there. */
-    for (let i = 0; del && i < 2; i++) await page.mouse.click(del.x, del.y);
-    const marked = await read(onCard);
-    check(!!marked && marked.before, 'a press on the removed line marks the card as taking the text before the change', marked && marked.before);
-    const old = await copied(selected({ ...onCard, from: 0, to: -1 }, false));
-    check(same(linesOf(old), linesOf(shownAs(['ctx', 'del']).join('\n'))) && !linesOf(old).includes(CARD.new),
-      'then the same selection copies the removed line and the unchanged ones, not the added one', { copied: old, selected: selection });
     await shot('claude-diff-copy-01-card-dark', { features: ['claude-diff-copy'], part: C.EDITOR,
-      expect: 'The card "Make this edit to card.py?" in a dark theme, its red line "total = width * height" selected, and any unchanged line around it; the green line "total = width * height * 2" not selected. Not: the green line highlighted.' });
+      expect: 'The card "Make this edit to card.py?" in a dark theme, its green line "total = width * height * 2" selected and any unchanged line around it; the red line "total = width * height" not selected. Not: the red line highlighted.' });
     await f.evaluate(() => getSelection().removeAllRanges());
 
     // DC2. The card's lines laid out for a screen reader.

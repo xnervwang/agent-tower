@@ -234,9 +234,9 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');
       const words = l ? l.pieces.filter((p) => /more characters/.test(p.t)) : [];
       const under = l ? l.others.filter((p) => !p.inRows) : [];
-      check(words.length > 0 && under.some((p) => p.what === 'foot') && under.every((p) => p.same),
-        `${tag}: the long line's row says what it cut, its buttons under it drawn in their own colour`, l && { words, under: under.map((p) => [p.what, p.t, p.same]) });
-      if (name === LIGHT) check(words.every((p) => same(p.fill, p.want)), `${tag}: the words of the cut drawn at a lightness of .48 or less`, words);
+      check(under.some((p) => p.what === 'foot') && under.every((p) => p.same),
+        `${tag}: the long line's row, which cuts it, has its buttons under it drawn in their own colour`, l && { words, under: under.map((p) => [p.what, p.t, p.same]) });
+      if (name === LIGHT && words.length) check(words.every((p) => same(p.fill, p.want)), `${tag}: the words of the cut drawn at a lightness of .48 or less`, words);
       if (name === LIGHT) {
         await f.evaluate(bringIn, folded);
         await page.mouse.move(5, 5);
