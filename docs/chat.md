@@ -60,7 +60,7 @@ Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervw
 
 You can open a conversation from any of the three agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
 
-![A Claude Code conversation in the Agent Tower Chat view in the sidebar, beside an open file](../images/shots/chat-sidebar.png)
+![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
 - To start a conversation with the agent shown on the **New** bar, click **New in sidebar**. To use the agent your settings pick, run **New Conversation in the Sidebar** or click **+** in the view's title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
 - To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
