@@ -1325,10 +1325,89 @@ function dimShare(fg, bg, least) {
     if (Array.isArray(keys) && keys.length) send({ kind: 'move', keys, section: h.dataset.key });
   });
 
+  /* Account and usage of a Claude Code conversation, drawn in place over the list as Claude Code's Sessions view opens
+     it: `view` is the chat page's (chat/media/claude-extras.js usageView), the account's lines, then the plan's usage
+     bars, or the session's figures and its models, or why there are none. Escape, the cross or a click outside closes
+     it. */
+  let usageBox = null;
+  const closeUsage = () => { if (usageBox) { usageBox.remove(); usageBox = null; } };
+  function openUsageDialog(view) {
+    closeUsage();
+    if (!view || typeof view !== 'object') return;
+    const back = el('div', 'sl-dialog-back');
+    const box = el('div', 'sl-dialog sl-usage-box');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Account and usage');
+    box.tabIndex = -1;
+    const head = el('div', 'sl-dialog-head');
+    const close = el('button', 'sl-dialog-close', '\u00d7');
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', closeUsage);
+    head.append(el('span', 'sl-dialog-title', 'Account and usage'), close);
+    const rowsOf = (pairs, cls) => {
+      const list = el('div', `sl-usage-rows ${cls}`);
+      for (const [label, value] of Array.isArray(pairs) ? pairs : []) {
+        const r = el('div', 'sl-usage-row');
+        r.append(el('span', 'sl-usage-label', String(label)), el('span', 'sl-usage-value', String(value)));
+        list.append(r);
+      }
+      return list;
+    };
+    const content = el('div', 'sl-dialog-body');
+    content.append(rowsOf(view.account, 'sl-usage-account'));
+    const u = view.usage && typeof view.usage === 'object' ? view.usage : {};
+    if (u.kind === 'limits') {
+      for (const b of Array.isArray(u.bars) ? u.bars : []) {
+        const bar = el('div', 'sl-usage-bar');
+        const top = el('div', 'sl-usage-row');
+        top.append(el('span', 'sl-usage-label', String(b.label)), el('span', 'sl-usage-value', `${Math.floor(Number(b.percent) || 0)}%`));
+        const track = el('div', 'sl-usage-track');
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', String(b.label));
+        const fill = el('div', 'sl-usage-fill');
+        fill.style.width = `${Math.max(0, Math.min(100, Number(b.percent) || 0))}%`;
+        track.append(fill);
+        bar.append(top, track);
+        if (b.reset) bar.append(el('span', 'sl-usage-note', `Resets ${b.reset}`));
+        content.append(bar);
+      }
+    } else if (u.kind === 'session') {
+      content.append(el('div', 'sl-usage-sub', 'Session'), rowsOf(u.rows, 'sl-usage-session'));
+      if (Array.isArray(u.models) && u.models.length) {
+        const title = el('div', 'sl-usage-sub sl-usage-models-title', 'Usage by model');
+        title.setAttribute('role', 'heading');
+        title.setAttribute('aria-level', '6');
+        content.append(title);
+        for (const m of u.models) {
+          const r = el('div', 'sl-usage-model');
+          const top = el('div', 'sl-usage-row');
+          top.append(el('span', 'sl-usage-label', String(m.label)), el('span', 'sl-usage-value', String(m.cost || '')));
+          r.append(top, el('span', 'sl-usage-note', String(m.tokens || '')));
+          content.append(r);
+        }
+      }
+    } else if (u.text) content.append(el('p', 'sl-usage-note', String(u.text)));
+    /* Manage usage on claude.ai, with a claude.ai sign-in: VS Code opens a web link of the page in the browser. */
+    if (view.manage && typeof view.manageUrl === 'string' && /^https:\/\//.test(view.manageUrl)) {
+      const a = el('a', 'sl-link sl-usage-manage', 'Manage usage on claude.ai');
+      a.href = view.manageUrl;
+      content.append(a);
+    }
+    box.append(head, content);
+    back.append(box);
+    back.addEventListener('mousedown', (ev) => { if (ev.target === back) closeUsage(); });
+    back.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeUsage(); } });
+    document.body.append(back);
+    usageBox = back;
+    box.focus();
+  }
+
   window.addEventListener('message', (e) => {
     const msg = e.data;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'model') apply(msg.model);
+    if (msg.type === 'usageDialog') openUsageDialog(msg.view);
+    else if (msg.type === 'model') apply(msg.model);
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
     else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
