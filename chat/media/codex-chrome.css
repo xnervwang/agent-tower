@@ -538,10 +538,9 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 }
 
 /* Work locally over the message box, as Codex's rail draws it, both when it is the rail's only row and when it sits
-   under the goal bar (goal-bar.js). Its border is transparent in every theme, so only its fill shows. It runs 13px
-   under the box, the box's 12px corner radius plus its 1px border, so that no notch of the page shows between the two.
-   Its bottom padding grows by the same 12px, so that on its own it shows 40px above the box with its text centred, as
-   Codex's rail shows a single row. */
+   under the goal bar (goal-bar.js). It runs 13px under the box, the box's 12px corner radius plus its 1px border, so
+   that no notch of the page shows between the two. Its bottom padding grows by the same 12px, so that on its own it
+   shows 40px above the box with its text centred, as Codex's rail shows a single row. */
 .cx-where {
   display: flex;
   margin: 0 5px -13px;
@@ -596,7 +595,7 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
   white-space: nowrap;
   cursor: pointer;
 }
-/* Codex's icon for the mode (codex-chrome.js modeButtonMark), 16px, shown only where the name gives way. */
+/* Codex's mode icon, drawn by codex-chrome.js modeButtonMark, shows only where the name is hidden. */
 .cx-mode .cx-mode-mark {
   flex: none;
   display: none;
@@ -661,7 +660,7 @@ body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .c
   flex: none;
 }
 /* The button's icon and the round × share one 16px cell (codex-chrome.js swapMark). On hover or keyboard focus the ×
-   replaces the icon, as in Codex's footer, to show that a click turns the button off. */
+   replaces the icon. */
 body.cx-chrome #tools .cx-swap {
   flex: none;
   display: inline-grid;

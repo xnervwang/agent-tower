@@ -156,7 +156,6 @@ h1 {
   color: var(--vscode-dropdown-foreground);
   font: inherit;
 }
-/* A group's name and its buttons; the buttons go under the name when the column has no room beside it. */
 .group-head {
   display: flex;
   flex-wrap: wrap;

@@ -606,7 +606,7 @@
   /* Codex's medium checkmark, which its slash menu uses for the selected row of a submenu; here it marks the effort in
      use in Reasoning's list, at full strength. The approval menu and Work in use the large one, dimmed (TICK_MARK). */
   const REASONING_TICK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5625 4.0375c0.1625-0.2375 0.4875-0.3125 0.725-0.1375 0.25 0.1625 0.3 0.4875 0.1375 0.725l-4.8875 7.1875c-0.2375 0.35-0.7375 0.4-1.0375 0.1l-2.875-2.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l2.55 2.5625 4.6375-6.8125z" fill="currentColor"/></svg>';
-  /* Codex's laptop for Work in's Local row (codex-chrome.css .cx-pop.cx-where-pop). */
+  /* Codex's laptop for Work in's Local row. */
   const LOCAL_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6625 2.475c1.025 0 1.8625 0.8375 1.8625 1.8625v5.8125c0.5 0.0375 0.85 0.4625 0.85 0.9375v0.85c0 0.9625-0.75 1.8-1.7375 1.8h-11.2875c-0.9875 0-1.7375-0.8375-1.7375-1.8v-0.85c0-0.475 0.3625-0.9125 0.8625-0.9375v-5.8125c0-1.025 0.8375-1.8625 1.8625-1.8625h9.325zM1.6625 11.9375c0 0.4375 0.3375 0.75 0.6875 0.75h11.2875c0.3625 0 0.6875-0.3125 0.6875-0.75v-0.75h-12.6625v0.75zM3.3375 3.525c-0.45 0-0.8125 0.3625-0.8125 0.8125v5.8h10.95v-5.8c0-0.45-0.3625-0.8125-0.8125-0.8125h-9.325z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
   /* Codex's brain, the icon of Reasoning in the slash menu and of each row in Reasoning's list, in the row's text
      colour (codex-chrome.css .cx-pop.cx-reasoning .cx-pop-mark, .cx-slash-mark). */
@@ -662,7 +662,7 @@
    * Codex's composer footer. A row that fits on one line stays as it is, with the agent map's pill in it. Otherwise the
    * information, Focus view and sound buttons, the context ring and the pill move to a line of their own under it
    * (codex-chrome.css data-cx-line). `fits(line, off)` lays the row out with the labels in `off` hidden and says
-   * whether the row fits; `shown` goes to wordsOff. Returns { line, off }.
+   * whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
     if (fits(false, [])) return { line: false, off: [] };
@@ -671,7 +671,6 @@
   /* The least room, in pixels, the official panel keeps between the two groups of Codex's composer footer before it
      moves controls to the line under it. */
   const ROW_KEEP = 8;
-  /* The share of the context window in use: a whole percent, or nothing while the share is not known. */
   const ringShareWords = (pct) => (typeof pct === 'number' && isFinite(pct) ? `${Math.round(Math.max(0, Math.min(100, pct)))}%` : '');
   /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
@@ -723,8 +722,8 @@
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
   /* The / button's tooltip on a Codex page, the Claude Code panel's text (create). */
   const SLASH_HOVER = 'Show command menu (/)';
-  /* The icons of IDE context, Plan and Goal in the row under the box, Codex's own at 16px: a pointer with the rays of a
-     click, a light bulb with rays and a target with an arrow in it. */
+  /* Codex's own 16px icons for IDE context (a pointer with the rays of a click), Plan (a light bulb with rays) and Goal
+     (a target with an arrow in it), in the row under the box. */
   const svg16 = (body) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
   const IDE_MARK = svg16('<path d="M7.8625 9.3125c-0.2875-0.9 0.575-1.75 1.475-1.4375l5.025 1.75c0.975 0.3375 1.0375 1.7 0.0875 2.125l-1.825 0.825c-0.025 0.0125-0.0375 0.025-0.05 0.05l-0.95 1.9c-0.45 0.9125-1.8 0.8125-2.1125-0.1625l-1.65-5.05zM8.9875 8.8625c-0.075-0.025-0.15 0.05-0.125 0.125l1.65 5.05c0.0125 0.025 0.025 0.0375 0.025 0.05 0.0125 0.0125 0.0375 0.0125 0.0625 0.0125 0.0125 0.0125 0.0375 0 0.05 0 0.0125-0.0125 0.025-0.025 0.0375-0.05l0.95-1.9c0.125-0.2375 0.3125-0.425 0.55-0.5375l1.8375-0.8125c0.025-0.0125 0.0375-0.025 0.0375-0.0375 0.0125-0.0125 0.0125-0.0375 0.0125-0.0625 0-0.025 0-0.0375-0.0125-0.05-0.0125-0.0125-0.025-0.025-0.05-0.0375l-5.025-1.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M4.3625 10.025c0.2125-0.2125 0.5375-0.2125 0.75 0 0.2 0.2 0.2 0.5375 0 0.7375l-1.425 1.4125c-0.2 0.2125-0.5375 0.2125-0.7375 0-0.2-0.2-0.2-0.5375 0-0.7375l1.4125-1.4125z" fill="currentColor"/><path d="M1.9 5.5l1.9375 0.525c0.275 0.075 0.45 0.3625 0.375 0.6375-0.075 0.2875-0.3625 0.45-0.65 0.375l-1.925-0.5125c-0.2875-0.075-0.45-0.375-0.375-0.65 0.075-0.275 0.3625-0.45 0.6375-0.375z" fill="currentColor"/><path d="M11.4375 2.95c0.2-0.2 0.5375-0.2 0.7375 0 0.2125 0.2 0.2125 0.5375 0 0.7375l-1.4125 1.425c-0.2 0.2-0.5375 0.2-0.7375 0-0.2125-0.2125-0.2125-0.5375 0-0.75l1.4125-1.4125z" fill="currentColor"/><path d="M5.875 1.2625c0.275-0.075 0.575 0.0875 0.65 0.375l0.5125 1.925c0.075 0.2875-0.0875 0.575-0.375 0.65-0.275 0.075-0.5625-0.1-0.6375-0.375l-0.525-1.9375c-0.075-0.275 0.1-0.5625 0.375-0.6375z" fill="currentColor"/>');
   const PLAN_MARK = svg16('<path d="M8 3.8125c1.075 0 2.1 0.3375 2.8625 1.025 0.7625 0.6875 1.2375 1.6875 1.2375 2.925 0 1.25-0.475 2.1125-0.9125 2.7875-0.2125 0.35-0.4 0.625-0.5375 0.9-0.1375 0.25-0.2 0.475-0.2 0.7125v0.55c0 0.6875-0.2625 1.2875-0.725 1.7-0.45 0.4-1.0625 0.6125-1.725 0.6125-0.6625 0-1.275-0.2125-1.725-0.6125-0.4625-0.4125-0.725-1.0125-0.725-1.7v-0.55c0-0.2375-0.0625-0.4625-0.2-0.7125-0.1375-0.275-0.325-0.55-0.5375-0.9-0.4375-0.675-0.9125-1.5375-0.9125-2.7875 0-1.2375 0.475-2.2375 1.2375-2.925 0.7625-0.6875 1.7875-1.025 2.8625-1.025zM6.6 12.7125c0 0.4125 0.15 0.7125 0.375 0.9125 0.2375 0.2125 0.5875 0.35 1.025 0.35 0.4375 0 0.7875-0.1375 1.025-0.35 0.225-0.2 0.375-0.5 0.375-0.9125v-0.1625h-2.8v0.1625zM8 4.8625c-0.85 0-1.6125 0.275-2.1625 0.75-0.525 0.4875-0.8875 1.2-0.8875 2.15 0 0.95 0.35 1.6125 0.75 2.2375 0.1875 0.3 0.4125 0.6375 0.5875 0.975 0.0875 0.1625 0.1625 0.3375 0.2125 0.525h3c0.05-0.1875 0.125-0.3625 0.2125-0.525 0.175-0.3375 0.4-0.675 0.5875-0.975 0.4-0.625 0.75-1.2875 0.75-2.2375 0-0.95-0.3625-1.6625-0.8875-2.15-0.55-0.475-1.3125-0.75-2.1625-0.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M2 7.1375c0.2875 0 0.525 0.2375 0.525 0.525 0 0.3-0.2375 0.525-0.525 0.525h-1.1625c-0.3 0-0.525-0.225-0.525-0.525 0-0.2875 0.225-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M15.1625 7.1375c0.3 0 0.525 0.2375 0.525 0.525 0 0.3-0.225 0.525-0.525 0.525h-1.1625c-0.2875 0-0.525-0.225-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M2.5625 2.225c0.2-0.2 0.5375-0.2 0.75 0l0.775 0.775c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-0.775-0.775c-0.2-0.2125-0.2-0.5375 0-0.75z" fill="currentColor"/><path d="M12.6875 2.225c0.2125-0.2 0.55-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-0.775 0.775c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l0.775-0.775z" fill="currentColor"/><path d="M8 0.475c0.2875 0 0.525 0.2375 0.525 0.525v1.1625c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-1.1625c0-0.2875 0.2375-0.525 0.525-0.525z" fill="currentColor"/>');
@@ -828,9 +827,8 @@
   const COMPACT_WAIT_MS = 8000;
   const FLASH_MS = 3000;
   const compactSaid = (outcome, reason = '') => COMPACT_SAID[outcome] || `Could not compact: ${String(reason || '').slice(0, 200) || 'Codex refused'}`;
-  /* The MCP submenu's rows from the host's 'cxChromeMcp' ({ servers: [{ name, state, how }], error? }), as Codex's: each
-     server by name, with Enabled or Disabled beside it and how it signs in under it. While the status loads, or when
-     it fails or lists no servers, a single text row says so, with a spinner while it loads. */
+  /* The MCP submenu's rows from the host's 'cxChromeMcp' ({ servers: [{ name, state, how }], error? }), as Codex's:
+     each server by name, with Enabled or Disabled beside it and how it signs in under it. */
   function mcpMenuRows(m) {
     if (!m) return [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
     if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: false, disabled: true }];
@@ -2351,8 +2349,7 @@
     }
     /* Like Codex, the page asks before switching to Full access. It asks the host to set the mode from a page that
        draws the dialog (`inPage`); the host replies with the dialog's texts ('cxChromeFullAccess', askFullAccess), and
-       the button keeps showing the current mode until Confirm. Returns true when the value is Full access and the
-       request has been sent. */
+       the button keeps showing the current mode until Confirm. */
     function asksFirst(value) {
       if (value !== 'full-access') return false;
       api.postMessage({ type: 'setOption', id: 'mode', value, inPage: true });
@@ -2995,7 +2992,6 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
-     * A new request while one is open answers the open one no.
      */
     let fullAccess = null;
     function askFullAccess(m) {

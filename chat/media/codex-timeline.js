@@ -1383,8 +1383,8 @@
       previewBox.hidden = false;
       previewBox.cxFor = node;
       if (typeof node.getBoundingClientRect !== 'function' || !previewBox.style) return;
-      /* A change card's box reaches past its row (codex-timeline.css): the preview is 64px narrower than the box, over
-         the row as before. */
+      /* A change card's box extends past its row (codex-timeline.css), so the preview is made 64px narrower than the
+         box to stay over the row. */
       const box = typeof node.querySelector === 'function' ? node.querySelector('.changes-box') : null;
       const at = node.getBoundingClientRect();
       const wide = box && typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : at;

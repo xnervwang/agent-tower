@@ -932,8 +932,8 @@
       hooks(d) {
         const out = [];
         const groups = hookGroups(d.hooks, d.pluginNames || {});
-        /* Opened at a layer (show { source }, from Hook feedback): that layer's lists open and the others fold, as
-           Codex's page goes to that layer's hooks. */
+        /* When Hook feedback opens the page at a layer (show { source }), that layer's lists open and the others fold,
+           as Codex's page goes to that layer's hooks. */
         if (state.hookLayer) {
           for (const g of groups) state.open[g.key] = g.layers.includes(state.hookLayer);
           state.hookLayer = '';

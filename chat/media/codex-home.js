@@ -82,7 +82,7 @@
      for Ask for approval and the icon of its menu row for each other mode. */
   const modeMark = (mode) => chromeOf().modeButtonMark(mode);
   /* These rules copy the approval menu's look from codex-chrome.css (.cx-pop.cx-modes). The sidebar's page draws the
-     rest of its menus (chat/src/host/chat-sidebar.js); these rules go into it with the first such menu (modesStyle). */
+     rest of its menus (chat/src/host/chat-sidebar.js). */
   const MODES_STYLE = [
     '.home-pop.home-modes .home-item { gap: 5px; align-items: center; }',
     '.home-pop.home-modes .home-item:disabled { opacity: 0.55; cursor: default; }',
@@ -544,7 +544,6 @@
       const first = pop.querySelector('.home-item:not(:disabled)');
       if (first && focusFirst) first.focus();
     }
-    /* Puts the approval menu's style (MODES_STYLE) into the page once. */
     function modesStyle() {
       if (document.getElementById('homeModesStyle')) return;
       const s = node('style');
