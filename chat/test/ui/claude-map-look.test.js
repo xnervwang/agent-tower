@@ -121,11 +121,11 @@ test("a subagent's details: its state in the strong ink, its report as text, its
   assert.match(CHAT, /if \(end && end !== 'Done'\) li\.append\(el\('b', 'map-tool-end', end\)\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-sub:not(.map-me-detail):not(.map-task-detail) > .map-meta .map-state'), /color: var\(--cc-ink-strong\);[\s\S]*font-weight: 600;/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-sub > .map-report'), /color: var\(--cc-ink-read\);[\s\S]*line-height: 1\.5;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-dot'), /width: 7px;[\s\S]*height: 7px;[\s\S]*border-radius: 50%;[\s\S]*box-shadow: inset 0 0 0 1\.5px var\(--cc-quiet\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-dot'), /width: 7px;[\s\S]*height: 7px;[\s\S]*border-radius: 50%;[\s\S]*box-shadow: inset 0 0 0 1\.5px var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Done"] > .map-tool-dot'), /background: var\(--cc-success-mark\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-dot'), /background: var\(--cc-error-mark\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end=""] > .map-tool-dot'), /background: var\(--map-working-mark\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-name'), /color: var\(--cc-quiet\);[\s\S]*font-weight: 400;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-name'), /color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);[\s\S]*font-weight: 400;/);
 });
 
 test('a Monitor that runs a script is a shell task with its command, one that watches an MCP server or a socket a monitor', () => {
@@ -179,8 +179,9 @@ test("a subagent's tool call ends in the engine's word where it gave one, and a 
   const VM = fs.readFileSync(path.join(__dirname, '../../src/ui/view-model.js'), 'utf8');
   assert.match(VM, /const file = e\.name === 'Read' && e\.input && typeof e\.input\.file_path === 'string' \? e\.input\.file_path\.slice\(0, 4096\) : '';/, 'the step keeps its whole path');
   assert.match(VM, /\.\.\.\(typeof e\.end === 'string' && e\.end \? \{ end: e\.end\.slice\(0, 40\) \} : \{\}\)/, 'and the end the engine gave it');
-  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: var\(--vscode-textLink-foreground\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: var\(--cm-link, var\(--vscode-textLink-foreground\)\);/);
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.map-calls \.map-tool-file \{\n\s*text-decoration: underline;/, 'underlined in a high contrast theme');
+  assert.match(rule('body.vscode-dark:not(.vscode-high-contrast):not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: oklab\(from var\(--cm-link, var\(--vscode-textLink-foreground\)\) max\(l, \.76\) a b \/ 1\);/, 'lit in a dark theme');
   const pill = rule('body:not([data-agent="Codex"]) .map-calls .map-tool-end');
   for (const d of ['--cc-outcome-share: 17%;', 'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'margin: calc(var(--vscode-chat-font-size, 13px) * .75 - .625em) 0 0 auto;']) assert.ok(pill.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end'), /--cc-outcome-ink: var\(--cc-error-mark\);\n\s*--cc-outcome-share: 24%;/);

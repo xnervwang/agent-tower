@@ -88,7 +88,10 @@ function read() {
     report: report ? { paras: report.querySelectorAll('p').length, font: getComputedStyle(report).fontFamily, pre: !!sub.querySelector(':scope > pre.map-full') } : null,
     promptOpen: prompt ? prompt.open : null, calls,
     strong: ink('var(--cc-ink-strong)'), success: ink('var(--cc-success-mark)', 'backgroundColor'), error: ink('var(--cc-error-mark)', 'backgroundColor'),
-    warning: ink('var(--cc-warning-mark)', 'backgroundColor'), linkInk: ink('var(--vscode-textLink-foreground)'),
+    warning: ink('var(--cc-warning-mark)', 'backgroundColor'), dialogQuiet: ink('var(--cc-dialog-quiet)'),
+    /* A link in a dialog of a dark theme is lit to a lightness of .76 at least, as the panel's new look draws it. */
+    linkInk: ink(document.body.classList.contains('vscode-dark') && !document.body.classList.contains('vscode-high-contrast')
+      ? 'oklab(from var(--cm-link, var(--vscode-textLink-foreground)) max(l, .76) a b / 1)' : 'var(--vscode-textLink-foreground)'),
     status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300),
   };
 }
@@ -189,8 +192,9 @@ async function run(t) {
       check(rest.every((x) => !!x.pill && x.pill.radius > 0 && x.pill.weight === '500' && (tag === 'hc' || !/rgba\(0, 0, 0, 0\)/.test(x.pill.fill))),
         `${tag}: each end is the panel's pill, round, medium weight${tag === 'hc' ? '' : ', on a tint of its ink'}`, rest.map((x) => x.pill));
       const warned = rest.filter((x) => x.end === 'Blocked' || x.end === 'Not delivered'), ringed = rest.filter((x) => !warned.includes(x));
-      check(warned.length === 2 && warned.every((x) => x.dot.fill === fr.warning) && ringed.every((x) => /inset/.test(x.dot.ring) && /rgba\(0, 0, 0, 0\)/.test(x.dot.fill)),
-        `${tag}: a blocked and an undelivered call have a dot of the warning mark, ${fr && fr.warning}; one that did not run, was declined or withheld a ring`, rest.map((x) => [x.end, x.dot]));
+      check(warned.length === 2 && warned.every((x) => x.dot.fill === fr.warning)
+        && ringed.every((x) => /inset/.test(x.dot.ring) && x.dot.ring.startsWith(fr.dialogQuiet) && /rgba\(0, 0, 0, 0\)/.test(x.dot.fill)),
+        `${tag}: a blocked and an undelivered call have a dot of the warning mark, ${fr && fr.warning}; one that did not run, was declined or withheld a ring of the dialog's quiet ink, ${fr && fr.dialogQuiet}`, rest.map((x) => [x.end, x.dot]));
       const frontShot = { features: ['claude-map-look'], part: kit.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing a subagent's details: the title "Check the readme"; a line starting with "Finished"; a line ending in "foreground"; "Tool calls (6)" with six lines: "Read README.md" with the file name in the link colour and a green dot, then Bash "Wait ten minutes" ending in a pill "Not run", Edit ending in "Declined", Write ending in "Blocked" with an amber dot, SendMessage ending in "Not delivered" with an amber dot, and WebFetch ending in "Withheld"; the pills round and tinted. Not: the whole path "/work/notes/README.md" on the Read line, "Failed" on any of these lines.` };
       if (tag === 'dark') await shot('claude-map-look-05-calls-dark', frontShot);
