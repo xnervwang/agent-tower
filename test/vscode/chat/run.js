@@ -4970,6 +4970,10 @@ async function main() {
        actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
        another app (lib/cx-cx101shared.js). */
     if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex conversation's goal bar over Work locally as Codex's rail over its message box, and its Goal achieved line:
+       its colours, a line of its own where the reply's row has no room for it, and gone once a new goal is set
+       (lib/cx-cx101goal2.js). */
+    if (!real && step('cx-cx101goal2')) await require('./lib/cx-cx101goal2').run({ page, call, check, shot, until, sleep, frameWith });
     /* More of the parts a Codex page shares with the other agents' pages: a stopped turn's Interrupted, a patch row's
        change in one column in a narrow box, your long message's fold, ink and time (lib/cx-cx101shared2.js). */
     if (!real && step('cx-cx101shared2')) await require('./lib/cx-cx101shared2').run({ page, call, check, shot, until, sleep, frameWith });
