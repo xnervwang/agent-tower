@@ -40,6 +40,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const ICONS = require('./cx-icons');
+const SP = require('./screen-px');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -47,6 +48,27 @@ const CHANNELS = 'agentTower.chat.codex.channels';
 const QUIET = 'agentTower.notifications.waiting';
 
 /* ---- the page ---- */
+
+/* Whether the label of the goal's row `x` ends inside the words' box. A window zoomed out draws the label's letters at
+   the size of its screen pixels, where they may run up to one screen pixel wider: the box then cuts off less than a
+   screen pixel of the label, which is not a label cut short. */
+function goalLabelWhole(x, px = 1) {
+  return !!x && typeof x.labelRight === 'number' && x.labelRight <= x.textRight + (px > 1 ? px : 0.5);
+}
+
+/* Whether the goal's row `x`, read at `w` pixels wide in a page whose screen pixel is `px` page pixels (lib/screen-px.js),
+   has the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room
+   before the target as after the last button, the label whole and a gap after it before the objective, and one before
+   the figure. Fails for a target on the words, words or the figure run under the buttons, unlike or unevenly spaced
+   buttons, a row lopsided at its ends, a label cut short, and an objective or figure crowding what is before it. */
+function goalRowClear(x, w, px = 1) {
+  const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
+  return !!x && near(x.width, w) && x.iconRight <= x.labelLeft + 0.5 && x.buttons.length === 3 && x.textRight <= x.buttons[0][0] + 0.5
+    && x.buttons.every((b) => Math.abs(b[1] - x.buttons[0][1]) <= 1 && Math.abs(b[2] - x.buttons[0][2]) <= 1)
+    && x.gaps.every((q) => q >= -0.5 && Math.abs(q - x.gaps[0]) <= 1) && Math.abs(x.iconLeft - x.lastEnd) <= 1
+    && goalLabelWhole(x, px)
+    && (x.objective <= 0.5 || x.objectiveAfter >= 2) && (!x.figureShown || (x.figureAfter >= 2 && x.figureEnd <= x.textRight + 0.5));
+}
 
 /* `folder` made a git repository with one commit on main and a file changed since, unless it is one already: a function
    that undoes it, or one that does nothing. */
@@ -279,16 +301,10 @@ async function chatStep(t) {
       [g.style.width, g.style.boxSizing] = keep;
       return { wide, narrow };
     }, [220, 304, 499]);
-    const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
-    /* Fails for a target on the words, words or the figure run under the buttons, unlike or unevenly spaced buttons, a
-       row lopsided at its ends, a label cut short, and an objective or figure crowding what is before it. */
-    const clearRow = (x, w) => near(x.width, w) && x.iconRight <= x.labelLeft + 0.5 && x.buttons.length === 3 && x.textRight <= x.buttons[0][0] + 0.5
-      && x.buttons.every((b) => Math.abs(b[1] - x.buttons[0][1]) <= 1 && Math.abs(b[2] - x.buttons[0][2]) <= 1)
-      && x.gaps.every((q) => q >= -0.5 && Math.abs(q - x.gaps[0]) <= 1) && Math.abs(x.iconLeft - x.lastEnd) <= 1 && !x.labelCut
-      && (x.objective <= 0.5 || x.objectiveAfter >= 2) && (!x.figureShown || (x.figureAfter >= 2 && x.figureEnd <= x.textRight + 0.5));
-    check(!!room && [220, 304, 499].every((w, k) => clearRow(room.wide[k], w)),
+    const px = await SP.screenPx(chat);
+    check(!!room && [220, 304, 499].every((w, k) => goalRowClear(room.wide[k], w, px)),
       "the goal's row at 220, 304 and 499 pixels wide: the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room before the target as after the last button, the label whole, a gap before the objective and one before the figure", room);
-    check(!!room && !room.narrow.labelCut && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
+    check(!!room && goalLabelWhole(room.narrow, px) && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
       'in a bar with room for the label alone, the label shows whole and the objective, its dot and the figure are cut off after it', room && room.narrow);
     /* Its icons are Codex's: the target before the words, and an active goal's trash, pause in a ring and pencil. */
     const marks = await chat.evaluate(() => {
@@ -828,4 +844,4 @@ async function reviewStep(t) {
   });
 }
 
-module.exports = { chatStep, editStep, reviewStep, viewOf, MD_COPY };
+module.exports = { chatStep, editStep, reviewStep, viewOf, goalRowClear, goalLabelWhole, MD_COPY };
