@@ -83,7 +83,7 @@ async function run(t) {
     if (!consolePage) return;
     await k.still(consolePage.f);
     await shot('claude-signin-forced-01-console', { features: ['claude-signin-forced'], part: s.EDITOR,
-      expect: `A Claude Code chat tab whose whole page is the sign-in page: the bold heading "Claude Code", under it, in bold and in the text colour, "${PRESELECTED.console}", and no "How do you want to sign in?". Then two cards: "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." on a filled card in the button colour, and under it, in a box with a thin border, "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end; then the outlined "Cancel" button. No "Claude.ai subscription" card, no red text and no message box.` });
+      expect: `A Claude Code chat tab whose whole page is the sign-in page: the drawn "Claude Code" wordmark heading, an orange starburst joined to the name, under it, in bold and in the text colour, "${PRESELECTED.console}", and no "How do you want to sign in?". Then two cards: "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." on a filled card in the button colour, and under it, in a box with a thin border, "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end; then the outlined "Cancel" button. No "Claude.ai subscription" card, no red text and no message box.` });
     await k.viaUi('agentTower.chat.signIn', () => consolePage.f.locator('#clSignIn .signin-way', { hasText: 'Anthropic Console' }).first().click());
     const opened = await until(async () => { const x = await terminals(); return x && x.length === 1 ? x[0] : null; }, 15000);
     check(!!opened && JSON.stringify(opened) === JSON.stringify(['auth', 'login', '--console']), 'its Anthropic Console runs the program\'s Console sign-in in the terminal', await terminals());
@@ -97,7 +97,7 @@ async function run(t) {
     if (!claudePage) return;
     await k.still(claudePage.f);
     await shot('claude-signin-forced-02-claudeai', { features: ['claude-signin-forced'], part: s.EDITOR,
-      expect: `The same sign-in page for a new Claude Code conversation: under "Claude Code", in bold, "${PRESELECTED.claudeai}"; then "Claude.ai subscription" with "Individual, Team, or Enterprise" on the filled card, "Bedrock, Foundry, or Vertex" in the bordered box under it, and "Cancel". No "Anthropic Console" card and no "How do you want to sign in?".` });
+      expect: `The same sign-in page for a new Claude Code conversation: under the drawn "Claude Code" wordmark, in bold, "${PRESELECTED.claudeai}"; then "Claude.ai subscription" with "Individual, Team, or Enterprise" on the filled card, "Bedrock, Foundry, or Vertex" in the bordered box under it, and "Cancel". No "Anthropic Console" card and no "How do you want to sign in?".` });
   } finally {
     await putBack();
     await closeTerminals();

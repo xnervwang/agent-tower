@@ -152,7 +152,7 @@ function page({ bare = false } = {}) {
   return { doc, part, box, logo, art };
 }
 
-test("the sign-in page's heading is Claude Code's drawn wordmark, copied from the empty page and read by the heading's label", () => {
+test("the sign-in page's heading is Claude Code's drawn wordmark, copied from the empty page, hidden from a screen reader, which reads the heading's label", () => {
   const p = page();
   p.part.onMessage({ type: 'claudeSignIn', needed: true });
   const logo = p.logo();
@@ -166,9 +166,9 @@ test("the sign-in page's heading is Claude Code's drawn wordmark, copied from th
   assert.equal(mark.className, 'signin-wordmark');
   assert.notEqual(mark, p.art, 'a copy: the empty page keeps its own');
   assert.ok(p.art.parentNode && p.art.parentNode.id === 'welcome');
-  assert.equal(mark.getAttribute('aria-hidden'), 'true');
-  assert.equal(mark.getAttribute('role'), null);
-  assert.equal(mark.getAttribute('aria-label'), null);
+  assert.equal(mark.getAttribute('aria-hidden'), 'true', 'hidden from a screen reader, which reads the heading\'s label');
+  assert.equal(mark.getAttribute('role'), 'img', 'the drawing keeps its own name, as the panel\'s does');
+  assert.equal(mark.getAttribute('aria-label'), 'Claude Code');
   assert.equal(mark.getAttribute('viewBox'), '0 0 172 24');
   assert.equal(mark.children.length, 2, 'every path of the drawing');
   assert.equal(mark.children[0].getAttribute('fill'), '#D97757', 'the star in Claude orange');

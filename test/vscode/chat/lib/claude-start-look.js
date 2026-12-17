@@ -135,7 +135,7 @@ function inks(what) {
     const rect = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height, bottom: b.bottom }; };
     out.heading = logo ? {
       role: logo.getAttribute('role'), level: logo.getAttribute('aria-level'), label: logo.getAttribute('aria-label'), words: logo.textContent.trim(),
-      svg: svg ? { ...rect(svg), hidden: svg.getAttribute('aria-hidden'), role: svg.getAttribute('role'), cls: svg.getAttribute('class'),
+      svg: svg ? { ...rect(svg), hidden: svg.getAttribute('aria-hidden'), role: svg.getAttribute('role'), name: svg.getAttribute('aria-label'), cls: svg.getAttribute('class'),
         under: parseFloat(getComputedStyle(svg).marginBottom), star: parse(paths[0] && getComputedStyle(paths[0]).fill),
         letters: parse(paths[1] && getComputedStyle(paths[1]).fill), paths: paths.length } : null,
       question: q ? rect(q) : null, size: parseFloat(getComputedStyle(root).fontSize), page: innerWidth,
@@ -206,8 +206,8 @@ async function run(t) {
         const s = hd.svg;
         check(hd.role === 'heading' && hd.level === '2' && hd.label === 'Sign in to Claude Code' && hd.words === '',
           `claude-start-look, ${name}: the heading is read "Sign in to Claude Code", a level 2 heading with no words beside its drawing`, hd);
-        check(s.hidden === 'true' && s.role === null && s.cls === 'signin-wordmark' && s.paths === 11,
-          `claude-start-look, ${name}: its drawing is the wordmark's 11 paths, hidden from a screen reader`, s);
+        check(s.hidden === 'true' && s.role === 'img' && s.name === 'Claude Code' && s.cls === 'signin-wordmark' && s.paths === 11,
+          `claude-start-look, ${name}: its drawing is the wordmark's 11 paths, named "Claude Code" and hidden from a screen reader`, s);
         const tall = Math.min(1.5 * hd.size, 0.11 * hd.page);
         check(Math.abs(s.height - tall) <= NEAR && Math.abs(s.width - (s.height * 172) / 24) <= NEAR,
           `claude-start-look, ${name}: it is ${tall}px high, 1.5 times the ${hd.size}px text, and as wide as its 172 by 24 drawing`, s);

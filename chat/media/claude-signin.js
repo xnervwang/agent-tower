@@ -65,15 +65,14 @@
   }
 
   /* The heading `logo` as the Claude Code panel's sign-in page draws its own: Claude Code's drawn wordmark, the one the
-     conversation's empty page has (chat-panel.js wordmarkOf), in place of the name in words, hidden from a screen reader,
-     which reads the heading's label. Left as it is while the page has no wordmark to copy or already holds it. */
+     conversation's empty page has (chat-panel.js wordmarkOf), in place of the name in words. The drawing keeps its own
+     name and is hidden from a screen reader, which reads the heading's label, as the panel's is. Left as it is while
+     the page has no wordmark to copy or already holds it. */
   function wordmarkInto(logo, doc) {
     if (!logo || (logo.classList && logo.classList.contains('has-wordmark'))) return false;
     const art = doc && typeof doc.querySelector === 'function' ? doc.querySelector('#welcome .wordmark-graphic') : null;
     if (!art || typeof art.cloneNode !== 'function') return false;
     const copy = art.cloneNode(true);
-    copy.removeAttribute('role');
-    copy.removeAttribute('aria-label');
     copy.setAttribute('aria-hidden', 'true');
     copy.setAttribute('class', 'signin-wordmark');
     logo.textContent = '';

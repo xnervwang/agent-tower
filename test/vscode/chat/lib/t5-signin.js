@@ -75,8 +75,10 @@ function readSignIn() {
   if (!box) return { ...base, made: false, shown: false };
   const logo = box.querySelector('.signin-logo');
   const err = box.querySelector('.signin-error');
+  /* A Claude Code page's heading is its drawn wordmark, whose name is the title; another agent's is its name in words. */
+  const mark = logo ? logo.querySelector(':scope > svg[aria-label]') : null;
   return { ...base, made: true, shown: !box.hidden && box.getBoundingClientRect().height > 0,
-    title: t(logo), label: logo ? logo.getAttribute('aria-label') || '' : '', onLogo: !!logo && document.activeElement === logo,
+    title: t(logo) || (mark ? mark.getAttribute('aria-label') : ''), wordmark: !!mark, label: logo ? logo.getAttribute('aria-label') || '' : '', onLogo: !!logo && document.activeElement === logo,
     question: t(box.querySelector('.signin-question')), preselected: t(box.querySelector('.signin-preselected')),
     ways: [...box.querySelectorAll('.signin-method')].map((m) => ({ label: t(m.querySelector('.signin-way')), note: t(m.querySelector('.signin-note')), main: m.classList.contains('main') })),
     buttons: [...box.querySelectorAll('.signin-button')].map(t),
@@ -217,7 +219,7 @@ async function signIn(t) {
       'its ways in are Claude.ai subscription (the main one), Anthropic Console and Bedrock, Foundry, or Vertex, each with its line, and Cancel under them; no refusal is said', s);
     check(s.inert > 0 && s.inert === s.others && s.onLogo, 'the rest of the page is out of reach under it, and the wordmark has the focus', s);
     await shot('claude-signin-01-page', { features: ['claude-signin-page'], part: EDITOR,
-      expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the bold heading "Claude Code", under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
+      expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the drawn "Claude Code" wordmark heading, an orange starburst joined to the name in serif letters, under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
 
     // CS2. Anthropic Console: "Signing in…" with Back while the terminal runs the program's Console sign-in.
     const signing = async (label, args, where) => {
@@ -235,7 +237,7 @@ async function signIn(t) {
     if (await signing('Anthropic Console', ['auth', 'login', '--console'], 'Anthropic Console')) {
       await k.still(f);
       await shot('claude-signin-02-signing', { features: ['claude-signin-page'], part: EDITOR,
-        expect: 'The same tab, its sign-in page now saying, under the bold "Claude Code" heading, a small spinner and "Signing in…" in bold, under it "Complete the sign-in in the terminal." and a small outlined "Back" button; no ways in, no Cancel and no message box.' });
+        expect: 'The same tab, its sign-in page now saying, under the drawn "Claude Code" wordmark heading, a small spinner and "Signing in…" in bold, under it "Complete the sign-in in the terminal." and a small outlined "Back" button; no ways in, no Cancel and no message box.' });
     }
     // CS3. The terminal closing brings the ways in back.
     await closeTerminals();
@@ -266,7 +268,7 @@ async function signIn(t) {
       'a turn refused for want of a sign-in brings the sign-in page back with "The last request was refused." and "Select Cancel to see why. If your sign-in expired, sign in again." over the question, and its Troubleshooting link', again || await read());
     await k.still(f);
     await shot('claude-signin-03-refused', { features: ['claude-signin-page'], part: EDITOR,
-      expect: 'The sign-in page again: under the bold "Claude Code" heading a red circled "!" and, beside it, "The last request was refused." on its own line, "Select Cancel to see why. If your sign-in expired, sign in again." under it (wrapping where the column ends) and an underlined "Troubleshooting" link; then "How do you want to sign in?", the three ways in as before, none of them lit as if the pointer were on it, and the outlined "Cancel" button. The tab\'s title is the message sent, "[turn:t5-signin-refused]…".' });
+      expect: 'The sign-in page again: under the drawn "Claude Code" wordmark heading a red circled "!" and, beside it, "The last request was refused." on its own line, "Select Cancel to see why. If your sign-in expired, sign in again." under it (wrapping where the column ends) and an underlined "Troubleshooting" link; then "How do you want to sign in?", the three ways in as before, none of them lit as if the pointer were on it, and the outlined "Cancel" button. The tab\'s title is the message sent, "[turn:t5-signin-refused]…".' });
     await f.locator('#clSignIn .signin-button', { hasText: 'Cancel' }).first().click();
     const why = await until(async () => { const r = await read(); return !r.shown && r.log.includes(refused.WORDS) ? r : null; }, 10000);
     check(!!why && why.log.includes(words), `Cancel then shows the conversation, where the turn says why: "${refused.WORDS}"`, why || await read());
@@ -315,7 +317,7 @@ async function switchAccount(t) {
     'Switch account shows the sign-in page over the conversation, its ways in and Cancel', shown || await read());
     await k.still(f);
     await shot('claude-switch-01-page', { features: ['claude-switch-account'], part: EDITOR,
-      expect: 'A Claude Code chat tab covered by its sign-in page: the bold heading "Claude Code", "How do you want to sign in?", the filled card "Claude.ai subscription" with "Individual, Team, or Enterprise", the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex" (an arrow-out-of-a-box icon at its right end), and the outlined "Cancel" button under them. No red text, no command menu and no message box.' });
+      expect: 'A Claude Code chat tab covered by its sign-in page: the drawn "Claude Code" wordmark heading, an orange starburst joined to the name, "How do you want to sign in?", the filled card "Claude.ai subscription" with "Individual, Team, or Enterprise", the bordered box with "Anthropic Console" and "Bedrock, Foundry, or Vertex" (an arrow-out-of-a-box icon at its right end), and the outlined "Cancel" button under them. No red text, no command menu and no message box.' });
 
     // CA3. Cancel shows the conversation again.
     await f.locator('#clSignIn .signin-button', { hasText: 'Cancel' }).first().click();
