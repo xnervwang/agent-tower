@@ -26,8 +26,8 @@
  *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
  *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
- *                  where the row has no room for every part whole, IDE context, Plan and the approval mode give
- *                  their words up whole, one at a time (wordsOff);
+ *                  where the row has no room for every part whole, IDE context, Plan and the approval mode show
+ *                  their words whole where they fit, the mode's first, else their icons alone (wordsOff);
  *                  the model named as "5.5 Medium" and Codex's hover ("Select model" or "Select effort",
  *                  Ctrl+Shift+M), Ctrl+Shift+M for the model popup, which is the page's own as every agent's page
  *                  draws it, with Codex's parts in it: in its list Default, the recommended set of Codex's default
@@ -583,21 +583,23 @@
   const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
   /*
    * The words Codex's own buttons in the row under the message box give up where the row has no room for every part of
-   * it whole, in this order: IDE context's, as Codex's composer footer gives them up by the room it has before anything
-   * else; then Plan's and the approval mode's, which that footer keeps down to a fixed width, the mode last as the
-   * other pages' mode keeps its words longest. Each then shows its icon alone, never its words cut short.
-   * `fits(off)` lays the row out with the words `off` given up and says whether every part of it fits on its line
-   * whole; `shown(word)` whether that button shows its words now. Returns the words given up: none where the row fits
-   * as it is, and all that show where it fits with none of them, the model's name then cut short as on the other pages.
+   * it whole. The approval mode keeps its words where they fit with the others' given up, then Plan where its words
+   * fit beside those kept, then IDE context in the room left: Codex's composer footer keeps the words of its
+   * permissions and of its Plan down to a fixed width, and shows IDE context's by the room it has after them, the mode
+   * first as the other pages' mode keeps its words longest. A button whose words do not fit shows its icon alone,
+   * never its words cut short. `fits(off)` lays the row out with the words `off` given up and says whether every part
+   * of it fits on its line whole; `shown(word)` whether that button shows its words now (WORDS_GIVE_WAY's names).
+   * Returns the words given up: none where the row fits as it is, and all that show where none of them fits, the
+   * model's name then cut short as on the other pages.
    */
   const WORDS_GIVE_WAY = Object.freeze(['ide', 'plan', 'mode']);
   function wordsOff(fits, shown = () => true) {
-    const off = [];
-    if (fits(off.slice())) return off;
-    for (const w of WORDS_GIVE_WAY) {
-      if (!shown(w)) continue;
-      off.push(w);
-      if (fits(off.slice())) break;
+    if (fits([])) return [];
+    const off = WORDS_GIVE_WAY.filter((w) => shown(w));
+    for (const w of [...WORDS_GIVE_WAY].reverse()) {
+      if (!off.includes(w)) continue;
+      const kept = off.filter((x) => x !== w);
+      if (fits(kept.slice())) off.splice(off.indexOf(w), 1);
     }
     return off;
   }

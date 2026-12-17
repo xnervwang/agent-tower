@@ -7,10 +7,11 @@
  * The words of Codex's own buttons in the row under a Codex page's message box (media/codex-chrome.js wordsOff, drawn by
  * media/codex-chrome.css): each shows its words whole or only its icon, never a letter or two and an ellipsis, as
  * Codex's composer footer shows a control's words whole or not at all. Where the row has no room for every part whole,
- * IDE context gives its words up first, as Codex's footer gives up the words it shows by the room it has before
- * anything else, then Plan, then the approval mode; and where the row is no wider than 440px, the width at which Codex's
- * footer shows only the icons of its permissions and of its Plan, the three show their icons alone. The window step
- * cx-tl-plan reads the row of a Codex conversation in an editor tab 541 and 500 pixels wide.
+ * the approval mode keeps its words where they fit, then Plan, then IDE context in the room left, as Codex's footer
+ * keeps the words of its permissions and of its Plan down to a fixed width and shows IDE context's by the room it has
+ * after them; and where the row is no wider than 440px, the width at which Codex's footer shows only the icons of its
+ * permissions and of its Plan, the three show their icons alone. The window step cx-tl-plan reads the row of a Codex
+ * conversation in an editor tab 541 and 500 pixels wide.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,31 +49,41 @@ const PLAN = 'body.cx-chrome #tools #planToggle > span:not(.codicon)';
 const MODE = 'body.cx-chrome #tools .cx-mode .cx-mode-words';
 const GIVEN = 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),\nbody.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon),\nbody.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words';
 
-test('where the row has no room for every part whole, IDE context gives its words up first, then Plan, then the approval mode, one at a time', () => {
+/* A row `room` pixels wide whose parts other than Codex's three take `rest`, with each of the three `words` wide with
+   its words and `icon` wide with its icon alone: whether it fits with the words `off` given up. */
+const rowOf = ({ room, rest, words, icon = 28 }) => (off) => rest + Object.entries(words).reduce((a, [k, w]) => a + (off.includes(k) ? icon : w), 0) <= room;
+
+test('where the row has no room for every part whole, the approval mode keeps its words first where they fit, then Plan, then IDE context in the room left', () => {
   assert.equal(typeof CH.wordsOff, 'function', 'wordsOff is exported');
   assert.deepEqual(CH.WORDS_GIVE_WAY, ['ide', 'plan', 'mode']);
+  const words = { ide: 100, plan: 60, mode: 120 };
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 500, rest: 200, words })), [], 'a row with room keeps every word');
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 440, rest: 200, words })), ['ide'], 'IDE context gives its words up first');
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 400, rest: 200, words })), ['ide', 'plan'], 'then Plan');
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 340, rest: 200, words })), ['ide', 'mode'], 'where the mode\'s words do not fit even alone, Plan\'s in the room left');
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 300, rest: 200, words })), ['ide', 'plan', 'mode'], 'with no room for any, all of them, the model then cut short as on the other pages');
+  /* Plan off, as in most conversations: IDE context and the approval mode only. */
+  const noPlan = { ide: 100, mode: 120 };
+  const planOff = (w) => w !== 'plan';
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 400, rest: 200, words: noPlan }), planOff), ['ide'], 'the mode\'s words where they fit, IDE context its icon');
+  assert.deepEqual(CH.wordsOff(rowOf({ room: 340, rest: 200, words: noPlan }), planOff), ['mode'], 'where the mode\'s words do not fit even alone, IDE context\'s in the room left');
   const asked = [];
-  const upTo = (n) => (off) => { asked.push(off.join(' ')); return off.length >= n; };
-  assert.deepEqual(CH.wordsOff(upTo(0)), [], 'a row with room keeps every word');
-  asked.length = 0;
-  assert.deepEqual(CH.wordsOff(upTo(1)), ['ide'], 'IDE context first');
-  assert.deepEqual(asked, ['', 'ide'], 'the row read again after each word given up, from none');
-  assert.deepEqual(CH.wordsOff(upTo(2)), ['ide', 'plan']);
-  assert.deepEqual(CH.wordsOff(upTo(3)), ['ide', 'plan', 'mode']);
-  assert.deepEqual(CH.wordsOff(() => false), ['ide', 'plan', 'mode'], 'with no room even so, all of them, the model then cut short as on the other pages');
-  assert.deepEqual(CH.wordsOff(upTo(2), (w) => w !== 'plan'), ['ide', 'mode'], 'a button that shows no words now (Plan off) is passed over');
+  CH.wordsOff((off) => { asked.push(off.join(' ')); return false; });
+  assert.deepEqual(asked, ['', 'ide plan', 'ide mode', 'plan mode'], 'the row read as it is, then with each word kept in turn, the mode\'s first');
   assert.deepEqual(CH.wordsOff(() => false, () => false), [], 'nothing to give up where none shows its words');
 });
 
-test('the 541px editor tab of a Codex conversation, with the row the window reads there: IDE context its icon, the approval mode its words', () => {
-  /* The row's parts there (the window's readings of the row 496px wide): +, /, the context ring, the model, IDE
-     context, the information, Focus view and sound buttons and the send button's group, with the gaps between them. */
-  const row = 496, gap = 2;
-  const parts = (off) => ({ attach: 26, slash: 26, ring: 26, model: 124, ide: off.includes('ide') ? 28 : 100, info: 26, focus: 26, sound: 26,
-    mode: off.includes('mode') ? 26 : 120, send: 30 });
+test('the 541 and 500px editor tabs of a Codex conversation, with the rows the window reads there', () => {
+  /* The row's parts as the window reads them with the model "GPT Test Medium": IDE context 96px with its words, the
+     approval mode 122px with its words, and the rest (+, /, the context ring, the model, the information, Focus view
+     and sound buttons, the send button and the gaps between them) 316px, 497px in all in the 496px row at 541. */
+  const gap = 2;
+  const parts = (off) => ({ attach: 26, slash: 26, ring: 26, model: 106, ide: off.includes('ide') ? 28 : 96, info: 26, focus: 26, sound: 26,
+    mode: off.includes('mode') ? 26 : 122, send: 30 });
   const need = (off) => { const p = Object.values(parts(off)); return p.reduce((a, b) => a + b, 0) + gap * (p.length + 2); };
-  const off = CH.wordsOff((o) => need(o) <= row, (w) => w !== 'plan');
-  assert.deepEqual(off, ['ide'], `${need([])}px with IDE context's words, ${need(['ide'])}px without, of ${row}px`);
+  const at = (row) => CH.wordsOff((o) => need(o) <= row, (w) => w !== 'plan');
+  assert.deepEqual(at(496), ['ide'], `541: the approval mode's words, IDE context its icon (${need(['ide'])}px of 496; ${need([])}px with both)`);
+  assert.deepEqual(at(455), ['mode'], `500: IDE context's words in the room the approval mode's icon leaves (${need(['mode'])}px of 455; ${need(['ide'])}px with the mode's words)`);
 });
 
 test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button as wide as the row\'s others', () => {

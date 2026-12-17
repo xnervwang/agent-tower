@@ -19,7 +19,7 @@
  *                    sideways scrolling; the approval mode only its icon in a row no wider than 440px, and in a wider
  *                    one its words whole or its icon alone, never cut short; a new Codex conversation in an editor tab
  *                    541 and 500 pixels wide has each of IDE context, Plan and the approval mode with its words whole
- *                    or its icon alone, IDE context giving its words up first; a new Codex conversation in a side bar
+ *                    or its icon alone, never cut short; a new Codex conversation in a side bar
  *                    289 and 240 pixels wide has the model's name
  *                    over one line of buttons, the approval mode its icon alone with its hover Change permissions, the
  *                    send button in the box
@@ -334,18 +334,16 @@ function readWords() {
     sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5, pageScroll: se.scrollWidth > se.clientWidth };
 }
 /* Codex's own buttons as wordsOff leaves them (media/codex-chrome.js): each shown one with its words whole ("IDE
-   context", "Plan", "Ask for approval") or none, never cut short; IDE context giving its words up before Plan, and Plan
-   before the approval mode; the model's name and every other part whole unless all of them have given their words up;
-   the send button in the box. */
+   context", "Plan", "Ask for approval") or none, never cut short; the model's name and every other part whole unless
+   all of them show their icons alone; the send button in the box. Which of them keeps its words is wordsOff's, held by
+   the unit check codex-panel-idewidth.test.js. */
 const WHOLE = { ide: 'IDE context', plan: 'Plan', mode: 'Ask for approval' };
 function wordsWhole(r) {
   if (!r) return false;
   const own = ['ide', 'plan', 'mode'].filter((k) => r[k]);
   const each = own.every((k) => !r[k].cut && (r[k].words === '' || r[k].words === WHOLE[k]));
-  const after = (k, later) => !r[k] || !r[later] || r[later].words !== '' || r[k].words === '' || r.tools <= MODE_ICON_ROW;
-  const order = after('ide', 'plan') && after('ide', 'mode') && after('plan', 'mode');
   const allIcons = own.every((k) => r[k].words === '');
-  return each && order && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
+  return each && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
 }
 
 /* The row under the message box of a Codex page NARROW_PAGE pixels wide, with plan mode on and the sub-agent filter
@@ -412,7 +410,7 @@ async function narrowFoot(t) {
     check(!!got && got.modeShown && (iconOnly ? got.tools <= MODE_ICON_ROW && got.modeWords === null : got.tools > MODE_ICON_ROW && wordsWhole(words))
       && got.sendIn && !got.pageScroll,
     iconOnly ? `a row ${want}px wide, just under ${MODE_ICON_ROW}px, shows the approval mode's icon alone, the send button in the box`
-      : `a row ${want}px wide, just over ${MODE_ICON_ROW}px, shows the approval mode's words whole or its icon alone, never cut short, IDE context and Plan giving theirs up first, the send button in the box`,
+      : `a row ${want}px wide, just over ${MODE_ICON_ROW}px, shows the approval mode's words whole or its icon alone, and Plan and IDE context theirs, never cut short, the send button in the box`,
     got && { page: got.page, tools: got.tools, modeWords: got.modeWords, sendIn: got.sendIn, past: got.past, pageScroll: got.pageScroll, words });
     await pointerAway(chat);
     await quiet(call);
@@ -465,7 +463,7 @@ async function tabWords(t) {
       got = (await until(async () => { const r = await chat.evaluate(readWords); return r && Math.abs(r.page - want) <= 3 && wordsWhole(r) ? r : null; }, 8000))
         || await chat.evaluate(readWords);
       check(!!got && Math.abs(got.page - want) <= 3 && wordsWhole(got),
-        `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, IDE context giving its words up first, the send button in the box`, got);
+        `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, the send button in the box`, got);
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box one row: +, /, the context ring, the model's name, IDE context where it is on, the information, Focus view and sound buttons, then the approval mode and the round send button at the right end, inside the box. IDE context is its icon followed by its whole words "IDE context", or its icon alone; the approval mode is its person icon followed by its whole words "Ask for approval", or its person icon alone. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
