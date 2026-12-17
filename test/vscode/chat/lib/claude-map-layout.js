@@ -76,7 +76,12 @@ function readLayout() {
 function readRun() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, width: r.width, height: r.height }; };
+  const unionBox = (list) => { const bs = list.map(box).filter((b) => b && b.width > 0); if (!bs.length) return null;
+    const left = Math.min(...bs.map((b) => b.left)), top = Math.min(...bs.map((b) => b.top)), right = Math.max(...bs.map((b) => b.right)), bottom = Math.max(...bs.map((b) => b.top + b.height));
+    return { left, top, right, width: right - left, height: bottom - top }; };
   const cs = (n) => (n ? getComputedStyle(n) : null);
+  /* A ring's colour: of the inset shadow it is drawn with on a Claude Code page (claude-map-states.css), else of its border. */
+  const ringOf = (c) => (c.boxShadow && c.boxShadow !== 'none' ? c.boxShadow.replace(/\s+-?[\d.]+px.*$/, '') : c.borderTopColor);
   const probe = document.createElement('span');
   document.body.append(probe);
   const ink = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
@@ -88,7 +93,7 @@ function readRun() {
   const sub = q('.map-children .map-card.map-row');
   const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
     return d ? { cls: [...d.classList].find((x) => x.startsWith('dot-')) || '', box: box(d), fill: c.backgroundColor, opacity: c.opacity, mask: c.maskImage || c.webkitMaskImage || '',
-      border: c.borderTopWidth, ring: c.borderTopColor } : null; };
+      border: c.borderTopWidth, ring: ringOf(c) } : null; };
   const headDot = q('.map-top > .map-dot');
   const hc = cs(headDot);
   const dc = cs(dlg);
@@ -98,11 +103,16 @@ function readRun() {
     dialog: dlg ? { fill: dc.backgroundColor, edge: dc.borderTopColor, edgeWidth: dc.borderTopWidth, shadow: dc.boxShadow } : null,
     close: (cs(q('.map-top > .map-close')) || {}).color,
     main: main ? { name: text(main.querySelector('.map-name')), ink: cs(main.querySelector('.map-name')).color, dot: dot(main), go: (cs(main.querySelector(':scope > .map-go')) || {}).color } : null,
-    sub: sub ? { name: text(sub.querySelector('.map-name')), ink: cs(sub.querySelector('.map-name')).color, dot: dot(sub), card: box(sub), nums: box(sub.querySelector('.map-nums')),
+    /* The time and the tokens as one box: on a Claude Code page they lie on the row's two lines, their holder drawn as
+       no box of its own (claude-sub-rows.css). */
+    sub: sub ? { name: text(sub.querySelector('.map-name')), ink: cs(sub.querySelector('.map-name')).color, dot: dot(sub), card: box(sub), nums: unionBox([...sub.querySelectorAll('.map-nums > .map-part')]),
       numsText: text(sub.querySelector('.map-nums')), step: text(sub.querySelector('.map-meta:not(.map-nums)')), go: box(sub.querySelector(':scope > .map-go')),
       goInk: (cs(sub.querySelector(':scope > .map-go')) || {}).color } : null,
+    /* The subagent filter's button under the message box while the subagent runs. */
+    filter: (() => { const b = document.getElementById('subBtn'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(), s = getComputedStyle(b);
+      return { label: text(b), runs: b.classList.contains('runs'), h: r.height, fill: s.backgroundColor, margin: s.margin }; })(),
     headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity, border: hc.borderTopWidth,
-      ring: hc.borderTopColor } : null,
+      ring: ringOf(hc) } : null,
     want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
       icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
   };
@@ -157,8 +167,11 @@ async function whileRuns(t, theme) {
         `${tag}: the subagent's dot is the running mark, 12px across, in rgb(${MARK[tag].join(', ')})`, { dot: sd, mark: MARK[tag], got: channels(sd && sd.fill) });
       check(near(s.sub.card.right - s.sub.nums.right, 1 + s.want.icon + 10) && near(s.sub.card.right - s.sub.go.right, 8),
         `${tag}: the subagent's time and tokens end ${1 + s.want.icon + 10}px from the row's right edge, the chevron 8px from it`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
+      const fb = s.filter;
+      check(!!fb && fb.label === 'All · 1' && fb.runs && near(fb.h, 20) && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
+        `${tag}: while the subagent runs the filter's button "All · 1" has its fill, 20px tall, and no margin of its own`, fb);
       if (tag === 'dark') {
-        await shot('claude-map-layout-05-running', { features: ['claude-map-layout'], part: common.EDITOR,
+        await shot('claude-map-layout-05-running', { features: ['claude-map-layout', 'claude-filter-running'], part: common.EDITOR,
           expect: `A Claude Code chat tab in a dark theme with the Agent map near the top: the title "Agent map" and a grey close cross; "1 agent"; this conversation's row with a small green ring (not a solid grey dot) and a grey chevron; under it, joined by a bent line, the row "${RUN.description}" with a small green mark of three dots in a row, the middle one larger, before it, "${RUN.step.description}" under it, its time and tokens at the right just before a grey chevron. The dialog is a little lighter than the page and has a soft shadow.` });
         await c.f.click('#background .map-card.map-main');
         const d = await when((r) => r.back && !!r.headDot);

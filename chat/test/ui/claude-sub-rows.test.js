@@ -153,6 +153,25 @@ test('a row\'s second line in the agent map is one line cut with an ellipsis', (
   assert.ok(at('claude-sub-rows.css') > at('agent-map-detail.css'));
 });
 
+test('on a Claude Code page the filter\'s button has no margin of its own, parted from its neighbours by the row\'s gap', () => {
+  assert.equal(rule(CSS, 'body[data-agent="Claude Code"] #tools #subBtn'), 'margin: 0;');
+  assert.match(flat(read('chat.css')), /\.pill \{[^}]*margin: 0 2px;/, 'the pill rule every page shares still gives the other pages their margin');
+});
+
+test('a subagent\'s or a task\'s row in a Claude Code agent map is two lines: the title and its time, then the second line and the tokens', () => {
+  const row = 'body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row';
+  assert.equal(rule(CSS, row), 'display: flex; flex-flow: row wrap; align-items: baseline; column-gap: 10px; row-gap: 0;');
+  assert.equal(rule(CSS, `${row}::after`), 'content: ""; order: 1; width: 100%;', 'a break between the first line and the second');
+  assert.equal(rule(CSS, `${row} > .map-line`), 'flex: 1 1 0; min-width: 0;', 'the title takes the room its time leaves');
+  assert.equal(rule(CSS, `${row} > .map-meta.map-nums`), 'display: contents;', 'the time and the tokens each on its own line');
+  assert.equal(rule(CSS, `${row} > .map-meta:not(.map-nums)`), 'order: 2; flex: 1 1 0; min-width: 0;', 'the second line taking the room the tokens leave, however long its words');
+  assert.equal(rule(CSS, `${row} > .map-nums > .map-part:not(:first-child)`), 'order: 2; flex: none;',
+    'the tokens after the second line, at the right');
+  /* The row's grid, which the other pages keep, is in agent-map-detail.css, loaded before this file. */
+  assert.match(flat(read('agent-map-detail.css')), /\.map-card\.map-row \{ display: grid;/);
+  assert.ok(at('claude-sub-rows.css') > at('agent-map-detail.css'));
+});
+
 test('in the agent map a card that runs has the tree\'s green, and the conversation\'s own ring is 3px wide', () => {
   assert.equal(rule(MAP, 'body[data-agent="Claude Code"] .map-dialog .map-card .map-dot.dot-working'), 'background: var(--map-working-mark);');
   assert.match(flat(MAP), /--map-working-mark: #22c55e;/);

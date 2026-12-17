@@ -8,7 +8,7 @@
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js), in a dark, a light and a high
  * contrast theme:
  *   - a compaction's line under the pointer in the primary ink (--cc-primary), in the quiet ink otherwise;
- *   - the plan bar under the pointer outlined in the theme's focus colour, in every theme;
+ *   - the plan bar under the pointer keeping its own border outside a high contrast theme;
  *   - a slash command's name in a message you sent semibold, in the editor's font at nine tenths of the words' size;
  *   - in the Agent map (opened with /tasks), what runs marked in the tab marks' green, and the conversation's row ringed
  *     in it while only work it started runs, and a subagent that finished in the success green (--cc-success-mark).
@@ -111,9 +111,9 @@ function read() {
       dot.className = 'map-dot dot-background';
       main.prepend(dot);
       const s = getComputedStyle(dot);
-      /* The ring is an inset shadow (claude-map-states.css): its colour and how far it reaches in. */
-      const shadow = /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(s.boxShadow);
-      ring = { color: shadow ? shadow[1] : s.borderTopColor, width: shadow ? parseFloat(shadow[2]) : parseFloat(s.borderTopWidth), scale: s.scale, size: dot.offsetWidth };
+      /* The ring is an inset shadow, which is not cut to whole pixels before the scale as a border is (claude-map-states.css). */
+      const inset = /^(.*?)\s+0px 0px 0px (-?[\d.]+)px inset$/.exec(s.boxShadow || '');
+      ring = { color: inset ? inset[1] : s.borderTopColor, width: inset ? parseFloat(inset[2]) : parseFloat(s.borderTopWidth), scale: s.scale, size: dot.offsetWidth };
       dot.remove();
     }
   }
@@ -152,8 +152,9 @@ async function run(t) {
       const lit = await when((r) => r.theme === tag && r.line === r.primary);
       check(!!lit, `${tag}: under the pointer the compaction's line takes the primary ink, ${lit ? lit.primary : '?'}`, lit || await now());
       await c.f.hover('#ms-plan');
-      const bar = await when((r) => r.theme === tag && !!r.bar && r.bar === r.focus);
-      check(!!bar, `${tag}: under the pointer the plan bar's border takes the theme's focus colour, as the plan bar's own sheet draws it`, bar || await now());
+      const bar = await when((r) => r.theme === tag && !!r.bar);
+      if (tag === 'hc') check(!!bar && bar.bar === bar.focus, 'hc: under the pointer the plan bar is outlined in the focus colour', bar || await now());
+      else check(!!bar && bar.bar === bar.edge, `${tag}: under the pointer the plan bar keeps its own border, ${bar ? bar.edge : '?'}, not the focus colour`, bar || await now());
       const n = bar && bar.name;
       check(!!n && n.weight === '600' && Math.abs(n.size - bar.chatSize * 0.9) <= 0.5 && n.family === bar.editorFamily,
         `${tag}: a slash command's name in a message is semibold, in the editor's font at nine tenths of the words' size`, bar || await now());
@@ -163,7 +164,7 @@ async function run(t) {
       const map = await when((r) => r.theme === tag && r.open && !!r.ring);
       check(!!map && map.mark === GREEN, `${tag}: the Agent map marks what runs in the tab marks' green, ${GREEN}`, map || await now());
       check(!!map && map.ring.color === GREEN && Math.abs(map.ring.size * Number(map.ring.scale) - 12) <= 0.5 && Math.abs(map.ring.width * Number(map.ring.scale) - 3) <= 0.5,
-        `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 3px in that green, as the panel draws its own row's`, map || await now());
+        `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 3px in that green, as the Claude Code panel's`, map || await now());
       check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
         `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
       const opts = { features: ['claude-map-states'], part: common.EDITOR,
