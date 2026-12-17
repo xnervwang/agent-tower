@@ -6621,11 +6621,23 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* Whether, on a Claude Code page, the turn's last row is a call you stopped (an Edit, Write or Bash among them), one
+     whose row already ends in Stopped or Interrupted: the Claude Code panel's new look then draws no Interrupted row
+     under it. A request the call waited on stands for its call. */
+  function stoppedCallEnds(turn) {
+    if (AGENT !== 'Claude Code') return false;
+    let last = turnLast.get(turn);
+    if (last && last.item && last.item.kind === 'permission' && last.item.toolItem) last = nodes.get(last.item.toolItem);
+    if (!last || !last.item || last.item.kind !== 'tool') return false;
+    const o = P.outcomeOf(AGENT, last.item);
+    return !!o && (o.label === 'Stopped' || o.label === 'Interrupted');
+  }
   /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
      Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
-     the turn's figures when they have a row of their own. */
+     the turn's figures when they have a row of their own. A turn whose last row is a call you stopped has none
+     (stoppedCallEnds). */
   function paintInterrupted(entry, item) {
-    if (item.reason !== 'aborted') {
+    if (item.reason !== 'aborted' || stoppedCallEnds(item.turn)) {
       if (entry.stopRow) { entry.stopRow.remove(); entry.stopRow = null; }
       return;
     }
@@ -7814,6 +7826,9 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
+        /* While it compacts, the new look draws no line: the working line under it says Compacting…, as the Claude Code
+           panel's new look has it. */
+        entry.el.hidden = NEW_LOOK && item.status === 'running';
         /* In the new look the summary shows without the program's own words around it (P.compactShown). */
         const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
         if (summary && summary !== entry.text) {
@@ -11913,8 +11928,27 @@
     /* A Claude Code page checks a model with its line under its name at the right end of the row, as the Claude Code
        panel does: the line wraps below, and the gap takes the room between. */
     if (current && AGENT === 'Claude Code' && cls.includes('described')) row.append(el('span', 'cl-grow'));
-    if (current) row.append(icon('check'));
+    if (current) row.append(AGENT === 'Codex' ? icon('check') : drawnCheck());
     return row;
+  }
+  /* The model in use's check on a Claude Code or OpenCode page, drawn as the Claude Code panel draws it: a stroke
+     heavier than the codicon's, its short arm longer and its corner lower. */
+  function drawnCheck() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'model-check');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', 'M3.2 8.2l3.3 3.6 6.3-7.4');
+    svg.append(p);
+    return svg;
   }
 
   function familyEl(f, current, query) {
@@ -12166,7 +12200,8 @@
   if (AGENT !== 'Codex' && window.ClaudePointerLeads) {
     window.ClaudePointerLeads.leadLists(document, [
       { el: menuEl, rows: () => [...menuEl.querySelectorAll('.menu-item[data-index]')], pick: (row) => { if (menu) menu.index = Number(row.dataset.index); } },
-      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); } },
+      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); },
+        rowOf: (t) => (effortBox.contains(t) && modelRows().find((r) => effortBox.contains(r))) || null },
     ]);
   }
 
@@ -12244,7 +12279,10 @@
     bypassPermissions: 'warning', 'build:bypass': 'warning', dontAsk: 'circle-slash' });
   /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
      left side, as the Claude Code panel marks plan mode. */
+  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page with lines across it in
+     place of the codicons' page with a folded corner. */
   const DRAWN_ICONS = Object.freeze({
+    plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
     hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
       'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
