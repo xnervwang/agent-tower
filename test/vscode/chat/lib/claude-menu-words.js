@@ -15,6 +15,7 @@
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
  *   "/term"      Open Claude in Terminal with a 16px prompt at the row's right end
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
+ *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
  *
@@ -43,6 +44,17 @@ function readLit() {
   const d = row.querySelector(':scope > .menu-desc');
   return { name: (row.querySelector('.menu-name') || {}).textContent || '', words: d ? d.textContent : '', color: d ? rgba(getComputedStyle(d).color) : null,
     expect: probe('color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong))'), quiet: probe('var(--cc-menu-quiet)') };
+}
+
+/* In the page: the open list's fades at its two ends (their strength and height), and where it is scrolled to;
+   `to` 'end' scrolls it to its end first, 'top' to its top. */
+function readFades(to) {
+  const menu = document.getElementById('menu');
+  if (!menu || menu.hidden) return null;
+  if (to === 'end') menu.scrollTop = menu.scrollHeight;
+  if (to === 'top') menu.scrollTop = 0;
+  const end = (which) => { const cs = getComputedStyle(menu, which); return { opacity: cs.opacity, height: parseFloat(cs.height), mask: cs.maskImage || cs.webkitMaskImage || '' }; };
+  return { scrolls: menu.scrollHeight > menu.clientHeight + 1, top: menu.scrollTop, max: menu.scrollHeight - menu.clientHeight, before: end('::before'), after: end('::after') };
 }
 
 /* In the page: the terminal row's prompt and where it sits in its row. */
@@ -130,6 +142,12 @@ async function run(t) {
       }
       check(!!lit && !!lit.words.trim() && lit.color === lit.expect && lit.expect !== lit.quiet,
         `(${name}) the lit row's words are a little stronger than the others', as the panel lights them`, lit);
+      // MW5b. The list's fades at the ends it can scroll past.
+      const atTop = await until(async () => { const x = await f.evaluate(readFades, 'top'); return x && x.top === 0 && x.after.opacity === '1' ? x : null; }, 5000, 100);
+      const atEnd = await until(async () => { const x = await f.evaluate(readFades, 'end'); return x && x.top >= x.max - 1 && x.before.opacity === '1' ? x : null; }, 5000, 100);
+      check(!!atTop && atTop.scrolls && atTop.before.opacity === '0' && near(atTop.after.height, 16) && !!atEnd && atEnd.after.opacity === '0' && near(atEnd.before.height, 16),
+        `(${name}) the list fades 16px at its foot while it can scroll down and at its top once scrolled, as the panel's`, { atTop, atEnd: atEnd || await f.evaluate(readFades, '') });
+      await f.evaluate(readFades, 'top');
       await shot(`menu-words-0${name === 'dark' ? 2 : 3}-lit-${name}`, { features: ['claude-menu-words'], part: EDITOR,
         expect: `The command menu in ${idOf}, one row lit on a light fill; the words beside that row's name a little ${name === 'dark' ? 'brighter' : 'darker'} than the words of the other rows. Nothing cut off mid-word in the rows' words.` });
     }
@@ -164,4 +182,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLit, readPrompt, readEffort };
+module.exports = { run, readLit, readFades, readPrompt, readEffort };

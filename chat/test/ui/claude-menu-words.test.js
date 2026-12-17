@@ -157,6 +157,8 @@ test('the lists\' looks follow the panel\'s', () => {
   assert.match(look, /:not\(\.vscode-high-contrast\) #menu\[data-kind="slash"\] \.menu-item\.active :is\(\.menu-desc, \.menu-trail, \.menu-effort-now\) \{\n\s*color: color-mix\(in oklab, var\(--cc-quiet\) 80%, var\(--cc-menu-strong\)\);/);
   assert.match(look, /#menu\[data-kind="at"\] \.menu-item > \.menu-desc \{\n\s*direction: rtl;\n\s*text-align: left;\n\}/, 'a folder cut at its start');
   assert.match(look, /#menu\[data-kind="at"\] \.menu-item > \.menu-desc::after \{\n\s*content: "\\200E";\n\}/);
+  assert.match(look, /#menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\)::before \{\n\s*top: 0;\n\s*margin-bottom: -16px;\n\s*mask-image: linear-gradient\(black, transparent\);\n\s*animation-range: 1px calc\(100% \+ 1px\);/, 'the top fade once scrolled');
+  assert.match(look, /#menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\)::after \{\n\s*bottom: 0;\n\s*margin-top: -16px;\n\s*mask-image: linear-gradient\(transparent, black\);\n\s*animation-range: 0 calc\(100% - 1px\);/, 'the foot fade until the end');
   assert.match(look, /\.menu-item\.panel > \.menu-prompt-icon \{[^}]*width: 16px;[^}]*height: 16px;[^}]*stroke-width: 1\.25;/);
   assert.match(PAGE, /\} else if \(it\.action === 'slash_command_terminal' && !it\.note && !it\.trail\) \{\n[^\n]*\n\s*row\.append\(matchName\('', it\.label, q\), promptIcon\(\)\);/);
   assert.match(PAGE, /path\.setAttribute\('d', 'M4\.625 5\.625L9 10L4\.625 14\.375M10\.625 14\.375H15\.375'\);/);

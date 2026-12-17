@@ -127,3 +127,37 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The / and @ lists fade 16px at an end they can still scroll past, as the panel's menus fade (and as the model list
+   does, claude-look.css): a layer of the list's own fill at either end, faded through a mask and shown by the list's
+   scroll position; none in a high contrast theme, none while the list does not scroll. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu:is([data-kind="slash"], [data-kind="at"])::before,
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu:is([data-kind="slash"], [data-kind="at"])::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  display: block;
+  height: 16px;
+  pointer-events: none;
+  background: inherit;
+  opacity: 0;
+  animation-name: cc-menu-end-fade;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-fill-mode: none;
+  animation-timeline: scroll(nearest);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu:is([data-kind="slash"], [data-kind="at"])::before {
+  top: 0;
+  margin-bottom: -16px;
+  mask-image: linear-gradient(black, transparent);
+  animation-range: 1px calc(100% + 1px);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu:is([data-kind="slash"], [data-kind="at"])::after {
+  bottom: 0;
+  margin-top: -16px;
+  mask-image: linear-gradient(transparent, black);
+  animation-range: 0 calc(100% - 1px);
+}
+@keyframes cc-menu-end-fade {
+  0%, to { opacity: 1; }
+}
