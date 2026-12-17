@@ -18,8 +18,8 @@
      --cc-odd-character-border), set into its room, with rounded corners and 2px at its sides.
    - In the folder after a file's name such an escape has the same box, 3px at its sides and 1px outside them, kept on
      one line (tool-file-row.js paintFolder).
-   - A Monitor's fields under its command (claude-monitor-row.js), each name in the quiet ink before its value, and the
-     line it shows once started in the page's font. */
+   - A Monitor's fields under its command (claude-monitor-row.js), each name in the page's font and the quiet ink, its
+     value 2ch after the longest name, and the line it shows once started in the page's font. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body {
   border-color: var(--cc-well-border);
 }
@@ -41,10 +41,20 @@ body[data-agent="Claude Code"] .tool-head > .tool-dir [data-odd] {
   padding-inline: 3px;
   white-space: nowrap;
 }
+body[data-agent="Claude Code"] .tool .tool-fields {
+  padding: 3px 6px;
+}
+body[data-agent="Claude Code"] .tool .tool-fields pre {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 2ch;
+}
 body[data-agent="Claude Code"] .tool .tool-fields pre .field-name {
+  font-family: var(--at-page-font);
   color: var(--cc-quiet, var(--muted));
 }
 body[data-agent="Claude Code"] .tool .tool-out.started-line pre {
+  padding-block: 2px;
   font-family: var(--at-page-font);
 }
 body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden]) {

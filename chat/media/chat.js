@@ -4431,11 +4431,15 @@
     }), ...(note ? [el('div', 'todo-note', note)] : []));
   }
 
-  /* A Monitor's fields under its command, [[name, value]] (MR.fields), in a row of its own after the command's, each
-     name in the quiet ink before its value; none hides the row. */
+  /* A Monitor's fields under its command, [[name, value]] (MR.fields), in a row of its own right after the command's,
+     each name before its value; none takes the row away, so that what the call printed follows the command as on a
+     shell call's row. */
   function monitorFields(entry, list) {
+    if (!list.length) {
+      if (entry.fieldsBox) { entry.fieldsBox.remove(); entry.fieldsBox = null; entry.fieldsKey = ''; }
+      return;
+    }
     if (!entry.fieldsBox) {
-      if (!list.length) return;
       const r = toolRow('tool-fields', 'IN');
       entry.fieldsBox = r.row;
       entry.fieldsPre = r.pre;
@@ -4444,9 +4448,8 @@
     const key = JSON.stringify(list);
     if (entry.fieldsKey !== key) {
       entry.fieldsKey = key;
-      entry.fieldsPre.replaceChildren(...list.flatMap(([k, v], i) => [...(i ? ['\n'] : []), el('span', 'field-name', `${k} `), v]));
+      entry.fieldsPre.replaceChildren(...list.flatMap(([k, v]) => [el('span', 'field-name', k), el('span', 'field-value', v)]));
     }
-    entry.fieldsBox.hidden = !list.length;
   }
   function toolRow(cls, label) {
     const row = el('div', `tool-row ${cls}`);

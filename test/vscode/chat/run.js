@@ -4644,6 +4644,12 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code page's call rows as the Claude Code panel's new look draws them: a Monitor's row and box, the programs
+       of a command of several parts, direction characters written as boxed escapes, untidy paths written whole, no
+       hover on a row's head or a Grep's and a NotebookEdit's file, Open diff with the pointer anywhere on an Edit's row
+       and on a declined one, and every call's box edged as a well, in dark, light and high contrast themes, on the
+       stand-in claude program (lib/claude-call-rows.js). */
+    if (!real && step('claude-call-rows')) await require('./lib/claude-call-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
