@@ -7,8 +7,9 @@
  * Open diff in the head of a change's row while its permission request waits with its card folded to its title, on a
  * Claude Code page, as the Claude Code panel's new look has it then (media/claude-row-waits.js opensDiff, wired in
  * media/chat.js fill): there with the card folded, not with it open, as before; an OpenCode or Codex page's row as it
- * was. What it opens is the request's change, the file not having been changed yet (src/host/tool-diff.js, the panel's
- * openToolDiff). The rows come from the view model as the engine's events make them. Ids are made up.
+ * was; 6px before a write's count of its lines as before a change's counts (claude-row-waits.css). What it opens is the
+ * request's change, the file not having been changed yet (src/host/tool-diff.js, the panel's openToolDiff). The rows
+ * come from the view model as the engine's events make them. Ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,6 +24,7 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { fileChange } = require('../../../src/engines/claude/edit-preview.js');
+const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -103,6 +105,16 @@ test('fill reads the card once, before the line, in the same call\'s painting', 
   assert.ok(tool > 0 && card > tool && line > card && (next < 0 || line < next), JSON.stringify({ tool, card, line, next }));
   assert.equal(PAGE.indexOf("\n      case '", tool + 1) > card, true, 'the card is read in the same case as the line');
   assert.equal(PAGE.split('HR.cardOf(').length - 1, 1, 'the card is read in one place');
+});
+
+test('its place: 6px before a write\'s count of its lines, as before a change\'s counts, after the sheets that place it', () => {
+  const rules = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(rules('claude-row-waits.css'), /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/);
+  assert.match(rules('claude-open-diff.css'), /body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-state > :is\(\.n-add, \.n-del\)\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/,
+    'the counts\' rule it matches');
+  assert.match(rules('claude-row-look.css'), /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-act:is\(\.tool-open-diff, \.tool-copy\):not\(\[hidden\]\) \{[^}]*margin: 0 2px 0 0;/,
+    'the rule whose 2px it replaces, by a selector of more classes');
+  for (const sheet of ['claude-row-look.css', 'claude-open-diff.css']) assert.ok(at('claude-row-waits.css') > at(sheet), `after ${sheet}`);
 });
 
 test('a waiting call opens its request\'s change: the file as it is against the file with the change made', () => {
