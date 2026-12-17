@@ -4,8 +4,6 @@ In the **Conversations** sidebar, use the buttons at the end of a row or its rig
 
 Your pins, groups, title colours, archived state and read marks appear in all VS Code windows on this machine that have the same project open. The project is the window's saved workspace file, or its first folder if it has none.
 
-Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code Plus. Agent Plus and Agent Tower use the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already there without a copy. The first time Agent Tower lists a project, it copies archived conversations from Codex and OpenCode, pins and sections from Codex (the sections become groups), and title colours from earlier Codex Plus releases. This copy runs only once per project and fills only settings the list has never held for a conversation: any pin, group, title colour or archived state you set or cleared stays as it is, and Agent Tower writes nothing back to the earlier extensions, Codex or OpenCode.
-
 ![A row's right-click menu in the Conversations sidebar](../images/shots/conversations-menu.png)
 
 ## Pin a conversation
@@ -138,6 +136,20 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 To include these conversations in the list, turn off `agentTower.sessions.hideBackground`. Within the same section, each of these conversations appears indented below the conversation that started it. This goes up to three levels deep.
 
 By default, these conversations don't appear in any section or in the results of **Agent Tower: Find Conversation by Title or ID...**. Hidden conversations don't count toward the totals in the filter menu, in each section, on the sidebar icon's badge or in the status bar of any window.
+
+## What comes over from other conversation lists
+
+Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code Plus. Agent Plus and Agent Tower share the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already in the list. The first time Agent Tower lists a project's conversations, it copies the following:
+
+- Claude Code's own panel: archived conversations, groups, which groups were folded and which conversations the panel showed as unread.
+- Claude Code Plus: pins and title colours.
+- Codex: archived conversations, pins and sections. Sections become groups.
+- Earlier Codex Plus releases: title colours (see [What the conversation list brings over](codex.md#what-the-conversation-list-brings-over)).
+- OpenCode: archived conversations.
+
+Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
+
+Agent Tower writes nothing back to the earlier extensions, Claude Code, Codex or OpenCode. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces), and earlier Codex Plus releases kept their title colours there too. In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
 
 ## Settings
 
