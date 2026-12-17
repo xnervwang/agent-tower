@@ -343,8 +343,14 @@ test('every line wraps set in, its errors in the error ink, a held one to its ro
   assert.deepEqual(of(rules, `${P}.out-held .out-fail.out-near`), clamp(4));
   assert.deepEqual(of(rules, `${P}.out-held .out-fail.out-first`), clamp(6));
   assert.deepEqual(of(rules, `${P}.out-held pre.out-spare`), { '--out-spare': '1' });
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) > .tool-body'),
-    { 'border-color': 'var(--cc-error-text)' }, 'in a high contrast theme a failed command\'s box has the error ink for its edge');
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden]))'),
+    { '--cc-well-border': 'var(--cc-error-text)' }, 'in a high contrast theme a failed command\'s box has the error ink for its edge');
+  /* The edge claude-row-look.css draws a shell call's box with, in a high contrast theme the contrast border, and its
+     line over the output in a colour of its own. */
+  const row = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8'));
+  assert.deepEqual(of(row, 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body'), { border: '1px solid var(--cc-well-border)' });
+  assert.equal(of(row, 'body:not([data-agent="Codex"]).vscode-high-contrast')['--cc-well-border'], 'var(--vscode-contrastBorder)');
+  assert.equal(of(row, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row')['border-top-color'], 'var(--cc-box-divider)');
   assert.ok(rules.every((r) => /^body(?:\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\)/.test(r.selector)), 'a Codex page keeps its own box');
   /* The row's exit code is that span in its head (chat.js), hidden while it has none. */
   assert.match(PAGE, /entry\.exit = el\('span', 'exit-code'\);/);

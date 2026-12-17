@@ -51,8 +51,8 @@ body:not([data-agent="Codex"]) .tool-out.out-held pre.out-spare {
   --out-spare: 1;
 }
 
-/* In a high contrast theme the box of a command whose row ends in its exit code has the error ink for its edge, the
-   line between the command and its output keeping its own. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) > .tool-body {
-  border-color: var(--cc-error-text);
+/* In a high contrast theme the box of a command whose row ends in its exit code has the error ink for its edge, which
+   claude-row-look.css draws in --cc-well-border; the line between the command and its output keeps its own. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) {
+  --cc-well-border: var(--cc-error-text);
 }
