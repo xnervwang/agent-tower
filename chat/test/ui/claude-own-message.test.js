@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The rules media/claude-own-message.css draws your message by on a Claude Code or OpenCode page: the box's fill and
- * room, Show more on its own row and the opened box held to two fifths of the window, the code in it, the button shown
- * on pointing at it and the pinned copy's arrow, with the sheet's place among the page's style sheets.
+ * The rules media/claude-own-message.css draws your message by on every agent's page: the box's fill and room, Show
+ * more on its own row and the opened box held to two fifths of the window, the code in it, the button shown on
+ * pointing at it and the pinned copy's arrow, with the sheet's place among the page's style sheets.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -22,18 +22,18 @@ function rule(sel, last = false) {
   assert.ok(at0 >= 0, `a rule ${sel}`);
   return css.slice(at0 + sel.length + 2, css.indexOf('}', at0)).replace(/\s+/g, ' ').trim();
 }
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-agent]';
 
 test('the fill is the text colour a tenth of the way into the colour under it, 7% in a light theme and none in a high contrast one', () => {
   assert.strictEqual(rule(`${P} #pinned`), '--own-ink: 10%; --own-fill: color-mix(in srgb, var(--at-fg) var(--own-ink), var(--page-bg)); --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));');
-  assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) #pinned'), '--own-ink: 7%; --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));');
-  assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned'), '--own-ink: 0%; --own-bg: var(--page-bg);');
-  assert.strictEqual(rule('body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor)'), '--own-bg: var(--own-fill);', 'the fill alone with the bar off');
+  assert.strictEqual(rule('body.vscode-light[data-agent] #pinned'), '--own-ink: 7%; --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));');
+  assert.strictEqual(rule('body.vscode-high-contrast[data-agent] #pinned'), '--own-ink: 0%; --own-bg: var(--page-bg);');
+  assert.strictEqual(rule('body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor)'), '--own-bg: var(--own-fill);', 'the fill alone with the bar off');
 });
 
 test('the box has 7px above and below, 11px after, its words 12px in, and a 1px edge with the 3px bar outside a high contrast theme', () => {
   assert.strictEqual(rule(`${P} .msg.user .user-box`), 'padding: 7px 11px 7px 9px;');
-  assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .user-box')));
+  assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')));
 });
 
 test('Show more and Show less are on a row of their own, 24px high, in the text colour on the message\'s fill, with an arrow', () => {
@@ -46,8 +46,8 @@ test('Show more and Show less are on a row of their own, 24px high, in the text 
 });
 
 test('in a high contrast theme Show more and Show less are underlined words, the pointer giving a 1px dashed ring of the focus colour', () => {
-  assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less'), 'box-shadow: none; text-decoration: underline; text-underline-offset: 2px;');
-  assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
+  assert.strictEqual(rule('body.vscode-high-contrast[data-agent] .msg.user .fold-less'), 'box-shadow: none; text-decoration: underline; text-underline-offset: 2px;');
+  assert.strictEqual(rule('body.vscode-high-contrast[data-agent] .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
 });
 
 test('an opened message scrolls inside a box at most two fifths of the window high, Show less held at its foot', () => {
@@ -56,7 +56,8 @@ test('an opened message scrolls inside a box at most two fifths of the window hi
 });
 
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {
-  assert.strictEqual(rule(`${P} .msg.user .bubble code`), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
+  /* A Codex page keeps Codex's colour for it (codex-panel-inkcx.test.js). */
+  assert.strictEqual(rule('body:not([data-agent="Codex"]) .msg.user .bubble code'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
   assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code')));
   assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
 });
@@ -74,4 +75,13 @@ test('the pinned copy leaves 35px at its right for a 24px arrow in the text colo
 
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {
   for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
+});
+
+test('every rule but the code\'s is for every agent\'s page, on body[data-agent], which weighs what the Codex page\'s exclusion did', () => {
+  const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
+  assert.ok(heads.length >= 40);
+  for (const h of heads) {
+    if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\) /, h);
+    else assert.match(h, /^body(\.[\w-]+|:not\(\.vscode-high-contrast\)|\[data-off~="userMessageEdge"\])*\[data-agent\] /, h);
+  }
 });

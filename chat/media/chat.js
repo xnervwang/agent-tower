@@ -943,7 +943,7 @@
   }
   /* A message folds only when it is taller than `lines` lines by more than `slack` pixels (a pixel by default), so that
      rounding never folds one of exactly that many lines; with its first line taller than the others, as its time makes
-     it on a Claude Code or OpenCode page, half a line, so that one of that many lines is still shown whole. */
+     it on every agent's page, half a line, so that one of that many lines is still shown whole. */
   function folds(height, lineHeight, lines, slack = 1) {
     return height > lines * lineHeight + slack;
   }
@@ -4880,7 +4880,7 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
-  /* Show more or Show less, its words and a down arrow, which only a Codex page shows, for Codex Plus's fold (chat.css). */
+  /* Show more or Show less, its words and a down arrow (claude-own-message.css shows it, Show less's turned up). */
   function foldButton(entry, cls, text) {
     const b = el('button', cls);
     b.append(document.createTextNode(text), icon('chevron-down'));
@@ -4907,7 +4907,7 @@
     entries.forEach((e, i) => { if (sizes[i]) applyFold(e, sizes[i]); });
   }
   function applyFold(entry, { line, height }) {
-    const long = P.folds(height, line, foldAt, AGENT === 'Codex' ? 1 : line / 2);
+    const long = P.folds(height, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
     const max = folded ? `${foldAt * line}px` : '';

@@ -7,10 +7,10 @@
  * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus: on every
  * agent's page the time is a box of its type on the words' baseline, which makes the first line a little taller than
  * the others (chat.css, a box of no width in that type before the time and the words); a message folds only when it
- * is more than half a line taller than agentTower.chat.foldedMessageLines lines on a Claude Code or OpenCode page, a
- * pixel on a Codex page (chat.js folds), so one of exactly that many lines is still shown whole; on every page a
- * folded one fades out over its last 1.2em, and Show more is under its words at the right, at least 24px high, a
- * pixel over them and 3px out at the right and the bottom, as the panel's new look draws its fold.
+ * is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds), so one of exactly
+ * that many lines is still shown whole; a folded one fades out over its last 1.2em, and Show more is under its words
+ * at the right, at least 24px high, a pixel over them and 3px out at the right and the bottom, as the panel's new look
+ * draws its fold.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,19 +28,19 @@ const block = (head) => {
 const LINE = 19.5;
 
 test('a message folds when it is more than its slack taller than its lines', () => {
-  /* A Codex page: a pixel, as before. */
+  /* Without a slack given: a pixel. */
   assert.equal(P.folds(8 * LINE, LINE, 8), false);
   assert.equal(P.folds(8 * LINE + 1, LINE, 8), false);
   assert.equal(P.folds(8 * LINE + 1.5, LINE, 8), true);
-  /* A Claude Code or OpenCode page: eight lines with the first 2px taller stay whole, nine fold. */
+  /* The page's half a line: eight lines with the first 2px taller stay whole, nine fold. */
   assert.equal(P.folds(8 * LINE + 2, LINE, 8, LINE / 2), false);
   assert.equal(P.folds(9 * LINE + 2, LINE, 8, LINE / 2), true);
   assert.equal(P.folds(3 * LINE + 2, LINE, 3, LINE / 2), false);
   assert.equal(P.folds(4 * LINE + 2, LINE, 3, LINE / 2), true);
 });
 
-test('the page folds with half a line of slack on a Claude Code or OpenCode page, a pixel on a Codex page', () => {
-  assert.match(PAGE, /const long = P\.folds\(height, line, foldAt, AGENT === 'Codex' \? 1 : line \/ 2\);/);
+test('the page folds with half a line of slack on every agent\'s page, whose first line the time makes taller', () => {
+  assert.match(PAGE, /const long = P\.folds\(height, line, foldAt, line \/ 2\);/);
 });
 
 test('the first line has a box of no width in the time\'s type before the time and the words, with the times shown', () => {
