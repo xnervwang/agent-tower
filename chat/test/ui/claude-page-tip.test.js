@@ -384,7 +384,8 @@ test('the tip is drawn as the panel draws a tip, a popover after the sheets it f
 });
 
 test('the model pill keeps its own words apart from data-tip, which holds its title while the pointer is on it', () => {
-  assert.ok(CHAT.includes("modelSel.dataset.tipBase = loading ? modelSel.title : 'Switch model or effort';"));
+  assert.ok(CHAT.includes('modelSel.dataset.tipBase = loading ? modelSel.title : C.modelPillTip(name, pillOwnRow());'));
+  assert.ok(CHAT.includes('modelSel.dataset.tipBase = tip;'), 'and again as the pointer or the keyboard comes to it (pillTipNow)');
   assert.ok(!/modelSel\.dataset\.tip = /.test(CHAT));
   assert.ok(EXTRAS.includes('if (b.dataset.tipBase == null) b.dataset.tipBase = b.title;'));
   assert.ok(!/b\.dataset\.tip\b(?!Base)/.test(EXTRAS));
