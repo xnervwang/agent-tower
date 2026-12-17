@@ -355,6 +355,7 @@ const NEEDS = {
   'claude-shell-frame': [],
   'opencode-request-escape': [],
   'cx-replyimg': [],
+  'replyimg-keys': [],
   'cx-reopentime': [],
   'cx-jumpbar-rail': [],
   'claude-page-head': [],
