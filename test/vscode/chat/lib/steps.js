@@ -346,6 +346,7 @@ const NEEDS = {
   'claude-row-carets': [],
   'claude-forced-box-ring': [],
   'claude-card-folder-climbs': [],
+  'claude-exit-help': [],
   'claude-card-gap': [],
   'claude-ask-first-state': [],
   'claude-start-scroll': [],

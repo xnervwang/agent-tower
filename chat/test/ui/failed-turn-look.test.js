@@ -63,7 +63,9 @@ test("a failed turn's notice names the error's kind on a Claude Code or OpenCode
 
 test('the box over the log once the program quit says so in the panel\'s words, naming the signal', () => {
   assert.deepEqual(P.exitWords('Claude Code', { by: 'SIGKILL' }),
-    { title: 'Claude Code stopped unexpectedly.', next: 'Send a message to continue this session.', fold: 'Details · SIGKILL' });
+    { title: 'Claude Code stopped unexpectedly.', next: 'Send a message to continue this session.', fold: 'Details · SIGKILL',
+      help: { words: 'Troubleshooting', href: 'https://code.claude.com/docs/en/vs-code#troubleshooting' } });
+  assert.equal(P.exitWords('OpenCode', { by: 'SIGKILL' }).help, null, 'no Troubleshooting on an OpenCode page, which has no such page');
   assert.equal(P.exitWords('OpenCode', { by: 'exit code 1' }).title, 'OpenCode stopped unexpectedly.', "OpenCode's page names OpenCode");
   assert.equal(P.exitWords('OpenCode', { by: 'exit code 1' }).fold, 'Details · exit code 1');
   assert.equal(P.exitWords('Claude Code', { by: '' }).fold, 'Details');
@@ -74,10 +76,13 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(exit, /words\.append\(title, next, fold, detail, acts\);/);
   assert.match(exit, /const logs = el\('button', 'exit-logs', 'Show logs'\);[\s\S]*?logs\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\);/);
   assert.match(exit, /fold\.addEventListener\('click', \(\) => \{\n\s*detail\.hidden = !detail\.hidden;/, 'Details opens to what the engine said');
+  assert.match(exit, /const help = P\.exitWords\(AGENT, null\)\.help;\n\s*if \(help\) \{[\s\S]*?link\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); api\.postMessage\(\{ type: 'openLink', href: help\.href \}\); \}\);\n\s*acts\.append\(link\);/,
+    'Show logs, then Troubleshooting on a Claude Code page, the link opening its troubleshooting page');
+  assert.match(CSS, /\n\.exit-help \{\n\s*margin-inline-start: 10px;\n\}/, '10px after Show logs, as the panel spaces a notice\'s actions');
   assert.match(exit, /close\.title = 'Dismiss error';[\s\S]*?exitClosed = exitBox\.at;\n\s*box\.hidden = true;/, '× closes it for that exit');
   assert.match(body('applyHead'), /\n\s*applyExit\(h\.exited\);\n/);
   assert.match(CSS, /\.exit-box \{[\s\S]*?background: color-mix\(in srgb, var\(--vscode-errorForeground\) 12%, var\(--page-bg\)\);\n\s*border: 1px solid color-mix\(in srgb, var\(--vscode-errorForeground\) 75%, var\(--page-bg\)\);\n\s*border-radius: 8px;/);
-  assert.match(CSS, /\.exit-logs \{[\s\S]*?text-decoration: underline;/);
+  assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
 });
 
 test('another error is a row with a red dot, its time, the error and the ways on, on every agent\'s page', () => {
