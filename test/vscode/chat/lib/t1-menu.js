@@ -218,7 +218,7 @@ function kit(t) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { check, shot, until, sleep, folder, root } = t;
+  const { call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 't1-menu-picks.jsonl');
