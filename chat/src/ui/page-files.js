@@ -71,6 +71,8 @@ const STYLES = Object.freeze([
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
+  /* How the lines of a running command's box fade as it scrolls, after claude-row-look.css, which draws the box. */
+  ['media', 'claude-live-box.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -222,9 +224,15 @@ const STYLES = Object.freeze([
   /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
      claude-row-look.css, whose rules for the bar under the log it replaces there. */
   ['media', 'claude-card-states.css'],
+  /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
+     rules for them it replaces. */
+  ['media', 'claude-empty-page.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
+     header it replaces there. */
+  ['media', 'claude-page-head.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -272,6 +280,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
+  /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
+     window.RecentAges. */
+  ['media', 'recent-ages.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
@@ -323,6 +334,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
+     as it draws the card. */
+  ['media', 'claude-live-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],
@@ -334,6 +348,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-states.js'],
   /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
   ['media', 'claude-card-gap.js'],
+  /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
+  ['media', 'claude-page-head.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
