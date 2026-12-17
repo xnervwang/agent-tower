@@ -7,7 +7,8 @@
  * How the Claude engine cuts a transcript into what a conversation opens with and the pages of older turns, as Claude
  * Code's panel does (history.js historyOf). Opening: a transcript up to WHOLE_MAX bytes whole, its compactions too; a
  * longer one from its last compaction, the rest of a turn compacted as it ran not taken for a turn the agent began on
- * its own; one with no compaction whole, and one longer than READ_MAX with none as its last TURNS turns. A page of
+ * its own, unless the conversation was rewound to before that compaction; one with no compaction whole, and one longer
+ * than READ_MAX with none as its last TURNS turns. A page of
  * older turns: to the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes,
  * are behind, so that a tool result keeps its call and a long turn comes whole; never past the compaction before it,
  * the messages that compaction kept staying where the transcript has them; and EARLIER_MAX bytes back at most, then
@@ -44,6 +45,10 @@ function transcript(file) {
   const t = {
     size: () => at,
     ask: (text) => rec({ type: 'user', message: { role: 'user', content: text } }),
+    /* A message sent after a rewind to just after the record `parentUuid`. */
+    askAfter: (parentUuid, text) => rec({ type: 'user', parentUuid, message: { role: 'user', content: text } }),
+    /* A record the replay does not parse, as the program writes many between messages. */
+    attachment: () => rec({ type: 'attachment', attachment: { type: 'todo_reminder', content: [], itemCount: 0 } }),
     /* One model reply asking for the tools `ids`, one record each, as the program writes parallel calls. */
     call: (ids, msg) => ids.map((tool) => rec(said(msg, [{ type: 'tool_use', id: tool, name: 'Bash', input: { command: `echo ${tool}` } }], 'tool_use'))),
     result: (tool, bytes = 2) => rec({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tool, content: 'r'.repeat(bytes) }] } }),
@@ -150,6 +155,36 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     t.close();
     const evs = await H.historyOf(file);
     eq([fs.statSync(file).size > H.WHOLE_MAX, head(evs), users(evs)], [true, null, questions(1, 6)], 'a transcript of 6 MiB with no compaction is given whole, as Claude Code\'s panel reads it');
+  });
+
+  await section('a rewind to before the last compaction', async () => {
+    /* Two turns, a third, a compaction, an unparsed record, a fourth turn; then, with `rewind`, a message sent after a
+       rewind to before the third. */
+    const made = (rewind) => {
+      const file = fresh();
+      const t = transcript(file);
+      t.turn(1);
+      t.ask('Question 2');
+      const second = t.reply('Answer 2', 'msg_2_end');
+      const third = t.turn(3);
+      const b = t.boundary();
+      t.summary('Summary of turns 1 to 3');
+      t.attachment();
+      t.turn(4);
+      if (rewind) { t.askAfter(second.uuid, 'Question 5'); t.reply('Answer 5', 'msg_5_end'); }
+      t.padTo(H.WHOLE_MAX + 4096);
+      t.close();
+      return { file, b, third };
+    };
+    const plain = made(false);
+    eq([head(await H.historyOf(plain.file)), users(await H.historyOf(plain.file))], [plain.b.offset, ['Question 4']],
+      'a message whose parent is a record the replay does not parse opens after the compaction as before');
+    const back = await H.historyOf(plain.file, { upTo: plain.third.uuid });
+    eq([head(back), users(back)], [null, questions(1, 2)], 'rewound to before the compaction with no message since, it opens up to where the rewind went, not from the compaction');
+    const rewound = made(true);
+    const evs = await H.historyOf(rewound.file);
+    eq([head(evs), users(evs), compactions(evs)], [null, ['Question 1', 'Question 2', 'Question 5'], []],
+      'and with a message since, without the branch the rewind left, the compaction in it too');
   });
 
   await section('a page of EARLIER_MESSAGES records', async () => {

@@ -442,6 +442,15 @@ async function eachLine(file, take) {
 }
 
 const wanted = (line) => WANTED.some((w) => line.indexOf(w) >= 0);
+/* The uuid of the record on `line` without parsing it: the program writes a record's own uuid as its last "uuid" key,
+   after what the record holds. '' for a line with none. */
+const UUID_KEY = Buffer.from('"uuid":"');
+function uuidIn(line) {
+  const i = line.lastIndexOf(UUID_KEY);
+  if (i < 0) return '';
+  const from = i + UUID_KEY.length, to = line.indexOf(0x22, from);
+  return to > from ? line.toString('latin1', from, to) : '';
+}
 /* An attachment record of a hook's additional context that holds the problems an edit brought (ide-tools.js), which the
    program writes to the transcript alone: the other hooks' contexts, often many, are not read. */
 const hookProblems = (line) => line.indexOf('"hook_additional_context"') >= 0 && line.indexOf('<ide_diagnostics>') >= 0;
@@ -622,8 +631,20 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
        EARLIER_MAX begins: { offset, kept }. */
     let tail = null, intact = null;
     const awaited = new Set();
+    /* An opening begins at a compaction only once the record `upTo` or `through` names, if any, has been read, and each
+       typed message read has had its parent read too: one whose parent is before the compaction was sent after a rewind
+       to before it, and the compaction is on the branch the rewind left (activeBranch). The uuids of the records read,
+       those not parsed too, and the parents of typed messages not read yet. */
+    const opening = !asked && !older && !whole;
+    const mark = upTo || through;
+    let marked = !mark;
+    const seen = new Set(), parents = new Set();
     await eachLineBack(fh, end, (line, offset, cut, length) => {
       const r = cut ? cutRecord(line, length) : wanted(line) || hookProblems(line) ? parse(line.toString('utf8')) : null;
+      if (opening) {
+        const id = r && !cut ? r.uuid : uuidIn(line);
+        if (typeof id === 'string' && id) { seen.add(id); parents.delete(id); if (id === mark) marked = true; }
+      }
       if (!r) return true;
       if (r.type === 'cost-state') { if (!cost) { cost = r; costAt = offset; } return true; }
       if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
@@ -636,7 +657,8 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       if (asked) return begins && (++starts >= turns || behind >= READ_MAX) ? beginAt(offset) : true;
       const boundary = r.type === 'system' && r.subtype === 'compact_boundary' && r.isSidechain !== true;
       if (!older) {
-        if (boundary) return behind >= READ_MAX && tail ? beginAt(tail.offset, tail.kept) : beginAt(offset);
+        if (o === 'typed' && begins && typeof r.parentUuid === 'string' && r.parentUuid && !seen.has(r.parentUuid)) parents.add(r.parentUuid);
+        if (boundary && marked && !parents.size) return behind >= READ_MAX && tail ? beginAt(tail.offset, tail.kept) : beginAt(offset);
         if (begins && ++starts === TURNS) tail = { offset, kept: back.length };
         if (begins && behind >= READ_MAX) return tail ? beginAt(tail.offset, tail.kept) : beginAt(offset);
         return true;
