@@ -2306,7 +2306,7 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "tab" },
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && (!agentTower.chat.sidebarAhead || !agentTower.chat.sidebarCodex) && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
