@@ -4582,6 +4582,11 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* A Claude Code Edit's and Write's row once its own permission request is answered, before the call's result comes:
+       open at once on its change, its count and the caret after it, the caret in the theme's quiet ink, kept as it was
+       once the result comes; one the user shut while its card was folded stays shut; in a dark and a light theme, on
+       the stand-in claude program, which holds each result back until the step lets it (lib/claude-row-answered.js). */
+    if (!real && step('claude-row-answered')) await require('./lib/claude-row-answered').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
