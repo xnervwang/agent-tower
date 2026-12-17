@@ -2749,9 +2749,10 @@
   /* On a Claude Code page the request that waits first is over the message box, folded to its title over it, or in its
      place, as on the Claude Code panel (claude-card-states.js). */
   const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
-    first: () => { const e = openPermission(); return e && !e.approvalCard ? e : null; }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
+    /* A question waits in the same line as the requests, as the panel's: the one over the box when no request waits. */
+    first: () => { const e = openPermission(); return e ? (e.approvalCard ? null : e) : dockedAsk(); }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
-    waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
+    waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
@@ -3839,7 +3840,7 @@
       t.addEventListener('click', (e) => {
         e.stopPropagation();
         /* On a card folded to its head a header opens it first, as the panel's does. */
-        if (entry.askFolded && entry.foldAsk) entry.foldAsk(false);
+        if (entry.askFolded && entry.foldAsk) entry.toggleAsk(false, e.detail > 0);
         const from = entry.qPage;
         show(n);
         /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
@@ -3996,7 +3997,7 @@
     t.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!entry.askFolded || !entry.foldAsk) return;
-      entry.foldAsk(false);
+      entry.toggleAsk(false, e.detail > 0);
       if (entry.askFoldButton) entry.askFoldButton.focus();
     });
     entry.askOneTab = t;
@@ -4056,13 +4057,25 @@
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
       fold.title = on ? 'Show the question' : 'Fold the question to its title';
+      /* Claude Code's panel names it for what it does, as on its request cards (CS). */
+      if (CS) { fold.title = on ? 'Expand' : 'Collapse'; fold.setAttribute('aria-label', fold.title); }
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
       if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
+    };
+    /* The fold pressed (`on`), `withPointer` by a click: on a Claude Code page the question waiting first folds over the
+       box and opens in its place, as a request's card does (CS), the button keeping the focus it had. */
+    entry.toggleAsk = (on, withPointer) => {
+      if (!CS || !entry.item) { entry.foldAsk(on); return; }
+      const kept = document.activeElement === fold;
+      setFolded(entry.item.requestId, on);
+      CS.folded(entry, on, withPointer);
+      fill(entry, entry.item);
+      if (kept && document.activeElement !== fold && document.activeElement !== input) fold.focus({ preventScroll: true });
     };
     entry.askFoldButton = fold;
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
-      entry.foldAsk(!entry.askFolded);
+      entry.toggleAsk(!entry.askFolded, e.detail > 0);
     });
     fold.title = 'Fold the question to its title';
     fold.setAttribute('aria-expanded', 'true');
@@ -7460,6 +7473,14 @@
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
+          /* On a Claude Code page a question waiting first is over the box, folded to its title over it, or in its
+             place, as the panel's (CS); in its place it is no group of its own. */
+          if (CS) {
+            if (!resetting) CS.sync(entry);
+            const state = CS.paint(entry);
+            if (!decided && state) entry.foldAsk(state === 'folded');
+            if (CG) CG.paintQuestion(entry, { pending: !decided && state !== 'opened' });
+          }
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
         paintAllOptions(entry, decided, unpicked);
@@ -11088,7 +11109,10 @@
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
       if (ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
-    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
+    /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
+       is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
+    const boxKeys = CS && /^[1-9]$/.test(e.key) ? CS.numberAnswers(document.activeElement, !!menu) : null;
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (boxKeys !== null ? boxKeys : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
@@ -13343,6 +13367,8 @@
       return;
     }
     setSuggestion('');
+    /* Sent under a card over the box, by whichever key sends (CS.sent). */
+    if (CS) CS.sent();
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
