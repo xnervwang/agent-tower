@@ -39,6 +39,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
@@ -162,7 +163,9 @@ function readPlaces() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether card `x.card` is as wide as the message box and over it, the box 16px from the page's sides or centred in a
    page wider than its 1280px. */
 const onBox = (x) => {
@@ -172,6 +175,7 @@ const onBox = (x) => {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

@@ -29,6 +29,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PLACE } = require('../helper/stand-in-turns/claude-place-menu');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
@@ -132,10 +133,16 @@ function tipRule(menu, label, size, view) {
   return { side, room: side === 'right' ? right : left, left: side === 'right' ? menu.right + 6 : menu.left - 6 - size.width, top };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* Whether the inline length `css` is what a page writes for `n` pixels: the page keeps six significant digits of it, so
+   a fractional room, as a zoomed-out window lays the menu at, reads back rounded. */
+const writtenAs = (css, n) => /px$/.test(String(css)) && Math.abs(parseFloat(css) - n) <= Math.abs(n) * 5e-6 + 1e-9;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -210,7 +217,7 @@ async function run(t) {
         const s = p.tip.style;
         const col = await f.evaluate(sameColours, [[s.bg, p.wanted.bg], [s.edge, p.wanted.edge], [s.ink, p.wanted.ink]]);
         check(col.every((v) => v.same), `${tag}: the tip's fill, edge and words in the panel's colours for the theme`, col);
-        check(s.shadow === p.wanted.shadow && s.edgeWidth === '1px' && s.edgeStyle === 'solid' && s.radius === '8px' && s.padding === '5px 10px' && near(s.size, p.wanted.size) && near(s.line, p.wanted.size * 1.4, 0.05)
+        check(s.shadow === p.wanted.shadow && SP.isEdge(s.edgeWidth, 1, PX) && s.edgeStyle === 'solid' && s.radius === '8px' && s.padding === '5px 10px' && near(s.size, p.wanted.size) && near(s.line, p.wanted.size * 1.4, 0.05)
           && s.pointer === 'none' && s.wrap === 'pre-wrap' && p.tip.hiddenToReaders === 'true',
           `${tag}: a menu's shadow, a 1px edge, corners of 8px, 5px by 10px round words at 12/13 of the chat's text, lines 1.4 high; no pointer, hidden from the screen reader`, { style: s, want: p.wanted });
         const look = { features: ['claude-place-tip'], part: EDITOR,
@@ -288,7 +295,7 @@ async function run(t) {
       const z = await tipShown(w.rows[0].tip);
       if (check(!!z, `${w.view.width}px: the pointer on "This session" shows its tip`, z || await read())) {
         const room = z.menu.left - 6 - 8;
-        check(z.tip.maxWidth === `${room}px` && near(z.tip.box.right, z.menu.left - 6) && near(z.tip.box.left, 8) && z.tip.height > 30,
+        check(writtenAs(z.tip.maxWidth, room) && near(z.tip.box.right, z.menu.left - 6) && near(z.tip.box.left, 8) && z.tip.height > 30,
           `${z.view.width}px: the tip at the menu's left as wide as the ${Math.round(room * 10) / 10}px there, 8px from the page's left side, its words over two lines`, { tip: z.tip, menu: z.menu });
         placed(z, 0, 'left', `${z.view.width}px`);
         await shot('place-tip-06-narrowed', { features: ['claude-place-tip'], part: EDITOR,

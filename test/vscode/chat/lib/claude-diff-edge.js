@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-diff-edge] Fold the monthly helper, write the total and rename the plan.';
 /* The panel's green and red of a change's lines, from the theme's colours. */
@@ -81,11 +82,14 @@ function readEdges(where) {
 
 /* Whether colours `a` and `b` are the same within two of a channel and .01 of alpha. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 2) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const clear = (c) => !!c && c[3] === 0;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',

@@ -32,6 +32,7 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { RING } = require('../helper/stand-in-turns/claude-focus-ring');
+const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast'],
   ['Default High Contrast Light', 'high-contrast-light'], ['Dark 2026', 'dark']]);
@@ -83,10 +84,13 @@ function readPart({ what, focus, link }) {
 }
 
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -147,7 +151,9 @@ async function run(t) {
         expect: 'A Claude Code chat tab in Dark Modern, a request card "Allow this bash command?" over the message box and the mode menu open over the box\'s right end. The row under the menu\'s current one is on a faint grey fill with a thin light blue ring just inside its rounded edges; no other row has a ring.' });
       await c.f.locator('.mode-menu:not([hidden]) .mode-row:not(.off)').first().hover();
       const under = (await c.f.evaluate(readPart, { what: 'otherRow', focus: false })).part;
-      const pointed = await c.f.evaluate(() => { const r = document.querySelector('.mode-menu:not([hidden]) .mode-row:hover'); if (!r) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d'); cx.fillStyle = getComputedStyle(r).backgroundColor; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; });
+      /* Read on a canvas kept in memory, as readPart reads: one drawn by the graphics card gives back a faint colour's
+         channels rounded otherwise. */
+      const pointed = await c.f.evaluate(() => { const r = document.querySelector('.mode-menu:not([hidden]) .mode-row:hover'); if (!r) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = getComputedStyle(r).backgroundColor; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; });
       check(!!pointed && same(pointed, want.menu), `${name}: a row of the mode menu under the pointer is on the menu's fill`, { pointed, under, want: want.menu });
       await page.keyboard.press('Escape');
       await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);

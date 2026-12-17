@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 /* Side by side from this width of the row's box, as on the Claude Code panel (media/claude-row-sides.js WIDE). */
@@ -82,12 +83,15 @@ async function roomFor(page, call) {
 }
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
-const near = (a, b) => Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const line = (box, k) => (box ? box.rows.find((r) => r.k === k) || null : null);
 const markOf = (r) => (r && r.marks.length === 1 ? r.marks[0] : null);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith, folder } = t;
   const { EDIT, WRITE, DENIED } = C.turnOf('claude-row-diff');
   C.putFiles(folder, { [EDIT.file]: EDIT.before });

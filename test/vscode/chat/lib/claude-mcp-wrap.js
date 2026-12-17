@@ -23,6 +23,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { WRAP } = require('../helper/stand-in-turns/claude-mcp-wrap');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-mcp-wrap] Read the problems.';
@@ -106,7 +107,9 @@ function readWrap() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /* Whether each of `items` (the lead words, then the boxes) is on the line of the one before it, or else starts the next
@@ -140,6 +143,7 @@ function oneLineBox(b, title) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

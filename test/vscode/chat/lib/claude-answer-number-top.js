@@ -16,7 +16,8 @@
  *   the drawing  in a picture of each answer, the rows the number's figure is drawn in lie inside that first line and
  *                are the rows of the first letter of the words, and the same in each answer of the card, within one
  *                pixel (a row of the picture is a whole pixel, and a round figure can light one row more than a flat
- *                letter)
+ *                letter); in a zoomed-out window, as the macOS runners' is, within one screen pixel in an answer and two
+ *                from one answer to another
  * Answers of one, two and three or more lines are all among those measured. The theme, the layout, the place the grant
  * is kept in, the channel setting and the tabs are put back as they were.
  */
@@ -24,6 +25,7 @@ const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit, sentIn } = require('./t1-menu');
 const { TOP } = require('../helper/stand-in-turns/claude-answer-number-top');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-answer-number-top] Print the two words, then read the problems.';
@@ -100,11 +102,45 @@ function inkRows(img, scale, x0, x1, y0 = 0, y1 = img.height / scale) {
   return { top: inked[0] / scale, bottom: (inked[inked.length - 1] + 1) / scale };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
+
+/* The part of decoded picture `img` from (x0, y0), w by h of its pixels, as a picture of its own. */
+function cut(img, x0, y0, w, h) {
+  const data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const from = ((y0 + y) * img.width + x0) * 4;
+    img.data.copy(data, y * w * 4, from, from + w * 4);
+  }
+  return { width: w, height: h, data };
+}
+
+/* A picture of answer `n` of page `f`'s open card, its pixels to a page pixel, and how far, in page pixels, the picture
+   starts left of and over the answer's top left corner. In a zoomed-out window a picture of the answer alone is taken
+   from the answer's place in page pixels read as screen pixels, which is somewhere else; there the answer is cut out of
+   the picture of the whole window, which has the window's screen pixels from its top left, once the answer is scrolled
+   into view as the picture of the answer alone would scroll it. The cut starts at the screen pixel the corner is in,
+   up to one screen pixel before the corner, and that part is taken off what is read in it, so that answers whose tops
+   fall at different places in their screen pixels are read from their own tops. */
+async function pictureOf(page, f, n, width) {
+  const one = f.locator(ANSWER).nth(n);
+  if (PX <= 1) {
+    const img = pixels.decode(await one.screenshot());
+    return { img, scale: img.width / width, shift: { x: 0, y: 0 } };
+  }
+  await one.scrollIntoViewIfNeeded();
+  const bb = await one.boundingBox();
+  const all = pixels.decode(await page.screenshot());
+  const x0 = Math.max(0, Math.floor(bb.x / PX)), y0 = Math.max(0, Math.floor(bb.y / PX));
+  const w = Math.min(all.width - x0, Math.ceil((bb.x + bb.width) / PX) - x0), h = Math.min(all.height - y0, Math.ceil((bb.y + bb.height) / PX) - y0);
+  return { img: cut(all, x0, y0, w, h), scale: 1 / PX, shift: { x: bb.x - x0 * PX, y: bb.y - y0 * PX } };
+}
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -118,7 +154,9 @@ async function run(t) {
   };
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
   /* The chat's group as wide as makes the card of page `f` `w` wide, an empty group beside it taking the rest of the
-     editor area; once the page is that wide, the group is put right by what the card still misses. */
+     editor area; once the page is that wide, the group is put right by what the card still misses. In a zoomed-out
+     window the room beside the card can change by a few pixels between the two widths, so the card can still miss;
+     there the group is tried a screen pixel or a few wider and narrower until the card is that wide. */
   const widen = async (f, w, margin) => {
     const put = async (left) => {
       await layout([left, Math.max(1, area - left)]);
@@ -126,7 +164,14 @@ async function run(t) {
     };
     const got = await put(w + margin);
     if (!got || near(got.card, w, 1)) return got;
-    return put(w + margin + (w - got.card));
+    const left = w + margin + (w - got.card);
+    const again = await put(left);
+    if (PX <= 1 || (again && near(again.card, w, 1))) return again;
+    for (const d of [1, -1, 2, -2, 3, -3]) {
+      const x = await put(left + d * PX);
+      if (x && near(x.card, w, 1)) return x;
+    }
+    return again;
   };
   const seen = { 'Claude Code': new Set(), OpenCode: new Set() };
 
@@ -137,13 +182,16 @@ async function run(t) {
     if (!check(!!x && x.answers.length >= 3, `${at}: the card shows its three answers`, x)) return null;
     const out = [];
     for (const a of x.answers) {
-      const png = await f.locator(ANSWER).nth(a.index).screenshot();
-      const img = pixels.decode(png);
-      const scale = img.width / a.width;
+      const { img, scale, shift } = await pictureOf(page, f, a.index, a.width);
+      /* inkRows on the answer's own coordinates, the part of the picture before its corner taken off. */
+      const rows = (x0, x1, y0, y1) => {
+        const r = inkRows(img, scale, x0 + shift.x, x1 + shift.x, y0 + shift.y, y1 + shift.y);
+        return r && { top: r.top - shift.y, bottom: r.bottom - shift.y };
+      };
       const lineTop = a.borderTop + a.padTop;
       /* The number's column, inside the 1px ring a lit answer has round it and clear of its rounded corners. */
-      const number = inkRows(img, scale, a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
-      const letter = a.first ? inkRows(img, scale, a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
+      const number = rows(a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
+      const letter = a.first ? rows(a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
       out.push({ ...a, lineTop, ink: { number, letter } });
       seen[x.agent].add(Math.min(a.lines, 3));
       const what = `${at}, answer ${a.key} (${a.lines} line${a.lines === 1 ? '' : 's'}, "${a.words.slice(0, 24)}")`;
@@ -153,13 +201,20 @@ async function run(t) {
       check(near(lineTop, 5) && near(a.number.lineHeight, a.lineHeight) && !!a.first && near((a.first.top + a.first.bottom) / 2, lineTop + a.lineHeight / 2),
         `${what}: the number is one line of ${a.lineHeight}px high and the words' first line starts 5px under the answer's top, where the panel puts its number`,
         { lineTop: r2(lineTop), lineHeight: a.lineHeight, numberLine: a.number.lineHeight, first: a.first && [a.first.ch, r2(a.first.top), r2(a.first.bottom)] });
-      check(!!number && !!letter && number.top >= lineTop - 0.5 && number.bottom <= lineTop + a.lineHeight + 0.5
+      /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
+      const slack = PX > 1 ? PX : 0.5;
+      check(!!number && !!letter && number.top >= lineTop - slack && number.bottom <= lineTop + a.lineHeight + slack
         && near(number.top, letter.top, 1) && near(number.bottom, letter.bottom, 1),
       `${what}: the number is drawn inside the first line, in the rows of its first letter "${a.first && a.first.ch}"`,
       { number: number && [r2(number.top), r2(number.bottom)], letter: letter && [r2(letter.top), r2(letter.bottom)], line: [r2(lineTop), r2(lineTop + a.lineHeight)], height: r2(a.height) });
     }
     const one = out.find((a) => a.lines === 1 && a.ink.number);
-    check(!!one && out.every((a) => a.ink.number && near(a.ink.number.top, one.ink.number.top, 1)),
+    /* Within one pixel; within two screen pixels where the window is zoomed out, where each answer's figure falls on
+       whole screen pixels and its top row is lit past the half of the strongest or not as the screen draws its edge,
+       so that each of the two readings can be a screen pixel off. A number in the middle of an answer of two lines or
+       more is half a line and more lower. */
+    const across = PX > 1 ? 2 * PX : 1;
+    check(!!one && out.every((a) => a.ink.number && Math.abs(a.ink.number.top - one.ink.number.top) <= across + 1e-6),
       `${at}: each answer's number is drawn as far under the answer's top as that of a one-line answer`,
       out.map((a) => [a.key, a.lines, a.ink.number && r2(a.ink.number.top), r2(a.height)]));
     return out;

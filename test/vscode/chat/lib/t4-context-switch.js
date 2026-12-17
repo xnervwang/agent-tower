@@ -48,9 +48,20 @@ async function run(t) {
   if (!conv) return;
   const { f } = conv;
   const ringIs = (label) => until(async () => { const r = await conv.read(); return r.ring && r.ring.label === label ? r : null; }, 15000);
-  /* Opens the model list from the button under the message box and reads it once both models are in it. */
+  /* Opens the model list from the button under the message box and reads it once both models are in it. The box the
+     ring opens is let close first: it stays while the pointer is on the ring or the keyboard's focus is (Escape out of
+     the Context usage dialog gives the focus back to the ring), and on a narrow page the button sits under it. */
   const openMenu = async () => {
+    const shut = () => until(() => f.evaluate(() => { const b = document.getElementById('ctxBox'); return !b || b.hidden || null; }), 3000, 100);
     await t.page.mouse.move(2, 2);
+    await f.focus('#input').catch(() => {});
+    /* Still open (kept by a click on the ring, or the pointer the window never moved off it): Escape on the ring closes
+       it, as from the keyboard, and the focus goes back to the message box. */
+    if (!await shut()) {
+      await f.press('#ring', 'Escape').catch(() => {});
+      await f.focus('#input').catch(() => {});
+      await shut();
+    }
     await f.click('#model');
     return until(async () => { const m = await f.evaluate(readMenu); return m && m.some((r) => r.id === PLAIN) && m.some((r) => r.id === LONG) ? m : null; }, 15000);
   };
