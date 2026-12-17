@@ -467,6 +467,8 @@ On Amazon Bedrock, the menu omits **Switch account** and **Sign out**. If you ty
 
 [Moving to Agent Tower](migrate.md) explains what Agent Tower copies and where it stores the backup. It also covers how to keep the old extensions and use old conversation links.
 
+The first time the Conversations sidebar lists a project, Agent Tower copies archived conversations, groups, folded groups and unread marks from Claude Code's panel, and pins and title colours from Claude Code Plus. See [What comes over from other conversation lists](organize-conversations.md#what-comes-over-from-other-conversation-lists).
+
 ### From the Claude Code extension
 
 By default, Agent Tower runs the same `claude` program as Claude Code's panel. In both places, the program loads the same settings, instruction files, hooks, skills, plugins and MCP servers. It also writes to the same transcripts.
@@ -663,6 +665,7 @@ With `agentTower.chat.runInBackground` off, Agent Tower does not rerun an interr
 
 - VS Code uses SchemaStore's schema for Claude Code settings to suggest and check values in `.claude/settings.json` and `.claude/settings.local.json`. If the schema lags behind a Claude Code release, VS Code may omit a new setting from suggestions or flag a value that `claude` accepts.
 - Agent Tower has no terminal mode. [Known limits](known-limits.md)
+- In a remote window, Agent Tower cannot read Claude Code's own lists, so archived conversations, groups, folded groups and unread marks from Claude Code's panel do not come over. See [What comes over from other conversation lists](organize-conversations.md#what-comes-over-from-other-conversation-lists).
 
 ## See also
 
