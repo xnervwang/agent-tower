@@ -21,7 +21,7 @@
  * somewhere on the way the watch is without its mark beside the whole pill. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
- * they fit; nothing else goes up. Then the history list in the side bar with words that match none of its rows, in the
+ * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. Then the history list in the side bar with words that match none of its rows, in the
  * panel's words: "Search sessions…", no heading, "No sessions found".
  */
 const fs = require('fs');
@@ -308,14 +308,14 @@ async function run(t) {
        to the ring first. */
     const wouldCut = (r) => r.modeNeed - (r.modeShown - Math.max(0, r.ringTakes - r.spacer)) - 1 > 0;
     const ocWide = (r) => !!r && r.count === 2 && r.model === 0 && r.buttons === 1 && r.first === 'attach' && r.last === 'send-group' && r.pillLine < 0
-      && !r.modelCut && r.modeCut === 0 && r.slashLine === r.buttons && r.infoLine === r.buttons
-      && (r.lowered === 'readings' ? r.lines[0][0] === 'model' && r.lines[0][1] === 'ring' && wouldCut(r) : r.lowered === '' && r.ringLine === r.buttons);
+      && !r.modelCut && r.modeCut <= r.modeShown && r.slashLine === r.buttons && r.infoLine === r.buttons
+      && (r.lowered === 'readings' ? r.lines[0][0] === 'model' && r.lines[0][1] === 'ring' && wouldCut(r) : r.lowered === '' && r.ringLine === r.buttons && r.modeCut === 0);
     const r11 = (await row(ocWide)) || await f.evaluate(rowNow);
     console.log(`  note  narrow side bar: an OpenCode page ${r11.composer}px wide in "${r11.mode}": data-lowered "${r11.lowered}", lines ${JSON.stringify(r11.lines)}, the mode's words ${r11.modeNeed}px in ${r11.modeShown}px, the ring takes ${r11.ringTakes}px, the spacer ${r11.spacer}px`);
     check(ocWide(r11),
-      `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected has two lines with every part whole: the ring right after the model's name where the mode's words "${r11.mode}" would be cut with it on the buttons' line, as the panel's footer takes its readings step, and on the buttons' line where they fit; +, /, the information, Focus view and sound buttons, the mode and the send button under the name, nothing else gone up`, r11);
+      `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected has two lines with every part whole: the ring right after the model's name where the mode's words "${r11.mode}" would be cut with it on the buttons' line, as the panel's footer takes its readings step, and on the buttons' line where they fit; +, /, the information, Focus view and sound buttons, the mode and the send button under the name, the mode cut by no more than it shows, nothing else gone up`, r11);
     await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button); on the lower one +, the / button, the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole with no ellipsis, and the send button. No third line.` });
+      expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button); on the lower one +, the / button, the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole or cut short with an ellipsis, and the send button. No third line.` });
     await widthTo(SIDE);
     /* A turn, so that the history list has a row for the words below to match none of. */
     await unselect();

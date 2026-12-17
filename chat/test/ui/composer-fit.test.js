@@ -193,6 +193,12 @@ test('346 pixels wide, the ring goes after the model\'s name where the mode\'s w
   const m = opencode(steps);
   assert.equal(m.modeCut, 0, 'the words whole once the ring is up');
   assert.deepEqual(m.ring, { line: 'model', x: 221.4 }, 'the ring right after the model\'s name');
+  /* In a side bar, where the history button is on the buttons' line too: the same step alone, the mode then cut by no
+     more than it shows (102px of its 121.3 in the window), as the panel leaves such a mode as it is. */
+  const opencodeSide = cellOf({ model: 197.4, mode: 121.3, more: 4 });
+  assert.deepEqual(F.lower(opencodeSide), ['readings']);
+  const ms = opencodeSide(['readings']);
+  assert.ok(ms.modeCut > 0 && ms.modeCut <= ms.modeShown && ms.modeShown + 32 === 102, `cut by no more than it shows (${ms.modeCut} of ${ms.modeCut + ms.modeShown})`);
   /* The panel's own modes at the same width: Manual 71.2px and Accept edits 99px fit, so nothing moves and the ring
      stays at x 78; a mode wider than the 102px the mode has there takes the step, as the panel's Bypass permissions does. */
   for (const mode of [71.2, 99, 102]) {
