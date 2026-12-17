@@ -8,7 +8,7 @@
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-focus.js; chat/media/claude-row-look.css,
  * claude-file-name-link.css), as the Claude Code panel's new look rings what takes it, in Dark 2026 and Light 2026,
  * each ring compared with the page's focus ring (--at-focus-outline) as the theme's variables give it:
- *   a row's head            the page's ring 1px outside it with 6px corners, not the browser's own ring
+ *   an MCP row's head       the page's ring 1px outside it with 6px corners, not the browser's own ring
  *   No problems reported    the page's ring 4px past its words at either side, at least 24px high, 6px corners, the
  *                           words keeping their quiet ink; the browser's own ring gone
  *   a Read's file name      the link reaching 2px past its words at either side, the words where they were
@@ -99,12 +99,10 @@ async function run(t) {
       await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x || null, tag), 20000, 200);
       await page.mouse.move(2, 450);
 
-      /* The head from its file name by Shift+Tab, the keyboard's own move. */
-      await read(PARTS.file('Read'));
-      await page.keyboard.press('Shift+Tab');
-      const head = await read(PARTS.head('Read'), 'keep');
+      /* An MCP row's head, a stop of the keyboard's (a Read row's is not: its file name is). */
+      const head = await read(PARTS.head(FOCUS.mcp));
       check(head.visible && ringed(head.outline, head.ring) && near(head.outline.offset, 1) && head.radius === '6px',
-        `${name}: a Read row's head held by the keyboard has the page's focus ring 1px outside it with 6px corners`, head);
+        `${name}: an MCP row's head held by the keyboard has the page's focus ring 1px outside it with 6px corners`, head);
 
       const restState = await read(PARTS.state(FOCUS.diag), false);
       const state = await read(PARTS.state(FOCUS.diag));
