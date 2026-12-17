@@ -90,15 +90,22 @@ async function run(t) {
     const r = e.getBoundingClientRect();
     return !!e.offsetParent && r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1;
   })).catch(() => false);
+  /* The walkthrough's group made the active one by its column and maximized in the same call, so that nothing can
+     make another group active between the two; what each try found is kept for a failed check. */
+  const tries = [];
+  const maximize = () => call(`const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((t) => t.label === "Welcome" && !(t.input instanceof vscode.TabInputCustom)));
+    if (!g) return { group: null };
+    const ord = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"][g.viewColumn - 1];
+    if (ord) await vscode.commands.executeCommand("workbench.action.focus" + ord + "EditorGroup");
+    const active = vscode.window.tabGroups.activeTabGroup.viewColumn;
+    await vscode.commands.executeCommand("workbench.action.toggleMaximizeEditorGroup");
+    return { group: g.viewColumn, active };`).catch((e) => ({ error: String(e && e.message || e) }));
   const show = async (i) => {
     for (let n = 0; n < 4; n++) {
       if (!(await maximized())) {
-        await page.locator('.part.editor .tab[aria-label^="Welcome"]').first().click({ timeout: 5000 }).catch(() => {});
-        await sleep(300);
-        if (!(await maximized())) {
-          await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizeEditorGroup"); return true;').catch(() => {});
-          await until(maximized, 3000);
-        }
+        const did = await maximize();
+        const after = await until(maximized, 3000);
+        if (tries.length < 12) tries.push({ step: i, did, after: after || await groups() });
       }
       if ((await maximized()) && !(await onWalkthrough())) {
         await open();
@@ -121,11 +128,11 @@ async function run(t) {
     'the first step, Your AI coding partners, opens expanded and ticked, with no button, and the others are not ticked', shown);
   const pic = await until(async () => { await show(0); const m = await picture(); return m && m.loaded && m.shown > 300 ? m : null; }, 20000) || await picture();
   check(!!pic && pic.loaded && pic.natural[0] === 696 && pic.natural[1] === 446 && pic.shown > 300 && pic.text.includes(UNDER_PICTURE),
-    'beside it the picture of the New bar\'s agent menu is drawn, with the line on choosing the agent under it', pic && { ...pic, text: pic.text.slice(0, 300) });
+    'beside it the picture of the New bar\'s agent menu is drawn, with the line on choosing the agent under it', { pic: pic && { ...pic, text: pic.text.slice(0, 300) }, tries });
   const laid = await groups();
   const welcomeGroup = laid.find((g) => g.welcome);
   check(laid.length === 1 && !!welcomeGroup && welcomeGroup.width > 950,
-    'maximized by the test, the walkthrough\'s group is wider than the 950 pixels at which VS Code leaves out the picture', laid);
+    'maximized by the test, the walkthrough\'s group is wider than the 950 pixels at which VS Code leaves out the picture', { laid, tries });
   await show(0);
   await page.mouse.move(2, 450);
   await shot('walkthrough-01-first-step', { part: EDITOR, features: ['walkthrough', 'walkthrough first step'],
