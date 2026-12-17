@@ -9,12 +9,13 @@
  * (helper/stand-in-turns/claude-exit-stderr.js): as the Claude Code panel's new look tells of it, an ordinary error in
  * that box, "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a
  * row, its log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show
- * logs and Troubleshooting 10px apart, and no "stopped unexpectedly", no "Send a message to continue this session." and
+ * logs and Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no "stopped unexpectedly", no "Send a message to continue this session." and
  * no Details; in a dark and a light theme, the well's background the theme's as its variables give it. The theme is put
  * back.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 const { EXIT } = require('../helper/stand-in-turns/claude-exit-stderr');
 
 const DARK = 'Default Dark Modern';
@@ -43,6 +44,8 @@ function readBox() {
     underTitle: shown(detail) ? +(r(detail).top - r(title).bottom).toFixed(2) : null,
     shortOfEdge: shown(detail) ? +(r(b).right - r(detail).right).toFixed(2) : null,
     linkGap: help ? +(r(help).left - r(logs).right).toFixed(2) : null,
+    underOutput: shown(detail) ? +(r(b.querySelector('.exit-acts')).top - r(detail).bottom).toFixed(2) : null,
+    overEdge: +(r(b).bottom - r(b.querySelector('.exit-acts')).bottom).toFixed(2),
     oneRow: help ? Math.abs(r(help).top - r(logs).top) < 2 : false,
     sizes: { title: parseFloat(getComputedStyle(title).fontSize), detail: detail ? parseFloat(getComputedStyle(detail).fontSize) : 0 },
     mono: detail ? /mono/i.test(getComputedStyle(detail).fontFamily) : false,
@@ -63,6 +66,7 @@ async function run(t) {
   try {
     await until(async () => ((await c.f.evaluate(() => document.body.classList.contains('vscode-dark')).catch(() => false)) ? true : null), 15000, 200);
     await c.send('[turn:claude-exit-stderr] Write a little, then fail.');
+    const px = await SP.screenPx(c.f);
     for (const [name, dark] of [[DARK, true], [LIGHT, false]]) {
       if (!dark) {
         await theme(name);
@@ -82,6 +86,8 @@ async function run(t) {
         `${where}: the output's well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
       check(!!box && box.logs === 'Show logs' && box.help === 'Troubleshooting' && box.acts === 'Show logsTroubleshooting' && box.oneRow && near(box.linkGap, 10, 1),
         `${where}: under it Show logs and, 10px after it on its line, Troubleshooting`, box);
+      check(!!box && SP.near(box.underOutput, 7, px) && SP.near(box.overEdge, 9, px),
+        `${where}: the line of links 7px under the output and 8px over the box's padding edge, as the panel's`, box && { underOutput: box.underOutput, overEdge: box.overEdge });
       if (box) {
         await pointerAway(page, c.f, until);
         const look = { features: ['claude-exit-stderr'], part: common.EDITOR, settle: 0,

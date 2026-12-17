@@ -187,6 +187,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-suggestion-key.css'],
   /* The panel's error ink, from claude-look.css's lift, for a problem's severity over chat.css's colour. */
   ['media', 'claude-error-ink.css'],
+  /* The box of a program that quit on a Claude Code page, after chat.css and claude-row-look.css, whose rules for the
+     box it adds to, and claude-look.css, whose inks it takes. */
+  ['media', 'claude-exit-look.css'],
   /* A failed edit's or write's row on a Claude Code or OpenCode page, after chat.css, claude-tool-notes.css and
      claude-error-ink.css, whose rules for the row's boxes it adds to and whose error ink it takes. */
   ['media', 'claude-edit-failure.css'],
