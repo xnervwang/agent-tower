@@ -1371,11 +1371,14 @@ function childStep(c, e) {
     if (last && last.kind === kind) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
     else entries.push({ kind, text: clip(e.delta, CHILD_TEXT) });
   } else if (e.type === 'toolCall') {
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '' });
+    /* A Read keeps the whole path of its file, which the agent map's details link by its name. */
+    const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}) });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
-    const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT) };
+    /* How it ended where not Done, as the engine words it (Claude Code's `end`). */
+    const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
     else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
   } else {

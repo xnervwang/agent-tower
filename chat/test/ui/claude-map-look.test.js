@@ -166,3 +166,23 @@ test("a subagent's details say background or foreground as the engine says where
   assert.match(CHAT, /const place = e\.backgrounded === true \? 'background' : e\.backgrounded === false \? 'foreground' : inputField\(item, 'run_in_background'\) === true \? 'background' : '';/,
     'the details write it, or background where the call asked for it and the engine said nothing');
 });
+
+test("a subagent's tool call ends in the engine's word where it gave one, and a Read is its file's name, a link that opens it", () => {
+  for (const w of ['Not delivered', 'Withheld', 'Declined', 'Stopped', 'Interrupted', 'Not run', 'Blocked']) assert.equal(L.callEnd({ state: 'error', end: w }, false), w);
+  assert.equal(L.callEnd({ state: 'done', end: 'Not delivered' }, false), 'Not delivered', 'a message that did not go though its call did not fail');
+  assert.equal(L.callEnd({ state: 'error', end: 'Something else' }, false), 'Failed', 'a word the panel does not use is not drawn');
+  assert.equal(L.callEnd({ state: 'running', end: 'Blocked' }, true), '', 'running, no end yet');
+  assert.equal(L.fileName('/w/notes/README.md'), 'README.md');
+  assert.equal(L.fileName('C:\\w\\notes\\a.txt'), 'a.txt');
+  assert.match(CHAT, /if \(t\.name === 'Read' && t\.path\) \{\n\s*const link = el\('a', 'map-tool-sum map-tool-file', ML\.fileName\(t\.path\)\);/);
+  assert.match(CHAT, /const toolFile = e\.target\.closest\('\.map-tool-file'\);\n\s*if \(toolFile\) \{ e\.preventDefault\(\); api\.postMessage\(\{ type: 'openFile', path: toolFile\.dataset\.path \|\| '', line: 0, col: 0 \}\); return; \}/);
+  const VM = fs.readFileSync(path.join(__dirname, '../../src/ui/view-model.js'), 'utf8');
+  assert.match(VM, /const file = e\.name === 'Read' && e\.input && typeof e\.input\.file_path === 'string' \? e\.input\.file_path\.slice\(0, 4096\) : '';/, 'the step keeps its whole path');
+  assert.match(VM, /\.\.\.\(typeof e\.end === 'string' && e\.end \? \{ end: e\.end\.slice\(0, 40\) \} : \{\}\)/, 'and the end the engine gave it');
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: var\(--vscode-textLink-foreground\);/);
+  const pill = rule('body:not([data-agent="Codex"]) .map-calls .map-tool-end');
+  for (const d of ['--cc-outcome-share: 17%;', 'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'margin: calc(var(--vscode-chat-font-size, 13px) * .75 - .625em) 0 0 auto;']) assert.ok(pill.includes(d), d);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end'), /--cc-outcome-ink: var\(--cc-error-mark\);\n\s*--cc-outcome-share: 24%;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-end'), /--cc-outcome-ink: var\(--cc-warning-mark\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-dot'), /background: var\(--cc-warning-mark\);/);
+});

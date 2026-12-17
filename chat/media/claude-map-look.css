@@ -165,16 +165,54 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-sum {
   color: var(--cc-primary);
   font-weight: 500;
 }
+body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-dot {
+  background: var(--cc-warning-mark);
+  box-shadow: none;
+}
+/* A Read's file by its name, in the link colour and the medium weight of what a call did; underlined under the
+   pointer. */
+body:not([data-agent="Codex"]) .map-calls .map-tool-file {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+/* How a call ended, where not Done, is the panel's pill at the line's end: the reading ink on 17% of itself (the strong
+   ink on 15% in a light theme), its ends round, half its size wide, its weight 500, at 12/13 of the words' size; a
+   failed one's in the error mark on 24% of itself, a blocked or undelivered one's in the warning mark; in a high
+   contrast theme the theme's contrast border instead of the fill. */
 body:not([data-agent="Codex"]) .map-calls .map-tool-end {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
   flex: none;
   margin: calc(var(--vscode-chat-font-size, 13px) * .75 - .625em) 0 0 auto;
-  color: var(--cc-quiet);
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
 }
+body:not([data-agent="Codex"]).vscode-light .map-calls .map-tool-end {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
 body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end {
-  color: var(--cc-error-mark);
+  --cc-outcome-ink: var(--cc-error-mark);
+  --cc-outcome-share: 24%;
+}
+body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end="Not delivered"]) > .map-tool-end {
+  --cc-outcome-ink: var(--cc-warning-mark);
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .map-calls .map-tool-end {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
 }
 
 /* A row's numbers at its right as the panel's new look sets them: how long it has run on the title's line, level with

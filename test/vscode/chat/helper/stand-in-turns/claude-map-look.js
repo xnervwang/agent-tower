@@ -7,9 +7,12 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-map-look]`, for the window test of
  * the agent map's pill, rows and a subagent's details as the Claude Code panel's new look draws them
  * (lib/claude-map-look.js): the model calls Agent with run_in_background, whose subagent runs Bash, then ToolSearch,
- * which fails, then SubagentHandback, and ends with a report of two paragraphs that its task's notice carries; then the
- * model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn while both
- * run. They end
+ * which fails, then SubagentHandback, and ends with a report of two paragraphs that its task's notice carries; then it
+ * calls Agent in the foreground, whose task starts in the foreground and whose subagent reads README.md, has a long wait
+ * refused (Not run), an Edit declined (Declined), a Write auto mode blocked (Blocked), a SendMessage not delivered (Not
+ * delivered) and a WebFetch whose result a plugin withheld (Withheld), the program's tool_result_meta saying why; then
+ * the model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn while
+ * both run. They end
  * once the step opens the gate RUN.end (t7-bg-kit.js). The messages are what Claude Code 2.1.347 sends, as
  * src/engines/claude/mapper.js and background.js read them. The ids and words are made up.
  */
@@ -24,6 +27,9 @@ const RUN = Object.freeze({
     search: Object.freeze({ query: 'select:Read' }),
     handback: Object.freeze({ report: 'The folder holds README.md and expenses.csv.' }),
   }),
+  front: Object.freeze({ description: 'Check the readme', prompt: 'Read README.md and try a few things.', report: 'README.md is short.', file: '/work/notes/README.md' }),
+  /* The ends of the foreground subagent's calls after its Read, in their order. */
+  ends: Object.freeze(['Not run', 'Declined', 'Blocked', 'Not delivered', 'Withheld']),
   watch: Object.freeze({ command: 'tail -f app.log', description: 'Watch the app log', timeout_ms: 300000 }),
   watchTask: 'm8k2p4q6r',
   command: Object.freeze({ command: 'sleep 900', description: 'Sleep for fifteen minutes', run_in_background: true }),
@@ -37,8 +43,8 @@ async function play(ctx) {
   const a = RUN.agent;
   const agentTask = ctx.id('task');
   /* A result of the subagent's call `id`, which the program sends with the Agent call as its parent. */
-  const inner = (id, content, isError = false) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
-    parent_tool_use_id: agentId, ...ctx.base() });
+  const inner = (id, content, isError = false, parent = agentId, meta = null) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
+    parent_tool_use_id: parent, ...(meta ? { tool_result_meta: [{ id, ...meta }] } : {}), ...ctx.base() });
   ctx.answer([{ type: 'tool_use', id: agentId, name: 'Agent', input: { description: a.description, prompt: a.prompt, subagent_type: a.type, run_in_background: true } }], 'tool_use');
   kit.sys(ctx, 'background_tasks_changed', { tasks: [{ task_id: agentTask, task_type: 'local_agent', description: a.description, start_time: Date.now() }] });
   kit.sys(ctx, 'task_started', { task_id: agentTask, tool_use_id: agentId, task_type: 'local_agent', is_backgrounded: true, description: a.description });
@@ -52,6 +58,28 @@ async function play(ctx) {
   ctx.answer([{ type: 'text', text: a.report }], 'end_turn', agentId);
   kit.sys(ctx, 'task_notification', { task_id: agentTask, tool_use_id: agentId, status: 'completed', summary: a.report });
   kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
+
+  const f = RUN.front, frontId = ctx.id('toolu'), frontTask = ctx.id('task');
+  ctx.answer([{ type: 'tool_use', id: frontId, name: 'Agent', input: { description: f.description, prompt: f.prompt, subagent_type: 'general-purpose' } }], 'tool_use');
+  kit.sys(ctx, 'task_started', { task_id: frontTask, tool_use_id: frontId, task_type: 'local_agent', is_backgrounded: false, description: f.description });
+  const step = (name, input, content, isError, meta) => {
+    const id = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id, name, input }], 'tool_use', frontId);
+    inner(id, content, isError, frontId, meta);
+  };
+  step('Read', { file_path: f.file }, '     1\t# Notes\n', false);
+  step('Bash', { command: 'sleep 600', description: 'Wait ten minutes' }, '<tool_use_error>Blocked: sleep 600 is refused.</tool_use_error>', true,
+    { non_execution_kind: 'blocked', remedy: { long_sleep: true } });
+  step('Edit', { file_path: f.file, old_string: 'Notes', new_string: 'Notes!' },
+    'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: not now', true,
+    { non_execution_kind: 'user-rejected' });
+  step('Write', { file_path: '/work/notes/new.md', content: 'x' }, 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: not asked for.', true,
+    { non_execution_kind: 'automode-blocked', refused_by: 'auto_mode' });
+  step('SendMessage', { to: 'helper', message: 'Done reading.' }, '{"success":false,"message":"No agent named helper"}', false);
+  step('WebFetch', { url: 'https://example.com/', prompt: 'Summarise.' }, 'WebFetch ran, and a plugin withheld its result: the page is not allowed.', true);
+  ctx.answer([{ type: 'text', text: f.report }], 'end_turn', frontId);
+  ctx.result(frontId, [{ type: 'text', text: f.report }], { status: 'completed', prompt: f.prompt, agentId: frontTask, content: [{ type: 'text', text: f.report }],
+    totalDurationMs: 2100, totalTokens: 8200, totalToolUseCount: 6 });
 
   const file = kit.fileOf(`${RUN.watchTask}.output`);
   fs.writeFileSync(file, 'line 1\n');
