@@ -4870,6 +4870,11 @@ async function main() {
        menu's shadow, lines, inks and Plan's icon, and the message box keeping its focus edge while it is open, in a dark
        and a high contrast theme, on the stand-in claude program (lib/claude-menu-inks.js). */
     if (!real && step('claude-menu-inks')) await require('./lib/claude-menu-inks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Find in session over the lines a Claude Code call's row leaves out of its change, as the panel's find has them:
+       counted, shown as the row's text of its own when gone to, the button for them left as it is, hidden again when
+       the row folds; the removed lines folded into "N more removed lines" among them; a box of 40 lines scrolled to
+       its last; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-find-rest.js). */
+    if (!real && step('claude-find-rest')) await require('./lib/claude-find-rest').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
