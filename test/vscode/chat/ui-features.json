@@ -1141,4 +1141,6 @@
   "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "codex-reopened-time", "what": "A Codex conversation opened again from the session list with no message sent keeps the time of its last message as its last activity, which its row shows as its time and its hover as Last active, not the moment it was opened (held by the unit check test/parts/96zp-reopentime-last-active.js)",
   "steps": ["cx-reopentime"], "looks": ["cxrt1-reopened"], "settings": ["agentTower.chat.codex.channels"], "commands": ["agentTower.chat.openConversation"], "views": [] }
+,{ "id": "codex-subagent-agent-row", "what": "A Codex sub-agent the log knows no spawning call for, one Codex reports only by its activity, that ran no step, is the shared Agent row as one under its call is: a time line over it, Agent and the sub-agent's name, Finished at its end and the button that opens its conversation on the row, with no Subagent label; clicking the row opens its box, which says its start and end times and how it ended (chat/test/ui/codex-panel-cxsubrow.test.js)",
+  "steps": ["cx-subrow"], "looks": ["cx-subrow-open"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
