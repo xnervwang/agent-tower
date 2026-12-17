@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The approval mode in the row under a Codex page's message box (media/codex-chrome.css over media/chat.css): where the
- * row is no wider than 460px it shows only its icon, as Codex's composer footer shows only the icon of its permissions
- * on a narrow page, in a button as wide as the row's others; in a wider row its words show, cut short with an ellipsis
- * where the row has no room for them, the send button staying in the box. Its hover is Change permissions at every
+ * row is no wider than 440px it shows only its icon, as Codex's composer footer shows only the icon of its permissions
+ * there, in a button as wide as the row's others; in a wider row its words show, or only its icon too where the row
+ * has no room for every part whole (codex-panel-idewidth.test.js), the send button staying in the box. Its hover is Change permissions at every
  * width. In a side bar 240 pixels wide the buttons then stay on one line under the model's name: the information, Focus
  * view and sound buttons give way where that line has no room for them, which a 289 pixel side bar still has once the
  * context ring has gone up after the model's name. The figures are read from the rules themselves. The window step
@@ -26,7 +26,7 @@ const CHROME = read('media', 'codex-chrome.css');
 const OWN = read('media', 'codex-chrome.js');
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The body of the at-rule that starts with `head` (such as "@container tools (max-width: 460px)"), or null. */
+/* The body of the at-rule that starts with `head` (such as "@container tools (max-width: 440px)"), or null. */
 function atRule(css, head) {
   const i = css.indexOf(`\n${head} {\n`);
   if (i < 0) return null;
@@ -47,7 +47,7 @@ function value(body, prop) {
 /* A length in px; a shorthand's `nth` part (from 0). */
 const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m = /^(-?\d+(?:\.\d+)?)px$/.exec(parts[nth] || ''); return m ? Number(m[1]) : NaN; };
 
-const NARROW = '@container tools (max-width: 460px)';
+const NARROW = '@container tools (max-width: 440px)';
 const MODE = 'body.cx-chrome #tools .cx-mode';
 const WORDS = 'body.cx-chrome #tools .cx-mode .cx-mode-words';
 const THREE = 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)';
@@ -59,9 +59,9 @@ function threeGiveWay() {
   return value(rule(body, THREE), 'display') === 'none' ? Number(m[1]) : null;
 }
 
-test('where the row is no wider than 460px, the approval mode shows only its icon, in a button as wide as the row\'s others', () => {
+test('where the row is no wider than 440px, the approval mode shows only its icon, in a button as wide as the row\'s others', () => {
   const narrow = atRule(CHROME, NARROW);
-  assert.ok(narrow, 'a rule for a row no wider than 460px');
+  assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, WORDS), 'display'), 'none', 'its words do not show there');
   const icon = px(value(rule(CHROME, '.cx-mode .codicon'), 'width'));
   const side = px(value(rule(narrow, MODE), 'padding'), 1);
@@ -70,8 +70,10 @@ test('where the row is no wider than 460px, the approval mode shows only its ico
   assert.doesNotMatch(CHROME, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'its icon shows at every width');
 });
 
-test('only there: in a wider row its words show, cut short with an ellipsis where the row has no room, the send button staying in the box', () => {
-  const rest = CHROME.replace(atRule(CHROME, NARROW) || '', '');
+test('only there and where the row has no room for every part whole: in a wider row its words show, the send button staying in the box', () => {
+  const given = 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {\n  display: none;\n}';
+  assert.ok(CHROME.includes(given), 'its words given up whole where the row has no room (codex-panel-idewidth.test.js)');
+  const rest = CHROME.replace(atRule(CHROME, NARROW) || '', '').replace(given, '');
   assert.doesNotMatch(rest, /\.cx-mode-words[^{]*\{[^}]*display:\s*none/, 'no other rule hides its words');
   assert.deepEqual(['min-width', 'overflow', 'text-overflow'].map((p) => value(rule(CHROME, '.cx-mode .cx-mode-words'), p)), ['0', 'hidden', 'ellipsis']);
   const wide = atRule(CHROME, '@container composer (min-width: 401px)');
