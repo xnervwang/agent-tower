@@ -5774,12 +5774,13 @@
     entry.lineLabel.append(entry.lineFull);
     if (switchCut) switchCut.observe(entry.lineLabel);
   }
-  /* Words cut short, as the panel tells them: the extent of their text wider than the box that shows it. */
+  /* Words cut short, as the panel tells them: the extent of their text wider than the box that shows it. A window
+     zoomed out can measure words that just fit a hair wider than their box, in the last digits; that is no cut. */
   function openWhenCut(label) {
     if (!label.isConnected) { switchCut.unobserve(label); return; }
     const words = document.createRange();
     words.selectNodeContents(label);
-    if (words.getBoundingClientRect().width <= label.getBoundingClientRect().width) return;
+    if (words.getBoundingClientRect().width <= label.getBoundingClientRect().width + 0.05) return;
     switchCut.unobserve(label);
     label.append(el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
     label.classList.add('openable');
