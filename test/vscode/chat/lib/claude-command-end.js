@@ -63,9 +63,11 @@ function readEnd() {
   const bar = document.getElementById('bottom');
   const rect = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, width: r.width }; };
   const inFlow = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; };
+  /* A 1px edge as drawn: one screen pixel where the window is zoomed out, else 1px (screen-px.js edge). */
+  const onePx = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 && 1 / devicePixelRatio > 1 ? 1 / devicePixelRatio : 1;
   const out = {
-    bar: { log: log.clientHeight, page: innerHeight, body: document.body.offsetHeight, blocks: [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0),
-      edge: 1 / window.devicePixelRatio > 1 ? 1 / window.devicePixelRatio : 1 },
+    bar: { log: log.clientHeight, page: innerHeight, body: document.body.offsetHeight || 0, blocks: [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0),
+      edge: onePx },
     viewSet: parseFloat(card.style.getPropertyValue('--view')), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     takes: card.dataset.commandTakes || '', card: rect(card), box: rect(box), full: box.hasAttribute('data-full'), line: parseFloat(c.lineHeight),
     scroll: { height: box.scrollHeight, client: box.clientHeight }, text: lines.length ? lines.map((l) => l.textContent).join('\n') : box.textContent,
