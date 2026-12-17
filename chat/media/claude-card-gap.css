@@ -11,7 +11,10 @@
    its bottom inset, which holds it there. Its bottom margin reaches 1px further, so that its place in the log's flow
    is never over the place the inset holds it at: a log scrolled to its end, its scroll in whole pixels, can leave its
    content's end up to a pixel over its padding's edge, which would leave the card there too, as sticky only ever lifts
-   a box. Neither changes how far the log scrolls.
+   a box. Neither changes how far the log scrolls. The padding is the bar's height in whole pixels and the bar is laid
+   out in fractions of one (a line of the box is 19.5px high), so both also take in what the bar has over those
+   (--cc-bar-rest, media/claude-card-gap.js), up to half a pixel either way: with it the card's foot is 6px over the
+   box's top whatever the bar's height.
 
    The bar lies over the log, so while the log holds such a card (media/claude-card-gap.js marks the bar) its strip is
    clear and does not fade the card out. The ground in the gap is the card's own lowest shadow: its shape grown by the
@@ -24,8 +27,8 @@ body[data-agent="Claude Code"] {
   --cc-card-gap: 6px;
 }
 body[data-agent="Claude Code"] #log > .permission:not(.settled) {
-  bottom: calc(var(--cc-card-gap) - var(--fade));
-  margin-bottom: calc(var(--cc-card-gap) - var(--fade) - 1px);
+  bottom: calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px));
+  margin-bottom: calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) - 1px);
   box-shadow: var(--cc-card-shadow), 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
 }
 /* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
@@ -36,5 +39,5 @@ body[data-agent="Claude Code"] #bottom.cc-holds-card {
   background: linear-gradient(transparent var(--fade), var(--page-bg) 0) left top / calc(100% - var(--sb, 0px)) 100% no-repeat;
 }
 body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
-  bottom: calc(var(--float-h, var(--fade)) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
 }

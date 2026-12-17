@@ -743,6 +743,11 @@
       const GW = grantWorder();
       const RN = ruleNamer();
       const parts = grantParts(`Yes, allow ${s.label}`, s.rules, s.folders, where, file);
+      /* A grant of a whole MCP tool alone names it "this tool", its rule in full its tooltip, as the panel's new look
+         words it (ClaudeGrantWords.toolInWords); the rule is the first name the words put in bold. */
+      const whole = GW && s.rules.length === 1 ? GW.toolInWords(s.rules, text(r.tool)) : '';
+      const at = whole ? parts.findIndex((p) => p.k === 'b') : -1;
+      if (at >= 0) parts.splice(at, 1, { t: whole, k: 't', title: s.rules[0] });
       if (label) {
         return { text: `Yes, allow ${cut(s.label, 120)}`, title: [...s.rules, ...s.folders, file || where].filter(Boolean).join('\n'),
           parts: GW ? GW.withNames(parts, s.rules, RN ? (tool, content) => RN.ruleName(oneRow(tool), oneRow(content)) : null) : parts,
