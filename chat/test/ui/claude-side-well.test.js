@@ -101,10 +101,12 @@ function shapeOf(selector) {
 
 const SHEETS = pageFiles.STYLES.map((s) => s[1]).filter((f) => ['claude-look.css', 'claude-card-diff.css'].includes(f));
 const ALL = SHEETS.flatMap((f) => wellRules(f, fs.readFileSync(path.join(MEDIA, f), 'utf8')));
-/* A Codex page has the well in a shell call's row alone, which these rules give with the row after the body. */
+/* A Codex page has the well in a shell call's row and in a request card alone, which these rules give with the row or
+   the card after the body; the card's are the row's (codex-panel-cx101shared4.test.js). */
 const SHELL = ' .tool.cc-shell';
 const inShell = (r) => r.selector.endsWith(SHELL) && r.selector.includes('[data-agent="Codex"]');
-const RULES = ALL.filter((r) => !inShell(r));
+const inCard = (r) => r.selector.endsWith(' .permission') && r.selector.includes('[data-agent="Codex"]');
+const RULES = ALL.filter((r) => !inShell(r) && !inCard(r));
 const SHELL_RULES = ALL.filter(inShell).map((r) => ({ ...r, selector: r.selector.slice(0, -SHELL.length) }));
 
 /* What property `prop` is on the body of a page in place `place` ('tab' or 'sidebar') with body classes `classes`, of

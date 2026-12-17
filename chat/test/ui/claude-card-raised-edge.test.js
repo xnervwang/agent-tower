@@ -88,7 +88,7 @@ test('a call box takes the well edge outside a high contrast theme', () => {
 });
 
 test('the fold button draws a caret of two round strokes, down while open and up once folded', () => {
-  const open = ruleOf(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold::before');
+  const open = ruleOf(LOOK, 'body[data-agent] .permission:not(.settled) .perm-fold::before');
   assert.ok(open, 'a non-Codex rule draws the open card\'s arrow');
   assert.equal(open.decl.content, "''");
   assert.equal(open.decl.width, '16px');
@@ -104,10 +104,10 @@ test('the fold button draws a caret of two round strokes, down while open and up
     assert.match(s, /stroke-linejoin='round'/, key);
     assert.match(open.decl[key], /center \/ 16px 16px no-repeat$/, key);
   }
-  const folded = ruleOf(LOOK, 'body:not([data-agent="Codex"]) .permission.folded:not(.settled) .perm-fold::before');
+  const folded = ruleOf(LOOK, 'body[data-agent] .permission.folded:not(.settled) .perm-fold::before');
   assert.ok(folded, 'a non-Codex rule turns the folded card\'s arrow up');
   for (const key of ['mask-image', '-webkit-mask-image']) assert.match(svg(folded.decl[key]), /d='M4 10l4-4 4 4'/, `${key}: points up once folded`);
-  const forced = ruleOf(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold::before', '@media (forced-colors: active)');
+  const forced = ruleOf(LOOK, 'body[data-agent] .permission:not(.settled) .perm-fold::before', '@media (forced-colors: active)');
   assert.ok(forced, 'with forced colours the caret is drawn in the button text colour');
   assert.equal(forced.decl.background, 'ButtonText');
   assert.equal(forced.decl['forced-color-adjust'], 'none');

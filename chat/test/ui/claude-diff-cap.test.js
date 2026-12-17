@@ -29,6 +29,8 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
 const CARD = `${P} .permission:not(.settled)`;
+/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+const OPEN = 'body[data-agent] .permission:not(.settled)';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* Rows of kind `k`, `n` of them, numbered from `from`, each line `text(i)`. */
@@ -418,7 +420,7 @@ test('the row under it is the panel\'s: its well, its edge at its sides and foot
 });
 
 test('every open card has the room a card with a command has; a request\'s other words are held to 40% of the view', () => {
-  const card = declOf(CMD, CARD);
+  const card = declOf(CMD, OPEN);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.deepEqual([card['max-height'], card['overflow-y']], ['calc(var(--room) + 2 * 10px + 2 * 1px)', 'auto']);
   const words = declOf(CAP, `${CARD} :is(.perm-box-text, .perm-detail)`);

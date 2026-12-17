@@ -111,13 +111,13 @@ function declOf(selector) {
 }
 
 test('the page\'s rules: the question\'s blocks move whole while the card is open, a short word and a last name stay whole', () => {
-  assert.deepEqual(declOf(`${P} .permission:not(.settled):not(.folded) .perm-title [data-tool-name]`), { display: 'inline-block', 'text-wrap': 'balance' },
+  assert.deepEqual(declOf(`body[data-agent] .permission:not(.settled):not(.folded) .perm-title [data-tool-name]`), { display: 'inline-block', 'text-wrap': 'balance' },
     'as the panel sets its data-tool-name blocks in an open card\'s title');
   assert.deepEqual(declOf(`${CARD} .perm-actions > button[data-decision] .perm-words b .cc-rule-word`), { display: 'inline-block', 'white-space': 'nowrap' });
   assert.deepEqual(declOf(`${CARD} .perm-actions > button[data-decision] .perm-words b .cc-rule-row`), { display: 'inline-block', 'text-indent': '0' });
   assert.deepEqual(declOf(`${CARD} .perm-actions > button[data-decision="allowSession"]`), { 'overflow-wrap': 'anywhere' },
     'the second answer breaks a word with no place to wrap rather than run it under its arrow');
-  assert.equal(declOf(`${CARD} .perm-title`)['overflow-wrap'], 'anywhere', 'the title, and so its blocks, as the panel\'s');
+  assert.equal(declOf(`body[data-agent] .permission:not(.settled) .perm-title`)['overflow-wrap'], 'anywhere', 'the title, and so its blocks, as the panel\'s');
 });
 
 test('the page loads the file before chat.js and uses it on a Claude Code page only', () => {

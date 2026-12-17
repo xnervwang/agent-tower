@@ -26,6 +26,8 @@ const { at } = require('./page-order');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
 const CARD = `${P} .permission:not(.settled)`;
+/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+const OPEN = 'body[data-agent] .permission:not(.settled)';
 const LINE = 19.305;
 const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
 
@@ -219,28 +221,28 @@ test('the command\'s box scrolls with an 8px gutter at its right and no padding 
 });
 
 test('the box is held to 40% of the view and 1.85 lines more, 40% once it scrolls, and gives way first on the card', () => {
-  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
+  assert.equal(declOf(CAP, `body[data-agent] .permission:not(.settled):has(> .perm-what.mono:not([hidden]))`)['--command-height'], 'calc(var(--view) * var(--command-share, .4))');
   /* The defaults the takes change are on a rule no more specific than the takes' own, so that the takes win; the room is
      every open card's, whatever it asks. */
-  const card = declOf(CAP, CARD);
+  const card = declOf(CAP, OPEN);
   assert.deepEqual([card['--view'], card['--rows'], card['--around']], ['100vh', '36', '118px']);
   assert.equal(card['--room'], 'max(var(--view) * .7, min(var(--rows) * var(--vscode-chat-font-size, 13px), var(--view) - var(--around)))');
   assert.equal(card['max-height'], 'calc(var(--room) + 2 * 10px + 2 * 1px)', 'the room inside the card\'s 10px padding and 1px edge');
   assert.equal(card['overflow-y'], 'auto');
-  const box = declOf(CAP, `${CARD} > .perm-what.mono`);
+  const box = declOf(CAP, `body[data-agent] .permission:not(.settled) > .perm-what.mono`);
   assert.equal(box['--spare'], 'calc(var(--vscode-chat-font-size, 13px) * 1.85)');
   assert.equal(box['max-height'], 'calc(var(--command-height, 40vh) + var(--spare))');
   assert.equal(box['flex-shrink'], '1');
   assert.equal(box['min-height'], 'calc-size(max-content, min(size, 5.25em))');
-  assert.equal(declOf(CAP, `${CARD} > .perm-what.mono[data-full]`)['max-height'], 'max(0px, var(--command-height, 40vh))');
-  assert.equal(declOf(CAP, `${CARD}:has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)`)['flex-shrink'], '0');
-  const room = declOf(CAP, `${CARD}[data-command-takes~="room"]`);
+  assert.equal(declOf(CAP, `body[data-agent] .permission:not(.settled) > .perm-what.mono[data-full]`)['max-height'], 'max(0px, var(--command-height, 40vh))');
+  assert.equal(declOf(CAP, `body[data-agent] .permission:not(.settled):has(> .perm-what.mono:not([hidden])) > :not(.perm-what.mono)`)['flex-shrink'], '0');
+  const room = declOf(CAP, `body[data-agent] .permission:not(.settled)[data-command-takes~="room"]`);
   assert.deepEqual([room['--rows'], room['--command-share']], ['999', '.5']);
-  assert.equal(declOf(CAP, `${CARD}[data-command-takes~="top"]`)['--around'], '90px');
-  const whole = declOf(CAP, `${CARD}[data-command-takes~="whole"] > .perm-what.mono`);
+  assert.equal(declOf(CAP, `body[data-agent] .permission:not(.settled)[data-command-takes~="top"]`)['--around'], '90px');
+  const whole = declOf(CAP, `body[data-agent] .permission:not(.settled)[data-command-takes~="whole"] > .perm-what.mono`);
   assert.deepEqual([whole.flex, whole['max-height']], ['none', 'none']);
   const order = CAP.map((r) => r.selector);
-  assert.ok(order.indexOf(`${CARD}[data-command-takes~="whole"] > .perm-what.mono`) > order.indexOf(`${CARD} > .perm-what.mono[data-full]`), 'a box shown whole is not held');
+  assert.ok(order.indexOf(`body[data-agent] .permission:not(.settled)[data-command-takes~="whole"] > .perm-what.mono`) > order.indexOf(`body[data-agent] .permission:not(.settled) > .perm-what.mono[data-full]`), 'a box shown whole is not held');
 });
 
 test('the row carries the box\'s well on under it, its edge at its sides and foot, and meets the box', () => {
