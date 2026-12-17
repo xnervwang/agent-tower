@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const S = require('../../media/claude-signs.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -54,6 +55,8 @@ function makeDocument() {
     replaceChildren(...nodes) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; this._text = ''; this.append(...nodes); }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
     addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
     focus() { doc.activeElement = this; }
     setSelectionRange() {}
@@ -209,25 +212,154 @@ test('a Tags dialog that could not load says the panel\'s sentence and reads aga
 /* ---------- /output-style ---------- */
 
 const STYLES = { outputStyle: '', availableStyles: ['default', 'Explanatory', 'Learning'], userDir: '/home/u/.claude/output-styles' };
+/* /output-style opened on a page of its own, the styles `data` read for its menu (none read with data null). */
+function openStyles(data = STYLES) {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'outputStyle' });
+  const seq = p.posted.filter((m) => m.type === 'claudeDialog').pop().seq;
+  if (data) p.cl.onMessage({ type: 'claudeDialog', kind: 'outputStyle', seq, state: 'ready', data });
+  const menu = () => byClass(p.dock, 'cl-style-menu');
+  const box = () => byClass(p.doc.body, 'cl-dialog-box');
+  const ops = () => p.posted.filter((m) => m.type === 'claudeOp');
+  const answer = (fields) => { const last = ops().slice(-1)[0]; p.cl.onMessage({ type: 'claudeOpDone', seq: last.seq, kind: last.kind, ...fields }); };
+  const strip = (m) => { const { seq: _, type, ...rest } = m; return rest; };
+  const key = (k, extra = {}) => p.input.fire('keydown', { key: k, ...extra });
+  const rows = () => menu().querySelectorAll('.cl-style-row');
+  const lit = () => rows().filter((r) => r.classList.contains('active')).map((r) => r.querySelector('.cl-style-name').textContent);
+  const build = () => byClass(menu(), 'cl-style-build').fire('click');
+  return { ...p, seq, menu, box, ops, answer, strip, key, rows, lit, build };
+}
 
-test('the Output styles dialog lists the styles, Default checked, and picks one through the host', async () => {
+test('the Output styles menu\'s rows and keys, as the panel\'s: the styles then Build a custom style, round from the last to the first', () => {
+  const rows = X.styleRows(['default', 'Mine']);
+  assert.deepEqual(rows, [{ kind: 'style', name: 'default' }, { kind: 'style', name: 'Mine' }, { kind: 'build' }]);
+  assert.deepEqual(X.styleRows(undefined), [], 'no rows before the styles are read');
+  assert.deepEqual(X.styleRows([]), [{ kind: 'build' }], 'Build a custom style alone with no styles');
+  assert.deepEqual(X.styleStep(rows, rows[0], 'ArrowDown'), rows[1]);
+  assert.deepEqual(X.styleStep(rows, rows[2], 'ArrowDown'), rows[0], 'Down from the last lights the first');
+  assert.deepEqual(X.styleStep(rows, rows[0], 'ArrowUp'), rows[2], 'Up from the first lights the last');
+  assert.deepEqual(X.styleStep(rows, null, 'ArrowDown'), rows[0], 'with no row lit, Down lights the first');
+  assert.deepEqual(X.styleStep(rows, null, 'ArrowUp'), rows[2], 'and Up the last');
+  assert.deepEqual([X.styleStep(rows, rows[1], 'Home'), X.styleStep(rows, rows[1], 'End')], [rows[0], rows[2]]);
+  assert.equal(X.styleStep(rows, rows[0], 'a'), null);
+  assert.equal(X.styleStep([], null, 'ArrowDown'), null);
+});
+
+test('/output-style opens the Output styles menu over the message box, no dialog: Output style, the styles with Default checked and lit, then Build a custom style', () => {
   assert.equal(X.styleShown('default', ['default', 'x']), 'Default');
   assert.equal(X.styleShown('default', ['default', 'Default']), 'default');
-  const p = openWith('outputStyle', STYLES);
-  assert.equal(byClass(p.box(), 'cl-dialog-title').textContent, 'Output styles');
-  assert.deepEqual(texts(p.box(), 'cl-style-name'), ['Default', 'Explanatory', 'Learning', 'Build a custom style']);
-  assert.equal(byClass(p.box(), 'cl-style-row').getAttribute('aria-selected'), 'true');
-  p.box().querySelectorAll('.cl-style-row')[2].fire('click');
+  const p = openStyles(null);
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null, 'no dialog opens');
+  const menu = p.menu();
+  assert.ok(menu, 'the menu opens');
+  assert.equal(p.dock.childNodes.indexOf(menu), p.dock.childNodes.indexOf(p.form) - 1, 'in the dock, just before the message box, where the / list stands');
+  assert.equal(p.doc.activeElement, p.input, 'the focus is in the message box');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeDialog').map((m) => [m.kind, m.seq]), [['outputStyle', p.seq]], 'it asks the host for the styles');
+  assert.deepEqual(texts(menu, 'cl-style-note'), ['Loading output styles…']);
+  assert.equal(p.input.getAttribute('aria-activedescendant'), 'cl-style-list-loading');
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'outputStyle', seq: p.seq, state: 'ready', data: STYLES });
+  assert.deepEqual(texts(menu, 'cl-style-note'), []);
+  assert.deepEqual(texts(menu, 'cl-style-head'), ['Output style']);
+  assert.deepEqual(texts(menu, 'cl-style-name'), ['Default', 'Explanatory', 'Learning', 'Build a custom style']);
+  const rows = p.rows();
+  assert.deepEqual(rows.map((r) => r.getAttribute('role')), ['option', 'option', 'option', 'option']);
+  assert.deepEqual(rows.map((r) => r.getAttribute('aria-selected')), ['true', 'false', 'false', 'false'], 'the style in use is the selected option');
+  assert.deepEqual(p.lit(), ['Default'], 'and the lit row');
+  assert.deepEqual(rows.slice(0, 3).map((r) => byClass(r, 'cl-style-check').childNodes.length), [1, 0, 0], 'checked, the others not');
+  assert.equal(byClass(rows[0], 'cl-style-check').childNodes[0].childNodes[0].getAttribute('d'), S.SIGNS.check, 'with the drawn check');
+  assert.equal(byClass(rows[3], 'cl-style-chevron').childNodes[0].childNodes[0].getAttribute('d'), S.SIGNS.chevron, 'Build a custom style with the drawn chevron');
+  const list = byClass(menu, 'cl-style-list');
+  assert.equal(list.getAttribute('role'), 'listbox');
+  assert.equal(list.getAttribute('aria-labelledby'), byClass(menu, 'cl-style-head').id);
+  assert.equal(list.querySelectorAll('.cl-style-build').length, 0, 'Build a custom style stands under the list, below a line');
+  assert.ok(byClass(byClass(menu, 'cl-style-build-section'), 'cl-style-build'));
+  assert.equal(list.getAttribute('aria-owns'), rows[3].id, 'the list owns it all the same');
+  assert.equal(p.input.getAttribute('aria-controls'), list.id);
+  assert.equal(p.input.getAttribute('aria-activedescendant'), rows[0].id);
+});
+
+test('in the Output styles menu Down, Up, Home and End light a row from the message box, Enter picks the lit style, and the menu closes at once', async () => {
+  const p = openStyles();
+  let ev = p.key('ArrowDown');
+  assert.deepEqual(p.lit(), ['Explanatory']);
+  assert.equal(ev.defaultPrevented && ev.stopped, true, 'the message box and the page never have the key');
+  assert.equal(p.input.getAttribute('aria-activedescendant'), p.rows()[1].id);
+  p.key('ArrowUp');
+  p.key('ArrowUp');
+  assert.deepEqual(p.lit(), ['Build a custom style'], 'Up from the first lights Build a custom style');
+  assert.equal(p.input.getAttribute('aria-activedescendant'), 'cl-style-list-build');
+  p.key('ArrowDown');
+  assert.deepEqual(p.lit(), ['Default'], 'and Down from it the first style');
+  p.key('End');
+  assert.deepEqual(p.lit(), ['Build a custom style']);
+  p.key('Home');
+  assert.deepEqual(p.lit(), ['Default']);
+  p.input.value = 'draft';
+  ev = p.key('End');
+  assert.equal(ev.defaultPrevented, false, 'in typed words End moves the caret');
+  assert.deepEqual(p.lit(), ['Default']);
+  p.input.value = '';
+  ev = p.key('a');
+  assert.equal(ev.defaultPrevented || ev.stopped, false, 'a letter goes to the box');
+  p.key('ArrowDown');
+  p.key('ArrowDown');
+  ev = p.key('Enter');
+  assert.equal(ev.defaultPrevented && ev.stopped, true, 'Enter picks rather than sends');
+  assert.equal(p.menu(), null, 'the menu closes at once');
   assert.deepEqual(p.strip(p.ops().pop()), { kind: 'outputStyleSet', name: 'Learning' });
-  p.answer({ ok: true, data: STYLES });
+  assert.equal(p.input.getAttribute('aria-activedescendant'), null, 'the box names no row once it is gone');
+  assert.equal(p.input.getAttribute('aria-controls'), null);
+  p.answer({ ok: false, error: { message: 'no such style\nmore' } });
   await settle();
-  assert.equal(byClass(p.doc.body, 'cl-cover'), null, 'the dialog closes once the program has it');
+  assert.deepEqual(p.notes, ['Couldn’t switch the output style: no such style'], 'a style the program could not take says so on the page');
+  const q = openStyles();
+  q.rows()[1].fire('click');
+  assert.deepEqual(q.strip(q.ops().pop()), { kind: 'outputStyleSet', name: 'Explanatory' }, 'a click picks the row');
+  assert.equal(q.menu(), null);
+});
+
+test('the Output styles menu lights the row under the pointer without the ring, takes no focus, and closes on Esc or a press outside it', () => {
+  const p = openStyles();
+  p.rows()[2].fire('mousemove');
+  assert.deepEqual(p.lit(), ['Learning']);
+  assert.equal(p.menu().getAttribute('data-pointer-leads'), '', 'the pointer leads: no ring');
+  p.key('ArrowUp');
+  assert.deepEqual(p.lit(), ['Explanatory'], 'the keys go on from the row the pointer lit');
+  assert.equal(p.menu().getAttribute('data-pointer-leads'), null, 'and bring the ring back');
+  assert.equal(p.menu().fire('mousedown').defaultPrevented, true, 'a press on the menu leaves the focus in the box');
+  assert.ok(p.menu(), 'and keeps it open');
+  const ev = p.key('Escape');
+  assert.equal(ev.stopped, true, 'Esc closes the menu, not the turn');
+  assert.equal(p.menu(), null);
+  assert.deepEqual(p.ops(), [], 'and picks nothing');
+  const q = openStyles();
+  q.doc.body.fire('mousedown');
+  assert.equal(q.menu(), null, 'a press outside it closes it');
+  const r = openStyles({ outputStyle: '', availableStyles: [] });
+  assert.deepEqual(texts(r.menu(), 'cl-style-note'), ['No output styles available']);
+  assert.deepEqual(texts(r.menu(), 'cl-style-name'), ['Build a custom style']);
+  const f = openStyles(null);
+  f.cl.onMessage({ type: 'claudeDialog', kind: 'outputStyle', seq: f.seq, error: 'Error: no program' });
+  assert.deepEqual(texts(f.menu(), 'cl-style-note'), ['Couldn’t load the output styles: no program']);
+  assert.deepEqual(f.rows(), []);
+});
+
+test('Build a custom style closes the menu and opens its dialog on the first step with the styles read; Esc there closes it', () => {
+  const p = openStyles();
+  p.key('ArrowUp');
+  p.key('Enter');
+  assert.equal(p.menu(), null);
+  assert.equal(byClass(p.box(), 'cl-dialog-title').textContent, 'Build a custom style');
+  assert.equal(byClass(p.box(), 'cl-step-back'), null, 'no list to go back to');
+  assert.equal(byClass(p.box(), 'cl-style-step').textContent, 'Step 1 of 4', 'drawn at once from the styles the menu read');
+  p.input.fire('keydown', { key: 'Escape' });
+  assert.equal(byClass(p.doc.body, 'cl-cover'), null, 'Esc on the first step closes it');
 });
 
 test('Build a custom style goes a step at a time with the panel\'s checks, then saves, asks before replacing, and switches to it', async () => {
   assert.deepEqual(['', ' ', 'a/b', 'Learning', 'learning', 'Mine'].map((n) => X.newStyleProblem(n, STYLES.availableStyles)), ['empty', 'empty', 'characters', 'taken', 'taken', '']);
-  const p = openWith('outputStyle', STYLES);
-  byClass(p.box(), 'cl-style-build').fire('click');
+  const p = openStyles();
+  p.build();
   assert.equal(byClass(p.box(), 'cl-style-step').textContent, 'Step 1 of 4');
   const next = () => p.box().querySelectorAll('.cl-action').find((b) => ['Next', 'Save', 'Replace'].includes(b.textContent)).fire('click');
   next();
@@ -260,8 +392,8 @@ test('Build a custom style goes a step at a time with the panel\'s checks, then 
 });
 
 test('a saved style the program does not list yet says it shows in new sessions, with Done; Esc goes back a step', async () => {
-  const p = openWith('outputStyle', STYLES);
-  byClass(p.box(), 'cl-style-build').fire('click');
+  const p = openStyles();
+  p.build();
   const next = () => p.box().querySelectorAll('.cl-action').find((b) => ['Next', 'Save'].includes(b.textContent)).fire('click');
   const typed = (v) => { const i = byClass(p.box(), 'cl-style-input'); i.value = v; i.fire('input'); };
   typed('Mine');

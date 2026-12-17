@@ -202,6 +202,12 @@ test('Status and the other dialogs of claude-extras.js close with the cross draw
       const cl = X.create({ api: p.api, el: p.el, icon: p.icon, tools, spacer, dock, form, input, modelBtn, now: () => 0, mode: () => 'default',
         openLink: () => {}, notice: () => {} });
       cl.onMessage({ type: 'claudeOpenDialog', kind });
+      if (kind === 'outputStyle') {
+        /* /output-style opens the Output styles menu; its dialog is the menu's Build a custom style. */
+        const asked = p.posted.filter((m) => m.type === 'claudeDialog').pop();
+        cl.onMessage({ type: 'claudeDialog', kind, seq: asked.seq, data: { outputStyle: '', availableStyles: ['default'] } });
+        p.doc.body.querySelector('.cl-style-build').listeners.click[0]({ type: 'click' });
+      }
       const box = p.doc.body.querySelector('.cl-dialog-box');
       assert.ok(box, `${kind} opens`);
       assertCross(box, kind);
