@@ -4616,6 +4616,10 @@ async function main() {
        header in the strong ink, as the Claude Code panel's new look folds it, in Dark 2026, Light 2026 and both high
        contrast themes, on the stand-in claude program (lib/claude-folded-ask.js). */
     if (!real && step('claude-folded-ask')) await require('./lib/claude-folded-ask').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The edge of a Claude Code page's line about a folder it does not trust follows the message box's permission mode,
+       at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
+       program (lib/claude-trust-line-mode.js). */
+    if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
