@@ -2701,14 +2701,14 @@
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
-  /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
+  /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
-    /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
+    /* /tasks, /model and /effort, /context and /skills, as the Claude Code panel opens them. */
     openTasks: () => openAfterPick(openMap),
     openModels: (page) => {
       if (modelSel.hidden || modelSel.disabled) return;
@@ -2716,7 +2716,9 @@
       const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
       if (step) step.focus();
     },
-    openContext: () => { if (head) openUsage(null); } }) : null;
+    openContext: () => { if (head) openUsage(null); },
+    /* /skills, as the Claude Code panel opens it: its Slash commands dialog with the skills first (SD below). */
+    openSkills: () => { if (SD) openAfterPick(() => SD.open({ skillsFirst: true })); } }) : null;
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
@@ -11862,7 +11864,7 @@
   }
   const usage = AGENT !== 'Codex' && CU ? CU.create({
     el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
-    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
+    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p), models: () => models.list,
     memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
   }) : null;
   /* Opens the dialog, or where it is not there the box over the ring, kept open. */
@@ -13732,7 +13734,7 @@
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
     if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
-    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => openUsage(null) });
+    if (cc) own({ name: 'context', description: 'Show current context usage', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
     if (AGENT === 'Claude Code') {
@@ -13748,7 +13750,10 @@
        /workflows, which opens the agent map as /tasks does, in place of the program's; both show once words are typed,
        as in Claude Code's command menu. Its Customize > Slash commands opens the dialog too. */
     if (AGENT === 'Claude Code') {
-      list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
+      /* As the panel registers it: by an id of its own and with words for its row alone (menuDescription), neither of
+         which holds "co" as a slash command's id does, and a sort priority, which puts it after the commands that match
+         as well. */
+      list.push({ name: 'help', description: '', menuDescription: 'Browse slash commands', menuId: 'help-alias', sortPriority: 0, icon: 'question', filterOnly: true, over: true,
         run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
         run: () => openAfterPick(openMap) });
@@ -13796,7 +13801,8 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box });
+  /* `afterSlash`: the words were typed after a slash, in the box or in the menu's field. */
+  const slashCommands = (query, box = '', afterSlash = false) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box, afterSlash });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
@@ -13874,8 +13880,8 @@
       /* An action's words beside its name show whole or not at all, as the panel's hints do (claude-menu-look.css). */
       if (!it.trail && it.note) row.dataset.noted = 'hint';
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
-    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
-    row.title = it.description || '';
+    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.menuDescription || it.description, q));
+    row.title = it.description || it.menuDescription || '';
     out.push(row);
     return out;
   }
@@ -14010,7 +14016,7 @@
     if (slash) {
       /* With nothing matching, the menu stays to say so (renderMenu): in the Claude Code panel's words in Claude Code's and
          OpenCode's conversations, in Codex's composer's in Codex's. */
-      const items = slashCommands(slash.query, text);
+      const items = slashCommands(slash.query, text, true);
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them and the box holds no other words
          (C.slashLit), as Claude Code's panel lights it. Enter takes the row lit (C.slashEnter). */
@@ -14282,7 +14288,7 @@
     words: () => filterMenu(), keys: (e) => filterKeys(e), leave: () => { if (menu && menu.filter) closeMenu(); } }) : null;
   function filterMenu() {
     const t = window.ClaudeCommandFilter.typed(CF.value());
-    const items = window.ClaudeCommandFilter.listed(slashCommands(t.query, input.value), t);
+    const items = window.ClaudeCommandFilter.listed(slashCommands(t.query, input.value, t.slash === true), t);
     /* The row lit stays lit while the words stay the same (a switch flipped, the commands said again). */
     const keep = menu && menu.filter && menu.token.query === t.query ? menu.items[menu.index] : null;
     const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
@@ -14607,6 +14613,13 @@
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
       const sel = optionSels.mode;
       const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
+      if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+        e.preventDefault();
+        sel.value = 'default';
+        sel.dispatchEvent(new Event('change'));
+        return;
+      }
       if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
       if (next) {
         e.preventDefault();

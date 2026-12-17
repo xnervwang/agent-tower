@@ -119,11 +119,12 @@ test('the menu lists them under Account after Account and usage, in the panel\'s
   const all = C.slashItems(agent, page, '', how);
   assert.deepEqual(all.filter((c) => c.section === 'Account').map((c) => [c.label, c.note || '', c.action, c.name]),
     [['Account and usage', '', 'account-usage', 'usage'], ['Switch account', '', 'login', 'login'], ['Sign out', '', 'logout', 'logout']]);
-  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'logout'), false, "in place of the program's /logout");
+  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'logout' && !c.page), true, "the program's /logout beside it, as the panel lists the program's commands");
   for (const [q, label] of [['logout', 'Sign out'], ['login', 'Switch account']]) {
     const items = C.slashItems(agent, page, q, how);
-    assert.equal(items[0].label, label, `/${q} finds ${label} first`);
-    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: 0 }, `/${q} and Enter runs it here`);
+    const at = items.findIndex((c) => c.label === label);
+    assert.ok(at >= 0, `/${q} finds ${label}`);
+    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: at }, `/${q} and Enter runs it here`);
   }
   const words = C.slashItems(agent, page, 'sign', how);
   assert.ok(words.some((c) => c.label === 'Sign out') && words.some((c) => c.label === 'Switch account'), 'found by their words');

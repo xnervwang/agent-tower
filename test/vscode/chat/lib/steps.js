@@ -78,6 +78,7 @@ const NEEDS = {
   'claude-find': [],
   't7-bg-ring': [],
   't7-bg-map': [],
+  't7-bg-ends': [],
   't7-bg-focus': [],
   't1-menu-picks': [],
   't1-menu-account': [],
@@ -430,6 +431,9 @@ const NEEDS = {
   'opencode-edit-search': [],
   'opencode-row-figures': [],
   'opencode-folded-open-diff': [],
+  'claude-exit-stderr': [],
+  'claude-copy-nbsp': [],
+  'claude-bars-flip': [],
   'cx-planhover': [],
   'cx-cxtemprename': [],
   'cx-mapquiet': [],
@@ -441,9 +445,10 @@ const NEEDS = {
   'cx-rowtime': [],
   'cx-judge': [],
   'cx-elsewhere-idle': [],
-  'claude-exit-stderr': [],
-  'claude-copy-nbsp': [],
-  'claude-bars-flip': [],
+  'claude-bypass-refused': [],
+  'claude-durable-reload': [],
+  'claude-usage-fresh': [],
+  'claude-menu-rows': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

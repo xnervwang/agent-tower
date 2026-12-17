@@ -353,12 +353,13 @@ test('the command menu lists Claude in Chrome under Settings while the page has 
   const agent = [{ name: 'chrome', description: 'Claude in Chrome (Beta) settings' }, { name: 'compact', description: 'Clear conversation history but keep a summary in context' }];
   const shown = (q, p = page) => C.slashItems(agent, p, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
   assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:Extension settings', 'Settings:Focus view', 'Settings:Claude in Chrome']);
-  assert.equal(shown('').includes('Slash Commands:/chrome'), false, 'the program\'s own /chrome gives way to it');
+  assert.equal(shown('').includes('Slash Commands:/chrome'), true, 'the program\'s own /chrome is listed beside it, as the panel lists it');
   const row = C.slashItems(agent, page, '', how).find((c) => c.action === 'chrome-settings');
   assert.deepEqual([row.name, row.page, row.label, row.description], ['chrome', true, 'Claude in Chrome', 'Open Claude in Chrome settings']);
   assert.ok(shown('chrome').includes('Settings:Claude in Chrome'), 'words find it');
   const typed = C.slashItems(agent, page, 'chrome', how);
-  assert.equal(typed[C.slashEnter({ items: typed, index: 0, query: 'chrome', moved: false }).pick].action, 'chrome-settings', '/chrome typed in full picks it');
+  assert.deepEqual([typed[0].name, typed[0].page], ['chrome', false], "the program's /chrome, typed in full, first; sent, the page opens the dialog (chat.js bareOver)");
+  assert.equal(typed[C.slashEnter({ items: typed, index: -1, query: 'chrome', moved: false }).pick].action, 'chrome-settings', '/chrome typed in full with no row lit picks it');
   assert.equal(shown('', page.slice(0, 2)).some((x) => /Chrome/.test(x)), false, 'without /chrome on the page there is no row');
   assert.deepEqual(shown('', page.slice(0, 2)).filter((x) => x.startsWith('Slash Commands:')), ['Slash Commands:/chrome', 'Slash Commands:/compact'], 'and the program\'s own stays');
 });
