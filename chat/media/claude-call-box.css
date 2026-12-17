@@ -55,3 +55,20 @@ body:not([data-agent="Codex"]) .tool-head > .tool-request {
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words {
   text-decoration: underline;
 }
+
+/* A row too narrow for its words wraps them rather than cutting them, as the panel does. A failed command's words wrap
+   under themselves, its exit code staying at the end of the first line; an MCP call's or the editor's problems' words
+   go under the tool's name as a whole, and wrap there, the state and Request after them. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code) > .tool-summary,
+body:not([data-agent="Codex"]) .tool:is(.mcp-row, .diag-row) > .tool-head > .tool-summary {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code {
+  align-self: baseline;
+}
+body:not([data-agent="Codex"]) .tool:is(.mcp-row, .diag-row) > .tool-head {
+  flex-wrap: wrap;
+  row-gap: 0;
+}

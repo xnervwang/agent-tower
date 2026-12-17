@@ -78,3 +78,11 @@ test('Request is 12px at the usual font size and underlined in a high contrast t
   assert.equal(decls(`${PAGE} .tool-head > .tool-request`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
   assert.equal(decls('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words')['text-decoration'], 'underline');
 });
+
+test('a row too narrow for its words wraps them: a failed command\'s under themselves, an MCP call\'s under the name', () => {
+  const wrap = { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' };
+  assert.deepEqual(decls(`${PAGE} .tool.cc-shell > .tool-head:has(> .exit-code) > .tool-summary`), wrap);
+  assert.deepEqual(decls(`${PAGE} .tool:is(.mcp-row, .diag-row) > .tool-head > .tool-summary`), wrap);
+  assert.equal(decls(`${PAGE} .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code`)['align-self'], 'baseline');
+  assert.deepEqual(decls(`${PAGE} .tool:is(.mcp-row, .diag-row) > .tool-head`), { 'flex-wrap': 'wrap', 'row-gap': '0' });
+});
