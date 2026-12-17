@@ -107,7 +107,7 @@ test('a high contrast theme draws the box\'s edge in its contrast border', () =>
 test('the box stands 2px under what is over it and 6px over the answers, which with their own 8px are 14px under it', () => {
   const d = of(LOOK_RULES, BOX);
   assert.equal(d.margin, '2px 0 6px');
-  const actions = of(LOOK_RULES, `${P} .permission:not(.settled) .perm-actions`);
+  const actions = of(LOOK_RULES, 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions');
   assert.equal(actions['margin-top'], '8px');
   assert.equal(parseFloat(d.margin.split(' ')[2]) + parseFloat(actions['margin-top']), 14);
   /* The card lays out its parts in a column of flex items, whose margins add rather than collapse. */
