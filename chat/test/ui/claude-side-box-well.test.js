@@ -9,8 +9,9 @@
  * Claude Code panel's new look draws them: in a dark theme's side bar, neither background on the other side of the
  * theme's kind, the page's well (--cc-well, media/claude-look.css, a dark tint over the side bar's background); in a
  * light theme's side bar a command's box on that well too, the editor's background, inside the page's thin line; in a
- * tab the faint fill of a box there; with the editor's or the side bar's background standing in for the page's, the
- * page's well of media/chat.css; elsewhere what they had. A code block's copy button has no fill, no edge and the
+ * tab the faint fill of a box there; in the side bar of a page with a ground, the editor's or the side bar's
+ * background standing in for the page's or both on the other side of the theme's kind, the page's well of
+ * media/chat.css; elsewhere what they had. A code block's copy button has no fill, no edge and the
  * quiet ink at rest, the page's well over the page while the block is pointed at (the block's own fill in a high
  * contrast theme), a control's fill and the text colour under the pointer, and stays so pressed. A Codex page keeps
  * its own fills and copy button. On every page no line parts a command from what it printed but in a high contrast
@@ -153,12 +154,13 @@ test("a light side bar's code block, a tab and a high contrast theme keep what t
   }
 });
 
-test('a page with a ground keeps what it had', () => {
+test("in the side bar a page with a ground has them on the page's well", () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
-    for (const ground of ['editor', 'side-bar']) {
-      for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground }), 'var(--at-well)', `${agent}, ${ground}, ${kind}`);
+    for (const ground of ['editor', 'side-bar', 'both']) {
+      for (const k of ['dark', 'light']) {
+        for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS[k], agent, ground }), 'var(--at-well)', `${agent}, ${ground}, ${k}, ${kind}`);
+      }
     }
-    for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), OWN[kind], `${agent}, both, ${kind}`);
   }
 });
 
@@ -173,7 +175,7 @@ test("in a dark side bar the box of a call's change is the page's well too; else
     for (const k of ['light', 'dark']) assert.equal(fillOf('change', { place: 'tab', classes: KINDS[k], agent }), 'var(--tab-well)', `${agent}, ${k}, tab`);
     for (const place of ['sidebar', 'tab']) assert.equal(fillOf('change', { place, classes: KINDS.hc, agent }), 'var(--vscode-editor-background)', `${agent}, hc, ${place}`);
     for (const ground of ['editor', 'side-bar']) assert.equal(fillOf('change', { place: 'sidebar', classes: KINDS.dark, agent, ground }), 'var(--at-well)', `${agent}, ${ground}`);
-    assert.equal(fillOf('change', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), 'var(--vscode-editor-background)', `${agent}, both`);
+    assert.equal(fillOf('change', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), 'var(--at-well)', `${agent}, both`);
     assert.equal(valueOf('change', 'border-color', { place: 'sidebar', classes: KINDS.dark, agent }), '0.5px solid var(--box-edge)', `${agent}, its edge as it was`);
   }
   assert.equal(fillOf('change', { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' }), 'var(--vscode-editor-background)', 'Codex');
@@ -183,8 +185,9 @@ test("in a light side bar a command's box is the page's well, the editor's backg
   for (const agent of ['Claude Code', 'OpenCode']) {
     assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent }), WELL, `${agent}, a command's fill`);
     assert.equal(valueOf('bash', 'border-color', { place: 'sidebar', classes: KINDS.light, agent }), 'var(--at-hairline)', `${agent}, its edge`);
-    assert.equal(valueOf('bash', 'border-color', { place: 'sidebar', classes: KINDS.dark, agent }), 'transparent', `${agent}, no edge in a dark side bar`);
-    for (const k of ['light', 'dark']) assert.equal(valueOf('bash', 'border-color', { place: 'tab', classes: KINDS[k], agent }), 'transparent', `${agent}, ${k}, no edge in a tab`);
+    /* Elsewhere the box keeps the 1px edge of a shell call's box (claude-row-look.css, --cc-well-border). */
+    assert.equal(valueOf('bash', 'border-color', { place: 'sidebar', classes: KINDS.dark, agent }), '1px solid var(--cc-well-border)', `${agent}, the shell box's edge in a dark side bar`);
+    for (const k of ['light', 'dark']) assert.equal(valueOf('bash', 'border-color', { place: 'tab', classes: KINDS[k], agent }), '1px solid var(--cc-well-border)', `${agent}, ${k}, the shell box's edge in a tab`);
     for (const ground of ['editor', 'side-bar']) assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent, ground }), 'var(--at-well)', `${agent}, light, ${ground}`);
   }
   const look = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8'));

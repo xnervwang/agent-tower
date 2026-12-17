@@ -26,8 +26,16 @@
  * No line parts the command from what it printed but in a high contrast theme, where it is the contrast border. The
  * code block's copy button, in Dark Modern's and Light 2026's side bar: at rest no fill, no edge, the quiet ink, radius
  * 4px and fully drawn; with the pointer on the block, the page's well laid over the page; on the button, a control's
- * fill laid over the page and the panel's text colour; pressed, the same. The engine for new conversations, the theme
- * and the channel setting are put back as they were.
+ * fill laid over the page and the panel's text colour; pressed, the same.
+ *
+ * Last, the side bar's page with that turn in Light 2026 with both its backgrounds dark and in Dark 2026 with both
+ * light (workbench.colorCustomizations), where the page is drawn by the other kind's rules (body[data-ground="both"],
+ * as the panel's new look draws it): the box of the Write call's lines, the command's box and the code block on the
+ * page's well, black at 66/255 over the side bar's background on the page drawn dark and at 8/255 on the one drawn
+ * light; the text of the Write call's lines, of the command's output and of the code block in the page's ink, not the
+ * strong ink of its other text; and the rail's buttons at the right edge on the page's raised surface, their marks in
+ * its accent, not the theme's white widget with a blue mark. The engine for new conversations, the theme, the colours
+ * set on it and the channel setting are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -135,6 +143,50 @@ function readCopy() {
     opacity: s.opacity, ink: s.color, size: [btn.offsetWidth, btn.offsetHeight], want };
 }
 
+/* In the page with both backgrounds on the other side: the fills of the box of the last Write call's lines, the last
+   command's box and the last code block, each with what is under it, over the page's background, as [r, g, b]; the
+   colours of their text; the rail's first button; and the colours they are compared with, worked out from the page's
+   own colours. */
+function readBoth() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  const body = getComputedStyle(document.body);
+  const over = (fills) => {
+    x.clearRect(0, 0, 1, 1);
+    x.fillStyle = '#000'; x.fillStyle = body.backgroundColor; x.fillRect(0, 0, 1, 1);
+    for (const f of fills) { x.fillStyle = 'rgb(0 0 0 / 0)'; x.fillStyle = f; x.fillRect(0, 0, 1, 1); }
+    return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const painted = (el) => {
+    if (!el) return null;
+    const fills = [];
+    for (let e = el; e && e !== document.body; e = e.parentElement) fills.unshift(getComputedStyle(e).backgroundColor);
+    return over(fills);
+  };
+  const last = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).pop() || null;
+  const probe = document.createElement('i');
+  document.body.append(probe);
+  const ink = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
+  const fill = (v) => { probe.style.backgroundColor = ''; probe.style.backgroundColor = v; return getComputedStyle(probe).backgroundColor; };
+  const text = (el) => (el ? getComputedStyle(el).color : null);
+  const lines = last('#log .tool .tool-diff .diff-row.d-add .diff-text');
+  const write = lines ? lines.closest('.tool-body') : null;
+  const bash = last('#log .tool.cc-shell.open > .tool-body');
+  const out = bash ? bash.querySelector('.tool-out pre') || bash : null;
+  const code = last('#log .md pre');
+  const btn = document.getElementById('railTop');
+  const b = btn ? getComputedStyle(btn) : null;
+  const dark = document.body.classList.contains('vscode-dark');
+  const res = { place: document.documentElement.dataset.place || '', theme: document.body.dataset.vscodeThemeId || '', ground: document.body.dataset.ground || null,
+    dark, page: over([]), write: painted(write), bash: painted(bash), code: painted(code),
+    ink: { lines: text(lines), out: text(out), code: text(code && code.querySelector('code')), page: getComputedStyle(document.body).color },
+    rail: b ? { fill: b.backgroundColor, mark: b.color, edge: b.borderTopColor, shown: !!btn.getClientRects().length } : null,
+    want: { well: over([dark ? 'rgb(0 0 0 / 0.2588)' : 'rgb(0 0 0 / 0.0314)']), ink: ink('var(--at-fg)'), strong: ink('var(--at-ink-strong)'),
+      raised: fill('var(--at-raised)'), accent: ink('var(--at-accent)'), widget: fill('var(--vscode-editorWidget-background)') } };
+  probe.remove();
+  return res;
+}
+
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most; any two with nothing showing. */
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
 const CLEAR = [0, 0, 0, 0];
@@ -147,6 +199,8 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const customWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorCustomizations").globalValue;');
+  const custom = (v) => call('await vscode.workspace.getConfiguration().update("workbench.colorCustomizations", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v);
   const engine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
   const log = path.join(root, 'claude-side-well.jsonl');
   let tab = '';
@@ -348,14 +402,43 @@ async function run(t) {
         console.log(`  note  claude side well: ${id} in a tab ${JSON.stringify({ page: r.page, bash: r.bash, code: r.code, rows: r.rows })}`);
       }
     }
+
+    // SW4. The side bar's page with both backgrounds on the other side of the theme's kind.
+    const BOTH = [['Light 2026', { 'editor.background': '#1e1e1e', 'sideBar.background': '#252526' }, 'dark'],
+      ['Dark 2026', { 'editor.background': '#f5f5f5', 'sideBar.background': '#ffffff' }, 'light']];
+    for (const [id, colors, drawn] of BOTH) {
+      await custom(colors);
+      await theme(id);
+      await page.mouse.move(5, 5);
+      const r = await until(async () => { const y = await f.evaluate(readBoth); return y.ground === 'both' && y.dark === (drawn === 'dark') && y.write && y.bash && y.code ? y : null; }, 20000, 300);
+      const at = `(${id} with both ${drawn === 'dark' ? 'dark' : 'light'}, side bar)`;
+      if (!check(!!r && r.place === 'sidebar', `${at} the page is in the side bar with the ground 'both', drawn ${drawn}`, r || await f.evaluate(readBoth))) continue;
+      const well = drawn === 'dark' ? 'black at 66/255' : 'black at 8/255';
+      check(near(r.write, r.want.well), `${at} the box of the Write call's lines is the page's well, ${well} over the side bar's background`, { got: r.write, want: r.want.well, page: r.page });
+      check(near(r.bash, r.want.well), `${at} the command's box is that well too`, { got: r.bash, want: r.want.well });
+      check(near(r.code, r.want.well), `${at} and the code block`, { got: r.code, want: r.want.well });
+      check(r.ink.lines === r.want.ink && r.ink.out === r.want.ink && r.ink.code === r.want.ink && r.want.ink !== r.want.strong && r.ink.page === r.want.strong,
+        `${at} the text of the Write call's lines, the command's output and the code block is in the page's ink, not the strong ink of its other text`, { ink: r.ink, want: r.want });
+      check(!!r.rail && r.rail.fill === r.want.raised && r.rail.mark === r.want.accent && r.rail.fill !== r.want.widget,
+        `${at} the rail's buttons are on the page's raised surface, their marks in its accent, not on the theme's widget colour`, { rail: r.rail, want: r.want });
+      console.log(`  note  claude side well: ${at} ${JSON.stringify({ page: r.page, write: r.write, bash: r.bash, code: r.code, ink: r.ink, rail: r.rail })}`);
+      if (drawn === 'dark') {
+        await shot('claude-side-well-08-light-both-dark', { features: ['claude-side-well'], part: SIDE,
+          expect: 'The secondary side bar in Light 2026 with dark editor and side bar backgrounds: the Claude Code page is dark. The Write row\'s lines, the Bash box and the code block "const LIMIT = 10;" are each a little darker than the page, with light grey text that is easy to read. Not: a near white code block with pale text. Any buttons in a strip at the right edge are dark grey with light blue marks, not white with blue marks.' });
+      } else {
+        await shot('claude-side-well-09-dark-both-light', { features: ['claude-side-well'], part: SIDE,
+          expect: 'The secondary side bar in Dark 2026 with light editor and side bar backgrounds: the Claude Code page is white. The Write row\'s lines, the Bash box and the code block are each a very faint grey, just darker than the page, with dark grey text. Any buttons in a strip at the right edge are white or a very light grey with blue marks, not dark.' });
+      }
+    }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     if (tab) await k.close(tab);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     await engine(engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
+    await custom(customWas === undefined ? null : customWas).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
   }
 }
 
-module.exports = { run, readWell, readBoxes, readCopy };
+module.exports = { run, readWell, readBoxes, readCopy, readBoth };

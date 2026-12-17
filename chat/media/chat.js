@@ -9514,8 +9514,9 @@
   /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
   const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
-  /* This conversation's card without a title, and the key of its details (meDetail), as on the Claude Code panel. */
-  const ME_NAME = 'This session';
+  /* This conversation's card without a title, and the key of its details (meDetail): as on the Claude Code panel, but
+     on a Codex page as Codex Plus names it. */
+  const ME_NAME = AGENT === 'Codex' ? 'This conversation' : 'This session';
   const ME_KEY = 'me';
   /* What a Claude Code or OpenCode conversation's map says under its title while it lists no subagent and no background
      task, in the Claude Code panel's words. */
@@ -10109,8 +10110,8 @@
     return withActs(card, g.key, Array.isArray(g.actions) ? g.actions : []);
   }
   /* The conversation's own card shows the model and the context in use, or its state when neither is known; its title,
-     or "This session" without one. A Claude Code or OpenCode conversation's is a row, as the Claude Code panel's is: its
-     dot and its title, then "Main agent", the model as the model button names it and the context in use, 0 tokens
+     or ME_NAME without one. A Claude Code or OpenCode conversation's is a row, as the Claude Code panel's is: its dot
+     (meDot) and its title, then "Main agent", the model as the model button names it and the context in use, 0 tokens
      before the first reply ("Main agent · Opus 5.5 · 23.6k tokens in context"), and a chevron at its right; a click
      shows its details (meDetail). A Codex conversation's is the card Codex Plus draws. */
   function meItem(m) {
@@ -10122,7 +10123,7 @@
     else if (head && head.contextUsed > 0 && KIT) bits.push(`${KIT.kfmt(head.contextUsed)} tokens in context`);
     const meta = el('span', 'map-meta');
     metaParts(meta, [...(AGENT !== 'Codex' ? ['Main agent'] : []), ...(bits.length ? bits : [ME_STATE[me.dot] || ''])]);
-    const c = mapCard('me', me.dot || 'stopped', me.title || ME_NAME, meta, AGENT !== 'Codex' ? 'Click for its details.' : '');
+    const c = mapCard('me', AGENT !== 'Codex' ? meDot(me) : me.dot || 'stopped', me.title || ME_NAME, meta, AGENT !== 'Codex' ? 'Click for its details.' : '');
     if (AGENT === 'Codex') return c;
     const go = el('span', 'map-go');
     go.append(icon('chevron-right'));
@@ -10134,6 +10135,9 @@
   /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
+  /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
+     working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
+  const meDot = (me) => (me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
@@ -10253,7 +10257,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', `map-dot dot-${me.dot || 'stopped'}`), el('h3', 'map-title', me.title || ME_NAME), shut);
+      top.append(back, el('span', `map-dot dot-${meDot(me)}`), el('h3', 'map-title', me.title || ME_NAME), shut);
       body.append(meDetail(m));
       dlg.append(top, body);
       return dlg;
