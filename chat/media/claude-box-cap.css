@@ -258,7 +258,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .d
   text-indent: 0;
   white-space: normal;
 }
-/* On a line added or removed, as the card's box has it, those words are in the main ink. */
+/* A line added or removed, as the card's box has it, keeps the spaces where it wraps, which take their room at the end
+   of the row they are on, and has those words in the main ink. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card :is(.d-add, .d-del) > .diff-text {
+  white-space: break-spaces;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card :is(.d-add, .d-del) .diff-cut {
   color: var(--cc-primary);
 }
