@@ -326,6 +326,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-states.js'],
   /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
   ['media', 'claude-card-gap.js'],
+  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
+  ['media', 'claude-word-breaks.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
@@ -333,8 +335,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
-  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
-  ['media', 'claude-word-breaks.js'],
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
