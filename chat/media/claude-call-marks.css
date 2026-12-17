@@ -105,6 +105,22 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:em
   white-space: pre;
   font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
 }
+/* The name and what the call does are one run of words that wraps from the row's start, under the name, as the panel
+   writes a Bash row, the row's state and buttons staying at its right on its first line; what it does then starts 3px
+   and a space after the name, where the row's gap put it before. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary) {
+  display: inline;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty) {
+  margin-left: 3px;
+}
 
 /* Under a long output in a narrow box the count of more lines and Open in editor each keep their words on one line,
    and Open in editor goes to the next line at the right when both do not fit, as the panel's do. */

@@ -96,3 +96,44 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not([data-view-under~="
 body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"] > .perm-reason {
   margin-bottom: -1px;
 }
+
+/* A card risen on a view under 360 (claude-card-rise.js data-rises), as the panel's card rises over its messages there:
+   at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under what is over
+   them and kept at its foot while what is over them scrolls, reaching over its 8px padding there, which a sticky box
+   in a scrolling box is held inside of; the row under a command's box stopping over them (--answers, the answers and
+   the margin over them) once the rest of the box is scrolled under it, less what of it sinks under them (--sunk,
+   claude-command-cap.js rowHold) when the card is too low to show it all with a line and a half of the box. */
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] {
+  max-height: var(--risen);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .perm-actions {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  margin-top: 4px;
+  margin-bottom: -8px;
+  padding-bottom: 8px;
+  background: inherit;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .cmd-row {
+  position: sticky;
+  bottom: calc(var(--answers, 0px) - 8px - var(--sunk, 0px));
+  z-index: 1;
+}
+
+/* The room the panel keeps under its message box, which a card on a view under 300 reaches into: 16px, and 8px on a
+   page at most 350px high, where the box stands 8px over the page's foot (chat.css). */
+body:not([data-agent="Codex"]) {
+  --below-box: 16px;
+}
+@media (max-height: 350px) {
+  body:not([data-agent="Codex"]) {
+    --below-box: 8px;
+  }
+}
+/* Under 300 a card with a command or a reason of its own reaches 6px less that room nearer the message box than the
+   6px it stands over it (claude-card-gap.css), as the panel's card does by its bottom margin: 4px over the box's top
+   edge, or 4px clear of it on a page at most 350px high. */
+body[data-agent="Claude Code"] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden])) {
+  --cc-card-gap: calc(6px + 6px - var(--below-box, 16px));
+}

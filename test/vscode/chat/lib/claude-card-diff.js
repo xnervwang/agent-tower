@@ -16,8 +16,10 @@
  * A Write then changes two lines of total.js: its card colours the code, its keywords in the colours of their kinds
  * (for and return in one, function, let and const in another, the numbers in a third), the unchanged lines too, and
  * marks " * item.count" on the line that gained it, and 10 and 12 on the line whose number changed, nothing on an
- * unchanged line. One of its two changes rejected in its diff, Show Claude's version shows Claude's change not
- * applied: nothing in it coloured or filled. Yes writes the rest.
+ * unchanged line. One of its two changes rejected in its diff, the card notes it at 12/13 of the chat's text, 2px over
+ * and under, with Show Claude's version in the same size and a medium weight, 6px in, ringed inside its edge, as the
+ * panel writes its notes on its card; Show Claude's version shows Claude's change not applied: nothing in it coloured
+ * or filled. Yes writes the rest.
  */
 const C = require('./t2-cards');
 
@@ -155,13 +157,28 @@ async function run(t) {
     if (barShown) await viaUi('agentTower.chat.rejectChange', () => reject.click());
     const noted = barShown ? await until(async () => { const c = (await f.evaluate(C.readCards)).cards.find((x) => x.request === w.request); return c && c.version === 'Show Claude’s version' ? c : null; }, 15000, 300) : null;
     check(!!noted, 'one change rejected, the card offers Show Claude’s version', noted);
+    if (noted) {
+      /* The note in the panel's look for notes on its card, its button as their buttons. */
+      const look = await f.evaluate(() => {
+        const note = document.querySelector('#log .permission:not(.settled) .cc-file-note:not(.cc-cut-note)');
+        const button = note && note.querySelector('.cc-file-version');
+        if (!button) return null;
+        const n = getComputedStyle(note), b = getComputedStyle(button);
+        const chat = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
+        return { chat, size: parseFloat(n.fontSize), top: n.marginTop, bottom: n.marginBottom, buttonSize: parseFloat(b.fontSize), weight: b.fontWeight,
+          padding: `${b.paddingLeft} ${b.paddingRight}`, border: b.borderTopStyle, ring: b.boxShadow, radius: b.borderTopLeftRadius };
+      });
+      check(!!look && Math.abs(look.size - look.chat * 12 / 13) <= 0.05 && look.top === '2px' && look.bottom === '2px' && look.buttonSize === look.size
+        && look.weight === '500' && look.padding === '6px 6px' && look.border === 'none' && /inset/.test(look.ring) && look.radius === '4px',
+      'the note is at 12/13 of the chat\'s text, 2px over and under it, its button in the same size and a medium weight, 6px in, ringed inside rather than framed', look);
+    }
     if (noted) await C.tap(f, '#log .permission:not(.settled) .cc-file-version');
     const d5 = noted ? await until(async () => { const d = await diffOf(w.request); return d && d.plain ? d : null; }, 10000, 300) : null;
     const shown = d5 ? d5.rows.filter((r) => r.k === 'add' || r.k === 'del' || r.k === 'ctx') : [];
     check(!!d5 && shown.length > 0 && shown.every((r) => r.code.every((c) => c.color === r.color) && r.words.every((x) => x.bg === CLEAR && x.color === r.color)),
       'Show Claude’s version draws Claude’s change not applied: no piece in a colour other than its line’s text, no mark filled', d5 && shown.map((r) => ({ t: r.t, color: r.color, code: r.code, words: r.words })));
-    await shot('card-diff-04-not-applied', { features: ['claude-card-diff'],
-      expect: 'The card "Allow write to total.js?" with "You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest." and the button "Hide Claude’s version"; its box shows Claude’s whole change with every line in the plain text colour: no blue, purple or orange words, no red or green line backgrounds and no stronger patches on " * item.count", 10 or 12.' });
+    await shot('card-diff-04-not-applied', { features: ['claude-card-diff', 'claude-file-note-look'],
+      expect: 'The card "Allow write to total.js?" with "You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest." in small text a little smaller than the title, and the button "Hide Claude’s version" in the same small size with a thin ring inside its edge rather than a framed outline; its box shows Claude’s whole change with every line in the plain text colour: no blue, purple or orange words, no red or green line backgrounds and no stronger patches on " * item.count", 10 or 12.' });
     await yes(w.request);
     const written = await until(() => { const x = C.fileText(folder, WRITE.file); return x && x !== WRITE.before ? x : null; }, 15000, 300);
     check(!!written && written !== WRITE.after, 'Yes writes the file with the change left only', written);

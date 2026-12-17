@@ -108,6 +108,42 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-f
   mask-image: linear-gradient(#000, transparent min(var(--left), 100%));
   pointer-events: none;
 }
+/* The row held at the foot of what shows of the card (claude-command-cap.js rowHold): over the box's end, the card's
+   ground 8px under it, where its corners leave a gap, and the box's scrollbar out of sight; with part of it sunk
+   under the answers, a foot of the box edge drawn where it stops showing, unless none of it shows or the box ends
+   over it; with under half a line of the box over it, its corners round at its top too, the box's line there in the
+   card's ground. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-covers] {
+  box-shadow: 0 8px var(--at-raised);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono:has(+ .cmd-row[data-covers])::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-sunk]::after {
+  content: "";
+  position: absolute;
+  inset: auto -1px calc(var(--sunk) - 1px);
+  height: 16px;
+  border: 1px solid var(--at-box-border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 8px var(--at-raised);
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row:is([data-no-foot], [data-risen])::after {
+  content: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-sliver][data-below] {
+  border-top-color: var(--at-box-border);
+  border-radius: 8px;
+  box-shadow: 0 8px var(--at-raised), 0 calc(-1 * clamp(0px, var(--in-view), 8px)) var(--at-raised);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-sliver][data-below]::before {
+  inset: auto -1px calc(100% + 1px);
+  height: var(--in-view);
+  background: var(--at-raised);
+  mask-image: none;
+}
 /* The button in the meta size and a medium weight, in the read ink, 6px in and 2px out, lined up with the command's words
    after its "$ "; its arrow 12px in the quiet ink; its hover fill on a pointer over a larger area than it; a ↳ before it
    while the line the row cuts goes on, the hooked arrow of the box's wrapped lines (--cc-goes-on-sign, from
@@ -233,7 +269,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > .cmd-end-cou
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row {
   border-top-color: var(--vscode-contrastBorder);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row::before,
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row:not([data-sliver])::before,
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-fade {
   display: none;
 }

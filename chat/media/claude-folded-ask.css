@@ -31,6 +31,11 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-card-wait {
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-close {
   display: none;
 }
+/* The fold button then stands at the row's right end, where the cancel button stood, as the panel's expand button does:
+   without the 6px it keeps before the cancel button on an open card. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold {
+  margin-right: 0;
+}
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded > .q-card-head > .q-tabs {
   flex: 0 1 auto;
 }

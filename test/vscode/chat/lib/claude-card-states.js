@@ -24,6 +24,7 @@
  *   a question after them, the box's words changed  folded to its title over the box, the group Waiting for your
  *       answer, the box saying Shift+Tab goes to it; opened with its fold button it stands in the box's place, no group,
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
+ * Beside the first request over the empty box the stop button, alone at the end of the box's row, keeps 32px before it.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel. The channel setting, the theme and the tab are put back as they were.
@@ -119,6 +120,17 @@ async function run(t) {
       'over the box the card is the group Waiting for permission, its details a group of their own', over.card);
     check(over.box.shown && over.box.underFold === 'open' && over.box.description === 'Waiting for permission. Shift+Tab goes to the request.',
       'the box under it says Shift+Tab goes to the request', over.box);
+    /* The stop button alone at the end of the empty box's row, 32px from the mode before it, as the panel's beside a card
+       over its box. */
+    const stopAt = await f.evaluate(() => {
+      const stop = document.getElementById('stop'), send = document.getElementById('send'), mode = stop && stop.parentElement.querySelector('.mode-pick');
+      if (!stop || stop.hidden || !mode) return null;
+      return { margin: getComputedStyle(stop).marginLeft, send: send.hidden, gap: stop.getBoundingClientRect().left - mode.getBoundingClientRect().right, column: getComputedStyle(stop.parentElement).columnGap };
+    });
+    check(!!stopAt && stopAt.send && stopAt.margin === '32px' && near(stopAt.gap, 32 + (parseFloat(stopAt.column) || 0)),
+      'beside the card over the box, the stop button alone at the row\'s end keeps 32px before it', stopAt);
+    await shot('claude-card-states-00-over-stop', { features: ['claude-stop-beside-card'], part: EDITOR,
+      expect: 'A Claude Code chat tab with the card "Allow this bash command?" over the empty message box. In the box\'s bottom row the mode button ("Manual" or the like) stands well in from the orange stop button at the right end, a gap about as wide as a button between them. Not: the mode button right beside the stop button.' });
     check(near(over.card.view, overView(over)), `its view is the page less the ${round(over.under)}px of the blocks under the log and ${PANEL_JUMP}px, ${round(overView(over))}px`,
       { view: over.card.view, page: over.page, log: over.log, under: over.under });
     await box.click();

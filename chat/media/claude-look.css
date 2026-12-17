@@ -423,9 +423,11 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:not([data
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus::before {
   opacity: 1;
 }
+/* The lit answer keeps its fill and its ring under the pointer, as the panel's lit answer does: its rule for the lit
+   one outweighs its rules for an answer under the pointer. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]:hover {
-  background: var(--at-main-button-hover);
-  box-shadow: inset 0 0 0 1px transparent;
+  background: var(--at-main-button-fill);
+  box-shadow: inset 0 0 0 1px var(--at-accent);
 }
 /* "Esc" at the right of No in the quiet ink, at .85 of the words; in the button's own colour on the lit one. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-esc="Esc"]::after {

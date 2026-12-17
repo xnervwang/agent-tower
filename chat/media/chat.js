@@ -596,8 +596,8 @@
   }
   /* What a Claude Code request is about besides a command or a file, as the Claude Code panel shows it under its
      question: the address WebFetch fetches, the query WebSearch runs, the host SandboxNetworkAccess connects to, each a
-     box { label, text } named over it in the new look; `limits` the sites a search keeps to or keeps off ('' without
-     any). Null for a request with none of these. */
+     box { label, text }, `label` the name a screen reader reads the box by in the new look; `limits` the sites a search
+     keeps to or keeps off ('' without any). Null for a request with none of these. */
   function askedBoxes(req, newLook) {
     const r = req && typeof req === 'object' ? req : {};
     const box = (label, value) => ({ boxes: [{ label: newLook ? label : '', text: value }], limits: '' });
@@ -7221,8 +7221,9 @@
     setTimeout(() => { liveSay.textContent = words; }, 50);
   }
 
-  /* The boxes of what a Claude Code request is about (P.askedBoxes: an address, a query, a host), each with its name over
-     it, and the sites a search keeps to under them; none for a request without them. */
+  /* The boxes of what a Claude Code request is about (P.askedBoxes: an address, a query, a host), and the sites a search
+     keeps to under them; none for a request without them. A box's name is not drawn: the box is a group a screen reader
+     reads out by that name, as the Claude Code panel's new look names its box. */
   function paintAskedBoxes(entry, got) {
     if (!entry.boxes) return;
     const key = got ? JSON.stringify(got) : '';
@@ -7231,8 +7232,12 @@
     const parts = [];
     for (const b of got ? got.boxes : []) {
       const box = el('div', 'perm-box');
-      if (b.label) box.append(el('div', 'perm-box-label', b.label));
-      box.append(el('div', 'perm-box-text', b.text));
+      const words = el('div', 'perm-box-text', b.text);
+      if (b.label) {
+        words.setAttribute('role', 'group');
+        words.setAttribute('aria-label', b.label);
+      }
+      box.append(words);
       parts.push(box);
     }
     if (got && got.limits) parts.push(el('div', 'perm-limits', got.limits));
