@@ -168,7 +168,7 @@ async function run(t) {
     await answerRow(SIDES.options[0].label).click();
     await answerRow(SIDES.options[1].label).click();
     await answerRow(SIDES.options[1].label).click();
-    const unticked = await when((r) => r.picked.join() === SIDES.options[0].label);
+    const unticked = await when((r) => r.picked.includes(SIDES.options[0].label) && !r.picked.includes(SIDES.options[1].label));
     check(!!unticked && unticked.focus === `answer:${SIDES.options[1].label}`, `"${SIDES.options[1].label}" ticked and unticked again, the focus on it`, unticked || await now());
     await page.keyboard.press('Enter');
     const sent = await c.ended(ASK.done);

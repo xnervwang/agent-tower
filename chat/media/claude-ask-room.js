@@ -9,9 +9,11 @@
  * media/claude-ask-room.css). The tests require this file; the page loads it as window.ClaudeAskRoom after
  * claude-command-cap.js, whose view of a request card it uses, and before chat.js.
  *
- * - The card is given its view (`--view`, claude-command-cap.js viewFor) and the steps of it it is under
- *   (`data-view-under`, tiersOf), from which the style sheet works out the card's room and the questions' room; the
- *   questions scroll in their own box while the row of headers and the main button stay where they are.
+ * - The card is given its view (`--view`, viewFor), as the panel works out its card's: the height of the column the
+ *   card stands in (the log and the bar under it, which holds the card), and the strip over it, at most the page's, less
+ *   the blocks of that bar but the card itself. Neither depends on the card's own height. From the view and the steps of it
+ *   the card is under (`data-view-under`, tiersOf) the style sheet works out the card's room and the questions' room;
+ *   the questions scroll in their own box while the row of headers and the main button stay where they are.
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
@@ -68,6 +70,21 @@
     const cut = answers.find((r) => r.bottom > top + height + 1);
     const by = (cut ? cut.top : top) - top - EDGE;
     return scrollTop + (by > EDGE ? by : height - 2 * EDGE);
+  }
+
+  /* The view of card `card` on page `doc`: the log's and the bar's under it heights and the strip over them, at most the
+     page's, less the blocks of the bar and the button to the latest message (claude-command-cap.js viewOf, underOf,
+     jumpOf), the card's own room in the bar, margins and all, not among them. */
+  function viewFor(card, doc) {
+    const win = doc.defaultView;
+    const log = doc.getElementById('log');
+    const bar = doc.getElementById('bottom');
+    const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
+    const jump = C.asksOnly(log) ? 0 : C.jumpOf(doc.getElementById('toBottom'), win);
+    const cs = win.getComputedStyle(card);
+    const own = card.isConnected ? (card.offsetHeight || 0) + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0;
+    const column = (log ? log.clientHeight : win.innerHeight) + (bar ? bar.offsetHeight || 0 : 0);
+    return C.viewOf(column, page, Math.max(0, C.underOf(bar, win) + jump - own));
   }
 
   const held = new WeakMap();
@@ -141,9 +158,9 @@
   function measure(s) {
     s.frame = 0;
     const card = s.card;
-    if (!card.isConnected) return;
+    if (s.stopped || !card.isConnected) return;
     const win = s.doc.defaultView;
-    const view = C.viewFor(s.doc);
+    const view = viewFor(card, s.doc);
     if (view !== s.view) { s.view = view; card.style.setProperty('--view', `${view}px`); }
     const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
     const under = tiersOf(view, scale).join(' ');
@@ -173,6 +190,7 @@
     return s;
   }
   function stop(s) {
+    s.stopped = true;
     if (s.watch) s.watch.disconnect();
     if (s.rows) s.rows.disconnect();
     s.form.removeEventListener('scroll', s.onScroll);
@@ -193,5 +211,5 @@
     if (!s) s = start(card, form, doc);
     soon(s);
   }
-  return { TIERS, TITLE_MOST, EDGE, tiersOf, hasText, moreOf, wordsOf, stepOf, paint };
+  return { TIERS, TITLE_MOST, EDGE, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, paint };
 }));

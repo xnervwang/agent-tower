@@ -8,8 +8,8 @@
  * (media/claude-ask-room.js and .css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
  *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
- *       end; the card's view is the one claude-command-cap.js gives a request card, its room and the box's height the
- *       panel's sums of it, within half a pixel
+ *       end; the card's view is the column it stands in less the blocks of the bar under the log but the card, the same
+ *       however tall the card is, and its room and the box's height the panel's sums of it, within half a pixel
  *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
  *       from a screen reader; the box's foot hairline is in the quiet ink; a click on the row's button scrolls the box
  *       on to the first answer cut, 16px under its top, the focus staying where it was
@@ -59,7 +59,7 @@ function readRoom() {
   const a = document.activeElement;
   return {
     question: field ? (field.querySelector('legend') || {}).textContent : '',
-    view, viewFor: window.ClaudeCommandCap ? window.ClaudeCommandCap.viewFor(document) : null, under, text,
+    view, viewFor: window.ClaudeAskRoom ? window.ClaudeAskRoom.viewFor(card, document) : null, under, text,
     cardMax: parseFloat(cs.maxHeight), roomWant: room + 22, cardScrolls: card.scrollHeight > card.clientHeight + 1,
     boxMax: parseFloat(fcs.maxHeight), boxWant: boxCap, boxScrolls: form.scrollHeight > form.clientHeight + 1,
     boxTop: form.scrollTop, boxEnd: form.scrollHeight - form.clientHeight, stepWant: Math.min(form.scrollHeight - form.clientHeight, form.scrollTop + (below > 0 ? (by > 16 ? by : form.clientHeight - 32) : -form.scrollTop)),
@@ -99,7 +99,7 @@ async function run(t) {
     };
     /* The sums of the card and its box as the panel works them out. */
     const sums = (r, where) => {
-      check(near(r.view, r.viewFor), `${where}: the card's view is the one a request card is given (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
+      check(near(r.view, r.viewFor) && r.view > 300, `${where}: the card's view is the column it stands in less the other blocks of the bar under the log (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
       check(near(r.cardMax, r.roomWant) && near(r.boxMax, r.boxWant), `${where}: the card is at most its room and the questions' box at most the room less 8.5 of its lines and the row under it, as the panel's are`,
         { cardMax: r.cardMax, want: r.roomWant, boxMax: r.boxMax, boxWant: r.boxWant, under: r.under, text: r.text });
     };
