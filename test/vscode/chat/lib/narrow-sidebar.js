@@ -83,15 +83,19 @@ function rowNow() {
     clockWindow: clock ? clock.dataset.cacheWindow || '' : '', clockWords: clock ? clock.textContent : '', modelTip: (model || {}).title || '' };
 }
 
-/* How far the selection's pill starts after the part before it on its line, in pixels, and that part's name. */
+/* How far the selection's pill starts after the part before it on its line, in pixels, and that part's name. Where it
+   is the first part of its line, `first` instead, and `inset`: how far it starts after where the other lines start. */
 function pillGapNow() {
   const pill = document.getElementById('ctxPill');
   if (!pill || pill.hidden || !pill.getClientRects().length) return null;
   const pb = pill.getBoundingClientRect(), mid = pb.top + pb.height / 2;
-  const prev = [...document.getElementById('tools').children].filter((e) => e !== pill && !e.classList.contains('spacer') && e.getClientRects().length)
-    .map((e) => ({ e, b: e.getBoundingClientRect() })).filter((x) => x.b.width > 0 && Math.abs(x.b.top + x.b.height / 2 - mid) <= 8 && x.b.right <= pb.left + 0.5)
+  const parts = [...document.getElementById('tools').children].filter((e) => e !== pill && !e.classList.contains('spacer') && e.getClientRects().length)
+    .map((e) => ({ e, b: e.getBoundingClientRect() })).filter((x) => x.b.width > 0);
+  const prev = parts.filter((x) => Math.abs(x.b.top + x.b.height / 2 - mid) <= 8 && x.b.right <= pb.left + 0.5)
     .sort((a, b) => b.b.right - a.b.right)[0];
-  return prev ? { gap: Math.round((pb.left - prev.b.right) * 100) / 100, after: prev.e.id || prev.e.classList[0] } : null;
+  if (prev) return { gap: Math.round((pb.left - prev.b.right) * 100) / 100, after: prev.e.id || prev.e.classList[0] };
+  const start = Math.min(...parts.filter((x) => Math.abs(x.b.top + x.b.height / 2 - mid) > 8).map((x) => x.b.left));
+  return { gap: null, first: true, inset: Number.isFinite(start) ? Math.round((pb.left - start) * 100) / 100 : null };
 }
 /* A wide row's fit (#tools data-fit, data-squeeze), the box's width, whether the cache's watch is warm, and whether the
    pill's × is on the pill's line, the pill whole. */
@@ -296,7 +300,9 @@ async function run(t) {
     const r6 = (await row(opencode)) || await f.evaluate(rowNow);
     check(opencode(r6), `an OpenCode page ${SIDE} pixels wide with 3 lines selected: the buttons' line at the bottom from + to the send group, the model's name over it, the pill "3 lines" whole, the mode cut by no more than it shows; a third line only where the / button went up`, r6);
     const gap6 = await f.evaluate(pillGapNow).catch(() => null);
-    check(!!gap6 && Math.abs(gap6.gap - 8) <= 0.5, 'on an OpenCode page too the pill starts 8px after the part before it on its line', gap6);
+    /* Where the line has no room for the pill beside the buttons that went up, it is alone on the top line, at its start. */
+    check(!!gap6 && (gap6.first ? gap6.inset !== null && Math.abs(gap6.inset) <= 0.5 : Math.abs(gap6.gap - 8) <= 0.5),
+      'on an OpenCode page too the pill starts 8px after the part before it on its line, or at the line\'s start where it is alone there', gap6);
     await picture('ns6-opencode-side-selection-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page and lines 3 to 5 of narrow-side.txt selected. At the bottom of the message box + at the left and the mode Ask before edits with the send button at the right end; over them the model's name with the / button, the ring and some of the information, Focus view and sound buttons after it; on top the rest of those buttons and the pill "3 lines selected" (or "3 lines") with a ×, whole. Where the mode's line has room for / and the buttons, two lines instead.` });
 
