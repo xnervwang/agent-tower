@@ -7,7 +7,8 @@
  * The mode button at the end of the row under a Claude Code page's message box, and the send button while permissions
  * are bypassed, as the Claude Code panel's new look draws them (media/claude-mode-pill.css, media/claude-mode-hold.js,
  * media/chat.js MODE_ICONS), with the model button's effort 4px after the model's name (media/claude-model-pill.css),
- * for test/vscode/chat/run.js on the stand-in claude program (lib/t6-asks-claude.js). In Dark Modern, Light Modern and
+ * for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the profile
+ * stand-in-profiles/claude-default-label.js, whose model has an effort to show. In Dark Modern, Light Modern and
  * Default High Contrast:
  *   the mode      its icon 5px in from the button's left end, its words 4px after the icon and 6px from the right end,
  *                 in the text colour (--cc-primary)
@@ -25,7 +26,8 @@
  * one at most; every length within half a pixel. The setting that allows Bypass permissions, the theme, the mode and the
  * channel setting are put back as they were.
  */
-const { open } = require('./t6-asks-claude');
+const path = require('path');
+const common = require('./t3-replies-common');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 /* The panel's error label from the page's error text, and its turn from orange to red. */
@@ -82,9 +84,9 @@ async function run(t) {
   /* Bypass permissions is listed only while this setting allows it. */
   const allowBypass = (v) => setting('agentTower.chat.claude.allowDangerouslySkipPermissions', v);
   await allowBypass(true);
-  const conv = await open(t, 'claude-mode-pill');
+  const conv = await common.open(t, 'mode-pill', { CLAUDE_STAND_IN_PROFILE: 'claude-default-label', CLAUDE_DEFAULT_LABEL_LOG: path.join(t.root, 'claude-mode-pill-models.jsonl') });
   if (!conv) { await allowBypass(wasBypass); return; }
-  const c = conv.page;
+  const c = conv.f;
   const setMode = (v) => c.evaluate((x) => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === x)) return false; s.value = x; s.dispatchEvent(new Event('change', { bubbles: true })); return true; }, v);
   const listed = await until(() => c.evaluate(() => { const s = document.getElementById('mode'); const v = [...s.options].map((o) => o.value); return !s.hidden && v.includes('plan') && v.includes('bypassPermissions') ? v : null; }), 20000);
   if (!check(!!listed, 'the mode list has Plan and, with the setting on, Bypass permissions', await c.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value)))) {
@@ -102,7 +104,7 @@ async function run(t) {
 
       // The mode the conversation is in, then Plan.
       await setMode(before);
-      const m = await read((r) => r.mode === before && !!r.icon);
+      const m = await read((r) => r.mode === before && !!r.icon && !!r.effort);
       check(!!m && near(m.icon.x - m.pick.x, 5) && near(m.words.x - m.icon.right, 4) && near(m.pick.right - m.words.right, 6) && same(m.wordsColor, m.want.primary),
         `${name}: the mode's icon is 5px in, its words 4px after it and 6px from the button's end, in the text colour`, m && at(m, { color: m.wordsColor, want: m.want.primary }));
       check(!!m && !!m.name && !!m.effort && near(m.effort.x - m.name.right, 4), `${name}: the model button's effort is 4px after the model's name`,
