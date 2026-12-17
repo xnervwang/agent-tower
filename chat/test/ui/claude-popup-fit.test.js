@@ -79,19 +79,33 @@ test("a dialog's add button sits in the title bar and shows only its mark on a n
   assert.equal(rule(FIT, `${SCOPE}.cl-cover:has(.cl-dialog-head-slot > .cl-hook-add)`)['container-type'], 'inline-size');
   const b = rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add`);
   assert.deepEqual([b.gap, b.margin, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']],
-    ['2px', 'calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
+    ['2px', 'calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) 0 0 0', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
   assert.equal(rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add:hover`).background, 'var(--at-fill-hover)');
   assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span')['text-decoration'], 'underline');
   assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add:hover:not(:focus-visible)').outline, '1px dashed var(--at-accent)');
   const narrow = /@container \(width <= 22em\) \{(.*?\}) \}/.exec(flat(FIT));
   assert.ok(narrow, 'a query for a page at most 22em wide');
-  assert.match(narrow[1], /\.cl-hook-add \{ margin: calc\(\(max\(24px, 1lh \+ 3px\) - 28px\) \/ 2\) -7px -2px 0; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
+  assert.match(narrow[1], /\.cl-hook-add \{ margin: calc\(\(max\(24px, 1lh \+ 3px\) - 28px\) \/ 2\) -3px -2px 0; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
   assert.match(narrow[1], /\.cl-hook-add > span \{ position: absolute; overflow: hidden; clip-path: inset\(50%\); white-space: nowrap; width: 1px; height: 1px; \}/);
   /* For both Add server and Add hook, the words sit in a span of their own and the button has them as its title. */
   for (const words of ['Add server', 'Add hook']) {
     /* Add server's span also has a class name, for the MCP dialog's narrow view (claude-extras.css). */
     assert.match(EXTRAS, new RegExp(`b\\.append\\(icon\\('add'\\), el\\('span', (?:null|'cl-hook-add-words'), '${words}'\\)\\);\\s*(?:/\\*[^*]*\\*/\\s*)?b\\.title = '${words}';`), words);
   }
+});
+
+test('the add button ends 3px before the close button, and against it on a narrow page, without overlapping it', () => {
+  const css = read('claude-extras.css');
+  /* The right margin of a margin shorthand whose top value is a calc(). */
+  const right = (m) => parseFloat(/\) (\S+) \S+ \S+$/.exec(m)[1]);
+  const slot = parseFloat(rule(css, `${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot`)['margin-right']);
+  const gap = parseFloat(rule(css, `${SCOPE}.cl-cover > .cl-dialog-box > .cl-dialog-head`).gap);
+  const close = parseFloat(rule(css, `${SCOPE}.cl-cover .cl-dialog-head > .cl-icon-btn:last-child`).margin.split(' ')[3]);
+  const between = (add) => add + slot + gap + close;
+  assert.equal(between(right(rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add`).margin)), 3);
+  const narrow = /@container \(width <= 22em\) \{.*?\.cl-hook-add \{ margin: (calc\(.*?\) \S+ \S+ \S+);/.exec(flat(FIT));
+  assert.ok(narrow, "the narrow page's margin");
+  assert.equal(between(right(narrow[1])), 0);
 });
 
 test("the MCP servers dialog's link in the panel's link colour", () => {
