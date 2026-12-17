@@ -56,10 +56,10 @@ test('plan mode\'s pill has its own drawn icon, a page with a bar down its left 
 });
 
 test('a plan row\'s title wraps whole, and is underlined in a high contrast theme', () => {
-  const wrap = rule('body[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link,\nbody[data-agent="Claude Code"] .ask-plan-line > [role="link"]');
+  const wrap = rule('body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody:not([data-agent="Codex"]) .ask-plan-line > [role="link"]');
   assert.match(wrap, /white-space: normal;/);
   assert.match(wrap, /overflow: visible;/);
-  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast[data-agent="Claude Code"] .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
+  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
 });
 
 test('in a high contrast theme the auto mode notice has no bottom edge of its own', () => {
@@ -67,7 +67,7 @@ test('in a high contrast theme the auto mode notice has no bottom edge of its ow
 });
 
 test('a failed turn\'s error words are at weight 500 in the error ink', () => {
-  const head = rule('body[data-agent="Claude Code"] .turn-error .error-head');
+  const head = rule('body:not([data-agent="Codex"]) .turn-error .error-head');
   assert.match(head, /font-weight: 500;/);
   assert.match(head, /color: var\(--cc-error-text, var\(--vscode-errorForeground\)\);/);
 });

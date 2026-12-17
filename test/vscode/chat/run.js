@@ -4702,8 +4702,8 @@ async function main() {
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code page in plan mode with a plan waiting for review: the stop button in the theme's button colour, the
-       mode pill's drawn plan icon, the plan's title wrapped whole, on the fake backend (lib/claude-plan-states.js). */
-    if (!real && step('claude-plan-states')) await require('./lib/claude-plan-states').run({ page, call, ext, check, shot, until, sleep });
+       mode pill's drawn plan icon, the plan's title wrapped whole, on the stand-in claude program (lib/claude-plan-states.js). */
+    if (!real && step('claude-plan-states')) await require('./lib/claude-plan-states').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

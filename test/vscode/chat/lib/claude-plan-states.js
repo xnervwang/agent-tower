@@ -5,36 +5,28 @@
 'use strict';
 /*
  * A Claude Code page in plan mode with a plan waiting for review, as the Claude Code panel draws it, for
- * test/vscode/chat/run.js on the fake backend: with the mode set to Plan while a turn runs, the stop button is filled
- * in the theme's button colour with the button's ink (media/claude-plan-states.css), and the mode pill shows plan
- * mode's drawn page with a bar down its left side, not a codicon; the plan's title on its line wraps to as many lines
- * as it needs instead of being cut. The step gives the page a plan request as the plan preview step does
- * (api.test.dispatchTo), and puts the mode back.
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t6-asks-claude.js): with the mode set to Plan while a turn
+ * runs, the stop button is filled in the theme's button colour with the button's ink instead of Claude's orange
+ * (media/claude-plan-states.css), and the mode pill shows plan mode's drawn page with a bar down its left side, not a
+ * codicon; the plan's title on its line wraps to as many lines as it needs instead of being cut. The step gives the page
+ * a plan request as the plan preview step does (api.test.dispatchTo), puts the mode back and closes the conversation.
  */
+const { open } = require('./t6-asks-claude');
 const PLAN = '# Add a version flag to the command line tool and print the version and the build date of the package\n\nOne step.\n';
 const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'acceptManual', label: 'Yes, and manually approve edits' },
   { id: 'deny', label: 'No, keep planning' }];
 
-/* t: { page, call, ext, check, shot, until, sleep } */
+/* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { page, call, ext, check, shot, until } = t;
-  const activeChat = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
-  await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
-  const id = await until(async () => { const a = await activeChat(); return a && /^ses_/.test(a) ? a : null; }, 30000);
-  check(!!id, 'a new conversation for plan mode', id);
-  if (!id) return;
-  const chatPage = async () => {
-    for (const f of page.frames()) {
-      try { if (await f.evaluate(() => !!document.getElementById('mode') && document.body.dataset.agent === 'Claude Code' && !!document.querySelector('#log .permission .ask-plan-line'))) return f; } catch (_) { /* detached */ }
-    }
-    return null;
-  };
+  const { ext, check, shot, until } = t;
+  const conv = await open(t, 'claude-plan-states');
+  if (!conv) return;
+  const { id } = conv;
+  const c = conv.page;
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnStart', turnId: 'plan-states', at: Date.now() } });
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permission', requestId: 'plan-states-1',
     request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN, choices: CHOICES } } });
-  const c = await until(chatPage, 15000);
-  check(!!c, 'the conversation shows the plan request');
-  if (!c) return;
+  check(!!await until(() => c.evaluate(() => !!document.querySelector('#log .permission:not(.settled) .ask-plan-line')), 15000), 'the conversation shows the plan request');
   const before = await c.evaluate(() => document.getElementById('mode').value);
   const hasPlan = await c.evaluate(() => {
     const s = document.getElementById('mode');
@@ -44,7 +36,7 @@ async function run(t) {
     return true;
   });
   check(hasPlan, 'the mode list has Plan');
-  if (!hasPlan) return;
+  if (!hasPlan) { await conv.close(); return; }
   const seen = await until(() => c.evaluate(() => {
     if (document.body.dataset.clMode !== 'plan') return null;
     const stop = document.getElementById('stop');
@@ -74,6 +66,7 @@ async function run(t) {
     expect: 'A Claude Code conversation with a plan request card "Accept this plan?" at the bottom; its line "Claude\'s plan Add a version flag to the command line tool and print the version and the build date of the package" with the whole title in the link colour, wrapped onto further lines, no ellipsis. Under the message box the mode pill shows a page icon with a bar down its left side and "Plan"; the stop button at the right is filled in the theme\'s blue button colour with a light square, not orange.' });
   await c.evaluate((v) => { const s = document.getElementById('mode'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, before);
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnEnd', turnId: 'plan-states', reason: 'endTurn', at: Date.now() } });
+  await conv.close();
 }
 
 module.exports = { run };
