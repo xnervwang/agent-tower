@@ -40,6 +40,7 @@ function readLine() {
     time: time && !time.hidden ? time.textContent : '',
     dots: dots ? getComputedStyle(dots).color : '', dotMoves: dots && dots.firstElementChild ? getComputedStyle(dots.firstElementChild).animationName : '',
     note: note ? note.textContent : '', noteColor: ns ? ns.color : '', noteSize: ns ? parseFloat(ns.fontSize) : 0, noteNums: ns ? ns.fontVariantNumeric : '',
+    notePad: ns ? parseFloat(ns.paddingLeft) : 0,
     noteBox: note ? box(note) : null,
   };
 }
@@ -69,8 +70,8 @@ async function run(t) {
         `${name}: its dots are in the warning colour and stand still, its words in the strong ink`, none);
       check(!!none && none.noteColor === none.want.quiet && Math.abs(none.noteSize - none.want.size) <= 0.5 && /tabular-nums/.test(none.noteNums),
         `${name}: the note is in the quiet ink at 12/13 of the chat's size, in figures of one width`, none);
-      check(!!none && !!none.noteBox && !!none.wordBox && Math.abs(none.noteBox.left - none.wordBox.left) <= 0.5 && none.noteBox.top >= none.wordBox.bottom - 0.5,
-        `${name}: the note is on a line of its own under the row, starting where its words start`, none && { note: none.noteBox, word: none.wordBox });
+      check(!!none && !!none.noteBox && !!none.wordBox && Math.abs(none.noteBox.left + none.notePad - none.wordBox.left) <= 0.5 && none.noteBox.top >= none.wordBox.bottom - 0.5,
+        `${name}: the note is on a line of its own under the row, its words starting where the row's words start`, none && { note: none.noteBox, pad: none.notePad, word: none.wordBox });
       if (none) {
         await t.page.mouse.move(2, 450);
         const look = { features: ['claude retry note'], part: '#workbench\\.parts\\.editor', settle: 0,
