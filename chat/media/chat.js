@@ -2427,7 +2427,11 @@
      asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and goes once one is
      answered and stays as a row, which the page watches too (watchRows). */
   const welcomeEl = $('welcome');
-  const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
+  /* After the first message sent from a Claude Code page, the line under its wordmark is one of the panel's tips. */
+  const TIPS = AGENT === 'Claude Code' ? window.ClaudeEmptyTips || null : null;
+  const tipStore = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+  if (TIPS) TIPS.paint({ doc: document, store: tipStore, agent: AGENT, mac: /^Mac/.test(navigator.platform || '') });
+  const blank =(e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
   const ASKS_CAP = AGENT === 'Claude Code' ? window.ClaudeCommandCap || null : null;
   function paintWelcome() {
     if (!welcomeEl) return;
@@ -14398,6 +14402,7 @@
     const msg = { type: 'send', text };
     /* Sent under a card over the box, by whichever key sends (CS.sent). */
     if (CS) CS.sent();
+    if (TIPS) TIPS.sent(tipStore);
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards. */

@@ -145,13 +145,13 @@ async function run(t) {
     check(/Trust folder/.test(box) && /Cancel/.test(box) && /Don’t trust/.test(box) && /Claude Code doesn’t start a session in this folder/.test(box),
       'the box has the panel\'s words and its Trust folder, Cancel and Don’t trust', box);
     const under = await f.evaluate(readLine);
-    check(under.welcome.shown && under.welcome.mark && !!under.welcome.words && under.welcome.words.visibility === 'visible' && /What to do first\?/.test(under.welcome.words.text),
-      'under the box the page is the empty page, its mark and its line of words shown, as the panel\'s is then', under.welcome);
+    check(under.welcome.shown && under.welcome.mark && !!under.welcome.words && under.welcome.words.visibility === 'visible' && /\S/.test(under.welcome.words.text),
+      'under the box the page is the empty page, its mark and its line of words shown ("What to do first?" or, once a message has been sent, one of the panel\'s tips), as the panel\'s is then', under.welcome);
     check(!under.rows && !under.input && !under.line && !under.inLog, 'nothing in the log, nothing in the message box and no trust line yet', under);
     check(startsIn(log).length === 0, 'the program has not started', startsIn(log).length);
     await pointerAway(page, f, until);
     await shot('claude-trust-line-01-asked', { features: ['claude-trust-line'],
-      expect: 'VS Code\'s modal box "Trust this folder in Claude Code?" in the middle of the window, with the folder\'s path, two paragraphs about what Claude Code reads and what happens if you do not trust it, and the buttons Trust folder, Cancel and Don’t trust. Behind it, in the secondary side bar, the Claude Code page\'s empty view: the Claude Code mark and name, under it "What to do first? Ask about this codebase or we can start writing code.", and the empty message box "Ask Claude" at the bottom. No message, no reply and no line about the folder not being trusted.' });
+      expect: 'VS Code\'s modal box "Trust this folder in Claude Code?" in the middle of the window, with the folder\'s path, two paragraphs about what Claude Code reads and what happens if you do not trust it, and the buttons Trust folder, Cancel and Don’t trust. Behind it, in the secondary side bar, the Claude Code page\'s empty view: the Claude Code mark and name, under it a grey line of words ("What to do first? Ask about this codebase or we can start writing code." or one of Claude Code\'s tips), and the empty message box "Ask Claude" at the bottom. No message, no reply and no line about the folder not being trusted.' });
 
     // TL2. Cancel docks the line on top of the message box.
     check(await answer('Cancel'), 'Cancel puts the box away');
