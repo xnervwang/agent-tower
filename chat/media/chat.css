@@ -8277,7 +8277,8 @@ body.read-only #welcome {
 .exit-acts {
   margin-top: 4px;
 }
-.exit-logs {
+.exit-logs,
+.exit-help {
   padding: 0;
   border: none;
   background: none;
@@ -8287,7 +8288,11 @@ body.read-only #welcome {
   text-decoration: underline;
   cursor: pointer;
 }
-.exit-logs:hover {
+.exit-help {
+  margin-inline-start: 10px;
+}
+.exit-logs:hover,
+.exit-help:hover {
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
 .exit-close {
