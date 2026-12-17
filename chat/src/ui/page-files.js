@@ -338,6 +338,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
+  ['media', 'claude-word-breaks.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
