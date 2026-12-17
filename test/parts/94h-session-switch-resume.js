@@ -51,12 +51,12 @@ module.exports = async ({ eq, tmp, root }) => {
   /* As the Claude Code panel's Sessions view with several rows selected: an item for one conversation is left out, and
      an item for the selection keeps its title, with no count. */
   const holds = (when, c) => String(when || '').split('&&').map((p) => p.trim()).filter(Boolean).every((p) => (p.charAt(0) === '!' ? !c[p.slice(1)] : !!c[p]));
-  const several = { row: true, renamable: true, own_fork: true, canOpen: true, canTab: true, canSidebar: true };
-  eq([['rename', 'color', 'copyId'].map((n) => [n, holds(item(n).when, several), holds(item(n).when, { ...several, single: true })]),
+  const several = { row: true, renamable: true, own_fork: true, canOpen: true, canTab: true, canSidebar: true, chatOpen: true };
+  eq([['openTab', 'openSidebar', 'openChat', 'rename', 'color', 'copyId'].map((n) => [n, holds(item(n).when, several), holds(item(n).when, { ...several, single: true })]),
     menu.filter((m) => m.when && m.when.startsWith('row')).filter((m) => /\{n\}|\d/.test(`${m.title} ${m.plural || ''}`)).map((m) => m.name),
     item('newGroupFrom').plural],
-    [[['rename', false, true], ['color', false, true], ['copyId', false, true]], [], 'New Group from Conversations'],
-    'with several rows selected the menu leaves out Rename, Title Color and Copy Session ID, and its items carry no count');
+    [[['openTab', false, true], ['openSidebar', false, true], ['openChat', false, true], ['rename', false, true], ['color', false, true], ['copyId', false, true]], [], 'New Group from Conversations'],
+    'with several rows selected the menu leaves out Open in Tab, Open in Sidebar, Open in Agent Tower Chat, Rename, Title Color and Copy Session ID, and its items carry no count');
   const ctx = Object.fromEntries(list.model().sections.filter((x) => x.key !== 'closed').flatMap((x) => x.rows).map((r) => [r.id, [r.ctx.opened, r.ctx.canOpen]]).sort((a, b) => a[0].localeCompare(b[0])));
   eq(ctx, { closed: [false, true], here: [true, true], shut: [false, false], term: [false, true], window: [true, true] },
     'open in this window or another VS Code window counts as open; one in a terminal does not; an agent that opens nothing from the list gets no Resume');

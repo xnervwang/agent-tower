@@ -3589,9 +3589,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await slRowLoc(SLT.cc).click({ button: 'right' });
     const many = await slMenu();
     check(!!many && many.includes('Archive') && many.includes('New Group from Conversations') && !many.some((x) => /\d/.test(x))
-      && !['Rename', 'Title Color', 'Copy Session ID', 'Switch to Session', 'Resume Session'].some((x) => many.includes(x)),
+      && !['Rename', 'Title Color', 'Copy Session ID', 'Switch to Session', 'Resume Session', 'Open in Tab', 'Open in Sidebar', 'Open in Agent Tower Chat'].some((x) => many.includes(x)),
       'Ctrl or Cmd and a click selects several conversations, of any agents, and the menu acts on them all: no counts, and no item for one conversation', many);
-    await look('sessions-several-menu', { pointer: true, expect: 'Two rows of the Conversations list selected and a right-click menu over them with items for the selection alone, such as Pin, New Group from Conversations, Mark as Unread, Archive and Delete...: no Rename, Title Color, Copy Session ID or Fork Conversation, and no counts in the items.' }, sidebarBox());
+    await look('sessions-several-menu', { pointer: true, expect: 'Two rows of the Conversations list selected and a right-click menu over them with items for the selection alone, such as Pin, New Group from Conversations, Mark as Unread, Archive and Delete...: no Open in Tab, Open in Sidebar, Rename, Title Color, Copy Session ID or Fork Conversation, and no counts in the items.' }, sidebarBox());
     await slClose();
     await page.keyboard.press('Escape');
     check(!!await until(() => sl.evaluate(() => !document.querySelector('.sl-row.sl-selected')), 5000, 200), 'and Esc clears the selection');

@@ -1296,13 +1296,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return [
       /* As the Claude Code panel's Sessions view: Switch to Session for one open in a VS Code window, Resume Session for
          one that is not, for one row at a time (the page's `single`); both do what a click on the row does. An item for
-         one conversation, as Rename, Title Color, Copy Session ID or an agent's own action, is there for one row alone too,
-         and an item for a selection keeps its title, with no count, as in that view. */
+         one conversation, as Open in Tab, Rename, Title Color, Copy Session ID or an agent's own action, is there for one
+         row alone too, and an item for a selection keeps its title, with no count, as in that view. */
       { name: 'switchTo', title: 'Switch to Session', group: '1_open', when: 'row && single && opened' },
       { name: 'resume', title: 'Resume Session', group: '1_open', when: 'row && single && !opened && canOpen' },
-      { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
-      { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
-      { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && !here && chatOpen' },
+      { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && single && !here && canTab' },
+      { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && single && !here && canSidebar' },
+      { name: 'openChat', title: 'Open in Agent Tower Chat', group: '1_open', when: 'row && single && !here && chatOpen' },
       { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && single && renamable' },
       { name: 'color', title: 'Title Color', group: '2_edit', when: 'row && single', submenu: 'color' },
       { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable' },

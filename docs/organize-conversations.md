@@ -118,8 +118,8 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | --- | --- |
 | **Switch to Session** | One row is selected, and its conversation is open in this window or another VS Code window. The conversation comes to the front there |
 | **Resume Session** | One row is selected, its conversation isn't open in a VS Code window, and its agent can open conversations from the list |
-| **Open in Tab**, **Open in Sidebar** | The conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
-| **Open in Agent Tower Chat** | It is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
+| **Open in Tab**, **Open in Sidebar** | One row is selected, the conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
+| **Open in Agent Tower Chat** | One row is selected, and it is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
 | **Rename** | One row is selected, and its agent can rename conversations |
 | **Title Color** | One row is selected, except in Restricted Mode |
 | **Pin**, **Unpin** | **Pin** when it is neither pinned nor archived; **Unpin** when it is pinned |
