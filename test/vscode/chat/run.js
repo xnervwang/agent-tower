@@ -5170,7 +5170,7 @@ async function main() {
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
     /* A long command output's foot and a command's rows on a Claude Code page in Dark Modern, Light Modern and High
        Contrast, on the stand-in claude program (lib/claude-out-foot.js). */
-    if (!real && step('claude-out-foot')) await require('./lib/claude-out-foot').run({ page, call, check, shot, until });
+    if (!real && step('claude-out-foot')) await require('./lib/claude-out-foot').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

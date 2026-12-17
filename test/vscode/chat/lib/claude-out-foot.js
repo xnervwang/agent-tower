@@ -86,7 +86,7 @@ function readFoot() {
   return { classes: [...document.body.classList], rows: out };
 }
 
-/* t: { page, call, check, shot, until } */
+/* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call: api, check, shot, until } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
