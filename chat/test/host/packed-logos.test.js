@@ -127,7 +127,7 @@ function pageHtml(engine) {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   return ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
-    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+    conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
 }
 const wordmarkOf = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark">([\s\S]*?)<\/div><p>/.exec(html)[1];
 /* The mark of a wordmark that is a mark and a name. */

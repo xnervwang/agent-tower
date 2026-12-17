@@ -280,7 +280,7 @@ test("only a Claude Code page names the welcome art, the Claude Code panel's own
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   const html = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
-    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+    conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const named = `<template id="welcomeArt" data-dark="x://${path.join(ROOT, 'images', 'welcome-art-dark.svg')}" data-light="x://${path.join(ROOT, 'images', 'welcome-art-light.svg')}"></template>`;
   assert.ok(html('claude').includes(`\n${named}\n`), 'a Claude Code page names both files');
   for (const engine of ['codex', 'opencode']) assert.doesNotMatch(html(engine), /welcomeArt|welcome-art/, `a ${engine} page names none`);

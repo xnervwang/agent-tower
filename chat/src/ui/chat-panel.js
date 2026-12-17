@@ -1179,7 +1179,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}${files.scripts}
+${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${files.scripts}
 </body>

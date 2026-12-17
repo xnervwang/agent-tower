@@ -109,7 +109,6 @@ body[data-agent] .msg.user .fold-less > .fold-caret {
 body[data-agent] .msg.user .fold-less > .fold-caret {
   rotate: -90deg;
 }
-}
 body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
   max-height: max(40vh, 224px);

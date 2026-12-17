@@ -38,7 +38,8 @@ function vscodeWith(values = {}) {
 function pageHtml(engine, vscode = vscodeWith()) {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
-  return ChatPanel.prototype.html.call({ vscode, extensionUri: uri(ROOT), conversation: { engine, cwd: '' } },
+  return ChatPanel.prototype.html.call({ vscode, extensionUri: uri(ROOT), conversation: { engine, cwd: '' },
+    parentOf: () => null },
     { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
 }
 
