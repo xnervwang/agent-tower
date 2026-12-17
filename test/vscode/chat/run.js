@@ -4683,7 +4683,7 @@ async function main() {
     /* The header of a Claude Code conversation in a tab as the panel's new look draws it: its 28px buttons 2px apart
        with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
        the title's box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-page-head.js). */
-    if (!real && step('claude-page-head')) await require('./lib/claude-page-head').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-page-head')) await require('./lib/claude-page-head').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

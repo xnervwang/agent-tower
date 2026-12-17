@@ -53,7 +53,7 @@ function readHead() {
   };
 }
 
-/* t: { page, call, check, shot, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const conf = (key) => call('return vscode.workspace.getConfiguration("workbench").inspect(arg).globalValue;', key);
