@@ -55,6 +55,7 @@ async function run(t) {
   const channel = (name) => ({ name, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: logs[name] } });
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let id = '';
+  let waited = '';
   try {
     await setting('agentTower.chat.codex.channels', [channel('Work')]);
 
@@ -63,7 +64,10 @@ async function run(t) {
     await sleep(1500);
     const start = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
     if (!check(!!start, 'New Codex Conversation opens a Codex chat page')) return;
-    /* A new Codex conversation has no thread until its page sends the first message, which starts one in its place. */
+    /* A new Codex conversation has no thread until its page sends the first message, which starts one in its place. The
+       one started takes over the tab, which keeps the resource of the one that waited (chat/src/host/agenttower-source.js
+       heirs): the tab is closed by either id. */
+    waited = await start.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
     await start.fill('#input', FIRST);
     await start.press('#input', 'Enter');
     const chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
@@ -96,7 +100,13 @@ async function run(t) {
       'the next message is answered by the app-server Work started first, none going to Other, and still no channel button',
       { page: last || await chat.evaluate(readChannel, REPLY), turns: sent('Work', 'turn/start').map(textOf), starts: sent('Work', 'initialize').length, before: started });
   } finally {
-    if (id) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
+    const ids = [id, waited].filter(Boolean);
+    if (ids.length) {
+      await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => {});
+      /* A tab left open here is the page the next step finds first. */
+      const left = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.path);').catch(() => null);
+      check(Array.isArray(left) && !left.some((p) => ids.includes(p.split('/')[1])), 'its tab is closed at the end, the conversation that took it over named by the tab of the one that waited', { ids, tabs: left });
+    }
     await setting('agentTower.chat.codex.channels', was).catch(() => {});
   }
 }
