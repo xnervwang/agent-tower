@@ -146,7 +146,7 @@ test('the row\'s words stand at the end of the folder\'s first line, as wide as 
 test('an arrow in the row\'s flow after those words keeps its place after them and takes no room; the words stand in by it', () => {
   const counts = `${CC} .tool-head:has(> ${WHOLE}):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden])`;
   const failed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .tool-state.ef-word) > .chev:not([hidden])`;
-  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 -2px 0 -16px' });
+  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 0 0 -18px' });
   const lookCounts = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
   const lookFailed = 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
   assert.equal(of(LOOK, lookCounts).margin, '0 -2px 0 -3px', 'the row look\'s arrow 3px after the words, 2px past the column');
@@ -154,12 +154,12 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
      for the arrow to win over. */
   assert.equal(of(EFAIL, lookFailed).margin, undefined);
   assert.ok(compare(specificity(counts), specificity(lookCounts)) > 0);
-  /* The arrow's box: 6px of the row's gap and its -16px margin put its left 10px before the folder's right edge, its 12px
-     and -2px its right edge 2px past it with no room taken; the words' 13px margin leaves 3px between them. */
-  assert.equal(6 - 16 + 12 - 2, 0);
+  /* The arrow's box: 6px of the row's gap and its -18px margin put its left 12px before the folder's right edge, its 12px
+     its right edge at it with no room taken, as the panel's; the words' 15px margin leaves 3px between them. */
+  assert.equal(6 - 18 + 12, 0);
   const wordsCounts = `${CC} .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del))`;
   const wordsFailed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state.ef-word`;
-  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '13px' });
+  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '15px' });
 });
 
 test('the folder\'s anchor is kept to its row with the names the row look keeps there, and nothing applies where it cannot be', () => {
@@ -197,4 +197,14 @@ test('the page paints the room on a Claude Code page only, once the row\'s words
 test('the page loads the sheet after those whose rules it replaces, and the script before chat.js', () => {
   for (const f of ['tool-file-row.css', 'claude-row-look.css', 'claude-ended-fold.css', 'claude-edit-failure.css']) assert.ok(at('claude-whole-folder.css') > at(f), f);
   assert.ok(at('claude-status-room.js') >= 0 && at('claude-status-room.js') < at('chat.js'));
+});
+
+test('a count that folds its change, its arrow in its button, ends with the arrow at the folder\'s right edge', () => {
+  const sel = `${CC} .tool-head:has(> ${WHOLE}) > .tool-state.ended-fold`;
+  assert.deepEqual(of(SHEET, sel), { '--cc-fold-tuck': '0px' });
+  const fold = 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold';
+  const FOLD = rulesOf(read('claude-ended-fold.css'));
+  assert.equal(of(FOLD, fold)['--cc-fold-tuck'], '2px', 'elsewhere tucked 2px past the column');
+  assert.equal(of(FOLD, fold)['--cc-fold-room'], 'calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck))', 'the room follows it');
+  assert.ok(compare(specificity(sel), specificity(fold)) > 0);
 });

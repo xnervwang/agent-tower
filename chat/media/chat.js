@@ -671,6 +671,7 @@
       ...(where ? [{ find: where, show: where, k: 'u', title: file }] : []),
     ].filter((m) => m.find);
     const out = [];
+    const named = new Set();
     let rest = oneRow(words);
     while (rest) {
       let at = -1;
@@ -682,8 +683,18 @@
       if (!hit) { out.push({ t: rest }); break; }
       if (at) out.push({ t: rest.slice(0, at) });
       out.push({ t: hit.show, k: hit.k, ...(hit.title ? { title: hit.title } : {}) });
+      named.add(hit.find);
       rest = rest.slice(at + hit.find.length);
     }
+    /* "N more" for the rules the words leave out has them in full, one a line, for a tooltip (k 'n'), as the panel's. */
+    const unnamed = rules.map(oneRow).filter((r) => r && !named.has(r));
+    if (!unnamed.length) return out;
+    const i = out.findIndex((p) => !p.k && new RegExp(`(^|\\s)${unnamed.length} more\\b`).test(p.t));
+    if (i < 0) return out;
+    const m = new RegExp(`(^|\\s)(${unnamed.length} more)\\b`).exec(out[i].t);
+    const at = m.index + m[1].length;
+    const pieces = [{ t: out[i].t.slice(0, at) }, { t: m[2], k: 'n', title: unnamed.join('\n') }, { t: out[i].t.slice(at + m[2].length) }];
+    out.splice(i, 1, ...pieces.filter((p) => p.t));
     return out;
   }
   /* `place`, one of the places the request offers (grantPlaces), says where the user has chosen to keep the grant:
@@ -4657,7 +4668,11 @@
     if (kept && DF.dressOf) painter = DF.dressOf(kept, painter);
     /* A box DF does not hold (a request card) with its long lines cut as the panel builds a change, each with its words. */
     const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;
-    if (capped) { painter = DF.cutWordsOf(capped, DF.painterOf(capped, painter, change.rows)); change = capped.change; }
+    if (capped) { painter = DF.painterOf(capped, painter, change.rows); change = capped.change; }
+    /* A request card's lines, which DF does not hold, also break their long words as a row of the card holds them. */
+    if (!kept && typeof DF !== 'undefined' && DF && DF.cardDressOf && box.classList && box.classList.contains('cc-card'))
+      painter = DF.cardDressOf(box, change, painter, box.classList.contains('not-applied'), !!whole);
+    else if (capped) painter = DF.cutWordsOf(capped, painter);
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -7044,7 +7059,7 @@
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
-      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : p.k === 'n' ? 'perm-count' : '', p.t);
       /* What it allows may wrap where the panel breaks a name: after each "__" of an MCP tool's (NB.ruleNodes). */
       if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
       if (p.title) s.title = p.title;
@@ -7201,6 +7216,9 @@
            until the call's result comes (HR.answered). */
         const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;
         const freed = !!HR && (HR.freed(item, card) || HR.answered(item, entry, card));
+        /* An edit or a write Claude Code runs with no request (accept edits, auto mode) counts its change, its row closed
+           until clicked, before its result comes, as the Claude Code panel's row does then. */
+        const unasked = AGENT === 'Claude Code' && item.state === 'running' && !item.permissionItem && !card && !freed;
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
@@ -7317,7 +7335,7 @@
         else if (failedWord) entry.state.textContent = failedWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
-        else if (freed && change) changeLabel(entry.state, change);
+        else if ((freed || unasked) && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
@@ -7668,10 +7686,10 @@
         const file = RC && NEW_LOOK && !decided ? fileCardOf(entry, req, change) : null;
         const shown = file ? file.change : change;
         /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
+        entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         entry.cardDiff.classList.toggle('cc-card', !!file);
         if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
-        entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });

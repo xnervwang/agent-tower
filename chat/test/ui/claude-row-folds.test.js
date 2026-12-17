@@ -123,7 +123,7 @@ test('the page reads the card once, counts a freed row, opens it once, and paint
   assert.ok(caseAt > 0 && waitingAt > caseAt && cardAt > waitingAt && freedAt > cardAt, "in a call's part of fill, once, from the card's entry and the folded requests");
   const changeAt = PAGE.indexOf('const change = RX ? RX.rowContext(item.change || null) : item.change || null;', freedAt);
   const failedAt = PAGE.indexOf('else if (failedWord) entry.state.textContent = failedWord;', changeAt);
-  const countAt = PAGE.indexOf('else if (freed && change) changeLabel(entry.state, change);', changeAt);
+  const countAt = PAGE.indexOf('else if ((freed || unasked) && change) changeLabel(entry.state, change);', changeAt);
   const blankAt = PAGE.indexOf("else if (item.state === 'error' || waiting) entry.state.textContent = '';", changeAt);
   assert.ok(changeAt > 0 && failedAt > changeAt && countAt > failedAt && blankAt > countAt,
     "a freed row's count comes before the rule that leaves a waiting row's words empty, after a write's lines and a failure's word");
