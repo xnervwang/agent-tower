@@ -52,13 +52,27 @@
   }
   /* The least the panel keeps under 360 of the part of card `card` over its answers: its title with the room under it,
      at most 7.5 of its lines, and for a command 1.8 lines or, more, the command's first rows up to four and its box's
-     edges, at most 3.85 lines. */
+     edges, at most 3.85 lines. For a file's change, also its folder line, the change and the row under it with their
+     margins: none of them gives way (claude-box-cap.css keeps every block but the change from shrinking, and
+     claude-view-under.css keeps 3.4 em of the change under 400), and a card risen without them is still over its
+     height, its answers scrolled over the row. paint reads this while the card is over its room, where the change is
+     already down to what it keeps. */
   function lowestOf(card, win) {
     const px = (v) => parseFloat(v) || 0;
     const em = px(win.getComputedStyle(card).fontSize) || 13;
     const title = card.querySelector(':scope > .perm-title');
     const head = Math.min(title ? (title.offsetHeight || 0) + px(win.getComputedStyle(title).marginBottom) : 0, 7.5 * em);
     const box = card.querySelector(':scope > .perm-what.mono');
+    const change = card.querySelector(':scope > .perm-diff');
+    if ((!box || box.hidden) && change && !change.hidden) {
+      let kept = 0;
+      for (const e of card.querySelectorAll(':scope > .cc-file-line, :scope > .perm-diff, :scope > .box-row')) {
+        if (e.hidden || !e.offsetHeight) continue;
+        const s = win.getComputedStyle(e);
+        kept += e.offsetHeight + px(s.marginTop) + px(s.marginBottom);
+      }
+      return head + kept;
+    }
     if (!box || box.hidden) return head;
     const b = win.getComputedStyle(box);
     const rows = Math.min(Math.max(0, (box.scrollHeight || 0) - 2 * px(b.paddingTop)), 4 * px(b.lineHeight));
