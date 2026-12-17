@@ -14,7 +14,8 @@
  *   its place     right before the card, hidden from screen readers; its stage's right edge 20px in from the card's,
  *                 its foot on the card's top; the strip it stands on as wide as the card, 31px high, fading in over 8px
  *                 into the page's background
- *   in the log    the card 35px under the row above it (the panel's 28px and the strip's 7px), 28px where the figure is
+ *   in the log    the card 35px under the row above it (the panel's 28px and the strip's 7px), less up to a pixel the
+ *                 card is held over its place in the log's flow (claude-card-gap.css), 28px where the figure is
  *                 not drawn; over the message box the strip adds 7px over the card
  *   its motion    a command's figure climbs after 4s and a question's after .26s, in four steps of a quarter of its
  *                 height over .24s, then its hand goes down a cell and back twice, .36s each, starting .36s later
@@ -35,6 +36,9 @@ const ORANGE = [217, 119, 87];
 const EYE = [32, 17, 10];
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* Whether the card is `room` pixels under the row above it, or less by up to the pixel the card is held over its place
+   in the log's flow, its figure held with it (claude-card-gap.css). */
+const under = (gap, room) => typeof gap === 'number' && near(Math.min(gap, room), gap) && gap >= room - 1 - 0.5;
 
 /* In the page: the figure and its card as they are laid out and styled. */
 function readPerch() {
@@ -173,7 +177,7 @@ async function run(t) {
       check(near(p.strip.left, p.card.left) && near(p.strip.right, p.card.right) && near(p.strip.bottom, p.card.top) && near(p.strip.bottom - p.strip.top, 31) && p.strip.seen
         && p.strip.image.includes(p.bg) && /^linear-gradient\(rgba\(0, 0, 0, 0\)/.test(p.strip.image),
         `${w}: the strip it stands on is as wide as the card and 31px high, fading in over 8px into the page's background (${p.bg})`, { strip: p.strip, card: p.card, bg: p.bg });
-      check(p.above !== null && near(p.card.top - p.above, 35) && near(p.room, 35), `${w}: the card is 35px under the row above it, the figure's room`, { above: p.above, card: p.card.top, room: p.room });
+      check(p.above !== null && under(p.card.top - p.above, 35) && near(p.room, 35), `${w}: the card is 35px under the row above it, the figure's room`, { above: p.above, card: p.card.top, room: p.room });
       check(sameRgb(p.fill, ORANGE) && sameRgb(p.eyes, EYE), `${w}: the figure is in Claude's orange (#d97757), its eyes #20110a`, { fill: p.fill, eyes: p.eyes });
       const img = pixels.decode(await f.locator('.cc-perch-stage').screenshot());
       const seen = cellsOf(img, cell, img.width / (12 * cell));
@@ -188,7 +192,7 @@ async function run(t) {
     /* High contrast: the figure is not drawn and the card keeps the panel's 28px under the row above. */
     await theme('Default High Contrast', 'vscode-high-contrast');
     const hc = await once((v) => !!v.perch && v.theme.includes('vscode-high-contrast'));
-    check(!hc.perch.seen && !hc.perch.strip.seen && near(hc.perch.card.top - hc.perch.above, 28),
+    check(!hc.perch.seen && !hc.perch.strip.seen && under(hc.perch.card.top - hc.perch.above, 28),
       'Default High Contrast: the figure and its strip are not drawn, the card 28px under the row above', hc.perch);
     const hcImg = pixels.decode(await f.locator('.cc-perch').screenshot());
     let orange = 0;
