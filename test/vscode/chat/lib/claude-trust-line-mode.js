@@ -16,6 +16,10 @@
  *               colour with edits accepted, the theme's accent in plan mode, the panel's error red with permissions
  *               bypassed; the box's top under the line stays the hairline
  *   high contrast  the line keeps the warning colour in every mode, at rest and with the focus in the box
+ *   a button    with a button in the box focused from the keyboard the box's edge and the line's are their edge at rest
+ *               again, out of high contrast
+ *   light       in Light Modern the box's ground is white 40% into the editor's ground, in the side bar too, and the
+ *               line's edge at rest in plan mode is worked out from that same ground
  * Colours are compared with what the page makes of the theme's tokens by the panel's formulas. The theme, the engine for
  * new conversations, the channel setting, the setting that allows Bypass permissions, the mode and the folder's record
  * are put back as they were.
@@ -48,6 +52,11 @@ function readEdges() {
   out.line = { top: c.borderTopColor, left: c.borderLeftColor, right: c.borderRightColor, width: parseFloat(c.borderTopWidth), bottom: parseFloat(c.borderBottomWidth) };
   out.box = { left: f.borderLeftColor, right: f.borderRightColor, bottom: f.borderBottomColor, top: f.borderTopColor };
   out.joined = { lineBottom: lb.bottom, boxTop: fb.top, lineLeft: lb.left, boxLeft: fb.left, lineRight: lb.right, boxRight: fb.right };
+  const act = document.activeElement;
+  out.button = act && act.tagName === 'BUTTON' && form.contains(act)
+    ? { visible: act.matches(':focus-visible'), name: act.getAttribute('aria-label') || act.textContent.trim().slice(0, 40) } : null;
+  out.bg = f.backgroundColor;
+  out.light = document.body.classList.contains('vscode-light');
   const raised = 'var(--at-raised)';
   out.want = {
     hairline: ink('var(--at-hairline-strong)'),
@@ -57,6 +66,9 @@ function readEdges() {
     acceptEdits: ink('var(--cc-primary)'),
     plan: ink('var(--at-accent)'),
     bypassPermissions: ink('oklch(from var(--cc-error-mark) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)))'),
+    editorRaised: ink('color-mix(in srgb, white 40%, var(--vscode-editor-background))'),
+    sideRaised: ink('color-mix(in srgb, white 40%, var(--vscode-sideBar-background))'),
+    planRestEditor: ink('color-mix(in srgb, var(--at-accent) 30%, color-mix(in srgb, white 40%, var(--vscode-editor-background)))'),
   };
   probe.remove();
   return out;
@@ -155,6 +167,14 @@ async function run(t) {
             `at rest the line's edge is the box's, ${mode === 'plan' ? "the theme's accent 30% into the raised surface" : 'the strong hairline'} (${name}, ${label})`,
             { edge: l, box: rest.box, want, hairline: rest.want.hairline });
         }
+        if (rest.light && !rest.hc && mode === 'default') {
+          check(rest.bg === rest.want.editorRaised, `in Light Modern the box's ground is white 40% into the editor's ground, in the side bar too (${label})`,
+            { bg: rest.bg, editor: rest.want.editorRaised, sideBar: rest.want.sideRaised });
+        }
+        if (rest.light && !rest.hc && mode === 'plan') {
+          check(rest.line.top === rest.want.planRestEditor && rest.box.left === rest.want.planRestEditor,
+            "in Light Modern the plan mode's edge at rest of the line and the box is the accent 30% into that same ground", { line: rest.line, box: rest.box, want: rest.want.planRestEditor });
+        }
         /* With the focus in the box. */
         await f.locator('#input').focus();
         const want = rest.want[mode];
@@ -167,6 +187,22 @@ async function run(t) {
           check(!!lit.line && lit.focused && lit.line.top === want && lit.line.left === want && lit.line.right === want && lit.box.left === want && lit.box.top === lit.want.hairline,
             `with the focus in the box the line and the box take the mode's colour together, ${{ default: "Claude's orange", acceptEdits: 'the text colour', plan: "the theme's accent", bypassPermissions: "the panel's error red" }[mode]}, the box's top under the line the hairline (${name}, ${label})`,
             lit.line && { edge: lit.line, box: lit.box, want, focused: lit.focused });
+        }
+        /* A button in the box focused from the keyboard, after the message field: the box's edge and the line's go back
+           to their edge at rest. The field matches :focus-visible, so the focus moved on from it does too. */
+        if (!lit.hc) {
+          await f.evaluate(() => { const b = [...document.querySelectorAll('#composer button')].find((x) => x.getClientRects().length > 0 && x.tabIndex >= 0 && !x.disabled); if (b) b.focus(); });
+          const restWant = mode === 'plan' ? rest.want.planRest : rest.want.hairline;
+          const onBtn = await until(async () => { const y = await f.evaluate(readEdges); return y.button && y.line && y.box.left === restWant ? y : null; }, 3000, 100) || await f.evaluate(readEdges);
+          check(!!onBtn.button && onBtn.button.visible && onBtn.box.left === restWant && !!onBtn.line && onBtn.line.top === restWant && onBtn.line.left === restWant,
+            `with a button in the box focused from the keyboard the box's edge and the line's are their edge at rest again (${name}, ${label})`,
+            { button: onBtn.button, box: onBtn.box, line: onBtn.line, want: restWant });
+          if (name === 'light' && mode === 'plan') {
+            await pointerAway(page, f, until);
+            await shot('claude-trust-line-mode-05-light-button-focus', { part: PART, features: ['claude-box-light-focus'],
+              expect: `The secondary side bar with the Claude Code page in Light Modern, in plan mode, a button in the message box (${onBtn.button ? onBtn.button.name : 'a button'}) with its keyboard focus ring. The message box's ground is pure white, not the light grey of the side bar around it. The amber-tinted line about the folder not being trusted sits on top of the box as one box with it, and the edge round both is the pale blue of plan mode at rest, not the stronger accent blue of a focused box.` });
+          }
+          await f.locator('#input').focus();
         }
         await pointerAway(page, f, until);
         if (name === 'dark' && mode === 'plan') {
