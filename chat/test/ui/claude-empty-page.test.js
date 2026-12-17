@@ -184,9 +184,11 @@ test('the empty page keeps its rows\' times current on every agent\'s page, but 
   assert.equal(cx.c.timers.length, 1, 'a Codex page\'s list too, as its rows are drawn alike');
 });
 
-test("the line under the wordmark is at most 280px wide, as the panel's, with each page's own room at its sides", () => {
-  assert.deepEqual(of(`${NOT_CODEX} #welcome .welcome-words > p`), { 'max-width': 'min(280px, calc(100% - 40px))' });
-  assert.deepEqual(of(`${NOT_CODEX}[data-agent="Claude Code"] #welcome .welcome-words > p`), { 'max-width': 'min(280px, calc(100% - 8px))' });
+test("the line under the wordmark is as wide as the panel's tip, 21.5em and 28em on a page 52em wide, its lines balanced, with each page's own room at its sides", () => {
+  assert.deepEqual(of(`${NOT_CODEX} #welcome .welcome-words > p`), { 'max-width': 'min(21.5em, calc(100% - 40px))', 'text-wrap': 'balance' });
+  assert.deepEqual(of(`${NOT_CODEX}[data-agent="Claude Code"] #welcome .welcome-words > p`), { 'max-width': 'min(21.5em, calc(100% - 8px))' });
+  assert.deepEqual(of(`${NOT_CODEX} #welcome .welcome-words > p`, '@media (min-width: 52em)'), { 'max-width': 'min(28em, calc(100% - 40px))' });
+  assert.deepEqual(of(`${NOT_CODEX}[data-agent="Claude Code"] #welcome .welcome-words > p`, '@media (min-width: 52em)'), { 'max-width': 'min(28em, calc(100% - 8px))' });
   const START = fs.readFileSync(path.join(ROOT, 'media', 'claude-start-scroll.css'), 'utf8');
   assert.match(CHAT_CSS, /#welcome p \{[^}]*max-width: min\(520px, calc\(100% - 40px\)\)/, 'the side room an OpenCode page keeps');
   assert.match(START, /body\[data-agent="Claude Code"\] #welcome p \{[^}]*max-width: min\(520px, calc\(100% - 8px\)\)/, 'the side room a Claude Code page keeps');
