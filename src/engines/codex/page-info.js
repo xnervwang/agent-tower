@@ -14,8 +14,10 @@
  *               else 'ask', as index.js startSettings picks them; `modes` the modes a conversation offers then
  *               (conversation.js MODES, and CUSTOM while it is the mode). A mode set on the conversation before its
  *               first message is kept for the next.
- *   defaultChoice()   Promise of { model, effort }: the model model/list marks as its default and that model's default
- *               effort, or null; for the effort box's Reset to default.
+ *   defaultChoice({ sessionId?, channel? })   Promise of { model, effort }: the model model/list marks as its default
+ *               and that model's default effort, or null; for the effort box's Reset to default. The model/list of the
+ *               channel of conversation `sessionId` when it is open in this window, else of `channel`, else of the
+ *               first channel: channels can run Codexes with models of their own.
  *   newConversationModel({ cwd?, model? })   Promise of { model, effort, models, def }: the model ('codex/<id>') and
  *               effort a new conversation in `cwd` runs, `model` when given (the setting's), else config.toml's, else
  *               model/list's default, its effort config.toml's when the model takes it, else the model's default; the
@@ -460,15 +462,17 @@ function create(api) {
   }
 
   /* model/list's entries, the hidden ones left out as Codex's own model popup leaves them out; read as the rest of the
-     engine reads them (model-catalog.js). */
-  async function listedModels() {
-    const s = await api.server();
+     engine reads them (model-catalog.js). `o` { sessionId?, channel? }: the channel of a conversation open in this
+     window, else the one named, else the first. */
+  async function listedModels(o = {}) {
+    const conv = o && o.sessionId ? api.open.get(String(o.sessionId)) : null;
+    const s = await api.server(conv ? conv._channel : (o && o.channel) || undefined);
     return catalogShown(await catalog(s)).filter((m) => m.id || m.model);
   }
   const slugOf = (m) => String(m.id || m.model || '');
   const effortsOf = (m) => (Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map((e) => String((e && e.reasoningEffort) || '')).filter(Boolean) : []);
-  async function defaultChoice() {
-    const d = (await listedModels()).find((m) => m.isDefault);
+  async function defaultChoice(o = {}) {
+    const d = (await listedModels(o)).find((m) => m.isDefault);
     return d ? { model: slugOf(d), effort: String(d.defaultReasoningEffort || '') } : null;
   }
   /* What a new conversation in `cwd` would run, for a page that starts one, such as the chat sidebar's home page: the

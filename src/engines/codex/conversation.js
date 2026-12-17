@@ -388,7 +388,8 @@ function markAsks(events) {
 /*
  * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), policy (the
  * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
- * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
+ * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), listModels() (Promise of the
+ * ModelInfo[] of the models its channel's Codex lists, read when not kept: listModels), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
  * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited),
  * relaunch({ persisted }) (resolves with the handle of the app-server its channel starts now, once the one it is loaded
@@ -2279,6 +2280,10 @@ function createConversation(opts) {
       } finally {
         if (moving === move) moving = null;
       }
+      /* The new channel's Codex may list other models: its pages list them again (listModels). */
+      emit({ type: 'options', options: options() });
+      emit({ type: 'modelsChanged' });
+      return;
     } else if (optionId === 'effort') {
       effort = String(value || '');
       keepSettings();
@@ -2337,6 +2342,10 @@ function createConversation(opts) {
     getModel: () => (model ? `codex/${model}` : ''),
     /* The engine has listed Codex's models since the conversation opened: its options, the efforts among them, again. */
     modelsListed() { emit({ type: 'options', options: options() }); },
+    /* The models of the channel the conversation is on now, as its pages list them in their model menu and name them
+       on their model pill: channels can run Codexes with models of their own, and the engine's listModels() is the
+       first channel's. A change of channel, or of its settings, says the list may have changed (modelsChanged). */
+    listModels: () => (typeof opts.listModels === 'function' ? Promise.resolve(opts.listModels()) : Promise.resolve([])),
     preferEffort(value) { return setOption('effort', value); },
     /* Leaves plan mode and asks Codex to carry out the plan it proposed, as Codex's panel does when its plan is accepted:
        `edited`, when given, is the plan as the user changed it, sent in place of the one proposed. Resolves as send(). */
@@ -2506,11 +2515,14 @@ function createConversation(opts) {
     get _channel() { return channel; },
     /* For the engine (index.js): the window's channels changed, and `name` is the channel the conversation reads as now.
        The options say again which channels there are, so that its pages draw the channel button as the list now
-       stands: there with two channels or more, gone with one. */
-    _channelsChanged: (name) => {
+       stands: there with two channels or more, gone with one. `relist`: that channel now starts Codex otherwise, so
+       that its models are read again; that, or another channel than before, has its pages list them again. */
+    _channelsChanged: (name, relist = false) => {
       if (disposed) return;
+      const was = channel;
       if (name) channel = String(name);
       emit({ type: 'options', options: options() });
+      if (relist === true || channel !== was) emit({ type: 'modelsChanged' });
     },
     /* For the engine: the app-server the conversation is loaded in takes no new turn (relaunching). */
     _relaunch: () => {
