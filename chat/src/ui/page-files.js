@@ -275,6 +275,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
+  ['media', 'claude-edit-search.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
