@@ -43,6 +43,11 @@ test('Cmd+Esc goes back to the editor from a chat tab and from the chat sidebar'
     "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus",
     "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')",
   ]);
+  /* VS Code takes the last matching binding: the sidebar's message box also matches the list / text box one, which would
+     keep the focus in the sidebar, so the sidebar's way back comes after every binding that focuses the message box. */
+  const side = bindings.indexOf(blur[1]);
+  const lastFocus = Math.max(...bindings.map((k, i) => (keysOf(k).join() === KEYS.join() && ran(k).includes('agentTower.chat.focusInput') ? i : -1)));
+  assert.ok(side > lastFocus, 'the sidebar binding wins over the focusInput ones');
 });
 
 test('Cmd+Shift+Esc opens a new conversation tab from anywhere, the terminal too, unless the Claude Code panel was in front last', () => {
