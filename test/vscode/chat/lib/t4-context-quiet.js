@@ -15,6 +15,12 @@
  * envelope goes. Then a reply that is only a dash, and one that runs ls and then answers only [[quiet]]: behind the
  * editor too, the row keeps no envelope, the tab's title none, and the engine's row the time of the reply with words,
  * while its time of last activity moves on. The page shows neither quiet reply.
+ *
+ * Each turn is let past its gate only once the list draws the row with the dot of a turn running, and each check of
+ * the row is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the
+ * conversation's own record of a reply nobody has read (its snapshot's `unseen`): what is read then is what the list made
+ * of the turn's end, not a row it has not drawn again yet. A failed check gives each change of the row, that record,
+ * the tab and the window's focus since the turn ended.
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,11 +45,36 @@ async function run(t) {
   const engineRow = async () => ((await ext('return api.test.sessions();').catch(() => null)) || []).find((r) => r.id === id) || null;
   const tabOf = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? { label: t.label, active: t.isActive } : null;`, id);
-  /* The conversation's row in the session list, outside Recently closed: whether it is there and has the envelope. */
-  const listRow = () => sl.sl.evaluate((key) => {
-    const r = document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${key}']`);
-    return r ? { title: r.querySelector('.sl-title').textContent, unread: !!r.querySelector('.sl-unread'), time: (r.querySelector('.sl-time') || {}).textContent || '' } : null;
-  }, JSON.stringify(['claude-code', id])).catch(() => null);
+  /* The conversation's row in the session list, outside Recently closed: whether it is there, has the envelope, and
+     its dot ('green' while a turn runs, 'none' once none does). The list's page is looked for again once VS Code has
+     made it anew. */
+  const listRow = async () => {
+    if (!sl.sl || sl.sl.isDetached()) sl.sl = await sl.frame();
+    if (!sl.sl) return null;
+    return sl.sl.evaluate((key) => {
+      const r = document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${key}']`);
+      return r ? { title: r.querySelector('.sl-title').textContent, unread: !!r.querySelector('.sl-unread'), dot: r.dataset.dot || 'none',
+        time: (r.querySelector('.sl-time') || {}).textContent || '' } : null;
+    }, JSON.stringify(['claude-code', id])).catch(() => null);
+  };
+  const focused = () => call('return vscode.window.state.focused;').catch(() => null);
+  /*
+   * Reads, until `done(state)` holds or `ms` passes, the row, the conversation's own record of a reply nobody has read
+   * (its snapshot's `unseen`), whether its tab is the active one and whether the window has the focus. The state that
+   * held, or null, and `trail`: each change of these after `since`, in milliseconds since then, for a failed check.
+   */
+  const watch = async (since, done, ms) => {
+    const trail = [];
+    let last = '';
+    const got = await until(async () => {
+      const [row, s, tab, win] = await Promise.all([listRow(), snap(), tabOf(), focused()]);
+      const state = { row, unseen: s ? !!s.unseen : null, front: tab ? tab.active : null, focused: win };
+      const sig = JSON.stringify([row && row.unread, row && row.dot, state.unseen, state.front, win]);
+      if (sig !== last && trail.length < 40) { trail.push([Date.now() - since, ...JSON.parse(sig)]); last = sig; }
+      return done(state) ? state : null;
+    }, ms);
+    return { got, trail };
+  };
   /* An empty untitled editor in the group of the conversation's tab, in front of it; then closed again. */
   let untitled = '';
   const hide = () => call(`const group = vscode.window.tabGroups.all.find((g) => g.tabs.some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg));
@@ -59,32 +90,41 @@ async function run(t) {
     await until(async () => { const x = await tabOf(); return x && x.active ? x : null; }, 10000);
   };
   /*
-   * Sends `text` from the box, puts an untitled editor in front of the tab once the program has the message, lets the
-   * turn go on past its gate `gate`, and resolves once the conversation says the turn ended: with a reply (`quiet`
-   * false) or with quiet replies only. { at, snap, behind }, `behind` whether the tab was behind the editor then.
+   * Sends `text` from the box, puts an untitled editor in front of the tab once the program has the message, and once
+   * the session list draws the conversation's row with the dot of a turn running, lets the turn go on past its gate
+   * `gate`. Resolves once the conversation says the turn ended, with a reply (`quiet` false) or with quiet replies
+   * only, and the list draws the row without that dot again: what the row shows then is what the list made of the
+   * turn's end. { at, ended, snap, running, stopped, behind }: `ended` when the conversation said so, `running` and
+   * `stopped` the row as the list drew it, `behind` whether the tab was behind the editor at the end.
    */
   const behind = async (gate, text, quiet) => {
     const at = Date.now();
     await conv.type(text);
     untitled = (await hide().catch(() => '')) || '';
     const hidden = await until(async () => { const x = await tabOf(); return x && !x.active ? x : null; }, 10000);
+    const running = await until(async () => { const r = await listRow(); return r && r.dot === 'green' ? r : null; }, 30000);
     fs.writeFileSync(path.join(gates, gate), '');
     const s = await until(async () => {
       const x = await snap();
       return x && x.activity === 'stopped' && (quiet ? x.quietAt >= at : x.lastReplyAt >= at) ? x : null;
     }, 30000);
-    return { at, snap: s, behind: !!hidden && !(await tabOf() || {}).active };
+    const ended = Date.now();
+    const stopped = s ? await until(async () => { const r = await listRow(); return r && r.dot === 'none' ? r : null; }, 30000) : null;
+    return { at, ended, snap: s, running, stopped, behind: !!hidden && !(await tabOf() || {}).active };
   };
   try {
     if (!check(!!await sl.show(), "t4-context-quiet: Agent Tower's session list shows in the side bar")) return;
 
     // CQ1. A reply with words while the tab is behind: the row has the envelope, the engine's row the reply's time.
     const loud = await behind('q1', `[turn:t4-context-reply] q1 ${WORDS}`, false);
-    const marked = await until(async () => { const r = await listRow(); return r && r.unread ? r : null; }, 30000);
+    /* The row's envelope follows the conversation's own record of the reply nobody has read: the two agree once the list
+       has drawn the turn's end, and both say unread while the tab stays behind. */
+    const follow = await watch(loud.ended, (x) => !!x.row && x.unseen !== null && x.row.unread === x.unseen, 15000);
+    const marked = follow.got && follow.got.unseen && follow.got.row.unread ? follow.got.row : null;
     const r1 = await engineRow();
-    check(loud.behind && !!loud.snap && !!marked && !!r1 && r1.lastReplyAt >= loud.at,
+    check(loud.behind && !!loud.snap && !!loud.running && !!loud.stopped && !!marked && !!r1 && r1.lastReplyAt >= loud.at,
       "a reply with words that lands while the conversation's tab is behind another marks its session list row with the envelope, and the engine's row has it as the last reply",
-      { loud, row: marked || await listRow(), engine: r1 });
+      { loud, follow: follow.got, row: marked || await listRow(), engine: r1, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
     await shot('t4ctx-quiet-unread', { features: ['claude-quiet-reply-list'], part: SIDEBAR,
       expect: "Agent Tower's session list in the side bar. The row of the Claude Code conversation open in this window, whose title starts with \"[turn:t4-context-reply] q1\", has an envelope after its title, before its time: a reply in it has not been read. No error notice." });
     await front();
@@ -96,11 +136,14 @@ async function run(t) {
     for (const [gate, text, what] of [['q2', '-', 'only a dash'], ['q3', '--ls [[quiet]]', 'only [[quiet]] after it runs ls']]) {
       const was = await engineRow();
       const quiet = await behind(gate, `[turn:t4-context-reply] ${gate} ${text}`, true);
-      /* Longer than the list takes to read its rows again and to count a reply unread. */
-      await sleep(8000);
-      const row = await listRow(), engine = await engineRow(), tab = await tabOf(), s = await snap();
-      check(quiet.behind && !!quiet.snap && !!row && !row.unread && !!tab && !tab.label.includes(ENVELOPE) && !!s && !s.unseen,
-        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab without the envelope`, { quiet, row, tab, unseen: s && s.unseen });
+      /* The row as the list drew the turn's end, once it agrees with the conversation's own record; and the engine's row
+         once it has the turn. */
+      const follow = await watch(quiet.ended, (x) => !!x.row && x.unseen !== null && x.row.unread === x.unseen, 15000);
+      const engine = await until(async () => { const e = await engineRow(); return e && was && e.lastActiveAt > was.lastActiveAt ? e : null; }, 15000) || await engineRow();
+      const row = follow.got ? follow.got.row : await listRow(), tab = await tabOf(), unseen = follow.got ? follow.got.unseen : null;
+      check(quiet.behind && !!quiet.snap && !!quiet.running && !!quiet.stopped && !quiet.stopped.unread && !!row && !row.unread && !!tab && !tab.label.includes(ENVELOPE) && unseen === false,
+        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab without the envelope`,
+        { quiet, row, tab, unseen, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
       check(!!engine && engine.lastReplyAt === lastWords && !!was && engine.lastActiveAt > was.lastActiveAt,
         `after the turn that answers ${what}, the engine's row still has the reply with words as its last reply, and its last activity has moved on`,
         { lastWords, engine: engine && { lastReplyAt: engine.lastReplyAt, lastActiveAt: engine.lastActiveAt }, was: was && { lastReplyAt: was.lastReplyAt, lastActiveAt: was.lastActiveAt } });

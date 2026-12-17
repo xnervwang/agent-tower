@@ -634,6 +634,9 @@ function createCodexCmds(deps) {
     let given = null;
     try {
       const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+      /* With the conversation host, the calls below come with the host's hello and answer through a connection: the
+         view connects first, as making a conversation would, within the connection's time limit. */
+      if (e && typeof e.connect === 'function') await e.connect();
       if (e && typeof e.newConversationMode === 'function') given = await e.newConversationMode({ cwd });
     } catch (err) { log(`codex commands: the mode of a new conversation: ${(err && err.message) || err}`); }
     const modes = given && Array.isArray(given.modes) ? given.modes.filter((m) => m && typeof m.value === 'string').map((m) => ({ value: m.value, name: String(m.name || m.value), description: String(m.description || '') })) : [];

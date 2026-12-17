@@ -28,6 +28,11 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-indent {
 body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text.diff-padded {
   text-indent: -2ch;
 }
+/* An arrow, or a flag's dashes with the character after them, in a long word is never broken; such a word longer
+   than a row breaks at the <wbr> after its punctuation before anywhere else (claude-line-cut.js joinsOf, breaksOf). */
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-whole {
+  white-space: pre;
+}
 /* A whole file's place of a sign is one and a half columns (claude-whole-file.css). */
 body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows.whole-file .diff-text {
   width: calc(round(down, 100% - (var(--digits) + 1.5) * 1ch, 1ch) + .5ch);

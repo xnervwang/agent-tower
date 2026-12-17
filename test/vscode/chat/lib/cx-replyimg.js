@@ -1,0 +1,84 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, as the Claude Code and OpenCode
+ * pages show them: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no image at
+ * all, the page says it is over the 8 MB limit, the size judged before the contents. The conversation is a new Codex
+ * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
+ * extension posts one.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const cx = require('./cx-timeline-rows');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+/* An 8x8 red PNG. */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC', 'base64');
+
+/* The view of a Codex conversation with one turn whose reply shows the three images. */
+function viewOf(now, files) {
+  const at = (s) => now - 60000 + s * 1000;
+  return cx.viewOf([
+    { type: 'userMessage', text: 'Show me the three pictures.', at: at(1) },
+    { type: 'turnStart', turnId: 'ri1', at: at(1) },
+    { type: 'text', delta: `Small:\n\n![small square](${files.small})\n\nBig:\n\n![big picture](${files.big})\n\nNoise:\n\n![noise](${files.noise})\n`, at: at(2) },
+    { type: 'turnEnd', turnId: 'ri1', reason: 'endTurn', at: at(3) },
+  ], now);
+}
+
+/* What the reply shows for each image: drawn, with its width, or the words in its place. */
+function readImages() {
+  const r = [...document.querySelectorAll('#log .msg.reply')].pop();
+  if (!r) return null;
+  const out = {};
+  for (const i of r.querySelectorAll('img.reply-image')) {
+    if (!i.hidden && /^data:image\//.test(i.getAttribute('src') || '') && i.naturalWidth > 0) out[i.alt] = { drawn: true, w: i.naturalWidth };
+  }
+  for (const b of r.querySelectorAll('.image-missing:not(.image-loading)')) {
+    const t = b.querySelector('.image-note-text');
+    out[b.title] = { drawn: false, text: t ? t.textContent : '' };
+  }
+  return out;
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
+async function run(t) {
+  const { page, call, check, shot, until, frameWith, folder } = t;
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  const files = { small: path.join(folder, 'replyimg-small.png'), big: path.join(folder, 'replyimg-big.png'), noise: path.join(folder, 'replyimg-noise.png') };
+  fs.writeFileSync(files.small, PNG);
+  fs.writeFileSync(files.big, Buffer.concat([PNG, Buffer.alloc(Math.round(8.8 * 1048576) - PNG.length)]));
+  fs.writeFileSync(files.noise, crypto.randomBytes(Math.round(8.6 * 1048576)));
+  try {
+    const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+    const opened = await cx.codexPage(t);
+    const id = opened ? await until(async () => (await activeId()) || null, 30000) : null;
+    if (!check(!!opened && !!id, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
+    const chat = await frameWith(page, 'body[data-agent="Codex"] #input', 30000, id);
+    if (!check(!!chat, 'its page loads')) return;
+    await chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now(), files));
+    const got = await until(async () => {
+      const x = await chat.evaluate(readImages);
+      return x && x['small square'] && (x[files.big] || x['big picture']) && (x[files.noise] || x.noise) ? x : null;
+    }, 30000) || await chat.evaluate(readImages);
+    const small = got && got['small square'];
+    check(!!small && small.drawn && small.w === 8, "a Codex reply's local image within 8 MB is drawn", got);
+    const big = got && (got[files.big] || got['big picture']);
+    check(!!big && !big.drawn && big.text === 'The file is 8.8 MB, over the 8 MB limit for images.',
+      "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit, as the Claude Code page does", got);
+    const noise = got && (got[files.noise] || got.noise);
+    check(!!noise && !noise.drawn && noise.text === 'The file is 8.6 MB, over the 8 MB limit for images.',
+      'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);
+    await shot('cx-replyimg-01-limit', { features: ['images in replies'], part: EDITOR,
+      expect: 'A Codex conversation in a tab: the message "Show me the three pictures." and its reply. Under "Small:" a small red square; under "Big:" and under "Noise:" each a box with a dashed border, holding "The file is 8.8 MB, over the 8 MB limit for images." and "The file is 8.6 MB, over the 8 MB limit for images." with the file\'s path under the words in the editor\'s font, dimmed.' });
+    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  } finally {
+    await cx.dropStandIn(call);
+  }
+}
+
+module.exports = { run, viewOf };

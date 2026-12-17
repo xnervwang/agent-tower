@@ -11,7 +11,7 @@
  *
  * - A card with no command is given its view (`--view`) by the function claude-command-cap.js gives one with a command
  *   its view by (viewFor), so that the card's room and the caps of its boxes are worked out from it, again as the log
- *   gains or loses a row (watchRows).
+ *   gains or loses a row (watchRows), and the steps its view is under (claude-command-cap.js paintUnder).
  * - The change's box is at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a change of more
  *   than LONG lines, `data-long`), and 1.85 lines more while its lines fit; once they do not (`data-full`), the box
  *   scrolls without the 1.85 lines, and a row under it says how many lines are below or above it, its button paging the
@@ -84,7 +84,7 @@
     const [into, whole] = st.above > 0 && top === box.top && bottom - top > 1.5 * line ? offsetIn(lines, top + s.box.clientTop, winOf(s)) : [0, 0];
     return { ...st, left: Math.round(whole - into), fade: clamp(Math.round((into / (whole || 1) - 0.2) * 100) / 10, 0, 1) };
   }
-  const viewNow = (s) => C.viewFor(s.doc);
+  const viewNow = (s) => C.viewFor(s.doc, s.card);
   const hasCommand = (s) => !!s.card.querySelector(':scope > .perm-what.mono:not([hidden])');
   /* The card's other words: each held to the 40% once its words are over the 40% and 1.85 lines. */
   function holdWords(s) {
@@ -138,13 +138,17 @@
     const shape = `${view} ${s.card.offsetWidth} ${chatSize(s)}`;
     const moved = shape !== s.shape;
     s.shape = shape;
-    if (anew || moved) holdWords(s);
-    if (!s.box) return;
+    if (anew || moved) {
+      if (!hasCommand(s)) C.paintUnder(s.card, view, s.doc);
+      holdWords(s);
+    }
+    if (!s.box) { C.markLast(s.card); return; }
     if (anew || moved) {
       const still = s.box.scrollTop === 0 && s.card.scrollTop === 0;
       if (anew || (still && !s.card.contains(s.doc.activeElement))) unheld(s);
     }
     update(s);
+    C.markLast(s.card);
   }
   function soon(s, anew) {
     s.anew = s.anew || !!anew;
@@ -264,6 +268,7 @@
     if (s.rows) s.rows.disconnect();
     s.card.removeEventListener('scroll', s.onCardScroll);
     if (s.view !== null) s.card.style.removeProperty('--view');
+    C.clearUnder(s.card);
     held.delete(s.card);
   }
   /*

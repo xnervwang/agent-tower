@@ -29,7 +29,8 @@
  *                     one the turn ends without giving back stays, as it was sent
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
- *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
+ *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes, the
+ *                     call marked `reviewed: true`
  *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
  *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
@@ -607,8 +608,8 @@ function unmarkShown(s, to) {
       if (fix(it.text) !== it.text) patch.text = fix(it.text);
     } else if (it.kind === 'tool') {
       if (fix(it.callFigures) !== it.callFigures) patch.callFigures = fix(it.callFigures);
-      if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
     }
+    if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
     if (typeof it.rowModel === 'string' && fix(it.rowModel) !== it.rowModel) patch.rowModel = fix(it.rowModel);
     if (Object.keys(patch).length) out = replace(out, it.id, patch);
   }
@@ -668,13 +669,38 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
+   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
+   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
+   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
+   model with its effort (rowModel). */
+function rowFigures(s) {
+  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  const f = callFigures(s);
+  return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
+}
+/* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
+   last usage (case 'usage'), on a Claude Code page. */
+function awaitsUsage(s, id, fields) {
+  if (s.engine !== 'claude' || !s.turn) return s;
+  return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
+}
+/* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
+   thinking's in its rowModel. */
+function figuresPatch(s, id, figures) {
+  const it = s.items[indexOf(id)];
+  return it && it.kind !== 'tool' ? { rowModel: figures.callFigures, callFacts: figures.callFacts } : figures;
+}
+
+/* The calls of the turn in progress that waited for its window, and its rows of words and thinking that did
+   (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
   if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
   for (const it of s.items) {
-    if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
-    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine), callFacts: null });
+    if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
@@ -1878,22 +1904,29 @@ function takenAlready(s, messageId) {
 }
 
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
-   page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
-   Edit gives back; head() leaves it out. */
+   page's own copy of it, or of the held row it gave before under the same id. The copy is the one in the queue
+   (ui.queued) or, for one sent while the page still had the conversation idle (ui.sending), the last of the rows
+   drawn as sending with its words, which goes from the log. `full` keeps the words as sent, which Edit gives back;
+   head() leaves it out. */
 function holdMessage(s, ev, messageId, at) {
   const text = String(ev.text || '');
   const held = s.held || [];
   const known = held.findIndex((x) => x.messageId === messageId);
   const qi = queuedIndex(s.queued, text);
   const queued = qi >= 0 ? [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] : s.queued;
+  const sending = s.sending || [];
+  const back = known >= 0 || qi >= 0 ? -1 : queuedIndex([...sending].reverse(), text);
+  const si = back < 0 ? -1 : sending.length - 1 - back;
+  const shown = si >= 0 ? s.items[indexOf(sending[si].id)] : null;
+  if (si >= 0) s = replace({ ...s, sending: [...sending.slice(0, si), ...sending.slice(si + 1)] }, sending[si].id, { sending: false, hidden: true });
   const from = supervisorOf(text);
   const peer = from ? null : senderOf(text);
   const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
-    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || at, full: text.slice(0, MAX_SHOWN * 10) };
+    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  const shown = attachmentsOf(ev.attachments);
-  if (shown.length) row.attachments = shown;
+  const attached = attachmentsOf(ev.attachments);
+  if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
   return { ...s, queued, held: next };
 }
@@ -2165,6 +2198,21 @@ function reduce(s, ev, now) {
       return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } };
     }
 
+    /* The time Claude Code recorded a message at, which its replay of the message gives and its transcript keeps
+       (src/engines/claude/conversation.js recorded()): the message's row takes it in place of the time the page sent
+       the message, as the Claude Code panel takes the replay's time, so the row reads the same once the conversation is
+       drawn again from its transcript or from the events its host kept. */
+    case 'userMessageTime': {
+      const mid = messageIdOf(ev);
+      const when = Number(ev.at);
+      if (s.engine !== 'claude' || !mid || !(when > 0)) return s;
+      for (let i = s.items.length - 1; i >= 0; i--) {
+        const it = s.items[i];
+        if (it.kind === 'user' && it.messageId === mid) return it.at === when ? s : replace(s, it.id, { at: when });
+      }
+      return s;
+    }
+
     /* The record Codex keeps a message under, which a Codex conversation gives once a turn takes up a message it sent
        (src/engines/codex/conversation.js): the row of that message takes it, as the row of a replayed one has it. */
     case 'userMessageRecorded': {
@@ -2182,9 +2230,12 @@ function reduce(s, ev, now) {
       s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
       /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
          delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
-         included. */
+         included; on a Claude Code page with the context share and the cost a call takes (rowFigures). */
       const last = s.items[s.items.length - 1];
-      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
+      if (last && last.kind === 'text' && last.rowModel == null) {
+        const fields = rowFigures(s);
+        s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
+      }
       return s;
     }
 
@@ -2204,15 +2255,21 @@ function reduce(s, ev, now) {
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
         s = ensureTurn(s, at);
         const reply = replyIdOf(ev);
-        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s), ...(reply ? { replyId: reply } : {}) }).s;
+        const fields = rowFigures(s);
+        const r = append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, ...fields, ...(reply ? { replyId: reply } : {}) });
+        return awaitsUsage(r.s, r.id, fields);
       }
       s = { ...addDelta(s, 'reasoning', ev.delta, at, '', replyIdOf(ev)), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
-      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
-      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there; on a
+         Claude Code page with the context share and the cost a call takes (rowFigures). */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) {
+        const fields = rowFigures(s);
+        s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
+      }
       return s;
     }
 
@@ -2570,15 +2627,17 @@ function reduce(s, ev, now) {
              on another (media/claude-model-name.js). */
           ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : ''), n: ((s.served && s.served.n) || 0) + 1 } } : {}),
         };
-        /* The calls made since the last usage came from the reply this usage is of, and take its figures. A cost that
-           comes after that reply's own usage, the program's count read as a request was answered or the turn's result,
-           goes on the calls of the newest reply (newestCalls()). */
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
+           Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
+           usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
+           newest reply (newestCalls()). */
         const since = s.turn.sinceUsage || [];
         const calls = since.length ? since : cost != null ? newestCalls(s) : [];
         if (calls.length) {
           const figures = callFigures(s);
-          for (const id of calls) s = replace(s, id, figures);
-          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: calls, ...(figures.callFacts ? { unwindowed: true } : {}) } };
+          for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));
+          const made = calls.filter((id) => (s.items[indexOf(id)] || {}).kind === 'tool');
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: made, ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
         s = callShares(s);
       }
@@ -2673,7 +2732,8 @@ function reduce(s, ev, now) {
       const change = changeOfTexts(diff.path || (item.request && item.request.path), diff.before, ev.after);
       let next = replace(s, itemId, { change });
       const call = item.toolItem ? s.items[indexOf(item.toolItem)] : lastItem(s, (it) => it.permissionItem === itemId);
-      if (call && call.id) next = replace(next, call.id, { change });
+      /* The call is marked `reviewed`: its row waits for the result to show its change (claude-row-waits.js answered). */
+      if (call && call.id) next = replace(next, call.id, { change, reviewed: true });
       return next;
     }
 

@@ -648,6 +648,22 @@ body.vscode-light .msg.user, body.vscode-light #pinned {
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
   --own-bg: var(--page-bg);
 }
+/* On a Claude Code or OpenCode page your messages lie on the fill the Claude Code panel's new look gives them, the
+   panel's text colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with Claude
+   Code Plus's blue 18% over it (12% in a light theme, none in a high contrast one). */
+body:where(:not([data-agent="Codex"])) .msg.user, body:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
+}
+body.vscode-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
+}
+body.vscode-high-contrast:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast:where(:not([data-agent="Codex"])) #pinned,
+body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: var(--page-bg);
+  --own-bg: var(--page-bg);
+}
 .msg.user .user-box {
   display: flow-root;
   padding: 4px 6px 4px 8px;
@@ -728,6 +744,33 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agen
    and the second line of a message then sits beside the time instead of under it. */
 .msg.user .meta .time {
   line-height: 1;
+}
+/* On a Claude Code or OpenCode page your message's first line is as tall as Claude Code Plus makes it, where the time is
+   a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
+   type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
+   Without the times there is none. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+  content: "\200b";
+  display: inline-block;
+  width: 0;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+/* A folded message on a Claude Code or OpenCode page fades out over its last 1.2em, and Show more is under it at its
+   right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
+   Claude Code panel's new look draws its fold. */
+body:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+}
+body:not([data-agent="Codex"]) .msg.user .fold-more {
+  position: static;
+  box-sizing: border-box;
+  min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
+  margin: -1px -3px -3px auto;
+  padding: 0 4px 0 7px;
 }
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
@@ -7910,6 +7953,11 @@ body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
 body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
   border-color: var(--at-accent);
 }
+/* Its icon is the panel's 16px one, over the button's padding as the panel's is drawn at that size (chat.js
+   copySquares). */
+body:not([data-agent="Codex"]) .code > .copy > .copy-squares {
+  flex: none;
+}
 .code .code-lang {
   position: absolute;
   top: 8px;
@@ -8360,6 +8408,11 @@ body .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
+/* On a Claude Code or OpenCode page, the room the panel's new look leaves around your message's words, 7px over and
+   under them and 11px after them, and the 8px Claude Code Plus leaves after its bar. */
+body:where(:not([data-agent="Codex"])) .msg.user .user-box {
+  padding: 7px 11px 7px 8px;
+}
 body[data-off~="userMessageEdge"] .msg.user,
 body[data-off~="userMessageEdge"] #pinned {
   --own-bg: var(--at-fill);
@@ -8640,6 +8693,12 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
+/* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
+   (chat.js thoughtModelInto), break after the "·" that follows each part too. */
+details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
+  content: '\200b';
+  white-space: normal;
+}
 /* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
    (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
    dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
@@ -8712,6 +8771,43 @@ body .tl[data-steps="last"]::after {
   bottom: auto;
   height: calc(var(--dot-mid) - 7px);
 }
+/* On a Claude Code page the dot of a call and of an answered question is level with the row's name, as the Claude Code
+   panel's new look puts a row's dot on the middle of the row's first line: under the line of the row's time and figures
+   that Claude Code Plus writes over the name, however high the fonts make that line or however many lines it takes,
+   and on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is
+   placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle
+   on either side; on a step between two others the part under the dot is drawn by the time line's box, the row's
+   other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. */
+@supports (anchor-scope: all) {
+  body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl {
+    anchor-scope: --cc-row-name;
+  }
+  body[data-agent="Claude Code"] .tool.tl:not(.subagent) > .tool-head .tool-name,
+  body[data-agent="Claude Code"] .question.settled.tl > .perm-title > .perm-label {
+    anchor-name: --cc-row-name;
+  }
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before {
+  top: calc(anchor(--cc-row-name center, 14.5px) - 3.5px);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
+  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
+  top: 0;
+  bottom: calc(anchor(--cc-row-name center, calc(100% - 14.5px)) + 7px);
+  height: auto;
+  background: var(--line);
+}
+body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
    come first on its first line of words, as Claude Code Plus writes them, one line high so that the second line of
    words starts at the edge again; anything but a paragraph or a heading of words starts under them. Copy and Bookmark
@@ -8773,6 +8869,11 @@ body .msg.reply.tl > .reply-acts {
     float: none;
     height: auto;
     margin: 0;
+  }
+  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
+     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
+  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+    line-height: 16px;
   }
 }
 /* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
@@ -9200,7 +9301,8 @@ body .perm-actions button[data-esc="Esc"]::after {
   font-size: var(--small);
   color: var(--at-ink-quiet);
 }
-/* The second answer: what it allows in bold, where it is kept underlined, an arrow at its end (chat.js putGrant). */
+/* The second answer: what it allows in bold, where it is kept underlined, and an arrow at its end that opens the menu
+   of places when there is more than one (chat.js putGrant). */
 body .perm-actions button .perm-words {
   min-width: 0;
   text-align: left;
@@ -9224,22 +9326,8 @@ body .perm-actions button .perm-more::before {
   font-size: 12px;
   vertical-align: -1px;
 }
-body .perm-actions button.grant-open .perm-more::before {
-  content: '\eab7';
-}
 body .perm-actions button .perm-more:hover {
   color: var(--at-ink-strong);
-}
-.perm-grant {
-  padding: 2px 10px 6px 30px;
-  font-family: var(--vscode-editor-font-family);
-  font-size: var(--small);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--at-ink-quiet);
-}
-.perm-grant[hidden] {
-  display: none;
 }
 /* A place the user may change is underlined solid under the pointer, as on the Claude Code panel. */
 body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
@@ -9546,6 +9634,17 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
+  }
+  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
+     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
+     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
+  body[data-agent]:not([data-agent="Codex"]) #tools {
+    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
+    row-gap: var(--tools-row-gap);
+  }
+  body[data-agent]:not([data-agent="Codex"]) #tools::before {
+    height: 4px;
+    margin-bottom: calc(-1 * var(--tools-row-gap));
   }
 }
 @container tools (max-width: 290px) {

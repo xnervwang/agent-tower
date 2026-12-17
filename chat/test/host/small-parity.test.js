@@ -70,3 +70,46 @@ test('the walkthrough of the chat pages, and Open Walkthrough, which opens it', 
   assert.match(fs.readFileSync(path.join(ROOT, 'src', 'host', 'walkthrough.js'), 'utf8'), /executeCommand\('workbench\.action\.openWalkthrough', id, false\)/,
     'by VS Code\'s Open Walkthrough in the active group, as Claude Code\'s');
 });
+
+/* A PNG's width and height, read from its header. */
+function pngSize(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('latin1', 1, 4), 'PNG', `${file} is a PNG`);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+test('as Claude Code\'s, the three steps after the first each show a picture of the window, with words under it', () => {
+  const [walk] = PKG.contributes.walkthroughs;
+  const steps = Object.fromEntries(walk.steps.map((s) => [s.id.split('.').pop(), s]));
+  const under = {};
+  for (const name of ['start', 'chat', 'conversations']) {
+    const s = steps[name];
+    assert.ok(s.media.markdown && !s.media.image, `${name}: its media is markdown, a picture with words under it`);
+    const md = fs.readFileSync(path.join(ROOT, '..', s.media.markdown), 'utf8');
+    const pictures = [...md.matchAll(/!\[[^\]]+\]\(([^)\s]+)\)/g)].map((m) => path.posix.join(path.posix.dirname(s.media.markdown), m[1]));
+    assert.equal(pictures.length, 1, `${name}: one picture`);
+    assert.match(pictures[0], /^images\/walkthrough\/[\w-]+\.png$/, `${name}: a picture of its own, not the extension's icon`);
+    const file = path.join(ROOT, '..', pictures[0]);
+    const [w, h] = pngSize(file);
+    assert.ok(w >= 1000 && w <= 1600 && h >= 500 && h <= 1100, `${name}: about the size of Claude Code's pictures (1500 by 985), not ${w} by ${h}`);
+    assert.ok(fs.statSync(file).size < 400 * 1024, `${name}: a picture of a few hundred kilobytes at most`);
+    under[name] = md.replace(/!\[[^\]]*\]\([^)]*\)/, '').trim();
+  }
+  assert.equal(under.start, '', 'Start a conversation shows its picture alone, as Claude Code\'s Open Claude Code');
+  assert.equal(under.chat, 'Claude Code, Codex and OpenCode can help you:\n\n- Explain what code does\n- Fix bugs and errors\n'
+    + '- Write new features\n- Refactor existing code\n- Run terminal commands', 'Chat with the agent lists what the agents can help with, as Claude Code\'s');
+  const saved = /^Your conversations are saved automatically, so you can pick up where you left off\.\n\nYou can also enable the \*\*Ctrl\+N\*\* \/ \*\*Cmd\+N\*\* shortcut for a new conversation in settings \(`([\w.]+)`\)\.$/.exec(under.conversations);
+  assert.ok(saved, 'Find your conversations says they are kept and names the setting of the Ctrl+N shortcut, as Claude Code\'s Session history');
+  /* The setting it names is the one the Ctrl+N keys read, off by default. */
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
+  assert.equal(props[saved[1]] && props[saved[1]].default, false, `${saved[1]} is a setting, off by default`);
+  assert.ok(PKG.contributes.keybindings.some((k) => k.key === 'ctrl+n' && k.mac === 'cmd+n' && k.when.includes(`config.${saved[1]}`)), `the Ctrl+N keys need ${saved[1]}`);
+  /* The button and the keys Start a conversation names: the editor title bar's Agent Tower: Open, and the keys that
+     take an editor's focus to the chat, which both go back to the chat tab used last or start a conversation. */
+  assert.match(steps.start.description, /^Click the Agent Tower button in the top right corner of the editor, or press Ctrl\+Esc \(Cmd\+Esc on macOS, Alt\+Y on Windows\) in an editor, to start a conversation or go back to your last one\.\n/);
+  const open = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.openLastConversation');
+  assert.equal(open.title, 'Agent Tower: Open');
+  assert.ok(PKG.contributes.menus['editor/title'].some((m) => m.command === open.command && /^navigation/.test(m.group)), 'Agent Tower: Open is a button of the editor title bar');
+  const focus = PKG.contributes.keybindings.find((k) => k.command === 'agentTower.chat.focusInput' && k.args === 'editor');
+  assert.deepEqual([focus.linux, focus.mac, focus.win], ['ctrl+escape', 'cmd+escape', 'alt+y']);
+});
