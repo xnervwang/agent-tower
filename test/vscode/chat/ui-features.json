@@ -1301,4 +1301,7 @@
 ,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
   "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-map-task-title", "what": "A background command on a Claude Code conversation's Agent map has the whole description its Bash call was given, as the Claude Code panel shows it, also where the program named the task by the start of it: its row has all of it on one line that the sheet cuts at the row's end with an ellipsis, the row's hover text starts with all of it, and its details are titled with all of it, wrapped, at most three lines shown",
+  "steps": ["claude-map-task-title"], "looks": ["claude-map-task-title-01-list", "claude-map-task-title-02-detail"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

@@ -4956,6 +4956,10 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A background command's row, hover text and details on the Agent map have the whole description its Bash call was
+       given, as the Claude Code panel shows them, the details' title at most three lines, on the stand-in claude
+       program (lib/claude-map-task-title.js). */
+    if (!real && step('claude-map-task-title')) await require('./lib/claude-map-task-title').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
