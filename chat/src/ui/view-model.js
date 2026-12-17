@@ -2802,7 +2802,8 @@ function reduce(s, ev, now) {
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
-        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow, ...(kept ? { windowGuessed: false } : {}) } : s.turn;
+        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
+          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
          conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */

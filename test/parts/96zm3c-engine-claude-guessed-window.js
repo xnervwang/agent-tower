@@ -33,6 +33,11 @@ module.exports = async ({ eq, root }) => {
   const two = reduce('claude', [...turn('T1', 1000, ended('T1', 1000)), ...turn('T2', 3000, [])]);
   eq(calls(two)[1], 'ctx 2% · cost $0.010 · stand-in-1', 'in the next turn the call counts in the window the first turn reported, at once');
 
+  /* The model list comes once the turn has begun, as when the program starts with the conversation's first message. */
+  const late = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, evs[0], listed, ...evs.slice(1)], null, () => 9000);
+  eq(calls(late(turn('T1', 1000, []))), ['stand-in-1'], 'a model list that comes after the turn began gives it no window to count the call in either');
+  eq(calls(late(turn('T1', 1000, ended('T1', 1000)))), ['ctx 2% · stand-in-1'], 'and the call has its share once the program reports the window');
+
   const other = reduce('opencode', turn('T1', 1000, []));
   eq(calls(other)[0].startsWith('ctx 11%'), true, 'an OpenCode page counts in its list\'s window at once, as before');
 };
