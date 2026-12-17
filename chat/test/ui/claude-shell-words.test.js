@@ -122,6 +122,10 @@ test('chat.js writes a shell call\'s command with it on a Claude Code or Codex p
   assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), item\.name !== 'PowerShell'\);/,
     'after the row writes its input as it is');
   assert.match(PAGE, /const shellBox = ccShell \|\| !!monitorCmd;/);
+  /* A Codex page writes the command again without its shell's wrapper, the same way, so that the marks stay. */
+  const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n\s*if \(words\) words\.paint\(entry\.inPre, line, true\);\n\s*else entry\.inPre\.textContent = line;/);
+  assert.doesNotMatch(timeline, /entry\.inShown = line; entry\.inPre\.textContent = line;/);
 });
 
 test('the page loads it after command-odd.js and before chat.js; its marks are the panel\'s', () => {

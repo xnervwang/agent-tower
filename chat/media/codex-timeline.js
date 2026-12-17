@@ -1113,7 +1113,7 @@
       if (shell && entry.outBox && entry.outPre) paintLiveOutput(entry, item);
       /* The command it ran, without the shell's wrapper round it (`bash -lc '…'`), after the card's `$ `. chat.js keeps
          the text it shows for the call's input by the input it came from, so the line goes there, and an open card
-         shows it now. */
+         shows it now, written as every page writes a shell call's command, its programs marked (claude-shell-words.js). */
       /* A command automatic review declined is one row of its own words (autoDeclined). */
       const auto = shell && declinedCommand(item) ? autoDeclined(item, entriesNow().map((e) => e && e.item)) : null;
       if (shell && entry.inPre) {
@@ -1122,7 +1122,12 @@
         const line = declinedCommand(item) && item.outcome !== 'declined' ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
         entry.inputRaw = item.input;
         entry.inputText = line;
-        if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
+        if (entry.open && entry.inShown !== line) {
+          entry.inShown = line;
+          const words = typeof window !== 'undefined' ? window.ClaudeShellWords : null;
+          if (words) words.paint(entry.inPre, line, true);
+          else entry.inPre.textContent = line;
+        }
         /* So does the row's own line, where no read, search or listing names the row. */
         if (entry.name.textContent === 'Shell' && entry.summary.textContent !== line) { entry.summary.textContent = line; entry.summary.title = line; }
       }

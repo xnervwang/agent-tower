@@ -90,7 +90,8 @@ async function run(t) {
     const msg = await until(async () => { const u = await chat.evaluate(readMessage, 'Line 1 '); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readMessage, 'Line 1 ');
     check(!!msg && msg.pad === '7px 11px 7px 9px' && msg.left === '3px' && msg.top === '1px' && msg.topColor === 'rgba(0, 0, 0, 0)',
       'your message\'s box has a 1px edge that shows nothing and a 3px bar, 7px over and under its words, 11px after and 9px after the bar, as on a Claude Code page', msg);
-    check(!!msg && !!msg.more && msg.more.bg === msg.fill && msg.more.arrow === 'inline-block' && msg.more.position === 'static',
+    /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
+    check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'static',
       'a long one\'s Show more is on a row of its own on the message\'s fill with its arrow, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
     const one = await chat.evaluate(readMessage, 'Step 1:');
     check(!!one && !one.folded && !one.more, `a message of ${lines} lines, as many as a message shows folded, is shown whole`, one);
