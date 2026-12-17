@@ -65,6 +65,10 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
   line-height: 15px;
   color: var(--cc-menu-quiet);
 }
+/* The lit mode's line, under the pointer or the keys, a little stronger, as the panel draws it. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .mode-menu .mode-row:is(:hover, :focus-visible, .active) .menu-desc {
+  color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
+}
 /* The icons of the modes not in use in the quiet ink, the mode in use's icon and its check in the strong ink. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
   color: var(--cc-menu-quiet);

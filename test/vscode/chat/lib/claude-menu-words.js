@@ -1,0 +1,167 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The words and marks of a Claude Code conversation's menus as the Claude Code panel's new look has them, in the
+ * window for test/vscode/chat/run.js on the stand-in claude program (helper/claude-stand-in.js) with the profile
+ * claude-menu-words, in Dark Modern and Light Modern. Lengths within half a pixel; each colour compared with the theme's
+ * variables it is worked out from, both resolved in the page.
+ *
+ *   "/" button   its tooltip Show command menu (/)
+ *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
+ *   "/clear"     the program's /clear first, then Clear session under Session
+ *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
+ *   "/term"      Open Claude in Terminal with a 16px prompt at the row's right end
+ *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
+ *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
+ *                page under it once the pointer rests on it, gone once the pointer leaves
+ *
+ * The theme and the channel setting are put back as they were.
+ */
+const path = require('path');
+const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+let PX = 1;
+
+const EDITOR = '#workbench\\.parts\\.editor';
+const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+
+/* In the page: the lit row of the open list, its words' colour, and the colour the page works them out from. */
+function readLit() {
+  const menu = document.getElementById('menu');
+  const row = menu && menu.querySelector('.menu-item.active');
+  if (!row) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1; canvas.height = 1;
+  const cx = canvas.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0, 0, 0, 0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].join(','); };
+  const probe = (value) => { const p = document.createElement('div'); p.style.color = value; row.append(p); const c = getComputedStyle(p).color; p.remove(); return rgba(c); };
+  const d = row.querySelector(':scope > .menu-desc');
+  return { name: (row.querySelector('.menu-name') || {}).textContent || '', words: d ? d.textContent : '', color: d ? rgba(getComputedStyle(d).color) : null,
+    expect: probe('color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong))'), quiet: probe('var(--cc-menu-quiet)') };
+}
+
+/* In the page: the terminal row's prompt and where it sits in its row. */
+function readPrompt() {
+  const row = [...document.querySelectorAll('#menu .menu-item.panel')].find((r) => /Open Claude in Terminal/.test(r.textContent));
+  const svg = row && row.querySelector(':scope > svg.menu-prompt-icon');
+  if (!svg) return { row: !!row, svg: false };
+  const r = row.getBoundingClientRect(), s = svg.getBoundingClientRect();
+  return { row: true, svg: true, width: s.width, height: s.height, right: r.right - s.right, padRight: parseFloat(getComputedStyle(row).paddingRight),
+    stroke: getComputedStyle(svg).strokeWidth, path: (svg.querySelector('path') || {}).getAttribute ? svg.querySelector('path').getAttribute('d') : '' };
+}
+
+/* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
+function readEffort() {
+  const box = document.querySelector('#modelMenu > .model-effort-box');
+  const slider = box && box.querySelector('[role="slider"]');
+  const label = box && box.querySelector('.model-effort-label');
+  const tip = document.querySelector('body > .effort-tip');
+  const b = slider ? slider.getBoundingClientRect() : null;
+  const t = tip ? tip.getBoundingClientRect() : null;
+  return { open: !!box && !document.getElementById('modelMenu').hidden, rowTitle: box ? box.title : '', labelTitle: label ? label.title : null,
+    sliderTitle: slider ? slider.title : null, sliderTip: slider ? slider.dataset.tip || '' : '',
+    slider: b && { left: b.left, right: b.right, bottom: b.bottom }, tip: t && { text: tip.textContent, left: t.left, right: t.right, top: t.top, width: t.width, height: t.height,
+      radius: getComputedStyle(tip).borderTopLeftRadius, border: getComputedStyle(tip).borderTopWidth } };
+}
+
+async function run(t) {
+  const { page, call, check, shot, until, folder, root } = t;
+  PX = await SP.screenPx(page);
+  const k = kit(t);
+  const was = await k.channels();
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const log = path.join(root, 'claude-menu-words.jsonl');
+  let id = '';
+  try {
+    await k.standIn('Stand-in menu words', 'claude-menu-words', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const c = await k.open();
+    id = c.id;
+    const f = c.f;
+    if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+
+    // MW1. The "/" button's tooltip.
+    check(await f.evaluate(() => document.getElementById('slashBtn').title) === 'Show command menu (/)', 'the "/" button\'s tooltip is the panel\'s, Show command menu (/)');
+
+    // MW2. The program's /clear, found by its other names.
+    const rowsOf = (m) => m.sections.flatMap((s) => s.rows.map((r) => `${s.title}: ${r.name}`));
+    const reset = await k.menuFor(f, '/reset', (m) => m.open && rowsOf(m).some((r) => r.startsWith('Slash commands: /clear')));
+    check(!!reset && rowsOf(reset)[0] === 'Slash commands: /clear (reset)' && !rowsOf(reset).some((r) => /Clear session/.test(r)),
+      '"/reset" lists the program\'s /clear alone, under Slash commands, written /clear (reset)', reset && rowsOf(reset));
+    const resetRow = reset && reset.sections[0] && reset.sections[0].rows[0];
+    check(!!resetRow && resetRow.note === 'Start a new session with empty context; loops carry over, and the old one stays in /resume', 'in the program\'s words', resetRow);
+    await shot('menu-words-01-reset', { features: ['claude-menu-words'], part: EDITOR,
+      expect: 'The command menu over the message box with "/reset" typed: one section named Slash commands with one lit row, "/clear (reset)", and beside or under it "Start a new session with empty context; loops carry over, and the old one stays in /resume". No Session section and no Clear session row.' });
+    const clear = await k.menuFor(f, '/clear', (m) => m.open && rowsOf(m).some((r) => /Clear session/.test(r)));
+    const cr = clear ? rowsOf(clear) : [];
+    check(cr[0] === 'Slash commands: /clear' && cr.indexOf('Session: Clear session') > 0, '"/clear" lists the program\'s /clear first, then Clear session under Session', cr);
+
+    // MW3. A command's shorter words for the menu.
+    const review = await k.menuFor(f, '/review', (m) => m.open && rowsOf(m).some((r) => r.endsWith('/review')));
+    const rv = review && review.sections.flatMap((s) => s.rows).find((r) => r.name === '/review');
+    check(!!rv && rv.note === 'Review a pull request', 'the command menu shows the program\'s shorter words for /review', rv);
+
+    // MW4. Open Claude in Terminal's prompt.
+    const term = await k.menuFor(f, '/term', (m) => m.open && rowsOf(m).some((r) => /Open Claude in Terminal/.test(r)));
+    if (check(!!term, '"/term" lists Open Claude in Terminal', term)) {
+      const p = await f.evaluate(readPrompt);
+      check(p.svg && near(p.width, 16) && near(p.height, 16) && near(p.right, p.padRight) && p.stroke === '1.25px',
+        'the row ends with a 16px prompt at its right, drawn in 1.25px strokes', p);
+    }
+
+    for (const [name, idOf, kind] of THEMES) {
+      await theme(idOf);
+      await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
+      // MW5. The lit row's words.
+      const listed = await k.menuFor(f, '/', (m) => m.open && m.sections.length > 2);
+      if (!check(!!listed, `(${name}) "/" opens the command menu`, listed)) continue;
+      let lit = null;
+      for (let i = 0; i < 12; i++) {
+        await f.press('#input', 'ArrowDown');
+        lit = await until(async () => f.evaluate(readLit), 5000, 100);
+        if (lit && lit.words.trim()) break;
+      }
+      check(!!lit && !!lit.words.trim() && lit.color === lit.expect && lit.expect !== lit.quiet,
+        `(${name}) the lit row's words are a little stronger than the others', as the panel lights them`, lit);
+      await shot(`menu-words-0${name === 'dark' ? 2 : 3}-lit-${name}`, { features: ['claude-menu-words'], part: EDITOR,
+        expect: `The command menu in ${idOf}, one row lit on a light fill; the words beside that row's name a little ${name === 'dark' ? 'brighter' : 'darker'} than the words of the other rows. Nothing cut off mid-word in the rows' words.` });
+    }
+    await f.fill('#input', '');
+    await f.press('#input', 'Escape');
+
+    // MW6. The Effort row's tooltips and the slider's tip drawn by the page.
+    await page.mouse.move(5, 5); await f.click('#model');
+    const opened = await until(async () => { const x = await f.evaluate(readEffort); return x.open && x.slider ? x : null; }, 15000, 300);
+    if (check(!!opened, 'the model button opens the popup with Effort\'s slider', opened || await f.evaluate(readEffort))) {
+      check(opened.rowTitle === 'Set how hard the model tries' && !opened.labelTitle && opened.sliderTitle === '' && opened.sliderTip === 'Click or drag to set effort level',
+        'the Effort row says Set how hard the model tries, its label nothing of its own, and the slider gives the browser no tooltip', opened);
+      await f.hover('#modelMenu > .model-effort-box [role="slider"]');
+      const tipped = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? x : null; }, 10000, 200);
+      if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {
+        const tp = tipped.tip, sl = tipped.slider;
+        check(tp.text === 'Click or drag to set effort level' && near(tp.top, sl.bottom + 6) && tp.radius === '8px' && tp.border === '1px'
+          && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= 8 - 0.5),
+        'the tip says Click or drag to set effort level, 6px under the slider, its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);
+        await shot('menu-words-04-effort-tip', { features: ['claude-menu-words'], part: EDITOR,
+          expect: 'The model popup open, the pointer on the Effort slider, and a small rounded box with a thin edge just under the slider saying "Click or drag to set effort level". No second, square system tooltip.' });
+      }
+      await pointerAway(page, f, until);
+      const gone = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? null : x; }, 10000, 200);
+      check(!!gone, 'the tip goes once the pointer leaves the slider', gone);
+    }
+  } finally {
+    await page.keyboard.press('Escape').catch(() => {});
+    await k.close(id);
+    await theme(themeWas).catch(() => {});
+    await k.putBack(was).catch(() => {});
+  }
+}
+
+module.exports = { run, readLit, readPrompt, readEffort };

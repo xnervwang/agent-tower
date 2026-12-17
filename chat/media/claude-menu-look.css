@@ -93,10 +93,37 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-sw
   height: calc(var(--vscode-chat-font-size, 13px) + 2px);
   overflow: hidden;
   line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
+  white-space: nowrap;
 }
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before {
   content: "";
 }
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc) {
   column-gap: 10px;
+}
+/* The lit row's words a little stronger than the others', as the panel draws its lit command's (and as the model menu
+   draws a lit model's line, claude-look.css). */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active :is(.menu-desc, .menu-trail, .menu-effort-now) {
+  color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
+}
+/* The @ list's folder of a file, where it does not fit, cut at its start so that its end stays in view ("…les/"), as
+   the panel cuts it; the mark after it keeps a trailing / at the end. */
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc {
+  direction: rtl;
+  text-align: left;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc::after {
+  content: "\200E";
+}
+/* Open Claude in Terminal's prompt at the row's right end (chat.js promptIcon). */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

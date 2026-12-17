@@ -80,7 +80,7 @@
     const paired = (Array.isArray(commands) ? commands : []).filter((c) => c && typeof c.name === 'string' && c.name)
       .map((c) => ({ c, s: skillOf(c, all) }));
     const used = new Set(paired.map((x) => x.s).filter(Boolean));
-    const rows = paired.filter(({ c }) => holds(typed, `/${c.name}`, c.description, ...(Array.isArray(c.aliases) ? c.aliases : [])))
+    const rows = paired.filter(({ c }) => holds(typed, `/${c.name}`, c.description, c.menuDescription, ...(Array.isArray(c.aliases) ? c.aliases : [])))
       .map(({ c, s }) => ({ kind: 'command', command: c, skill: s }));
     const rest = all.filter((s) => !used.has(s));
     const shown = (s) => text(s.displayName) || s.name;
@@ -222,9 +222,11 @@
       const words = r.kind === 'command' ? button('cl-skill-words cl-option', null, () => { const c = r.command; close(); pick(c); }) : el('div', 'cl-skill-words');
       /* The names in a column of one width, so that the descriptions line up whether or not a row has a state. */
       words.style.gridTemplateColumns = NAME_COLUMN;
-      words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', text(r.kind === 'command' ? r.command.description : s.description)));
+      /* A command's shorter words for the menu where the program gives them (menuDescription), as the panel's. */
+      const said = r.kind === 'command' ? (r.command.menuDescription || r.command.description) : s.description;
+      words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', text(said)));
       if (v) words.append(el('span', 'cl-skill-source', v.source));
-      if (r.kind === 'command' && r.command.description) words.title = r.command.description;
+      if (r.kind === 'command' && said) words.title = said;
       line.append(words);
       if (v) line.append(stateOf(v, name));
       return line;

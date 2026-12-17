@@ -33,5 +33,5 @@ test('the page puts it on the model pill\'s hover and on the efforts in the mode
   assert.match(PAGE, /name: \(at && \(at\.name \|\| at\.value\)\) \|\| value, fixed: O\.effortFixedNote\(o\.fixedBy\) \};/);
   assert.match(PAGE, /\$\{effort && effort\.fixed \? `\\n\$\{effort\.fixed\}` : ''\}/);
   assert.match(PAGE, /if \(e\.fixed\) b\.title = e\.fixed;/);
-  assert.match(PAGE, /effortBox\.title = e\.fixed \|\| '';/);
+  assert.match(PAGE, /effortBox\.title = e\.fixed \|\| \(AGENT === 'Claude Code' \? 'Set how hard the model tries' : ''\);/);
 });

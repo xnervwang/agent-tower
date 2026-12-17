@@ -55,3 +55,19 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
   left: 11px;
   right: 11px;
 }
+
+/* A file picked with @ marked as the panel's new look marks it in its box: a 4px corner on 13% of the link colour,
+   spread 2px to the left and the right only; in a high contrast theme no fill and no edge, the words underlined in
+   the box's ink. */
+body:not([data-agent="Codex"]) .input-marks .mention {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
+  box-shadow: -2px 0 0 color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent),
+    2px 0 0 color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .input-marks .mention {
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: var(--vscode-input-foreground, var(--vscode-foreground));
+}

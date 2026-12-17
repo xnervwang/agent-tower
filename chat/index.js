@@ -1081,8 +1081,9 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does. */
-        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        /* Every agent's page opens this extension's settings, as the Claude Code panel's Settings section does, in the
+           panel's words but on a Codex page. */
+        list.push({ name: 'extension-settings', description: engine === 'codex' ? "Open Agent Tower's settings" : 'Open extension settings', icon: 'gear' });
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the last response to clipboard (/copy 2 for the one before)', icon: 'copy', args: true, over: true },

@@ -5168,6 +5168,10 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The words and marks of a Claude Code conversation's menus as the Claude Code panel's: the program's /clear and
+       its other names, a command's shorter words, the terminal's prompt, the lit row's words, and the Effort row's
+       tooltips with the slider's drawn by the page (lib/claude-menu-words.js). */
+    if (!real && step('claude-menu-words')) await require('./lib/claude-menu-words').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

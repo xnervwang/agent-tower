@@ -38,21 +38,24 @@ const CLEAR = { name: 'clear', description: 'Start a new session', icon: 'clear-
 
 /* ---------- Clear session ---------- */
 
-test('Clear session comes under Session after Export session, with Start a new session beside it, once the host offers it, in place of the program\'s /clear', () => {
+test('Clear session comes under Session after Export session, with Start a new session beside it, once the host offers it, and the program\'s /clear under Slash commands', () => {
   const session = (page, q = '') => C.slashItems(AGENT, page, q, how).filter((c) => c.section === 'Session').map((c) => [c.label, c.note || '']);
   assert.deepEqual(session(PAGE), [['Rewind', 'Code and conversation'], ['Bookmarks', 'Saved responses'], ['Export session', 'Copy or save as text']], 'none while the host offers none');
   assert.deepEqual(session(PAGE.concat([CLEAR])), [['Rewind', 'Code and conversation'], ['Bookmarks', 'Saved responses'], ['Export session', 'Copy or save as text'], ['Clear session', 'Start a new session']]);
   const typed = C.slashItems(AGENT, PAGE.concat([CLEAR]), 'clear', how);
-  assert.deepEqual(typed[0] && [typed[0].section, typed[0].label, typed[0].page], ['Session', 'Clear session', true]);
-  assert.equal(typed.some((c) => c.name === 'clear' && !c.page), false, "the program's /clear is not listed beside it");
+  assert.deepEqual([typed[0].section, typed[0].name, typed[0].page], ['Slash Commands', 'clear', true], "the program's /clear first, as the panel lists it");
+  assert.deepEqual(typed.filter((c) => c.section === 'Session').map((c) => c.label), ['Clear session'], 'then Clear session, under Session after the Slash commands');
+  assert.equal(typed[0].description, AGENT[1].description, "in the program's words");
+  assert.equal(typed.some((c) => c.name === 'clear' && !c.page), false, "both run the page's clear, which stands in for the program's");
   assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'clear', moved: false }), { pick: 0 }, '/clear and Enter runs it here');
   assert.equal(session(PAGE.concat([CLEAR])).some(([label]) => label === 'New session'), false, 'New session still waits for words');
   assert.ok(session(PAGE.concat([CLEAR]), 'new').some(([label]) => label === 'New session'));
 });
 
-test('/reset finds Clear session, lit first, and Enter runs it, as the program names its /clear reset too', () => {
+test('/reset finds the program\'s /clear, written /clear (reset), lit first, and Enter runs it, as the program names its /clear reset too', () => {
   const typed = C.slashItems(AGENT, PAGE.concat([{ ...CLEAR, aliases: ['reset'] }]), 'reset', how);
-  assert.deepEqual(typed[0] && [typed[0].section, typed[0].label, typed[0].page], ['Session', 'Clear session', true]);
+  assert.deepEqual(typed[0] && [typed[0].section, typed[0].name, typed[0].aliasTyped, typed[0].page], ['Slash Commands', 'clear', 'reset', true]);
+  assert.equal(typed.some((c) => c.label === 'Clear session'), false, 'Clear session is found by its own names alone, as the panel\'s');
   assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'reset', moved: false }), { pick: 0 });
 });
 

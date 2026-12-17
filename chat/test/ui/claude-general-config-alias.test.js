@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../media/composer.js');
 
-const PAGE = [{ name: 'extension-settings', description: "Open Agent Tower's settings" },
+const PAGE = [{ name: 'extension-settings', description: 'Open extension settings' },
   { name: 'focus', description: 'Show only your prompts' }];
 const how = { agentName: 'Claude Code' };
 const items = (q) => C.slashItems([], PAGE, q, how);

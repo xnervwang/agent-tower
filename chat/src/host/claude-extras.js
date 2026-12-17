@@ -162,7 +162,9 @@ const COMMANDS = Object.freeze([
   { name: 'effort', kind: 'model', page: 'effort', call: '', program: 'effort', bare: true, description: "Set the model's effort level", icon: 'dashboard' },
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
-  { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  { name: 'feedback', kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  /* /bug a row of its own that opens the same box, listed once words are typed (`filterOnly`), as the panel's. */
+  { name: 'bug', kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
   { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
@@ -1124,7 +1126,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const rows = accountRows();
       accountGiven = accountKey(rows);
       const give = (c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
-        ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}) });
+        ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}),
+        ...(c.filterOnly ? { filterOnly: true } : {}) });
       return [...shown(rows).map(give), ...unlistedNow(rows).map((c) => ({ ...give(c), unlisted: true }))];
     },
     /* /export too, which the page's Export session runs (media/claude-export.js). */

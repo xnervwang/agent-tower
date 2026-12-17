@@ -65,7 +65,8 @@
   function asClaude(c) {
     const toggle = typeof c.toggle === 'boolean';
     return { label: toggle ? String(c.label || c.name) : `/${c.name}`, id: toggle ? c.name : `slash-command-${c.name}`,
-      description: String(c.description || ''), ...(Array.isArray(c.aliases) ? { aliases: c.aliases } : {}), src: c };
+      description: String(c.description || ''), ...(typeof c.menuDescription === 'string' && c.menuDescription ? { menuDescription: c.menuDescription } : {}),
+      ...(Array.isArray(c.aliases) ? { aliases: c.aliases } : {}), src: c };
   }
 
   /*
@@ -170,7 +171,7 @@
       const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
       return codexPanel(kept(theirs), kept(own), query, how);
     }
-    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName);
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName, named(agent));
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -301,9 +302,20 @@
    * command with `page`, `section` and `panel`, and for an action its `action` id, its `label` and its `note`, in the
    * words of the agent named `agentName` where it has its own (AGENT_WORDS).
    */
-  function claudePanel(theirs, own, query, agentName = CLAUDE) {
+  function claudePanel(theirs, own, query, agentName = CLAUDE, program = []) {
     const words = String(query || '').trim();
     const bySection = new Map(CLAUDE_SECTIONS.map((name) => [name, []]));
+    /* The program's /clear under Slash Commands too, in the program's words and by its other names (/reset, /new), as
+       the panel lists it beside Clear session; picking it runs the page's clear, which stands in for it. Clear session
+       is then found by its own names alone, as the panel's is. */
+    const ownClear = agentName === CLAUDE ? own.find((c) => c.name === 'clear' && c.over === true) : null;
+    const theirClear = ownClear ? program.find((c) => c.name === 'clear') : null;
+    if (theirClear) {
+      bySection.get(SLASH_SECTION).push({ c: { ...ownClear, description: String(theirClear.description || ownClear.description || ''),
+        ...(theirClear.menuDescription ? { menuDescription: theirClear.menuDescription } : {}),
+        aliases: [...new Set([...(Array.isArray(theirClear.aliases) ? theirClear.aliases : []), ...(Array.isArray(ownClear.aliases) ? ownClear.aliases : [])])] },
+      page: true, a: null });
+    }
     for (const c of own) {
       const found = Object.prototype.hasOwnProperty.call(CLAUDE_ACTIONS, c.name) ? CLAUDE_ACTIONS[c.name] : null;
       const a = found && (!found.only || found.only === agentName) ? found : null;
@@ -313,7 +325,7 @@
     for (const c of theirs) bySection.get(SLASH_SECTION).push({ c, page: false, a: null });
     /* An action is found by its panel's other names and by the command's own (/undo for /rewind); on another agent's
        page also by the page command's name, which its own menu found it by (/history for Resume session). */
-    const namesOf = (x) => [...(x.a.aliases || []), ...(Array.isArray(x.c.aliases) ? x.c.aliases : []), ...(agentName === CLAUDE ? [] : [x.c.name])];
+    const namesOf = (x) => [...(x.a.aliases || []), ...(Array.isArray(x.c.aliases) && !(theirClear && x.c === ownClear) ? x.c.aliases : []), ...(agentName === CLAUDE ? [] : [x.c.name])];
     const agentWords = Object.prototype.hasOwnProperty.call(AGENT_WORDS, agentName) ? AGENT_WORDS[agentName] : {};
     const wordsOf = (x) => ({ ...x.a, ...(Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name] : {}) });
     const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: wordsOf(x).description,
@@ -324,10 +336,22 @@
       else entries.sort((p, q) => p.src.a.place - q.src.a.place);
       return [name, entries];
     }).filter(([, list]) => list.length);
-    return matchOf().claudeMenu(sections, query).flatMap(([section, list]) => list.slice(0, COMMANDS_SHOWN).map(({ label, src: x }) => ({
-      ...x.c, page: x.page, section, panel: true,
-      ...(x.a ? { action: x.a.id, label, ...(wordsOf(x).note ? { note: wordsOf(x).note } : {}) } : {}),
-    })));
+    return matchOf().claudeMenu(sections, query).flatMap(([section, list]) => list.slice(0, COMMANDS_SHOWN).map(({ label, src: x }) => {
+      const alias = x.a ? '' : aliasTyped(x.c, words);
+      return {
+        ...x.c, page: x.page, section, panel: true,
+        ...(x.a ? { action: x.a.id, label, ...(wordsOf(x).note ? { note: wordsOf(x).note } : {}) } : {}),
+        ...(alias ? { aliasTyped: alias } : {}),
+      };
+    }));
+  }
+
+  /* The other name of a slash command that the words typed begin and its own name does not, which the panel writes
+     after its name ("/clear (reset)"); '' for none. */
+  function aliasTyped(c, words) {
+    const q = String(words || '').toLowerCase().replace(/^\//, '');
+    if (!q || !Array.isArray(c.aliases) || String(c.name || '').toLowerCase().startsWith(q)) return '';
+    return c.aliases.find((a) => typeof a === 'string' && a.toLowerCase().startsWith(q)) || '';
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel and Codex's composer: `{ pick }`, the row lit

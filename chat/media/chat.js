@@ -12308,14 +12308,16 @@
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
-    label.title = 'Click for the next effort level';
+    /* On a Claude Code page the whole row says what effort is, as the panel's Effort row does; the label has no words
+       of its own there. */
+    if (AGENT !== 'Claude Code') label.title = 'Click for the next effort level';
     /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
     if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     /* Where the levels are a slider (a Claude Code or OpenCode page), a row of the list to the keys and a screen reader,
        as the panel's Effort row is (modelRows). */
     if (ES) label.setAttribute('role', 'option');
-    effortBox.title = e.fixed || '';
+    effortBox.title = e.fixed || (AGENT === 'Claude Code' ? 'Set how hard the model tries' : '');
     /* A slider that had the focus has it again once drawn with the level its keys took. */
     const was = document.activeElement;
     const keep = !!(ES && was && effortBox.contains(was) && was.getAttribute && was.getAttribute('role') === 'slider');
@@ -13723,6 +13725,18 @@
   function sectionWords(section) {
     return section === 'Slash Commands' ? 'Slash commands' : section;
   }
+  /* A terminal's prompt, > and a line, drawn 16px as the panel's new look draws its icons: round 1.25px strokes in the
+     row's ink. */
+  function promptIcon() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'menu-prompt-icon');
+    svg.setAttribute('viewBox', '2 2 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M4.625 5.625L9 10L4.625 14.375M10.625 14.375H15.375');
+    svg.append(path);
+    return svg;
+  }
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];
@@ -13749,12 +13763,21 @@
       name.append(el('span', 'menu-effort-now', `(${e.name})`));
       row.classList.add('menu-effort');
       row.append(name, effortSteps(e, takeEffort));
+    } else if (it.action === 'slash_command_terminal' && !it.note && !it.trail) {
+      /* Open Claude in Terminal ends with a terminal's prompt at the right, as the panel's row does. */
+      row.append(matchName('', it.label, q), promptIcon());
     } else if (it.action) {
       /* An action's words beside its name show whole or not at all, as the panel's hints do (claude-menu-look.css). */
       if (!it.trail && it.note) row.dataset.noted = 'hint';
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
-    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
-    row.title = it.description || '';
+    } else {
+      /* The other name typed, after the command's own, as the panel writes "/clear (reset)" (C.slashItems aliasTyped). */
+      const name = matchName('/', it.name, q);
+      if (it.aliasTyped) name.append(` (${it.aliasTyped})`);
+      row.append(name, matchDesc(it.name, it.menuDescription || it.description, q));
+    }
+    /* A command the program gives shorter words for its menu (menuDescription) shows those, as the panel does. */
+    row.title = it.menuDescription || it.description || '';
     out.push(row);
     return out;
   }
