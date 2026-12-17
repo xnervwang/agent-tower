@@ -8,7 +8,8 @@
  * the official panel: the official panel draws each block of a reply as a message of its own, so the context share,
  * the cost and the model stand over each row, a row of words between two calls included, as they stand over each
  * call. From the view model (chat/src/ui/view-model.js rowFigures) and the page's code (chat/media/chat.js), with
- * made-up ids. The rows of the other agents' pages keep the model alone.
+ * made-up ids. The rows of the other agents' pages keep the model alone, an OpenCode page naming it as a Claude Code
+ * page does.
  */
 const fs = require('fs');
 const path = require('path');
@@ -99,11 +100,11 @@ module.exports = async ({ eq, root }) => {
     'a cost that comes while the next reply\'s words are coming goes on those words, the newest row, and not on the calls before them');
 
   /* ---------- the other agents' pages ---------- */
-  for (const [engine, model] of [['opencode', 'claude-opus-5-5 medium'], ['codex', 'claude-opus-5-5 medium']]) {
+  for (const [engine, model] of [['opencode', 'opus-5-5 medium'], ['codex', 'claude-opus-5-5 medium']]) {
     const s = reduce(engine, first);
     const words = s.items.filter((it) => it.kind === 'text' || it.kind === 'reasoning');
     eq(words.slice(1).map((it) => it.rowModel), words.slice(1).map(() => model), `on a page of ${engine} the rows of words and thinking keep the model alone`);
-    eq(s.items.filter((it) => it.kind === 'tool').map((it) => it.callFigures), ['ctx 2% · claude-opus-5-5 medium', 'ctx 2% · claude-opus-5-5 medium', 'ctx 3% · claude-opus-5-5 medium'],
+    eq(s.items.filter((it) => it.kind === 'tool').map((it) => it.callFigures), [`ctx 2% · ${model}`, `ctx 2% · ${model}`, `ctx 3% · ${model}`],
       `on a page of ${engine} the calls keep their figures`);
   }
 
