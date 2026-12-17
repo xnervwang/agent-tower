@@ -15,7 +15,7 @@
  * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
  * higher under 360. The same in Dark Modern and Light Modern. Then a write's card (the turn of
  * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
- * and then two, its change keeping 3.4 em of the panel's box under 400, and no margin under the change, its last block,
+ * and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under the change, its last block,
  * there. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
  * were.
  */
@@ -243,9 +243,10 @@ async function run(t) {
         }
         if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
         const under400 = y.under.split(' ').includes('400');
-        const least = under400 ? chatSize * 0.99 * 3.4 : null;
+        const lines = under400 ? 3.4 : 5.25;
+        const least = chatSize * 0.99 * lines;
         check(y.whole === (under400 ? '3em' : '6em'), `at the view ${round(y.view)}px the folder over the change shows at most ${under400 ? 'its last two lines' : 'its last four lines'} (--whole ${under400 ? '3em' : '6em'})`, y.whole);
-        if (under400) check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least 3.4 em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
+        check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least ${lines} em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
         check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
       }
     }
