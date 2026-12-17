@@ -13,7 +13,8 @@
  *   "/"       the menu's corners 8px and its shadow the menu shadow (none in a high contrast theme); every row's name
  *             in the menu's ink and the words beside it in the menu's quiet ink at full strength (the theme's text
  *             colour in a high contrast theme); a row's words starting min(8.6em, 30vw) + 10px after its name's left
- *             where the name is shorter than that, their lines 2px higher than the font's size
+ *             where the name is shorter than that, their lines 2px higher than the font's size; an action's or a
+ *             switch's words whole or not shown, never cut
  *   "/co"     the lit command's words shown whole, on lines under its name when they do not fit beside it
  *   ArrowDown the lit row on the menu's light fill inside a 1px ring of the focus colour, its name in the menu's ink
  *             and its words in the quiet ink (outside a high contrast theme)
@@ -53,12 +54,25 @@ function readLook() {
       descShown: db.width > 0 && db.top < r.getBoundingClientRect().bottom, from: db.left - nb.left, nameText, em: parseFloat(getComputedStyle(n).fontSize),
       lineHeight: parseFloat(dc.lineHeight), active: r.classList.contains('active') };
   }).filter(Boolean);
+  /* An action's or a switch's words: whole inside the box that clips them, or wholly outside it. */
+  const hints = [...menu.querySelectorAll('.menu-item.slash.panel:is([data-noted="hint"], .menu-switch)')].map((r) => {
+    const d = r.querySelector(':scope > .menu-desc');
+    if (!d || !d.textContent.trim()) return null;
+    const rc = getComputedStyle(r), rb = r.getBoundingClientRect();
+    const box = r.classList.contains('menu-switch') ? d.getBoundingClientRect()
+      : { top: rb.top + parseFloat(rc.paddingTop), bottom: rb.bottom - parseFloat(rc.paddingBottom), right: rb.right - parseFloat(rc.paddingRight) };
+    const range = document.createRange();
+    range.selectNodeContents(d);
+    const t = range.getBoundingClientRect();
+    return { name: ((r.querySelector('.menu-name') || r).textContent || '').trim(), words: d.textContent.trim(),
+      whole: t.right <= box.right + 1 && t.bottom <= box.bottom + 1 && t.top >= box.top - 1, hidden: t.top >= box.bottom - 0.5 };
+  }).filter(Boolean);
   const lit = menu.querySelector('.menu-item.active');
   const lc = lit && getComputedStyle(lit);
   const empty = menu.querySelector('.menu-empty');
   return {
     open: true, kind: menu.dataset.kind, radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(parseFloat),
-    shadow: cs.boxShadow, rows, vw: innerWidth / 100, chatSize: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    shadow: cs.boxShadow, rows, hints, vw: innerWidth / 100, chatSize: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     lit: lit ? { name: ((lit.querySelector('.menu-name') || lit).textContent || '').trim(), bg: rgba(lc.backgroundColor), outline: [parseFloat(lc.outlineWidth), lc.outlineStyle, rgba(lc.outlineColor)],
       offset: parseFloat(lc.outlineOffset), nameColor: rgba(getComputedStyle(lit.querySelector('.menu-name') || lit).color),
       descColor: lit.querySelector('.menu-desc') ? rgba(getComputedStyle(lit.querySelector('.menu-desc')).color) : null,
@@ -118,6 +132,8 @@ async function run(t) {
       check(short.length > 0 && short.every((r) => near(r.from, Math.min(8.6 * r.em, 30 * all.vw) + 10)),
         `(${name}) a short name's words start min(8.6em, 30vw) + 10px after the name's left`, short.slice(0, 6).map((r) => [r.name, r.from, Math.min(8.6 * r.em, 30 * all.vw) + 10]));
       check(all.rows.every((r) => near(r.lineHeight, all.chatSize + 2)), `(${name}) the words' lines are 2px higher than the font's size`, all.rows.slice(0, 4).map((r) => [r.name, r.lineHeight, all.chatSize]));
+
+      check(all.hints.length > 0 && all.hints.every((h) => h.whole || h.hidden), `(${name}) an action's or a switch's words show whole or not at all, never cut`, all.hints);
 
       // ML2. The lit row by the keys.
       await f.press('#input', 'ArrowDown');

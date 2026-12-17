@@ -63,10 +63,10 @@ test('a command name is at least min(8.6em, 30vw) wide and wraps onto up to four
   assert.strictEqual(row['flex-wrap'], 'wrap');
   assert.strictEqual(row['align-items'], 'baseline');
   assert.strictEqual(row['column-gap'], '10px');
-  const name = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-name`);
-  assert.strictEqual(name['min-width'], 'min(8.6em, 30vw)');
+  const name = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel > .menu-name`);
   assert.strictEqual(name['white-space'], 'normal');
   assert.strictEqual(name['-webkit-line-clamp'], '4');
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:has(> .menu-desc) > .menu-name`)['min-width'], 'min(8.6em, 30vw)');
   const words = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc`);
   assert.strictEqual(words.flex, '1 1 8em');
   assert.strictEqual(words['min-width'], '3em');
@@ -93,4 +93,13 @@ test('the lit command\'s words are shown whole, under its name when they do not 
   assert.strictEqual(d['white-space'], 'normal');
   assert.strictEqual(d['-webkit-line-clamp'], '5');
   assert.strictEqual(d.display, '-webkit-box');
+});
+
+test('a switch\'s words show whole or not at all, its switch staying on the name\'s line', () => {
+  const d = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc`);
+  assert.strictEqual(d.display, 'flex');
+  assert.strictEqual(d['flex-wrap'], 'wrap');
+  assert.strictEqual(d.overflow, 'hidden');
+  assert.strictEqual(d.height, d['line-height']);
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before`).content, '""');
 });

@@ -36,22 +36,25 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash
    of the view in a narrow one) and wrapped onto up to four lines rather than cut, the words 10px after it on the
    name's baseline, 2px higher than the font's size a line, cut with an ellipsis down to 3em and put under the name when
    even that does not fit. An action's words (data-noted="hint", chat.js panelRow) show whole or not at all: words that
-   do not fit after the name go to a line the row clips away. A switch's row keeps its own layout. */
+   do not fit after the name go to a line the row clips away; a switch's words (Ultracode's Run workflows), between
+   its name and its switch, go to a line of their own box that it clips away, as a switch's name wraps too. */
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch):has(> .menu-desc) {
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-name {
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
-  min-width: min(8.6em, 30vw);
   flex-shrink: 1;
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:has(> .menu-desc) > .menu-name {
+  min-width: min(8.6em, 30vw);
 }
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc {
   flex: 1 1 8em;
@@ -75,4 +78,16 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.active:
   flex-basis: auto;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(var(--vscode-chat-font-size, 13px) + 2px);
+  overflow: hidden;
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before {
+  content: "";
 }
