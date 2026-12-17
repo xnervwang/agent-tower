@@ -1017,6 +1017,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
      summary. null for none. */
   let compacted = null;
+  /* Why the program refused the compaction asked for last (a status message's compact_error), until its reply of its own
+     making that says so has come: that reply is drawn as a reply, as the Claude Code panel draws it, not as a line. */
+  let refusedCompaction = '';
   const streamed = new Set();
   /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
      named, which its deltas belong to. */
@@ -1221,8 +1224,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const onAssistant = (msg, out, at) => {
     const m = msg.message || {};
     const key = `${msg.parent_tool_use_id || ''}:${m.id || ''}`;
-    /* The output of a command the program ran itself comes as a reply of its own making: a line, not a reply. */
-    if (!msg.parent_tool_use_id && (typeof msg.local_command_source === 'string' || (msg.local_command_run && typeof msg.local_command_run === 'object'))) {
+    /* The output of a command the program ran itself comes as a reply of its own making: a line, not a reply. The words a
+       refused /compact gets are a reply. */
+    const refusal = !!refusedCompaction && !msg.parent_tool_use_id && typeof msg.local_command_source === 'string'
+      && localText(msg.local_command_source) === refusedCompaction;
+    if (refusal) refusedCompaction = '';
+    if (!refusal && !msg.parent_tool_use_id && (typeof msg.local_command_source === 'string' || (msg.local_command_run && typeof msg.local_command_run === 'object'))) {
       const run = msg.local_command_run && typeof msg.local_command_run === 'object' ? msg.local_command_run : {};
       const ev = localCommandOf(typeof msg.local_command_source === 'string' ? msg.local_command_source : userText(m.content),
         { command: run.command, args: run.args, id: msg.uuid, at });
@@ -1558,6 +1565,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running', at });
+    } else if (s === 'status' && msg.compact_result === 'failed' && typeof msg.compact_error === 'string' && msg.compact_error.trim()) {
+      refusedCompaction = msg.compact_error.trim();
     } else if (s === 'compact_boundary') {
       /* It waits for its summary (feed()), at the time the compaction ended. */
       compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata), at };

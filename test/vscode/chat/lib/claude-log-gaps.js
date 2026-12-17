@@ -9,7 +9,9 @@
  * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box of
  * your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
  * reader only, and not in its OUT box. Then, after a first reply, an Artifact call (stand-in-turns/claude-log-gaps-artifact.js)
- * reads "Created: Open artifact ↗" in its body over its output, the link in code type, not in the row's head; and /copy
+ * reads "Created: Open artifact ↗" in its body over its output, the link in code type, not in the row's head; a /compact
+ * the program refuses (stand-in-turns/claude-log-gaps-compact.js) says "Not enough messages to compact." as a reply, its
+ * time row first and a copy button, not as a grey line; and /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, nothing over the message box. Then, in
  * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
  *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
@@ -32,6 +34,7 @@ const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const COPIED = 'Copied to clipboard (5 characters, 1 line)';
 const DENY_WORDS = 'Change only the first line instead';
 const ARTIFACT_URL = require('../helper/stand-in-turns/claude-log-gaps-artifact').ART.url;
+const { REFUSED } = require('../helper/stand-in-turns/claude-log-gaps-compact');
 
 /* In the page: puts the rows in, reads them, and leaves them in for the shot (lgClear takes them out). */
 function lgBuild() {
@@ -172,6 +175,21 @@ function lgArtifact() {
     lineFont: line ? getComputedStyle(line).fontFamily : '', open: row.classList.contains('open') };
 }
 
+/* In the page: the last reply whose words are `words`, how it is drawn, and whether a grey line says them instead. */
+function lgReply(words) {
+  const replies = [...document.querySelectorAll('#log .msg.reply')].filter((e) => e.textContent.includes(words) && e.getClientRects().length);
+  const r = replies[replies.length - 1];
+  const line = [...document.querySelectorAll('#log .notice.level-local')].some((e) => e.textContent.includes(words) && e.getClientRects().length);
+  if (!r) return { reply: false, line };
+  const text = r.querySelector('.md') || r;
+  const probe = (value) => { const p = document.createElement('div'); p.style.cssText = `position:absolute;visibility:hidden;color:${value}`; r.append(p); const v = getComputedStyle(p).color; p.remove(); return v; };
+  const timeRow = r.querySelector('.meta');
+  const copy = r.querySelector('.reply-copy') || (r.nextElementSibling && r.nextElementSibling.querySelector ? r.nextElementSibling.querySelector('.reply-copy') : null);
+  return { reply: true, line, color: getComputedStyle(text).color, ink: probe('var(--vscode-foreground)'), quiet: probe('var(--at-ink-quiet)'),
+    left: text.getBoundingClientRect().left - document.getElementById('log').getBoundingClientRect().left, timeFirst: !!timeRow && !!(timeRow.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING),
+    copy: !!copy, classes: r.className };
+}
+
 /* t: { page, call, check, shot, until } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -209,15 +227,30 @@ async function run(t) {
     await c.send('Reply with the single word READY');
     check(!!(await c.ended('READY')), 'the stand-in answers a first message', await c.state().catch(() => null));
 
-    // LG1. /copy leaves a grey line in the log, each time.
-    await c.send('/copy');
+    // LG1. /copy leaves a grey line in the log, each time. Enter on the command menu's row puts "/copy " in the box (it
+    // takes words); a second Enter, once the menu is shut, sends it.
+    const copyOnce = async () => {
+      await c.f.fill('#input', '/copy');
+      await c.f.press('#input', 'Enter');
+      await until(async () => ((await c.f.evaluate(() => { const m = document.getElementById('menu'); return !m || m.hidden || !m.getClientRects().length; }).catch(() => false)) ? true : null), 10000, 100);
+      if ((await c.f.evaluate(() => document.getElementById('input').value).catch(() => '')).trim()) await c.f.press('#input', 'Enter');
+    };
+    await call('await vscode.env.clipboard.writeText(""); return true;');
+    await copyOnce();
     const one = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.some((l) => l.includes(COPIED)) ? r : null; }, 15000, 200);
     check(!!one && one.notes.every((n) => !n.includes('Copied to clipboard')), `/copy leaves "${COPIED}" as a grey line in the log and nothing over the message box`, one || await c.f.evaluate(lgCopied).catch(() => null));
-    await c.send('/copy');
+    await copyOnce();
     const two = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.filter((l) => l.includes(COPIED)).length === 2 ? r : null; }, 15000, 200);
     check(!!two, 'a second /copy leaves a second line', two || await c.f.evaluate(lgCopied).catch(() => null));
     const copied = await call('return vscode.env.clipboard.readText();');
     check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
+
+    // LG10. A /compact the program refuses is a reply, not a grey line.
+    await c.send('[turn:claude-log-gaps-compact] Compact now.');
+    check(!!(await c.ended(REFUSED)), 'the stand-in refuses the compaction', await c.state().catch(() => null));
+    const no = await until(async () => { const x = await c.f.evaluate(lgReply, REFUSED).catch(() => null); return x && x.reply ? x : null; }, 15000, 200) || await c.f.evaluate(lgReply, REFUSED).catch(() => null);
+    check(!!no && no.reply && !no.line && no.color !== no.quiet && no.timeFirst && no.copy,
+      `"${REFUSED}" is a reply with its time row first and a copy button, in the reply's ink (${no && no.color}), not a grey line`, no);
 
     // LG9. An Artifact call's link is in its body, over its output, after what the call did.
     await c.send('[turn:claude-log-gaps-artifact] Make the totals page.');

@@ -126,6 +126,25 @@ module.exports = async ({ ok, bad, eq, root }) => {
     eq(O.otherStyle(lines[0]), 'line', 'drawn as the grey line of a command the program ran itself');
   } else bad('the view model has an initial state');
 
+  /* A /compact the program refuses ("Not enough messages to compact."): its words are a reply, as the Claude Code panel
+     draws them, not the grey line of a command's output; another command's output stays a line. */
+  const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper'));
+  let seq = 0;
+  const m = M.createMapper({ now: () => 1000, durable: () => [], newTurnId: () => `own-${++seq}`, claudeDir: () => '' });
+  const SID = '5e4d3c2b-1a09-4f8e-9d7c-6b5a4f3e2d1c';
+  const said = 'Not enough messages to compact.';
+  const syn = (text, uuid, run) => ({ type: 'assistant', message: { model: '<synthetic>', id: `syn-${uuid}`, role: 'assistant', content: [{ type: 'text', text }] }, parent_tool_use_id: null,
+    local_command_source: `<local-command-stdout>${text}</local-command-stdout>`, ...(run ? { local_command_run: run } : {}), session_id: SID, uuid });
+  m.startTurn('t-compact');
+  const evs = [
+    { type: 'system', subtype: 'status', status: 'compacting', session_id: SID, uuid: 'st-1' },
+    { type: 'system', subtype: 'status', status: null, compact_result: 'failed', compact_error: said, session_id: SID, uuid: 'st-2' },
+    syn(said, 'lc-1'),
+    syn('Total cost: $0.12', 'lc-2', { command: 'cost', args: '' }),
+  ].flatMap((x) => m.feed(x));
+  eq(evs.filter((e) => e.type === 'text').map((e) => e.delta), [said], 'the words of a refused /compact are a reply');
+  eq(evs.filter((e) => e.type === 'other' && e.kind === 'localCommand').map((e) => e.title), ['Total cost: $0.12'], 'and not a line; another command\'s output still is');
+
   const ide = require(path.join(root, 'chat', 'src', 'host', 'claude-ide.js'));
   const vscode = { window: { activeNotebookEditor: { notebook: { uri: 'nb' } } } };
   const r = await ide.executeCode(vscode, 'print(1)', { removals: { current: Promise.resolve() }, jupyter: () => Promise.reject(new Error('not installed')) });
