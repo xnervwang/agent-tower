@@ -559,6 +559,13 @@ const shareWindow = (s, turn) => {
   const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
   return own > 0 ? own : turn.contextWindow;
 };
+/* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
+   Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
+   the agent reports one, a call waits for it (callShares), as Claude Code Plus writes no share without a window. */
+const callWindow = (s, turn) => {
+  const w = shareWindow(s, turn);
+  return turn.windowGuessed && w === turn.contextWindow ? 0 : w;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -642,7 +649,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, callWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -698,10 +705,10 @@ function figuresPatch(s, id, figures) {
    (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
-  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0) || !(callWindow(s, turn) > 0)) return s;
   for (const it of s.items) {
     if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
-    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, callWindow(s, turn)) }, s.engine);
     s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
@@ -1044,6 +1051,7 @@ function startTurn(s, id, at, effort) {
       effort: typeof effort === 'string' ? effort : '',
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
+      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && reportedFirst(s),
       tools: {},
       others: [],
       costUsd: 0,
@@ -2718,6 +2726,7 @@ function reduce(s, ev, now) {
           turn: {
             ...s.turn,
             contextWindow: win || s.turn.contextWindow,
+            ...(win ? { windowGuessed: false } : {}),
             contextUsed: used,
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
@@ -2819,7 +2828,8 @@ function reduce(s, ev, now) {
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
-        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
+        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
+          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
          conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */

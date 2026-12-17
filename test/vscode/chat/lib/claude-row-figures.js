@@ -11,7 +11,8 @@
  *   a thought, words and a command         the thinking row and the words have the command's, "ctx 15% · stand-in-1"
  *   the reply that ends the turn           its line has the turn's figures, the row's own are not shown
  *   words and a Read in the next turn      the words have the cost so far, as the Read has
- * (chat/src/ui/view-model.js rowFigures, chat/media/chat.js callFiguresInto and thoughtModelInto), each figure in the
+ * (chat/src/ui/view-model.js rowFigures, chat/media/chat.js callFiguresInto and thoughtModelInto; on a reply's and a
+ * call's line in the box of its stamp, media/claude-time-line.css), each figure in the
  * ink, size and opacity of its row's time, in Dark 2026, Light 2026 and Default High Contrast; at 346 and 393 pixels
  * wide the rows' lines wrap between their figures, each figure whole and nothing past the log's column.
  * The channel setting, the theme, the layout and the tab are put back as they were.
@@ -44,17 +45,20 @@ function readRows() {
     const call = row.matches('.tool');
     const line = thinking ? row.querySelector(':scope > summary') : row.querySelector(':scope > .meta');
     if (!line) continue;
+    /* A reply's or a call's line holds its time and figures in one box, its stamp (chat.js metaRow); a thinking row's
+       summary holds them itself. */
+    const box = line.querySelector(':scope > .stamp') || line;
     const head = row.querySelector(':scope > .tool-head');
     const label = thinking ? 'thinking' : call ? `${(head.querySelector('.tool-name') || {}).textContent || ''} ${(head.querySelector('.tool-summary') || {}).textContent || ''}`.trim()
       : ((row.querySelector(':scope > .md') || {}).textContent || '').trim();
-    const figs = line.querySelector(':scope > .call-figures');
-    const time = line.querySelector(':scope > .time');
+    const figs = box.querySelector(':scope > .call-figures');
+    const time = box.querySelector(':scope > .time');
     const parts = figs && shown(figs) ? [...figs.querySelectorAll(':scope > :is(.fig, .dur)')].filter(shown) : [];
-    const reach = [...line.querySelectorAll(':scope > :is(.time, .elapsed), :scope > .call-figures > :is(.fig, .dur)')].filter(shown).flatMap((e) => [...e.getClientRects()]).filter((b) => b.width > 0);
+    const reach = [...box.querySelectorAll(':scope > :is(.time, .elapsed), :scope > .call-figures > :is(.fig, .dur)')].filter(shown).flatMap((e) => [...e.getClientRects()]).filter((b) => b.width > 0);
     rows.push({
       kind: thinking ? 'thinking' : call ? 'call' : 'words', label,
       figures: figs && shown(figs) ? figs.textContent.replace(/\s+/g, ' ').trim() : '',
-      turn: ((line.querySelector(':scope > .figures') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+      turn: ((box.querySelector(':scope > .figures') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
       parts: parts.map((p) => ({ text: p.textContent, ...style(p, row), lines: lines(p) })),
       time: time && shown(time) ? style(time, row) : null,
       left: reach.length ? Math.min(...reach.map((b) => b.left)) : null, right: reach.length ? Math.max(...reach.map((b) => b.right)) : null,
