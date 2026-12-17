@@ -53,15 +53,28 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   margin-top: 2px;
   margin-bottom: 0;
 }
+/* Its scroll bar is drawn from these rules rather than as the page's standard bar (claude-scrollbar-colors.css sets a
+   scrollbar-color on the body, which would draw a bar with arrows at its ends): 8px wide, its thumb 2px inside it with
+   round ends, in the page's slider colours. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form {
+  scrollbar-color: auto;
+}
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form::-webkit-scrollbar-thumb {
+  background-color: var(--vscode-scrollbarSlider-background);
   background-clip: padding-box;
   border: 2px solid transparent;
   border-radius: 4px;
   min-height: 24px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form::-webkit-scrollbar-thumb:hover {
+  background-color: var(--vscode-scrollbarSlider-hoverBackground);
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form::-webkit-scrollbar-thumb:active {
+  background-color: var(--vscode-scrollbarSlider-activeBackground);
 }
 /* With more of the box above or below what shows, its hairline there is drawn in the quiet ink (the theme's contrast
    border in a high contrast theme) and its words fade out over 16px there. */
