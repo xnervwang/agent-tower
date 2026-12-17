@@ -64,7 +64,7 @@ function readExact() {
   return out;
 }
 
-/* t: { page, call, check, shot, until, folder, root } */
+/* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
   const { call, check, shot, until } = t;
   const { EXACT: TURN } = C.turnOf('claude-card-exact');
