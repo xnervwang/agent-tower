@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A shell call's row on a Codex page with the marks a Claude Code page draws on it, for test/vscode/chat/run.js on the
- * fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up
- * turn posted to its page the way the extension posts one.
+ * On a Codex page a shell call's row carries the marks a Claude Code page draws on it. The step, run by
+ * test/vscode/chat/run.js on the fake backend, opens a new Codex conversation in a tab on the stand-in app-server
+ * (lib/cx-timeline-rows.js) and posts a made-up turn to its page the way the extension posts one.
  *
  *   cx-cx101shared4  a failed command's exit code at the right of its row as the panel's failure pill, on a fill, its
  *                    words whole, on the line of the command's first line and clear of the command; a command of one
@@ -21,8 +21,8 @@ const cx = require('./cx-timeline-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the shell call's row whose command has `words` in it, its exit code's look, its input row's marks, and
-   the boxes of the odd characters in its command. */
+/* Finds the shell call row whose command contains `words`, and reads its exit code's look, the marks on its input
+   rows and the boxes round the unusual characters in its command. */
 function readShellMarks(words) {
   const t = [...document.querySelectorAll('#log .tool.cc-shell')].find((n) => (n.querySelector('.tool-in pre') || {}).textContent && n.querySelector('.tool-in pre').textContent.includes(words));
   if (!t) return null;
@@ -82,7 +82,7 @@ async function run(t) {
       'a failed command\'s exit code is the panel\'s failure pill on a fill, its words whole, on the line of the command\'s first line and clear of the command', f && f.exit);
     const w = await chat.evaluate(readShellMarks, 'October totals');
     check(!!w && w.oneLine && !!w.arrow && w.arrow.position === 'absolute' && w.arrow.bg !== 'rgba(0, 0, 0, 0)',
-      'a command of one line that wraps marks the rows after its first with an arrow, as on a Claude Code page', w);
+      'a one-line command that wraps marks each row after the first with an arrow, as on a Claude Code page', w);
     const o = await chat.evaluate(readShellMarks, 'abc');
     /* Fails for a box that does not show, and for one so heavy that it crowds the letters beside it (over 2px). */
     check(!!o && o.odd.length >= 1 && o.odd.every((x) => parseFloat(x.outline) > 0 && parseFloat(x.outline) <= 2 && x.style !== 'none' && x.color !== 'rgba(0, 0, 0, 0)'),

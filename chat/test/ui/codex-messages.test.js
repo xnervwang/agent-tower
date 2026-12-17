@@ -670,7 +670,7 @@ test('a picture in a Codex message box is the page\'s chip, named as the Claude 
   assert.match(PAGE, /if \(img\.name !== 'image\.png'\) return img\.name;/, 'a pasted one is Image');
 });
 
-test('a paste that went with a Codex message is the page\'s chip of a file, named by its first words', () => {
+test('a paste sent with a Codex message is drawn as the page\'s file chip, named by its first words', () => {
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user') };
   entry.box = el('div', 'user-box');

@@ -425,7 +425,7 @@ async function reasoningIcons(t, chat) {
   await slash(t, chat, 'reasoning');
   const lit = await until(() => chat.evaluate(readReasoning).then((r) => (r.row && r.row.lit ? r : null)), 5000);
   check(!!lit && lit.row.lead.cls === 'cx-slash-mark' && brain(lit.row.lead) && lit.row.lead.color === lit.row.color,
-    'lit by "/reasoning", its brain is in the lit row\'s own colour', lit);
+    'once "/reasoning" highlights the row, its brain takes the row\'s own colour', lit);
   await page.keyboard.press('Enter');
   const list = await until(() => chat.evaluate(readReasoning).then((r) => (r.list && r.list.length ? r : null)), 5000);
   check(!!list && list.list.length === 3 && list.list.every((x) => x.lead.cls === 'cx-pop-mark' && brain(x.lead) && x.lead.color === x.words && x.codicons === 0
@@ -499,8 +499,6 @@ async function pageStep(t) {
   check(!shared.modelCut && shared.level.length > 0 && shared.level.every((x) => Math.abs(x.off) <= Math.max(1, px)) && shared.modelLabel === 'Switch model or effort',
     'the model button\'s name is whole, the button level with the other buttons on its line, and read out as Switch model or effort', shared);
 
-  /* The model button's effort: in the quiet ink at rest, in the colour of the model's name under the pointer and while
-     the model's menu is open, as a Claude Code page has it. */
   const inks = () => chat.evaluate(() => {
     const model = document.getElementById('model');
     const effort = model && model.querySelector('.model-effort');
@@ -520,12 +518,12 @@ async function pageStep(t) {
   if (open && open.open && (await inks() || {}).open) await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const shut = (await until(async () => { const x = await inks(); return x && !x.open && x.effort !== x.name ? x : null; }, 5000)) || await inks();
   check(!!rest && rest.effort !== rest.name && !!hot && hot.effort === hot.name && !!open && open.open && open.effort === open.name && !!shut && !shut.open && shut.effort === rest.effort,
-    "the model button's effort is in the quiet ink at rest, and in the colour of the model's name under the pointer and while the model's menu is open, as a Claude Code page has it", { rest, hot, open, shut });
+    "the model button's effort is in the quiet ink at rest, and takes the colour of the model's name under the pointer and while the model's menu is open, as on a Claude Code page", { rest, hot, open, shut });
 
-  /* A page as narrow as a side bar 262 pixels wide, where the Claude Code panel keeps its information, Focus view and
-     sound buttons on its buttons' line under the model's name: so does this page, IDE context going up to the model's
-     line where the panel's selection chip goes, and the context ring after the model's name where the buttons' line
-     has no room for it. */
+  /* Narrows the page to a 262-pixel side bar. There the Claude Code panel keeps its information, Focus view and sound
+     buttons on the buttons' line under the model's name, and this page should too, with IDE context moved up to the
+     model's line (where the panel puts its selection chip) and the context ring after the model's name when the
+     buttons' line has no room for it. */
   const narrowRow = await until(() => chat.evaluate(async (w) => {
     const html = document.documentElement;
     html.style.width = `${w}px`;
@@ -548,7 +546,7 @@ async function pageStep(t) {
     return out.lines.length === 2 && up[0] === 'model' && up.every((x) => ['model', 'ring', 'ideCtx'].includes(x)) && down[0] === 'attach'
       && down[down.length - 1] === 'send' && ['infoBtn', 'focusBtn', 'sound'].every((x) => down.includes(x)) && !past.length ? out : null;
   }, 262).catch(() => null), 5000);
-  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, IDE context and the context ring on the model\'s line, nothing past the box, as the Claude Code panel keeps them',
+  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, as on the Claude Code panel; IDE context and the context ring are on the model\'s line, and nothing runs past the box',
     narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}`)));
   if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}"`);
   await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; });
@@ -632,7 +630,7 @@ async function pageStep(t) {
   check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is out of sight while the pointer is off the card, and the pointer goes through it', brief(looks));
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
-  check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and takes the pointer', brief(hovered));
+  check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and responds to the pointer', brief(hovered));
   const cross = hovered && hovered.cross;
   const crossOf = cross && ICONS.against(cross.svg, 'remove');
   check(!!crossOf && crossOf.same && cross.text === '' && cross.hitSelf && standsOut(cross.color, cross.ground)
@@ -649,7 +647,7 @@ async function pageStep(t) {
   await chat.fill('#input', '');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
   const again = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
-  /* The × takes the pointer once the pointer is on the card. */
+  /* Hover the card first: its × takes clicks only while the pointer is on the card. */
   if (again) await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   if (again) await chat.click('#dock .att-paste .att-remove, #composer .att-paste .att-remove');
   const taken = await until(() => read().then((r) => (!r.cards ? r : null)), 5000);

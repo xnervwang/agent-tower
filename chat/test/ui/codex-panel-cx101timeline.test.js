@@ -4,24 +4,25 @@
 
 'use strict';
 /*
- * A Codex page draws these rows and cards of its log as Codex's own page draws them:
+ * A Codex page draws these rows and cards of its log the way Codex's own page does:
  *
- *   the change card's Undo     while a press is under way, Codex's spinner in place of its arrow: a ring at 30% under
- *                              an arc, 14px, turning once in 2 s in 60 steps, still where motion is reduced
- *                              (media/codex-timeline.css, over the codicon media/codex-undo.js puts there)
- *   View changes               under the pointer, the theme's colour of a list row under the pointer, its 8% edge kept;
- *                              the only ring round it is the keyboard's focus ring every page has (media/chat.css)
- *   a blocked turn's           the status line while they are made starts with Codex's hand, 16px, 8px before the
- *   suggestions                words; each suggestion with Codex's arrow curving round to the right, in its 20px frame
- *                              (media/codex-timeline.js paintRecourse)
- *   automatic review           how many actions it denied, beside Worked for, after Codex's shield with a prompt in it,
- *                              16px (media/codex-composer.js foldRow)
- *   Hook feedback              a link: a click opens the Codex settings at Hooks (codexHooksSettings, which the host's
- *                              part of the page answers, src/host/codex-hooks.js), its dim words with no line under
- *                              them, a ring round it only from the keyboard's focus
+ *   the change card's Undo     while a press is under way, Codex's 14px spinner replaces its arrow: a ring at 30%
+ *                              opacity under an arc, turning once every 2 s in 60 steps and standing still where motion
+ *                              is reduced (media/codex-timeline.css, drawn over the codicon media/codex-undo.js puts there)
+ *   View changes               takes the theme's list hover background under the pointer and keeps its edge, the text
+ *                              colour at 8%; the only ring round it is the keyboard focus ring every page has
+ *                              (media/chat.css)
+ *   a blocked turn's           the status line shown while they are being made starts with Codex's 16px hand, 8px
+ *   suggestions                before the words; each suggestion starts with Codex's arrow curving round to the right,
+ *                              in its 20px frame (media/codex-timeline.js paintRecourse)
+ *   automatic review           the number of actions it denied, beside Worked for, after Codex's 16px shield with a
+ *                              prompt in it (media/codex-composer.js foldRow)
+ *   Hook feedback              a link that opens the Codex settings at Hooks (codexHooksSettings, which the host side
+ *                              of the page answers in src/host/codex-hooks.js). Its dim words have no underline, and
+ *                              only keyboard focus draws a ring round it
  *
- * Each icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js,
- * which the window steps read the page against too).
+ * Each icon is checked against Codex's viewBox, the number of its paths and a digest of their data
+ * (test/vscode/chat/lib/cx-icons.js, which the window steps also use to check the page).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,14 +46,14 @@ function isOfficial(svg, key, what) {
   const want = OFFICIAL[key];
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
-  assert.equal(digest(d.paths), want.digest, `${what}: the paths Codex's page draws`);
+  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty or a stub of 20 characters or fewer`);
+  assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
 }
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The declarations of each rule whose selector list is `sel`, in the order they stand. */
+/* The declarations of each rule whose selector list is `sel`, in source order. */
 function rules(css, sel) {
   return [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
 }
@@ -61,14 +62,14 @@ function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].trim() : null;
 }
-/* The markup a constant of a source holds, its pieces joined. */
+/* The markup that constant `name` in `src` holds, with its string pieces joined. */
 function constant(src, name) {
   const m = new RegExp(`const ${name} = ((?:'[^']*'(?:\\s*\\+\\s*)?)+);`).exec(src);
   assert.ok(m, `${name} in its source`);
   return [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1]).join('');
 }
 
-/* ---- a page of elements enough for the timeline's part ---- */
+/* ---- a stand-in page for the timeline code ---- */
 
 function fakeEl(tag = 'div') {
   const e = {
@@ -107,7 +108,7 @@ const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = c
 const icon = (n) => el('span', `codicon codicon-${n}`);
 const findIn = (node, re) => { if (re.test(node.className)) return node; for (const c of node.children) { const f = findIn(c, re); if (f) return f; } return null; };
 const allIn = (node, re, out = []) => { if (re.test(node.className)) out.push(node); for (const c of node.children) allIn(c, re, out); return out; };
-/* An event `type` on `node` alone: whether a listener stopped it, and whether one kept its default. */
+/* Fires event `type` on `node` only, and reports whether a listener stopped it and whether one prevented its default. */
 const fire = (node, type) => {
   const seen = { stopped: false, prevented: false };
   const ev = { type, target: node, stopPropagation() { seen.stopped = true; }, preventDefault() { seen.prevented = true; } };
@@ -122,7 +123,7 @@ const page = (entries) => {
   const p = CT.create({ el, icon, entries, head: () => null, now: () => 5000, api: { postMessage: (m) => posted.push(m) } });
   return { p, posted, log };
 };
-/* An other row as chat.js builds one: its head with its words, and its body with the detail. */
+/* Builds an "other" row the way chat.js does: a head with its name and summary, and a body with the detail. */
 function otherRow(item) {
   const r = { item, el: el('div', 'tool other tl'), head: el('div', 'tool-head'), name: el('span', 'tool-name'), summary: el('span', 'tool-summary') };
   r.head.append(r.name, r.summary);
@@ -137,9 +138,9 @@ const recourseItem = (recourse, state) => ({ kind: 'other', otherKind: 'safetyRe
 
 /* ---- the change card ---- */
 
-test("Undo's icon while a press is under way is Codex's spinner, 14px, turning once in 2 s in 60 steps, still where motion is reduced", () => {
+test("while a press is under way Undo shows Codex's 14px spinner, which turns once every 2 s in 60 steps and stands still where motion is reduced", () => {
   const b = CU.buttonOf(true, true, { action: 'undo', check: { action: 'undo', ok: true }, pending: true });
-  assert.deepEqual([b.icon, b.spin], ['loading', true], 'the button has the codicon the spinner is drawn over, marked to spin');
+  assert.deepEqual([b.icon, b.spin], ['loading', true], 'the button has the codicon that the spinner is drawn over, with the spin modifier');
   const before = rule(TL, `${CARD} .changes-undo .codicon-loading::before`);
   assert.ok(before, 'a rule drawing over the codicon');
   assert.equal(value(before, 'content'), "''");
@@ -150,36 +151,36 @@ test("Undo's icon while a press is under way is Codex's spinner, 14px, turning o
   for (const prop of ['mask', '-webkit-mask']) {
     const svg = maskSvg(value(before, prop));
     isOfficial(svg, 'spinner', `the spinner (${prop})`);
-    assert.match(svg, /<path opacity='\.3' d='/, 'its ring drawn at 30%, under the arc');
+    assert.match(svg, /<path opacity='\.3' d='/, 'its ring at 30% opacity, under the arc');
     assert.match(value(before, prop), /\) center \/ 14px 14px no-repeat$/);
   }
   const [spin, ...rest] = rules(TL, `${CARD} .changes-undo .codicon-loading.codicon-modifier-spin`);
-  assert.equal(value(spin, 'animation'), 'codicon-spin 2s steps(60, end) infinite', 'once round in 2 s, in 60 steps');
+  assert.equal(value(spin, 'animation'), 'codicon-spin 2s steps(60, end) infinite', 'one turn every 2 s, in 60 steps');
   /* The codicons' sheet gives codicon-loading its own time and easing with !important, which only !important beats. */
   const CODICONS = fs.readFileSync(require.resolve('@vscode/codicons/dist/codicon.css'), 'utf8');
   assert.match(CODICONS, /\.codicon-loading \{\s*animation-duration: 1s !important;\s*animation-timing-function: [^;]+ !important/, 'what the codicons\' sheet gives the spinner');
   assert.equal(value(spin, 'animation-duration'), '2s !important');
   assert.equal(value(spin, 'animation-timing-function'), 'steps(60, end) !important');
-  assert.deepEqual(rest.map((r) => value(r, 'animation')), ['none'], 'still where motion is reduced');
+  assert.deepEqual(rest.map((r) => value(r, 'animation')), ['none'], 'no animation where motion is reduced');
   assert.match(TL, /@media \(prefers-reduced-motion: reduce\) \{\n\s+body\.cx-tl #log \.changes-card \.changes-undo \.codicon-loading\.codicon-modifier-spin \{\n\s+animation: none;/);
   assert.equal(value(rule(TL, `body.vscode-reduce-motion.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin`), 'animation'), 'none',
-    'nor where VS Code reduces motion');
+    'and none where VS Code reduces motion');
 });
 
-test("View changes under the pointer has the theme's colour of a list row under the pointer, its edge kept, and no ring of its own", () => {
+test("View changes under the pointer takes the theme's list hover background, keeps its edge and has no ring of its own", () => {
   const hover = rules(TL, `${CARD} .changes-view:hover`);
   assert.equal(hover.length, 1);
   assert.equal(value(hover[0], 'background'), 'var(--vscode-list-hoverBackground)', 'as Codex\'s panel takes it in VS Code, in every theme');
   assert.equal(value(hover[0], 'border-color'), 'color-mix(in srgb, var(--vscode-foreground) 8%, transparent)');
   assert.equal(rule(TL, 'body.vscode-light.cx-tl #log .changes-card .changes-view:hover'), null, 'no fill of its own for light themes');
-  assert.doesNotMatch(TL, /\.changes-view(?::[\w-]+)*\s*(?:,[^{]*)?\{[^}]*\boutline\b/, 'nothing of the card rings it');
+  assert.doesNotMatch(TL, /\.changes-view(?::[\w-]+)*\s*(?:,[^{]*)?\{[^}]*\boutline\b/, 'no rule of the card gives it an outline');
   assert.match(CHAT, /button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible \{\n\s+outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n\s+outline-offset: 1px;/,
-    'the ring round it is every page\'s ring of the keyboard\'s focus');
+    'its ring is the keyboard focus ring every page has');
 });
 
 /* ---- a blocked turn's suggestions ---- */
 
-test("a blocked turn's status line starts with Codex's hand, 16px, 8px before the words", () => {
+test("a blocked turn's status line starts with Codex's 16px hand, 8px before the words", () => {
   isOfficial(constant(TLJS, 'RECOURSE_HAND_SVG'), 'hand', 'the hand');
   assert.deepEqual([drawing(constant(TLJS, 'RECOURSE_HAND_SVG')).width, drawing(constant(TLJS, 'RECOURSE_HAND_SVG')).height], ['16', '16']);
   const row = otherRow(recourseItem({ domain: 'bio', schemaVersion: 1, status: 'loading' }, 'running'));
@@ -199,7 +200,7 @@ test("a blocked turn's status line starts with Codex's hand, 16px, 8px before th
   assert.equal(rule(TL, '.cx-recourse-loading .codicon'), null);
 });
 
-test("each suggestion starts with Codex's arrow curving round to the right, in its 20px frame, moving 2px on under the pointer", () => {
+test("each suggestion starts with Codex's arrow curving round to the right, in its 20px frame, and the arrow moves 2px right under the pointer", () => {
   isOfficial(constant(TLJS, 'RECOURSE_ARROW_SVG'), 'recourseArrow', 'the arrow');
   assert.deepEqual([drawing(constant(TLJS, 'RECOURSE_ARROW_SVG')).width, drawing(constant(TLJS, 'RECOURSE_ARROW_SVG')).height], ['20', '20']);
   const row = otherRow(recourseItem({ domain: 'bio', schemaVersion: 1, status: 'result', topic: 'biological_agent_growth_or_production', source: 'user_request',
@@ -224,7 +225,7 @@ test("each suggestion starts with Codex's arrow curving round to the right, in i
 
 /* ---- automatic review's denied actions ---- */
 
-test("how many actions automatic review denied comes after Codex's shield with a prompt in it, 16px", () => {
+test("the number of actions automatic review denied comes after Codex's 16px shield with a prompt in it", () => {
   const svg = constant(CXJS, 'DENIED_SVG');
   isOfficial(svg, 'denied', 'the shield');
   assert.deepEqual([drawing(svg).width, drawing(svg).height], ['16', '16']);
@@ -246,18 +247,18 @@ test('Hook feedback is a link that opens the Codex settings at Hooks, and only t
   const link = findIn(entry.el, /\bcx-hook-link\b/);
   assert.ok(link, 'Hook feedback');
   assert.equal(link.tagName, 'A', 'a link, as on Codex\'s page');
-  assert.equal(link.getAttribute('href'), '#', 'one the keys can reach');
+  assert.equal(link.getAttribute('href'), '#', 'so the keyboard can reach it');
   assert.equal(link.textContent, 'Hook feedback');
-  assert.ok(findIn(link, /\bcx-hook-anchor\b/), 'its hook icon in it');
+  assert.ok(findIn(link, /\bcx-hook-anchor\b/), 'the hook icon is inside the link');
   const folded = entry.el.classList.contains('cx-folded');
   const before = posted.length;
   const seen = fire(link, 'click');
   assert.deepEqual(posted.slice(before), [{ type: 'codexHooksSettings' }], 'the page asks for the hooks\' settings');
-  assert.deepEqual(seen, { stopped: true, prevented: true }, 'and the click goes no further: not to the feedback, which would fold, nor to the log, which opens links');
+  assert.deepEqual(seen, { stopped: true, prevented: true }, 'and the click stops there, so it neither folds the feedback nor reaches the log, which opens links');
   assert.equal(entry.el.classList.contains('cx-folded'), folded);
 });
 
-test('the host answers it by opening the Codex settings at Hooks for the page\'s conversation', async () => {
+test('the host answers the page\'s codexHooksSettings request by opening the Codex settings at Hooks for that page\'s conversation', async () => {
   const ran = [];
   const vscode = { commands: { executeCommand: (...a) => { ran.push(a); return Promise.resolve(); } } };
   const part = createCodexHooks({ conversation: { id: 'thr-1', cwd: '/w' }, engine: () => null, post() {}, vscode });
@@ -268,7 +269,7 @@ test('the host answers it by opening the Codex settings at Hooks for the page\'s
   assert.deepEqual(ran[0][1], { sessionId: 'thr-1', section: 'hooks' });
 });
 
-test('as a link it keeps its dim words with no line under them, lit under the pointer, ringed only by the keyboard\'s focus', () => {
+test('the link keeps its dim words without an underline, lights them under the pointer, and shows a ring only for keyboard focus', () => {
   const link = rule(TL, '.cx-hook-link');
   assert.deepEqual([value(link, 'color'), value(link, 'text-decoration'), value(link, 'cursor')], ['inherit', 'none', 'pointer']);
   const hover = rule(TL, '.cx-hook-link:hover');
@@ -276,5 +277,5 @@ test('as a link it keeps its dim words with no line under them, lit under the po
   assert.equal(value(rule(TL, '.cx-hook-link:focus'), 'outline'), 'none', 'a click leaves no ring');
   const ring = rule(TL, '.cx-hook-link:focus-visible');
   assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['1px solid var(--vscode-focusBorder)', '1px']);
-  assert.ok(TL.indexOf('.cx-hook-link:focus {') < TL.indexOf('.cx-hook-link:focus-visible {'), 'the keyboard\'s ring after, so that it wins');
+  assert.ok(TL.indexOf('.cx-hook-link:focus {') < TL.indexOf('.cx-hook-link:focus-visible {'), 'the keyboard focus rule comes after, so it wins');
 });

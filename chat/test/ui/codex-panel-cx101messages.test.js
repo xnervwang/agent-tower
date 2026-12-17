@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * The long paste's card and the cards' × on a Codex page (media/codex-messages.js, media/codex-messages.css), as
+ * The card for a long paste, and the × on each card, on a Codex page (media/codex-messages.js, media/codex-messages.css), as
  * Codex's own panel draws them:
  *
- *   - the card over the message box carries Codex's pasted-text mark (four corners round two lines), drawn over its
- *     codicon at 24px in its 40px square, and once its file is written it is a shade lighter under the pointer, as
- *     Codex's card is under the button that opens it;
- *   - a message that went with a long paste shows it as Codex's panel shows a pasted file on a message of a
- *     conversation on this computer: a file the message went with, named by the paste's first words, with no card of
- *     its own, so it is the page's own chip of a file and none of the message box's card rules reach it;
- *   - each card's × (a paste's, a file range's, a whole file's) lets the pointer through until it shows, as Codex's
- *     does (its remove button is pointer-events-none until the card is hovered or focused, or always where nothing can
- *     hover).
+ *   - the card over the message box has Codex's pasted-text mark (four corners round two lines), drawn over its
+ *     codicon at 24px in its 40px square. Once its file is written, the card turns a shade lighter under the pointer,
+ *     as Codex's card does under the button that opens it;
+ *   - a message sent with a long paste shows the paste the way Codex's panel shows a pasted file on a message in a
+ *     local conversation: as an attached file named by the paste's first words, with no card of its own. It is the
+ *     page's usual file chip, and none of the message box's card rules apply to it;
+ *   - the × on each card (a paste, a file range or a whole file) lets the pointer through until it shows, as Codex's
+ *     does (its remove button ignores the pointer until the card is hovered or focused; on a device that cannot hover
+ *     it takes the pointer all the time).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -109,14 +109,14 @@ test('the paste card over the message box carries Codex\'s pasted-text mark at 2
   }
 });
 
-test('once its file is written the card is a shade lighter under the pointer, over its own fill', () => {
+test('once its file is written, the card under the pointer gets a hover shade over its own fill', () => {
   const hover = decls(`${CARD}.opens:hover`);
   assert.match(hover.background || '', /^linear-gradient\(color-mix\(in oklab, var\(--vscode-list-hoverBackground\) 30%, transparent\), color-mix\(in oklab, var\(--vscode-list-hoverBackground\) 30%, transparent\)\),\s+color-mix\(in oklab, var\(--vscode-foreground\) 6%, transparent\)$/,
     'Codex\'s hover shade, 30% of the list\'s hover colour, over the card\'s 6% fill');
-  assert.equal(decls(CARD).background, 'color-mix(in oklab, var(--vscode-foreground) 6%, transparent)', 'the fill it lies over is the card\'s');
+  assert.equal(decls(CARD).background, 'color-mix(in oklab, var(--vscode-foreground) 6%, transparent)', 'the shade lies over the card\'s own 6% fill');
 });
 
-test('a message that went with a long paste shows it as a file it went with, named by the paste\'s first words', () => {
+test('a message sent with a long paste shows the paste as an attached file named by its first words', () => {
   const cm = M.create({ el, icon, api: { postMessage() {} } });
   const asked = [];
   const card = (a) => { asked.push(a); const c = el('span', `att-card att-${a.kind}`); c.append(icon('file'), el('span', 'att-name', a.name)); return c; };
@@ -125,7 +125,7 @@ test('a message that went with a long paste shows it as a file it went with, nam
     { kind: 'paste', name: 'row 1: totals row 2: refunds…', path: '/h/scratch/w/t/attachments/u/Pasted text.txt' }, { kind: 'paste', name: '  ', path: '/h/p/Pasted text.txt' }], card);
   assert.deepEqual(asked, [{ kind: 'file', name: 'budgets.py', path: '/w/budgets.py' },
     { kind: 'file', name: 'row 1: totals row 2: refunds…', path: '/h/scratch/w/t/attachments/u/Pasted text.txt' }, { kind: 'file', name: 'Pasted text', path: '/h/p/Pasted text.txt' }],
-  'the page\'s own chip of a file draws each paste, by its first words, "Pasted text" for one with none');
+  'each paste is drawn as the page\'s file chip, named by its first words, or "Pasted text" when it has none');
   const [file, paste, blank] = att.children;
   assert.equal(file.className, 'att-card att-file');
   assert.equal(paste.className, 'att-card att-file cx-sent-paste', 'a file\'s chip, marked as a paste');
@@ -134,7 +134,7 @@ test('a message that went with a long paste shows it as a file it went with, nam
   assert.equal(blank.textContent, 'Pasted text');
 });
 
-test('none of the message box card\'s rules reaches a message\'s chip of a paste', () => {
+test('no rule of the message box\'s paste card reaches the chip of a paste on a message', () => {
   for (const r of rules()) {
     for (const s of r.selectors) {
       assert.ok(!/cx-sent-paste/.test(s), `no rule of its own: ${s}`);
@@ -144,7 +144,7 @@ test('none of the message box card\'s rules reaches a message\'s chip of a paste
   }
 });
 
-test('each card\'s × lets the pointer through until it shows, and takes it once it does', () => {
+test('the × on each card lets the pointer through until it shows, and takes the pointer once it shows', () => {
   const cases = [
     { name: 'a paste\'s', base: 'body[data-agent="Codex"] #attachments .att-paste .att-remove',
       shown: [`${CARD}:hover .att-remove`, `${CARD}:focus-within .att-remove`] },
@@ -154,15 +154,15 @@ test('each card\'s × lets the pointer through until it shows, and takes it once
   ];
   for (const c of cases) {
     const base = decls(c.base);
-    assert.equal(base.opacity, '0', `${c.name} × is out of sight`);
-    assert.equal(base['pointer-events'], 'none', `${c.name} × lets the pointer through while out of sight`);
+    assert.equal(base.opacity, '0', `${c.name} × is hidden`);
+    assert.equal(base['pointer-events'], 'none', `${c.name} × lets the pointer through while hidden`);
     for (const s of c.shown) {
       const d = decls(s);
       assert.equal(d.opacity, '1', `${c.name} × shows: ${s}`);
       assert.equal(d['pointer-events'], 'auto', `${c.name} × takes the pointer once it shows: ${s}`);
     }
     const touch = decls(c.base, '(hover: none)');
-    assert.equal(touch.opacity, '1', `${c.name} × shows all along where nothing can hover`);
-    assert.equal(touch['pointer-events'], 'auto', `${c.name} × takes the pointer all along where nothing can hover`);
+    assert.equal(touch.opacity, '1', `${c.name} × always shows on a device that cannot hover`);
+    assert.equal(touch['pointer-events'], 'auto', `${c.name} × always takes the pointer on a device that cannot hover`);
   }
 });

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * More of the parts a Codex page shares with the other agents' pages, drawn as a Claude Code page draws them, for
- * test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
- * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
+ * More of the parts a Codex page shares with the other agents' pages (the first set is in cx-cx101shared.js) and draws as a
+ * Claude Code page does, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the
+ * stand-in app-server (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared2  a stopped turn's Interrupted whole on its line, its ring level with the word; a patch row's
  *                    change in one column in a box narrower than the side-by-side width, whatever it removes; your
@@ -25,7 +25,7 @@ const cx = require('./cx-timeline-rows');
 const { toolCallOf } = require(path.join(ROOT, 'src', 'engines', 'codex', 'mapper.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The width from which a change's row draws it side by side (chat/media/claude-row-sides.js WIDE). */
+/* The width at which a call row starts drawing its change side by side (chat/media/claude-row-sides.js WIDE). */
 const WIDE = 1200;
 
 /* In the page: the Interrupted row's type, where its word is drawn against the row, and how far the middle of the ring
@@ -46,15 +46,15 @@ function readStopped() {
     ringOff: word && Number.isFinite(ringMid) ? Math.round(Math.abs(ringMid - (word.top + word.bottom) / 2) * 10) / 10 : null };
 }
 
-/* In the page: each change box of a call's row, its width and whether it is drawn side by side. */
+/* Reads each change box in a call's row: its width and whether it is drawn side by side. */
 function readSides() {
   return [...document.querySelectorAll('#log .tool .tool-diff')].filter((b) => b.getClientRects().length > 0).map((b) => ({
     width: Math.round(b.getBoundingClientRect().width), split: !!b.querySelector('.diff-split'), rows: b.querySelectorAll('.diff-row').length,
   }));
 }
 
-/* In the page: your last message, its box, its words' ink against the strong ink, its time against its first line,
-   and its fold. */
+/* Reads your last message: its box, its text colour and the strong ink to compare it with, where its time sits
+   beside its first line, and its fold. */
 function readUser() {
   const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
   if (!m) return null;
@@ -70,7 +70,7 @@ function readUser() {
   probe.remove();
   const r = (n) => (n ? n.getBoundingClientRect() : null);
   const bs = box ? getComputedStyle(box) : null;
-  /* The first line of the words: the top of a range over their first character. */
+  /* The top of the text's first line, from a range over its first character. */
   let first = null;
   if (bubble && bubble.firstChild) {
     const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
@@ -92,7 +92,7 @@ function readUser() {
   };
 }
 
-/* In the page: each Read row's name, its file's words, whether they are a link and their colour. */
+/* Reads each Read row: the file name it shows, whether that is a link, and its colour. */
 function readReads() {
   return [...document.querySelectorAll('#log .tool')].filter((t) => (t.querySelector('.tool-name') || {}).textContent === 'Read').map((t) => {
     const s = t.querySelector('.tool-summary');
@@ -100,7 +100,7 @@ function readReads() {
   });
 }
 
-/* In the page: the first command row's box of its command, its fill, width and where its command starts. */
+/* Reads the box holding the first command row's command: its fill, its width and where the command starts. */
 function readShell() {
   const t = [...document.querySelectorAll('#log .tool')].find((n) => (n.querySelector('.tool-name') || {}).textContent === 'Shell');
   if (!t) return null;
@@ -109,14 +109,14 @@ function readShell() {
   return { cls: t.className, inCls: inBox ? inBox.className : null, bg: cs ? cs.backgroundColor : null, width: inBox ? Math.round(inBox.getBoundingClientRect().width) : null };
 }
 
-/* In the page: each reply's table, its width and the width of the reply's words. */
+/* Reads each reply's table: its width and the width of the reply's text. */
 function readTables() {
   return [...document.querySelectorAll('#log .msg.reply .md table')].map((t) => ({ width: Math.round(t.getBoundingClientRect().width),
     words: Math.round((t.closest('.md') || t).getBoundingClientRect().width) }));
 }
 
-/* In the page: the last reply's words, the turn's change card and its box, and the reply's actions, each its top,
-   bottom and left; whether the card is in the reply and before the actions. */
+/* Reads the top, bottom and left of the last reply's text, the turn's change card and its box, and the reply's
+   actions, and whether the card is inside the reply and before the actions. */
 function readCard() {
   const card = document.querySelector('#log .changes-card');
   if (!card) return null;
@@ -143,7 +143,7 @@ async function run(t) {
     const now = Date.now();
     const at = (s) => now - 120000 + s * 1000;
 
-    /* A turn you stopped: Interrupted as a Claude Code page writes it. */
+    /* A turn you stopped ends with Interrupted, as on a Claude Code page. */
     await post(cx.viewOf([
       { type: 'userMessage', text: 'Count the rows.', at: at(1) }, { type: 'turnStart', turnId: 'i1', at: at(1) },
       { type: 'text', delta: 'Counting the rows now.', at: at(2) }, { type: 'turnEnd', turnId: 'i1', reason: 'aborted', at: at(3) },
@@ -156,7 +156,7 @@ async function run(t) {
     await shot('cxs2-1-interrupted', { features: ['codex interrupted size'], part: EDITOR,
       expect: 'A Codex conversation: "Count the rows." answered "Counting the rows now.", then a row with a small hollow ring at its left and the word "Interrupted" a little smaller than the reply\'s words.' });
 
-    /* In a tab narrower than the side-by-side width, an edit that adds and removes lines in one column. */
+    /* In a tab narrower than the side-by-side width, an edit that adds and removes lines is drawn in one column. */
     await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.5 }, { size: 0.5 }] }); return true;').catch(() => {});
     await sleep(600);
     const edit = toolCallOf({ type: 'fileChange', id: 'sd1', status: 'completed', changes: [
@@ -176,9 +176,10 @@ async function run(t) {
     check(!!box && box.width < WIDE && !box.split, `in a box narrower than ${WIDE}px the change that adds and removes a line is in one column, as on a Claude Code page`, sides);
     await cx.pointerAway(chat);
     await shot('cxs2-2-one-column', { features: ['codex change box sides'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide, "Round the total." and a row of an edit of budget.py open on its lines: the removed line on a red fill and the added line on a green fill one under the other, in a single column, not side by side.' });
+      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide, "Round the total." and an edit row for budget.py, expanded to show its lines: the removed line on a red fill and the added line on a green fill, one under the other in a single column.' });
 
-    /* Your long message folded, its words, its time in the narrow tab; a read row; a command row; a small table. */
+    /* Your long message (folded, its text colour, its time in the narrow tab), then a read row, a command row and a
+       small table. */
     await call('const f = vscode.workspace.workspaceFolders; return !!(f && f[0]);');
     fs.writeFileSync(path.join(folder, 'report.py'), 'print("report")\n');
     const long = Array.from({ length: 31 }, (_, i) => `Line ${i + 1} of the plan: check the October rows and the November rows.`).join('\n');
@@ -194,11 +195,11 @@ async function run(t) {
     const user = await until(async () => { const u = await chat.evaluate(readUser); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readUser);
     check(!!user && user.folded && !!user.more && user.more.position === 'static' && user.more.top >= user.clipBottom - 1,
       'your long message is folded with Show more on a row of its own under the faded lines, not over them, as on a Claude Code page', user);
-    check(!!user && user.ink === user.strong, "its words in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
+    check(!!user && user.ink === user.strong, "its text is in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
     check(!!user && user.timeTop != null && user.firstTop != null && user.timeTop < user.firstBottom && user.timeBottom > user.firstTop,
       'in a tab about half the window wide its time is at the start of its first line, not on a line of its own', user);
     const reads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
-    /* As Codex names a read's file, by its path from the folder the command ran in. */
+    /* Codex names a read's file by its path relative to the folder the command ran in. */
     const relRead = { id: 'rd2', name: 'shell', input: { command: "/bin/bash -lc 'cat report.py'", cwd: folder, commandActions: [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }] } };
     const shell = await chat.evaluate(readShell);
     const tables = await chat.evaluate(readTables);

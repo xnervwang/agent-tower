@@ -4,16 +4,17 @@
 
 'use strict';
 /*
- * Reasoning's icon on a Codex page is the one Codex's own page draws, with the same path in the same frame: Codex's
- * brain, 16px.
+ * Reasoning's icon on a Codex page is the 16px brain Codex's own page draws, with the same SVG path and viewBox.
  *
- *   Reasoning's list     each effort's row led by the brain in a 16px place, in the colour of the row's words with no
- *                        shade of its own, as Codex's menu rows draw their leading icons
+ *   Reasoning's list     each effort's row starts with the brain in a 16px slot. It takes the colour of the row's
+ *                        text and has no shading of its own, as the leading icons of Codex's menu rows do
  *                        (media/codex-chrome.js reasoningRows, BRAIN_MARK; media/codex-chrome.css .cx-reasoning)
- *   the slash menu       its Reasoning row led by the brain in the codicon's place, 16px, in the colour that menu gives
- *                        the icons of its other rows and the lit row's own once it is lit (slashRow; .cx-slash-mark)
+ *   the slash menu       its Reasoning row starts with the brain in place of the light bulb codicon, 16px, in the
+ *                        colour that menu gives the icons of its other rows, or in the highlighted row's colour when
+ *                        the row is highlighted (slashRow; .cx-slash-mark)
  *
- * The icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js).
+ * The icon is checked against Codex's viewBox, the number of its paths and a digest of their data
+ * (test/vscode/chat/lib/cx-icons.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +35,7 @@ function isOfficial(svg, key, what) {
   assert.ok(want, `${what}: ${key} is one of Codex's icons`);
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.equal(digest(d.paths), want.digest, `${what}: the paths Codex's page draws`);
+  assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   assert.match(svg, /^<svg [^>]*aria-hidden="true"/, `${what}: hidden from a screen reader`);
   return d;
@@ -165,17 +166,17 @@ const elems = (n) => n.children.filter((c) => c.nodeType === 1);
 
 /* ---- the brain ---- */
 
-test("Reasoning's icon is Codex's brain, 16px, and every row of Reasoning's list is led by it", () => {
+test("Reasoning's icon is Codex's 16px brain, and each row of Reasoning's list starts with it", () => {
   const d = isOfficial(CH.BRAIN_MARK, 'brain', "Reasoning's brain");
   assert.deepEqual([d.width, d.height], ['16', '16']);
-  assert.match(CH.BRAIN_MARK, /fill="currentColor"/, 'in the colour of the words around it');
+  assert.match(CH.BRAIN_MARK, /fill="currentColor"/, 'in the colour of the text around it');
   const rows = CH.reasoningRows(EFFORTS.options[0]);
   assert.deepEqual(rows.map((r) => [r.effort, r.mark === CH.BRAIN_MARK]), [['low', true], ['medium', true], ['high', true]]);
 });
 
 /* ---- Reasoning's list ---- */
 
-test("the opened Reasoning list leads each row with Codex's brain, and has no codicon", () => withPage({}, (p) => {
+test("each row of the opened Reasoning list starts with Codex's brain and has no codicon", () => withPage({}, (p) => {
   p.hear(EFFORTS);
   assert.equal(p.chrome.slashPick({ name: 'reasoning', page: true }), true);
   const box = p.pops()[0];
@@ -184,7 +185,7 @@ test("the opened Reasoning list leads each row with Codex's brain, and has no co
   assert.equal(items.length, 3);
   for (const b of items) {
     const lead = elems(b)[0];
-    assert.equal(lead.className, 'cx-pop-mark', 'the brain leads the row');
+    assert.equal(lead.className, 'cx-pop-mark', 'the brain comes first in the row');
     isOfficial(lead.innerHTML, 'brain', 'the drawn brain');
   }
   assert.equal(box.querySelector('.codicon'), null, 'no codicon, neither the light bulb nor a check');
@@ -196,9 +197,9 @@ test("chat.js leads a page command's slash row with its icon before codex-chrome
   assert.match(PAGE, /if \(grouped \|\| it\.page\) row\.append\(it\.page \? icon\(it\.icon \|\| 'symbol-event'\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
 });
 
-test("the slash menu's Reasoning row is led by Codex's brain in the codicon's place; the other rows keep theirs", () => withPage({}, (p) => {
+test("the slash menu's Reasoning row starts with Codex's brain in place of the codicon; other rows keep their codicons", () => withPage({}, (p) => {
   p.hear(EFFORTS);
-  /* A slash menu row as chat.js draws a page command's: its icon, its name and its description, then slashRow. */
+  /* Builds a page command's slash menu row the way chat.js does (icon, name, description) and passes it to slashRow. */
   const row = (it) => {
     const r = p.el('div', 'menu-item slash page');
     r.append(p.el('i', `codicon codicon-${it.icon}`), p.el('span', 'menu-name', it.name), p.el('span', 'menu-desc', it.description));
@@ -207,13 +208,13 @@ test("the slash menu's Reasoning row is led by Codex's brain in the codicon's pl
   };
   const r = row({ name: 'reasoning', page: true, description: 'Change the reasoning effort', icon: 'lightbulb' });
   const lead = elems(r)[0];
-  assert.equal(lead.className, 'cx-slash-mark', 'the brain leads the row');
+  assert.equal(lead.className, 'cx-slash-mark', 'the brain comes first in the row');
   isOfficial(lead.innerHTML, 'brain', 'the drawn brain');
   assert.equal(r.querySelector('.codicon-lightbulb'), null, 'no light bulb');
-  assert.deepEqual(r.querySelectorAll('.codicon').map((c) => c.className), ['codicon codicon-chevron-right'], 'only the › of a row that opens a list of its own');
-  assert.equal(r.querySelector('.menu-desc').textContent, 'Medium', 'its words the effort in use, as before');
+  assert.deepEqual(r.querySelectorAll('.codicon').map((c) => c.className), ['codicon codicon-chevron-right'], 'only the › that marks a row opening its own list');
+  assert.equal(r.querySelector('.menu-desc').textContent, 'Medium', 'its description is the effort in use');
   p.chrome.slashRow({ name: 'reasoning', page: true }, r);
-  assert.deepEqual([elems(r)[0].className, r.querySelectorAll('.cx-slash-mark').length], ['cx-slash-mark', 1], 'a second pass leaves the one brain where it is');
+  assert.deepEqual([elems(r)[0].className, r.querySelectorAll('.cx-slash-mark').length], ['cx-slash-mark', 1], 'a second call to slashRow adds no second brain');
   const other = row({ name: 'compact', page: true, description: 'Summarize the conversation', icon: 'fold' });
   assert.equal(elems(other)[0].className, 'codicon codicon-fold', 'another command keeps its codicon');
   assert.equal(other.querySelector('.cx-slash-mark'), null);
@@ -226,14 +227,14 @@ test('codex-chrome.css: the brain 16px in both places; the slash menu\'s in the 
   assert.ok(box, 'one rule sizes the two');
   for (const [prop, v] of [['flex', 'none'], ['display', 'inline-flex'], ['align-items', 'center'], ['justify-content', 'center'], ['width', '16px'], ['height', '16px']]) assert.equal(value(box, prop), v, prop);
   assert.match(rule(CHROME, '.cx-pop.cx-reasoning .cx-pop-mark svg, #menu .menu-item.slash .cx-slash-mark svg') || '', /display: block;/);
-  /* The menu's other rows' icons, as chat.css draws them: the quiet ink, the lit row's own colour once lit. */
+  /* chat.css draws the icons of the menu's other rows in the muted colour, and in the row's own colour once highlighted. */
   assert.equal(value(rule(SHARED, '.menu-item .codicon'), 'color'), 'var(--muted)');
   assert.equal(value(rule(SHARED, '.menu-item.active .codicon'), 'color'), 'inherit');
   assert.equal(value(rule(CHROME, '#menu .menu-item.slash .cx-slash-mark'), 'color'), 'var(--muted)');
   assert.equal(value(rule(CHROME, '#menu .menu-item.slash.active .cx-slash-mark'), 'color'), 'inherit');
   const own = [...CHROME.matchAll(/(^|\n)([^{}\n][^{}]*)\{([^}]*)\}/g)].filter((m) => /\.cx-slash-mark|\.cx-reasoning \.cx-pop-mark/.test(m[2]));
   assert.ok(own.length >= 4);
-  assert.deepEqual(own.filter((m) => /\.cx-reasoning \.cx-pop-mark/.test(m[2]) && /opacity|color/.test(m[3])).map((m) => m[2]), [], 'nothing shades the list\'s brain: the row\'s words\' colour');
+  assert.deepEqual(own.filter((m) => /\.cx-reasoning \.cx-pop-mark/.test(m[2]) && /opacity|color/.test(m[3])).map((m) => m[2]), [], 'no rule sets the opacity or colour of the list\'s brain, so it takes the colour of the row\'s text');
   assert.deepEqual(own.filter((m) => /opacity/.test(m[3])).map((m) => m[2]), [], 'no rule dims the brain');
   assert.deepEqual(own.filter((m) => /[+~]/.test(m[2].replace(/\/\*[\s\S]*?\*\//g, ''))).map((m) => m[2]), [], 'no sibling selector');
 });

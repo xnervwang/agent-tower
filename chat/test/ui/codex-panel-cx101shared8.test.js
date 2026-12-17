@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * A Codex page's request card draws the lines of its change as the other pages' cards do: the fills of a line added
- * and removed (media/claude-look.css, from the formulas media/chat.css gives the other pages), and a long line cut with
- * its words (media/chat.js CARD_CUT and drawChange, media/claude-card-cut.css). Its call rows keep their own fills and
- * do not cut their lines.
+ * On a Codex page the request card draws the lines of its change the way the cards on the Claude Code and OpenCode
+ * pages do: added and removed lines get the same fills (media/claude-look.css, from the formulas media/chat.css gives
+ * the other pages), and a long line is cut short with a note saying how many characters are left out (media/chat.js
+ * CARD_CUT and drawChange, media/claude-card-cut.css). The page's call rows keep their own fills and do not cut their
+ * lines.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +21,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const PAGE = read('chat.js');
 
-/* The parts of selector list `head` between its commas outside brackets. */
+/* Splits selector list `head` at the commas that are not inside brackets. */
 function topLevel(head) {
   const out = [];
   let depth = 0, cur = '';
@@ -31,7 +32,7 @@ function topLevel(head) {
   }
   return cur.trim() ? [...out, cur] : out;
 }
-/* The sheet's rules outside @media and @supports blocks, in order: { selector, decl } for each selector of each rule. */
+/* Lists the sheet's rules outside @media and @supports blocks, in order, as one { selector, decl } entry per selector. */
 function rulesOf(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = [];
@@ -60,49 +61,50 @@ function weights(s) {
 }
 const specificity = (s) => weights(s).join();
 
-test("a Codex page's request card fills its lines added and removed as the other pages do; its call rows keep the theme's", () => {
+test("a Codex page's request card fills added and removed lines as the other pages do, while its call rows keep the theme's fills", () => {
   const chat = rulesOf(read('chat.css'));
   const look = rulesOf(read('claude-look.css'));
   const fills = (set) => [set['--at-diff-add-bg'], set['--at-diff-del-bg']];
-  /* Each of the other pages' three, by its selector in chat.css, and the card's that takes its place. */
+  /* The three selectors chat.css sets the fills on for the other pages, each paired with the card's selector that
+     takes its place. */
   const pairs = [[':root', 'body[data-agent="Codex"] .permission'], ['body.vscode-light', 'body.vscode-light[data-agent="Codex"] .permission'],
     ['body.vscode-high-contrast', 'body.vscode-high-contrast[data-agent="Codex"] .permission']];
   for (const [page, card] of pairs) {
     assert.ok(fills(setBy(chat, page)).every(Boolean), `chat.css gives ${page} both fills`);
-    assert.deepEqual(fills(setBy(look, card)), fills(setBy(chat, page)), `${card}: as ${page} on the other pages`);
+    assert.deepEqual(fills(setBy(look, card)), fills(setBy(chat, page)), `${card}: the same fills as ${page} gives the other pages`);
   }
   const at = (sel) => look.findIndex((r) => r.selector === sel && r.decl['--at-diff-add-bg']);
   assert.ok(at(pairs[0][1]) < at(pairs[1][1]) && at(pairs[1][1]) < at(pairs[2][1]), 'in the order chat.css has them, the high contrast fills last');
-  assert.equal(specificity(pairs[1][1]), specificity(pairs[2][1]), 'the light and the high contrast fills of the same weight, as the pages\'');
+  assert.equal(specificity(pairs[1][1]), specificity(pairs[2][1]), 'the light and high contrast fills have the same specificity, as on the other pages');
   assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), pairs.map((p) => p[1]),
-    'claude-look.css gives them to nothing else');
+    'claude-look.css sets these fills on nothing else');
   assert.deepEqual(fills(setBy(chat, 'body[data-agent="Codex"]')),
     ['var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2))', 'var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2))'],
-    "the rest of a Codex page, its call rows too, keeps the theme's inserted and removed lines' fills");
+    "the rest of a Codex page, call rows included, keeps the theme's fills for inserted and removed lines");
   assert.equal(setBy(chat, '.diff-row.d-add').background, 'var(--at-diff-add-bg)');
   assert.ok(STYLES.findIndex((e) => e[1] === 'claude-look.css') > STYLES.findIndex((e) => e[1] === 'chat.css'), 'claude-look.css after chat.css');
 });
 
-test("the card's cut words are drawn on a Codex page too, in the page's font, the other pages' unchanged", () => {
+test("the card's cut-off note is drawn on a Codex page too, in the page's own font", () => {
   const css = read('claude-card-cut.css');
   const rules = rulesOf(css);
   assert.deepEqual(rules.map((r) => r.selector), ['body[data-agent] .tool-diff.perm-diff .diff-cut', 'body[data-agent] .tool-diff.perm-diff .diff-cut-end']);
-  assert.ok(!/data-agent="Codex"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule leaves a Codex page out');
+  assert.ok(!/data-agent="Codex"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule excludes a Codex page');
   for (const r of rules) {
-    assert.equal(specificity(r.selector), specificity(r.selector.replace('body[data-agent]', 'body:not([data-agent="Codex"])')), `${r.selector}: the weight it had`);
+    assert.equal(specificity(r.selector), specificity(r.selector.replace('body[data-agent]', 'body:not([data-agent="Codex"])')), `${r.selector}: the same specificity as with :not([data-agent="Codex"])`);
   }
   assert.deepEqual(rules[0].decl, { color: 'var(--cc-quiet)', 'font-family': 'var(--at-page-font)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * .85)',
     'white-space': 'nowrap', 'user-select': 'none' });
-  /* The page's font is set on the body alone: on a Claude Code or OpenCode page it is the chat's, the formula the cut
-     words had, so their font there is as it was; a Codex page's is the workbench's, that of the rest of its card. */
+  /* --at-page-font is set on the body only. On a Claude Code or OpenCode page it is the chat font; on a Codex page it
+     is the workbench font, the same as the rest of its card. */
   const chat = rulesOf(read('chat.css'));
   assert.deepEqual(chat.filter((r) => r.decl['--at-page-font']).map((r) => [r.selector, r.decl['--at-page-font']]),
     [['body', 'var(--vscode-font-family)'], ['body:not([data-agent="Codex"])', 'var(--vscode-chat-font-family, var(--vscode-font-family))']]);
   const look = rulesOf(read('claude-look.css'));
-  assert.ok(look.some((r) => r.selector === 'body[data-agent="Codex"] .permission' && r.decl['--cc-quiet']), 'a Codex page\'s card has the quiet ink they take');
+  assert.ok(look.some((r) => r.selector === 'body[data-agent="Codex"] .permission' && r.decl['--cc-quiet']), 'a Codex page\'s card sets --cc-quiet, the colour of the note');
 });
 
-/* ---------- a stand-in DOM, enough for drawChange and the cut's words ---------- */
+/* ---------- a stand-in DOM for drawChange and the cut-off note ---------- */
 
 function standIn() {
   class Text {
@@ -130,7 +132,7 @@ function standIn() {
   doc.el = (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   return doc;
 }
-/* chat.js's drawChange alone, as on a Codex page, whose DF there is none of (undeclared here). */
+/* chat.js's drawChange on its own, as on a Codex page, where DF is not defined. */
 function pageDraw(doc) {
   const a = PAGE.indexOf('  function drawChange(');
   const b = PAGE.indexOf('  function changeLabel(', a);
@@ -144,13 +146,13 @@ const cutsOf = (box) => {
   return out;
 };
 
-test("only a Codex page's request card cuts its long lines, with their words, as the other pages' cards do", () => {
+test("only a Codex page's request card cuts its long lines, with the note, as the cards on the other pages do", () => {
   assert.match(PAGE, /\n {2}const CARD_CUT = AGENT === 'Codex' && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;\n/,
-    "a Codex page's own, beside DF, which a Codex page has none of");
-  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? /, "DF, and so a Codex page's call rows, as they were");
+    "CARD_CUT exists only on a Codex page, which has no DF");
+  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? /, "DF is off on a Codex page, so its call rows are not cut");
   const given = PAGE.match(/drawChange\([^\n]*CARD_CUT\)/g) || [];
-  assert.deepEqual(given, ['drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null, CARD_CUT)'], 'the card alone is given it');
-  assert.ok(/\n    const cuts = typeof DF !== 'undefined' && DF \? DF : cut;\n/.test(PAGE), 'DF where there is one, as before');
+  assert.deepEqual(given, ['drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null, CARD_CUT)'], 'only the card gets CARD_CUT');
+  assert.ok(/\n    const cuts = typeof DF !== 'undefined' && DF \? DF : cut;\n/.test(PAGE), 'drawChange uses DF where there is one');
 
   const doc = standIn();
   const drawChange = pageDraw(doc);
@@ -161,13 +163,13 @@ test("only a Codex page's request card cuts its long lines, with their words, as
   drawChange(card, change, false, null, null, cut);
   const added = card.children[0].children[2].children.find((c) => c.className === 'diff-text');
   assert.deepEqual(cutsOf(card), [['diff-cut diff-cut-end', `… ${(long.length - 500).toLocaleString('en-US')} more characters, with changes`]],
-    'the card: its long line cut to 500 characters and its words, its end not that of the line it takes the place of');
+    'the card: its long line cut to 500 characters and followed by the note');
   assert.equal(added.childNodes[0].textContent.length, 500);
   const row = doc.el('div', 'tool-diff');
   drawChange(row, change);
-  assert.deepEqual(cutsOf(row), [], 'a call row on a Codex page: as it was, none cut');
+  assert.deepEqual(cutsOf(row), [], 'a call row on a Codex page: nothing cut');
   assert.equal(row.children[0].children[2].textContent, `2+${long}`);
   const short = doc.el('div', 'tool-diff perm-diff');
   drawChange(short, { rows: [{ k: '-', t: 'b = 2', o: 2 }, { k: '+', t: 'b = 3', n: 2 }] }, false, null, null, cut);
-  assert.deepEqual([cutsOf(short), short.children[0].children.map((r) => r.textContent)], [[], ['2-b = 2', '2+b = 3']], 'a card with no long line: as it was');
+  assert.deepEqual([cutsOf(short), short.children[0].children.map((r) => r.textContent)], [[], ['2-b = 2', '2+b = 3']], 'a card with no long line: nothing cut');
 });
