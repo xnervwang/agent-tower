@@ -204,6 +204,9 @@ const STYLES = Object.freeze([
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
+  /* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, after chat.css,
+     claude-look.css and claude-menu-hover.css, whose rules for them it replaces. */
+  ['media', 'claude-menu-inks.css'],
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
