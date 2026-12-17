@@ -196,7 +196,7 @@ async function run(t) {
     const f = await openNew();
     if (!f) return;
     await send(f, 'Demo: subagent');
-    const pill = () => f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? { text: b.textContent.trim(), title: b.title, label: b.getAttribute('aria-label') } : null; });
+    const pill = () => f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? { text: b.textContent.trim(), title: b.title, label: b.getAttribute('aria-label'), margin: getComputedStyle(b).margin } : null; });
     const pick = async (view) => {
       await f.click('#subBtn');
       const entries = await until(() => f.evaluate(() => { const m = document.getElementById('subMenu'); return m && !m.hidden ? [...m.querySelectorAll('.menu-item')].map((r) => r.dataset.view) : null; }), 5000);
@@ -212,6 +212,7 @@ async function run(t) {
     const named = (p) => !!p && p.title === SUB_FILTER && p.label === SUB_FILTER;
     check(named(all) && named(main.pill) && named(child.pill) && named(back.pill) && !!child.view,
       'the subagent filter\'s pill is named and hovered "Whose messages to show: …" whether it shows All, Main or one subagent, as the Claude Code panel\'s filter is', { all, main, child, back });
+    check(!!all && all.margin === '0px', 'the pill has no margin of its own, as on a Claude Code page (claude-sub-rows.css)', all);
     await f.click('#subBtn');
     await shot('tt04-subagent-pill', { features: ['subagent filter'], part: EDITOR,
       expect: 'Under the message box the subagent filter\'s pill reads "All · 1" (or with the count of subagents), and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
@@ -224,9 +225,14 @@ async function run(t) {
     const card = await until(() => f.evaluate(() => {
       const c = [...document.querySelectorAll('#background .map-card[data-detail]')].find((x) => x.textContent.includes('Count the notes'));
       if (!c) return null;
+      /* The row as a Claude Code page lays it out in two lines (claude-sub-rows.css), its counts no box of their own. */
+      const nums = c.querySelector(':scope > .map-nums');
+      const laid = { display: getComputedStyle(c).display, wrap: getComputedStyle(c).flexWrap, nums: nums ? getComputedStyle(nums).display : null };
       c.click();
-      return c.textContent.replace(/\u00a0/g, ' ');
+      return { text: c.textContent.replace(/\u00a0/g, ' '), laid };
     }), 10000);
+    check(!!card && card.laid.display === 'flex' && card.laid.wrap === 'wrap' && (card.laid.nums === null || card.laid.nums === 'contents'),
+      'the subagent\'s row in the agent map is laid out in two lines as on a Claude Code page, its counts at the right of the second', card && card.laid);
     const none = await until(() => f.evaluate(() => {
       const n = document.querySelector('#background .map-sub .map-sub-none');
       return n ? { text: n.textContent, role: n.getAttribute('role'), details: document.querySelector('#background .map-sub').innerText.replace(/\s+/g, ' ').slice(0, 300) } : null;
