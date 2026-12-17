@@ -6842,9 +6842,10 @@
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
         /* The card of the request it waits on, which a change's row follows (HR): held while the card is open, freed,
-           with its count and opened once, while the card is folded to its title. */
+           with its count and opened once, while the card is folded to its title, and so once the request is answered
+           until the call's result comes (HR.answered). */
         const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;
-        const freed = !!HR && HR.freed(item, card);
+        const freed = !!HR && (HR.freed(item, card) || HR.answered(item, entry, card));
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
@@ -6956,7 +6957,8 @@
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
-        /* A change's row whose request's card is folded counts its lines as the panel's does then (HR.freed). */
+        /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
+           its lines as the panel's does then (HR.freed, HR.answered). */
         else if (freed && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
@@ -7020,8 +7022,8 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
-        /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed);
-           shut by the user, it stays shut. */
+        /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed),
+           and one whose request was answered, before its result comes (HR.answered); shut by the user, it stays shut. */
         if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
         /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
         if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
