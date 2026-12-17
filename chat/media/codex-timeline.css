@@ -655,6 +655,28 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
+/* An open request's title on a Codex page, as the Claude Code panel lays it out however narrow the card: its words wrap
+   in the room left of the fold button, which stays at the right end of the title's first line, centred on it, rather
+   than moving to a line of its own; a name the question does not have takes no room between them. */
+body[data-agent="Codex"] .permission:not(.settled) .perm-title {
+  position: relative;
+  padding-right: 24px;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
+  display: none;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .perm-fold {
+  position: absolute;
+  top: calc(.5lh - 10px);
+  right: 0;
+  box-sizing: border-box;
+  height: 20px;
+  margin: 0;
+  line-height: inherit;
+}
+body[data-agent="Codex"] .permission:not(.settled) .perm-title > .perm-fold::before {
+  line-height: 1;
+}
 /* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
    as large as a form's, the address with its host in strong type, the server's words, and Open in browser, I'm done,
    continue and Decline side by side at the left, Open in browser filled. */

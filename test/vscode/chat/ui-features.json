@@ -1137,4 +1137,6 @@
   "commands": ["agentTower.chat.newOpenCodeConversation"], "views": [] }
 ,{ "id": "codex-reply-image-limit", "what": "On a Codex page a reply's local image is held to the 8 MB limit of the Claude Code and OpenCode pages: one within it is drawn, and in place of a larger file, a real PNG or bytes that are no image, the page says the file's size is over the 8 MB limit for images, as the Claude Code page does (chat/test/ui/codex-panel-replyimg.test.js)",
   "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-card-fold-narrow", "what": "On a Codex page the open request's fold button stays at the right end of the title's first line however narrow the card, as on the Claude Code panel: at 262 and 400 pixels wide it is centred on the first line of \"Allow this command?\" and the title has no line of its own for it.",
+  "steps": ["cx-cardfold"], "looks": ["cx-cardfold-01-262"], "settings": [], "commands": [], "views": [] }
 ]
