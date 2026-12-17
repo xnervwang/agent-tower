@@ -83,6 +83,16 @@ async function openCode(t, n = 0) {
   openCodePlans(t);
   return t.open('opencode', n);
 }
+/* Scrolls the open "/" list of the chat page in frame `f` past its first section: the line at the top of the second
+   goes just out of view. False when the list has no second section. */
+const pastFirstSection = (f) => f.evaluate(() => {
+  const m = document.getElementById('menu');
+  const second = m && m.querySelector('.model-group-label.panel-section.after');
+  if (!second) return false;
+  const line = parseFloat(getComputedStyle(second).borderTopWidth) || 0;
+  m.scrollTop += second.getBoundingClientRect().top + line - (m.getBoundingClientRect().top + m.clientTop);
+  return true;
+});
 /* Waits until the frame `f` of a chat page shows no turn at work. */
 const idle = (t, f) => t.until(() => f.evaluate(() => { const s = document.getElementById('stop'); return !s || s.hidden; }), 30000);
 
@@ -246,23 +256,32 @@ const shots = [
     },
   },
   {
-    /* An OpenCode conversation in a chat tab: its replies, the plan bar and the message box with the model. */
+    /* An OpenCode conversation in a chat tab: its replies, the plan bar and the message box with the model, with nothing
+       showing half under the pinned copy of your message. The status bar, which the picture leaves out, is hidden, so
+       that the page is taller by as much and what comes under the copy is the start of the reply, with room below it
+       for t.unpin to take it under the copy. */
     name: 'chat-tab',
-    async arrange(t) { await openCode(t); await t.sleep(1500); await t.away(); },
+    async arrange(t) { await t.statusBar(false); const f = await openCode(t); await t.sleep(1500); await t.unpin(f); await t.away(); },
     area: (t) => t.editor(),
+    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); await t.statusBar(true); },
   },
   {
-    /* The message box's "/" list. */
+    /* The message box's "/" list over the page as chat-tab shows it, scrolled past its first section so that it shows
+       the first slash commands: the list is half the page high, at most 32em, which leaves them under its foot. */
     name: 'chat-slash-menu',
     async arrange(t) {
+      await t.statusBar(false);
       const f = await openCode(t);
+      await t.unpin(f);
       await f.click('#input');
       await f.fill('#input', '/');
       await t.until(() => f.evaluate(() => { const m = document.getElementById('menu'); return !!m && !!m.offsetHeight; }), 10000);
       await t.sleep(800);
+      if (!await pastFirstSection(f)) t.log('chat-slash-menu: the list has one section');
+      await t.sleep(400);
     },
     area: (t) => t.editor(),
-    async restore(t) { const f = await t.chat(t.demo.opencode[0]); if (f) await f.fill('#input', '').catch(() => {}); },
+    async restore(t) { const f = await t.chat(t.demo.opencode[0]); if (f) await f.fill('#input', '').catch(() => {}); await t.unpin(f, false); await t.statusBar(true); },
   },
   {
     /* Find in session, with a word typed and its matches lit. */
@@ -414,7 +433,8 @@ const shots = [
     },
   },
   {
-    /* A message the second OpenCode conversation sends the first through Agent Tower, in the first's page. */
+    /* A message the second OpenCode conversation sends the first through Agent Tower, in the first's page, with nothing
+       showing half under the pinned copy of your message (t.unpin). */
     name: 'messages',
     async arrange(t) {
       const [to, from] = t.demo.opencode;
@@ -428,9 +448,11 @@ const shots = [
       if (!got) t.log(`messages: ${from} sent nothing that came`);
       await idle(t, g);
       await t.sleep(1000);
+      await t.unpin(g);
       await t.away();
     },
     area: (t) => t.editor(),
+    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); },
   },
   {
     /* A conversation whose tab is closed while its turn goes on in the background, in the list. */
