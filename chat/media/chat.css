@@ -6736,8 +6736,9 @@ button.map-card {
   overflow-wrap: anywhere;
 }
 /* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
-   of 4px on the cards and their buttons, and a card's whole text a step in under it. */
-body[data-agent="Codex"] #background > summary::before,
+   of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
+   that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
+body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
   background: #22c55e;
 }
