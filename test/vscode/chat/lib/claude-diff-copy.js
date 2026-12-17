@@ -34,19 +34,17 @@ const LIGHT = 'Default Light Modern';
 const NOTHING = 'nothing copied yet';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
-/* In the page: the box of the open request card's change (`where` 'card') or of the row whose change has `has`. */
-function boxIn({ where, has }) {
-  const shown = (d) => !d.hidden && d.getClientRects().length > 0;
-  return where === 'card'
-    ? [...document.querySelectorAll('#log .permission:not(.settled) > .perm-diff')].find(shown) || null
-    : [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => shown(d) && d.textContent.includes(has)) || null;
-}
-
-/* In the page: the lines of that box, { kind, role, number, sign, joined, text, left, signRight, coloured }, `left` the
-   left of the line's text on screen, `signRight` the right of its sign, `coloured` whether its code is in pieces of
+/* In the page: the lines of the open request card's change (`where` 'card') or of the row whose change has `has`, { kind, role, number, sign, joined, text, left, signRight, coloured }, `left` the left of
+   the line's text on screen, `signRight` the right of its sign, `coloured` whether its code is in pieces of
    its kinds; with the box's marks, whether its lines are a whole file's, whether it folds some of them away and the
    body's classes. Null when it does not show. */
 function readBox(o) {
+  const boxIn = ({ where, has }) => {
+    const shown = (d) => !d.hidden && d.getClientRects().length > 0;
+    return where === 'card'
+      ? [...document.querySelectorAll('#log .permission:not(.settled) > .perm-diff')].find(shown) || null
+      : [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => shown(d) && d.textContent.includes(has)) || null;
+  };
   const box = boxIn(o);
   if (!box) return null;
   const list = box.querySelector(':scope > .diff-rows');
@@ -70,6 +68,12 @@ function readBox(o) {
 /* In the page: a point on line `index` of that box's lines, at the left of its text (`end` false) or at its right
    end, half a row down, in the frame's coordinates, the line scrolled into view. */
 function pointOn({ where, has, index, end }) {
+  const boxIn = ({ where, has }) => {
+    const shown = (d) => !d.hidden && d.getClientRects().length > 0;
+    return where === 'card'
+      ? [...document.querySelectorAll('#log .permission:not(.settled) > .perm-diff')].find(shown) || null
+      : [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => shown(d) && d.textContent.includes(has)) || null;
+  };
   const box = boxIn({ where, has });
   const t = box ? [...box.querySelectorAll(':scope > .diff-rows > .diff-row > .diff-text')][index] : null;
   if (!t) return null;
@@ -88,6 +92,12 @@ function pointOn({ where, has, index, end }) {
    `around[1]` ('' for the reply after the rows, the turn's last words); what it selected, and whether the selection
    holds the box of `o.has` whole. */
 function selectIn(o) {
+  const boxIn = ({ where, has }) => {
+    const shown = (d) => !d.hidden && d.getClientRects().length > 0;
+    return where === 'card'
+      ? [...document.querySelectorAll('#log .permission:not(.settled) > .perm-diff')].find(shown) || null
+      : [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => shown(d) && d.textContent.includes(has)) || null;
+  };
   const codes = (b) => (b ? [...b.querySelectorAll(':scope > .diff-rows > .diff-row > .diff-text')] : []);
   const r = document.createRange();
   if (o.around) {
@@ -114,6 +124,12 @@ function selectIn(o) {
 /* In the page: the colours of the self, the size and the other self of the Write's row whose change has `has`, each
    with its class; null until the row's code is coloured. */
 function selfColours(has) {
+  const boxIn = ({ where, has }) => {
+    const shown = (d) => !d.hidden && d.getClientRects().length > 0;
+    return where === 'card'
+      ? [...document.querySelectorAll('#log .permission:not(.settled) > .perm-diff')].find(shown) || null
+      : [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => shown(d) && d.textContent.includes(has)) || null;
+  };
   const box = boxIn({ where: 'row', has });
   if (!box || !box.querySelector('[class^="cc-code-"]')) return null;
   const rows = [...box.querySelectorAll(':scope > .diff-rows > .diff-row > .diff-text')];
@@ -146,7 +162,13 @@ async function run(t) {
   const readerWas = await call('return vscode.workspace.getConfiguration().inspect("editor.accessibilitySupport").globalValue;');
   const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const reader = (v) => call('await vscode.workspace.getConfiguration().update("editor.accessibilitySupport", arg, vscode.ConfigurationTarget.Global); return true;', v);
+  /* VS Code's accessibility support set to `v`; VS Code then asks in a dialog to restart, which the step declines, the
+     page following the setting without a restart. */
+  const reader = async (v) => {
+    await call('await vscode.workspace.getConfiguration().update("editor.accessibilitySupport", arg, vscode.ConfigurationTarget.Global); return true;', v);
+    const cancel = page.locator('.monaco-dialog-box a.monaco-button', { hasText: 'Cancel' }).first();
+    if (await until(async () => ((await cancel.count().catch(() => 0)) ? true : null), 3000, 100)) await cancel.click({ timeout: 3000 }).catch(() => {});
+  };
   await theme(DARK);
   const conv = await C.open(t, { channel: 'Stand-in diff copy' });
   if (!conv) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
@@ -218,7 +240,9 @@ async function run(t) {
     check(same(linesOf(after), linesOf(shownAs(['ctx', 'add']).join('\n'))) && !linesOf(after).includes(CARD.old),
       "all the card's lines selected copy the unchanged ones and the added one, not the removed one", { copied: after, selected: selection });
     const del = await onPage(await f.evaluate(pointOn, { ...onCard, index: kinds.indexOf('del'), end: false }));
-    if (del) await page.mouse.click(del.x, del.y);
+    /* Pressed twice: the first press may be the one that gives the page the focus back, which the page passes on to
+       the message box with the selection, as it does for any press there. */
+    for (let i = 0; del && i < 2; i++) await page.mouse.click(del.x, del.y);
     const marked = await read(onCard);
     check(!!marked && marked.before, 'a press on the removed line marks the card as taking the text before the change', marked && marked.before);
     const old = await copied(selected({ ...onCard, from: 0, to: -1 }, false));

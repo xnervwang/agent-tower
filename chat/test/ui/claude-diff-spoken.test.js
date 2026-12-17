@@ -132,7 +132,7 @@ test("the lines side by side too, the old side's unchanged copy a paragraph as w
 test("the look: a number reaching a column into the sign's place, the joined part across both places at their right", () => {
   const decl = (sel) => { for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (m[1].trim() === sel) return m[2].replace(/\s+/g, ' ').trim(); return ''; };
   const L = 'body[data-agent="Claude Code"] .diff-rows .diff-row[role="paragraph"]';
-  assert.equal(decl(`${L} > .diff-n`), 'white-space: pre; margin-right: -1ch;');
+  assert.equal(decl(`${L} > .diff-n`), 'min-width: calc((var(--digits) + 1) * 1ch); white-space: pre; margin-right: -1ch;');
   assert.equal(decl(`${L} > .diff-sign`), 'white-space: pre;');
   assert.equal(decl(`${L} > .diff-sign.diff-n-sign`), 'width: calc((var(--digits) + 3) * 1ch); margin-left: 0; padding-left: 0; text-align: right;');
 });

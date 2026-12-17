@@ -13,8 +13,9 @@
    is the program's account of it, which for a file it made has no hunks. Then, without asking, it Edits PALETTE.file,
    which the test puts there as PALETTE.before, replacing every PALETTE.old with PALETTE.new: a line near its top and
    five lines in a row further down, so that the row shows a row of unchanged lines left out, a row in place of removed
-   lines and the buttons under its lines; and LONG.file, held as LONG.before, one line too long for the row, in which it
-   replaces LONG.old with LONG.new, so that the row cuts that line. Their results are the program's accounts, in hunks.
+   lines and the buttons under its lines; and LONG.file, held as LONG.before, one line too long for a narrow row but
+   short enough that the program does not cut it itself, in which it replaces LONG.old with LONG.new, so that the row
+   cuts that line. Their results are the program's accounts, in hunks.
    The model then replies with DONE. */
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +40,7 @@ const PALETTE = Object.freeze({
 });
 const LONG = Object.freeze({
   file: 'fill/long.py',
-  before: `ROW = [${Array.from({ length: 200 }, (_, i) => `"item_${String(i).padStart(3, '0')}"`).join(', ')}]\n`,
+  before: `ROW = [${Array.from({ length: 64 }, (_, i) => `"item_${String(i).padStart(3, '0')}"`).join(', ')}]\n`,
   old: '"item_031"',
   new: '"entry_031"',
 });

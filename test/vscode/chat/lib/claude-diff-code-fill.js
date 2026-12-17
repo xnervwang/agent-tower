@@ -18,7 +18,7 @@
  * Every piece's drawn colour is compared with the one the formula gives from that piece's own colour, worked out in the
  * page apart from the page's CSS (wanted): a channel off by two at most, an alpha by .01. Each check also asks that some
  * piece be one the formula changes, so that it does not pass on colours that were already in range. Read in Dark
- * Modern, Light Modern and High Contrast; the theme and the tabs are put back.
+ * Modern, Light Modern and High Contrast; the theme, the layout and the tabs are put back.
  *
  * The rest of a row's box is read too (readFill's `others`): its row of unchanged lines left out, its row in place of
  * removed lines and the words after a line it cut, in its lines (.diff-rows), are drawn as its lines' pieces are in a
@@ -226,7 +226,12 @@ async function run(t) {
         check(inside.length > 0 && inside.every((p) => p.same), `${tag}: the palette's rows of lines left out and in place of removed lines drawn in their own colour`,
           inside.filter((p) => !p.same).map((p) => [p.what, p.t, p.color, p.fill]));
       }
-      const l = await readIn(name, 'row', cut);
+      /* The page narrowed beside an empty group, so that the long line, cut by the program to a thousand characters,
+         takes more than five rows of the row's box and is cut there. */
+      await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.45 }, { size: 0.55 }] }); return true;');
+      const cutRead = () => f.evaluate(readFill, { where: 'row', has: cut });
+      const l = (await until(async () => { const v = await cutRead(); return v && v.kind === kindOf[name] && v.pieces.some((p) => /more characters/.test(p.t)) ? v : null; }, 20000, 300)) || await cutRead();
+      await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');
       const words = l ? l.pieces.filter((p) => /more characters/.test(p.t)) : [];
       const under = l ? l.others.filter((p) => !p.inRows) : [];
       check(words.length > 0 && under.some((p) => p.what === 'foot') && under.every((p) => p.same),
@@ -241,6 +246,7 @@ async function run(t) {
     }
   } finally {
     await page.mouse.move(5, 5).catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await conv.close();
   }
