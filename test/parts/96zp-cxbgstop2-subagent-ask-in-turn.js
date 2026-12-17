@@ -121,6 +121,19 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     'declined, the card says so, the panel lists the sub-agent and the parent runs nothing');
     eq((await listed(b.pev)).activity, 'background', 'the conversation list has it with work in the background');
     b.parent.dispose();
+
+    /* ── asked while the parent runs, and the app-server exits after the turn has ended ── */
+    const c = await asked();
+    eq(c.order, ['permission', 'turnEnd'], 'a third sub-agent asks while its parent runs, and the turn ends');
+    const pid = c.parent._server && c.parent._server.pid;
+    eq(typeof pid, 'number', 'the conversation has its app-server');
+    process.kill(pid, 'SIGKILL');
+    await until(() => c.pev.some((e) => e.type === 'permissionSettled'));
+    eq([c.pev.some((e) => e.type === 'permissionSettled'), c.parent.waitingKind || ''], [true, ''],
+      'once the app-server has exited the request is answered: nothing is left to take an answer');
+    eq(look(c.pev, c.kid, false, c.req.requestId).card, { open: false, decision: 'deny', from: 'Sleep task' }, 'and the page closes its card');
+    eq(held(c.pev), [], 'and the record holds no request open');
+    c.parent.dispose();
   } finally {
     await engine.dispose();
   }

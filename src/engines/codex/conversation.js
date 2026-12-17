@@ -2497,6 +2497,9 @@ function createConversation(opts) {
     },
     /* Used by the engine (src/engines/codex/index.js) to pass in this thread's app-server messages. */
     _onNotification: onNotification,
+    /* For the engine (index.js): the app-server exited while no turn ran here; the requests a sub-agent left waiting
+       past the parent's turn have no one left to take their answers. */
+    _serverGone() { settleAll('cancel'); },
     /* What another part of the engine knows of questions in a reply before the history is read, as a listing that
        found them waiting (src/engines/codex/reply-questions.js); a turn under way keeps its own. */
     _noteAsks: (v) => { if (!turnId && !starting) asksOpen = !!v; },

@@ -76,7 +76,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'while it waits the parent waits for the user with no turn of its own, and the panel is put away under the card');
     await a.parent.respondPermission(req.requestId, 'allowOnce');
     await until(() => a.pev.some((e) => e.type === 'permissionSettled'));
-    eq((await a.parent._server.request('test/bgLog', {})).answers, ['accept'], 'Allow once approves the command');
+    /* permissionSettled goes out before the answer is written to the app-server: read what it got once it has it. */
+    let got = [];
+    await until(async () => (got = (await a.parent._server.request('test/bgLog', {})).answers).length >= 1);
+    eq(got, ['accept'], 'Allow once approves the command');
     eq(look(a.pev, a.kid, true), { status: 'idle', runs: false, working: false, shown: true, rows: ['Hume'], canStopAll: true },
       'answered, the panel lists the sub-agent again and the parent shows no turn at work');
     eq(await listed(a.pev), working, 'and the conversation list has it as before the request, not working');
