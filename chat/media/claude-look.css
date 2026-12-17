@@ -784,6 +784,17 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field l
   margin-bottom: 7px;
   padding-right: 6px;
 }
+/* The question and each answer's description are wrapped so that their last line is not one word alone, as the
+   panel's new look wraps them (text-wrap: pretty); the question's lines come out about as long as each other. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend,
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
+  text-wrap: pretty;
+}
+/* In a high contrast theme the answers start 1px further under the question, as the panel's new look does not pull
+   its list of answers up by 1px there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
+  margin-bottom: 8px;
+}
 /* The question's words in paragraphs (chat.js askedText), each on lines of its own as it was written and 6px under the
    one before it: the question itself large, as the legend sets it, and at the chat's size in a medium weight on lines
    1.45 high once it is long; the other paragraphs at the chat's size in a regular weight on lines 1.45 high in the read
@@ -1417,10 +1428,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .pe
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:focus-visible {
   outline-offset: 2px;
 }
-/* The header shown, among several, is underlined 3px in its own ink in a dark or a light high contrast theme, as the
-   panel's new look marks it there, in place of the theme's active panel title line. */
+/* The header shown, among several, is underlined in its own ink in a dark or a light high contrast theme, as the
+   panel's new look marks it there, in place of the theme's active panel title line: its 2px underline with a 1px line
+   drawn inside it over that, so that the header is no taller than the others. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {
-  border-bottom: 3px solid currentColor;
+  border-bottom-color: currentColor;
+  box-shadow: inset 0 -1px currentColor;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title {
   color: var(--cc-quiet);

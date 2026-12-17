@@ -7,13 +7,18 @@
  * A Claude Code question cancelled from its card's close button, as the Claude Code panel's new look draws its row in
  * the log (media/chat.js marks it `q-declined`, media/claude-row-look.css), for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-ask-count.js). The turn stops there, "Interrupted" under the row and no
- * reply after it, as on the panel. While the card waits, in Default High Contrast and Default High Contrast Light, the
- * header shown is underlined 3px in its own ink. Then in Dark Modern, Light Modern and Default High Contrast:
+ * reply after it, as on the panel. While the card waits its question is wrapped pretty (no last line of one word alone)
+ * and its answers stand 7px under it; in Default High Contrast and Default High Contrast Light 8px, and the header
+ * shown keeps its 2px underline in its own ink with a 1px line inside it. Then in Dark Modern, Light Modern and Default
+ * High Contrast:
  *   pill   "Declined" at the right of the title's line, on it, as a pill: the reading ink on 17% of itself (the strong
  *          ink on 15% in a light theme), round ends; in high contrast no fill, the contrast border round it
  *   dot    a ring in the quiet ink with nothing inside it, not the red of a failure
  *   box    framed 1px in the edge of a call's box and filled with its fill (no fill in high contrast), 8px by 10px inside
  *          that edge, holding only the two questions; no "Dismissed" line under the title, no Show all options
+ *   size   the pill at 12/13 of the chat's text; the row's name and the questions in a weight of 500; the arrow after the
+ *          pill pointing right while the box shows; nothing over the first question or under the last but the box's
+ *          padding, and 8px between the two
  * Colours are those the theme's variables come to in the page, within one of each channel; lengths within half a
  * pixel. The theme and the channel setting are put back as they were.
  */
@@ -47,7 +52,12 @@ function readRow() {
   const b = box ? box.getBoundingClientRect() : null;
   const bs = box ? getComputedStyle(box) : null;
   const ps = pill ? getComputedStyle(pill) : null;
-  const legends = box ? [...box.querySelectorAll('legend')].filter(shown).map((l) => l.textContent) : [];
+  const legendEls = box ? [...box.querySelectorAll('legend')].filter(shown) : [];
+  const legends = legendEls.map((l) => l.textContent);
+  const chev = state && state.querySelector('.chev');
+  const label = title.querySelector('.perm-label');
+  const lr = legendEls.map((l) => l.getBoundingClientRect());
+  const sizeProbe = (() => { const q = document.createElement('div'); q.style.cssText = 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'; document.body.append(q); const v = parseFloat(getComputedStyle(q).fontSize); q.remove(); return v; })();
   const options = box ? [...box.querySelectorAll('.q-option')].filter(shown).length : 0;
   return {
     cls: row.className, light, hc,
@@ -60,6 +70,15 @@ function readRow() {
     box: b ? { border: parseFloat(bs.borderTopWidth), borderColor: rgba(bs.borderTopColor), bg: rgba(bs.backgroundColor),
       pad: [parseFloat(bs.paddingTop), parseFloat(bs.paddingRight), parseFloat(bs.paddingBottom), parseFloat(bs.paddingLeft)], radius: parseFloat(bs.borderTopLeftRadius) } : null,
     legends, options,
+    size: {
+      pill: ps ? parseFloat(ps.fontSize) : null, want: sizeProbe,
+      arrow: chev ? getComputedStyle(chev, '::before').content : null,
+      label: label ? getComputedStyle(label).fontWeight : null,
+      legend: legendEls.map((l) => getComputedStyle(l).fontWeight),
+      over: b && lr.length ? lr[0].top - b.top - parseFloat(bs.borderTopWidth) - parseFloat(bs.paddingTop) : null,
+      under: b && lr.length ? b.bottom - parseFloat(bs.borderBottomWidth) - parseFloat(bs.paddingBottom) - lr[lr.length - 1].bottom : null,
+      between: lr.length > 1 ? lr[1].top - lr[0].bottom : null,
+    },
     want: {
       pillBg: hc ? [0, 0, 0, 0] : probe(`background: color-mix(in srgb, var(${light ? '--cc-ink-strong' : '--cc-ink-read'}) ${light ? 15 : 17}%, transparent)`, 'backgroundColor'),
       pillInk: probe(`color: var(${light ? '--cc-ink-strong' : '--cc-ink-read'})`, 'color'),
@@ -88,7 +107,17 @@ async function run(t) {
     await c.send('[turn:claude-ask-count] Ask two questions.');
     const waiting = await until(async () => (await c.f.evaluate(() => !!document.querySelector('.question.cc-ask.docked:not(.settled) .q-card-close'))) || null, 30000, 150);
     if (!check(!!waiting, 'the turn asks two questions on the card over the message box', waiting)) return;
-    /* While it waits, in a dark and a light high contrast theme, the header shown is underlined 3px in its own ink. */
+    /* While it waits, in Dark Modern its question is wrapped pretty, as are the answers' descriptions, and the answers
+       stand 7px under it. */
+    const wrap = await c.f.evaluate(() => {
+      const lg = document.querySelector('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) legend');
+      const hint = document.querySelector('.question.cc-ask.docked:not(.settled) .q-option .q-hint');
+      const style = (e) => e ? getComputedStyle(e).textWrapStyle || getComputedStyle(e).textWrap : null;
+      return { legend: style(lg), hint: hint ? style(hint) : 'none here', gap: lg ? parseFloat(getComputedStyle(lg).marginBottom) : null };
+    });
+    check(!!wrap && /pretty/.test(wrap.legend) && (wrap.hint === 'none here' || /pretty/.test(wrap.hint)) && near(wrap.gap, 7),
+      'Dark Modern: the question and the answers\' descriptions are wrapped pretty, the answers 7px under the question', wrap);
+    /* In a dark and a light high contrast theme the header shown keeps its 2px underline with a 1px line inside it. */
     for (const [id, kind] of [['Default High Contrast', 'vscode-high-contrast'], ['Default High Contrast Light', 'vscode-high-contrast-light']]) {
       await theme(id);
       const tab = await until(async () => c.f.evaluate((k) => {
@@ -100,10 +129,14 @@ async function run(t) {
         const t = document.querySelector('.question.cc-ask.docked:not(.settled) .q-tab.active');
         if (!t) return null;
         const s = getComputedStyle(t);
-        return { width: parseFloat(s.borderBottomWidth), style: s.borderBottomStyle, line: rgba(s.borderBottomColor), ink: rgba(s.color), shadow: s.boxShadow };
+        const m = /^(rgba?\([^)]*\))\s+0px\s+-1px\s+0px\s+0px\s+inset$/.exec(s.boxShadow) || /^inset\s+0px\s+-1px\s+0px\s+0px\s+(rgba?\([^)]*\))$/.exec(s.boxShadow);
+        const lg = document.querySelector('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) legend');
+        return { width: parseFloat(s.borderBottomWidth), style: s.borderBottomStyle, line: rgba(s.borderBottomColor), ink: rgba(s.color), shadow: s.boxShadow, inset: m ? rgba(m[1]) : null,
+          height: t.getBoundingClientRect().height, legendGap: lg ? parseFloat(getComputedStyle(lg).marginBottom) : null };
       }, kind), 15000, 200);
-      check(!!tab && near(tab.width, 3, 0.05) && tab.style === 'solid' && same(tab.line, tab.ink) && tab.shadow === 'none',
-        `${id}: the header shown is underlined 3px in its own ink, and nothing else under it`, tab);
+      check(!!tab && near(tab.width, 2, 0.05) && tab.style === 'solid' && same(tab.line, tab.ink) && !!tab.inset && same(tab.inset, tab.ink),
+        `${id}: the header shown keeps its 2px underline in its own ink, with a 1px line of that ink inside it`, tab);
+      check(!!tab && near(tab.legendGap, 8), `${id}: the answers stand 8px under the question`, tab);
     }
     await theme('Default Dark Modern');
     await until(async () => (await c.f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
@@ -142,9 +175,15 @@ async function run(t) {
         `${name}: 8px by 10px inside the box's edge, its corners 8px`, r.box);
       check(r.legends.length === 2 && r.legends[0] === ASK.questions[0].question && r.legends[1] === ASK.questions[1].question && r.options === 0,
         `${name}: the box holds only the two questions, none of their answers`, { legends: r.legends, options: r.options });
+      const z = r.size;
+      check(near(z.pill, z.want, 0.05) && z.label === '500' && z.legend.length === 2 && z.legend.every((w) => w === '500'),
+        `${name}: the pill at 12/13 of the chat's text, the row's name and the questions in a weight of 500`, z);
+      check(z.arrow === '"' + String.fromCharCode(0xeab6) + '"', `${name}: the arrow after the pill points right while the box shows`, z.arrow);
+      check(near(z.over, 0) && near(z.under, 0) && near(z.between, 8),
+        `${name}: nothing over the first question or under the last but the box's padding, 8px between the two`, z);
       const what = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default High Contrast' }[name];
       const look = { features: ['claude-ask-declined-row'], part: EDITOR,
-        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` };
+        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it pointing right; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines in a medium weight, the box no taller than those two lines and its padding. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` };
       if (name === 'dark') await shot('claude-ask-declined-row-01-dark', look);
       else if (name === 'light') await shot('claude-ask-declined-row-02-light', look);
       else await shot('claude-ask-declined-row-03-hc', look);
