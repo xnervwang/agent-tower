@@ -282,6 +282,9 @@ const STYLES = Object.freeze([
      its tool's words, after tool-file-row.css, claude-row-look.css, claude-call-box.css and claude-call-marks.css, whose
      rules for these rows' words it replaces. */
   ['media', 'claude-call-heads.css'],
+  /* The line a git command's warnings about line endings fold into over its output, after chat.css and
+     claude-call-marks.css, whose .out-more and .out-open it takes. */
+  ['media', 'claude-out-hints.css'],
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
@@ -370,6 +373,9 @@ const SCRIPTS = Object.freeze([
   /* What an MCP call works on in a part of its own and what a row's first line keeps room for (claude-call-heads.css),
      before chat.js, which wires it to its rows as window.ClaudeCallHeads. */
   ['media', 'claude-call-heads.js'],
+  /* A git command's warnings about line endings folded into one line and git status's advice left out of a folded
+     output (claude-out-hints.css), before chat.js, which reads it as window.ClaudeOutHints. */
+  ['media', 'claude-out-hints.js'],
   ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],

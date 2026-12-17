@@ -1,0 +1,39 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A command's output on a Claude Code or OpenCode page with git's words left out of sight (claude-out-hints.js), as
+   the Claude Code panel's new look draws it, after chat.css and claude-call-marks.css, whose .out-more and .out-open
+   it takes. A Codex page keeps its own boxes.
+
+   A git command's warnings about line endings: one line over the rest of the output, the count at the left as the
+   count of more lines under a long output is drawn, Open in editor at the right; once the count is pressed, the
+   warnings under it, in the box's font, and the count reading Show less. */
+body:not([data-agent="Codex"]) .tool-out .out-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: -2px 0 2px;
+}
+body:not([data-agent="Codex"]) .tool-out pre.out-warn-lines {
+  margin: 0 0 0;
+  padding: 0 4px;
+  background: transparent;
+  max-height: none;
+}
+body:not([data-agent="Codex"]) .tool-out .out-warn[hidden],
+body:not([data-agent="Codex"]) .tool-out .out-warn-lines[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-out .out-warn > :is(.out-more, .out-open) {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .tool-out .out-warn > .out-open {
+  margin-left: auto;
+}
+
+/* git status's advice among the lines a folded output shows: held in the box, not shown. */
+body:not([data-agent="Codex"]) .tool-out .out-line.out-hint[hidden] {
+  display: none;
+}

@@ -4514,7 +4514,13 @@
     const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
-    const foldOf = (text) => (CF ? CF.foldOf(command, text, ps) : P.headFold(text));
+    /* There a git command's warnings about line endings, more than three, fold into one line over the rest, and git
+       status leaves its advice out of an output that folds, as the panel does (window.ClaudeOutHints). */
+    const OH = CF && window.ClaudeOutHints ? window.ClaudeOutHints : null;
+    const warned = OH ? OH.warnings(command, result) : null;
+    if (warned) result = warned.rest;
+    if (window.ClaudeOutHints && AGENT !== 'Codex') window.ClaudeOutHints.paintWarnings(entry, warned, () => api.postMessage({ type: 'openToolPart', itemId: it.id, part: 'output' }));
+    const foldOf = (text) => (CF ? (OH ? OH.fold(command, text, CF.foldOf(command, text, ps)) : CF.foldOf(command, text, ps)) : P.headFold(text));
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
@@ -4528,7 +4534,7 @@
     let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
     /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
     entry.outSteps = !!CF;
-    if (fold && CF && entry.outPresses && !fold.tail) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
+    if (fold && CF && entry.outPresses && !fold.tail) { fold = fold.hints ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
        ink (window.ClaudeFailedOut). */
     const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
@@ -4553,6 +4559,7 @@
     if (OL) {
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
+      if (OH) OH.hide(entry.outPre, fold);
     }
     if (tailed) TF.footOf(entry, again);
     /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
