@@ -4,20 +4,21 @@
 
 'use strict';
 /*
- * The menus and hover boxes of a Codex page as Codex's own page draws them:
+ * The menus and hover boxes of a Codex page, drawn to match Codex's own page:
  *
  *   the approval mode's menu    two 0.5px rings of the foreground at 8% and Codex's extra large shadow (8px down, 16px
- *                               soft, 12% black) round its 90% surface, which blurs what it stands over by 8px; its
- *                               question on 16px lines (media/codex-chrome.css .cx-pop.cx-modes)
+ *                               soft, 12% black) around its 90% opaque surface, which blurs what is behind it by 8px;
+ *                               its question on 16px lines (media/codex-chrome.css .cx-pop.cx-modes)
  *   Codex's hover boxes         the other way round in a light theme and a high contrast light one: the theme's
- *                               foreground for the ground, the dropdowns' colour for the words (.cx-tip.cx-tip-codex)
- *   the goal bar's buttons      their hover 6px clear of the bar's top edge (media/codex-chrome.js goalTipGap)
- *   the speed menu              kept inside the page where it would end past the page's right edge (speedMenuLeft)
- *   the /mcp list               its servers' rows with no icon before the name, as Codex's (mcpMenuRows, menuBox)
- *   Full access                 picked in the approval menu, asked in the page with Codex's dialog, modal and of a fixed
- *                               size, its words the home page's (media/codex-home.js FULL_ACCESS_WORDS), which the host
- *                               gives (src/ui/chat-panel.js askFullAccessInPage); asked from anywhere else, VS Code's
- *                               warning as before
+ *                               foreground as the background and the dropdowns' background colour for the text
+ *                               (.cx-tip.cx-tip-codex)
+ *   the goal bar's buttons      their tooltip 6px above the bar's top edge (media/codex-chrome.js goalTipGap)
+ *   the speed menu              moved left where it would end past the page's right edge (speedMenuLeft)
+ *   the /mcp list               no icon before each server's name, as in Codex's list (mcpMenuRows, menuBox)
+ *   Full access                 picked in the approval menu, confirmed in the page with Codex's dialog, modal and of a
+ *                               fixed size, with the home page's wording (media/codex-home.js FULL_ACCESS_WORDS),
+ *                               which the host gives (src/ui/chat-panel.js askFullAccessInPage); asked from anywhere
+ *                               else, with VS Code's warning
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +35,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* A declaration's value, its lines joined, the last one where it is given more than once. */
+/* The value of `prop` in `body`, joined into one line; the last one if `prop` is set more than once. */
 function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
@@ -61,40 +62,40 @@ test('codex-chrome.css: the approval mode menu\'s question is 12px on 16px lines
 
 /* ---- Codex's hover boxes ---- */
 
-test('codex-chrome.css: in a light and a high contrast light theme Codex\'s hover box is the foreground with the dropdowns\' colour on it', () => {
+test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s hover box has the foreground colour as its background and the dropdowns\' background colour as its text', () => {
   const LIGHT = 'body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex';
   const body = rule(CHROME, LIGHT);
   assert.ok(body, 'one rule for both light kinds');
   assert.equal(value(body, 'background'), 'var(--vscode-foreground)');
   assert.equal(value(body, 'color'), 'var(--vscode-dropdown-background, var(--vscode-editor-background))');
-  assert.match(value(body, 'border-color'), /var\(--vscode-dropdown-background[^)]*\)\) 5%, transparent\)$/, 'its edge 5% of its words');
+  assert.match(value(body, 'border-color'), /var\(--vscode-dropdown-background[^)]*\)\) 5%, transparent\)$/, 'its edge 5% of its text colour');
   const sub = rule(CHROME, 'body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-light .cx-tip.cx-tip-codex .cx-tip-sub');
-  assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the words, not the description colour');
+  assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the text colour, not the description colour');
   const key = rule(CHROME, 'body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip');
-  assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the words');
-  /* A dark theme keeps the dropdowns' colour for the ground. */
+  assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the text colour');
+  /* In a dark theme the box's own background is the dropdowns' background colour. */
   assert.match(value(rule(CHROME, '.cx-tip.cx-tip-codex'), 'background'), /^var\(--vscode-dropdown-background/);
 });
 
-test('the goal bar\'s hover ends 6px over the bar\'s top edge, whatever the button\'s place in the bar', () => {
+test('the goal bar\'s hover ends 6px above the bar\'s top edge, wherever the button is in the bar', () => {
   assert.equal(CH.GOAL_TIP_GAP, 6);
-  assert.equal(CH.goalTipGap(406, 400), 12, 'a button 6px down the bar: 6px more from its top');
+  assert.equal(CH.goalTipGap(406, 400), 12, 'a button 6px below the bar\'s top: a gap of 12px from the button\'s top');
   assert.equal(CH.goalTipGap(400, 400), 6);
   assert.equal(CH.goalTipGap(410, NaN), 6, 'with no bar, 6px from the button');
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
-  assert.match(page, /placeAround\(tipBox, target, opts\.gap == null \? aroundGap\(target\) : opts\.gap/, 'a hover put as Codex\'s tooltip takes its gap from aroundGap');
+  assert.match(page, /placeAround\(tipBox, target, opts\.gap == null \? aroundGap\(target\) : opts\.gap/, 'a tooltip placed like Codex\'s takes its gap from aroundGap');
   assert.match(page, /function aroundGap\(target\) \{[\s\S]{0,160}closest\('\.goal-bar'\)[\s\S]{0,120}return goalTipGap\(target\.getBoundingClientRect\(\)\.top, bar\.getBoundingClientRect\(\)\.top\);/,
     'a goal bar button\'s hover is given that gap from the bar\'s top');
 });
 
-test('codex-chrome.css: the dialog before Full access on a conversation\'s page is modal and keeps its size, as Codex\'s', () => {
+test('codex-chrome.css: the dialog before Full access on a conversation\'s page is modal and fixed in size, as Codex\'s is', () => {
   assert.equal(value(rule(CHROME, '.cx-fb-cover.cx-fa-cover'), 'pointer-events'), 'auto', 'its dimmed layer takes the clicks beside it');
   assert.equal(value(rule(CHROME, '.cx-fb.cx-fa'), 'resize'), 'none', 'no corner to drag');
 });
 
 /* ---- the speed menu ---- */
 
-test('the speed menu is kept inside the page: 1px in from its button where it fits, else shifted to end 7px inside the page', () => {
+test('the speed menu starts 1px in from its button where it fits, and otherwise ends 7px inside the page\'s right edge', () => {
   assert.equal(CH.PICKER_EDGE, 7);
   assert.equal(CH.speedMenuLeft(40, 233, 786), 41, 'where it fits: 1px in from the button');
   /* A page 390px wide with the speed control at the right of its row: the menu would end at 581. */
@@ -102,12 +103,12 @@ test('the speed menu is kept inside the page: 1px in from its button where it fi
   assert.equal(left, 390 - 7 - 233);
   assert.ok(left + 233 <= 390 - 7, 'its right end inside the page');
   assert.equal(CH.speedMenuLeft(2, 233, 200), 7, 'never nearer the left than the edge');
-  assert.equal(CH.speedMenuLeft(348, 233, 0), 349, 'a page of no known width: at the button');
+  assert.equal(CH.speedMenuLeft(348, 233, 0), 349, 'a page of unknown width: at the button');
 });
 
 /* ---- the /mcp list ---- */
 
-test('the /mcp list\'s rows have no icon, its loading row its spinner', () => {
+test('the /mcp list\'s rows have no icon, and its loading row shows a spinner', () => {
   const rows = CH.mcpMenuRows({ servers: [{ name: 'ledger', state: 'Enabled', how: 'Auth unsupported' }, { name: 'off_one', state: 'Disabled', how: '' }] });
   assert.deepEqual(rows.map((r) => r.icon), [false, false]);
   assert.equal(CH.mcpMenuRows({ servers: [] })[0].icon, false);
@@ -115,7 +116,7 @@ test('the /mcp list\'s rows have no icon, its loading row its spinner', () => {
   assert.equal(CH.mcpMenuRows(null)[0].icon, 'loading');
 });
 
-/* A page of elements enough for create() and its menus. */
+/* A fake page with just enough elements for create() and its menus. */
 function matchOne(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
   if (!m || e.nodeType !== 1) return false;
@@ -205,7 +206,7 @@ function page() {
   return { chrome, hear, pops, posted, restore: () => Object.assign(global, saved) };
 }
 
-test('the opened /mcp list draws each server\'s name first in its row, with no icon before it', () => {
+test('the opened /mcp list puts no icon before each server\'s name', () => {
   const p = page();
   try {
     assert.equal(p.chrome.slashPick({ page: true, name: 'mcp' }), true);
@@ -256,10 +257,10 @@ async function askFromPage({ answer, model, inPage = true }) {
   return out;
 }
 
-test('a Codex page that draws the dialog before Full access is given Codex\'s words for it, and VS Code\'s warning does not ask', async () => {
+test('the host sends Codex\'s words for the Full access dialog to a Codex page that draws it, and VS Code\'s warning is not shown', async () => {
   const yes = await askFromPage({ answer: true });
   assert.ok(yes.ask, 'the page is asked (cxChromeFullAccess)');
-  assert.deepEqual(yes.ask.words, JSON.parse(JSON.stringify(HOME.FULL_ACCESS_WORDS)), 'in the words of media/codex-home.js FULL_ACCESS_WORDS');
+  assert.deepEqual(yes.ask.words, JSON.parse(JSON.stringify(HOME.FULL_ACCESS_WORDS)), 'with the wording in media/codex-home.js FULL_ACCESS_WORDS');
   assert.equal(yes.ask.cyber, false);
   assert.deepEqual(yes.vscode.rec.warnings, [], 'no modal');
   assert.deepEqual(yes.conv.set, [['mode', 'full-access']], 'Confirm sets it');
@@ -274,9 +275,9 @@ test('a Codex page that draws the dialog before Full access is given Codex\'s wo
   const closed = await askFromPage({});
   closed.chat.dispose();
   await settle();
-  assert.deepEqual(closed.conv.set, [], 'a page closed while it asks answers no');
+  assert.deepEqual(closed.conv.set, [], 'a page closed while the dialog is open counts as no');
   const elsewhere = await askFromPage({ inPage: false });
-  assert.equal(elsewhere.ask, undefined, 'asked from anywhere else, the page is not asked');
+  assert.equal(elsewhere.ask, undefined, 'asked for elsewhere, the page draws no dialog');
   assert.equal(elsewhere.vscode.rec.warnings[0][0], 'Turn on Full Access?', 'VS Code\'s warning asks there');
   elsewhere.chat.dispose();
 });
@@ -301,11 +302,11 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     p.hear({ type: 'cxChromeFullAccess', id: 'f1', words: HOME.FULL_ACCESS_WORDS, cyber: false });
     const d = doc.body.querySelector('.cx-fa');
     assert.ok(d, 'the dialog is in the page');
-    assert.ok(doc.body.querySelector('.cx-fa-cover'), 'over the page dimmed');
+    assert.ok(doc.body.querySelector('.cx-fa-cover'), 'over the dimmed page');
     assert.equal(d.querySelector('.cx-fa-title').textContent, 'Turn on Full Access?');
     const caps = d.querySelectorAll('.cx-fa-cap');
     assert.deepEqual(caps.map((c) => c.querySelector('.cx-fa-cap-title').textContent), ['Files and folders', 'Terminal commands', 'Internet and connected apps']);
-    assert.ok(caps.every((c) => /<svg/.test(c.querySelector('.cx-fa-cap-ico').innerHTML)), 'each with its coloured icon');
+    assert.ok(caps.every((c) => /<svg/.test(c.querySelector('.cx-fa-cap-ico').innerHTML)), 'each row with its coloured icon');
     assert.match(d.querySelector('.cx-fa-risk').textContent, /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/);
     assert.equal(d.querySelector('.cx-fa-cancel').textContent, 'Cancel');
     const ok = d.querySelector('.cx-fa-confirm');
@@ -317,11 +318,11 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     assert.equal(doc.body.querySelector('.cx-fa'), null, 'gone once answered');
     p.hear({ type: 'cxChromeFullAccess', id: 'f2', words: HOME.FULL_ACCESS_WORDS, cyber: true });
     assert.equal(doc.body.querySelector('.cx-fa-title').textContent, 'Enable Full Access for Cyber model?');
-    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'with its red line');
+    assert.ok(doc.body.querySelector('.cx-fa-danger'), 'the Cyber model\'s dialog with its red warning line');
     doc.body.querySelector('.cx-fa-cancel').click();
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f2', ok: false });
     p.hear({ type: 'cxChromeFullAccess', id: 'f3', words: { title: 'x' }, cyber: false });
-    assert.equal(doc.body.querySelector('.cx-fa'), null, 'words that are not a dialog\'s draw none');
+    assert.equal(doc.body.querySelector('.cx-fa'), null, 'no dialog for a message that does not carry a dialog\'s words');
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f3', ok: false }, 'and answer no');
   } finally { p.restore(); }
 });

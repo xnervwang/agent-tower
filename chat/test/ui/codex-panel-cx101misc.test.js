@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * Six places of a Codex page drawn as Codex's own page or the Claude Code panel draws them:
+ * Six parts of a Codex page that match Codex's own page or the Claude Code panel:
  *   the rail's list   a row's hover holds the first 220 characters of its message, cut there with no ellipsis
  *                     (media/composer.js railRowTip)
- *   a speed           put on or off, from / or from the Speed rows, says nothing, as Codex's composer; a refusal is
- *                     said (src/host/codex-composer.js setSpeed)
- *   MCP servers       in the Codex Settings tab a server's row is its name and its state, with no command line, the rows
- *                     by name, and Add server is Codex's secondary button in its toolbar size (media/codex-settings.js
- *                     and .css)
- *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames it
- *                     through the page's /rename, and a Codex sub-agent's a heading (src/ui/chat-panel.js,
- *                     src/ui/claude-page-head.js)
- *   /approve's list   each denied action over why it was denied, one line each cut with an ellipsis, the action in
- *                     the page's font (media/codex-composer.css)
+ *   a speed           turned on or off by its / command or from the Speed rows shows no note, as in Codex's composer; a
+ *                     refusal from Codex shows one (src/host/codex-composer.js setSpeed)
+ *   MCP servers       in the Codex Settings tab a server's row shows its name and state and no command line, the rows
+ *                     sorted by name, and Add server is Codex's secondary button in its toolbar size
+ *                     (media/codex-settings.js and .css)
+ *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames the
+ *                     conversation through the page's /rename, and a Codex sub-agent's title is a heading
+ *                     (src/ui/chat-panel.js, src/ui/claude-page-head.js)
+ *   /approve's list   each denied action above the reason it was denied, each on one line cut with an ellipsis, the
+ *                     action in the page's font (media/codex-composer.css)
  *   the toasts        "Link copied!" with no close button, the other notes with theirs (media/codex-mcp-reauth.js)
  */
 const test = require('node:test');
@@ -34,7 +34,8 @@ const { Doc } = require('./home-dom');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-/* Turns of the event loop until `ok()` holds, at most `n`; whether it held. The fakes below answer at once. */
+/* Runs up to `n` turns of the event loop until `ok()` holds and returns whether it did. The fakes below answer at
+   once. */
 const turns = async (ok, n = 500) => { for (let i = 0; i < n && !ok(); i++) await new Promise((r) => setImmediate(r)); return ok(); };
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of the top-level rule `sel` of `css`, or null. */
@@ -42,17 +43,17 @@ const rule = (css, sel) => { const m = new RegExp(`(?:^|\\n)${quoted(sel)} \\{\\
 
 /* ---- the rail's list ---- */
 
-test("a row's hover in the rail's list holds its message's first 220 characters, cut there with no ellipsis", () => {
+test("the hover on a row in the rail's list shows the first 220 characters of its message, cut there with no ellipsis", () => {
   assert.equal(C.RAIL_TIP_CHARS, 220);
   const long = `${'x'.repeat(219)}yz${'w'.repeat(60)}`;
   assert.deepEqual(C.railRowTip('10:02', long), [['cx-tip-sub', '10:02'], ['cx-tip-main', `${'x'.repeat(219)}y`]]);
   assert.equal(C.railRowTip('', 'a'.repeat(500))[1][1].length, 220, '220 characters, none added');
   assert.doesNotMatch(C.railRowTip('', 'a'.repeat(500))[1][1], /…|\.\.\.$/);
-  assert.equal(C.railRowTip('', 'b'.repeat(220))[1][1], 'b'.repeat(220), 'a message of 220 characters whole');
+  assert.equal(C.railRowTip('', 'b'.repeat(220))[1][1], 'b'.repeat(220), 'a message of 220 characters shown in full');
   assert.equal(C.railRowTip('', 'short one')[1][1], 'short one');
 });
 
-/* ---- a speed ---- */
+/* ---- speed ---- */
 
 function composerOn(engine) {
   const posts = [];
@@ -61,7 +62,7 @@ function composerOn(engine) {
   return { c, posts };
 }
 
-test('a speed put on or off says nothing, from / and from the Speed rows, as Codex\'s composer; only a refusal is said', async () => {
+test('turning a speed on or off from / or from the Speed rows shows no note, as in Codex\'s composer; a refusal shows one', async () => {
   const set = [];
   let selected = null;
   const engine = {
@@ -76,19 +77,19 @@ test('a speed put on or off says nothing, from / and from the Speed rows, as Cod
     assert.ok(await turns(() => speeds().some((m) => m.available)), 'the speeds are read once the page is there');
     assert.ok(c.runs('ultrafast'), '/ultrafast is a command of the page');
     await c.run('ultrafast');
-    assert.deepEqual(set, ['ultrafast'], '/ultrafast puts it on');
+    assert.deepEqual(set, ['ultrafast'], '/ultrafast turns it on');
     assert.ok(await turns(() => speeds().some((m) => m.selected === 'ultrafast')), 'the speeds read again');
     await c.run('ultrafast');
     assert.deepEqual(set, ['ultrafast', null], 'the same command again goes back to standard speed');
     c.onMessage({ type: 'codexSpeed', tier: 'ultrafast' });
-    assert.ok(await turns(() => set.length === 3), 'a Speed row puts it on');
+    assert.ok(await turns(() => set.length === 3), 'a Speed row turns it on');
     c.onMessage({ type: 'codexSpeed', tier: null });
-    assert.ok(await turns(() => set.length === 4), 'Standard puts it off');
+    assert.ok(await turns(() => set.length === 4), 'Standard turns it off');
     await turns(() => false, 50);
     assert.deepEqual(notes(), [], 'no note at the top of the page as a speed goes on or off');
     engine.setServiceTier = async () => { throw new Error('not for this sign-in'); };
     await c.run('ultrafast');
-    assert.deepEqual(notes(), ['Codex did not change its speed: not for this sign-in'], 'a refusal is said');
+    assert.deepEqual(notes(), ['Codex did not change its speed: not for this sign-in'], 'a refusal shows a note');
   } finally { c.dispose(); }
   assert.doesNotMatch(read('src', 'host', 'codex-composer.js'), /speed is on for Codex|back to standard speed\./, 'neither of the old notes is left');
 });
@@ -123,7 +124,7 @@ const SERVERS = [
   { name: 'Alpha', configured: false, enabled: true, status: 'connected', tools: [] },
 ];
 
-test("MCP servers: each server's row is its name and its state, with no command line; the rows by name, as Codex's page sorts them", () => {
+test("MCP servers: each server's row shows its name and state and no command line, and the rows are sorted by name as on Codex's page", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'mcp' });
   p.say({ type: 'section', section: 'mcp', data: { servers: SERVERS, can: { writeMcpServer: true } } });
@@ -135,15 +136,15 @@ test("MCP servers: each server's row is its name and its state, with no command 
   for (const r of titled) {
     assert.equal(r.mono, 0, `${r.name}: no command line`);
     assert.equal(r.lines.length, 1, `${r.name}: one line, its state`);
-    assert.doesNotMatch(r.lines.join('\n'), /\/usr\/local\/bin\/node|\/nonexistent\/server|https:\/\/mcp\.example\.com/, `${r.name}: nothing of how it starts`);
+    assert.doesNotMatch(r.lines.join('\n'), /\/usr\/local\/bin\/node|\/nonexistent\/server|https:\/\/mcp\.example\.com/, `${r.name}: no part of its launch command or URL`);
   }
   assert.deepEqual(titled.map((r) => r.lines[0]), ['Failed: No such file or directory', 'Connected · 1 tool', 'Connected · 2 tools', 'Disabled', 'Connected · 0 tools', 'Connected · 0 tools'],
-    "the state, which the page shows of the conversation's servers");
+    "the state the page shows for the conversation's servers");
   assert.deepEqual(S.serverGroups([{ name: 'b', configured: true }, { name: 'B', configured: true }, { name: 'a', configured: true }]).mine.map((s) => s.name), ['B', 'a', 'b'],
     'by the names\' characters, as Codex\'s page sorts them');
 });
 
-test("MCP servers: Add server is Codex's secondary button in its toolbar size, a 5% shade of the text colour and no edge", () => {
+test("MCP servers: Add server is Codex's secondary button in its toolbar size, the text colour at 5% and no edge", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'mcp' });
   p.say({ type: 'section', section: 'mcp', data: { servers: SERVERS, can: { writeMcpServer: true } } });
@@ -171,18 +172,18 @@ function htmlOf(engine, extra = {}) {
 }
 const headOf = (engine, extra) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, extra)) || [''])[0];
 
-test("a Codex conversation in a tab has the Claude Code panel's title button, \"Untitled\" before it has a title; a sub-agent's a heading", () => {
+test("a Codex conversation in a tab has the Claude Code panel's title button, \"Untitled\" before it has a title; a sub-agent's title is a heading", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header: the title a button that renames it");
   assert.match(codex, /<div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit"/);
   assert.doesNotMatch(codex, /<h1 class="page-title">/);
   assert.equal(headOf('codex', { parent: () => ({ id: 'thr_parent', title: 'Import the refunds' }) }), claudePageHead.heading(),
-    "a sub-agent's page heads it with the sub-agent's name and has no Rename (codex-chrome.js)");
+    "a sub-agent's page has the sub-agent's name as its heading and no Rename (codex-chrome.js)");
   assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page's as it was");
-  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page's the title button too, as 1.0.0 has it");
+  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page has the title button too");
 });
 
-test("the title button's new title goes to the host as the page's /rename with the title, which renames a Codex conversation through Codex", async () => {
+test("the title button sends the new title to the host as /rename, which renames the Codex conversation through Codex", async () => {
   const panel = createFakePanel();
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'codex' });
   const ran = [];
@@ -195,14 +196,14 @@ test("the title button's new title goes to the host as the page's /rename with t
   } finally { chat.dispose(); }
   const PAGE = read('media', 'chat.js');
   assert.match(PAGE, /const PH = pageHead && window\.ClaudePageHead \? window\.ClaudePageHead\.create\(\{ head: pageHead, rename: \(title\) => api\.postMessage\(\{ type: 'pageCommand', name: 'rename', text: title \}\) \}\) : null;/,
-    'the page makes the title button on any page whose header has one');
+    'the page builds the title button on every page whose header has one');
   assert.match(read('index.js'), /if \(name === 'rename'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.renameConversation`, entry\.id, typeof text === 'string' \? text : undefined\);/,
     'the host renames with the title given, with no box to ask for it');
 });
 
 /* ---- /approve's list ---- */
 
-test("/approve's rows are two lines as Codex's menu rows: the denied action over why, each one line cut short with an ellipsis, the action in the page's font", () => {
+test("/approve's rows have two lines, as Codex's menu rows do: the denied action above the reason, each line cut with an ellipsis, the action in the page's font", () => {
   const css = read('media', 'codex-composer.css');
   const body = rule(css, '.menu-item.approve .menu-name,\n.menu-item.approve .menu-desc');
   assert.ok(body, 'one rule for the two lines');

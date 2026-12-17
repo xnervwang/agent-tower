@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Codex request to change one file, on a Codex page, with the file's line and the change's box a Claude Code page's
- * card draws, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in
+ * A Codex request to change one file, on a Codex page, drawn with the file line and change box of a Claude Code page's
+ * card, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in
  * app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the extension posts one.
  *
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
@@ -27,7 +27,7 @@ const CHOICES = [
   { id: 'decline', label: 'Deny' },
 ];
 
-/* In the page: the open request card's file line, its counts, its change's box and the box's first lines. */
+/* Reads the open request card in the page: the file line and its counts, the change's box and its first lines. */
 function readFileCard() {
   const card = document.querySelector('#log .permission:not(.settled)');
   if (!card) return null;
@@ -107,7 +107,7 @@ async function run(t) {
     console.log(`  note  Codex file request ${JSON.stringify(r)}`);
     await cx.pointerAway(chat);
     await shot('cxs7-1-file-card', { features: ['codex request file line and change box'], part: EDITOR,
-      expect: 'A Codex conversation in a tab: "Split the monthly total out." and under it an open request card "Make this edit to totals.js?" with, straight under the title, a grey folder line ending in "report" and at its right a green "+4" and a red "−2"; under it the change in a dark rounded well, its added lines on green and removed on red, each starting a little in from the well\'s left; then the three answers.' });
+      expect: 'A Codex conversation in a tab: "Split the monthly total out." and under it an open request card "Make this edit to totals.js?". Straight under the title is a grey folder line ending in "report", with a green "+4" and a red "−2" at its right; under it the change in a dark rounded well, its added lines on green and removed on red, each starting a little in from the well\'s left; then the three answers.' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);

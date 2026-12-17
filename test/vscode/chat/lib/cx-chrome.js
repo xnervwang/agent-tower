@@ -22,13 +22,13 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Hooks opened at a layer with that layer's lists open and the
- *                       others folded, Usage & billing as Codex's page has it; in groups 390 and 250
- *                       pixels wide the list of sections still unfolded, giving way in the narrower one, and no section
- *                       scrolling sideways or with a button past its column, Review delivery's choice under its words;
- *                       the banner of a retiring model naming both models as Codex's composer names them; and the tab
- *                       opened from the Settings menu of a conversation whose group is locked, in that group and as
- *                       wide as it
+ *                       Reload hooks only in Hooks, which opened at a configuration layer shows that layer's lists open
+ *                       and the others folded, Usage & billing as Codex's page has it; in groups 390 and 250 pixels
+ *                       wide the list of sections still unfolded, narrowing in the narrower one, and no section
+ *                       scrolling sideways or with a button past its column, Review delivery's Inline and Detached
+ *                       under its label; the banner for a model being retired, naming it and its replacement as Codex's
+ *                       composer does; and the tab opened from the Settings menu of a conversation whose group is
+ *                       locked, in that group and as wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -190,8 +190,8 @@ async function run(t) {
   };
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    /* The chat pages open before, so that the new conversation's page is the one taken and not another Codex page still
-       on screen. */
+    /* The chat pages already open, so that the step picks the new conversation's page and not another Codex page
+       still on screen. */
     const pagesNow = () => ext('return api.test.chatPages();').then((x) => x || [], () => []);
     const had = new Set(await pagesNow());
     void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
@@ -596,7 +596,7 @@ async function runSignIn(t) {
       const mine = [tabId, shownId].filter(Boolean);
       const left = await until(async () => { const open = ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x)); return open.length ? null : []; }, 5000)
         || ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x));
-      check(!left.length, 'the step closes its conversation\'s tab, by the id the tab opened with and the one its page then shows, so that no page of it is left for the next step',
+      check(!left.length, 'the step closes its conversation\'s tab and leaves no page of it for the next step',
         { tabId, shownId, left });
     }
   } finally {
@@ -639,7 +639,7 @@ function readUsage() {
 }
 /* In the Codex Settings tab: whether the page scrolls sideways; what of the section shown sticks out past its column or
    the page (its buttons, choices, switches, fields and the conversation it is for); the list's width and whether it is
-   unfolded; and Review delivery's row, its choice and the choice's buttons, with how wide its words are. */
+   unfolded; and in Review delivery's row, where the choice and its buttons are and how wide the row's words are. */
 function readNarrow() {
   const se = document.scrollingElement || document.documentElement;
   const room = document.documentElement.clientWidth;
@@ -663,15 +663,15 @@ function readNarrow() {
     out, review: row && seg ? { row: box(row), words: box(row.querySelector('.row-text')), seg: box(seg), items: [...seg.querySelectorAll('.seg-item')].map(box) } : null };
 }
 
-/* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
-   list of sections unfolded as it opens: Codex's page keeps its list unfolded at any width, so the tab does too, and
-   gives the section its room by laying out its rows and head anew, the list giving way where the page is too narrow
-   for it and 160px of section. `visit(label)` shows a section and waits for it. */
+/* Checks the Codex Settings tab `tab` in a group 390 pixels wide and then in one 250 pixels wide, with an empty
+   group beside it. The tab has its list of sections unfolded when it opens, as Codex's page keeps its list unfolded
+   at any width, and makes room for the section by laying out its rows and head again; the list narrows where the
+   page is too narrow for it and 160px of section. `visit(label)` shows a section and waits for it. */
 async function narrowSettings(t, tab, visit) {
   const { page, call, check, until, sleep } = t;
   const EDITOR = '#workbench\\.parts\\.editor';
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* The tab's group the share of the editor area that leaves its page `want` pixels wide. */
+  /* Sizes the tab's group to the share of the editor area that leaves its page `want` pixels wide. */
   const widthTo = async (want) => {
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.85, Math.max(0.1, want / area)) : 0.3;
@@ -695,7 +695,7 @@ async function narrowSettings(t, tab, visit) {
     check(!!general && general.unfolded && general.names > 0 && general.nav >= 140,
       'at 390 pixels the list of sections is unfolded, its names beside its icons, as Codex\'s list is at any width', general && { unfolded: general.unfolded, names: general.names, nav: general.nav });
     check(clear(general) && inRow(general.review) && general.review.seg.top >= general.review.words.bottom - 1 && general.review.words.right - general.review.words.left >= 150,
-      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached are in its row, under its words, which have the row\'s width', general);
+      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached sit in its row below its label, which spans the row', general);
     const sections = {};
     for (const label of ['Configuration', 'Personalization', 'Usage & billing', 'MCP servers', 'Hooks', 'Plugins']) sections[label] = await shown(label);
     check(Object.values(sections).every(clear), 'at 390 pixels no section scrolls sideways or has a button past its column', sections);
@@ -703,7 +703,7 @@ async function narrowSettings(t, tab, visit) {
     if (!check(Math.abs(at250 - 250) <= 2, 'the Codex Settings tab in a group 250 pixels wide', { page: at250 })) return;
     const plugins = await shown('Plugins');
     check(clear(plugins) && plugins.unfolded && plugins.nav < general.nav && plugins.column.right - plugins.column.left >= 150,
-      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded, giving way so that the section keeps its room', plugins);
+      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded but narrower than at 390, and the section\'s column is at least 150px wide', plugins);
     const narrow = await shown('General');
     check(clear(narrow) && inRow(narrow.review), 'at 250 pixels General does not scroll sideways and Review delivery\'s choice is in its row', narrow);
     const rest = {};
@@ -801,8 +801,8 @@ async function runSettings(t) {
     for (const label of ['Configuration', 'MCP servers', 'Hooks', 'Plugins']) { const s = await visit(label); heads[label] = s ? s.refresh : null; }
     check(heads.Hooks && heads.Hooks.join(', ') === 'Reload hooks' && ['Configuration', 'MCP servers', 'Plugins'].every((l) => heads[l] && !heads[l].length),
       'Reload hooks is in the head of Hooks alone, the other sections having no refresh button', heads);
-    /* Opened at a layer of Codex's configuration, as Hook feedback opens it for the hooks that gave the feedback, Hooks
-       opens that layer's lists and folds the others: the user's, then the plugins'. */
+    /* Opened at one layer of Codex's configuration (Hook feedback opens it at the layer of the hooks that sent the
+       feedback), Hooks opens that layer's lists and folds the others: first the user's layer, then the plugins'. */
     const hookFolds = () => tab.evaluate(() => {
       const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       return { title: text(document.querySelector('header.head h1')), folds: [...document.querySelectorAll('main button.fold')].map((b) => [text(b.querySelector('.row-title')), b.getAttribute('aria-expanded')]) };
@@ -812,9 +812,9 @@ async function runSettings(t) {
       return until(() => hookFolds().then((f) => (f.title === 'Hooks' && f.folds.length && f.folds.every(([n, x]) => (x === 'true') === want(n)) ? f : null)), 10000);
     };
     const userLayer = await atLayer('user', (n) => n === 'User config');
-    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings opened at the user's layer opens User config's hooks and folds the plugin's", userLayer || await hookFolds());
+    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings shown at the user's layer has User config's hooks open and the plugin's folded", userLayer || await hookFolds());
     const pluginLayer = await atLayer('plugin', (n) => n !== 'User config');
-    check(!!pluginLayer, "and opened at the plugins' layer, the plugin's open and User config folded", pluginLayer || await hookFolds());
+    check(!!pluginLayer, "and shown at the plugins' layer, the plugin's hooks open and User config folded", pluginLayer || await hookFolds());
 
     /* Usage & billing, as Codex's page has it for a ChatGPT sign-in. */
     const usageHead = await visit('Usage & billing');

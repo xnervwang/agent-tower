@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Three things a Codex page draws as Codex's own page does, the other agents' pages left as they are:
+ * Three things a Codex page draws the way Codex's own page does; the other agents' pages keep the shared look:
  *  - a reply's table at least as wide as the reply, with no box round it, a line under its head and between its rows
  *    (chat/media/codex-messages.css, over chat.css's shared table);
  *  - /copy saying what it copied in a grey line in the conversation, not a note over the page (chat/index.js);
- *  - Codex's suggestion of settings standing in the message box's place while it waits, the box out of the page
- *    (chat/media/codex-timeline.js paintSettings, codex-timeline.css).
+ *  - Codex's suggestion of settings in the message box's place while it waits, the box hidden but for its row of
+ *    buttons (chat/media/codex-timeline.js paintSettings, codex-timeline.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -69,13 +69,13 @@ function runCopy(engine, items, arg) {
   return Promise.resolve(run('copy', arg, { engine }, chat, vscode, copyPick, copiedLine)).then((r) => ({ r, ...said }));
 }
 
-test('/copy on a Codex page leaves a grey line in the conversation, a Claude Code page one in its log; an OpenCode page still shows a note', async () => {
+test('/copy leaves a grey line in the conversation on a Codex page and in the log on a Claude Code page, and a note on an OpenCode page', async () => {
   const items = [{ kind: 'text', id: 'a', turn: 1, text: 'first reply' }, { kind: 'text', id: 'b', turn: 2, text: 'two\nlines' }];
   const cx = await runCopy('codex', items, '');
   assert.deepEqual([cx.r, cx.clip, cx.lines, cx.notes], [true, ['two\nlines'], ['Copied to clipboard (9 characters, 2 lines)'], []]);
   const none = await runCopy('codex', [], '');
   assert.deepEqual([none.r, none.lines, none.notes], [false, ['No assistant message to copy'], []], 'what it could not copy, a line too');
-  /* A Claude Code page leaves its own grey line in its log, as the panel does (b448). */
+  /* A Claude Code page leaves its own grey line in its log, as the panel does. */
   const claude = await runCopy('claude', items, '');
   assert.deepEqual([claude.lines, claude.notes, claude.dispatched.map((d) => [d.kind, d.title])], [[], [], [['localCommand', 'Copied to clipboard (9 characters, 2 lines)']]]);
   const other = await runCopy('opencode', items, '');
@@ -85,8 +85,8 @@ test('/copy on a Codex page leaves a grey line in the conversation, a Claude Cod
   assert.deepEqual(after.clip, ['first reply']);
 });
 
-test("Codex's suggestion of settings stands in the message box's place while it waits, the box out of the page", () => {
-  /* The question as the engine sends Codex's codex_settings request, through the view model. */
+test("Codex's suggestion of settings takes the message box's place while it waits", () => {
+  /* The question built from the engine's codex_settings request and passed through the view model. */
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
   const state = vm.reduceAll([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', server: 'codex_settings', message: 'Update my settings?\n\nSubagent limit · 3 → 3',
@@ -94,7 +94,7 @@ test("Codex's suggestion of settings stands in the message box's place while it 
   const item = state.items.find((it) => it.kind === 'question');
   const settings = CT.settingsRequest(item);
   assert.ok(settings, 'the request is the settings suggestion');
-  /* The dock as chat.js lays it out: the card it docks over Work locally, the message box last. */
+  /* The dock as chat.js builds it: the docked card above Work locally, then the message box. */
   const dock = el('div');
   dock.id = 'dock';
   dock.insertBefore = (k, ref) => { if (k.parent) k.remove(); k.parent = dock; dock.children.splice(dock.children.indexOf(ref), 0, k); };
@@ -120,7 +120,7 @@ test("Codex's suggestion of settings stands in the message box's place while it 
   log.append(other.el);
   pg.paintRequest(other, item);
   assert.deepEqual(log.children, [other.el]);
-  /* While a waiting one is in the dock the message box gives up its frame and fill, on a Codex page only; its row of
+  /* While a waiting suggestion is in the dock, the message box has no frame or fill, on a Codex page only; its row of
      buttons stays under the card (codex-panel-cx101settings-card.test.js). */
   assert.deepEqual(rule(TL, 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer'),
     { '--box-raised': 'transparent', '--box-at-rest': 'transparent', '--box-mode': 'transparent' });

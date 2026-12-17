@@ -4,21 +4,22 @@
 
 'use strict';
 /*
- * The checks and icons of a Codex page's menus other than the approval mode's, and the sidebar's home page's approval
- * menu, are the ones Codex's own page draws, with the same paths in the same frames:
+ * The checks and icons in the menus of a Codex page, apart from the approval mode menu, and in the approval menu of the
+ * sidebar's home page are the ones Codex's own page draws, with the same paths in the same viewBox:
  *
- *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and as
- *                        bright as the row's words, as Codex's slash menu checks a submenu's row
+ *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and at
+ *                        full opacity, the way Codex's slash menu marks a submenu's row
  *                        (media/codex-chrome.js reasoningRows, REASONING_TICK; media/codex-chrome.css .cx-reasoning)
- *   Work in's menu       its Local row led by Codex's laptop and checked with the approval menu's checkmark, both 16px
- *                        and at three quarters until the row is under the pointer or has the focus
- *                        (LOCAL_MARK, TICK_MARK; .cx-where-pop)
- *   the home page's      each mode led by its icon and the one in use checked as a conversation's page draws its
- *   approval menu        approval menu: the icon 18px, 11px in and 5px from the name, the check 16px at the row's end,
- *                        both at three quarters until the row is under the pointer or has the focus, Full access in
+ *   Work in's menu       its Local row led by Codex's laptop and checked with Codex's large checkmark, both
+ *                        16px and at 75% opacity until the row is hovered or focused (LOCAL_MARK, TICK_MARK;
+ *                        .cx-where-pop)
+ *   the home page's      each mode with its icon first and the mode in use checked, as a conversation's page draws its
+ *   approval menu        approval menu: the icon 18px, 11px from the popup's left edge and 5px from the name, the check
+ *                        16px at the row's end, both at 75% opacity until the row is hovered or focused, Full access in
  *                        Codex's warning colour; no text check (media/codex-home.js openList, MODES_STYLE)
  *
- * Each icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js).
+ * Each icon is stored as Codex's viewBox, the number of its paths and a digest of them
+ * (test/vscode/chat/lib/cx-icons.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -168,7 +169,7 @@ const EFFORTS = { type: 'options', options: [{ id: 'effort', value: 'medium', va
 
 /* ---- Reasoning's list ---- */
 
-test("Reasoning's rows check the effort in use with Codex's medium checkmark, 16px, not the approval menu's", () => {
+test("Reasoning's list marks the effort in use with Codex's medium 16px checkmark", () => {
   const d = isOfficial(CH.REASONING_TICK, 'reasoningTick', "Reasoning's check");
   assert.deepEqual([d.width, d.height], ['16', '16']);
   assert.notEqual(against(CH.REASONING_TICK, 'tick').same, true, 'the medium checkmark, not the large one of the approval menu');
@@ -176,7 +177,7 @@ test("Reasoning's rows check the effort in use with Codex's medium checkmark, 16
   assert.deepEqual(rows.map((r) => [r.effort, r.current, r.tick === CH.REASONING_TICK]), [['low', false, true], ['medium', true, true], ['high', false, true]]);
 });
 
-test("the opened Reasoning list draws the check at the current row's right end, Codex's, and no codicon check", () => withPage({}, (p) => {
+test("the opened Reasoning list draws Codex's check at the right end of the current row, and no codicon check", () => withPage({}, (p) => {
   p.hear(EFFORTS);
   assert.equal(p.chrome.slashPick({ name: 'reasoning', page: true }), true);
   const box = p.pops()[0];
@@ -192,7 +193,7 @@ test("the opened Reasoning list draws the check at the current row's right end, 
 
 /* ---- Work in's menu ---- */
 
-test("Work in's Local row is led by Codex's laptop and checked with Codex's large checkmark, both 16px", () => withPage({}, (p) => {
+test("Work in's Local row starts with Codex's laptop and ends with Codex's large checkmark, both 16px", () => withPage({}, (p) => {
   const d = isOfficial(CH.LOCAL_MARK, 'laptop', "Local's laptop");
   assert.deepEqual([d.width, d.height], ['16', '16']);
   isOfficial(CH.TICK_MARK, 'tick', "Local's check");
@@ -211,7 +212,7 @@ test("Work in's Local row is led by Codex's laptop and checked with Codex's larg
   assert.equal(row.querySelector('.codicon'), null, 'no codicon, neither the computer nor the check');
 }));
 
-test('codex-chrome.css: Local\'s laptop and check and Reasoning\'s check 16px, the checks at the row\'s end; Local\'s at three quarters until the row is under the pointer or has the focus, Reasoning\'s whole', () => {
+test('codex-chrome.css: Local\'s laptop and check and Reasoning\'s check 16px, the checks at the row\'s end; Local\'s at 75% opacity until the row is hovered or focused, Reasoning\'s at full opacity', () => {
   const box = rule(CHROME, '.cx-pop.cx-where-pop .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-tick, .cx-pop.cx-reasoning .cx-pop-tick');
   assert.ok(box, 'one rule sizes the three');
   for (const [p, v] of [['flex', 'none'], ['display', 'inline-flex'], ['width', '16px'], ['height', '16px']]) assert.equal(value(box, p), v, p);
@@ -228,7 +229,7 @@ test('codex-chrome.css: Local\'s laptop and check and Reasoning\'s check 16px, t
 
 const homeRows = (p) => p.$('homePop').querySelectorAll('.home-item');
 
-test("the home page's approval menu leads each mode with Codex's icon and checks the one in use with Codex's checkmark, no text check", () => {
+test("the home page's approval menu shows Codex's icon before each mode and Codex's checkmark on the mode in use, with no text check", () => {
   const p = homePage();
   p.codex();
   p.$('homeMode').click();
@@ -243,15 +244,15 @@ test("the home page's approval menu leads each mode with Codex's icon and checks
     assert.deepEqual([d.width, d.height], ['18', '18'], `${value}: 18px`);
   }
   const ask = rows[0].children.filter((c) => c.nodeType === 1);
-  assert.equal(ask[ask.length - 1].className, 'home-tick', 'the mode in use ends with the check');
+  assert.equal(ask[ask.length - 1].className, 'home-tick', 'the row of the mode in use ends with the check');
   isOfficial(ask[ask.length - 1].innerHTML, 'tick', 'the check');
   assert.deepEqual(rows.map((b) => !!b.querySelector('.home-tick')), [true, false, false], 'only the mode in use is checked');
   assert.equal(pop.querySelector('.home-check'), null, 'no text check');
-  assert.ok(!pop.textContent.includes('✓'), 'no ✓ in its words');
+  assert.ok(!pop.textContent.includes('✓'), 'no ✓ in the menu\'s text');
   assert.deepEqual(rows.map((b) => b.classList.contains('warn')), [false, false, true], 'Full access in the warning colour');
 });
 
-test("the home page's approval menu checks the mode picked once it is picked, and its other lists keep their own drawing", () => {
+test("the home page's approval menu moves its check to a mode once it is picked, and the page's other lists keep their own look", () => {
   const p = homePage();
   p.codex({ mode: 'auto-review' });
   p.$('homeMode').click();
@@ -267,7 +268,7 @@ test("the home page's approval menu checks the mode picked once it is picked, an
   assert.equal(pop.querySelector('.home-tick'), null);
 });
 
-test("the home page's approval menu's style goes into the page once, drawn as a conversation's page draws the menu", () => {
+test("the home page adds the approval menu's style element once, and the menu looks like a conversation page's approval menu", () => {
   const p = homePage();
   p.codex();
   p.$('homeMode').click();
@@ -286,7 +287,7 @@ test("the home page's approval menu's style goes into the page once, drawn as a 
   for (const [k, v] of [['width', '16px'], ['height', '16px'], ['margin-left', 'auto'], ['opacity', '0.75'], ['flex', 'none']]) assert.equal(value(tick, k), v, `the check's ${k}`);
   assert.equal(value(lineRule(css, '.home-pop.home-modes .home-item:hover:not(:disabled) .home-mark, .home-pop.home-modes .home-item:focus-visible .home-mark,'
     + ' .home-pop.home-modes .home-item:hover:not(:disabled) .home-tick, .home-pop.home-modes .home-item:focus-visible .home-tick'), 'opacity'), '1');
-  /* The 11px of a conversation's menu: the popup's 4px and the row's 8px less the icon's 1px. */
+  /* A conversation's menu puts the icon 11px in: the popup's 4px padding and the row's 8px, less the icon's 1px. */
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\.home-pop \{[^}]*padding: 4px;/);
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\.home-item \{[^}]*padding: 5px 8px;/);
   for (const theme of ['vscode-dark', 'vscode-light', 'vscode-high-contrast', 'vscode-high-contrast-light']) {
