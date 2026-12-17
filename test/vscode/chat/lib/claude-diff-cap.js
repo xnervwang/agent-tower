@@ -127,8 +127,9 @@ function readRow({ has, mark }) {
     lines: ls ? { max: ls.maxHeight, overflowY: ls.overflowY, scrolls: list.scrollHeight > list.clientHeight + 1 } : null,
     buttons: [...box.querySelectorAll(':scope > .diff-foot > .diff-fold-more')].map((b) => {
       const s = getComputedStyle(b);
-      const i = b.querySelector('.codicon');
-      return { text: b.textContent.trim(), icon: i ? i.className : '', color: s.color, size: parseFloat(s.fontSize), padding: s.padding, radius: s.borderTopLeftRadius,
+      /* The new look's caret after the words, and which way it points (claude-diff-fold.css). */
+      const i = b.querySelector(':scope > svg.diff-fold-caret');
+      return { text: b.textContent.trim(), icon: i ? `caret ${getComputedStyle(i).rotate}` : '', color: s.color, size: parseFloat(s.fontSize), padding: s.padding, radius: s.borderTopLeftRadius,
         line: parseFloat(s.lineHeight), bg: s.backgroundColor, decoration: s.textDecorationLine };
     }),
     rest: rest ? { hidden: rest.getAttribute('hidden'), lines: rest.textContent.split('\n').length, shown: rest.getClientRects().length > 0 } : null,
@@ -267,8 +268,8 @@ async function run(t) {
     if (grow) judgeBox('the Edit', grow);
     await f.evaluate(bringIn, 'item 1');
     let r = await rowIn('item 1', 'list', (x) => x.buttons.length === 1);
-    check(!!r && r.rows === 6 && r.buttons.length === 1 && r.buttons[0].text === '18 more lines' && /codicon-chevron-down/.test(r.buttons[0].icon),
-      'the Write\'s row shows the first 6 of the file\'s 24 lines, "18 more lines" with a chevron down under them', r && { rows: r.rows, buttons: r.buttons });
+    check(!!r && r.rows === 6 && r.buttons.length === 1 && r.buttons[0].text === '18 more lines' && r.buttons[0].icon === 'caret 90deg',
+      'the Write\'s row shows the first 6 of the file\'s 24 lines, "18 more lines" with the new look\'s caret turned down under them', r && { rows: r.rows, buttons: r.buttons });
     check(!!r && !!r.lines && r.lines.max === 'none' && r.lines.overflowY === 'visible' && !r.lines.scrolls, 'its lines do not scroll', r && r.lines);
     const b = r && r.buttons[0];
     check(!!b && b.color === r.quiet && near(b.size, r.chat * 0.85) && b.padding === '3px 7px' && b.radius === '6px' && near(b.line, r.chat * 0.85 * 1.5) && b.bg === 'rgba(0, 0, 0, 0)',
@@ -276,7 +277,7 @@ async function run(t) {
     check(!!r && !!r.rest && r.rest.hidden === 'until-found' && r.rest.lines === 18 && !r.rest.shown, 'the 18 lines left out are in the row, hidden until the page\'s find reveals them', r && r.rest);
     await C.tap(f, '[data-test-cap="list"] > .diff-foot > .diff-fold-more');
     r = await rowIn('item 1', 'list', (x) => x.rows === 24);
-    check(!!r && r.rows === 24 && r.buttons.map((x) => x.text).join() === 'Show less' && /codicon-chevron-up/.test(r.buttons[0].icon) && !r.rest,
+    check(!!r && r.rows === 24 && r.buttons.map((x) => x.text).join() === 'Show less' && r.buttons[0].icon === 'caret -90deg' && !r.rest,
       'pressed, it shows all 24 lines and says Show less with a chevron up', r && { rows: r.rows, buttons: r.buttons, rest: r.rest });
     await C.tap(f, '[data-test-cap="list"] > .diff-foot > .diff-fold-more');
     r = await rowIn('item 1', 'list', (x) => x.rows === 6);

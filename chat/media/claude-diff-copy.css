@@ -1,0 +1,38 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* What a selection of a file's change takes and copies on a Claude Code or OpenCode page, on a call's row and on a
+   request card, as the Claude Code panel's new look has it (claude-diff-copy.js). After chat.css, whose rules for the
+   lines these add to, and claude-line-cut.css. A Codex page keeps its own. */
+
+/* A selection takes the text after the change, a removed line's code and the old side's copy of an unchanged line
+   side by side not selected; with a selection begun on one of those lines (data-selects-before), the text before it, an
+   added line's code and the new side's unchanged line not selected. */
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff.cc-card) :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text,
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff.cc-card)[data-selects-before] :is(.d-add, .diff-split > .diff-cell.d-ctx:last-child) > .diff-text {
+  -webkit-user-select: none;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff.cc-card)[data-selects-before] :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* A Write's row whose whole box a copy holds (claude-diff-copy.js): its lines and the text of those left out hidden for
+   that copy, and the text it writes in their place, in flow and whole as the copy reads it, then taking no room till
+   it goes at the next frame. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row[data-copied] > :is(.diff-rows, .diff-rest) {
+  visibility: hidden;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row > pre[data-copy] {
+  margin: 0;
+  white-space: pre-wrap;
+  animation: cc-copy-takes-no-room 1ms forwards;
+}
+@keyframes cc-copy-takes-no-room {
+  0%, 100% {
+    position: absolute;
+    height: 1px;
+    overflow: hidden;
+  }
+}

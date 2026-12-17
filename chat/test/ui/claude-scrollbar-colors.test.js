@@ -53,8 +53,8 @@ test('the sheet loads after claude-look.css, whose inks it uses, and after chat.
 
 test('every rule is for a Claude Code or OpenCode page, none for a Codex page', () => {
   const heads = [...TEXT.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((h) => !h.startsWith('@'));
-  /* The colours' five, and the four of the log's and the model list's shapes (claude-scrollbar-shape.test.js). */
-  assert.equal(heads.length, 9, heads.join('\n'));
+  /* The colours' five, and the three of the log's shape (claude-scrollbar-shape.test.js). */
+  assert.equal(heads.length, 8, heads.join('\n'));
   for (const h of heads) for (const sel of topLevel(h)) {
     assert.match(sel.trim(), /^body[.:]/, sel);
     assert.ok(sel.includes(':not([data-agent="Codex"])'), sel);
