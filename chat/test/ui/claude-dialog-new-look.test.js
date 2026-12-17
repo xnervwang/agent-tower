@@ -165,3 +165,17 @@ test('a server\'s page: the title 2px over the chat\'s size, Scope\'s value besi
   const body = src.slice(at, src.indexOf('\n    }\n', at));
   assert.ok(body.indexOf('if (error) out.push(error);') > body.indexOf('if (acts.childNodes.length) out.push(acts);'), 'the error comes after the buttons');
 });
+
+test('Customize\'s five dialogs share the secondary size, the title bar buttons at 500, and the 8px scroll bar', () => {
+  const BOXES = 'body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) ';
+  assert.equal(rule(EX, `${BOXES}:is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from)`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
+  const btn = rule(EX, `${BOXES}:is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add)`);
+  assert.deepEqual([btn['font-weight'], btn.color], ['500', 'var(--cc-primary)']);
+  assert.equal(rule(EX, `${SCOPE}.cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar`).width, '8px');
+  const cmd = rule(EX, `${SCOPE}.cl-cover > .cl-hooks-box .cl-hook-text`);
+  assert.deepEqual([cmd['font-size'], cmd['line-height'], cmd.color], ['calc(var(--vscode-chat-font-size, 13px) * 0.9)', '1.45', 'var(--at-ink-strong)']);
+  assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-settings-box .cl-rule-empty`)['text-align'], 'center');
+  assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-plugins-box .cl-plugin-name`)['font-weight'], '400');
+  assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-sandbox-box .cl-options`)['margin-left'], '-8px');
+  assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-sandbox-box .cl-option-label`)['font-weight'], '500');
+});

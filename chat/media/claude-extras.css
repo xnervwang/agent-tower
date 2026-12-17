@@ -2114,3 +2114,71 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
   color: var(--vscode-errorForeground);
   background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
 }
+
+/* Customize's five dialogs (Hooks, Permission rules, Memory, Plugins, Sandbox) as the panel's new look draws them.
+   Shared: what is said about a thing and where it comes from a step under the chat's size; the title bar's buttons
+   (Add hook, Add rule) and the Plugins tabs at 500, the buttons in the primary ink; what is in the dialog scrolls with
+   the 8px bar of Status and Sandbox. */
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from) {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add) {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab {
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content {
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Hooks: a hook's command in the monospace font at 0.9 of the chat's size on lines 1.45 high, in the strong ink. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-hooks-box .cl-hook-text {
+  color: var(--at-ink-strong);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);
+  line-height: 1.45;
+}
+/* Permission rules with none saved: the two lines in the middle, 20px lower, the first at 500 in the primary ink. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
+  margin-top: 24px;
+  text-align: center;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > p:first-child {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+/* Memory: a row's name in the reading ink at 500. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-label {
+  color: var(--at-ink-read);
+  font-weight: 500;
+}
+/* Plugins: a plugin's name at 400 in the strong ink, what it does on lines 1.4 high. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-name {
+  color: var(--at-ink-strong);
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc {
+  line-height: 1.4;
+}
+/* Sandbox: the modes' names at 500 in the reading ink on lines 1.35 high, the modes 8px further left. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
+  color: var(--at-ink-read);
+  font-weight: 500;
+  line-height: 1.35;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
+  margin-left: -8px;
+}
