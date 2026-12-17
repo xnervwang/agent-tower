@@ -38,8 +38,9 @@ function readDot() {
      and half below, and the line runs from the highest of them to the lowest. It is the line height when the fonts in
      it share their vertical metrics; a name in the editor's font whose glyphs sit lower than the text's makes it taller
      (Consolas after Segoe UI on Windows). { height, rows: the most rows any of the boxes takes } An element with no box
-     of its own gives a rectangle for each run of its text, a name broken up by <wbr>s several on one row, so its rows
-     are counted by where they are. */
+     of its own gives a rectangle for each run of its text, several on one row when <wbr>s break up a name or a child
+     in another font sits in it, their tops a pixel or two apart: a rectangle starts another row only when its top is
+     more than half a line under the one before. */
   const lineOf = (t) => {
     let top = Infinity, bottom = -Infinity, rows = 0;
     for (const e of t.querySelectorAll('*')) {
@@ -47,7 +48,9 @@ function readDot() {
       if (s.display !== 'inline' || s.position === 'absolute' || s.position === 'fixed') continue;
       const rects = [...e.getClientRects()].filter((r) => r.height > 0);
       if (!rects.length) continue;
-      rows = Math.max(rows, new Set(rects.map((r) => Math.round(r.top))).size);
+      const lh = parseFloat(s.lineHeight);
+      const tops = rects.map((r) => r.top).sort((a, b) => a - b);
+      rows = Math.max(rows, 1 + tops.filter((y, i) => i > 0 && y - tops[i - 1] > lh / 2).length);
       const lead = (parseFloat(s.lineHeight) - rects[0].height) / 2;
       top = Math.min(top, rects[0].top - lead);
       bottom = Math.max(bottom, rects[0].bottom + lead);
