@@ -35,14 +35,14 @@
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
- * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
- * channel setting are put back as they were.
+ * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
+ * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
+ * and the channel setting.
  */
-const path = require('path');
 const C = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
-const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
@@ -123,15 +123,27 @@ const round = (n) => Math.round(n * 10) / 10;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  /* A closed line stays closed on this computer, and an earlier step closes it (lib/t2-cards-mode.js): the extension
+     names it closed with every auto mode message from its file, whatever the pages' storage holds, so the file is
+     emptied before the first page opens and put back once the step is done. */
+  const putFile = await LC.keepFile(t.call, { clear: true });
+  try {
+    await look(t);
+  } finally {
+    await putFile().catch(() => {});
+  }
+}
+
+async function look(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  /* A closed line stays closed on this computer: an earlier step closes it, so it is cleared on a first page, and the
-     line looked at on a second one. */
+  /* The pages' own storage of a closed line, read when a page draws its line: cleared on a first page and put back at
+     the end, the line looked at on a second one. */
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!first) return;
-  await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+  const putPage = await LC.keepPage(first.f, { clear: true });
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!conv) return;
@@ -241,6 +253,7 @@ async function run(t) {
     if (changedTheme) await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
+    await putPage(f).catch(() => {});
     await conv.close();
   }
 }
