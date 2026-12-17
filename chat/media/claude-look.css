@@ -6,8 +6,8 @@
    the same tokens the panel works its colours out with: a request card (a file's, a command's, an MCP tool's, its
    answers, its menu of places and its box for other words), the question card, the model menu, the dialogs and the
    sign-in page's ground in a tab. The sheet comes after the page's others, so that these rules win over theirs for the
-   same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title
-   and fold button, drawn as here: the tokens below are given to that row and that card on a Codex page, so that the
+   same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title,
+   fold button, command box and the words under its question, drawn as here: the tokens below are given to that row and that card on a Codex page, so that the
    rest of a Codex page keeps its own. */
 
 /* ---------- tokens ---------- */
@@ -342,7 +342,7 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
    command is taller than the card lets it be (claude-command-cap.css), and keeps a stable gutter at its right for its
    8px scrollbar with no padding there, so a long command's words stop 8px short of its right side whether or not the
    bar shows. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
+body[data-agent] .permission:not(.settled) .perm-what.mono {
   box-sizing: border-box;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -357,7 +357,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
 }
 /* What a request says under its question, at the chat's size on lines 1.45 high. Under a command it is also at least
    1.5em high, as the panel keeps that line: one line of it is a little taller than its words. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-desc {
+body[data-agent] .permission:not(.settled) .perm-desc {
   margin: 0 0 4px;
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.45;
@@ -389,7 +389,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is
   margin-bottom: -6px;
   padding-bottom: 6px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono ~ .perm-desc {
+body[data-agent] .permission:not(.settled) .perm-what.mono ~ .perm-desc {
   min-height: 1.5em;
 }
 /* The answers 4px apart, 8px under what the card asks: each 28px high, 30px in to its words after its number in the
@@ -1405,6 +1405,7 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settl
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
+body.vscode-high-contrast[data-agent="Codex"] .permission:not(.settled) .perm-what.mono,
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row) {
   border-color: var(--vscode-contrastBorder);
 }

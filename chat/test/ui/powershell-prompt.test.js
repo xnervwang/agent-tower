@@ -21,7 +21,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-lines.css'), 'utf8');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const ON = 'body:not([data-agent="Codex"])';
+const ON = 'body[data-agent]';
 const BOX = `${ON} .permission:not(.settled) .perm-what.mono`;
 const POWERSHELL = `${BOX}[data-shell="PowerShell"]::before`;
 
@@ -43,7 +43,7 @@ test('the ">" wins over every rule that draws a sign before a command\'s box, in
 
 /* The part of chat.js that fills a request card's command box, run on its own on stand-ins for the box. */
 function fillBox() {
-  const from = '        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */';
+  const from = '        /* A command in its lines, words and steps (window.CommandLines), on every page. */';
   const to = '        entry.what.hidden = !lines.what;';
   const a = PAGE.indexOf(from), b = PAGE.indexOf(to, a);
   assert.ok(a >= 0 && b > a, 'chat.js fills the command box in one place');

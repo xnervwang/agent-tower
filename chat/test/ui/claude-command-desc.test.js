@@ -20,8 +20,8 @@ const P = require('../../media/chat.js');
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
-const CARD = `${NOT_CODEX} .permission:not(.settled)`;
+const EVERY_PAGE = 'body[data-agent]';
+const CARD = `${EVERY_PAGE} .permission:not(.settled)`;
 /* The open card's rules that every page has: its frame, title and fold button, and its room. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const DESC = `${CARD} .perm-desc`;
@@ -79,7 +79,7 @@ const LOOK = SHEETS.find((s) => s.file === 'claude-look.css');
 /* The declarations of claude-look.css's top-level rules for `selector`, merged in order. */
 const declOf = (selector) => Object.assign({}, ...LOOK.rules.filter((r) => r.selector === selector && !r.at.length).map((r) => r.decl));
 /* Whether `selector` reaches a Codex page only. */
-const codexOnly = (selector) => /\[data-agent="Codex"\]/.test(selector.split(NOT_CODEX).join(''));
+const codexOnly = (selector) => /\[data-agent="Codex"\]/.test(selector.split(EVERY_PAGE).join(''));
 /* The rules of every sheet whose selector ends at a card's description itself (not at a pseudo-element or a part in it). */
 const descRules = () => SHEETS.flatMap((s) => s.rules.filter((r) => /\.perm-desc(:[a-z-]+(\([^)]*\))?)*$/.test(r.selector) && !/::/.test(r.selector)).map((r) => ({ file: s.file, ...r })));
 
@@ -117,7 +117,7 @@ test('the floor reaches the line under a command only: a command\'s box comes be
 
 test('no rule changes the line\'s size, its lines or its height after these, and the card\'s cap never shrinks it', () => {
   const later = descRules().filter((r) => !(r.file === 'claude-look.css' && [DESC, UNDER_COMMAND].includes(r.selector)) && r.file !== 'chat.css'
-    && r.selector.startsWith(NOT_CODEX)
+    && r.selector.startsWith(EVERY_PAGE)
     && ['font-size', 'font', 'line-height', 'min-height', 'height', 'max-height', 'overflow', 'overflow-y', 'flex', 'flex-shrink'].some((k) => k in r.decl));
   assert.deepEqual(later.map((r) => `${r.file}: ${r.selector}`), []);
   const base = descRules().filter((r) => r.file === 'chat.css' && !codexOnly(r.selector) && ['line-height', 'min-height', 'height', 'max-height'].some((k) => k in r.decl));
@@ -136,7 +136,7 @@ test('no rule changes the line\'s size, its lines or its height after these, and
 });
 
 test('the rules reach every page but a Codex one, after the page\'s own sheet', () => {
-  assert.ok(DESC.startsWith(`${NOT_CODEX} `) && UNDER_COMMAND.startsWith(`${NOT_CODEX} `), 'an OpenCode page has the same line as a Claude Code page');
+  assert.ok(DESC.startsWith(`${EVERY_PAGE} `) && UNDER_COMMAND.startsWith(`${EVERY_PAGE} `), 'an OpenCode page has the same line as a Claude Code page');
   const styles = pageFiles.STYLES.map((s) => s[1]);
   assert.ok(styles.indexOf('chat.css') < styles.indexOf('claude-look.css'), 'claude-look.css comes after chat.css');
   const floors = descRules().filter((r) => 'min-height' in r.decl).map((r) => `${r.file}: ${r.selector}`);

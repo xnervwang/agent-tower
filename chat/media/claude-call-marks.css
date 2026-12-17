@@ -4,9 +4,11 @@
 
 /* Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them, after
    chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for these parts it replaces and whose error
-   inks it takes. A Codex page has a shell call's exit code, its failed box's edge and its wrapped command's arrows
-   drawn the same way (its shell call's row takes the error inks, claude-error-ink.css, claude-edit-failure.css), and
-   keeps chat.css's for the rest. */
+   inks it takes. A Codex page has them drawn the same way: a shell call's exit code (its shell call's row takes the error
+   inks, claude-error-ink.css, claude-edit-failure.css), its failed box's edge and its wrapped command's arrows, what a
+   failed command printed, the words that open something, a file's link in a dark theme (its rows work out the lift of
+   claude-look.css --cc-lift in place, which a Codex page gives only to its shell call's row and request card), the
+   space after a shell call's name and the words under a long output. */
 
 /* A failed command's exit code at the right of its row is the pill the panel draws for a failed command: the error
    mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
@@ -47,22 +49,22 @@ body.vscode-high-contrast[data-agent] .tool.cc-shell.state-error {
 /* What a failed command printed, a line at a time (claude-shell-failure.js): each line wraps anywhere, its rows after
    the first set in by --hang, and its last line is in the error text's colour, as the panel draws a failed command's
    output. */
-body:not([data-agent="Codex"]) .tool-out .fail-line {
+body[data-agent] .tool-out .fail-line {
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-indent: var(--hang, 2ch) hanging;
 }
-body:not([data-agent="Codex"]) .tool-out .fail-line.fail-last {
+body[data-agent] .tool-out .fail-line.fail-last {
   color: var(--cc-error-text);
 }
 
 /* The words at the end of a row that open something are underlined in their own colour at 75%, as the panel underlines
    them; in a high contrast theme in their own colour. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   text-decoration-color: currentColor;
 }
 
@@ -72,8 +74,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(
 body.vscode-dark:not([data-agent="Codex"]) {
   --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
 }
-body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link,
-body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
+body.vscode-dark[data-agent="Codex"] .tool-head {
+  --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / calc(alpha * 2));
+}
+body.vscode-dark[data-agent] .tool-head .tool-summary.file-link,
+body.vscode-dark[data-agent] .tool-head .tool-summary.file-link:hover {
   color: var(--cm-link);
 }
 
@@ -101,10 +106,10 @@ body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
 
 /* A shell call's name is followed by 3px and a space in the chat's font before what it does, as the panel's "Bash"
    is, rather than the row's 6px gap: what it does starts 3px into that gap, after the space. */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty) {
+body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty) {
   margin-left: -3px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
+body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
   content: " ";
   white-space: pre;
   font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
@@ -112,16 +117,16 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:em
 
 /* Under a long output in a narrow box the count of more lines and Open in editor each keep their words on one line,
    and Open in editor goes to the next line at the right when both do not fit, as the panel's do. */
-body:not([data-agent="Codex"]) .out-foot {
+body[data-agent] .out-foot {
   flex-wrap: wrap;
 }
-body:not([data-agent="Codex"]) .out-foot > :is(.out-more, .out-open),
-body:not([data-agent="Codex"]) .tool-out .out-fold > :is(.out-more, .out-open) {
+body[data-agent] .out-foot > :is(.out-more, .out-open),
+body[data-agent] .tool-out .out-fold > :is(.out-more, .out-open) {
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .tool-out .out-fold {
+body[data-agent] .tool-out .out-fold {
   flex-wrap: wrap;
 }
-body:not([data-agent="Codex"]) .tool-out .out-fold > .out-open {
+body[data-agent] .tool-out .out-fold > .out-open {
   margin-left: auto;
 }
