@@ -5308,6 +5308,9 @@ async function main() {
        error output: open from the start to that output and the exit's sentence, as the Claude Code panel has it
        (lib/claude-exit-details.js). */
     if (!real && step('claude-exit-details')) await require('./lib/claude-exit-details').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A step that opens a conversation in the secondary side bar leaves the side bar closed when it found it closed, so
+       that the steps after it have the editor area's room (lib/claude-side-left-as-found.js). */
+    if (!real && step('claude-side-left-as-found')) await require('./lib/claude-side-left-as-found').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

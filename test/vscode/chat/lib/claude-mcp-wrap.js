@@ -24,6 +24,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { WRAP } = require('../helper/stand-in-turns/claude-mcp-wrap');
 const SP = require('./screen-px');
+const { laidOut } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-mcp-wrap] Read the problems.';
@@ -171,13 +172,14 @@ async function run(t) {
       'the question reads "Allow MCP tool getDiagnostics from claude-vscode?" and the second answer names mcp__claude-vscode__getDiagnostics', { title: first.title.text, bold: first.bold.text });
     const margin = first.innerWidth - first.card.width;
 
-    /* The chat's group the share of the editor area that makes its card `w` wide, an empty group beside it. */
+    /* The chat's group the share of the editor area that makes its card `w` wide, an empty group beside it, each time
+       read once the layout under the page is done (lib/editor-room.js). */
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     const widen = async (w) => {
       let share = area > 0 ? Math.min(0.8, Math.max(0.15, (w + margin) / area)) : 0.3;
       for (let i = 0; i < 6; i++) {
-        await layout(share);
-        const got = await until(async () => { const x = await f.evaluate(readWrap); return x && Math.abs(x.innerWidth - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(readWrap);
+        await laidOut(t, f, () => layout(share));
+        const got = await f.evaluate(readWrap);
         if (got && near(got.card.width, w)) return got;
         share = Math.min(0.85, Math.max(0.1, share + (w - (got ? got.card.width : 0)) / area));
       }

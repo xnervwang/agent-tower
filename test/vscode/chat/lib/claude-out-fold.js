@@ -316,7 +316,7 @@ async function run(t) {
     await page.keyboard.press('Shift+Tab');
     const back = await until(async () => { const x = await controls(tallCmd); return x.focus === 'box' ? x : null; }, 5000, 50) || await controls(tallCmd);
     check(back.focus === 'box' && back.keyed, 'Shift+Tab from the count goes to the box, focused from the keyboard', { focus: back.focus, keyed: back.keyed });
-    check(back.rowRing.style === back.ring.style && back.rowRing.width === back.ring.width && back.rowRing.color === back.ring.color && back.rowRing.offset === '-2px' && back.boxRing === 'none',
+    check(back.rowRing.style === back.ring.style && back.rowRing.width === back.ring.width && back.rowRing.color === back.ring.color && SP.isEdge(-parseFloat(back.rowRing.offset), 2, PX) && back.boxRing === 'none',
       'its row ringed 2px inside its edge in the focus outline, the box itself not', { row: back.rowRing, want: back.ring, box: back.boxRing });
     await pointerAway(page, c.f, until);
     await shot('claude-out-fold-05-pressed', { features: ['claude-out-more-steps'], part: common.EDITOR,

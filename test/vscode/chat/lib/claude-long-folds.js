@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FOLD, EARLY_FILE, WIDE_FILE, LISTED, DONE } = require('../helper/stand-in-turns/claude-long-folds');
+const { widthTo } = require('./editor-room');
 
 const WIDTH = 565;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -94,27 +95,12 @@ async function run(t) {
   const c = await common.open(t, 'long-folds');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-    const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
     /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it; laid out
-       once the frame has its new width and the page inside it has taken it. */
+       once the layout under the page is done (lib/editor-room.js). */
     const sizeTo = async (px) => {
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.4;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        const was = await frameWidth();
-        await layout(share);
-        w = await until(async () => {
-          await c.again(5000);
-          const fw = await frameWidth();
-          const iw = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-          return fw && iw === fw && (fw !== was || Math.abs(fw - px) <= 1) ? iw : null;
-        }, 15000, 100) || (c.f ? await c.f.evaluate(() => innerWidth) : 0);
-        if (!w || Math.abs(w - px) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * px / w));
-      }
-      return w;
+      const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
+      await c.again(5000);
+      return sized.width;
     };
     const outIn = async (command, want) => (await until(async () => { const v = await c.f.evaluate(readOutput, command); return v && want(v) ? v : null; }, 20000, 200)) || c.f.evaluate(readOutput, command);
     const diffIn = async (file, want) => (await until(async () => { const v = await c.f.evaluate(readDiff, file); return v && want(v) ? v : null; }, 20000, 200)) || c.f.evaluate(readDiff, file);

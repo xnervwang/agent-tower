@@ -22,6 +22,7 @@
 const path = require('path');
 const common = require('./t3-replies-common');
 const { NAMES, namesFor, relOf, namesFile, lineOf } = require('../helper/stand-in-turns/claude-card-folder-names');
+const room = require('./editor-room');
 
 const MESSAGE = '[turn:claude-card-folder-names] Create the files.';
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark', 'dark'], ['Default Light Modern', 'vscode-light', 'light']]);
@@ -78,25 +79,13 @@ async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   await theme(THEMES[0][0]);
   const c = await common.open(t, 'card-folder-names');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     /* The chat's group the share of the editor area that leaves its page about WIDTH pixels wide, an empty group beside
-       it; the page's width once the layout has taken. */
-    const widthTo = async () => {
-      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-      let share = area > 0 ? Math.min(0.85, Math.max(0.12, WIDTH / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        await layout(share);
-        w = await until(async () => { const x = await c.f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await c.f.evaluate(() => innerWidth);
-        if (Math.abs(w - WIDTH) <= 1) break;
-        share = Math.min(0.85, Math.max(0.12, share * WIDTH / w));
-      }
-      return w;
-    };
+       it; the page's width once the layout under it is done (lib/editor-room.js). */
+    const widthTo = async () => (await room.widthTo(t, c.f, WIDTH, { most: 0.85, least: 0.12 })).width;
     /* The card of case `key` once it shows in the theme whose page class is `kind`; the last one read, or null, after
        20 seconds. */
     const cardOf = async (key, kind) => (await until(async () => {

@@ -20,6 +20,7 @@
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -83,21 +84,12 @@ async function run(t) {
   const c = await common.open(t, 'out-lines');
   if (!c) return;
   try {
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it; each
-       time it waits for the page to take its new width. */
-    const layout = (left) => api('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    /* The chat's group the share of the editor area that leaves its page `width` wide, an empty group beside it, read
+       once the layout under the page is done (lib/editor-room.js), within a pixel or as near as the editor area lets
+       it be; the page's width then. */
     const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    /* The chat's page `width` wide, within a pixel, or as near as the editor area lets it be; its width then. */
     const sizeTo = async (width) => {
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, width / area)) : 0.3;
-      for (let i = 0; i < 4; i++) {
-        const was = await widthNow();
-        await layout(share);
-        const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - width) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-        if (!w || Math.abs(w - width) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * width / w));
-      }
+      await widthTo(t, c.f, width, { most: 0.8 });
       return widthNow();
     };
     await sizeTo(WIDTH);
