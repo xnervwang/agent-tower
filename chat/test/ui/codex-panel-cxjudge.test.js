@@ -51,3 +51,52 @@ test('a Claude Code or OpenCode page copies the block\'s text as it holds it', (
 test("the copy button of a code block posts that text for the page's agent", () => {
   assert.match(PAGE, /const copy = target\.closest\('button\.copy'\);\n\s*if \(copy\) \{\n\s*const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*api\.postMessage\(\{ type: 'copy', text: P\.codeCopyText\(pre \? pre\.textContent : '', AGENT\) \}\);/);
 });
+
+/*
+ * Persistent mode from "/persistent": the model it puts the conversation on is named to the tab at once (onModel), so
+ * that the model pill names it, as Codex's composer shows the model picked for Persistent mode; a failure names none.
+ */
+const CX = require('../../src/host/codex-composer');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const LONG = [{ id: 'gpt-long', model: 'gpt-long', displayName: 'GPT Long', current: false }];
+
+function persistentPart(usePersistent, models = LONG) {
+  const named = [];
+  const posts = [];
+  const conversation = { id: 'c1', cwd: '/w', on: () => () => {}, usePersistent };
+  const part = CX.createCodexComposer({ conversation, engine: () => ({ persistentModels: async () => ({ models }) }), post: (m) => posts.push(m),
+    vscode: { env: {}, window: {} }, onModel: (id) => named.push(id) });
+  return { part, named, posts };
+}
+
+test('the model /persistent puts the conversation on is named to the tab, picked from its list or its own', async () => {
+  const h = persistentPart(async (m) => m || 'gpt-long');
+  h.part.onMessage({ type: 'codexReady' });
+  await settle();
+  await h.part.run('persistent');
+  assert.deepEqual(h.named, [], 'nothing is named while the list is open');
+  h.part.onMessage({ type: 'codexUsePersistent', model: 'gpt-long' });
+  await settle();
+  assert.deepEqual(h.named, ['gpt-long']);
+  const own = persistentPart(async () => 'gpt-long', [{ ...LONG[0], current: true }]);
+  own.part.onMessage({ type: 'codexReady' });
+  await settle();
+  await own.part.run('persistent');
+  await settle();
+  assert.deepEqual(own.named, ['gpt-long'], "the conversation's own model, put on straight away");
+});
+
+test('a /persistent that Codex refuses names no model and says why', async () => {
+  const h = persistentPart(async () => { throw new Error('gpt-long does not take the persistent effort'); });
+  h.part.onMessage({ type: 'codexReady' });
+  await settle();
+  h.part.onMessage({ type: 'codexUsePersistent', model: 'gpt-long' });
+  await settle();
+  assert.deepEqual(h.named, []);
+  assert.deepEqual(h.posts.filter((m) => m.type === 'note').map((m) => m.text), ['gpt-long does not take the persistent effort']);
+});
+
+test("a Codex tab's model pill follows the model /persistent puts the conversation on", () => {
+  assert.match(INDEX, /createCodexComposer\(\{[^}]*\bonModel: \(\) => chat\.showModel\(conv\.getModel\(\)\)/);
+});
