@@ -137,7 +137,7 @@ function readRecourse() {
     intro: t(box && box.querySelector('.cx-recourse-intro')),
     choices: box ? [...box.querySelectorAll('.cx-recourse-choice')].map((c) => ({ label: t(c), role: c.getAttribute('role'), held: c.getAttribute('aria-disabled') === 'true',
       shimmer: !!c.querySelector('.cx-recourse-label.cx-shimmer'), bold: [...c.querySelectorAll('strong')].map((s) => t(s)), arrow: iconOf(c.querySelector('.cx-recourse-arrow')),
-      label: (() => { const l = c.querySelector('.cx-recourse-label'); if (!l) return null; const r = l.getBoundingClientRect(); return { left: r.left, mid: r.top + r.height / 2 }; })() })) : [],
+      labelAt: (() => { const l = c.querySelector('.cx-recourse-label'); if (!l) return null; const r = l.getBoundingClientRect(); return { left: r.left, mid: r.top + r.height / 2 }; })() })) : [],
   };
 }
 
@@ -292,7 +292,7 @@ async function run(t) {
       && shown.choices.every((c) => c.role === 'button' && !c.held && !c.shimmer) && shown.choices[1].bold.join() === 'research ethics',
       'three choices by their labels, each a button, the bold of a label kept', shown.choices);
     const arrows = shown.choices.map((c) => c.arrow && { ...ICONS.against(c.arrow.svg, 'recourseArrow'), w: c.arrow.w, h: c.arrow.h, left: c.arrow.left, right: c.arrow.right, mid: c.arrow.mid,
-      codicon: c.arrow.codicon, label: c.label });
+      codicon: c.arrow.codicon, label: c.labelAt });
     /* Fails for arrows of different sizes, one out of the column of the others, one on its label's words, or one riding
        high or low of the label's line. */
     check(arrows.every((a) => !!a && a.same && !a.codicon && Math.abs(a.w - a.h) <= 1 && Math.abs(a.w - arrows[0].w) <= 1 && Math.abs(a.left - arrows[0].left) <= 1

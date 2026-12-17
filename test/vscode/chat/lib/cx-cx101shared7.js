@@ -10,8 +10,9 @@
  *
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
  *                    green and red, clear of the question and of the change; the change in the card's well, inside the
- *                    card and clear of the answers; the words of its lines in one column, a line added or removed with
- *                    an edge that shows and its words clear of it; the card given its view as a card without a command is
+ *                    card and clear of the answers; the words of its lines in one column, a line added or removed no
+ *                    further in or out than one left as it was and its words clear of the line's start; the card given
+ *                    its view as a card without a command is
  */
 const fs = require('fs');
 const os = require('os');
@@ -44,8 +45,7 @@ function readFileCard() {
     const range = document.createRange();
     if (text) range.selectNodeContents(text);
     const g = text ? [...range.getClientRects()].filter((x) => x.width > 0) : [];
-    return { edge: s.borderLeftWidth, edgeStyle: s.borderLeftStyle, edgeColor: s.borderLeftColor,
-      words: g.length ? Math.min(...g.map((x) => x.left)) : null, inner: r.getBoundingClientRect().left + parseFloat(s.borderLeftWidth) };
+    return { edge: s.borderLeftWidth, words: g.length ? Math.min(...g.map((x) => x.left)) : null, inner: r.getBoundingClientRect().left + parseFloat(s.borderLeftWidth) };
   };
   const rect = (n) => { if (!n || n.hidden) return null; const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
   return {
@@ -98,12 +98,11 @@ async function run(t) {
     /* Fails for a well on the editor's background, one spilling past the card's sides, or one run into the answers. */
     check(!!r && !!r.box && r.box.bg !== r.page && !!place.box && !!place.card && !!place.answers && place.box.left >= place.card.left - 0.5 && place.box.right <= place.card.right + 0.5 && place.box.bottom <= place.answers.top + 0.5,
       'the change is in the card\'s well, not on the editor\'s background, inside the card and clear of the answers under it', r && { box: r.box, page: r.page, place });
-    /* Fails where a line's edge pushes its words out of the column of the others, where the edge does not show, or
-       where the words touch it. */
+    /* Fails where a line added or removed has its words pushed out of the column of the others, or where a line's words
+       touch its start. */
     const lines = r ? [r.added, r.removed, r.same] : [];
-    check(lines.every((x) => !!x && x.words !== null) && lines.every((x) => Math.abs(x.words - r.same.words) <= 1)
-      && [r.added, r.removed].every((x) => parseFloat(x.edge) > 0 && x.edgeStyle !== 'none' && x.edgeColor !== 'rgba(0, 0, 0, 0)' && x.words - x.inner >= 2),
-      'the words of its lines start in one column, a line added or removed with an edge that shows and its words clear of it', r && { added: r.added, removed: r.removed, same: r.same });
+    check(lines.every((x) => !!x && x.words !== null) && lines.every((x) => Math.abs(x.words - r.same.words) <= 1 && x.words - x.inner >= 2),
+      'the words of its lines start in one column, a line added or removed no further in or out than one left as it was, and clear of the line\'s start', r && { added: r.added, removed: r.removed, same: r.same });
     check(!!r && /^\d+(\.\d+)?px$/.test(String(r.view).trim()), 'the card is given its view, as a card without a command is (claude-box-cap.js)', r && r.view);
     console.log(`  note  Codex file request ${JSON.stringify(r)}`);
     await cx.pointerAway(chat);

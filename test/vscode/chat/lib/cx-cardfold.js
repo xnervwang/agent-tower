@@ -44,7 +44,9 @@ function readCard() {
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   const fb = fold.getBoundingClientRect();
   const atMiddle = document.elementFromPoint((fb.left + fb.right) / 2, (fb.top + fb.bottom) / 2);
-  const chevron = fold.querySelector('.codicon, svg');
+  /* The caret is the button's ::before (claude-look.css), laid in the middle of the button's flex box. */
+  const caret = getComputedStyle(fold, '::before');
+  const fs = getComputedStyle(fold);
   const range = document.createRange();
   range.selectNodeContents(label);
   const lines = [...range.getClientRects()].filter((r) => r.width > 0);
@@ -52,7 +54,9 @@ function readCard() {
   const first = lines.filter((r) => Math.abs(r.top - firstTop) < 2);
   const count = new Set(lines.map((r) => Math.round(r.top))).size;
   return {
-    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold), chevron: chevron ? box(chevron) : null,
+    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold),
+    chevron: caret.content !== 'none' ? { w: parseFloat(caret.width) || 0, h: parseFloat(caret.height) || 0, room: [fold.clientWidth, fold.clientHeight],
+      centred: fs.display.includes('flex') && fs.alignItems === 'center' && fs.justifyContent === 'center' } : null,
     foldOwn: !!atMiddle && (atMiddle === fold || fold.contains(atMiddle)),
     words: label.textContent, line: parseFloat(getComputedStyle(label).lineHeight) || label.getBoundingClientRect().height / Math.max(1, count),
     firstRight: first.length ? Math.max(...first.map((r) => r.right)) : 0,
@@ -94,8 +98,8 @@ async function run(t) {
         `${at}: the fold button is inside the card's edge, clear of the question's first line, and the point in its middle is its own`,
         { fold: got.fold, card: got.card, firstRight: got.firstRight, own: got.foldOwn });
       const c = got.chevron;
-      check(Math.abs(got.fold.width - got.fold.height) <= 1 && !!c && c.left >= got.fold.left - 0.5 && c.right <= got.fold.right + 0.5 && c.top >= got.fold.top - 0.5 && c.bottom <= got.fold.bottom + 0.5,
-        `${at}: the fold button is square, not squashed, and its chevron lies wholly inside it`, { fold: got.fold, chevron: c });
+      check(Math.abs(got.fold.width - got.fold.height) <= 1 && !!c && c.w > 0 && c.h > 0 && c.w <= c.room[0] && c.h <= c.room[1] && c.centred,
+        `${at}: the fold button is square, not squashed, and its chevron lies wholly inside it, in its middle`, { fold: got.fold, chevron: c });
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);

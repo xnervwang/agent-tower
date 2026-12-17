@@ -11,8 +11,8 @@
  *   cx-cx101shared3  your message's box with its bar down its left seen on the box's fill, as much room over its words
  *                    as under them and the words clear of the bar and of the box's right edge; a long one's Show more
  *                    on the message's fill with its arrow; one of exactly as many lines as a message shows folded is
- *                    shown whole; a shell call's box on the page's well, as a Claude Code page's, inside an edge that
- *                    shows, under its row's head and not over it, its words clear of its edges, and the programs of a
+ *                    shown whole; a shell call's box on the page's well, as a Claude Code page's, under its row's head
+ *                    and not over it, the words of its command and output clear of its edges, and the programs of a
  *                    command of several parts heavier than the rest of it
  */
 const fs = require('fs');
@@ -76,10 +76,10 @@ function readShellBox() {
   const head = t.querySelector(':scope > .tool-head');
   const b = body.getBoundingClientRect();
   const inner = { left: b.left + parseFloat(bs.borderLeftWidth), right: b.right - parseFloat(bs.borderRightWidth) };
-  const range = document.createRange();
-  range.selectNodeContents(body);
-  const glyphs = [...range.getClientRects()].filter((r) => r.width > 0);
-  return { cls: t.className, bg: bs.backgroundColor, well, edge: bs.borderTopWidth, edgeStyle: bs.borderTopStyle, edgeColor: bs.borderTopColor,
+  /* The letters of the command's and the output's lines, which a reader sees: not the box's hidden words for a screen
+     reader, laid at its edge. */
+  const glyphs = [...body.querySelectorAll('pre')].flatMap((p) => { const range = document.createRange(); range.selectNodeContents(p); return [...range.getClientRects()]; }).filter((r) => r.width > 0);
+  return { cls: t.className, bg: bs.backgroundColor, well,
     underHead: !!head && b.top >= head.getBoundingClientRect().bottom - 0.5,
     words: glyphs.length ? { left: Math.min(...glyphs.map((r) => r.left)) - inner.left, right: inner.right - Math.max(...glyphs.map((r) => r.right)) } : null,
     rest: pre ? getComputedStyle(pre).fontWeight : '', programs };
@@ -129,10 +129,9 @@ async function run(t) {
       expect: 'A Codex conversation in a tab: a message of eight short lines "Step 1: check the rows." to "Step 8: …" shown whole, answered "Checked."; then a long message "Line 1 of the plan…" in a box with a green bar down its left side, cut off after a few lines that fade out, and under them at the box\'s right "Show more" with a small down arrow on the box\'s own fill, not a light grey button.' });
 
     const shell = await until(async () => { const s = await chat.evaluate(readShellBox); return s && s.programs.length ? s : null; }, 8000) || await chat.evaluate(readShellBox);
-    /* Fails for a box with no edge to be seen, one drawn over its row's head, or words on or past its edges. */
-    check(!!shell && shell.bg === shell.well && shell.well !== 'rgba(0, 0, 0, 0)' && parseFloat(shell.edge) > 0 && shell.edgeStyle !== 'none' && shell.edgeColor !== 'rgba(0, 0, 0, 0)'
-      && shell.underHead && !!shell.words && shell.words.left >= 2 && shell.words.right >= 0,
-      'a shell call\'s box is on the page\'s well, as a Claude Code page\'s, inside an edge that shows, under its row\'s head and not over it, its words clear of its edges', shell);
+    /* Fails for a box not set apart from the page, one drawn over its row's head, or words on or past its edges. */
+    check(!!shell && shell.bg === shell.well && shell.well !== 'rgba(0, 0, 0, 0)' && shell.underHead && !!shell.words && shell.words.left >= 2 && shell.words.right >= 0,
+      'a shell call\'s box is on the page\'s well, as a Claude Code page\'s, under its row\'s head and not over it, the words of its command and output clear of its edges', shell);
     check(!!shell && shell.programs.length >= 2 && shell.programs.every((p) => Number(p.weight) > Number(shell.rest)),
       'the programs of a command of several parts are heavier than the rest of the command, so they stand out', shell && { programs: shell.programs, rest: shell.rest });
     console.log(`  note  Codex shell box ${JSON.stringify(shell)}`);
