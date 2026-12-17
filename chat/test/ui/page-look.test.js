@@ -211,7 +211,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const uri = (p) => ({ fsPath: p });
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
-    conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
+    conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
   /* The agents' official logos packed with Agent Tower (chat/test/host/packed-logos.test.js has the whole drawing). */
   assert.match(mark(page('claude')), /^<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4\.709 15\.955/, "Claude Code's starburst");

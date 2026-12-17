@@ -65,6 +65,6 @@ test('the error\'s time stays at the start of its first line in a narrow log too
   assert.match(meta, /float: left;/);
   assert.match(meta, /margin-right: 6px;/);
   const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
-  assert.match(CHAT, /@container \(max-width: 600px\) \{\n  \.tl > \.meta, body\[data-agent="Codex"\] \.msg\.user \.meta \{\n    float: none;/, 'the narrow log\'s rule this one outweighs');
+  assert.match(CHAT, /@container \(max-width: 600px\) \{\n  \.tl > \.meta \{\n    float: none;/, 'the narrow log\'s rule this one outweighs');
   assert.match(CHAT, /\.turn-error \.error-ways \{\n  clear: both;/, 'Copy and Try again still go under the words');
 });
