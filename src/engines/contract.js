@@ -1247,9 +1247,11 @@
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
- *                    not run: { model, totalTokens, maxTokens, percentage, autoCompactAt, categories: [{ id, name,
- *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
- *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `autoCompactAt` is the token
+ *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
+ *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
+ *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `modelWindow`, only where
+ *                    `maxTokens` is a window lower than the model's that the agent counts in to compact sooner: the
+ *                    model's window, 0 when the answer does not give it. `autoCompactAt` is the token
  *                    count at which the agent compacts, 0 when it does not; 'deferred' categories are not loaded and not
  *                    counted. A 'part' category is a share of another one, which the total already counts: the work
  *                    plan plugin's notes (in Messages), with `count` and `chars`, how many there are and how long, and

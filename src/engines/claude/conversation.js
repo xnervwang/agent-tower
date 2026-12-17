@@ -548,6 +548,10 @@ const NAMED_KINDS = Object.freeze({ 'Free space': 'free', 'Autocompact buffer': 
  * The program's get_context_usage answer as contextUsage() gives it; null when it is not one. When the program will
  * lower the window to compact sooner (autoWindowAhead), that window is the one the share is of, and the free space is
  * less by the difference, as Claude Code's own box counts them.
+ *
+ * `modelWindow`, only where the window counted in is not the model's own: the model's window while the program is yet
+ * to lower it, and 0 once it has, when its window (autoWindow) is the raw one of the answer, as Claude Code's panel
+ * tells a lowered compaction point; the model's window then comes with the turn's usage.
  */
 function contextOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
@@ -555,6 +559,8 @@ function contextOf(u) {
   const raw = n(u.rawMaxTokens) || n(u.maxTokens);
   const ahead = n(u.autoWindowAhead);
   const max = ahead || raw;
+  const lowered = n(u.autoWindow) > 0 && n(u.autoWindow) === (n(u.loadRaise && u.loadRaise.fromWindow) || raw);
+  const modelWindow = lowered ? 0 : max !== raw ? raw : null;
   const total = n(u.totalTokens);
   const categories = u.categories.filter((c) => c && typeof c.name === 'string' && c.name).map((c) => {
     const kind = CONTEXT_KINDS.has(c.kind) ? c.kind : c.isDeferred === true ? 'deferred' : NAMED_KINDS[c.name] || 'used';
@@ -565,6 +571,7 @@ function contextOf(u) {
     model: typeof u.model === 'string' ? u.model : '',
     totalTokens: total,
     maxTokens: max,
+    ...(modelWindow === null ? {} : { modelWindow }),
     percentage: ahead && max ? Math.round((total / max) * 100) : n(u.percentage),
     autoCompactAt: u.isAutoCompactEnabled === false ? 0 : n(u.autoCompactThreshold),
     categories,
@@ -1216,7 +1223,8 @@ function createConversation(opts) {
       if (disposed || asked !== windowReads) return;
       const r = contextOf(u);
       if (!r || !(r.maxTokens > 0)) return;
-      emit({ type: 'context', window: r.maxTokens, autoCompactAt: r.autoCompactAt, ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
+      emit({ type: 'context', window: r.maxTokens, ...(r.modelWindow === undefined ? {} : { modelWindow: r.modelWindow }), autoCompactAt: r.autoCompactAt,
+        ...(r.model ? { model: r.model } : {}), modelId: conv.getModel() });
     }, () => {});
   };
   /*

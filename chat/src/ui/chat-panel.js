@@ -433,12 +433,14 @@ function lastCompaction(state) {
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
+   as `parts`; the memory files and the custom agents; the model's window where the agent counts in a lower one; and the
+   model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
+    type: 'context', used: u.totalTokens, window: u.maxTokens, ...(typeof u.modelWindow === 'number' ? { modelWindow: u.modelWindow } : {}),
+    autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -1390,6 +1392,7 @@ ${files.scripts}
   rebuilt(events) {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
     state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
     return vm.reduceAll(events, state, this.now());
@@ -2537,6 +2540,22 @@ ${files.scripts}
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    this.pickResolves(selection);
+  }
+
+  /* The view's `ui.pick` for a Claude Code conversation: the model its pick (`selection`, Default when none) resolves to
+     in the program's list, found as Claude Code's panel finds the pick's row, by its value as it is and without the
+     [1m] mark, else by the model a row resolves to; '' when the list has no row for it. */
+  pickResolves(selection) {
+    if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
+    const value = String(selection || 'default').replace(/^claude\//, '');
+    const bare = value.replace(/\[1m\]$/i, '');
+    const rows = this.models.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+    const own = (m) => m.id.slice('claude/'.length);
+    const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
+      || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
+    const to = row && typeof row.resolvedModel === 'string' ? row.resolvedModel : '';
+    if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
   }
 
   onMessage(msg) {

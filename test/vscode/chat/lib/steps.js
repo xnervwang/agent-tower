@@ -318,6 +318,7 @@ const NEEDS = {
   'claude-card-folder-names': [],
   'claude-shell-box': [],
   'claude-cut-colors': [],
+  'claude-figures-window': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
