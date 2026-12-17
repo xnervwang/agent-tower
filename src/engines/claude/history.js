@@ -7,10 +7,18 @@
  * A Claude Code conversation's transcript replayed as the AgentEvents of src/engines/contract.js.
  *
  * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
- * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() gives a transcript
- * of up to WHOLE_MAX bytes whole, and of a longer one its last TURNS turns (or `turns`); when the transcript holds
+ * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() opens a
+ * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole, and of a longer one what
+ * follows its last compaction, from that compact_boundary record on; one with no compaction in its last READ_MAX bytes
+ * whole up to that size, and beyond it as its last TURNS turns (or `turns`, when asked for). When the transcript holds
  * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
- * before that point.
+ * before that point as the panel's Show older messages reads them: back to the start of the turn in which
+ * EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes, are behind, so that a long turn comes whole; never
+ * past a compaction, whose compact_boundary record such a page begins with; and no further back than EARLIER_MAX bytes,
+ * where the page begins within a turn, at a record after which no tool result is cut off from its call. The messages a
+ * compaction kept (preservedMessages) come where the transcript has them, before its compact_boundary record, as in the
+ * replay of the whole. A replay that begins within a turn gives the rest of that turn as a turn the agent did not begin
+ * on its own.
  *
  * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. A turn's
  * figures, the context in use after its last model call with its window and the cost, come as a `usage` event before
@@ -119,11 +127,17 @@ const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
 const LINE_MAX = 16 << 20;
 const HEAD_KEEP = 64 << 10;
-/* A transcript up to WHOLE_MAX bytes is given whole; of a longer one, the last TURNS turns, read back to READ_MAX bytes
-   at most once there is one. */
-const WHOLE_MAX = 16 << 20;
+/* Opening: a transcript up to WHOLE_MAX bytes is given whole; a longer one from its last compaction, looked for back to
+   READ_MAX bytes; one with none there, whole up to READ_MAX bytes, else its last TURNS turns, read back to READ_MAX
+   bytes at most once there is one. */
+const WHOLE_MAX = 5 << 20;
 const TURNS = 60;
 const READ_MAX = 128 << 20;
+/* The page of turns before an earlierHistory event's place: to the start of the turn in which EARLIER_MESSAGES user or
+   assistant records, or EARLIER_BYTES bytes, are behind; EARLIER_MAX bytes back at most. */
+const EARLIER_MESSAGES = 200;
+const EARLIER_BYTES = 4 << 20;
+const EARLIER_MAX = 64 << 20;
 /* A subagent's transcript is read for at most its last SUB_MAX bytes. */
 const SUB_MAX = 8 << 20;
 /* How far back from the end a cost-state record is looked for when the turns read hold none. */
@@ -571,8 +585,8 @@ function upToRecord(records, upTo, through = '') {
 
 /*
  * The replay of `file`. opts:
- *   turns     how many of the last turns to give; without, the whole of a transcript up to WHOLE_MAX bytes, else TURNS
- *   before    a byte offset from an earlierHistory event: the turns before it
+ *   turns     how many of the last turns to give; without, the conversation as it opens (the comment at the top)
+ *   before    a byte offset from an earlierHistory event: the page of turns before it
  *   windows   { [model]: context window } reported by turns run here, by baseModel()
  *   upTo      the uuid of a record: the replay stops before it (a copy made from before that message, or a rewind to
  *             before it that no message has followed yet)
@@ -594,11 +608,20 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
   try {
     const size = (await fh.stat()).size;
     const end = Number.isInteger(before) && before >= 0 && before <= size ? before : size;
-    const most = Number.isInteger(turns) && turns > 0 ? turns : before === undefined && size <= WHOLE_MAX ? Infinity : TURNS;
+    const asked = Number.isInteger(turns) && turns > 0;
+    const older = !asked && before !== undefined;
+    const whole = !asked && !older && size <= WHOLE_MAX;
     const back = [];
-    let starts = 0, firstAt = -1, cost = null, costAt = -1, custom = '', ai = '';
-    /* Reading back from the end, a record that may begin a turn is counted; the window ends at the turn it begins once
-       there are `turns` of them, or once READ_MAX bytes are behind. */
+    let firstAt = -1, cost = null, costAt = -1, custom = '', ai = '';
+    /* Reading back from `end`, the replay is made to begin at a record, which it holds, and the records read after it
+       are let go: kept, the length `back` had when that record was read. */
+    const beginAt = (offset, kept = back.length) => { back.length = kept; firstAt = offset; return false; };
+    let starts = 0, messages = 0, due = false;
+    /* The TURNS-th turn from the end, where an opening with no compaction begins when the transcript is longer than
+       READ_MAX; and the last record read after which every tool result read has its call, where a page that reaches
+       EARLIER_MAX begins: { offset, kept }. */
+    let tail = null, intact = null;
+    const awaited = new Set();
     await eachLineBack(fh, end, (line, offset, cut, length) => {
       const r = cut ? cutRecord(line, length) : wanted(line) || hookProblems(line) ? parse(line.toString('utf8')) : null;
       if (!r) return true;
@@ -606,11 +629,32 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
       if (r.type === 'ai-title') { if (!ai && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); return true; }
       back.push({ r, offset });
+      if (whole) return true;
       const o = originOf(r);
-      if ((o === 'typed' && startsTurn(r)) || SYNTHETIC.has(o)) {
-        starts += 1;
-        if (starts >= most || (most !== Infinity && end - offset >= READ_MAX)) { firstAt = offset; return false; }
+      const begins = (o === 'typed' && startsTurn(r)) || SYNTHETIC.has(o);
+      const behind = end - offset;
+      if (asked) return begins && (++starts >= turns || behind >= READ_MAX) ? beginAt(offset) : true;
+      const boundary = r.type === 'system' && r.subtype === 'compact_boundary' && r.isSidechain !== true;
+      if (!older) {
+        if (boundary) return behind >= READ_MAX && tail ? beginAt(tail.offset, tail.kept) : beginAt(offset);
+        if (begins && ++starts === TURNS) tail = { offset, kept: back.length };
+        if (begins && behind >= READ_MAX) return tail ? beginAt(tail.offset, tail.kept) : beginAt(offset);
+        return true;
       }
+      if ((r.type === 'user' || r.type === 'assistant') && r.isSidechain !== true) {
+        messages += 1;
+        for (const b of Array.isArray(contentOf(r)) ? contentOf(r) : []) {
+          if (b && b.type === 'tool_result' && b.tool_use_id) awaited.add(String(b.tool_use_id));
+          else if (b && b.type === 'tool_use' && b.id) awaited.delete(String(b.id));
+        }
+        if (!awaited.size) intact = { offset, kept: back.length };
+      }
+      /* A page stops at a compaction once it holds a message: one read from just after the compaction (its summary, or
+         a place no message follows before it) goes on past it. */
+      if (boundary && messages > 0) return beginAt(offset);
+      if (messages >= EARLIER_MESSAGES || behind >= EARLIER_BYTES) due = true;
+      if (begins && due) return beginAt(offset);
+      if (behind >= EARLIER_MAX) return intact ? beginAt(intact.offset, intact.kept) : beginAt(offset);
       return true;
     });
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
@@ -757,7 +801,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      by a message the user wrote is named after its uuid, as the conversation names the turn it begins for a message
      (conversation.js turnOf); a uuid seen before, and a turn begun otherwise, take the turn's place in the file. */
   const named = new Set();
+  /* Whether no turn has begun yet in a replay of part of the transcript: what comes first then without a message is the
+     rest of a turn begun before it (one compacted as it ran, or a page cut at EARLIER_MAX), which the agent did not
+     begin on its own. */
+  let within = firstAt > 0;
   const start = (at, offset, origin, unsolicited = !!origin, uuid = '') => {
+    within = false;
     const id = uuid && !named.has(uuid) ? `turn-${uuid}` : `replay-${offset}`;
     if (uuid) named.add(uuid);
     open = { type: 'turnStart', turnId: id, at };
@@ -812,7 +861,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The AskUserQuestion calls without a result yet, by id: { input, at }. */
   const asks = new Map();
   /* What a record that is a local command's output shows: a line in the turn of the command. */
-  const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
+  const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', !within); out.push(ev); };
   /* The command of the record before this one when that record is of a command the program ran without its being typed
      (noCommandRan): { command, args }, commandRunOf(); null otherwise. */
   let carriedOut = null;
@@ -968,7 +1017,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       for (const h of held) out.push(h.ev);
       held = [];
       lineUp(last.at);
-    } else if (!open) { start(at, offset, '', true); lineUp(at); }
+    } else if (!open) { start(at, offset, '', !within); lineUp(at); }
     if (r.type === 'assistant') {
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
@@ -1348,4 +1397,4 @@ async function recordOf(file, uuid) {
 }
 
 module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
-  TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
+  TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
