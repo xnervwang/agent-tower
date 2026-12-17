@@ -188,6 +188,9 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
+     claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
+  ['media', 'claude-whole-folder.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -248,6 +251,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
   ['media', 'claude-read-lines.js'],
+  ['media', 'claude-status-room.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */

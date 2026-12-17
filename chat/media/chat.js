@@ -2750,6 +2750,8 @@
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
+  /* The room a Claude Code row's words keep at the end of a whole folder's first line (claude-status-room.js). */
+  const SRM = AGENT === 'Claude Code' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -7121,6 +7123,7 @@
            which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);
+        if (SRM) SRM.paint(entry, item);
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
