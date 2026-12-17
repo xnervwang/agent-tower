@@ -311,7 +311,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Without it, `,` and `.` do not move between messages either |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
-| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode) |
+| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode). In an OpenCode conversation it also shows the version of OpenCode running it |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its Agent map and counts them on the background pill |
