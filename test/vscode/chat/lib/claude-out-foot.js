@@ -14,11 +14,14 @@
  * the next line at the lines' right, straight under the count's line, as does the script's in the row of its fold. The
  * script unfolded has Show less under it as tall as the count was, 8px over Open in editor on a line of its own. The
  * long command's rows after its first start where its first one's words do, its ↳ 2.25ch before them and level with
- * the row; the command of two lines has its second under the first one's words. The theme is put back.
+ * the row; its words with a hyphen are the pieces the panel keeps on one row and a row may break after a path's slash
+ * as the panel lets it (chat/media/claude-shell-words.js); the command of two lines has its second under the first
+ * one's words. The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-foot');
 const { pointerAway } = require('./pointer-away');
+const SW = require('../../../../chat/media/claude-shell-words.js');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
@@ -187,10 +190,28 @@ async function run(t) {
       check(near(M.padLeft + M.mark.left, M.contentLeft - 2.25 * M.ch) && near(M.mark.w, 1.5 * M.ch), 'the ↳ is 1.5ch wide from 2.25ch before the words', { mark: M.mark, contentLeft: M.contentLeft, padLeft: M.padLeft, ch: M.ch });
       check(near(M.mark.top, M.lh) && near(M.top + M.mark.top, M.starts[1].top, 3), 'and level with the second row', { mark: M.mark, lh: M.lh, top: M.top, row: M.starts[1] });
     }
+
+    // OFT7. The same command's words as the panel writes them: each word with a hyphen one piece of at most 12
+    // characters either side of a hyphen, every piece on one row; a <wbr> after each slash with three characters on
+    // either side of it; the text as it was.
+    const want = SW.breaks(command('wrap'));
+    const got = await c.f.evaluate(() => {
+      const pre = document.querySelector('#log .tool.cc-shell[data-of-key="wrap"] .tool-in pre');
+      if (!pre) return null;
+      const rowsOf = (n) => { const r = document.createRange(); r.selectNodeContents(n); return [...new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)))]; };
+      return { text: pre.textContent, words: [...pre.querySelectorAll('.cmd-word')].map((w) => ({ text: w.textContent, rows: rowsOf(w).length, ws: getComputedStyle(w).whiteSpace })),
+        wbr: pre.querySelectorAll('wbr[aria-hidden="true"]').length, rows: rowsOf(pre).length };
+    });
+    if (check(!!got && got.text === command('wrap'), 'the long command\'s text is as it was', got && got.text)) {
+      check(JSON.stringify(got.words.map((x) => x.text)) === JSON.stringify(want.filter((x) => x.word).map((x) => x.text)),
+        'its words with a hyphen are the pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
+      check(got.words.every((x) => x.rows === 1 && x.ws === 'pre'), 'each piece on one row, not wrapped at its hyphen', got.words);
+      check(got.wbr === want.filter((x) => x.wbr).length && got.wbr > 0, 'a row may break after the slash the panel lets it', { got: got.wbr, want: want.filter((x) => x.wbr).length });
+    }
     await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="wrap"]').scrollIntoView({ block: 'start' }));
     await pointerAway(page, c.f, until);
     await shot('claude-out-foot-03-rows', { features: ['claude-out-foot'], part: common.EDITOR,
-      expect: 'The Dark Modern conversation with the long command\'s box 260px wide: "$ cat /var/tmp/a-folder-with-…" wrapping onto more rows, each row after the first starting under the "c" of "cat" with a small grey ↳ just before it, level with that row. Under it the box of "Print two lines": "$ echo first-line" and under it "echo second-line" starting under "echo" of the first line, not under the "$". Not: the ↳ low in its row or touching the words, the second line under the "$".' });
+      expect: 'The Dark Modern conversation with the long command\'s box 260px wide: "$ cat /var/tmp/a-folder-with-…" wrapping onto more rows, each row after the first starting under the "c" of "cat" with a small grey ↳ just before it, level with that row, a row ending at a slash or before a hyphenated piece rather than right after a hyphen. Under it the box of "Print two lines": "$ echo first-line" and under it "echo second-line" starting under "echo" of the first line, not under the "$". Not: the ↳ low in its row or touching the words, the second line under the "$".' });
     await width('wrap', 0);
     const T = (await read()).rows.two.cmd;
     check(!!T && !T.lines && T.starts.length === 2 && near(T.starts[1].left, T.starts[0].left) && near(T.starts[0].left, T.contentLeft),

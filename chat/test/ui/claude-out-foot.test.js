@@ -100,3 +100,53 @@ test('a command of a few lines has its lines after the first under the first one
   assert.deepEqual([mark.top, mark.bottom, mark.left, mark.width], ['1lh', '0', 'calc(4px - .25ch)', '1.5ch'], 'from 2.25ch before the words, on the rows after the first');
   assert.equal(of(ROWS, `${PAGES} .tool.cc-shell .tool-row pre`).padding, '0 4px', 'the pre has nothing over its first row');
 });
+
+/* A wrapped command's words on a Claude Code page, as the panel writes them (media/claude-shell-words.js breaks, its
+   rule in claude-call-marks.css): a word with a hyphen is one piece that does not break, at most 12 characters on
+   either side of its hyphen, and in a line with a run of 20 characters that are not blanks a row may break after a
+   slash with three characters on either side of it. */
+const SW = require('../../media/claude-shell-words.js');
+
+test('a command\'s word with a hyphen is kept whole, in pieces of the panel\'s size, and a path may break after a slash', () => {
+  assert.deepEqual(SW.breaks('cat /nonexistent/k8scc-missing.txt'),
+    [{ text: 'cat /nonexistent/' }, { text: 'k8scc-missing.txt', word: true }], 'no break after a slash with no three characters before it or after it');
+  assert.deepEqual(SW.breaks('echo first-line && echo second-line-of-the-pair-that-wraps-in-a-narrow-box').filter((p) => p.word).map((p) => p.text),
+    ['first-line', 'second-line-of-the-pair-', 'that-wraps-in-a-narrow-'], 'a long hyphenated word in pieces of at most 12 characters either side of a hyphen');
+  assert.deepEqual(SW.breaks('cat /usr/local/share/nonexistentfolder/anotherlevel/apt-get-file.txt'),
+    [{ text: 'cat /usr/' }, { wbr: true }, { text: 'local/' }, { wbr: true }, { text: 'share/' }, { wbr: true }, { text: 'nonexistentfolder/' },
+      { wbr: true }, { text: 'anotherlevel/' }, { text: 'apt-get-file.txt', word: true }]);
+  assert.deepEqual(SW.breaks('ls /usr/local/bin'), [{ text: 'ls /usr/local/bin' }], 'no break in a line without a run of 20 characters');
+  assert.deepEqual(SW.breaks('dir C:\\Users\\someone\\Documents\\notes.txt').filter((p) => p.wbr).length, 3, 'after a backslash too in a line naming a drive');
+  assert.equal(of(MARKS, `${PAGES} .tool.cc-shell .tool-in pre .cmd-word`)['white-space'], 'pre');
+});
+
+/* Just enough of a document for paint(): elements with attributes, data and children. */
+function fakeDoc() {
+  const doc = {
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(), ownerDocument: doc, attrs: new Map(), dataset: {}, children: [], text: '', className: '',
+        setAttribute(k, v) { this.attrs.set(k, String(v)); },
+        hasAttribute(k) { return this.attrs.has(k); },
+        set textContent(v) { this.text = String(v); this.children = []; },
+        get textContent() { return this.children.length ? this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') : this.text; },
+        replaceChildren(...n) { this.children = n; this.text = ''; },
+        get firstChild() { return this.children[0] || null; },
+      };
+    },
+  };
+  return doc;
+}
+
+test('paint() writes a command\'s hyphenated words in spans that do not break and a <wbr> after a path\'s slashes, its text unchanged', () => {
+  const pre = fakeDoc().createElement('pre');
+  const cmd = 'mkdir -p /var/tmp/some-folder/inner-level && apt-get install build-essential';
+  SW.paint(pre, cmd);
+  assert.equal(pre.textContent, cmd, 'the text copied is the command as it is');
+  const flat = (n) => (typeof n === 'string' ? [n] : [n, ...n.children.flatMap(flat)]);
+  const all = pre.children.flatMap(flat).filter((n) => typeof n !== 'string');
+  assert.deepEqual(all.filter((n) => n.className === 'cmd-word').map((n) => n.textContent), ['-p', 'some-folder', 'inner-level', 'apt-get', 'build-essential']);
+  assert.deepEqual(all.filter((n) => n.tagName === 'WBR').map((n) => n.attrs.get('aria-hidden')), ['true'], 'after /var/ alone, not read out: no three characters follow /tmp/ before the word');
+  const program = pre.children.find((n) => typeof n !== 'string' && n.dataset.part === 'program' && n.textContent === 'apt-get');
+  assert.ok(program && program.children.length === 1 && program.children[0].className === 'cmd-word', 'a program with a hyphen is one piece inside its span');
+});
