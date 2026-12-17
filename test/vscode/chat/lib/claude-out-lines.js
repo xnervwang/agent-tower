@@ -20,7 +20,7 @@
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
 const { pointerAway } = require('./pointer-away');
-const { widthTo } = require('./editor-room');
+const { widthTo, sideBarAway } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -81,8 +81,11 @@ async function run(t) {
   const { page, call: api, check, shot, until } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  /* The page as wide as the editor area lets it be: the secondary side bar a step before this one may leave shown
+     (cx-chrome-signin opens the chat view there) is closed while the box is read, and shown again after. */
+  const putSide = await sideBarAway(t);
   const c = await common.open(t, 'out-lines');
-  if (!c) return;
+  if (!c) { await putSide().catch(() => {}); return; }
   try {
     /* The chat's group the share of the editor area that leaves its page `width` wide, an empty group beside it, read
        once the layout under the page is done (lib/editor-room.js), within a pixel or as near as the editor area lets
@@ -262,6 +265,7 @@ async function run(t) {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();
+    await putSide().catch(() => {});
   }
 }
 
