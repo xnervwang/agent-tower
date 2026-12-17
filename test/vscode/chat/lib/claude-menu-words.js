@@ -124,6 +124,13 @@ function readDialog() {
         return x && !w.querySelector('.cl-skill-source') && x.textContent && Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)) === 1;
       });
       return plain ? plain.getBoundingClientRect().height : null;
+    })(),
+    rowParts: (() => {
+      const plain = [...content.querySelectorAll('.cl-skill-words.cl-option')].find((w) => !w.querySelector('.cl-skill-source'));
+      if (!plain) return null;
+      const b = plain.getBoundingClientRect(), c = getComputedStyle(plain);
+      return { name: (plain.querySelector('.cl-skill-name') || {}).textContent, rows: c.gridTemplateRows, border: [c.borderTopWidth, c.borderBottomWidth], minH: c.minHeight, lh: c.lineHeight,
+        parts: [...plain.children].map((x) => { const r = x.getBoundingClientRect(), xc = getComputedStyle(x); return { cls: x.className, top: r.top - b.top, h: r.height, display: xc.display, lh: xc.lineHeight, font: xc.fontSize }; }) };
     })() };
 }
 

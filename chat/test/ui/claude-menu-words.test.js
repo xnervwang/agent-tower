@@ -227,7 +227,7 @@ test('a command\'s row in the Slash commands dialog is as tight as the panel\'s'
   const filter = read('media', 'claude-command-filter.css');
   assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-list:has\(> \.cl-skill > \.cl-option\) \{\n\s*gap: 0;\n\}/, 'no room between the command rows');
   assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-words\.cl-option \{\n\s*padding: 4px 8px;\n\s*column-gap: 0;\n\}/, '4px over and under, 8px at the sides');
-  assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-words\.cl-option \.cl-skill-name \{\n\s*padding-inline-end: 12px;\n\s*line-height: 1\.5;\n\}/, 'the name 12px clear of its line, on lines 1.5 high');
+  assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-words\.cl-option \.cl-skill-name \{\n\s*grid-row: auto;\n\s*padding-inline-end: 12px;\n\s*line-height: 1\.5;\n\}/, 'the name on the row\'s first line alone, 12px clear of its line, on lines 1.5 high');
   const order = read('src', 'ui', 'page-files.js');
   assert.ok(order.indexOf("'claude-look.css'") > 0 && order.indexOf("'claude-look.css'") < order.indexOf("'claude-command-filter.css'"), 'after claude-look.css, whose rules for the rows it replaces');
 });
