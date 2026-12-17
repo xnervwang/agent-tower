@@ -772,7 +772,8 @@
   }
 
   /* Whether a call's row has Open diff: an edit or a write it made, on a page other than Codex's, whose own turn has
-     its change card; not while its permission request waits, when the Claude Code panel's row has no such button. */
+     its change card; not while its permission request waits, when the Claude Code panel's row has no such button
+     until the request's card is folded (claude-row-waits.js opensDiff). */
   function opensDiff(item, agent) {
     return agent !== 'Codex' && !!item && item.kind === 'tool' && item.state !== 'error' && !item.permissionItem && !!item.change && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
@@ -7052,7 +7053,8 @@
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
-        if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
+        /* Also on a change's row whose request's card is folded, as the panel's has it then (HR.opensDiff). */
+        if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT) && !(HR && HR.opensDiff(item, card, AGENT));
         if (entry.diffAct && WO) WO.paint(entry.diffAct, item, { agent: AGENT, wf: WF });
         if (DF) DF.recheck(entry.diffBox);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
