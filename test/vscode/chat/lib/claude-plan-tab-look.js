@@ -13,7 +13,8 @@
  * and the second 1.3 of the plan's size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px
  * corners on the control fill, a high contrast theme keeping its own pair of colours; lists 1.7em in with their items
  * and a list inside an item 0.3em apart; a code block on the page's well in the box edge with 8px corners, 10px by
- * 12px of room, its code at the chat's code size on lines 1.5 high; and the whole of a plan taller
+ * 12px of room, its code at the chat's code size on lines 1.5 high; a table the column's width in the same box at the
+ * chat's size, its cells 6px by 7px of room and 12px at a row's ends; and the whole of a plan taller
  * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
  * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
  * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
@@ -76,6 +77,16 @@ function readTab(last) {
         bg: rgba(ps.backgroundColor), codeSize: parseFloat(cd.fontSize), codeLine: parseFloat(cd.lineHeight),
         codeWant: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-editor-font-size')) || 13 } : null;
     })(),
+    table: (() => {
+      const t = content.querySelector('table');
+      if (!t) return null;
+      const ts = getComputedStyle(t), th = t.querySelectorAll('th'), td = t.querySelector('tbody td'), tr2 = t.querySelector('tbody tr + tr td');
+      const pad = (e) => { const c = getComputedStyle(e); return [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat); };
+      return { width: t.getBoundingClientRect().width, column: content.clientWidth, border: [ts.borderTopWidth, ts.borderLeftWidth].map(parseFloat), edge: rgba(ts.borderTopColor),
+        radius: parseFloat(ts.borderTopLeftRadius), bg: rgba(ts.backgroundColor), size: parseFloat(ts.fontSize), margin: [parseFloat(ts.marginTop), parseFloat(ts.marginBottom)],
+        headFirst: pad(th[0]), headMid: pad(th[1]), headLast: pad(th[th.length - 1]), cell: pad(td), headSize: parseFloat(getComputedStyle(th[0]).fontSize),
+        headWeight: getComputedStyle(th[0]).fontWeight, headInk: rgba(getComputedStyle(th[0]).color), line: rgba(getComputedStyle(td).borderTopColor), line2: rgba(getComputedStyle(tr2).borderTopColor) };
+    })(),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
@@ -88,7 +99,7 @@ function readTab(last) {
     h1: { size: parseFloat(getComputedStyle(h1).fontSize), weight: getComputedStyle(h1).fontWeight }, h2: { size: parseFloat(getComputedStyle(h2).fontSize), weight: getComputedStyle(h2).fontWeight },
     code: { size: parseFloat(cs.fontSize), pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), radius: parseFloat(cs.borderTopLeftRadius), bg: rgba(cs.backgroundColor), color: rgba(cs.color) },
     cut: content.scrollHeight > content.clientHeight + 0.5, contentHeight: content.getBoundingClientRect().height, lastShown: !!lastLi && lastLi.getClientRects().length > 0,
-    want: { hairline: resolve('background-color', 'var(--at-hairline)'), edge: resolve('background-color', 'var(--at-box-border)'), well: resolve('background-color', 'var(--cc-well)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
+    want: { hairline: resolve('background-color', 'var(--at-hairline)'), strongLine: resolve('background-color', 'var(--at-hairline-strong)'), strong: resolve('color', 'var(--at-ink-strong)'), edge: resolve('background-color', 'var(--at-box-border)'), well: resolve('background-color', 'var(--cc-well)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
       text: rgba(getComputedStyle(content.querySelector('p')).color),
       hcFill: resolve('background-color', 'var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15))'),
       hcInk: resolve('color', 'var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground))') },
@@ -137,6 +148,13 @@ async function run(t) {
         && (hc ? K.bg[3] === 0 : K.bg[3] > 0), `a code block is on the page's well in the box edge with 8px corners (${name})`, { block: K, want: x.want });
       check(!!K && K.pad.every((v, i) => near(v, [10, 12, 10, 12][i])) && near(K.margin[0], x.size * 0.9) && near(K.margin[1], x.size * 0.9)
         && near(K.codeSize, K.codeWant) && near(K.codeLine, K.codeSize * 1.5), `its 10px by 12px of room, 0.9em over and under, the code at the chat's code size on lines 1.5 high (${name})`, K);
+      const T = x.table;
+      check(!!T && near(T.width, T.column) && T.border.every((b) => near(b, 1)) && same(T.edge, x.want.edge) && near(T.radius, 8) && same(T.bg, x.want.well)
+        && near(T.size, x.chat) && near(T.margin[0], x.chat * 0.9) && near(T.margin[1], x.chat * 0.9), `a table is the column's width in the box edge with 8px corners on the well, at the chat's size (${name})`, { table: T, want: x.want });
+      check(!!T && T.headFirst.every((v, i) => near(v, [6, 7, 6, 12][i])) && T.headMid.every((v, i) => near(v, [6, 7, 6, 7][i])) && T.headLast.every((v, i) => near(v, [6, 12, 6, 7][i]))
+        && T.cell.every((v, i) => near(v, [6, 7, 6, 12][i])), `its cells have 6px by 7px of room and 12px at a row's ends (${name})`, T);
+      check(!!T && near(T.headSize, x.chat * 12 / 13) && T.headWeight === '600' && same(T.headInk, x.want.strong) && same(T.line, x.want.strongLine) && same(T.line2, x.want.edge),
+        `its head at 12/13 of the chat's size in the strong ink at 600, a stronger line under it and the box edge's over each next row (${name})`, { table: T, want: x.want });
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });

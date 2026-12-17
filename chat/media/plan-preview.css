@@ -336,3 +336,30 @@ body.plan-preview[data-look] #content pre code {
   font-size: var(--vscode-editor-font-size, 13px);
   line-height: inherit;
 }
+/* A table the column's width in the box edge with 8px corners on the well, 0.9em over and under it at the chat's size;
+   its cells 6px by 7px of room and 12px at a row's ends, as the panel's preview boxes one. Its lines (a line over each
+   row, a stronger one under the head) and its head in small strong type are chat.css's. Too wide for the column, it
+   runs past it and the page scrolls. */
+body.plan-preview[data-look] #content table {
+  display: table;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-block: 0.9em;
+  border: 1px solid var(--at-box-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 8px;
+  background: var(--cc-well);
+  font-size: var(--vscode-chat-font-size, 13px);
+  overflow: visible;
+}
+body.plan-preview[data-look] #content :is(th, td) {
+  padding: 6px 7px;
+}
+body.plan-preview[data-look] #content :is(th, td):first-child {
+  padding-left: 12px;
+}
+body.plan-preview[data-look] #content :is(th, td):last-child {
+  padding-right: 12px;
+}

@@ -210,3 +210,22 @@ test("the new look's plan tab draws a code block as the panel's preview: on the 
   for (const over of ['.md pre', 'body.vscode-light .md pre', 'body.vscode-high-contrast .md pre']) assert.ok(compare(specificity('body.plan-preview[data-look] #content pre'), specificity(over)) > 0, over);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content pre code'), specificity('.md code')) > 0);
 });
+
+test("the new look's plan tab boxes a table as the panel's preview: the column's width, 8px corners, 6px by 7px cells", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  const table = of(rules, 'body.plan-preview[data-look] #content table');
+  assert.deepEqual([table.display, table.width, table['margin-block'], table.border, table['border-collapse'], table['border-spacing'], table['border-radius'], table.background, table['font-size']],
+    ['table', '100%', '0.9em', '1px solid var(--at-box-border)', 'separate', '0', '8px', 'var(--cc-well)', 'var(--vscode-chat-font-size, 13px)'], 'separate, so that its corners round');
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content :is(th, td)').padding, '6px 7px');
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content :is(th, td):first-child')['padding-left'], '12px');
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content :is(th, td):last-child')['padding-right'], '12px');
+  for (const over of ['.md table', 'body .md table', 'body.vscode-light .md table', 'body.vscode-high-contrast .md table']) {
+    assert.ok(compare(specificity('body.plan-preview[data-look] #content table'), specificity(over)) > 0, over);
+  }
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(th, td):first-child'), specificity('.md :is(th, td):first-child')) > 0);
+  /* The lines and the head are chat.css's: the head 12/13 of the table's size, which is the chat's, at 600 in the strong ink. */
+  const chat = rulesOf(read('chat.css'));
+  assert.deepEqual([of(chat, '.md th')['font-size'], of(chat, '.md th')['font-weight'], of(chat, '.md th').color], ['calc(12em / 13)', '600', 'var(--at-ink-strong)']);
+  assert.equal(of(chat, '.md td')['border-top'], '1px solid var(--at-box-border)');
+  assert.equal(of(chat, '.md tbody:not(:first-child) > tr:first-child > td')['border-top-color'], 'var(--at-hairline-strong)');
+});
