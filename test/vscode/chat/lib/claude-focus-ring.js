@@ -135,12 +135,16 @@ async function run(t) {
       const want = await inTheme(name, tag);
       const wide = tag.startsWith('high-contrast') ? 2 : 1;
       const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
-      for (let [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', -2, 'the / button under the message box'],
+      for (let [what, out, words] of [['fold', [1, -2], "the request card's fold button"], ['slash', -2, 'the / button under the message box'],
         ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', -1, 'the link in the reply']]) {
         /* An answer with the keys on it: 1px inside it, 1px outside it in a high contrast theme. */
         if (!out) out = tag.startsWith('high-contrast') ? 1 : -1;
         const p = await keyed(c.f, what);
-        check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${Math.abs(out)}px ${out < 0 ? 'inside' : 'outside'} it`, { part: p, want: want.ring });
+        /* The fold button's ring 1px outside it, or 2px inside it as claude-card-states.css draws the card's controls': either
+           is whole and clear of the card, so the button takes either. */
+        const outs = Array.isArray(out) ? out : [out];
+        const at = (o) => `${Math.abs(o)}px ${o < 0 ? 'inside' : 'outside'}`;
+        check(outs.some((o) => ringed(p, want, tag, o)), `${name}: with the keys on it, ${words} has ${ring}, ${outs.map(at).join(' or ')} it`, { part: p, want: want.ring });
         if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
         if (what === 'link') check(!!p && /underline/.test(p.line), `${name}: the link with the keys on it is underlined`, p && p.line);
       }

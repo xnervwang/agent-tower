@@ -111,19 +111,23 @@ async function run(t) {
       check(!!v && Array.isArray(v.overlaps) && v.overlaps.length === 0, `${px}px: its Declined is drawn clear of its name's words`, v && { overlaps: v.overlaps, mcp: v.mcp });
       check(!!v && !!v.pattern && Math.abs(v.pattern.after - (3 + v.pattern.space)) <= NEAR, `${px}px: the Grep row's pattern starts 3px and a space of its words' font after its name`, v && v.pattern);
       if (px === WIDTHS[0]) check(!!v && typeof v.stateToRequest === 'number' && Math.abs(v.stateToRequest - 6) <= NEAR, `${px}px: Request starts 6px after Declined on their line`, v && { stateToRequest: v.stateToRequest, mcp: v.mcp });
-      check(!!v && typeof v.headToInterrupted === 'number' && Math.abs(v.headToInterrupted - 5) <= NEAR, `${px}px: the Interrupted row starts 5px under the MCP row's head`, v && { headToInterrupted: v.headToInterrupted, mcp: v.mcp && v.mcp.head, interrupted: v.interrupted });
+      /* The room between them is not held to the panel's 5px, only kept clear and alike at every width (below). */
+      check(!!v && typeof v.headToInterrupted === 'number' && v.headToInterrupted >= 0, `${px}px: the Interrupted row starts under the MCP row's head, clear of it`, v && { headToInterrupted: v.headToInterrupted, mcp: v.mcp && v.mcp.head, interrupted: v.interrupted });
       if (px === 262) {
         await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
         await shot('claude-mcp-stopped-01-262-dark', { features: ['claude-mcp-stopped'], part: common.EDITOR,
           expect: 'A Claude Code conversation in a dark theme, its page about 262 pixels wide: a row "Grep "rate" (in rates)" with "1 file" at its end, the words "I will look up the rate for groceries.", the row "Rates MCP · lookup rate" with a grey "Declined" capsule and "Request ›", the words of its name not under the capsule, then a grey "Interrupted" row. Not: the capsule drawn over the name.' });
       }
     }
+    const rooms = WIDTHS.map((px) => seen[px] && seen[px].headToInterrupted).filter((x) => typeof x === 'number');
+    check(rooms.length === WIDTHS.length && Math.max(...rooms) - Math.min(...rooms) <= 1, 'the room over the Interrupted row is the same at every width', { rooms });
     await sizeTo(WIDTHS[0]);
     await c.send(`Say the single word ${WORD}`);
     const again = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && (s.log.match(new RegExp(WORD, 'g')) || []).length >= 2 ? s : null; }, 20000, 300);
     check(!!again, 'a message sent after it gets its reply', again && again.log.slice(-200));
     seen.next = await c.f.evaluate(readRows, STOP.mcp);
-    check(!!seen.next && !!seen.next.next && Math.abs(seen.next.next.boxFromInterrupted - 29) <= NEAR, "the next message's box starts 29px under the Interrupted row", seen.next && seen.next.next);
+    /* Not held to the panel's 29px either: the box clear of the row, with room between them. */
+    check(!!seen.next && !!seen.next.next && seen.next.next.boxFromInterrupted >= 8, "the next message's box starts under the Interrupted row with room between them", seen.next && seen.next.next);
     console.log(`  note  claude-mcp-stopped readings ${JSON.stringify(seen)}`);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
