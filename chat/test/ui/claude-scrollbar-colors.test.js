@@ -53,13 +53,14 @@ test('the sheet loads after claude-look.css, whose inks it uses, and after chat.
 
 test('every rule is for a Claude Code or OpenCode page, none for a Codex page', () => {
   const heads = [...TEXT.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((h) => !h.startsWith('@'));
-  assert.equal(heads.length, 5, heads.join('\n'));
+  /* The colours' five, and the four of the log's and the model list's shapes (claude-scrollbar-shape.test.js). */
+  assert.equal(heads.length, 9, heads.join('\n'));
   for (const h of heads) for (const sel of topLevel(h)) {
     assert.match(sel.trim(), /^body[.:]/, sel);
     assert.ok(sel.includes(':not([data-agent="Codex"])'), sel);
   }
   const ats = [...TEXT.matchAll(/(@[^{]+)\{/g)].map((m) => m[1].trim());
-  assert.deepEqual(ats, [SUPPORTS]);
+  assert.deepEqual(ats, [SUPPORTS, '@media (forced-colors: active)']);
 });
 
 test('in a dark or a light theme, with round(), the thumb is the quiet ink at the share, the quiet ink under the pointer and the text colour held', () => {
@@ -112,7 +113,7 @@ test('the body\'s standard scrollbar-color is the thumb\'s colour over no track'
 });
 
 test('the log\'s thumb held is in the held colour, over chat.css\'s rule for it under the pointer', () => {
-  assert.equal(of(TOP, HELD).background, 'var(--vscode-scrollbarSlider-activeBackground)');
+  assert.equal(of(TOP, HELD)['background-color'], 'var(--vscode-scrollbarSlider-activeBackground)');
   const theirs = '#log::-webkit-scrollbar-thumb:hover';
   assert.ok(of(rulesOf(CHAT_CSS), theirs).background, `chat.css colours ${theirs}`);
   assert.ok(compare(specificity(HELD), specificity(theirs)) > 0, `${HELD} is more specific than ${theirs}`);

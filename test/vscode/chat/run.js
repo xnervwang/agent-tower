@@ -4499,6 +4499,10 @@ async function main() {
        no answer that allows the call from now on, 3 going to the box and 2 saying No; for a chain of 5 the three
        answers again, in a dark and a light theme, on the stand-in claude program (lib/claude-chain-answers.js). */
     if (!real && step('claude-chain-answers')) await require('./lib/claude-chain-answers').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The shape of a Claude Code page's log bar, its model popup's list's bar and its Status dialog's bar, as the Claude
+       Code panel's new look shapes its own, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-scrollbar-shape.js). */
+    if (!real && step('claude-scrollbar-shape')) await require('./lib/claude-scrollbar-shape').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

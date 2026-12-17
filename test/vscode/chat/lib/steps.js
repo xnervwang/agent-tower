@@ -302,6 +302,7 @@ const NEEDS = {
   'claude-card-folder-runs': [],
   'claude-grant-hidden': [],
   'claude-chain-answers': [],
+  'claude-scrollbar-shape': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
