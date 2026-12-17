@@ -11872,7 +11872,8 @@
   if (AGENT !== 'Codex' && window.ClaudePointerLeads) {
     window.ClaudePointerLeads.leadLists(document, [
       { el: menuEl, rows: () => [...menuEl.querySelectorAll('.menu-item[data-index]')], pick: (row) => { if (menu) menu.index = Number(row.dataset.index); } },
-      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); } },
+      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); },
+        rowOf: (t) => (effortBox.contains(t) && modelRows().find((r) => effortBox.contains(r))) || null },
     ]);
   }
 

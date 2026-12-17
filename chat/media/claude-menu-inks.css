@@ -1,0 +1,75 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, as the Claude Code
+   panel's new look draws them, after chat.css, claude-look.css and claude-menu-hover.css, whose rules for them it
+   replaces. A Codex page keeps Codex's menus. */
+
+/* The model in use keeps the strong ink while another row is under the pointer or the keys, and the lit row keeps the
+   menu's ink, as the panel lights a row by its fill alone. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.active:not(.current) .menu-name {
+  color: var(--cc-menu-ink);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.current .menu-name {
+  color: var(--cc-menu-strong);
+}
+/* In a high contrast theme a model's line is drawn whole in the lit row too, and the list fades at neither end. */
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .menu-item.active .menu-desc {
+  opacity: 1;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu > .model-list {
+  mask-image: none;
+}
+
+/* The mode menu as the panel's: a menu's shadow, 5px over its first row and under its last, one more pixel wide to
+   the left, and its rows' icons 3px further in. */
+body:not([data-agent="Codex"]) .mode-menu {
+  width: min(377px, 100%);
+  padding: 5px 0;
+  color: var(--cc-menu-ink);
+  box-shadow: var(--cc-menu-shadow);
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row {
+  padding-inline-start: 11px;
+}
+/* "Mode" and the keys over the rows in the menu's quiet ink, 12px at the usual font size and a little heavier than the
+   rows, as the model menu's title. */
+body:not([data-agent="Codex"]) .mode-menu-head {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 500;
+  color: var(--cc-menu-quiet);
+}
+body:not([data-agent="Codex"]) .mode-menu-keys kbd {
+  font-weight: 500;
+  color: var(--cc-menu-quiet);
+}
+/* A mode's name on 18px lines in the menu's ink, the mode in use in the strong ink; its line on 15px lines in the
+   menu's quiet ink. */
+body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-name {
+  line-height: 18px;
+  color: var(--cc-menu-ink);
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-name {
+  color: var(--cc-menu-strong);
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
+  line-height: 15px;
+  color: var(--cc-menu-quiet);
+}
+/* The icons of the modes not in use in the quiet ink, the mode in use's icon and its check in the strong ink. */
+body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
+  color: var(--cc-menu-quiet);
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
+  color: var(--cc-menu-strong);
+}
+
+/* The message box keeps its focus edge while the mode menu, which takes the focus, is open over it. */
+body:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {
+  border-color: var(--box-mode);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {
+  outline: 2px solid var(--box-mode);
+  outline-offset: -1px;
+}
