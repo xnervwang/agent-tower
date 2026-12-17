@@ -7651,6 +7651,8 @@
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
           || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
+        /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
+        if (EFOLD) EFOLD.headOf(entry.head, entry.state);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
            head's button back (claude-read-row.js). */
         if (RR) RR.paint(entry, item, AGENT);
