@@ -8,11 +8,11 @@
  * (lib/t2-cards.js, helper/stand-in-turns/t2-cards-queue.js). Three subagents ask to edit alpha.txt, beta.txt and
  * gamma.txt at once. While the three wait, only the first one's diff opens by itself, named "alpha.txt · Claude Code",
  * in the group Claude Code's panel picks: with notes.txt in front of a second group, the text editor last in front, and
- * alpha.txt in front of a third, the third, which shows its file, as a tab of its own. View diff on gamma's card opens
- * gamma's in the second, that of the text editor last in front, as a diff's sides, editors embedded in it, are not
- * counted. Accept Proposed Changes in alpha's title bar writes alpha.txt and closes its diff, and beta's then opens by
- * itself in front of the active group, the third; Yes on beta's card writes beta.txt and closes beta's; Reject Proposed
- * Changes in gamma's title bar leaves gamma.txt as it was and closes gamma's. No editor group is added.
+ * alpha.txt in front of a third, the third, which shows its file, as a tab of its own. No card has View diff, as the
+ * panel's has none: the others' diffs wait for their turn. Accept Proposed Changes in alpha's title bar writes alpha.txt
+ * and closes its diff, and beta's then opens by itself in front of the active group, the third; Yes on beta's card
+ * writes beta.txt and closes beta's, and gamma's then opens by itself; Reject Proposed Changes in gamma's title bar
+ * leaves gamma.txt as it was and closes gamma's. No editor group is added.
  */
 const C = require('./t2-cards');
 
@@ -54,8 +54,8 @@ async function run(t) {
       'before the requests: the conversation in the first group, the active one; notes.txt in a second group and alpha.txt in a third', laid);
     await C.send(f, MESSAGE);
     const all = await until(async () => { const r = await f.evaluate(C.readCards); return r.cards.length === 3 ? r : null; }, 30000, 300);
-    if (!check(!!all && ['alpha.txt', 'beta.txt', 'gamma.txt'].every((n) => cardOf(all, n) && cardOf(all, n).label === 'Make this edit to' && cardOf(all, n).viewDiff),
-      'three subagents ask to edit alpha.txt, beta.txt and gamma.txt, each card with View diff', all || await f.evaluate(C.readCards))) return;
+    if (!check(!!all && ['alpha.txt', 'beta.txt', 'gamma.txt'].every((n) => cardOf(all, n) && cardOf(all, n).label === 'Make this edit to'),
+      'three subagents ask to edit alpha.txt, beta.txt and gamma.txt', all || await f.evaluate(C.readCards))) return;
 
     // TQ1. Only the head of the queue opens by itself.
     await until(async () => ((await C.diffLabels(call)).length ? true : null), 15000, 300);
@@ -70,38 +70,34 @@ async function run(t) {
     check(!!first && first.length === 3 && !!alphaTab && alphaTab.front && !alphaTab.preview && first[2].tabs.some((x) => x.label === 'alpha.txt'),
       "in front of alpha.txt's own tab there, as a tab of its own rather than a preview one, and no fourth group", first);
     await shot('cards-queue-01-head-only', { features: ['claude-diff-queue', 'claude-diff-group'],
-      expect: 'Three editor groups. Left, the Claude Code chat tab with the cards that wait over the message box: "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", each with "#from subagent Bump …" and View diff, and above them the bottom of alpha.txt\'s card, scrolled up. In the middle group, notes.txt, unchanged. In the right group, whose tabs wrap onto two rows as it is narrow, the tab "alpha.txt" and, in front, one diff tab only, "alpha.txt · Claude Code" cut short to "alpha.t…", its name upright, not in italics, showing version = 1 against version = 2, with a check and a reverting arrow among the buttons at the right end of its tab row. No fourth group, and no diff of beta.txt or gamma.txt is open.' });
+      expect: 'Three editor groups. Left, the Claude Code chat tab with the cards that wait over the message box: "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", each with "#from subagent Bump …" and no "View diff" line under its answers, and above them the bottom of alpha.txt\'s card, scrolled up. In the middle group, notes.txt, unchanged. In the right group, whose tabs wrap onto two rows as it is narrow, the tab "alpha.txt" and, in front, one diff tab only, "alpha.txt · Claude Code" cut short to "alpha.t…", its name upright, not in italics, showing version = 1 against version = 2, with a check and a reverting arrow among the buttons at the right end of its tab row. No fourth group, and no diff of beta.txt or gamma.txt is open.' });
 
-    // TQ2. View diff opens any of them.
-    await C.tap(f, `#log .permission:not(.settled) button.diff[data-request="${cardOf(all, 'gamma.txt').request}"]`);
-    const both = await until(async () => { const d = await C.diffLabels(call); return d.length === 2 ? d : null; }, 10000, 300);
-    check(JSON.stringify(both) === JSON.stringify([tab('alpha.txt'), tab('gamma.txt')]), "View diff on gamma's card opens gamma's diff, though it is not first", both || await C.diffLabels(call));
-    const two = await C.diffTabs(call);
+    // TQ2. No card has View diff, as the panel's has none.
+    const views = await f.evaluate(() => [...document.querySelectorAll('#log .permission:not(.settled) button.diff')].filter((b) => b.getClientRects().length > 0).length);
+    check(views === 0, 'no card waiting has a View diff line under its answers, as on the Claude Code panel', views);
     const columnOf = (list, name) => ((list || []).find((x) => x.label === tab(name)) || {}).column;
-    check(columnOf(two, 'gamma.txt') === 2 && columnOf(two, 'alpha.txt') === 3,
-      "in the second group, that of notes.txt, the text editor last in front, as no group shows gamma.txt and a diff's sides do not count; not beside the conversation in a new one", two);
 
     // TQ3. Accept in alpha's title bar, and beta's opens by itself.
     const onAlpha = await C.onDiffTab(t, tab('alpha.txt'));
     const accepted = onAlpha && await viaUi('agentTower.chat.acceptProposedDiff', () => C.titleButton(page, 'Accept Proposed Changes'));
     check(!!accepted, "alpha's diff comes to the front with a click on its tab, and its title bar has Accept Proposed Changes", { onAlpha, accepted });
     const alpha = await until(() => (C.fileText(folder, FILES[0]) === AFTER ? true : null), 15000, 300);
-    const next = await until(async () => { const d = await C.diffLabels(call); return JSON.stringify(d) === JSON.stringify([tab('beta.txt'), tab('gamma.txt')]) ? d : null; }, 10000, 300);
+    const next = await until(async () => { const d = await C.diffLabels(call); return JSON.stringify(d) === JSON.stringify([tab('beta.txt')]) ? d : null; }, 10000, 300);
     check(!!alpha && !!next, "Accept Proposed Changes writes alpha.txt and closes its diff, and beta's, now first, opens by itself", { alpha: C.fileText(folder, FILES[0]), tabs: next || await C.diffLabels(call) });
     const groups = await C.diffTabs(call);
-    check(columnOf(groups, 'beta.txt') === 3 && columnOf(groups, 'gamma.txt') === 2,
-      "beta's opens in the third group, the active one, whose diff was just allowed, not in a group of its own; gamma's stays in the second", groups);
+    check(columnOf(groups, 'beta.txt') === 3,
+      "beta's opens in the third group, the active one, whose diff was just allowed, not in a group of its own", groups);
     const after = await call(GROUPS);
     const betaTab = after && after[2] ? ours(after[2]).find((x) => x.label === tab('beta.txt')) : null;
     check(!!after && after.length === 3 && !!betaTab && betaTab.front && after.every((g) => ours(g).every((x) => !x.preview)),
       'in front of alpha.txt there, as the user goes through the diffs still, though the conversation is behind; no fourth group, and each diff a tab of its own', after);
     await shot('cards-queue-02-next-opens', { features: ['claude-diff-queue', 'claude-diff-group'],
-      expect: 'Left, two cards wait, "Make this edit to beta.txt?" and "Make this edit to gamma.txt?"; the alpha.txt one is gone. In the middle group, the tab notes.txt and, in front, the diff "gamma.txt · Claude Code". In the right group, the tab "alpha.txt" and, in front, the diff "beta.txt · Claude Code", which opened by itself, cut short to "beta.t…"; each group\'s tabs may wrap onto two rows. No diff tab\'s name is in italics; no diff of alpha.txt is left, and there is no fourth editor group.' });
+      expect: 'Left, two cards wait, "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", neither with a "View diff" line; the alpha.txt one is gone. In the middle group, the tab notes.txt alone. In the right group, the tab "alpha.txt" and, in front, the diff "beta.txt · Claude Code", which opened by itself, cut short to "beta.t…"; each group\'s tabs may wrap onto two rows. No diff tab\'s name is in italics; no diff of alpha.txt or gamma.txt is open, and there is no fourth editor group.' });
 
     // TQ4. Yes on beta's card, then Reject in gamma's title bar.
     await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${cardOf(all, 'beta.txt').request}"]`);
     const beta = await until(async () => (C.fileText(folder, FILES[1]) === AFTER && JSON.stringify(await C.diffLabels(call)) === JSON.stringify([tab('gamma.txt')]) ? true : null), 15000, 300);
-    check(!!beta, "Yes on beta's card writes beta.txt and closes its diff", { beta: C.fileText(folder, FILES[1]), tabs: await C.diffLabels(call) });
+    check(!!beta, "Yes on beta's card writes beta.txt and closes its diff, and gamma's, now first, opens by itself", { beta: C.fileText(folder, FILES[1]), tabs: await C.diffLabels(call) });
     const onGamma = await C.onDiffTab(t, tab('gamma.txt'));
     const rejected = onGamma && await viaUi('agentTower.chat.rejectProposedDiff', () => C.titleButton(page, 'Reject Proposed Changes'));
     const gone = await until(async () => ((await C.diffLabels(call)).length === 0 ? true : null), 15000, 300);

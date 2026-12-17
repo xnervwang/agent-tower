@@ -215,6 +215,9 @@ async function run(t) {
     }, 30000, 300);
     const answerFirst = async () => {
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
+      /* The pointer leaves the answer it pressed: the next card's lit answer can come up under it and be measured
+         under the pointer rather than as it is lit. */
+      await pointerAway(page, f, until);
       await until(async () => !(await f.evaluate(readCard, false)) || null, 15000, 200);
       await sleep(300);
     };
