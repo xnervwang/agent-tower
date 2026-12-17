@@ -87,8 +87,11 @@ async function measure(t, chat, where, look, part) {
   check(/\bcx-worked\b/.test(w.cls) && w.text === 'Worked' && w.chev, `${where}: under it one line, Worked, with a chevron, as a turn’s Worked for is drawn`, w);
   check(w.top >= rv.bottom && seen.replyTop != null && w.bottom <= seen.replyTop, `${where}: the line lies between the prompt and the review’s reply`, { prompt: rv.bottom, line: [w.top, w.bottom], reply: seen.replyTop });
   check(w.expanded === 'false' && seen.work >= 1 && seen.workShown === 0, `${where}: it folds the review’s work away`, { expanded: w.expanded, work: seen.work, shown: seen.workShown });
-  await shot(look, { features: ['codex review prompt'], part,
-    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its blue box with a bar down its left and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` });
+  /* The pictures are named where they are taken, as the feature list looks for them. */
+  const pic = { features: ['codex review prompt'], part,
+    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its blue box with a bar down its left and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` };
+  if (look === 'cx-cxreview-02-side') await shot('cx-cxreview-02-side', pic);
+  else await shot('cx-cxreview-01-folded', pic);
   await chat.evaluate(() => document.querySelector('#log .review-start + .cx-worked').click());
   const open = await until(async () => { const r = await chat.evaluate(readReview); return r.worked && r.worked.expanded === 'true' && r.workShown >= 1 ? r : null; }, 5000);
   check(!!open, `${where}: a click on Worked opens it on the review’s work`, open || await chat.evaluate(readReview));
