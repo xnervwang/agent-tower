@@ -111,16 +111,15 @@ test('the page\'s search counts the lines a listing shows without those it holds
 test('the foot is 3px under the lines, a row and a half of the row\'s font high, the count reaching out of it', () => {
   const rules = rulesOf(CSS);
   const foot = of(rules, `${BOX} .out-foot`);
-  assert.equal(foot['margin-top'], undefined, 'the box already sets it 3px under the lines');
   assert.equal(foot['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 0.85)');
   assert.equal(foot['line-height'], '1.5');
   assert.equal(foot['font-family'], 'var(--at-page-font)');
-  const more = of(rules, `${BOX} .out-foot > .out-more`);
-  assert.equal(more.margin, '-4px 0 -4px -8px', 'out 4px over and under, 8px at the left');
-  assert.equal(more.padding, '3px 5px 3px 7px');
-  assert.equal(more.border, '1px solid transparent');
-  assert.equal(more['line-height'], 'inherit');
-  assert.equal(of(rules, `${BOX} .out-foot > .out-open`)['line-height'], 'inherit', 'Open in editor in the same row');
+  const parts = of(rules, `${BOX} .out-foot > :is(.out-more, .out-open)`);
+  assert.deepEqual([parts['font-size'], parts['line-height']], ['inherit', 'inherit'], 'the count and Open in editor in the row\'s font');
+  assert.equal(of(rules, `${BOX} .out-foot > .out-more`).margin, undefined, 'where the count stands is the shell box\'s');
+  const ROW = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
+  const shell = of(rulesOf(ROW), 'body:not([data-agent="Codex"]) .tool.cc-shell .out-more');
+  assert.equal(shell.padding, '3px 5px 3px 7px', 'the count\'s button 3px over and under its words, as the panel\'s');
 });
 
 test('the count under the pointer takes the text colour and no fill, in high contrast a dashed line inside it', () => {

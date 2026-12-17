@@ -57,27 +57,17 @@ body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-mor
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* Under a box, its count of more lines, Show more and Open in editor in a row in the row's font and a row and a half of
-   it high, as the panel draws the foot of a listing, 3px under the box's last line as the box already sets it; the
-   count's button reaches 3px over and under the row and 8px out at its left, as in the row of a fold. */
+/* Under a box, its count of more lines, Show more and Open in editor in the row's font, a row and a half of it high, as
+   the panel draws the foot of a listing; where they stand, 3px under the box's last line with the count's button
+   reaching out of the row, is the shell box's (claude-row-look.css). */
 body[data-agent="Claude Code"] .tool-out.out-lined .out-foot {
   font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   line-height: 1.5;
 }
-body[data-agent="Claude Code"] .tool-out.out-lined .out-foot > .out-more {
-  margin: -4px 0 -4px -8px;
-  padding: 3px 5px 3px 7px;
-  border: 1px solid transparent;
+body[data-agent="Claude Code"] .tool-out.out-lined .out-foot > :is(.out-more, .out-open) {
   font-size: inherit;
   line-height: inherit;
-}
-body[data-agent="Claude Code"] .tool-out.out-lined .out-foot > .out-open {
-  font-size: inherit;
-  line-height: inherit;
-}
-body[data-agent="Claude Code"] .tool-out.out-lined .out-foot > .out-more::after {
-  line-height: 1;
 }
 /* A count under the pointer only takes the text colour, in the row of a fold or under the box; in a high contrast
    theme a dashed line 1px inside it too, while it is not marked as focused. */

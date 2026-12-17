@@ -91,9 +91,10 @@ async function run(t) {
       const l = v.out[fList];
       if (!check(!!l && l.text.length === 5 && !!l.foot && !!l.more, `${tag}: the listing shows five lines over its count`, l)) continue;
       check(l.foot.words.join('|') === '7 more lines|Open in editor', `${tag}: "7 more lines" and Open in editor under the box`, l.foot.words);
-      check(near(l.foot.top - l.last.bottom, 3), `${tag}: the foot 3px under the last line`, { foot: l.foot.top, last: l.last.bottom });
-      check(near(l.more.size, 0.85 * v.chat) && near(l.foot.h, 1.5 * l.more.size), `${tag}: the foot a row and a half of its font high, the font 0.85 of the chat's`, { h: l.foot.h, size: l.more.size, chat: v.chat });
-      check(near(l.more.top, l.foot.top - 4) && near(l.more.bottom, l.foot.bottom + 4), `${tag}: the count's button 4px over and under the foot`, { more: l.more, foot: l.foot });
+      /* The count's words 4px inside its button (3px padding and a 1px edge that shows nothing), as the panel's. */
+      check(near(l.more.top + 4, l.last.bottom + 3), `${tag}: the count's row 3px under the last line`, { more: l.more.top, last: l.last.bottom });
+      check(near(l.more.size, 0.85 * v.chat) && near(l.more.h - 8, 1.5 * l.more.size), `${tag}: the count's row a row and a half of its font high, the font 0.85 of the chat's`, { h: l.more.h, size: l.more.size, chat: v.chat });
+      check(near(l.foot.bottom, l.more.bottom - 4), `${tag}: the count's button 4px under the foot's row`, { more: l.more, foot: l.foot });
 
       // OM3. The count under the pointer: the text colour, no fill; in high contrast a dashed line inside it.
       await c.f.evaluate((first) => { const pre = [...document.querySelectorAll('#log .tool .tool-out pre')].find((p) => p.textContent.startsWith(first)); pre.closest('.tool').scrollIntoView({ block: 'center' }); }, fList);
