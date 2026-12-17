@@ -4658,6 +4658,8 @@ async function main() {
       };
       await sb.run({ check, shot, until, sleep, open: ownWindow, home: homeS, log });
     }
+    /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
+    if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
