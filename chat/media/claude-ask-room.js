@@ -183,10 +183,14 @@
   function start(card, form, doc) {
     const s = { card, form, doc, view: null, row: null, state: null, said: '', frame: 0, watch: null, rows: null };
     const win = doc.defaultView;
+    /* The card, its questions and the message box are watched, not the log and the bar around them, whose size other
+       watchers of the page change as they are told of a change; the window's size is told by its resize. */
     if (typeof win.ResizeObserver === 'function') {
       s.watch = new win.ResizeObserver(() => soon(s));
-      for (const e of [card, form, ...form.querySelectorAll('.q-field'), doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
+      for (const e of [card, form, ...form.querySelectorAll('.q-field'), doc.getElementById('composer')]) if (e) s.watch.observe(e);
     }
+    s.onResize = () => soon(s);
+    if (typeof win.addEventListener === 'function') win.addEventListener('resize', s.onResize);
     s.rows = C.watchRows(doc, () => soon(s));
     s.onScroll = () => { paintEdges(s); paintMore(s); };
     form.addEventListener('scroll', s.onScroll, { passive: true });
@@ -197,6 +201,8 @@
     s.stopped = true;
     if (s.watch) s.watch.disconnect();
     if (s.rows) s.rows.disconnect();
+    const win = s.doc.defaultView;
+    if (typeof win.removeEventListener === 'function') win.removeEventListener('resize', s.onResize);
     s.form.removeEventListener('scroll', s.onScroll);
     if (s.row) s.row.remove();
     s.form.classList.remove('q-more-above', 'q-more-below');
