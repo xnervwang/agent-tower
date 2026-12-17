@@ -525,7 +525,15 @@ async function tabWords(t) {
   await post(chat, viewOf(events, now));
   await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); const model = document.getElementById('model'); return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null; }), 20000);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the
+     editor area needs for the widest page beside an empty group, a group being no narrower than VS Code lets it be:
+     no side bar is open there while the page is measured. */
+  const auxShown = () => page.locator(AUX).first().isVisible().catch(() => false);
+  const auxWas = await auxShown();
   const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+  const widest = Math.max(...TAB_WIDTHS, 786);
+  check(!(await auxShown()) && all > widest, `the editor area has no side bar open at its right while the page is measured, for a page ${widest} pixels wide beside an empty group`,
+    { editor: Math.round(all), sideBarWasOpen: auxWas, sideBarOpen: await auxShown() });
   /* The conversation's group `want` pixels wide, an empty one beside it. */
   const toWidth = async (want) => {
     let share = all > 0 ? Math.min(0.85, Math.max(0.15, want / all)) : 0.45;

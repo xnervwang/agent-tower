@@ -545,7 +545,15 @@ async function runSignIn(t) {
         check(!!opened, 'Sign in opens Codex\'s sign-in, as Codex\'s Account & usage does: a terminal "Codex: Sign In (...)"', { opened, before, now: await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []) });
         await call('for (const x of vscode.window.terminals) if (/^Codex: Sign In\\b/.test(x.name)) x.dispose(); return true;').catch(() => {});
       }
+      /* The tab shows the conversation of the thread its first message started, by an id other than the one the tab
+         opened with: no page of either is left for the steps after this one. */
+      const shownId = await tab.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
       await closeTabs(call, { id: tabId });
+      const mine = [tabId, shownId].filter(Boolean);
+      const left = await until(async () => { const open = ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x)); return open.length ? null : []; }, 5000)
+        || ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x));
+      check(!left.length, 'the step closes its conversation\'s tab, by the id the tab opened with and the one its page then shows, so that no page of it is left for the next step',
+        { tabId, shownId, left });
     }
   } finally {
     await restore();
