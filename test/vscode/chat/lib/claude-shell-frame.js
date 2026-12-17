@@ -23,10 +23,10 @@
  *              foot the card's edge, its lower corners round, its fill the card's; twelve lines high at most,
  *              scrolled to its end, where half a line fades at its top, and back at its top 16px fades at its foot; once
  *              the command ends, no box; a log at its end stays there as the box grows
- *   bars       where the system's scroll bars take room (the body's data-standing-bars, chat/media/claude-standing-bars.js),
- *              the page's probe losing its thin bar and getting it back, as a change of the system's setting does it:
- *              the body follows it each way, and the page reports no ResizeObserver loop for the log's lane changing
- *              with it; where the bars float over the page (macOS's default) a note says so
+ *   bars       the page's probe of the system's scroll bars (chat/media/claude-standing-bars.js) turned to a bar that
+ *              floats, to one that takes room and back, as a change of the system's setting turns it, the log narrower
+ *              with the body's data-standing-bars as its lane is where the bars float: the body follows the probe each
+ *              way, and the page reports no ResizeObserver loop for the log's width changing with it
  *
  * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
@@ -256,32 +256,51 @@ async function run(t) {
     /* ---------- the system's bars turning ---------- */
     await theme('Dark 2026');
     await read(c.f, 'dark', 'Dark 2026', (x) => x.boxes.length >= 2 + FRAME.live.length);
-    /* The page's probe (a hidden block 50px wide that scrolls) given its thin bar (`gone` false) or none (true), or left
-       as it is (null); the body's attribute and the ResizeObserver loops the page has reported. */
-    const bars = (gone) => c.f.evaluate((g) => {
+    /* The page's probe (a hidden block 50px wide that scrolls) turned as a change of the system's setting turns it, the
+       same on every system: its bar taken away and its inner box 2px narrower than its own for a bar that takes room
+       (`turn` 'stand'), as wide for one that floats ('float'), as the page made it (null); while it is turned, the log
+       2px narrower with the body's attribute, as the log's lane changes with it where the system's bars float (a
+       page's style of the step's own, gone with the probe's). The body's attribute, the log's width and the
+       ResizeObserver loops the page has reported; the log's width that of its content box, which the page's observer
+       watches. */
+    const bars = (turn) => c.f.evaluate((how) => {
       const probe = [...document.body.children].find((e) => e.getAttribute('aria-hidden') === 'true' && /overflow-y: scroll/.test(e.style.cssText) && /width: 50px/.test(e.style.cssText));
       if (!probe) return null;
-      if (g !== null) probe.style.scrollbarWidth = g ? 'none' : 'thin';
-      return { attr: document.body.hasAttribute('data-standing-bars'), loops: (window.__t3Errors || []).filter((x) => /ResizeObserver loop/.test(x)) };
-    }, gone).catch(() => null);
+      if (how !== undefined) {
+        probe.dataset.testWas = probe.dataset.testWas || probe.style.cssText;
+        let lane = document.getElementById('test-bars-turn');
+        if (how === null) { probe.style.cssText = probe.dataset.testWas; delete probe.dataset.testWas; if (lane) lane.remove(); } else {
+          if (!lane) { lane = document.createElement('style'); lane.id = 'test-bars-turn'; lane.textContent = 'body[data-standing-bars] #log { padding-right: 2px !important; }'; document.head.append(lane); }
+          probe.style.scrollbarWidth = 'none';
+          probe.style.boxSizing = 'border-box';
+          probe.style.borderRight = how === 'stand' ? '2px solid transparent' : '0';
+        }
+      }
+      const log = document.getElementById('log');
+      const ls = log ? getComputedStyle(log) : null;
+      return { attr: document.body.hasAttribute('data-standing-bars'), width: log ? Math.round((log.clientWidth - parseFloat(ls.paddingLeft) - parseFloat(ls.paddingRight)) * 100) / 100 : null,
+        loops: (window.__t3Errors || []).filter((x) => /ResizeObserver loop/.test(x)) };
+    }, turn).catch(() => null);
+    const barsAre = (attr) => until(async () => { const x = await bars(); return x && x.attr === attr ? x : null; }, 5000, 50);
     /* Two frames, for a loop the last one met to be reported. */
     const frames = () => c.f.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
-    const barsWere = await bars(null);
-    check(!!barsWere, 'the page has its probe of the system\'s scroll bars', barsWere);
-    if (barsWere && !barsWere.attr) {
-      console.log('  note  claude shell frame: the system\'s scroll bars float over the page here, so the probe\'s bar is not turned');
-    } else if (barsWere) {
-      await bars(true);
-      const gone = await until(async () => { const x = await bars(null); return x && !x.attr ? x : null; }, 5000, 50);
+    const barsWere = await bars();
+    if (check(!!barsWere, 'the page has its probe of the system\'s scroll bars', barsWere)) {
+      await bars('float');
+      const floated = await barsAre(false);
       await frames();
-      await bars(false);
-      const back = await until(async () => { const x = await bars(null); return x && x.attr ? x : null; }, 5000, 50);
+      await bars('stand');
+      const stood = await barsAre(true);
       await frames();
-      const after = await bars(null);
-      check(!!gone && !!back, 'with the probe\'s thin bar taken away the body loses data-standing-bars, and has it again once the bar is back', { gone, back });
+      await bars(null);
+      const put = await barsAre(barsWere.attr);
+      await frames();
+      const after = await bars();
+      check(!!floated && !!stood && !!put, 'the body loses data-standing-bars as the probe\'s bar floats, has it as the bar takes room, and is as it was once the probe is', { was: barsWere, floated, stood, put });
+      check(!!floated && !!stood && stood.width !== floated.width, 'the log\'s width changes with the attribute', { floated: floated && floated.width, stood: stood && stood.width });
       check(!!after && after.loops.length === 0, 'as the system\'s bars turn, the page reports no ResizeObserver loop', after && after.loops);
       await shot('claude-shell-frame-10-bars-turned', { features: ['claude-standing-bars-turn'], part: common.EDITOR,
-        expect: 'The Claude Code conversation in Dark 2026 with its four Bash boxes, after the system\'s scroll bars were turned to float over the page and back: the log\'s scroll bar at its right edge in its own lane, the boxes where they were. Not: an error box or "Something went wrong", a box moved sideways or cut at its right.' });
+        expect: 'The Claude Code conversation in Dark 2026 with its four Bash boxes, after the system\'s scroll bars were turned to float over the page, to take room and back: the log\'s scroll bar at its right edge where it was, the boxes where they were. Not: an error box or "Something went wrong", a box moved sideways or cut at its right.' });
     }
 
     /* ---------- the fill in the side bar ---------- */
