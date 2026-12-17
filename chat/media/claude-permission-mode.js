@@ -42,8 +42,9 @@
 
   /*
    * The line for the engine's autoMode() `auto` in permission mode `mode`, or null when none shows: { kind, title }, kind
-   * 'fromDefault' or 'on'. `empty` says the conversation is drawn and has no row yet, `closed(kind)` whether that line
-   * was closed here, `small` that the page is too small.
+   * 'fromDefault' or 'on'. `empty` says the conversation is drawn and has no row yet but requests waiting for their
+   * answer, which the panel keeps out of its messages, `closed(kind)` whether that line was closed here, `small` that
+   * the page is too small.
    */
   function lineOf({ auto, mode, empty, closed = () => false, small = false } = {}) {
     const a = auto && typeof auto === 'object' ? auto : null;

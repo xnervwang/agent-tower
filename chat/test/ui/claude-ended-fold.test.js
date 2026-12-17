@@ -85,7 +85,7 @@ test('the pill and the caret are one button named for the words and the diff, ex
   const [c] = carets(state);
   assert.ok(c, 'the caret is in the button, after the words');
   assert.deepEqual([c.ns, c.tagName, c.getAttribute('viewBox'), c.getAttribute('aria-hidden'), c.children[0].getAttribute('d')],
-    ['http://www.w3.org/2000/svg', 'SVG', '0 0 16 16', 'true', 'M6 4L10 8L6 12'], "the new look's caret, which a screen reader does not read");
+    ['http://www.w3.org/2000/svg', 'SVG', '0 0 16 16', 'true', 'M6 4l4 4-4 4'], "the new look's caret, which a screen reader does not read");
   assert.equal(chev.hidden, true, "the row's own arrow is not drawn");
 
   EF.expand(state, false);

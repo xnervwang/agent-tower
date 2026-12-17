@@ -152,7 +152,8 @@ test('the page loads claude-shell-box.js before chat.js, and chat.js marks a she
 /* ---------- the rules ---------- */
 
 test('the box has a 1px edge of the panel\'s well, the line over its output is the box\'s divider, on any page but a Codex one', () => {
-  assert.deepEqual(of(ROW, BOX), { border: '1px solid var(--cc-well-border)' });
+  const framed = rulesOf(ROW).filter((r) => r.selector === BOX && Object.keys(r.decl).some((k) => /^border/.test(k)));
+  assert.deepEqual(framed.map((r) => r.decl), [{ border: '1px solid var(--cc-well-border)' }], 'one rule gives the box its edge, and nothing else');
   assert.deepEqual(of(ROW, LINE), { 'border-top-color': 'var(--cc-box-divider)' });
   assert.deepEqual(of(ROW, ONE_ROW), { 'margin-top': '-6px', 'border-top': 'none' }, 'under a command of one row, outside a high contrast theme and where no note says why the call failed');
   for (const r of rulesOf(ROW).filter((x) => /--cc-(?:well-border|box-divider)|cc-shell > \.tool-body|tool-in\.one-row/.test(x.selector + JSON.stringify(x.decl)))) {

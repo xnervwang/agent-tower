@@ -49,7 +49,8 @@ test('the engine counts the numbered lines of a Read\'s result, from its first, 
 test('the engine counts nothing for a result that is not a run of numbered lines, nor for another call or a failed one', () => {
   assert.equal(readLinesOf('Read', `${numbered(1, 3)}\nnot a numbered line`, null), null, 'a line that breaks the run');
   assert.equal(readLinesOf('Read', '1\talpha\n3\tgamma', null), null, 'a number skipped');
-  assert.equal(readLinesOf('Read', '<system-reminder>Warning: the file exists but the contents are empty.</system-reminder>', null), null, 'an empty file');
+  assert.deepEqual(readLinesOf('Read', '<system-reminder>Warning: the file exists but the contents are empty.</system-reminder>', null), { empty: true },
+    'an empty file, which has a mark of its own (claude-read-empty.test.js)');
   assert.equal(readLinesOf('Read', '', null), null, 'no text');
   assert.equal(readLinesOf('Read', [{ type: 'text', text: numbered(1, 2) }], null), null, 'not a string');
   assert.equal(readLinesOf('Grep', numbered(1, 5), null), null, 'another tool');

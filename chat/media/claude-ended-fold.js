@@ -58,6 +58,10 @@
     return `${String(words || '').trim()}, diff`;
   }
 
+  /* The caret's line in its 16-unit box: from (6,4) to (10,8) and back to (6,12), a chevron pointing right, in the
+     relative form the page's other chevrons are written in (codex-chrome.js, host/chat-sidebar.js). */
+  const CARET_LINE = 'M6 4l4 4-4 4';
+
   /* The new look's caret, pointing right. */
   function caret(doc) {
     const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -65,7 +69,7 @@
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
     const line = doc.createElementNS(SVG_NS, 'path');
-    line.setAttribute('d', 'M6 4L10 8L6 12');
+    line.setAttribute('d', CARET_LINE);
     svg.append(line);
     return svg;
   }
@@ -125,5 +129,5 @@
     if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
   }
 
-  return { folds, counts, label, caret, paint, expand, ON, COUNT, CARET };
+  return { folds, counts, label, caret, paint, expand, ON, COUNT, CARET, CARET_LINE };
 }));

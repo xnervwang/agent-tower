@@ -943,7 +943,13 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   line-height: 19.5px;
 }
 .tl.state-done::before, .tl.decision-allowOnce::before, .tl.decision-allowSession::before, .tl.decision-answered::before {
-  background: var(--ok);
+  background: var(--done-dot, var(--ok));
+}
+/* On a Claude Code page that green is Claude's, as the Claude Code panel's new look draws the dot of a call that went
+   well (--cc-success-mark, claude-look.css). Only the colour is set here, so the rules that draw such a row's dot
+   otherwise (a background command's ring, its outcome) keep their place. */
+body[data-agent="Claude Code"] .tl::before {
+  --done-dot: var(--cc-success-mark);
 }
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
   background: var(--fail);
@@ -998,15 +1004,8 @@ body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Cod
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
 }
 /* In a Claude Code conversation it has the dot the Claude Code panel's new look gives a call that needs input: the
-   panel's pending blue made lighter in a dark theme (lightness .7, chroma .16) and darker in a light one (lightness
-   .55), high contrast ones too, with a ring of the same blue 1px wide, 1.5px off the dot, the page showing between. */
-body[data-agent="Claude Code"] {
-  --cc-status-pending: #3b82f6;
-  --cc-waiting-mark: oklch(from var(--cc-status-pending) .7 .16 h);
-}
-body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
-  --cc-waiting-mark: oklab(from var(--cc-status-pending) .55 a b);
-}
+   panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off the dot,
+   the page showing between. */
 body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
   background: var(--cc-waiting-mark);
   box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);

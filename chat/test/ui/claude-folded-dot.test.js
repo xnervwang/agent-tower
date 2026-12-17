@@ -47,12 +47,15 @@ test('the page loads the sheet after chat.css and claude-look.css', () => {
   assert.ok(at('claude-folded-dot.css') > at('claude-look.css'));
 });
 
-test('the panel\'s blue and the mark drawn in it, the light formula in a light and a high contrast light theme only', () => {
-  assert.deepEqual(of(RULES, P), { '--cc-status-pending': '#3b82f6', '--cc-waiting-mark': 'oklch(from var(--cc-status-pending) .7 .16 h)' });
-  const light = RULES.filter((r) => r.decl['--cc-waiting-mark'] === 'oklab(from var(--cc-status-pending) .55 a b)').map((r) => r.selector);
+test('the panel\'s blue and the mark drawn in it are claude-look.css\'s, the light formula in a light and a high contrast light theme only', () => {
+  const page = of(LOOK, P);
+  assert.equal(page['--cc-status-pending'], '#3b82f6');
+  assert.equal(page['--cc-waiting-mark'], 'oklch(from var(--cc-status-pending) .7 .16 h)');
+  const light = LOOK.filter((r) => r.decl['--cc-waiting-mark'] === 'oklab(from var(--cc-status-pending) .55 a b)').map((r) => r.selector);
   assert.deepEqual(light, ['body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast-light:not([data-agent="Codex"])']);
   /* A high contrast dark theme's body has neither class, and so keeps the dark formula. */
-  assert.ok(!RULES.some((r) => /vscode-high-contrast(?!-light)/.test(r.selector)), 'no rule for a high contrast dark theme of its own');
+  assert.ok(!LOOK.some((r) => '--cc-waiting-mark' in r.decl && /vscode-high-contrast(?!-light)/.test(r.selector)), 'no value for a high contrast dark theme of its own');
+  assert.ok(!RULES.some((r) => '--cc-status-pending' in r.decl || '--cc-waiting-mark' in r.decl), 'the sheet declares neither');
 });
 
 test('a request\'s folded title is one line cut with an ellipsis, 4px under the card\'s top padding, not positioned', () => {

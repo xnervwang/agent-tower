@@ -12,7 +12,7 @@
  *                        the dark high contrast theme, at an OKLab lightness of .55 in a light and the light high
  *                        contrast one, a 7px circle, with a ring of the same blue 1px wide 1.5px off it, the page between
  *   the Bash call once allowed and run
- *                        the page's green dot, with no ring
+ *                        the panel's green dot (--cc-success-mark), with no ring
  * Each colour is compared with what the page's variable and the panel's own formula give on the page; the ring's widths
  * are allowed half a pixel. The theme is put back as it was.
  */
@@ -27,7 +27,7 @@ const NEAR = 0.5;
    give them, whether a card waits, and for each call row shown its tool, its classes and how its dot is drawn. */
 function readWait() {
   const probe = (css) => { const p = document.createElement('span'); p.style.cssText = css; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };
-  const ink = { mark: probe('background: var(--cc-waiting-mark)'), page: probe('background: var(--at-bg)'), ok: probe('background: var(--ok)'),
+  const ink = { mark: probe('background: var(--cc-waiting-mark)'), page: probe('background: var(--at-bg)'), ok: probe('background: var(--cc-success-mark)'),
     panelDark: probe('background: oklch(from #3b82f6 .7 .16 h)'), panelLight: probe('background: oklab(from #3b82f6 .55 a b)') };
   /* A box-shadow's layers: each one's colour and its four lengths. */
   const layers = (s) => {
@@ -118,7 +118,7 @@ async function run(t) {
       waitingDot(name, tag, got, asking, 'the waiting question');
       const bash = got.rows.find((r) => r.tool === 'Bash') || null;
       check(!!bash && bash.classes.includes('state-done') && bash.dot.bg === got.ink.ok && !bash.dot.shadow.length,
-        `${name}: the allowed Bash call ended with the page's green dot and no ring`, bash && { dot: bash.dot, ok: got.ink.ok });
+        `${name}: the allowed Bash call ended with the panel's green dot and no ring`, bash && { dot: bash.dot, ok: got.ink.ok });
       const opts = { features: ['claude-wait-dot'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name}. In the log the row "Bash ${WAIT.description}" with a filled green dot, then the question's row with a small filled ${tag.endsWith('light') ? 'mid blue' : 'bright light blue'} dot inside a thin ring of the same blue; at the foot of the log the question card "${WAIT.question.question}" with its answers ${WAIT.question.options.map((o) => o.label).join(' and ')}. Not: the question's dot grey, orange or without its ring, or the Bash row's dot blue.` };
       if (tag === 'dark') await shot('claude-wait-dot-05-question-dark', opts);

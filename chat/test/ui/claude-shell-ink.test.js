@@ -112,7 +112,7 @@ const TOKENS = {
 const ink = (kind, fg) => levelOf(resolve(TOKENS[kind], '--cc-ink-read', lightnessOf(fg)));
 
 test('a shell call\'s command is drawn in the panel\'s reading ink, on any page but a Codex one', () => {
-  const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && 'color' in r.decl);
+  const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && r.decl.color !== undefined);
   assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, on a page that is not Codex\'s');
   assert.deepEqual(of(ROW, COMMAND), { color: 'var(--cc-ink-read, var(--vscode-foreground))' }, 'its colour alone, the reading ink');
 });

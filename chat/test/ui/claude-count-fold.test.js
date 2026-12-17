@@ -94,7 +94,7 @@ test("the count and the caret are one button named for the count's words and the
   const [c] = carets(state);
   assert.ok(c, 'the caret is in the button, after the figures');
   assert.equal(state.children[state.children.length - 1], c);
-  assert.deepEqual([c.getAttribute('viewBox'), c.getAttribute('aria-hidden'), c.children[0].getAttribute('d')], ['0 0 16 16', 'true', 'M6 4L10 8L6 12'], "the new look's caret");
+  assert.deepEqual([c.getAttribute('viewBox'), c.getAttribute('aria-hidden'), c.children[0].getAttribute('d')], ['0 0 16 16', 'true', 'M6 4l4 4-4 4'], "the new look's caret");
   assert.equal(chev.hidden, true, "the row's own arrow is not drawn");
 
   fillCount(state, EDIT, false);
