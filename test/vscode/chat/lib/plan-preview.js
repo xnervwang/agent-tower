@@ -60,7 +60,7 @@ async function run(t) {
     }
     return false;
   }, { root, words });
-  const marks = (f, root) => f.evaluate((root) => [...document.querySelectorAll(`${root} sup.plan-note-mark`)].map((s) => s.textContent), root);
+  const marks = (f, root) => f.evaluate((root) => [...document.querySelectorAll(`${root} .plan-note-mark`)].map((s) => s.textContent), root);
 
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
   const id = await until(async () => { const a = await activeChat(); return a && /^ses_/.test(a) ? a : null; }, 30000);
@@ -99,16 +99,16 @@ async function run(t) {
   await f.fill('textarea.plan-note-input', 'Do it after step two');
   await f.click('.plan-note-add');
   const inTab = await until(async () => { const m = await marks(f, '#content'); return m.length === 1 ? m : null; }, 5000);
-  check(!!inTab && inTab[0] === '①', 'the tab marks the comment ① after its words', await marks(f, '#content'));
+  check(!!inTab && inTab[0] === '1', 'the tab marks the comment 1 after its words', await marks(f, '#content'));
   const onCard = await until(() => c.evaluate(() => {
     const list = document.querySelector('#log .plan-notes:not([hidden])');
-    return list ? { title: list.querySelector('.plan-notes-title').textContent, quote: list.querySelector('.plan-note-quote').textContent,
+    return list ? { title: (list.querySelector('[role="group"]') || list).getAttribute('aria-label'), quote: list.querySelector('.plan-note-quote').textContent,
       head: document.querySelector('#log .permission:not(.settled) .perm-label').textContent } : null;
   }), 5000);
-  check(!!onCard && onCard.title === 'Comments (1)' && onCard.quote === '"read the exporter"' && onCard.head === 'Send 1 comment?',
+  check(!!onCard && onCard.title === 'Comments (1)' && onCard.quote === '“read the exporter”' && onCard.head === 'Send 1 comment?',
     "the card lists the tab's comment and asks to send it", onCard);
   await shot('plan-preview-01-comment', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom: "Send 1 comment?", a line "Claude’s plan Add CSV export" with the title in the colour of a link, and "Comments (1)" listing ① with "read the exporter" and "Do it after step two"; no plan text on the left. Right: a tab titled "Add CSV export" with a framed "Ready for review" banner and the hint "Select text to add comments on the plan" over the plan, its heading "Add CSV export", "read the exporter" lit and marked ①.' });
+    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom: "Send 1 comment?", a line "Claude’s plan Add CSV export" with the title in the colour of a link, and under it, with no "Comments (1)" title, a blue round 1 before “read the exporter” and "Do it after step two"; no plan text on the left. Right: a tab titled "Add CSV export" with "Ready for review" and the hint "Select text to add comments on the plan" as a plain head line over a thin line, not in a box, over the plan, its heading "Add CSV export", "read the exporter" lit and followed by a blue round 1, not a raised ①.' });
 
   // P3. Removed on the card, gone from the tab.
   await c.click('#log .plan-note-remove');
@@ -118,7 +118,7 @@ async function run(t) {
   await f.click('.plan-note-btn');
   await f.fill('textarea.plan-note-input', 'Sorted by date');
   await f.press('textarea.plan-note-input', 'Enter');
-  check(!!await until(async () => ((await marks(f, '#content')).join('') === '①' ? true : null), 5000), 'Enter adds a comment in the tab');
+  check(!!await until(async () => ((await marks(f, '#content')).join('') === '1' ? true : null), 5000), 'Enter adds a comment in the tab');
 
   // P3b. Find in plan: VS Code's Find key in the tab, the matches counted and lit, Enter and Shift+Enter, Esc.
   const findState = () => f.evaluate(() => {
@@ -201,17 +201,17 @@ async function run(t) {
   const back = await until(async () => { const l = await previewTabs(); return l && l.length === 1 ? l : null; }, 10000);
   f = back ? await until(previewPage, 10000) : null;
   const backState = f ? await until(async () => { const m = await marks(f, '#content'); return m.length === 1 ? { marks: m, active: await call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x ? x.label : "";') } : null; }, 5000) : null;
-  check(!!back && back[0] === 'Add CSV export' && !!backState && backState.marks[0] === '①' && backState.active === 'Add CSV export',
-    "pressing the plan's line opens the tab again, in front with the focus, the comment still marked ①", { back, backState });
+  check(!!back && back[0] === 'Add CSV export' && !!backState && backState.marks[0] === '1' && backState.active === 'Add CSV export',
+    "pressing the plan's line opens the tab again, in front with the focus, the comment still marked 1", { back, backState });
   if (!f) return;
   await shot('plan-preview-04-reopened', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editor groups again. Right: the "Add CSV export" tab, opened again and in front, with the "Ready for review" banner and "write the rows" lit and marked ①. Left: the plan request card still asking "Send 1 comment?" with its line "Claude’s plan Add CSV export".' });
+    expect: 'Two editor groups again. Right: the "Add CSV export" tab, opened again and in front, with the "Ready for review" banner and "write the rows" lit and followed by a blue round 1. Left: the plan request card still asking "Send 1 comment?" with its line "Claude’s plan Add CSV export".' });
 
   // P4. No, keep planning: the tab stays, its banner's room kept, and takes no more comments.
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-1', decision: 'deny' } });
   const kept = await until(() => f.evaluate(() => {
     const b = document.getElementById('banner');
-    return b.classList.contains('kept') && getComputedStyle(b).visibility === 'hidden' ? { height: b.getBoundingClientRect().height, marks: document.querySelectorAll('#content sup.plan-note-mark').length } : null;
+    return b.classList.contains('kept') && getComputedStyle(b).visibility === 'hidden' ? { height: b.getBoundingClientRect().height, marks: document.querySelectorAll('#content .plan-note-mark').length } : null;
   }), 5000);
   check(!!kept && kept.height > 0 && kept.marks === 1, 'answered No, the tab stays with its banner gone but its room kept, the comment still marked', kept);
   await select(f, '#content', 'Step one');
@@ -219,7 +219,7 @@ async function run(t) {
   check(await f.evaluate(() => document.querySelector('.plan-note-btn').hidden), 'and a selection there brings no button');
   check((await previewTabs()).length === 1, 'the tab is still open');
   await shot('plan-preview-02-kept', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
-    expect: 'The right group still has the "Add CSV export" tab, with empty room where the banner was above the plan and "write the rows" still lit and marked ①; no comment button or box. On the left the plan request is answered and its card shows no comments.' });
+    expect: 'The right group still has the "Add CSV export" tab, with empty room where the banner was above the plan and "write the rows" still lit and followed by a blue round 1; no comment button or box. On the left the plan request is answered and its card shows no comments.' });
 
   // P5. The next plan takes the tab over; an accepted plan closes it.
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: request('plan-2', NEXT) });
@@ -230,6 +230,92 @@ async function run(t) {
   check(!!again, 'with its new plan and the banner back');
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-2', decision: 'allowOnce' } });
   check(!!await until(async () => ((await previewTabs()).length === 0 ? true : null), 10000), 'an accepted plan closes the tab', await previewTabs());
+
+  // P6. As the Claude Code panel's new look draws them: the tab's head line, its text's size and its Add comment
+  // button; a comment on words that cut a word short, its number after the whole word; the card's list and its keys.
+  await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: request('plan-3', PLAN) });
+  check(!!await until(async () => { const l = await previewTabs(); return l && l.length === 1 ? l : null; }, 15000), 'a third plan opens the tab again', await previewTabs());
+  f = await until(previewPage, 15000);
+  if (f) {
+    /* The value `css` gives property `prop` on a probe in the tab's body: a theme variable worked out as the page has it. */
+    const look = await f.evaluate(() => {
+      const probe = (css, prop) => { const d = document.createElement('div'); d.style.cssText = css; document.body.append(d); const v = getComputedStyle(d)[prop]; d.remove(); return v; };
+      const b = getComputedStyle(document.getElementById('banner'));
+      const p = document.querySelector('#content p');
+      return {
+        bg: b.backgroundColor, top: b.borderTopWidth, bottom: b.borderBottomWidth, edge: b.borderBottomColor,
+        hairline: probe('border-bottom: 1px solid var(--at-hairline)', 'borderBottomColor'),
+        size: p ? parseFloat(getComputedStyle(p).fontSize) : 0, chat: parseFloat(probe('font-size: var(--vscode-chat-font-size, 13px)', 'fontSize')),
+      };
+    });
+    check(look.bg === 'rgba(0, 0, 0, 0)' && look.top === '0px' && look.bottom === '1px' && look.edge === look.hairline,
+      "the tab's Ready for review is a head line with the theme's hairline under it, not a box", look);
+    check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's words are 1px over the chat text", look);
+    check(await select(f, '#content', 'read the expo'), 'words that cut a word short are selected in the tab');
+    const btn = await until(() => f.evaluate(() => {
+      const b = document.querySelector('.plan-note-btn');
+      if (!b || b.hidden) return null;
+      const cs = getComputedStyle(b);
+      const d = document.createElement('div');
+      d.style.cssText = 'background: var(--at-main-button-fill); font-size: var(--vscode-chat-font-size, 13px)';
+      document.body.append(d);
+      const want = { bg: getComputedStyle(d).backgroundColor, size: getComputedStyle(d).fontSize };
+      d.remove();
+      return { text: b.textContent, size: cs.fontSize, weight: cs.fontWeight, pad: cs.padding, bg: cs.backgroundColor, height: b.getBoundingClientRect().height,
+        line: parseFloat(cs.lineHeight), want };
+    }), 5000);
+    check(!!btn && btn.text === 'Add comment' && btn.size === btn.want.size && btn.weight === '600' && btn.pad === '4px 12px' && btn.bg === btn.want.bg
+      && Math.abs(btn.height - (btn.line + 10)) <= 0.5, "the Add comment button is the panel's: the chat text's size at 600, 4px 12px, the main button's fill", btn);
+    await f.click('.plan-note-btn');
+    await f.fill('textarea.plan-note-input', 'Name the columns');
+    await f.press('textarea.plan-note-input', 'Enter');
+    const mark = await until(() => f.evaluate(() => {
+      const m = document.querySelector('#content .plan-note-mark');
+      if (!m) return null;
+      const d = document.createElement('div');
+      d.style.cssText = 'background: var(--vscode-textLink-foreground)';
+      document.body.append(d);
+      const link = getComputedStyle(d).backgroundColor;
+      d.remove();
+      const before = m.previousSibling && m.previousSibling.nodeType === 3 ? m.previousSibling.nodeValue : '';
+      const after = m.nextSibling && m.nextSibling.nodeType === 3 ? m.nextSibling.nodeValue : '';
+      return { text: m.textContent, tag: m.tagName, role: m.getAttribute('role'), label: m.getAttribute('aria-label'), before: before.slice(-8), after: after.slice(0, 4),
+        bg: getComputedStyle(m).backgroundColor, link };
+    }), 5000);
+    check(!!mark && mark.text === '1' && mark.tag === 'SPAN' && mark.before.endsWith('exporter') && mark.after.startsWith(' and') && mark.role === 'img'
+      && mark.label === 'Comment 1 on read the exporter' && mark.bg === mark.link,
+      "the comment's number is a pill of the link colour after the whole word it cut short, read as one picture, not inside the word", mark);
+    const card = await until(() => c.evaluate(() => {
+      const ask = document.querySelector('#log .permission:not(.settled)');
+      const box = ask && ask.querySelector('.plan-notes:not([hidden])');
+      if (!box) return null;
+      const n = box.querySelector('.plan-note-n');
+      const d = document.createElement('div');
+      d.style.cssText = 'background: var(--vscode-textLink-foreground)';
+      document.body.append(d);
+      const link = getComputedStyle(d).backgroundColor;
+      d.remove();
+      const deny = ask.querySelector('.perm-deny-row .perm-key');
+      const shown = [...ask.querySelectorAll('.perm-actions button[data-decision]')].filter((b) => !b.hidden).map((b) => [b.dataset.key, b.textContent]);
+      return { numbered: box.classList.contains('numbered'), title: !!box.querySelector('.plan-notes-title'), group: (box.querySelector('[role="group"]') || {}).ariaLabel || '',
+        n: n ? n.textContent : '', nBg: n ? getComputedStyle(n).backgroundColor : '', link, quote: box.querySelector('.plan-note-quote').textContent,
+        style: getComputedStyle(box.querySelector('.plan-note-quote')).fontStyle, remove: (box.querySelector('.plan-note-remove') || {}).ariaLabel || '',
+        deny: deny ? deny.textContent : '', shown };
+    }), 5000);
+    check(!!card && card.numbered && !card.title && card.group === 'Comments (1)' && card.n === '1' && card.nBg === card.link && card.quote === '“read the expo”'
+      && card.style === 'normal' && card.remove === 'Remove comment 1',
+      'the card lists the comment as the panel does: no title shown, a pill numbered 1 of the link colour, the quote in curly quotation marks', card);
+    check(!!card && card.deny === '2' && JSON.stringify(card.shown) === JSON.stringify([['1', 'Send feedback and keep planning']]),
+      'with the comment, Tell Claude what to do instead is the second answer, numbered 2', card);
+    await c.focus('#input');
+    await page.keyboard.press('2');
+    check(!!await until(() => c.evaluate(() => (document.activeElement && document.activeElement.classList.contains('perm-deny') ? true : null)), 3000),
+      'and 2 takes the focus to its box');
+    await shot('plan-preview-05-numbered', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
+      expect: 'Right: the "Add CSV export" tab, "Ready for review" and its hint as one head line over a thin line, no framed box; "read the exporter" lit with a small blue round 1 right after "exporter", not inside the word. Left: the card "Send 1 comment?" with no "Comments (1)" title, a blue round 1 before “read the expo” and "Name the columns", an X to remove it, then "1 Send feedback and keep planning" and "2 Tell Claude what to do instead" with the focus in that box; no 4 and no circled ①.' });
+  }
+  await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-3', decision: 'allowOnce' } });
+  check(!!await until(async () => ((await previewTabs()).length === 0 ? true : null), 10000), 'the third plan, accepted, closes the tab', await previewTabs());
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnEnd', turnId: 'plan-preview', reason: 'endTurn', at: Date.now() } });
   await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id);
 }

@@ -26,10 +26,23 @@
   /* The highlight the comments' words are lit with (chat.css and plan-preview.css ::highlight). */
   const HIGHLIGHT = 'plan-notes';
 
-  /* A comment's number as the Claude Code panel marks it in the plan: ①, ② and on, then (21) and on. */
+  /* A comment's number as a list of what was sent quotes it: ①, ② and on, then (21) and on. */
   const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
   /* A comment's words as a box or a list quotes them: in quotation marks, cut at `max` characters. */
   const quoteOf = (text, max = 80) => `"${text.length > max ? `${text.slice(0, max)}…` : text}"`;
+  /* A letter or digit of a word, as the Claude Code panel's new look tells where a word goes on. */
+  const WORD = /[\w\u00c0-\u052f]/;
+  const WORD_REST = /^[\w\u00c0-\u052f]{1,20}(?![\w\u00c0-\u052f])/;
+  /* How many characters past `range`'s end the word it ends in goes on, as the panel's new look carries a comment's
+     mark to the end of a word cut short: the rest of the word, up to 20 characters, in the same text; else 0. */
+  function wordRest(range) {
+    const n = range.endContainer;
+    if (!n || n.nodeType !== 3) return 0;
+    const words = n.nodeValue || '';
+    if (!WORD.test(words[range.endOffset - 1] || '')) return 0;
+    const rest = WORD_REST.exec(words.slice(range.endOffset, range.endOffset + 21));
+    return rest ? rest[0].length : 0;
+  }
 
   /* The text nodes of `body` that count for a comment's place, in order. */
   function textNodes(body) {
@@ -81,29 +94,79 @@
   }
 
   /*
-   * Marks `notes` in each of `bodies`, each a drawn copy of the same plan: the number of each after its words, the
-   * marks drawn before taken away first. Returns the ranges of their words, for lightAll.
+   * Marks `notes` in each of `bodies`, each a drawn copy of the same plan, as the Claude Code panel's new look marks
+   * them: the number of each, 1 and on, in a pill after its words, which run on to the end of a word they cut short,
+   * so that the number never stands inside a word. A screen reader reads the number as one picture, "Comment 1 on"
+   * and its words. The marks drawn before are taken away first. Returns the ranges of their words, for lightAll.
    */
   function paintMarks(bodies, notes) {
     const ranges = [];
     for (const body of bodies) {
       if (!body || !body.isConnected) continue;
-      for (const s of [...body.querySelectorAll('sup.plan-note-mark')]) s.remove();
+      for (const s of [...body.querySelectorAll('.plan-note-mark')]) s.remove();
       body.normalize();
-      const found = (notes || []).map((n) => rangeOf(body, n.start, n.end));
-      found.forEach((r, i) => {
+      const spans = (notes || []).map((n) => {
+        const r = rangeOf(body, n.start, n.end);
+        return r ? { start: n.start, end: n.end + wordRest(r) } : null;
+      });
+      spans.forEach((s, i) => {
+        const r = s && rangeOf(body, s.start, s.end);
         if (!r) return;
+        const words = r.toString().replace(/\s+/g, ' ').trim().slice(0, 80);
         const at = r.cloneRange();
         at.collapse(false);
-        const mark = body.ownerDocument.createElement('sup');
+        const mark = body.ownerDocument.createElement('span');
         mark.className = 'plan-note-mark';
-        mark.textContent = noteNumber(i);
+        mark.textContent = String(i + 1);
+        mark.setAttribute('role', 'img');
+        mark.setAttribute('aria-label', `Comment ${i + 1}${words ? ` on ${words}` : ''}`);
         at.insertNode(mark);
       });
       /* Placed again: putting the marks in split the text nodes the ranges were made on. */
-      (notes || []).forEach((n) => { const r = rangeOf(body, n.start, n.end); if (r) ranges.push(r); });
+      spans.forEach((s) => { const r = s && rangeOf(body, s.start, s.end); if (r) ranges.push(r); });
     }
     return ranges;
+  }
+
+  /*
+   * The comments on an open plan request as the Claude Code panel's new look lists them on the request's card, in
+   * `doc`: a group read as "Comments (N)" with no title shown, each comment its number in a pill, its words in curly
+   * quotation marks, cut at 80 characters with the whole of them in the tooltip, what it says, and a button with an X
+   * that removes it (`onRemove(note)`). Returns the list's element (chat.css .plan-notes.numbered).
+   */
+  function cardList(doc, notes, onRemove) {
+    const make = (tag, cls, text) => {
+      const e = doc.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const box = make('div', 'plan-notes numbered');
+    const list = make('div', 'plan-notes-list');
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', `Comments (${notes.length})`);
+    list.dataset.numbered = '';
+    list.append(...notes.map((n, i) => {
+      const row = make('div', 'plan-note');
+      const body = make('div', 'plan-note-body');
+      const chars = [...String(n.selectedText || '')];
+      const cut = chars.length > 80;
+      const quote = make('div', 'plan-note-quote', cut ? `“${chars.slice(0, 80).join('').trimEnd()}…”` : `“${chars.join('')}”`);
+      if (cut) quote.title = n.selectedText;
+      body.append(make('span', 'plan-note-n', String(i + 1)), quote, make('div', null, n.comment));
+      const x = make('button', 'plan-note-remove');
+      x.type = 'button';
+      x.title = 'Remove comment';
+      x.setAttribute('aria-label', `Remove comment ${i + 1}`);
+      const icon = make('i', 'codicon codicon-close');
+      icon.setAttribute('aria-hidden', 'true');
+      x.append(icon);
+      x.addEventListener('click', (e) => { e.stopPropagation(); onRemove(n); });
+      row.append(body, x);
+      return row;
+    }));
+    box.append(list);
+    return box;
   }
   /* Lights `ranges` in `win`'s document (CSS.highlights, where the page has it), the ones lit before going. */
   function lightAll(win, ranges) {
@@ -175,7 +238,8 @@
       picked = s;
       const box = holder.getBoundingClientRect();
       btn.style.top = `${Math.max(0, s.rect.bottom - box.top + 4)}px`;
-      btn.style.left = `${Math.max(0, Math.min(s.rect.left - box.left, box.width - 110))}px`;
+      /* Kept inside the holder by its own width, which the new look's larger button takes more of. */
+      btn.style.left = `${Math.max(0, Math.min(s.rect.left - box.left, box.width - Math.max(110, btn.offsetWidth)))}px`;
     };
     const later = () => win.setTimeout(pick, 0);
     body.addEventListener('mouseup', later);
@@ -219,5 +283,5 @@
     };
   }
 
-  return { ADDED, HIGHLIGHT, noteNumber, quoteOf, textOf, offsetsOf, rangeOf, paintMarks, lightAll, attach };
+  return { ADDED, HIGHLIGHT, noteNumber, quoteOf, wordRest, textOf, offsetsOf, rangeOf, paintMarks, cardList, lightAll, attach };
 }));

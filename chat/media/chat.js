@@ -5639,7 +5639,11 @@
       entry.heading.querySelector('.perm-label').textContent = `Send ${notes.length} ${many}?`;
       entry.desc.textContent = `Remove the ${many} to ${req.plan.trim() ? 'accept the plan' : 'exit plan mode'}`;
       entry.desc.hidden = false;
-      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n, i) => {
+      /* The new look lists them as the Claude Code panel's does (PN.cardList), the box for other words then the
+         second answer (planDenyKey). */
+      entry.notesBox.classList.toggle('numbered', NEW_LOOK);
+      if (NEW_LOOK) entry.notesBox.replaceChildren(...PN.cardList(document, notes, (n) => noteRemove(entry.item.requestId, n.id)).childNodes);
+      else entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n, i) => {
         const row = el('div', 'plan-note');
         row.append(el('span', 'plan-note-n', noteNumber(i)));
         const body = el('div', 'plan-note-body');
@@ -5666,7 +5670,23 @@
         b.classList.toggle('primary', i === 0);
       }
     });
+    planDenyKey(entry, notes.length > 0);
     if (!decided) put(entry.hint, notes.length ? `Press 1 to answer${escHint()}` : `Press 1 to ${list.length || 3} to answer${escHint()}`);
+  }
+  /* With comments, the box for what to do instead is the second answer, as on the Claude Code panel's card: 2 is its
+     key and written by it; without, the key it had. */
+  function planDenyKey(entry, commented) {
+    if (!entry.denyRow) return;
+    if (commented) {
+      if (!('keyBeforeNotes' in entry)) entry.keyBeforeNotes = entry.denyKey;
+      entry.denyKey = '2';
+    } else if ('keyBeforeNotes' in entry) {
+      if (entry.keyBeforeNotes === undefined) delete entry.denyKey; else entry.denyKey = entry.keyBeforeNotes;
+      delete entry.keyBeforeNotes;
+    }
+    const key = entry.denyRow.querySelector('.perm-key');
+    const shown = entry.denyKey || '4';
+    if (key && key.textContent !== shown) key.textContent = shown;
   }
 
   /* Expand plan shows only while the plan is cut short, or once it was pressed. */
@@ -12030,6 +12050,8 @@
       /* Once the second answer went, on a request that offers none or for a changed command (CE.answerKeys), the box
          for what to do instead is 3, and 4 answers nothing. */
       if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
+      /* With comments on a plan request it is 2, and 3 and 4 answer nothing (planDenyKey). */
+      if (entry && entry.denyKey === '2' && /^[2-4]$/.test(e.key)) { if (e.key === '2' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
       /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too. */
       if (entry && AGENT !== 'Codex' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
