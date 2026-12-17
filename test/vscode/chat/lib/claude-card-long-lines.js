@@ -197,6 +197,10 @@ async function run(t) {
       && !!diff && opened.column === diff.column,
       `${B.OPEN_WORDS} over the box opens the Edit's change as text titled ${B.PROPOSED}, in front in the group of its diff beside the chat, its old text after "- " over its new after "+ "`,
       { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80), same: opened.text === want }, want: want.slice(0, 80), diffs });
+    /* The tab it opened closed again, so that the groups are as they were for the widths after this. */
+    await call(`const ts = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.label.trim() === arg && t.input && t.input.uri && t.input.uri.scheme !== 'file');
+      await vscode.window.tabGroups.close(ts); return ts.length;`, B.PROPOSED).catch(() => 0);
+    await until(async () => ((await proposed()) ? null : true), 10000, 200);
     await away();
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
