@@ -75,15 +75,16 @@ body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer {
 
 /* The keyboard's focus ring on a button of the row is drawn 2px inside it, as the panel draws its footer buttons'; the
    send and stop buttons keep theirs 1px outside. While a button of the row has the focus, the message box's edge is
-   its edge at rest: the mode's colour marks the box only while the typing has the focus. */
+   its edge at rest: the mode's colour marks the box only while the typing has the focus, and still while the / menu
+   or the model menu is open from the row, whose rows the keys move through as the box's own. */
 body:not([data-agent="Codex"]) #tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible,
 body:not([data-agent="Codex"]) #tools select:focus-visible {
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
+body:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
   border-color: var(--box-at-rest, var(--at-hairline-strong));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
+body.vscode-high-contrast:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
   outline-color: var(--box-at-rest, var(--at-hairline-strong));
 }
 
