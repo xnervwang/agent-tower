@@ -2985,9 +2985,9 @@
   const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
   /* The measure of the names of an MCP call's input (HD.nameWidth), made the first time one is listed. */
   let nameWidth = null;
-  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code or Codex page: its odd
-     characters boxed, the programs of a command of several parts marked (claude-shell-words.js). */
-  const SW = (AGENT === 'Claude Code' || AGENT === 'Codex') && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
+     programs of a command of several parts marked, its hyphenated words kept on one row (claude-shell-words.js). */
+  const SW = window.ClaudeShellWords || null;
   /* A long shell command of one line folded to its first rows in its box, with Show more and Open in editor under it, as
      the Claude Code panel's new look folds it, on a Claude Code or OpenCode page (claude-command-fold.js). */
   const CFD = AGENT !== 'Codex' && window.ClaudeCommandFold ? window.ClaudeCommandFold : null;
