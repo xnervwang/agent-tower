@@ -327,8 +327,11 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-learn:hover {
   color: var(--vscode-foreground);
 }
-/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% with no border,
-   whatever the theme, and a 16px radius; its question at 12px; the rows one under the other, each mode's name at 12px
+/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% over an 8px blur,
+   so that what it stands over, such as the plan bar's capsules, does not show through sharp, and a 16px radius; no
+   border, its edge two 0.5px rings of the foreground at 8% (Codex's ring-[0.5px] ring-border and its shadow-xl-spread)
+   over the extra large shadow, 8px down and 16px soft at 12% black, so that it stands off the page in a light or a
+   high contrast theme too; its question at 12px on 16px lines; the rows one under the other, each mode's name at 12px
    over its description at 11px in the description colour, both wrapping onto more lines where the menu is narrow
    rather than cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of
    theme. */
@@ -336,12 +339,17 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   border: 0;
   border-radius: 16px;
   background: color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--vscode-foreground) 8%, transparent),
+    0 0 0 0.5px color-mix(in oklab, var(--vscode-foreground) 8%, transparent), 0 8px 16px -4px rgb(0 0 0 / 0.12);
 }
 .cx-pop.cx-modes:focus {
   outline: none;
 }
 .cx-pop.cx-modes .cx-pop-title {
   font-size: 12px;
+  line-height: 16px;
 }
 .cx-pop.cx-modes .cx-pop-item {
   gap: 5px;
@@ -448,6 +456,17 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   line-height: 18px;
   text-align: center;
 }
+/* In a light theme and a high contrast light one Codex's tooltip is the other way round (its tooltip colours there the
+   neutral solid ones): the theme's foreground for its ground, the dropdowns' colour for its words, their 90% for a
+   second line, and its 5% edge of those words. */
+body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex {
+  border-color: color-mix(in oklab, var(--vscode-dropdown-background, var(--vscode-editor-background)) 5%, transparent);
+  background: var(--vscode-foreground);
+  color: var(--vscode-dropdown-background, var(--vscode-editor-background));
+}
+body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-light .cx-tip.cx-tip-codex .cx-tip-sub {
+  color: color-mix(in oklab, currentColor 90%, transparent);
+}
 /* A line with a key: its words, then the key as Codex's keyboard badge, in a row. */
 .cx-tip-codex .cx-tip-row {
   display: flex;
@@ -502,6 +521,10 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
   font-size: 12px;
   line-height: 18px;
+}
+/* The key's badge is 25% of the tooltip's words, which a light theme turns round. */
+body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip {
+  background: color-mix(in srgb, currentColor 25%, transparent);
 }
 
 /* Work locally, a tab over the message box. */

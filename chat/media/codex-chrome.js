@@ -698,6 +698,11 @@
   /* How far Codex's tooltip is from the control it describes: its default side offset, which the header's buttons and
      the composer's dropdowns (the approval mode, the model) have. */
   const TIP_GAP_MENU = 2;
+  /* How far over the goal bar the hover of one of its buttons ends, as on Codex's panel: 6px clear of the bar's top
+     edge. goalTipGap(buttonTop, barTop) -> the gap from the button's top that puts it there; 6px from the button's
+     top where the bar's is not known. */
+  const GOAL_TIP_GAP = 6;
+  const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
      turn; a held key does not stop it. 'arm', 'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a
@@ -782,14 +787,15 @@
   const FLASH_MS = 3000;
   const compactSaid = (outcome, reason = '') => COMPACT_SAID[outcome] || `Could not compact: ${String(reason || '').slice(0, 200) || 'Codex refused'}`;
   /* The MCP submenu's rows from the host's 'cxChromeMcp' ({ servers: [{ name, state, how }], error? }), as Codex's: each
-     server by name with Enabled or Disabled beside it and how it signs in under it, none to pick; a row saying it is
-     loading, could not load or there are none. */
+     server by name with Enabled or Disabled beside it and how it signs in under it, none to pick and with no icon
+     before it, as Codex's list draws its servers' rows; a row saying it is loading, could not load or there are none,
+     its words alone too, as Codex's list says them in its empty state, the loading one with its spinner. */
   function mcpMenuRows(m) {
     if (!m) return [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
-    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: 'error', disabled: true }];
+    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: false, disabled: true }];
     const list = (Array.isArray(m.servers) ? m.servers : []).filter((s) => s && typeof s.name === 'string' && s.name);
-    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured', icon: 'server', disabled: true }];
-    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: s.name, side: String(s.state || ''), secondary: String(s.how || ''), icon: 'server', disabled: true }));
+    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured', icon: false, disabled: true }];
+    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: s.name, side: String(s.state || ''), secondary: String(s.how || ''), icon: false, disabled: true }));
   }
 
   /*
@@ -1481,10 +1487,13 @@
         if (next >= 0) { e.preventDefault(); e.stopPropagation(); list[next].focus({ preventScroll: true }); }
       });
       (doc.body || b.parentNode).append(menu);
-      /* Over the button, 1px in from its left and 5px above it, as Codex's. */
+      /* Over the button, 1px in from its left and 5px above it, as Codex's; moved left as far as it takes to stay
+         PICKER_EDGE inside the page where that would put its right end past the page's, as Codex's menu shifts along
+         its button to stay in view. */
       const a = b.getBoundingClientRect();
       const h = menu.offsetHeight;
-      menu.style.left = `${Math.max(PICKER_EDGE, Math.round(a.left + 1))}px`;
+      const vw = (win && win.innerWidth) || (doc.documentElement && doc.documentElement.clientWidth) || 0;
+      menu.style.left = `${speedMenuLeft(a.left, menu.offsetWidth, vw)}px`;
       menu.style.top = `${Math.max(PICKER_EDGE, Math.round(a.top - 5 - h))}px`;
       b.setAttribute('aria-expanded', 'true');
       SPEED_MENUS.add(entry);
@@ -1497,6 +1506,14 @@
     b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!menu) open({ keyboard: true }); } });
     b.closeMenu = () => close(false);
     return b;
+  }
+  /* The left of a speed menu `width` wide over a button whose left is `left`, in a page `view` wide: 1px in from the
+     button's left, shifted left to end PICKER_EDGE inside the page where it would end past that, never nearer the
+     page's left than PICKER_EDGE. A page of no known width keeps it at the button. */
+  function speedMenuLeft(left, width, view) {
+    const at = Math.round(left + 1);
+    const most = view > 0 ? Math.round(view - PICKER_EDGE - width) : at;
+    return Math.max(PICKER_EDGE, Math.min(at, most));
   }
   /* The speed menus open: Escape while the focus is in one closes it alone, before the popup hears it; the page losing
      the focus closes them. Heard once a page. */
@@ -1725,9 +1742,10 @@
     }
     /* A row's icon or check drawn as Codex draws it (`mark`, `tick`, an SVG of this file's own) in place of a codicon. */
     const markOf = (svg, cls = 'cx-pop-mark') => { const m = el('span', cls); m.innerHTML = svg; return m; };
-    /* A row is its icon (a codicon, or Codex's drawing, `mark`), or the key that picks it (`lead`), its name with its
-       description under it, or beside it (`side`) with a second line under both (`secondary`), what it shows at its
-       right (`trail`), and a check (a codicon, or Codex's drawing, `tick`) or a submenu's arrow. */
+    /* A row is its icon (a codicon, or Codex's drawing, `mark`; none where `icon` is false), or the key that picks it
+       (`lead`), its name with its description under it, or beside it (`side`) with a second line under both
+       (`secondary`), what it shows at its right (`trail`), and a check (a codicon, or Codex's drawing, `tick`) or a
+       submenu's arrow. */
     function menuBox(rows, onPick, cls) {
       const box = el('div', `cx-pop${cls ? ` ${cls}` : ''}`);
       box.setAttribute('role', 'menu');
@@ -1750,7 +1768,10 @@
         } else words.append(el('span', 'cx-pop-name', r.label));
         if (r.description) words.append(el('span', 'cx-pop-desc', r.description));
         if (r.secondary) words.append(el('span', 'cx-pop-desc', r.secondary));
-        b.append(r.lead ? el('span', 'cx-pop-key', r.lead) : r.mark ? markOf(r.mark) : icon(r.icon || 'blank'), words);
+        if (r.lead) b.append(el('span', 'cx-pop-key', r.lead));
+        else if (r.mark) b.append(markOf(r.mark));
+        else if (r.icon !== false) b.append(icon(r.icon || 'blank'));
+        b.append(words);
         if (r.trail) b.append(el('span', 'cx-pop-trail', r.trail));
         if (r.sub) b.append(icon('chevron-right'));
         else if (r.current) b.append(r.tick ? markOf(r.tick, 'cx-pop-tick') : icon('check'));
@@ -1888,6 +1909,13 @@
       box.style.left = `${Math.max(8, Math.min(atRight ? right : left, window.innerWidth - w - 8))}px`;
       box.style.top = `${Math.max(8, Math.min(a.top + a.height / 2 - hgt / 2, window.innerHeight - hgt - 8))}px`;
     }
+    /* How far from `target` a hover put as Codex's tooltip is: a goal bar button's GOAL_TIP_GAP clear of the bar's top
+       edge rather than of the button's (goalTipGap), any other TIP_GAP_MENU from it. */
+    function aroundGap(target) {
+      const bar = target.closest ? target.closest('.goal-bar') : null;
+      if (!bar) return TIP_GAP_MENU;
+      return goalTipGap(target.getBoundingClientRect().top, bar.getBoundingClientRect().top);
+    }
     /* A line of a hover: its words, or, given as a list, its words with a key after them drawn as Codex's keyboard badge
        ({ kbd }), in a row. */
     function tipLine(w, i) {
@@ -1919,7 +1947,7 @@
         tipBox.append(main, sub);
       }
       if (opts.centre) placeCentred(tipBox, target, 4);
-      else if (opts.around) placeAround(tipBox, target, opts.gap == null ? TIP_GAP_MENU : opts.gap, opts.side || 'bottom');
+      else if (opts.around) placeAround(tipBox, target, opts.gap == null ? aroundGap(target) : opts.gap, opts.side || 'bottom');
       else if (opts.beside) placeBeside(tipBox, target, TIP_GAP_MENU);
       else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
@@ -3042,10 +3070,10 @@
   }
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
-    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
+    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
