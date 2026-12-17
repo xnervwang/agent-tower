@@ -19,6 +19,8 @@
  *   a selection from the line above a Write's row to the line below copies the text it wrote in place of its box, the
  *       lines its row leaves out too, for a new file and one written over; one of two of its lines copies those lines;
  *       an Edit's box copies its lines; nothing is left in the box after the copy;
+ *   each copy's line ends CRLF on Windows, where the browser writes a copied text's line ends so, and LF elsewhere; the
+ *       copies are compared with their lines as the page wrote them (lib/windows-text.js asCopied);
  *   the self of `def grow(self, size):` coloured as the self of `self.width = size`, unlike the name size, in a dark and
  *       a light theme.
  * The theme, the accessibility support, the clipboard and the layout are put back.
@@ -28,6 +30,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { CARD, ROWS, REPORT, TABLE, DONE } = require('../helper/stand-in-turns/claude-diff-copy');
 const { pointerAway } = require('./pointer-away');
+const { asCopied, crlfOnly } = require('./windows-text');
 
 const MESSAGE = '[turn:claude-diff-copy] Double the area, change the factor and write the report and the table.';
 const DARK = 'Default Dark Modern';
@@ -201,13 +204,21 @@ async function run(t) {
   const key = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
   const read = (o) => f.evaluate(readBox, o);
   const readWhen = async (o, want, ms = 20000) => (await until(async () => { const v = await read(o); return v && want(v) ? v : null; }, ms, 200)) || read(o);
-  /* What the clipboard holds once a copy has put something there, Ctrl+C (Cmd+C) pressed after `before`; null when
-     nothing came. */
+  /* What the clipboard holds once a copy has put something there, Ctrl+C (Cmd+C) pressed after `before`, its line ends
+     as the page wrote them (windows-text.js asCopied); null when nothing came. The clipboard is set to NOTHING first and
+     read back until it holds it, so that what an earlier copy left there is not taken for this one's: on Windows a
+     write to the clipboard can come to nothing while another program has it open. Each copy as the clipboard held it
+     is kept in `raw`. */
+  const raw = [];
   const copied = async (before) => {
-    await call('await vscode.env.clipboard.writeText(arg); return true;', NOTHING);
+    const clear = async () => (await call('return await vscode.env.clipboard.readText();')) === NOTHING
+      || call('await vscode.env.clipboard.writeText(arg); return null;', NOTHING);
+    if (!(await until(clear, 10000, 100))) return null;
     await before();
     await page.keyboard.press(key);
-    return until(async () => { const v = await call('return await vscode.env.clipboard.readText();'); return v !== NOTHING ? v : null; }, 10000, 100);
+    const got = await until(async () => { const v = await call('return await vscode.env.clipboard.readText();'); return v !== NOTHING ? v : null; }, 10000, 100);
+    if (typeof got === 'string') raw.push(got);
+    return asCopied(got);
   };
   /* Where the frame's point `p` is on the window's page. */
   const onPage = async (p) => {
@@ -330,6 +341,11 @@ async function run(t) {
     const edit = await copied(selected({ around: [CARD.new.trim(), 'def area(self):'], has: ROWS.new.trim() }));
     check(!!selection && selection.holds && !!edit && edit.includes(`def scale(value):\n${ROWS.new}\n    return value * factor`) && !edit.includes(ROWS.old),
       "one around the Edit's row copies its lines, the removed one left out", { copied: edit, selection });
+    /* The copies above are compared with their CRLF line ends as LF on Windows alone, where the browser writes every
+       copied text's line ends so; elsewhere a CR in a copy fails. */
+    const windows = process.platform === 'win32';
+    check(raw.length > 0 && raw.every((v) => (windows ? crlfOnly(v) : !v.includes('\r'))),
+      `each copy's line ends are ${windows ? 'CRLF, as the browser writes a copied text on Windows' : 'LF, with no CR'}`, raw.map((v) => JSON.stringify(v).slice(0, 120)));
     await f.evaluate(() => getSelection().removeAllRanges());
 
     // DC6. The self of a parameter coloured as every other self.
