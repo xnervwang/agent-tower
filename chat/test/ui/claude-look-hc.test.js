@@ -75,9 +75,11 @@ test('in a dark high contrast theme an Edit\'s −N is in the panel\'s error ink
   assert.equal(t['--cc-added-text'], 'oklch(from var(--cc-diff-add) min(l, .82) max(c, .15) h / 1)', 'the green as it was');
   assert.equal(of(P)['--cc-removed-text'], 'color-mix(in srgb, var(--cc-diff-del) 60%, var(--cc-primary))', 'what a light high contrast theme uses');
   assert.equal(RULES.filter((r) => /vscode-high-contrast-light(?!\))/.test(r.selector) && '--cc-removed-text' in r.decl).length, 0, 'which no rule for it changes');
-  assert.equal(of(`${P} .permission:not(.settled) .cc-file-effect .n-del`).color, 'var(--cc-removed-text)');
-  const held = RULES.filter((r) => /\.n-del$/.test(r.selector) && r.selector !== `${P} .permission:not(.settled) .cc-file-effect .n-del`);
-  assert.ok(held.length > 0 && held.every((r) => /^body\.vscode-(dark|light):/.test(r.selector)), 'the lightness held on the card only in a dark or light theme, not in a high contrast one');
+  /* The card's counts are drawn so on every page (body[data-agent]). */
+  const COUNTS = 'body[data-agent] .permission:not(.settled) .cc-file-effect .n-del';
+  assert.equal(of(COUNTS).color, 'var(--cc-removed-text)');
+  const held = RULES.filter((r) => /\.n-del$/.test(r.selector) && r.selector !== COUNTS);
+  assert.ok(held.length > 0 && held.every((r) => /^body\.vscode-(dark|light)[:[]/.test(r.selector)), 'the lightness held on the card only in a dark or light theme, not in a high contrast one');
 });
 
 test('in a high contrast theme the row of the menu of places with the focus is on the list\'s hover fill, inside its ring of the accent', () => {
@@ -115,10 +117,10 @@ test('the answer with the focus is ringed, not its round button: 1px of the quie
   assert.ok(at(`${HC} ${ANSWER}:has(> input:not(.q-other):focus)`) > at(`${P} ${ANSWER}:has(> input:not(.q-other):focus-visible)`));
 });
 
-test('none of these rules reaches a Codex page', () => {
+test('none of these rules reaches a Codex page but the error ink given to its request card, for the counts and the change\'s red', () => {
   const mine = RULES.filter((r) => /vscode-high-contrast/.test(r.selector) && /\.cc-place-item|\.q-option|--cc-error/.test(r.selector + JSON.stringify(r.decl)));
   assert.ok(mine.length >= 5);
-  for (const r of mine) assert.match(r.selector, /:not\(\[data-agent="Codex"\]\)/, r.selector);
+  for (const r of mine) assert.match(r.selector, /:not\(\[data-agent="Codex"\]\)|^body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\)\[data-agent="Codex"\] \.permission$/, r.selector);
 });
 
 /* ---------- the focus going on to the next question (pageQuestions, run over fake elements) ---------- */

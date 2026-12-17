@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
+const CARD = 'body[data-agent] .permission:not(.settled)';
 
 /* The declarations of the rule with selector `selector` in sheet `file`, from its text. */
 function declOf(file, selector) {

@@ -135,7 +135,7 @@ test('the folder line of a file it names carries data-has-name, and loses it for
 
 test('an open card whose folder line names the file holds its title to four lines, its name inline', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-file-named.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const card = 'body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded):has(> .cc-file-line[data-has-name]) > .perm-title';
+  const card = 'body[data-agent] .permission:not(.settled):not(.folded):has(> .cc-file-line[data-has-name]) > .perm-title';
   const rule = (sel) => { const m = new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css); return m ? m[1] : ''; };
   const title = rule(card);
   for (const decl of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: 4;', 'line-clamp: 4;', 'overflow: hidden;']) assert.ok(title.includes(decl), decl);

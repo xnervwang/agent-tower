@@ -89,7 +89,8 @@ function specificity(s) {
 const beats = (a, b) => { const x = specificity(a), y = specificity(b); return (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) > 0; };
 
 const P = 'body:not([data-agent="Codex"])';
-const NUMBER = `${P} .permission .perm-diff :is(.d-add, .d-del) .diff-n`;
+/* Drawn so on every page's request card, a Codex page's too. */
+const NUMBER = 'body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n';
 const WHOLE_QUIET = `${P} .diff-rows.whole-file .diff-n`;
 
 test('on a request card the number of a line added or removed is in the text colour, fully opaque', () => {
@@ -98,7 +99,7 @@ test('on a request card the number of a line added or removed is in the text col
   assert.equal(mine[0].at, '', 'in every theme, forced colours or not');
   assert.deepEqual(mine[0].decl, { color: 'var(--cc-primary)', opacity: '1' });
   assert.ok(!/not-applied/.test(NUMBER), 'a change applied or not, as the panel draws its card');
-  assert.ok(NUMBER.startsWith(P), 'a Codex page keeps its own');
+  assert.ok(NUMBER.startsWith('body[data-agent] '), 'on every page\'s card');
   const look = rulesOf(sheet('claude-look.css'));
   for (const s of [P, 'body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast:not([data-agent="Codex"])']) {
     assert.ok(look.some((r) => r.selector === s && r.decl['--cc-primary']), `${s} has its text colour`);

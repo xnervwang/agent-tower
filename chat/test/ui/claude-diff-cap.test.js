@@ -28,7 +28,9 @@ const { at } = require('./page-order');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-const CARD = `${P} .permission:not(.settled)`;
+/* A request card's change and the row under it are held so on every page (claude-box-cap.css). */
+const CARD = 'body[data-agent] .permission:not(.settled)';
+const CARD_HC = 'body.vscode-high-contrast[data-agent]';
 /* The open card's rules that every page has: its frame, title and fold button, and its room. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const ROW = `${P} .tool-diff.cc-row`;
@@ -344,9 +346,11 @@ const FOLD = sheet('claude-diff-fold.css');
 const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
 
-test('the style sheets hold only Claude Code and OpenCode pages, and come after what they replace', () => {
+test('the row\'s sheet holds only Claude Code and OpenCode pages, the card\'s every page, and they come after what they replace', () => {
   const OWN = [P, HC, 'body:not(.vscode-high-contrast):not([data-agent="Codex"])'];
-  for (const r of [...FOLD, ...CAP]) assert.ok(OWN.some((o) => r.selector.startsWith(o)), r.selector);
+  for (const r of FOLD) assert.ok(OWN.some((o) => r.selector.startsWith(o)), r.selector);
+  const EVERY = ['body[data-agent] ', `${CARD_HC} `, 'body:not(.vscode-high-contrast)[data-agent] '];
+  for (const r of CAP) assert.ok(EVERY.some((o) => r.selector.startsWith(o)), r.selector);
   assert.ok(at('claude-diff-fold.css') > at('chat.css'));
   assert.ok(at('claude-box-cap.css') > at('claude-command-cap.css') && at('claude-command-cap.css') > at('claude-look.css'));
   assert.ok(at('claude-diff-fold.js') > 0 && at('claude-diff-fold.js') < at('chat.js'));
@@ -399,8 +403,8 @@ test('a card\'s change is held to 40% of the view or 13.5 lines (11 when long), 
 test('the change\'s box shows the focus ring from the keyboard, carried round the row under it', () => {
   const fv = declOf(CAP, `${CARD} > .perm-diff:focus-visible`);
   assert.deepEqual([fv.outline, fv['outline-offset']], ['1px solid var(--at-accent)', '-1px']);
-  assert.equal(declOf(CAP, `body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff:focus-visible`)['border-color'], 'var(--at-accent)');
-  assert.equal(declOf(CAP, `${HC} .permission:not(.settled) > .perm-diff:focus-visible`)['outline-width'], '2px', 'the contrast border stays');
+  assert.equal(declOf(CAP, `body:not(.vscode-high-contrast)[data-agent] .permission:not(.settled) > .perm-diff:focus-visible`)['border-color'], 'var(--at-accent)');
+  assert.equal(declOf(CAP, `${CARD_HC} .permission:not(.settled) > .perm-diff:focus-visible`)['outline-width'], '2px', 'the contrast border stays');
   const row = declOf(CAP, `${CARD} > .perm-diff:focus-visible + .box-row`);
   assert.equal(row['box-shadow'], 'inset 1px -1px var(--at-accent), inset -1px -1px var(--at-accent)');
   assert.equal(row['border-top-color'], 'transparent');
@@ -416,7 +420,7 @@ test('the row under it is the panel\'s: its well, its edge at its sides and foot
   assert.deepEqual([b.margin, b.padding, b['border-radius'], b.color, b['font-size'], b['font-weight'], b['line-height']],
     ['2px', '1px 6px', '4px', 'var(--cc-ink-read)', 'calc(var(--vscode-chat-font-size, 13px) * .85)', '500', 'normal'], 'the panel\'s button is 15px high at 13px, not on the card\'s 1.5 lines');
   assert.deepEqual([declOf(CAP, `${CARD} .box-more[aria-disabled]`).color, declOf(CAP, `${CARD} .box-more[aria-disabled]`)['font-weight']], ['var(--cc-quiet)', '400']);
-  assert.equal(declOf(CAP, `${HC} .permission:not(.settled) > .box-row`)['border-top-color'], 'var(--vscode-contrastBorder)');
+  assert.equal(declOf(CAP, `${CARD_HC} .permission:not(.settled) > .box-row`)['border-top-color'], 'var(--vscode-contrastBorder)');
 });
 
 test('every open card has the room a card with a command has; a request\'s other words are held to 40% of the view', () => {
@@ -438,6 +442,6 @@ test('the page folds a row\'s change on a Claude Code or OpenCode page and holds
   assert.match(fn, /const digits = whole \? whole\.digits : /, 'the numbers\' columns of a whole file as the fold left them');
   assert.match(fn, /if \(kept\) DF\.foot\(box, kept, \(\) => drawChange\(\.\.\.args\)\);\n  \}\n$/, 'the buttons last, drawing it again as it was asked to be drawn');
   const cmd = src.indexOf('window.ClaudeCommandCap.paint(entry.el, entry.what, document);');
-  const box = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
+  const box = src.indexOf("if (window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
   assert.ok(cmd > 0 && box > cmd, 'after the command is held');
 });

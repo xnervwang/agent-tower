@@ -145,7 +145,16 @@ test("the marks of a change's lines and a row's counts are in the panel's green 
   assert.equal(setBy(RULES, `${P} .tool-state > .n-add`).color, 'var(--cc-added-text)', "a row's count of lines added");
   assert.equal(setBy(RULES, `${P} .tool-state > .n-del`).color, 'var(--cc-removed-text)', "a row's count of lines removed");
   assert.equal(setBy(RULES, NOT_APPLIED).color, 'var(--cc-quiet)', 'a change not applied marks its lines in the quiet ink');
-  assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith('body') && r.selector.includes(':not([data-agent="Codex"])')), 'no rule reaches a Codex page');
+  /* A Codex page is reached only on a request card: by the card's own rules, and by items of its own beside the rules
+     of a row and a card. */
+  const codex = RULES.filter((r) => !r.selector.includes(':not([data-agent="Codex"])'));
+  assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith('body')));
+  assert.ok(codex.length > 0 && codex.every((r) => /^body(\.[\w-]+)*\[data-agent(="Codex")?\] (:where\()?\.(permission|perm-diff)\b/.test(r.selector)), codex.map((r) => r.selector).join('\n'));
+  for (const [codexItem, other] of [['body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-add .diff-sign', ADD_SIGN], ['body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign', DEL_SIGN],
+    ['body[data-agent="Codex"] .perm-diff.not-applied .diff-sign', NOT_APPLIED]]) {
+    assert.deepEqual(setBy(RULES, codexItem), setBy(RULES, other), codexItem);
+    assert.equal(specificity(codexItem).join(), specificity(other).join(), `${codexItem} weighs as ${other}`);
+  }
 });
 
 test("in a dark theme a removed line's mark is drawn lighter and less vivid, and in a light theme every mark darker", () => {
@@ -156,12 +165,14 @@ test("in a dark theme a removed line's mark is drawn lighter and less vivid, and
   const box = setBy(rulesOf(read('claude-card-diff.css')), 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows', FILL);
   assert.equal(flat(box['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
   assert.ok(!RULES.some((r) => /vscode-light/.test(r.selector) && r.decl['-webkit-text-fill-color']), 'no light rule of the marks\' own');
-  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 1, 'only the removed line\'s mark in a dark theme is drawn so');
+  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only the removed line\'s mark in a dark theme is drawn so, by a Codex card\'s item too');
+  assert.ok(RULES.some((r) => r.selector === 'body.vscode-dark[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign' && r.at === FILL), 'a Codex card\'s item');
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
 });
 
-const CARD = (theme, k) => `body.vscode-${theme}:not([data-agent="Codex"]) .permission .perm-diff:not(.not-applied) .d-${k} .diff-sign`;
-const CARD_NOT_APPLIED = `${P} .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign`;
+/* A request card's own rules reach every page, a Codex page's card too. */
+const CARD = (theme, k) => `body.vscode-${theme}[data-agent] .permission .perm-diff:not(.not-applied) .d-${k} .diff-sign`;
+const CARD_NOT_APPLIED = 'body[data-agent] .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign';
 
 test("on a request card the marks are held to a lightness that reads on the card, and a change not applied is marked in the text colour", () => {
   assert.equal(flat(setBy(RULES, CARD('dark', 'add')).color), flat('oklab(from var(--cc-added-text) max(l, .76) a b)'));

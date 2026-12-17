@@ -151,7 +151,7 @@ function rule(css, sel) {
   assert.ok(at0 >= 0, `a rule ${sel}`);
   return css.slice(at0 + sel.length + 2, css.indexOf('}', at0)).replace(/\s+/g, ' ').trim();
 }
-const P = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
+const P = 'body[data-agent] .permission:not(.settled)';
 
 test('the margin the room leaves: 90px under 600, 82px under 400, 74px under 360, 64px under 300 with a command or a reason', () => {
   const css = read('claude-view-under.css');

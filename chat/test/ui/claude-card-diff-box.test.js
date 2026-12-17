@@ -7,8 +7,8 @@
  * The box Claude Code's request card for a file draws its change in (media/claude-look.css), as the Claude Code panel's
  * new look draws it: the card's dark well under its edge too, corners of 8px, a clear 1px edge that a high contrast
  * theme draws in its contrast border, 2px under what is over it and 6px over the answers; its lines 6px in from its top
- * and bottom, a first or last line added or removed taking those 6px into its fill. The rules reach a Claude Code or
- * OpenCode page and not a Codex one, which keeps chat.css's box, and they win over chat.css's for the same box.
+ * and bottom, a first or last line added or removed taking those 6px into its fill. The rules reach every page, a
+ * Codex page's request card too, and they win over chat.css's for the same box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,8 +66,8 @@ const CHAT_RULES = rulesOf(CHAT);
 /* What the rules for `selector` set, the later over the earlier. */
 const of = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && r.media === '').map((r) => r.decl));
 const P = 'body:not([data-agent="Codex"])';
-const BOX = `${P} .permission:not(.settled) .perm-diff`;
-const HC_BOX = `body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff`;
+const BOX = 'body[data-agent] .permission:not(.settled) .perm-diff';
+const HC_BOX = 'body.vscode-high-contrast[data-agent] .permission:not(.settled) .perm-diff';
 
 /* A selector's specificity as [ids, classes / attributes / pseudo-classes, types], :not() and :is() counting their
    argument, enough for the selectors compared here. */
@@ -138,10 +138,10 @@ test('the rules win over chat.css\'s for the same box, and come after it', () =>
   assert.ok(beats(BOX, '.tool-diff'), 'over the padding of the change in a call\'s row');
 });
 
-test('no rule for the box reaches a Codex page, which keeps chat.css\'s box', () => {
+test('every rule for the box reaches every page, a Codex page\'s card too, over chat.css\'s box', () => {
   const touching = LOOK_RULES.filter((r) => /\.perm-diff\b/.test(r.selector));
   assert.ok(touching.length >= 5);
-  for (const r of touching) assert.match(r.selector, /^body(\.[\w-]+)*:not\(\[data-agent="Codex"\]\) /, r.selector);
+  for (const r of touching) assert.match(r.selector, /^body(\.[\w-]+)*\[data-agent\] /, r.selector);
   const own = of(CHAT_RULES, '.perm-diff');
   assert.equal(own['margin-top'], '8px');
   assert.equal(own.background, 'var(--vscode-editor-background)');

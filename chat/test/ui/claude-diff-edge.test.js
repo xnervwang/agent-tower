@@ -9,7 +9,8 @@
  * removed with a clear 2px edge in those 10px, drawn in a high contrast theme as a 3px bar in the green of an added line
  * or the red of a removed one while the change is applied; in one column, a 1px red line over the first of a run of
  * removed lines and under the last of it where that is not the box's edge, with 2px more under the last; nothing of it
- * for a whole file's text or a change not applied. A Codex page keeps its own lines.
+ * for a whole file's text or a change not applied. A Codex page draws its request card's lines so too, and keeps its
+ * own call rows' lines.
  *
  * The changes are drawn by the page's own drawChange (cut out of media/chat.js as claude-whole-file.test.js does), and
  * the rules of the page's style sheets that set a line's edge or space are matched against the drawn lines and cascaded
@@ -327,8 +328,10 @@ const GREEN = 'var(--cc-diff-add)';
 test('every rule this check reads is one it can match, and the sheet that draws the edges loads after chat.css', () => {
   assert.ok(RULES.length >= 15, `the page's rules for a change's lines are read (${RULES.length})`);
   const own = RULES.filter((r) => r.file === 'claude-card-diff.css');
-  assert.equal(own.length, 9, "a card's lines' start, the clear edges in one column and side by side, the bars, the red lines, their ends and the 2px under them");
-  for (const r of own) assert.match(r.selector, /^body(\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\) /, `${r.selector} reaches no Codex page`);
+  assert.equal(own.length, 17, "a card's lines' start, the clear edges in one column and side by side, the bars, the red lines, their ends and the 2px under them, and a Codex card's items of the last eight");
+  for (const r of own) assert.match(r.selector, /^body(\.vscode-high-contrast)?(:not\(\[data-agent="Codex"\]\)|\[data-agent\]|\[data-agent="Codex"\] \.permission \.perm-diff:not\(\.not-applied\)) /, r.selector);
+  const rows = own.filter((r) => r.selector.includes('.tool-diff.cc-row'));
+  for (const r of rows) assert.ok(r.selector.includes(':not([data-agent="Codex"])'), `${r.selector}: a Codex page's call row keeps its own lines`);
   assert.ok(at('claude-card-diff.css') > at('chat.css') && at('chat.css') >= 0);
   assert.ok(at('claude-whole-file.css') > at('claude-card-diff.css'), "a whole file's lines are drawn after them");
 });
@@ -352,8 +355,12 @@ test('in a dark or a light theme a line added or removed has a clear 2px edge an
 test('a request card\'s lines start 10px in like a row\'s, where chat.css starts them 8px in', () => {
   const lines = linesOf(boxOn({ theme: 'dark', where: 'card' }), EDIT);
   assert.equal(line(lines, 'LIMIT = 100').left, 10);
-  const codex = linesOf(boxOn({ agent: 'Codex', theme: 'dark', where: 'card' }), EDIT);
-  assert.ok(codex.every((l) => l.left === 8 && l.edge.width === 0), `a Codex page's card keeps chat.css's lines (${JSON.stringify(codex)})`);
+  /* What each line is drawn with, not which item of a rule drew it. */
+  const drawnOf = (agent, theme) => linesOf(boxOn({ agent, theme, where: 'card' }), EDIT).map(({ by, ...l }) => l);
+  const codex = drawnOf('Codex', 'dark');
+  assert.deepEqual(codex, drawnOf('OpenCode', 'dark'), "a Codex page's card has an OpenCode page's lines");
+  assert.equal(line(codex, 'LIMIT = 100').left, 10);
+  for (const theme of ['hc', 'hcLight']) assert.deepEqual(drawnOf('Codex', theme), drawnOf('OpenCode', theme), `${theme}: its bars and red lines too`);
 });
 
 test('in a high contrast theme a line added has a 3px green bar and one removed a 3px red bar, its text still 10px in', () => {
@@ -455,5 +462,8 @@ test("the bars are the panel's green and red: the theme's added files' colour tu
      editor's background or by the other kind's rules (body[data-ground]) takes the success and error marks. */
   const all = SHEETS.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
   const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim().replace(/\s+/g, ' '));
-  assert.deepEqual(setters, [P, `body.vscode-dark${P.slice(4)}`, `body[data-ground="editor"]${P.slice(4)}, body[data-ground="both"]${P.slice(4)}`], 'no other rule sets them');
+  /* A Codex page's request card is given them by an item of its own beside each (claude-look.css). */
+  const CX = '[data-agent="Codex"] .permission';
+  assert.deepEqual(setters, [`body${CX}, ${P}`, `body.vscode-dark${CX}, body.vscode-dark${P.slice(4)}`,
+    `body[data-ground="editor"]${CX}, body[data-ground="both"]${CX}, body[data-ground="editor"]${P.slice(4)}, body[data-ground="both"]${P.slice(4)}`], 'no other rule sets them');
 });
