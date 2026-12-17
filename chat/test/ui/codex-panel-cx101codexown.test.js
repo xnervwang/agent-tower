@@ -119,6 +119,8 @@ test("Codex's suggestion of settings stands in the message box's place while it 
   log.append(other.el);
   pg.paintRequest(other, item);
   assert.deepEqual(log.children, [other.el]);
-  /* The message box is out of the page while a waiting one is in the dock, on a Codex page only. */
-  assert.deepEqual(rule(TL, 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer'), { display: 'none' });
+  /* While a waiting one is in the dock the message box gives up its frame and fill, on a Codex page only; its row of
+     buttons stays under the card (codex-panel-cx101settings-card.test.js). */
+  assert.deepEqual(rule(TL, 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer'),
+    { '--box-raised': 'transparent', '--box-at-rest': 'transparent', '--box-mode': 'transparent' });
 });

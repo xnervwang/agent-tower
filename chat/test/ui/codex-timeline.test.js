@@ -298,7 +298,7 @@ test("an MCP server's form is laid out as the Claude Code panel lays one out: MC
   assert.match(SRC, /entry\.heading\.replaceChildren\(el\('span', 'perm-label perm-heading', `MCP server \\u201c\$\{form\.server\}\\u201d asks for your input`\)\);/, "headed by the server's name, as the Claude Code panel heads a server's form");
   assert.match(SRC, /put\(entry\.submit, 'Send'\);/, "Send is chat.js's own Submit, which sends the answers");
   assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.submit, entry\.cxFormDecline, entry\.cancel\);/, 'Send, then Decline');
-  assert.match(SRC, /if \(item\.decision\) entry\.el\.hidden = true;/, 'answered, it leaves no row: the call that asked for it shows what the server got');
+  assert.match(SRC, /if \(item\.decision\) entry\.el\.hidden = true;/, "answered, chat.js's card is put away; its one row is paintFormLine's");
   assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Decline and Esc send nothing in it');
   assert.match(SRC, /answerForm\(entry, e\.key === 'Escape' \? 'cancel' : 'accept'\);/, 'Esc cancels and Enter accepts');
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
