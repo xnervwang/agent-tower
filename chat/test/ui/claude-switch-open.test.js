@@ -46,7 +46,7 @@ test('words cut short become, for good, a button that toggles open, with the sho
   const cut = body('openWhenCut');
   const at = (re) => { const m = re.exec(cut); assert.ok(m, `${re}`); return m.index; };
   const gone = at(/if \(!label\.isConnected\) \{ switchCut\.unobserve\(label\); return; \}/);
-  const fits = at(/words\.selectNodeContents\(label\);\n\s*if \(words\.getBoundingClientRect\(\)\.width <= label\.getBoundingClientRect\(\)\.width\) return;/);
+  const fits = at(/words\.selectNodeContents\(label\);\n\s*if \(words\.getBoundingClientRect\(\)\.width <= label\.getBoundingClientRect\(\)\.width \+ 0\.05\) return;/);
   const stop = at(/switchCut\.unobserve\(label\);\n\s*label\.append\(el\('span', 'switch-short', 'Switched model'\), el\('span', 'switch-chevron'\)\);/);
   const made = at(/label\.classList\.add\('openable'\);/);
   assert.ok(gone < fits && fits < stop && stop < made, 'a line gone from the page is let go, words that fit stay plain, and the button is made once');
