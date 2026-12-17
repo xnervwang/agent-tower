@@ -11,7 +11,8 @@
  * the page's CSS (EXPECT), a channel off by one at most; every length within half a pixel.
  *
  *   a request card   corners of 12px, its edge the strong hairline (Claude's edge while the focus is in it), the card's
- *                    shadow, 10px over and under what is in it and 12px at its sides (8px under 400px), on the raised
+ *                    shadow over the page's ground in the 6px between it and the message box (claude-card-gap.css),
+ *                    10px over and under what is in it and 12px at its sides (8px under 400px), on the raised
  *                    surface; the title a step over the chat's size, semibold, on lines 1.5 high, in the strong ink, with
  *                    28px at its right for the fold button, a file it names in the editor's font in bold; the fold button
  *                    24px square with corners of 6px, 8px from the card's right edge and level with the title's first
@@ -45,6 +46,9 @@ const { pointerAway } = require('./pointer-away');
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
+/* How far a waiting request card stands over the message box, the page's ground filling the gap as the card's lowest
+   shadow (media/claude-card-gap.css): the 6px bottom margin of the panel's stack that holds the card. */
+const CARD_GAP = 6;
 
 /* The panel's formulas, from the theme's colours: the text colour (P), the page's ground in a tab (G). */
 const EXPECT = Object.freeze({
@@ -97,6 +101,9 @@ function inks(formulas) {
     probe.style.color = f.replace(/\$QUIET/g, formulas.quiet || '').replace(/\$RAISED/g, formulas.raised || '').replace(/\$P/g, formulas.P).replace(/\$G/g, G);
     out[k] = probe.style.color ? rgba(getComputedStyle(probe).color) : null;
   }
+  /* The page's ground as a shadow names its colour, for the ground a waiting request card stands on. */
+  probe.style.color = 'var(--page-bg)';
+  out.ground = getComputedStyle(probe).color;
   probe.remove();
   return out;
 }
@@ -215,6 +222,9 @@ async function run(t) {
     }, 30000, 300);
     const answerFirst = async () => {
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
+      /* The pointer leaves the answer it pressed: the next card's lit answer can come up under it and be measured
+         under the pointer rather than as it is lit. */
+      await pointerAway(page, f, until);
       await until(async () => !(await f.evaluate(readCard, false)) || null, 15000, 200);
       await sleep(300);
     };
@@ -222,8 +232,9 @@ async function run(t) {
     /* The frame and the title of a request card, in theme `name`. */
     const frame = (x, name, want, what) => {
       const sides = x.innerWidth >= 400 ? 12 : 8;
-      check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
-      `${what} (${name}): corners of 12px, the card's shadow, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want });
+      const shadow = `${want.shadow}, ${want.ground} 0px ${CARD_GAP}px 0px ${CARD_GAP}px`;
+      check(x.card.radius === '12px' && x.card.shadow === shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
+      `${what} (${name}): corners of 12px, the card's shadow over the page's ground in the ${CARD_GAP}px under it, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want: { ...want, shadow } });
       check(onBox(x), `${what} (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
         { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
       check(near(x.card.pad[0], 10) && near(x.card.pad[2], 10) && near(x.card.pad[1], sides) && near(x.card.pad[3], sides),

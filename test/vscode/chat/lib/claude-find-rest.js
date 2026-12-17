@@ -167,11 +167,12 @@ async function run(t) {
     bar = await findIn((v) => !v.open);
     list = await rowOf('item 42', 'list');
     check(!bar.open && !!list && list.rest.shown, 'Esc closes the bar and leaves the text shown, as the panel does', { bar, rest: list && list.rest });
-    /* Folded and opened again, the row hides the text; the bar finds there again and shows it. */
-    await c.f.click('[data-test-find-head="list"] .tool-name');
+    /* Folded and opened again by its count, the row's one button (claude-ended-fold.js), the row hides the text; the
+       bar finds there again and shows it. */
+    await c.f.click('[data-test-find-head="list"] > .tool-state');
     list = await rowIn('item 42', 'list', (x) => !x.open);
     check(!!list && !list.open && list.rest.hidden === 'until-found', 'folding the row hides the text left out again', list && { open: list.open, rest: list.rest });
-    await c.f.click('[data-test-find-head="list"] .tool-name');
+    await c.f.click('[data-test-find-head="list"] > .tool-state');
     list = await rowIn('item 42', 'list', (x) => x.open);
     check(!!list && list.open && list.rest.hidden === 'until-found' && !list.rest.shown, 'opened again, it stays hidden', list && { open: list.open, rest: list.rest });
     await c.f.click('#input');

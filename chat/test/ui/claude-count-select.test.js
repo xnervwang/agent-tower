@@ -101,10 +101,12 @@ test('a press that ends a drag over a row\'s head keeps the selection and opens 
 });
 
 test('a press on the button at a row\'s end let go off it opens and shuts nothing, as the panel takes it for no click', () => {
+  const { state } = stateWith('+1 −1');
+  EF.paint(state, true, true, DOC);
+  /* The click such a press ends is the head's, the nearest element the press and its release share. */
+  assert.equal(EF.ignores(state, { detail: 1, target: state.parentNode }), true);
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.ok(page.includes("  let pressedOn = null;\n  log.addEventListener('mousedown', (e) => { pressedOn = e.target; }, true);\n  log.addEventListener('click', (e) => {"),
-    'the log notes where each press was, before its clicks are handled');
-  const guard = "      if (EFOLD && e.detail === 1 && pressedOn && pressedOn.closest && pressedOn.closest('.tool-state.ended-fold') && !target.closest('.tool-state.ended-fold')) return;\n";
+  const guard = '      if (EFOLD && entry && EFOLD.ignores(entry.state, e)) return;\n';
   const at = page.indexOf(guard);
   assert.ok(at > 0);
   const toggles = page.indexOf('{ entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }', at);

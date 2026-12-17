@@ -153,6 +153,16 @@
     const m = plainNameOf(p, windows).exec(p);
     return !m || CODED_MARK.test(m[0]);
   }
+  /* The name a request card's title gives the file at `path`, as the Claude Code panel names it there: what follows the
+     path's last separator, either slash being one when the conversation's folder is a Windows one, a forward slash
+     alone when it is another one (`windows` true or false); on a page with no folder (`windows` null) as the path's
+     own form says, either slash for a Windows path. On Linux and macOS "dir/we\ird.txt" is so named "we\ird.txt". */
+  function nameOfFile(path, windows) {
+    const p = String(path || '');
+    const win = windows === null || windows === undefined ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(p) : !!windows;
+    const parts = p.split(win ? /[\\/]/ : '/');
+    return parts[parts.length - 1];
+  }
 
   /* Whether path `rel`, the part of a path after the conversation's folder, climbs out of that folder, which the Claude
      Code panel then takes the path to be outside of: a ".." name in it, between either slash in a Windows path or any
@@ -261,9 +271,15 @@
       box.removeAttribute('data-cut');
     }
   }
+  /* What a folder shows of a character by its code (pathShown), or of a mark that turns the direction of text written
+     as an escape: each is boxed on the folder line, as on the panel's. */
+  const CODED = /(\\u(?:061C|200[EF]|202[A-E]|206[6-9])|<U\+[0-9A-F]{4,5}>|\\u\{[0-9A-F]+\})/;
   function drawFolder(s) {
     const text = s.open ? s.full : s.shown;
-    s.words.replaceChildren(...folderParts(text).flatMap((t, i) => [...(i ? [s.doc.createElement('wbr')] : []), s.doc.createTextNode(t)]));
+    s.words.replaceChildren(...text.split(CODED).flatMap((t, n) => {
+      if (n % 2) { const odd = s.doc.createElement('span'); odd.className = 'cc-file-odd'; odd.textContent = t; return [odd]; }
+      return folderParts(t).flatMap((p, i) => [...(i ? [s.doc.createElement('wbr')] : []), s.doc.createTextNode(p)]);
+    }));
   }
   /*
    * Draws folder `folder` into the card's folder box `box` (chat.css .cc-file-dir), with document `doc`: its words in a
@@ -371,6 +387,17 @@
       notApplied: !!note && theirs,
       hidesChange: all && !claudes,
     };
+  }
+
+  /* The card of Claude Code's request to read a file (a Read's `other` request, which names its file in `path`), as the
+     panel's new look draws it under its title: no change, and the folder line naming the folder in full rather than
+     relative to the conversation's folder, the file's name too where it is not plain (folderOf, namesFile; `windows` as
+     there). Null for any other request. */
+  function readCard(req, windows) {
+    const r = req && typeof req === 'object' ? req : {};
+    if (r.tool !== 'Read' || r.kind !== 'other' || !r.path) return null;
+    return { change: null, folder: folderOf(r.path, null, windows), named: namesFile(r.path, windows), effect: '', counts: null, note: '', version: '',
+      notApplied: false, hidesChange: false };
   }
 
   /* Whether every one of Claude's changes in file request `req` was rejected in the diff tab (`review`, reviewOf's).
@@ -792,6 +819,6 @@
     return folded ? 'claim' : 'decline';
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, namesFile, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, namesFile, nameOfFile, readCard, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, cardEscape, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

@@ -28,8 +28,10 @@
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
  * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
  * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
- * engine's. A copy's record that carries the time of the copy (fork.js) is replayed at the time it had in the original
- * where one was kept for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
+ * engine's. A turn whose last model call a copy took from the conversation it copies (fork.js forkedFrom) is not the
+ * newest: the copy made no such call, and Claude Code Plus shows such a reply in the copy with no figures. A copy's
+ * record that carries the time of the copy (fork.js) is replayed at the time it had in the original where one was kept
+ * for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
  *
  * The cost comes from the transcript's last cost-state record, which Claude Code writes as a session goes on and
  * restores on --resume: for each model it holds the cost so far and the tokens it was for, which give the model's price
@@ -117,6 +119,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
+const { searchCountOf } = require('./search-count');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
@@ -172,6 +175,9 @@ const keptTimeOf = (figures, rec) => {
   return k && typeof k.at === 'number' && k.at > 0 ? k.at : 0;
 };
 const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
+/* Whether record `rec` was copied in from another conversation (fork.js forkedFrom): a model call the copy did not make. */
+const copiedIn = (rec) => !!rec && !!rec.forkedFrom && typeof rec.forkedFrom === 'object' && typeof rec.forkedFrom.sessionId === 'string'
+  && rec.forkedFrom.sessionId !== '' && rec.forkedFrom.sessionId !== rec.sessionId;
 /* The model's reply an assistant record's message `m` is part of (src/engines/contract.js replyId), as mapper.js gives
    it while the conversation runs: { replyId } with its message.id, {} when it has none. */
 const replyOf = (m) => (m && typeof m.id === 'string' && m.id ? { replyId: m.id } : {});
@@ -734,6 +740,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The turn in progress: its last main model call, the calls counted for its cost, whether the model has answered
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
+  /* Whether the turn's last main model call was copied in from another conversation (copiedIn()). */
+  let turnCopied = false;
   /* The uuids of the turn's replies, its main assistant records with the last one not of the <synthetic> model last, and
      where the last of them is; each ended turn as settle() takes it. */
   let replies = [], replyAt = -1;
@@ -809,7 +817,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     out.push(slot);
     /* A turn whose last model call ran at fast speed (its usage's `speed`) was answered in fast mode. */
     const t = { slot, start: open, replies, offset: replyAt, done: answered && !working, computed: null, own: null, known: false, model: turnModel,
-      fast: !!turnUsage && turnUsage.speed === 'fast' };
+      fast: !!turnUsage && turnUsage.speed === 'fast', copied: !!turnUsage && turnCopied };
     if (turnUsage) {
       const u = usageOf(turnUsage);
       const w = windowOf(turnModel, turnRequested, u.contextUsed, windows, long);
@@ -838,6 +846,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (origin) open.origin = origin;
     out.push(open);
     turnUsage = null; turnModel = ''; turnRequested = ''; costSum = 0; costKnown = true; priced = new Set(); answered = false; working = false;
+    turnCopied = false;
     replies = []; replyAt = -1; failed = null;
   };
   /* The held messages, in no turn; the page puts them in the turn that follows. */
@@ -1055,6 +1064,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       }
       if (m.usage && model !== '<synthetic>') {
         turnUsage = m.usage; turnModel = model; turnRequested = typeof r.requestedModel === 'string' ? r.requestedModel : '';
+        turnCopied = copiedIn(r);
         addCost(m.id || r.requestId || r.uuid || `${offset}`, model, m.usage);
       }
       answered = true;
@@ -1130,6 +1140,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The lines a Read gave, as while it ran (read-lines.js). */
         const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
+        /* What a Grep or a Glob found, as while it ran (search-count.js). */
+        const search = searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
+        if (search) ev.display = { ...ev.display, search };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
         const ask = asks.get(id);
@@ -1211,7 +1224,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
   };
   const ownOf = (t, k) => (k && typeof k.turnCostUsd === 'number' ? k.turnCostUsd : t.own);
   let last = null;
-  if (newest) for (const t of ended) if (t.computed) last = t;
+  if (newest) for (const t of ended) if (t.computed && !t.copied) last = t;
   const slots = new Set(ended.map((t) => t.slot));
   const fill = new Map(), before = new Map(), head = [];
   let sum = 0;
@@ -1302,6 +1315,8 @@ async function subagentEvents(file, priced, seen = () => {}) {
         if (patch) ev.display = { patch };
         const lines = readLinesOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
+        const search = searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
+        if (search) ev.display = { ...ev.display, search };
         out.push(ev);
       }
     }

@@ -17,6 +17,8 @@
  *                        its old text against its new, in a diff named "<file> (Claude’s edit, changed parts)", the
  *                        file left as it was
  * and once the waiting Edit is allowed, its row has Open diff the same way.
+ * and once the waiting Edit is allowed, its row has Open diff the same way: when its request's diff beside the page has
+ * closed with its group and left the page wider than 700px, drawn where it has room before the counts (drawsAt).
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -49,14 +51,39 @@ function readRow(name) {
   const ms = mark && getComputedStyle(mark);
   /* Whether what the pointer finds at the middle of `e` is `e` itself or within it. */
   const onTop = (e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); };
+  const lead = head.querySelector(':scope > .tool-lead');
+  const dir = head.querySelector(':scope > .tool-dir');
+  const words = dir && !dir.hidden ? dir.querySelector('bdi') : null;
+  /* What the pointer finds at the middle of the button: which part of the row it is in. */
+  const found = (e) => {
+    const r = e.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!at) return null;
+    const part = e.contains(at) ? 'button' : dir && dir.contains(at) ? 'folder' : lead && lead.contains(at) ? 'name' : state && state.contains(at) ? 'state' : at === head ? 'row' : 'other';
+    return { part, tag: at.tagName, cls: String(at.className && at.className.baseVal !== undefined ? at.className.baseVal : at.className).slice(0, 60) };
+  };
+  /* The room the button has on a log 700px wide or wider (claude-row-look.css): from the right of the file's name or its
+     folder's words to the state's left, less the button's 2px margin; and whether the log is that wide, its content box
+     being the container the rule asks of. */
+  const logEl = document.getElementById('log');
+  const ls = getComputedStyle(logEl);
+  const wide = logEl.clientWidth - parseFloat(ls.paddingLeft) - parseFloat(ls.paddingRight) >= 700;
+  const from = Math.max(lead ? lead.getBoundingClientRect().right : 0, words ? words.getBoundingClientRect().right : 0);
+  const room = state ? r2(state.getBoundingClientRect().left - 2 - from) : null;
   const arrow = (e) => { if (!e) return null; const c = getComputedStyle(e, '::before'); return c.display === 'none' || c.content === 'none' || c.content === 'normal' ? null : { content: c.content, opacity: c.opacity }; };
   return { width: innerWidth, theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark',
     open: row.classList.contains('open'), waiting: row.classList.contains('waiting'), over: head.matches(':hover'),
-    state: state ? { text: state.textContent, box: box(state) } : null, counts: box(counts),
-    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title, onTop: onTop(button) } : null,
+    state: state ? { text: state.textContent, box: box(state) } : null, counts: box(counts), wide, room,
+    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title, onTop: onTop(button), found: found(button) } : null,
     mark: mark ? { box: box(mark), fill: ms.backgroundColor, mask: ms.maskImage, glyph: getComputedStyle(mark, '::before').content } : null,
     arrows: { chev: arrow(head.querySelector(':scope > .chev')), state: arrow(state) },
     quiet: colour('var(--cc-quiet)'), primary: colour('var(--cc-primary)'), icon: size('var(--cc-icon)') };
+}
+
+/* Whether the panel draws Open diff on row `r` (readRow): always on a log under 700px wide, over the row's words; on a
+   wider one only where the button has its 24px between the file's name or its folder's words and the state. */
+function drawsAt(r) {
+  return !!r && (!r.wide || (typeof r.room === 'number' && r.room >= 24 - NEAR));
 }
 
 /* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-row-tip.js): whether it
@@ -133,11 +160,15 @@ async function run(t) {
     };
     /* A done Edit's Open diff: shown, 24px square, right edge 6px before the counts, on their middle; its mark the icon
        size in its middle, the page's quiet ink, no glyph of the icon font. */
-    const checkButton = (tag, what, r, { drawn = true } = {}) => {
+    /* As the panel's: on a log under 700px wide the button is drawn over the row's words; on a wider one it is drawn
+       where it has its 24px between the file's name or folder and the state, and the pointer there finds the button;
+       where it has not, it is not drawn, and the pointer finds the row's words, as on the panel. */
+    const checkButton = (tag, what, r) => {
       const b = r && r.button, m = r && r.mark;
       check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, 24) && near(b.box.height, 24),
         `${tag}: pointed at, ${what} shows Open diff, a 24px button`, b);
-      if (drawn) check(!!b && b.onTop, `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, b);
+      if (drawsAt(r)) check(!!b && b.onTop && b.found && b.found.part === 'button', `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
+      else check(!!b && !!b.found && (b.found.part === 'folder' || b.found.part === 'name'), `${tag}: with no room for it, ${what}'s Open diff is not drawn and the pointer there finds the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
       check(!!b && !!r.counts && near(r.counts.left - b.box.right, 6) && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
         `${tag}: ${what}'s Open diff ends 6px before its counts, on their middle, as the panel's 2px before its counts' box`, r && { button: b && b.box, counts: r.counts, state: r.state });
       check(!!m && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (24 - r.icon) / 2) && near(m.box.top - b.box.top, (24 - r.icon) / 2),
@@ -206,8 +237,8 @@ async function run(t) {
     common.drewCleanly(check, ended, 'the Edit rows with Open diff');
     const allowed = await until(async () => { const v = await pointAt(waitName); return v && v.open && v.counts ? v : null; }, 10000, 300);
     check(!!allowed && !allowed.waiting, 'the Edit allowed is done and open', allowed && { open: allowed.open, waiting: allowed.waiting });
-    /* The page is wider than 700px here, where the button is not drawn unless it fits before the row's words. */
-    checkButton('allowed', 'the Edit allowed', allowed, { drawn: false });
+    /* The page may be wider than 700px here, once the request's diff beside it has closed with its group. */
+    checkButton('allowed', 'the Edit allowed', allowed);
     await away();
 
     /* The Edit that failed has Open diff, which opens what it asked to change, as the panel's row of it does: on the
@@ -238,4 +269,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readRow };
+module.exports = { run, readRow, drawsAt };

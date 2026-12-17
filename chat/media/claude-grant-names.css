@@ -1,0 +1,18 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The second answer of a Claude Code request card that allows more than two rules (claude-grant-words.js withNames):
+   the rules one by one ("a, b, c, and d") while the page marks the answer data-names-rules, as they fit in five of its
+   lines (chat.js namesFit), else the first rule with "and N more", as the Claude Code panel's new look shows them. A
+   name and the comma after it stay on one line. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:not([data-names-rules]) > .perm-words > [data-grants="names"],
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision][data-names-rules] > .perm-words > [data-grants~="count"] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-listed {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] .perm-listed > * {
+  white-space: normal;
+}

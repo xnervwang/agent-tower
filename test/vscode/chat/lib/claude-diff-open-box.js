@@ -12,16 +12,19 @@
  *       the row's own Open diff out of the tab order; a click on a line opens the change in a diff; a drag of 10px
  *       across a line selects and opens nothing, one of 3px opens it; a click while a selection ends in the box opens
  *       nothing; Tab reaches the box from the element before it, with the focus ring 1px inside it 2px in, in the
- *       accent, and the row's Open diff shown; Enter and Space on it open the change; a click on the new file's line
- *       opens its text in an editor tab.
+ *       accent, and the row's Open diff shown; Enter and Space on it open the change; Tab from the element before the
+ *       Edit's row reaches its file's name, a link with the accent's ring on its own edge, then its count, the row's
+ *       button, then the box, never the head, and Shift+Tab goes back the same way; Enter on the name opens the file and
+ *       leaves the row as it was; a click on the new file's line opens its text in an editor tab.
  *   OB2 a page 320px wide, dark   the long lines cut, under them Show more and "Open diff", words hidden from a screen
  *       reader and out of the tab order, in the quiet ink; with the box focused from the keyboard they take the read
  *       ink and the row's Open diff stays hidden; the next Tab goes to Show more; a click on those words opens the
  *       change, one on Show more does not.
  *   OB3 light and high contrast   the ring in the theme's accent, 2px wide in high contrast; there the box's edge dashed
  *       in the accent under the pointer.
- *   OB4 a request that waits   while its card is open, and with the card folded to its title, the Edit's box takes no
- *       focus and says nothing of opening; once allowed it does.
+ *   OB4 a request that waits   while its card is open the Edit's box takes no focus and says nothing of opening; with the
+ *       card folded to its title it takes the focus and says what Enter does, as the panel's does then (its dialog is
+ *       lib/claude-diff-preview.js); once allowed it does too.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the layout and the
  * tabs are put back.
  */
@@ -93,6 +96,45 @@ function focusBefore(mark) {
   if (!prev) return null;
   prev.focus();
   return document.activeElement === prev ? `${prev.tagName.toLowerCase()}.${prev.className}` : null;
+}
+/* The focus on the last element before the row of the box marked `mark`, outside that row, that takes it: the nearest
+   one Tab could reach that a script's focus() also gives it to, one hidden from the pointer and the keys passed over.
+   What that element is, null when there is none. */
+function focusBeforeRow(mark) {
+  const box = document.querySelector(`[data-test-open-box="${mark}"]`);
+  const row = box && box.closest('.tool');
+  if (!row) return null;
+  const all = [...document.querySelectorAll('a[href], button, input, textarea, select, summary, [tabindex]')]
+    .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+      && !row.contains(e) && (e.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING));
+  for (let prev = all.pop(); prev; prev = all.pop()) {
+    prev.focus();
+    if (document.activeElement === prev) return `${prev.tagName.toLowerCase()}.${prev.className}`;
+  }
+  return null;
+}
+/* Which part of the row of the box marked `mark` has the focus (its head, its file's name, its count, the box, another
+   element of the row, or 'out'), its role, name and aria-expanded, the ring it has as the page resolves it, the
+   accent, the head's role, tab index attribute and aria-expanded, and whether the row is open. */
+function stopIn(mark) {
+  const box = document.querySelector(`[data-test-open-box="${mark}"]`);
+  const row = box && box.closest('.tool');
+  const a = document.activeElement;
+  if (!row || !a) return null;
+  const head = row.querySelector(':scope > .tool-head');
+  const at = a === head ? 'head' : a === box ? 'box' : a === head.querySelector('.tool-summary') ? 'name'
+    : a === head.querySelector(':scope > .tool-state') ? 'count' : row.contains(a) ? `in row: ${a.className}` : 'out';
+  const s = getComputedStyle(a);
+  const p = document.createElement('span');
+  p.style.color = 'var(--at-accent)';
+  row.appendChild(p);
+  const accent = getComputedStyle(p).color;
+  p.remove();
+  return {
+    at, role: a.getAttribute('role'), label: a.getAttribute('aria-label'), expanded: a.getAttribute('aria-expanded'), open: row.classList.contains('open'),
+    ring: a.matches(':focus-visible') ? { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset), radius: parseFloat(s.borderTopLeftRadius), line: s.textDecorationLine } : null,
+    accent, head: { role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded') },
+  };
 }
 /* What has the focus: the box marked `mark`, a button of its (by its words), or something else. */
 function focusIs(mark) {
@@ -263,6 +305,38 @@ async function run(t) {
     check(on === 'box' && !!opened && await runs('edit') === 1, 'Space on the box opens it too', { on, tabs: await diffTabs(), runs: await runs('edit') });
     await back();
 
+    // OB1b. Tab across the Edit's row from the element before it, as the panel's: its file's name, a link of its own,
+    // its count, then the box; Shift+Tab back the same way; never the head, which is no button while its count folds
+    // the change. Enter on the name opens the file and leaves the row as it was.
+    await c.f.locator('#input').click().catch(() => {});
+    const from = await c.f.evaluate(focusBeforeRow, 'edit');
+    const walk = [];
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); walk.push(await c.f.evaluate(stopIn, 'edit')); }
+    check(!!from && walk.map((x) => x && x.at).join(' ') === 'name count box',
+      'Tab from the element before the Edit\'s row goes to its file\'s name, then its count, then the box, never to its head', { from, walk });
+    const [nameStop, countStop] = walk;
+    check(!!nameStop && nameStop.role === 'link' && !!nameStop.ring && nameStop.ring.style === 'solid' && SP.isEdge(nameStop.ring.width, 1, PX)
+      && near(nameStop.ring.offset, -SP.edge(1, PX)) && near(nameStop.ring.radius, 4) && nameStop.ring.line === 'underline' && nameStop.ring.color === nameStop.accent,
+    'the name is a link, its ring 1px wide on its own edge in the accent, with corners of 4px, underlined', nameStop);
+    check(!!countStop && countStop.role === 'button' && /, diff$/.test(countStop.label || '') && (countStop.expanded === 'true' || countStop.expanded === 'false') && countStop.head.role === null && countStop.head.tabindex === null && countStop.head.expanded === null,
+      'the count is the row\'s button, named for the diff and saying whether it is open; the head no button, out of the tab order with no aria-expanded', countStop);
+    const backWalk = [];
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Shift+Tab'); backWalk.push(await c.f.evaluate(stopIn, 'edit')); }
+    check(backWalk.map((x) => x && x.at).join(' ') === 'count name out', 'Shift+Tab from the box goes back to the count, the name, then out of the row, past the head', backWalk);
+    await page.keyboard.press('Tab');
+    const named = await c.f.evaluate(stopIn, 'edit');
+    await shot('claude-diff-open-box-04-name-focus', { features: ['claude-row-tab-order'], part: common.EDITOR,
+      expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. In the head of the row "Edit long_line.py" the name long_line.py underlined with a thin blue ring drawn on its own edge, with round corners; at the row\'s right "+1 −1" with its caret, and the box of its lines under it. Not: a ring round the whole head of the row, or the name without a ring.' });
+    const fileTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.path.endsWith(arg)).length;', `/${path.basename(LONG.edit)}`);
+    const filesWas = await fileTabs();
+    await page.keyboard.press('Enter');
+    const fileOpened = await until(async () => ((await fileTabs()) > filesWas ? true : null), 15000, 100);
+    const after = await c.f.evaluate(stopIn, 'edit');
+    check(!!named && named.at === 'name' && !!fileOpened && !!after && after.open === named.open, 'Enter on the name opens the file in an editor and leaves the row open or shut as it was',
+      { named: named && named.at, opened: !!fileOpened, open: [named && named.open, after && after.open] });
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.path.endsWith(arg))); return true;', `/${path.basename(LONG.edit)}`).catch(() => {});
+    await back();
+
     const tabsWas = await textTabs();
     await c.f.locator('[data-test-open-box="write"] .diff-text').first().click({ position: { x: 20, y: 6 } });
     const text = await until(async () => ((await textTabs()) > tabsWas ? true : null), 15000, 100);
@@ -328,7 +402,7 @@ async function run(t) {
     await c.close();
   }
 
-  // OB4. A request that waits: the box takes no focus while its card is open or folded to its title; allowed, it does.
+  // OB4. A request that waits: the box takes no focus while its card is open; folded to its title, or allowed, it does.
   const { LEVELS, DONE: FOLDED_DONE } = C.turnOf('claude-row-folds');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });
   const conv = await C.open(t, { channel: FOLDS });
@@ -348,7 +422,7 @@ async function run(t) {
     check(!!waiting && waiting.running && !waiting.shown && waiting.tabindex === null && waiting.hint === null, 'while the card is open the Edit\'s box is not drawn and takes no focus', waiting);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     const freed = await editWhen((v) => v.running && v.shown) || await editBox();
-    check(!!freed && freed.shown && freed.tabindex === null && freed.hint === null, 'with the card folded to its title the box shows its change and still takes no focus, says nothing of opening', freed);
+    check(!!freed && freed.shown && freed.tabindex === '0' && freed.hint === EDIT_HINT, 'with the card folded to its title the box shows its change, takes the focus and says what Enter does', freed);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`);
     const ran = await editWhen((v) => !v.running && v.tabindex === '0', 30000) || await editBox();

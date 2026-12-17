@@ -53,11 +53,14 @@ body:not([data-agent="Codex"]) #pageHead.cc-head {
   outline: var(--at-focus-outline);
   outline-offset: -2px;
 }
+/* The box ends 8px before the buttons where the header is too narrow for its 480px: the panel keeps a 4px spacer
+   between them while it is open, with the header's 2px gap on each side of the spacer. */
 #pageHead.cc-head .title-group.editing {
   flex-grow: 1000;
   background: var(--cc-well);
   outline: var(--at-focus-outline);
   outline-offset: -2px;
+  margin-inline-end: 6px;
 }
 body.vscode-light #pageHead.cc-head .title-group.editing {
   background: transparent;

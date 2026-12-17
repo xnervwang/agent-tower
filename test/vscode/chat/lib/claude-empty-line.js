@@ -6,7 +6,8 @@
 /*
  * The line under the wordmark of a new Claude Code conversation's empty page, the one a folder with no conversations
  * shows in place of Recent sessions, as the Claude Code panel's new look draws its own
- * (chat/media/claude-empty-page.css): at most 280px wide, so that on a page wide enough it wraps as the panel's does,
+ * (chat/media/claude-empty-page.css), as the box and the words of the panel's tip: at most 21.5 times its text size
+ * wide, 28 times on a page 52em wide, its lines balanced, so that on a page wide enough it wraps as the panel's does,
  * "What to do first? Ask about this" over "codebase or we can start writing code.", in Dark Modern and in Light
  * Modern. When the folder has conversations the page shows Recent sessions instead; the step then reads the line as it
  * stands without them and puts the list back. Lengths within NEAR.
@@ -14,7 +15,11 @@
 const { openClaude, EDITOR } = require('./t4-context');
 
 const NEAR = 0.5;
+/* The panel's tip is 21.5 times its text size wide at most, 28 times on a page 52em (832px) wide; MAX the narrower at
+   the default 13px, the width from which the two lines below are checked. */
 const MAX = 280;
+const WIDE = 832;
+const maxOf = (v) => Math.round((v.page >= WIDE ? 28 : 21.5) * v.size * 100) / 100;
 const SIDE = 8;
 const LINES = ['What to do first? Ask about this', 'codebase or we can start writing code.'];
 
@@ -43,6 +48,7 @@ function readLine(mode) {
   const r2 = (n) => Math.round(n * 100) / 100;
   return { shown: pb.width > 0, block: r2(words.clientWidth), width: r2(pb.width), max: getComputedStyle(p).maxWidth,
     lines: rows.map((x) => x.text.trim()), widest: r2(Math.max(0, ...rows.map((x) => x.right - x.left))), colour: getComputedStyle(p).color,
+    wrap: getComputedStyle(p).textWrapStyle || getComputedStyle(p).textWrap, size: parseFloat(getComputedStyle(p).fontSize), page: innerWidth,
     recent: !!words.dataset.testRecent };
 }
 
@@ -64,9 +70,11 @@ async function run(t) {
       }, 15000) || await f.evaluate(readLine, 'show').catch(() => null);
       console.log(`  note  claude-empty-line, ${name}: ${JSON.stringify(v)}`);
       if (!check(!!v && v.shown, `claude-empty-line, ${name}: the line under the wordmark shows on the empty page`, v)) continue;
-      const room = Math.min(MAX, v.block - SIDE);
-      check(v.width <= MAX + NEAR && Math.abs(v.width - room) <= NEAR,
-        `claude-empty-line, ${name}: the line is ${room}px wide, at most ${MAX}px as the Claude Code panel's, in a block ${v.block}px wide`, v);
+      const most = maxOf(v);
+      const room = Math.min(most, v.block - SIDE);
+      check(v.width <= most + NEAR && Math.abs(v.width - room) <= NEAR,
+        `claude-empty-line, ${name}: the line is ${room}px wide, at most ${most}px as the Claude Code panel's tip (${v.page >= WIDE ? 28 : 21.5} times its ${v.size}px text), in a block ${v.block}px wide`, v);
+      check(v.wrap === 'balance', `claude-empty-line, ${name}: its lines are balanced, as the panel's tip's`, v.wrap);
       if (v.block - SIDE >= MAX) {
         check(JSON.stringify(v.lines) === JSON.stringify(LINES),
           `claude-empty-line, ${name}: it wraps as the panel's does, "${LINES[0]}" over "${LINES[1]}"`, v.lines);

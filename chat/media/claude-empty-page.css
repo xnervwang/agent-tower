@@ -21,6 +21,14 @@ body:not([data-agent="Codex"]) #welcome {
 body:not([data-agent="Codex"]) #welcome .wordmark {
   --wordmark: var(--wordmark-h);
 }
+/* A Claude Code page's wordmark is the panel's drawn one (chat-panel.js wordmarkOf), as high as the wordmark and as
+   wide as its drawing, its letters in the wordmark's strong ink as the panel has them in its own. */
+body:not([data-agent="Codex"]) #welcome .wordmark-graphic {
+  display: block;
+  flex: none;
+  width: auto;
+  height: var(--wordmark);
+}
 body:not([data-agent="Codex"]) #welcome .welcome-words > .wordmark {
   margin-bottom: calc(var(--wordmark-h) + 14px - var(--wordmark));
 }
@@ -44,13 +52,23 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover:no
   outline-offset: -1px;
 }
 
-/* The line under the wordmark at most 280px wide, as the panel's new look holds its own, so that it wraps where the
-   panel's does once the page is wider than that: "What to do first? Ask about this / codebase or we can start writing
-   code." on two lines rather than one. Its room at the page's sides stays chat.css's, and on a Claude Code page that of
-   claude-start-scroll.css, whose column is narrower than the page. */
+/* The line under the wordmark as the panel's new look holds its own, the box and the words of its tip: at most 21.5
+   times the text size wide, 28 times once the page is 52em wide (a media query's em being the browser's 16px), its
+   lines balanced, so that it wraps where the panel's does with any font: "What to do first? Ask about this / codebase
+   or we can start writing code." on two lines rather than one. Its room at the page's sides stays chat.css's, and on a
+   Claude Code page that of claude-start-scroll.css, whose column is narrower than the page. */
 body:not([data-agent="Codex"]) #welcome .welcome-words > p {
-  max-width: min(280px, calc(100% - 40px));
+  max-width: min(21.5em, calc(100% - 40px));
+  text-wrap: balance;
 }
 body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p {
-  max-width: min(280px, calc(100% - 8px));
+  max-width: min(21.5em, calc(100% - 8px));
+}
+@media (min-width: 52em) {
+  body:not([data-agent="Codex"]) #welcome .welcome-words > p {
+    max-width: min(28em, calc(100% - 40px));
+  }
+  body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p {
+    max-width: min(28em, calc(100% - 8px));
+  }
 }

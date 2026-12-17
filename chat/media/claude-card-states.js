@@ -26,8 +26,9 @@
  * then going to the box when the card was folded with the pointer. Opened, the card is no group, and the focus goes to
  * it from the box, from nowhere or from the card answered before it. The box's Enter and number keys leave a folded
  * card alone (keepsKeys), held from the page's own keys here. Over the box, Esc in the empty box is the card's and Up and
- * Down there go into its answers, Up not once a message was sent under it; on an open card Up and Down go round its
- * answers and its box for other words from the one lit, as the panel's. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
+ * Down there go into its answers, Up not once a message was sent under it; a question's card is handed them where it
+ * puts the focus (askLanding), its own keys taking them from there. On an open card Up and Down go round its answers
+ * and its box for other words from the one lit, as the panel's. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
  * the view takes off the blocks under the log only while the card is over.
  */
 (function (root, factory) {
@@ -81,6 +82,19 @@
   }
   /* Whether key event `e` is Shift+Tab alone. */
   const shiftTab = (e) => !!e && e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+  /* Where a question's card `entry` ({ el, submit, form }) puts the focus a key from the message box brings to it, as
+     the panel's card hands it on: to its main button (Submit answer, Next question) while that can be pressed, else to
+     the answer picked of the question shown, else to that question's first answer, else the card itself. Up and Down
+     then go round the question's answers from an answer, and stay on the main button. */
+  function askLanding(entry) {
+    if (!entry) return null;
+    const main = entry.submit;
+    if (main && !main.disabled && drawn(main)) return main;
+    const fields = entry.form && typeof entry.form.querySelectorAll === 'function' ? [...entry.form.querySelectorAll('.q-field')] : [];
+    const field = fields.find((f) => !f.hidden);
+    const answers = field ? [...field.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox') : [];
+    return answers.find((i) => i.checked) || answers[0] || entry.el;
+  }
 
   /*
    * The states of a page's request cards. `o`:
@@ -212,22 +226,31 @@
     /* The requests a message was sent under while they were over the box: Up in the empty box is then the box's own. */
     const sentUnder = new Set();
     const routed = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+    /* Key event `e` from the box handed on to part `to` of the card, as the panel's box hands a key to its card: the
+       focus to that part, and the key again there, for the card's own keys to take. */
+    function handOn(e, to) {
+      routed(e);
+      to.focus({ preventScroll: true });
+      const K = o.doc.defaultView && o.doc.defaultView.KeyboardEvent;
+      if (K) to.dispatchEvent(new K('keydown', { key: e.key, code: e.code || e.key, bubbles: true, cancelable: true }));
+    }
+    const isAsk = (entry) => !!entry && !!entry.item && entry.item.kind === 'question';
     o.doc.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
       const state = stateOf(first);
       if (!state) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing;
       const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
-      /* Over the box, Esc and the arrows in the empty box are the card's, as the panel gives them to its card. */
+      /* Over the box, Esc and the arrows in the empty box are the card's, as the panel gives them to its card: a
+         request's card takes them itself, a question's where it puts the focus (askLanding). */
       if (state === OVER && e.target === o.box && plain && !o.holds() && !(o.listOpen && o.listOpen())) {
-        if (e.key === 'Escape' && !e.repeat) {
-          routed(e);
-          firstEntry.el.focus({ preventScroll: true });
-          const K = o.doc.defaultView && o.doc.defaultView.KeyboardEvent;
-          if (K) firstEntry.el.dispatchEvent(new K('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+        const ask = isAsk(firstEntry);
+        if (e.key === 'Escape' && !e.repeat) { handOn(e, ask ? askLanding(firstEntry) : firstEntry.el); return; }
+        if (arrow && !(e.key === 'ArrowUp' && sentUnder.has(first))) {
+          if (ask) handOn(e, askLanding(firstEntry));
+          else if (step(firstEntry, -1, e.key)) routed(e);
           return;
         }
-        if (arrow && !(e.key === 'ArrowUp' && sentUnder.has(first))) { if (step(firstEntry, -1, e.key)) routed(e); return; }
       }
       /* On an open card the arrows go round its answers from its fold button, the card itself or an answer. */
       if ((state === OVER || state === OPENED) && arrow && plain && firstEntry.el.contains(e.target)) {
@@ -266,5 +289,5 @@
   }
 
 
-  return { FOLDED, OVER, OPENED, STATE, COVERED, BACK, TO_REQUEST, firstState, foldTo, overBox, boxWords, sitWords, typesToBox, shiftTab, shiftTabTo, create };
+  return { FOLDED, OVER, OPENED, STATE, COVERED, BACK, TO_REQUEST, firstState, foldTo, overBox, boxWords, sitWords, typesToBox, shiftTab, shiftTabTo, askLanding, create };
 }));

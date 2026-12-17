@@ -104,7 +104,8 @@ test("the painter draws a span a line, the text unchanged, and once for the same
 
 test("chat.js draws only a failed command's unfolded output a line at a time, on a page that is not Codex", () => {
   const js = read('chat.js');
-  assert.match(js, /if \(!OL && AGENT !== 'Codex' && shell && it\.state === 'error' && !fold && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
+  assert.match(js, /if \(!OL && !FO && AGENT !== 'Codex' && shell && it\.state === 'error' && !fold && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/,
+    'where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
 
 test('the words that open something are underlined at 75% of their colour, in their colour in a high contrast theme', () => {

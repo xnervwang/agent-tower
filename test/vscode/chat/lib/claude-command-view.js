@@ -7,34 +7,36 @@
  * The view of Claude Code's command card, from which its command box's height at most is worked out, as the Claude Code
  * panel's new look works it out, for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-command-cap.js), its page 346 pixels wide. The view is the log's height and the 35px over
- * it, at most the page's, less the blocks under the card as the panel sums them: the message box and the rows over it,
- * and the panel's button to the latest message, 28px high inside a 1px edge, which it lays out even while it is
- * hidden. The fade over the bar, the 16px under the message box and a menu placed over it are not among them. The
- * blocks are summed here from the page's own boxes.
+ * it, at most the page's (its body's when that is more, as the panel takes its root's), less the blocks under the card
+ * as the panel sums them: the message box and the rows over it, and the panel's button to the latest message, 28px
+ * high inside a 1px edge, which it lays out even while it is hidden and which a zoomed-out window draws on one screen
+ * pixel (lib/claude-command-end.js viewFrom, lib/screen-px.js). The fade over the bar, the 16px under the message box
+ * and a menu placed over it are not among them. The blocks are summed here from the page's own boxes.
  *   a long run of letters   the box held to 40% of the view, scrolling, no higher than that, as the card may squeeze it,
  *       on the page as high as the editor area and on one about three quarters of that, whose view is less by what the
  *       page is less.
  *   a short run of letters  the box at most 40% of the view and 1.85 of the chat's lines, not held, in Dark Modern and in
  *       Light Modern: in each the view from that read's own page, and the blocks under the card as high in Light Modern
  *       as laid out in Dark Modern (lib/claude-view-themes.js says why the two views are not compared with each other).
- * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
+ * Every length within half a pixel, or one screen pixel where the window is zoomed out. The channel setting, the theme,
+ * the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { movedBlocks } = require('./claude-view-themes');
+const { viewFrom } = require('./claude-command-end');
+const SP = require('./screen-px');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
 /* The page this wide, as the page whose figures were taken from the panel. */
 const WIDTH = 346;
-/* The panel's button to the latest message inside its 1px edge: 28px less 2. */
-const PANEL_JUMP = 28 - 2;
 /* The share of its height the chat's group is given for the second view. */
 const LOWER = 0.75;
 
 /* In the page: the open command card's view as the page gives it, the blocks under the card from the page's boxes, the
-   command's box. */
+   body's height, a 1px edge as the screen draws it, the command's box. */
 function readView() {
   const box = document.querySelector('.permission:not(.settled) .perm-what.mono');
   if (!box || !box.getClientRects().length) return null;
@@ -48,8 +50,10 @@ function readView() {
     .map((d) => ({ name: d.id || d.className, height: d.clientHeight, laid: d.getBoundingClientRect().height }));
   const c = getComputedStyle(box);
   const r = box.getBoundingClientRect();
+  /* A 1px edge as drawn: one screen pixel where the window is zoomed out, else 1px (screen-px.js edge). */
+  const edge = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 && 1 / devicePixelRatio > 1 ? 1 / devicePixelRatio : 1;
   return {
-    page: innerHeight, width: innerWidth, log: log.clientHeight, blocks, under: blocks.reduce((a, b) => a + b.height, 0),
+    page: innerHeight, body: document.body.offsetHeight || 0, edge, width: innerWidth, log: log.clientHeight, blocks, under: blocks.reduce((a, b) => a + b.height, 0),
     viewSet: parseFloat(card.style.getPropertyValue('--view')), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     max: parseFloat(c.maxHeight), full: box.hasAttribute('data-full'), takes: card.dataset.commandTakes || '', height: r.height,
     scroll: { height: box.scrollHeight, client: box.clientHeight }, text: box.textContent, dark: document.body.classList.contains('vscode-dark'),
@@ -57,13 +61,18 @@ function readView() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
-/* The view the panel would give a card on page `x`. */
-const panelView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* The view the panel would give a card on page `x`, as readView reads it. */
+const panelView = (x) => viewFrom({ log: x.log, page: x.page, body: x.body, blocks: x.under, edge: x.edge });
 const round = (v) => Math.round(v * 100) / 100;
+/* The panel's button to the latest message as `x` says the page draws its edge. */
+const jumpOf = (x) => `the panel's button to the latest message inside its ${round(x.edge || 1)}px edge`;
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -106,8 +115,8 @@ async function run(t) {
     const x = await settled(isTall);
     check(Math.abs(x.width - WIDTH) <= 1, `the page is ${WIDTH}px wide`, x.width);
     check(near(x.viewSet, panelView(x)),
-      `the card's view is the log's height and 35px, at most the page's, less the ${round(x.under)}px of the blocks under the card and the panel's ${PANEL_JUMP}px for its button to the latest message: ${round(panelView(x))}px`,
-      { set: x.viewSet, page: x.page, log: x.log, blocks: x.blocks });
+      `the card's view is the log's height and 35px, at most the page's, less the ${round(x.under)}px of the blocks under the card and ${jumpOf(x)}: ${round(panelView(x))}px`,
+      { set: x.viewSet, page: x.page, body: x.body, log: x.log, edge: x.edge, blocks: x.blocks });
     check(near(x.max, x.viewSet * 0.4) && x.height <= x.max + 0.5 && x.scroll.height > x.scroll.client + 1,
       `the long command's box is held to 40% of the view, ${round(x.viewSet * 0.4)}px, no higher than that, and scrolls`, { max: x.max, height: x.height, scroll: x.scroll });
     await shot('claude-command-view-01-dark', { features: ['claude-command-view'], part: EDITOR,
@@ -119,8 +128,8 @@ async function run(t) {
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
     check(!!low && near(low.viewSet, panelView(low)) && near(low.max, low.viewSet * 0.4),
-      `on a page about ${LOWER * 100}% as high the view is again the page less the blocks under the card and ${PANEL_JUMP}px, and the box is held to 40% of it`,
-      low ? { page: low.page, set: low.viewSet, under: low.under, blocks: low.blocks, max: low.max } : await f.evaluate(readView));
+      `on a page about ${LOWER * 100}% as high the view is again the page less the blocks under the card and ${jumpOf(low || x)}, and the box is held to 40% of it`,
+      low ? { page: low.page, body: low.body, set: low.viewSet, under: low.under, edge: low.edge, blocks: low.blocks, max: low.max } : await f.evaluate(readView));
     if (low) {
       /* Each view is checked against its own page above; across the two pages only the blocks under the card are
          compared, since two readings of a view rounded apart can differ by a pixel. */
@@ -139,7 +148,7 @@ async function run(t) {
     if (!check(!!shown, 'the next request is the short run of letters, shown whole in its box', await f.evaluate(readView))) return;
     const short = await settled(isShort);
     const cap = (y) => y.viewSet * 0.4 + 1.85 * y.chat;
-    check(near(short.viewSet, panelView(short)), `the short command's card has the same view, ${round(panelView(short))}px`, { set: short.viewSet, blocks: short.blocks });
+    check(near(short.viewSet, panelView(short)), `the short command's card has the same view, ${round(panelView(short))}px`, { set: short.viewSet, page: short.page, body: short.body, edge: short.edge, blocks: short.blocks });
     check(near(short.max, cap(short)) && short.height < short.max,
       `the short command's box is at most 40% of the view and 1.85 of the chat's ${short.chat}px lines, ${round(cap(short))}px, and not that high`, { max: short.max, height: short.height, view: short.viewSet });
     /* Light Modern: the read held to its own page, and the theme to the blocks under the card, not the two views to each
@@ -149,8 +158,8 @@ async function run(t) {
     const lit = await until(async () => { const y = await f.evaluate(readView); return keeps(y) ? y : null; }, 15000, 200) || await f.evaluate(readView);
     const litShort = !!lit && lit.light && isShort(lit);
     check(litShort && near(lit.viewSet, panelView(lit)),
-      `in Light Modern the card's view is again the log's height and 35px, at most the page's, less the blocks under the card and the panel's ${PANEL_JUMP}px${litShort ? `: ${round(panelView(lit))}px, ${round(short.viewSet)}px in Dark Modern` : ''}`,
-      lit && { set: lit.viewSet, page: [short.page, lit.page], log: [short.log, lit.log], blocks: lit.blocks });
+      `in Light Modern the card's view is again the log's height and 35px, at most the page's, less the blocks under the card and ${jumpOf(lit || short)}${litShort ? `: ${round(panelView(lit))}px, ${round(short.viewSet)}px in Dark Modern` : ''}`,
+      lit && { set: lit.viewSet, page: [short.page, lit.page], body: [short.body, lit.body], log: [short.log, lit.log], edge: lit.edge, blocks: lit.blocks });
     check(litShort && near(lit.max, cap(lit)) && lit.height < lit.max,
       `in Light Modern the short command's box is again at most 40% of that view and 1.85 of the chat's lines${litShort ? `, ${round(cap(lit))}px` : ''}, and not that high`,
       lit && { max: lit.max, height: lit.height, view: lit.viewSet });
@@ -174,4 +183,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readView, panelView, PANEL_JUMP };
+module.exports = { run, readView, panelView };

@@ -11,7 +11,8 @@
  * nothing in it yet: the auto mode line stays at the top of the message box with the card over it, and the panel lays
  * out no button to the latest message, so the card's view is the log's height and 35px, at most the page's, less the
  * blocks the bar under the log shows in its flow, the line's among them, and not the 26px of that button.
- *   the page 393 wide, Dark Modern   the log holds the card alone; the line shows, inside the bar's blocks; the card has
+ *   the page 393 wide, Dark Modern   the log holds the card alone (its pixel figure, right before it and hidden from a
+ *                                    screen reader, is the card's); the line shows, inside the bar's blocks; the card has
  *                                    that view, and its command's box is held to 40% of it
  *   Light Modern                     the same view and box
  *   Manual                           the line gone and the view the page less the message box alone, still not the
@@ -35,7 +36,7 @@ const PANEL_JUMP = 28 - 2;
 
 /* In the page: the open request card's view as the card has it, the blocks the bar under the log shows in its flow (each
    inside its edges in whole pixels, as the panel's clientHeight gives them), the auto mode line and whether it lies
-   inside them, the command's box, the log's rows but the working line and the queue, and the mode. */
+   inside them, the command's box, the log's rows but the working line, the queue and the card's figure, and the mode. */
 function readAsk() {
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find((c) => !c.hidden && c.getClientRects().length > 0) || null;
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
@@ -46,12 +47,15 @@ function readAsk() {
   const dock = document.getElementById('dock').getBoundingClientRect();
   const lr = shownLine ? line.getBoundingClientRect() : null;
   const box = card ? card.querySelector(':scope > .perm-what.mono:not([hidden])') : null;
+  /* The pixel figure on the card's top edge (media/claude-perch.js): the card's, not a row of the log. */
+  const perch = document.querySelector('#log > .cc-perch');
   return {
     page: innerHeight, width: innerWidth, log: document.getElementById('log').clientHeight, blocks, under: blocks.reduce((a, b) => a + b.height, 0),
     viewSet: card ? parseFloat(card.style.getPropertyValue('--view')) : null,
     line: shownLine ? { height: lr.height, inBar: lr.top >= dock.top - 0.5 && lr.bottom <= dock.bottom + 0.5, text: line.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) } : null,
     command: box ? { max: parseFloat(getComputedStyle(box).maxHeight), height: box.getBoundingClientRect().height, full: box.hasAttribute('data-full'), text: box.textContent.slice(0, 40) } : null,
-    rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden).map((e) => e.className),
+    rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
+    perch: perch ? { before: !!card && card.previousElementSibling === perch, hidden: perch.getAttribute('aria-hidden') === 'true' } : null,
     mode: document.getElementById('mode') ? document.getElementById('mode').value : '',
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
   };
@@ -91,6 +95,11 @@ async function run(t) {
     const first = await T2.open(t, { channel: `${CHANNEL} (clear)`, profile: PROFILE });
     if (!first) return;
     await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+    /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
+       left other than Auto: the first page picks Auto, as the user would, and the program on it takes it. */
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 100);
+    check(!!picked, 'Auto picked on the first page, its line shows, for the conversation the step opens to start in it', await first.f.evaluate(() => document.getElementById('mode').value));
     await first.close();
 
     await setting('agentTower.chat.claude.channels', [{ name: CHANNEL, program: process.execPath, args: [ASK_FIRST, T2.STAND_IN],
@@ -116,6 +125,7 @@ async function run(t) {
     const ready = (x) => asksAlone(x) && !!x.command && x.command.text.startsWith('echo abcdefghij') && !!x.line && near(x.viewSet, panelView(x));
     const x = await until(async () => { const y = await f.evaluate(readAsk); return y.dark && ready(y) ? y : null; }, 30000, 300) || await f.evaluate(readAsk);
     if (!check(asksAlone(x) && !!x.command, `before any message the program asks to run ${ASK.input.command.slice(0, 20)}…, its card alone in the log`, x)) return;
+    check(!x.perch || (x.perch.before && x.perch.hidden), 'the figure on the card\'s top edge, if drawn, stands right before the card, hidden from a screen reader', x.perch);
     check(Math.abs(x.width - WIDTH) <= 1, `the page is ${WIDTH}px wide`, x.width);
     check(!!x.line && x.line.inBar && /^Auto mode is (now the default|on) · /.test(x.line.text),
       'the auto mode line stays at the top of the message box over the card, inside the bar\'s blocks: the conversation has nothing in it yet', x.line);

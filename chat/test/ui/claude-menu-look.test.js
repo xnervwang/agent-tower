@@ -50,12 +50,15 @@ test('the / list is in the menu ink, the words beside a name in the quiet ink at
   assert.strictEqual(words.opacity, '1');
 });
 
-test('the lit row of the / list is on the light fill inside a 1px ring of the focus colour, its name unchanged', () => {
+test('the lit row of the / list is on the light fill, inside a 1px ring of the focus colour only while the keys lit it', () => {
   const d = of(RULES, `${NOT_CODEX}:not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active`);
   assert.strictEqual(d.background, 'var(--at-fill)');
   assert.strictEqual(d.color, 'var(--cc-menu-ink)');
-  assert.strictEqual(d.outline, '1px solid var(--at-accent)');
-  assert.strictEqual(d['outline-offset'], '-1px');
+  assert.strictEqual(d.outline, undefined, 'no ring under the pointer');
+  /* As the panel's .activeCommandItem:not(:hover), with no ring while the pointer leads the list either. */
+  const ring = of(RULES, `${NOT_CODEX}:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-pointer-leads]) .menu-item.active:not(:hover)`);
+  assert.strictEqual(ring.outline, '1px solid var(--at-accent)');
+  assert.strictEqual(ring['outline-offset'], '-1px');
 });
 
 test('a command name is at least min(8.6em, 30vw) wide and wraps onto up to four lines', () => {

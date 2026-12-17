@@ -15,11 +15,13 @@
  *   code in a line with room of 1px and 3px, its corners round by 4px, on 8% of the text colour;
  *   a link with no line under it outside a high contrast theme, one in it;
  *   a code block in a 1px edge, its code 10px in, its copy button 3px under the edge and 6px in from its right,
- *       its mark in the panel's text colour, named Copy code to clipboard for a screen reader.
+ *       its mark in the quiet ink with the pointer off it and in the panel's text colour under the pointer, named Copy
+ *       code to clipboard for a screen reader.
  * Colours are compared as the page resolves the panel's inks; every length within half a pixel. The theme and the tab
  * are put back as they were.
  */
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 const { LAST_LINE } = require('../helper/stand-in-turns/claude-reply-prose');
 
 /* In the page: the parts of the last reply, with their computed styles and places, and the panel's inks resolved. */
@@ -53,7 +55,7 @@ function readProse() {
   const copy = code ? code.querySelector(':scope > .copy') : null;
   const chat = parseFloat(cs(md).fontSize);
   return {
-    chat, hair, read: ink('--cc-ink-read'), primary: ink('--cc-primary'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
+    chat, hair, read: ink('--cc-ink-read'), primary: ink('--cc-primary'), quiet: ink('--cc-quiet'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
     hc: document.body.classList.contains('vscode-high-contrast'),
     pColor: cs(p) && cs(p).color, liColor: lis[0] ? cs(lis[0]).color : null, h,
     strong: strong ? { weight: cs(strong).fontWeight, color: cs(strong).color } : null,
@@ -63,8 +65,19 @@ function readProse() {
     inline: inline ? { padding: cs(inline).padding, radius: cs(inline).borderTopLeftRadius, fill: cs(inline).backgroundColor } : null,
     link: link ? { line: cs(link).textDecorationLine } : null,
     pre: pre ? { edge: parseFloat(cs(pre).borderTopWidth), style: cs(pre).borderTopStyle, padLeft: parseFloat(cs(pre).paddingLeft) } : null,
-    copy: copy && code ? { top: box(copy).top - box(code).top, right: box(code).right - box(copy).right, name: copy.getAttribute('aria-label'), color: getComputedStyle(copy).color } : null,
+    copy: copy && code ? { top: box(copy).top - box(code).top, right: box(code).right - box(copy).right, name: copy.getAttribute('aria-label'), color: getComputedStyle(copy).color,
+      pointed: copy.matches(':hover') } : null,
   };
+}
+
+/* In the page: the last reply's code block's copy button, whether the pointer is on it, its colour, and the panel's
+   quiet ink and text colour resolved. */
+function readCopy() {
+  const md = [...document.querySelectorAll('#log .msg.reply .md')].pop();
+  const btn = md ? md.querySelector(':scope > .code > .copy') : null;
+  if (!btn) return null;
+  const ink = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; md.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+  return { pointed: btn.matches(':hover'), copied: btn.classList.contains('copied'), color: getComputedStyle(btn).color, quiet: ink('--cc-quiet'), primary: ink('--cc-primary') };
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -88,6 +101,7 @@ async function run(t) {
       await theme(name);
       const want = key === 'hc' ? 'vscode-high-contrast' : key === 'light' ? 'vscode-light' : 'vscode-dark';
       await t.until(async () => (await c.f.evaluate((k) => document.body.classList.contains(k), want)) || null, 15000, 200);
+      await pointerAway(t.page, c.f, t.until);
       const r = await c.f.evaluate(readProse);
       if (!check(!!r, `${name}: the reply's markdown is on the page`, r)) continue;
       const E = r.chat;
@@ -102,10 +116,15 @@ async function run(t) {
       check(!!r.inline && r.inline.padding === '1px 3px' && r.inline.radius === '4px' && r.inline.fill !== 'rgba(0, 0, 0, 0)', `${name}: code in a line with room of 1px and 3px, round by 4px, on a fill`, r.inline);
       check(!!r.link && r.link.line === (key === 'hc' ? 'underline' : 'none'), `${name}: a link ${key === 'hc' ? 'has' : 'has no'} line under it at rest`, r.link);
       check(!!r.pre && near(r.pre.edge, r.hair) && r.pre.style === 'solid' && near(r.pre.padLeft, 10), `${name}: a code block has a 1px edge and its code 10px in`, r.pre);
-      check(!!r.copy && near(r.copy.top, 3) && near(r.copy.right, 6) && r.copy.name === 'Copy code to clipboard' && r.copy.color === r.primary, `${name}: the copy button 3px down and 6px in, in the panel's text colour, named Copy code to clipboard`, r.copy);
+      check(!!r.copy && near(r.copy.top, 3) && near(r.copy.right, 6) && r.copy.name === 'Copy code to clipboard' && !r.copy.pointed && r.copy.color === r.quiet,
+        `${name}: the copy button 3px down and 6px in, with the pointer off it in the quiet ink, named Copy code to clipboard`, { copy: r.copy, quiet: r.quiet });
       await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
       await take(key, { features: ['claude-reply-prose'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name} with one reply: three headings, "Prose heading one" largest, "Prose heading two" smaller, "Prose heading three" a little larger than the text, all semi-bold and a touch brighter (darker in a light theme) than the text, close together; a paragraph with "strong words" in semi-bold, "inline code" in a small rounded fill and "a link" in the link colour${key === 'hc' ? ' underlined' : ' with no underline'}, followed by an arrow-out-of-a-box mark; a bulleted list a little under it with a nested item, a numbered list, a small table in a rounded box, a code block in a rounded box with a thin edge${key === 'light' ? '' : key === 'hc' ? ' in the contrast colour' : ' that may be hard to see'} holding the one line "print("PROSE-CODE")", with no language name over it as a block of one line has none, and a copy mark of two squares at its right, the front one at the top left, then the line "${LAST_LINE}". No heading as large as twice the text, no gap between blocks taller than a line, no red error card.` });
+        expect: `A Claude Code chat tab in ${name} with one reply: three headings, "Prose heading one" largest, "Prose heading two" smaller, "Prose heading three" a little larger than the text, all semi-bold and a touch brighter (darker in a light theme) than the text, close together; a paragraph with "strong words" in semi-bold, "inline code" in a small rounded fill and "a link" in the link colour${key === 'hc' ? ' underlined' : ' with no underline'}, followed by an arrow-out-of-a-box mark; a bulleted list a little under it with a nested item, a numbered list, a small table in a rounded box, a code block in a rounded box with a thin edge${key === 'light' ? '' : key === 'hc' ? ' in the contrast colour' : ' that may be hard to see'} holding the one line "print("PROSE-CODE")", with no language name over it as a block of one line has none, and a copy mark of two squares at its right in a grey fainter than the words, the front one at the top left, then the line "${LAST_LINE}". No heading as large as twice the text, no gap between blocks taller than a line, no red error card.` });
+      await c.f.locator('#log .msg.reply .md > .code > .copy').last().hover();
+      const lit = await t.until(async () => { const x = await c.f.evaluate(readCopy); return x && x.pointed ? x : null; }, 5000, 200);
+      check(!!lit && !lit.copied && lit.color === lit.primary, `${name}: under the pointer the copy button's mark is in the panel's text colour`, lit || await c.f.evaluate(readCopy));
+      await pointerAway(t.page, c.f, t.until);
     }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});

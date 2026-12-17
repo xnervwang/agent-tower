@@ -7,12 +7,12 @@
  * The row of a Claude Code Edit and of a Write while its own permission request waits with its card folded to its
  * title, as the Claude Code panel's new look draws it, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-row-folds.js; chat/media/claude-row-waits.js, claude-row-waits.css,
- * chat/media/chat.js). Folding the card opens the row by itself on its change: its head a button in the tab order,
- * aria-expanded true, the change's count at its right ("+1 −1"; a new file's "2 lines") and 3px after it the new look's
+ * chat/media/chat.js). Folding the card opens the row by itself on its change: the change's count at its right ("+1 −1"; a new file's "2 lines") and 3px after it the new look's
  * caret, pointing down, its right edge 2px past the row's column, in the ink of the caret of a row whose change went
  * through; the count and the caret one button named "1 line added, 1 removed, diff" ("2 lines, diff",
- * chat/media/claude-ended-fold.js). Enter on the head shuts the row and Space opens it, the request
- * still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the
+ * chat/media/claude-ended-fold.js), the row's one button, in the tab order and expanded while the change shows; the
+ * head no button of its own, out of the tab order with no aria-expanded, as the panel's. Enter on the count shuts the
+ * row and Space opens it, the request still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the
  * card is folded again. The Edit in a dark theme, the Write, its lines numbered from 1, in a light one, which is put
  * back.
  */
@@ -30,7 +30,9 @@ const RIGHT = '"\ueab6"';
    aria-expanded and title, its state's words, role and spoken name, the boxes of its state and its arrow, the right end
    of its column, which way its arrow points, whether it shows and its ink, how its body shows and the rows of its
    change in sight, whether its call runs, whether a request still waits, and the theme's kind. The arrow is the caret
-   in the state where it has one (claude-ended-fold.js), else the row's own. Null when there is no such row. */
+   in the state where it has one (claude-ended-fold.js), else the row's own. The role, tab index attribute and
+   aria-expanded of the state where it is such a button (fold), and whether the row's one button says it is open
+   (opens: the state's where it is one, else the head's). Null when there is no such row. */
 function readRow(tool) {
   const t = [...document.querySelectorAll(`#log .tool[data-tool="${tool}"]`)].pop();
   if (!t) return null;
@@ -44,9 +46,12 @@ function readRow(tool) {
   const cs = caret && getComputedStyle(caret);
   const body = t.querySelector(':scope > .tool-body');
   const hs = getComputedStyle(head);
+  const count = state && state.classList.contains('ended-fold') ? state : null;
   return {
     held: t.classList.contains('waits-card'), freed: t.classList.contains('waits-folded'), open: t.classList.contains('open'), running: t.classList.contains('state-running'),
     role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded'), title: head.getAttribute('title') || '',
+    fold: count ? { role: count.getAttribute('role'), tabindex: count.getAttribute('tabindex'), expanded: count.getAttribute('aria-expanded') } : null,
+    opens: (count || head).getAttribute('aria-expanded'),
     words: state ? state.textContent.replace(/\s+/g, ' ').trim() : '', stateRole: state && state.getAttribute('role'), spoken: state && state.getAttribute('aria-label'),
     state: box(state), chev: box(caret || chev), column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)),
     /* The caret's turn as the glyph that points the same way (DOWN, RIGHT), as this runs in the page. */
@@ -59,12 +64,15 @@ function readRow(tool) {
     waits: !!document.querySelector('#log .permission:not(.settled)'), light: document.body.classList.contains('vscode-light'),
   };
 }
-/* Whether the head of the last row of `tool` has the page's focus once a script gives it. */
-function focusHead(tool) {
+/* Whether the head of the last row of `tool`, or its count where that is the row's button (`count`), has the page's
+   focus once a script gives it, from the message box. */
+function focusHead({ tool, count }) {
   const head = [...document.querySelectorAll(`#log .tool[data-tool="${tool}"] > .tool-head`)].pop();
-  if (!head) return null;
-  head.focus();
-  return document.activeElement === head;
+  const el = head && (count ? head.querySelector(':scope > .tool-state.ended-fold') : head);
+  if (!el) return null;
+  document.getElementById('input').focus();
+  el.focus();
+  return document.activeElement === el;
 }
 /* Scrolls the log so that the last row of `tool` is in its upper part. */
 function bringIn(tool) {
@@ -75,11 +83,13 @@ function bringIn(tool) {
 
 /* Held: no button, no arrow, its change not drawn. */
 const held = (x) => !!x && x.held && !x.freed && x.role === null && x.tabindex === null && x.expanded === null && !x.glyphShows && x.body === 'none' && x.rows.length === 0;
-/* Freed: a button in the tab order with its arrow after its words, the request still waiting. */
-const freed = (x) => !!x && x.freed && !x.held && x.running && x.waits && x.role === 'button' && x.tabindex === '0' && x.glyphShows;
-/* Open or shut as a freed row: aria-expanded, the arrow's turn, the change drawn or not. */
-const opened = (x) => freed(x) && x.open && x.expanded === 'true' && x.glyph === DOWN && x.body !== 'none' && x.rows.length > 0;
-const shut = (x) => freed(x) && !x.open && x.expanded === 'false' && x.glyph === RIGHT && x.body === 'none';
+/* Freed, the request still waiting: its count, with the arrow after it, the one button in the tab order; the head no
+   button of its own, out of the tab order with no aria-expanded. */
+const freed = (x) => !!x && x.freed && !x.held && x.running && x.waits && x.glyphShows && !!x.fold && x.fold.role === 'button' && x.fold.tabindex === '0'
+  && x.role === null && x.tabindex === null && x.expanded === null;
+/* Open or shut as a freed row: the count's aria-expanded, the arrow's turn, the change drawn or not. */
+const opened = (x) => freed(x) && x.open && x.opens === 'true' && x.glyph === DOWN && x.body !== 'none' && x.rows.length > 0;
+const shut = (x) => freed(x) && !x.open && x.opens === 'false' && x.glyph === RIGHT && x.body === 'none';
 /* The arrow 3px after the words, its right edge 2px past the column's end, as the panel's. */
 const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.chev.right - x.column - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
 
@@ -98,7 +108,7 @@ async function run(t) {
   const rowWhen = (tool, pred, ms = 15000) => until(async () => { const x = await row(tool); return pred(x) ? x : null; }, ms, 200);
   const away = () => pointerAway(t.page, f, until);
   const fold = () => C.tap(f, '#log .permission:not(.settled) button.perm-fold');
-  const headOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head`;
+  const countOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head > .tool-state.ended-fold`;
   const nameOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head .tool-name`;
   const cardFor = (re) => until(async () => { const r = await f.evaluate(C.readCards); return r.cards.find((x) => re.test(`${x.label} ${x.tool}`)) || null; }, 30000, 300);
   let changedTheme = false;
@@ -112,7 +122,7 @@ async function run(t) {
     // RF1. The card folded to its title: the row opens by itself on its change, its count and its arrow at its right.
     await fold();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
-    check(opened(open1) && open1.title === '', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down, no hover on its head', open1);
+    check(opened(open1) && open1.title === '', 'with the card folded the row opens by itself: its count the one button in the tab order, aria-expanded true, its arrow down, the head out of the tab order with no hover', open1);
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
     check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
@@ -122,12 +132,13 @@ async function run(t) {
     await shot('claude-row-folds-01-edit-dark', { features: ['claude-row-folds'], part: C.EDITOR,
       expect: 'In a dark theme the row "Edit levels.py" open, "+1 −1" at its right and after it a thin grey caret pointing down; under the row its change, LEVEL = 3 removed and LEVEL = 4 added; at the foot of the log the card folded to its title "Make this edit to levels.py?" alone. Not: the row closed, an arrow missing after "+1 −1", or the card\'s change and answers drawn.' });
 
-    // RF2. Enter on the head shuts the row and Space opens it, the request still waiting.
-    check(await f.evaluate(focusHead, 'Edit') === true, 'the head takes the focus, so the keyboard reaches it', null);
-    await C.key(f, headOf('Edit'), 'Enter');
+    // RF2. Enter on the count shuts the row and Space opens it, the request still waiting; the head takes no focus.
+    check(await f.evaluate(focusHead, { tool: 'Edit', count: false }) === false, 'the head takes no focus, as the panel\'s', null);
+    check(await f.evaluate(focusHead, { tool: 'Edit', count: true }) === true, 'the count takes the focus, so the keyboard reaches the row', null);
+    await C.key(f, countOf('Edit'), 'Enter');
     const keyShut = await rowWhen('Edit', shut) || await row('Edit');
     check(shut(keyShut), 'Enter on it shuts the row: aria-expanded false, the arrow pointing right, the change not drawn, the request still waiting', keyShut);
-    await C.key(f, headOf('Edit'), 'Space');
+    await C.key(f, countOf('Edit'), 'Space');
     const keyOpen = await rowWhen('Edit', opened) || await row('Edit');
     check(opened(keyOpen), 'Space on it opens the row again, the request still waiting', keyOpen);
 
@@ -138,13 +149,15 @@ async function run(t) {
     await fold();
     const refolded = await rowWhen('Edit', opened) || await row('Edit');
     check(opened(refolded), 'folded again, the row is open again as it was left', refolded);
+    /* A click on the tool's name opens and shuts nothing, as the panel's head; the count's click after it shuts the row. */
     await C.tap(f, nameOf('Edit'));
+    await C.tap(f, countOf('Edit'));
     const userShut = await rowWhen('Edit', shut) || await row('Edit');
-    check(shut(userShut), 'a click on its head shuts it', userShut);
+    check(shut(userShut), 'a click on its name does nothing and one on its count shuts it', userShut);
     await fold();
     await rowWhen('Edit', held);
     await fold();
-    const staysShut = await rowWhen('Edit', (x) => freed(x) && x.expanded !== null) || await row('Edit');
+    const staysShut = await rowWhen('Edit', (x) => freed(x) && x.opens !== null) || await row('Edit');
     check(shut(staysShut), 'shut by the user, it stays shut when the card is unfolded and folded again', staysShut);
 
     // RF4. Allowed, the Edit runs and the Write asks.
@@ -186,7 +199,8 @@ async function run(t) {
     check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'the turn ends with its reply, and the page logs no error', ended && { broken: ended.broken, errors: ended.errors });
     check(C.fileText(folder, NEW.file) === NEW.content, 'the Write was made', C.fileText(folder, NEW.file));
     const wDone = await rowWhen('Write', (x) => !!x && !x.running && !x.held && !x.freed) || await row('Write');
-    check(!!wDone && !wDone.running && wDone.open && wDone.role === 'button', 'once run the Write\'s row is a plain row again, open as it was left', wDone);
+    check(!!wDone && !wDone.running && wDone.open && (wDone.fold ? wDone.fold.role === 'button' && wDone.fold.tabindex === '0' && wDone.role === null : wDone.role === 'button'),
+      'once run the Write\'s row is a plain row again, open as it was left, with its one button', wDone);
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});

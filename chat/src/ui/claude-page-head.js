@@ -10,7 +10,10 @@
  * The marks are drawn here in lines on a 16px square, as the panel's new look draws its own
  * (media/claude-page-head.css sizes and strokes them). The buttons keep the ids the page wires (media/chat.js).
  *
- * html(): the header's markup.
+ * html(): the header's markup. With { sideBar: true } it is the header of a page in the sidebar, as the panel's new
+ * look draws its own there: marked data-side-bar, with Bookmarks alone after the title, the view's title bar having the
+ * folder's other conversations and a new one (media/claude-side-head.css draws it, and only once the conversation has
+ * a title).
  */
 
 /* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. */
@@ -27,12 +30,15 @@ const PENCIL = '<path d="M3.25 12.75l.75-3 6.9-6.9a1.4 1.4 0 0 1 2 0l.25.25a1.4 
 
 const button = (id, mark, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${svg('head-mark', MARKS[mark])}</button>`;
 
-const acts = () => button('headMarks', 'bookmark', 'Bookmarks') + button('headHistory', 'history', 'Session history') + button('headNew', 'add', 'New session');
+const acts = (sideBar) => button('headMarks', 'bookmark', 'Bookmarks')
+  + (sideBar ? '' : button('headHistory', 'history', 'Session history') + button('headNew', 'add', 'New session'));
 
-function html() {
+const open = (sideBar) => `<header id="pageHead" class="cc-head"${sideBar ? ' data-side-bar' : ''}>`;
+
+function html({ sideBar = false } = {}) {
   const title = '<div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">'
     + `<span class="title-inner">Untitled</span>${svg('title-edit', PENCIL)}</button></div>`;
-  return `<header id="pageHead" class="cc-head">${title}<div class="page-acts">${acts()}</div></header>\n`;
+  return `${open(sideBar)}${title}<div class="page-acts">${acts(sideBar)}</div></header>\n`;
 }
 
 module.exports = { html, MARKS };

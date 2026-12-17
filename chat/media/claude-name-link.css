@@ -1,0 +1,14 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The file's name in a call's head on a Claude Code or OpenCode page while it is a link of its own (claude-name-link.js
+   marks it data-name-link), as the Claude Code panel's new look draws that link with the keyboard's focus: the page's
+   ring (--at-focus-outline) on its own edge, with a link's corners, underlined, as a Read's file name has it
+   (claude-read-row.css). */
+body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link[data-name-link]:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -1px;
+  border-radius: 4px;
+  text-decoration: underline;
+}

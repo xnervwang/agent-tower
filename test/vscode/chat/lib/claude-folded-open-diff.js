@@ -11,8 +11,9 @@
  * With the card open the row has no such button; folded, the button is there while the row's head is pointed at or
  * the change's box holds the focus from the keyboard: 24px square, its right edge 6px before the count's first figure
  * ("+1", "2"), in the count's ink and, pointed at itself, the text's. Pressed, or Enter on the change's box, it opens
- * the request's change, the request still waiting and the file as it was: the Edit's whole file before and after it
- * in a diff, the Write's text in an editor of its own. The row shut by the user has none; the card unfolded holds the
+ * the request's change, the request still waiting and the file as it was: the Edit's in the dialog over the page, as
+ * the panel's head button and box open it (chat/media/claude-diff-preview.js), no editor with it; the Write's text in
+ * an editor of its own. The row shut by the user has none; the card unfolded holds the
  * row again, with none. The Edit in a dark theme, the Write in a light one, which is put back.
  */
 const fs = require('fs');
@@ -80,6 +81,14 @@ const shows = (x) => present(x) && x.opacity === 1;
 const placed = (x) => !!x && !!x.button && !!x.state && x.first !== null && Math.abs(x.button.width - 24) <= NEAR && Math.abs(x.button.height - 24) <= NEAR
   && Math.abs(x.first - x.button.right - 6) <= NEAR && Math.abs((x.button.top + x.button.bottom) / 2 - (x.state.top + x.state.bottom) / 2) <= NEAR;
 
+/* In the page: the dialog of a change open over it, its title and its lines' words; null while none is open. */
+function dialogOf() {
+  const d = document.querySelector('.cc-preview-dim [role="dialog"]');
+  if (!d) return null;
+  const title = document.getElementById(d.getAttribute('aria-labelledby'));
+  return { title: title ? title.textContent : '', lines: [...d.querySelectorAll('.diff-text')].map((x) => x.textContent).join('\n') };
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
@@ -145,13 +154,14 @@ async function run(t) {
     const onIt = await when('Edit', (x) => shows(x) && x.ink === x.primary) || await read('Edit');
     check(!!onIt && onIt.ink === onIt.primary, 'pointed at itself it is in the text\'s colour', onIt && { ink: onIt.ink, primary: onIt.primary });
 
-    // FD3. Pressed: the request's change in a diff, the whole file before and after it; the request still waits.
+    // FD3. Pressed: the request's change in the dialog over the page, no editor with it; the request still waits.
     await closeTabs('levels.py (Claude');
     check(await C.tap(f, buttonOf('Edit')), 'Open diff takes the click', null);
-    const opened = await tabWhen('levels.py (Claude');
-    const made = LEVELS.before.replace(LEVELS.old, LEVELS.new);
-    check(!!opened && opened.length === 1 && opened[0].label === 'levels.py (Claude’s edit)' && opened[0].before === LEVELS.before && opened[0].after === made,
-      'it opens "levels.py (Claude’s edit)": the file as it is against the file with the edit made', opened);
+    const opened = await until(() => f.evaluate(dialogOf), 15000, 200);
+    check(!!opened && opened.title.startsWith('levels.py') && opened.lines.includes(LEVELS.old) && opened.lines.includes(LEVELS.new) && !(await tabsOf('levels.py (Claude')).length,
+      'it opens the dialog of the change, "levels.py" with LEVEL = 3 removed and LEVEL = 4 added, and no editor tab', opened);
+    await page.keyboard.press('Escape');
+    check(!!(await until(async () => ((await f.evaluate(dialogOf)) ? null : true), 5000, 100)), 'Escape closes the dialog', null);
     const after = await read('Edit');
     check(!!after && after.waits && after.freed && C.fileText(folder, LEVELS.file) === LEVELS.before, 'the request still waits and the file is as it was', after && { waits: after.waits, freed: after.freed });
 
@@ -164,17 +174,20 @@ async function run(t) {
     const byKeys = await read('Edit');
     check(!!focused && shows(byKeys), 'with the change\'s box holding the focus from the keyboard, Open diff shows', byKeys && { focused: !!focused, opacity: byKeys.opacity, display: byKeys.display });
     await page.keyboard.press('Enter');
-    const keyed = await tabWhen('levels.py (Claude');
-    check(!!keyed && keyed.length === 1 && keyed[0].before === LEVELS.before && keyed[0].after === made, 'Enter on the box opens that diff too', keyed);
+    const keyed = await until(() => f.evaluate(dialogOf), 15000, 200);
+    check(!!keyed && keyed.title.startsWith('levels.py') && !(await tabsOf('levels.py (Claude')).length, 'Enter on the box opens that dialog too', keyed);
+    await page.keyboard.press('Escape');
+    await until(async () => ((await f.evaluate(dialogOf)) ? null : true), 5000, 100);
     check(!!(await read('Edit')).waits && C.fileText(folder, LEVELS.file) === LEVELS.before, 'the request still waits', null);
 
     // FD5. Shut by the user the row has none; unfolded, the card holds the row, with none.
-    await C.tap(f, `${headOf('Edit')} .tool-name`);
+    /* The row folds by its count alone (claude-ended-fold.js), as the panel's. */
+    await C.tap(f, `${headOf('Edit')} > .tool-state`);
     const shutRow = await when('Edit', (x) => !!x && x.freed && !x.open) || await read('Edit');
     await pointHead('Edit');
     const shutPointed = await read('Edit');
-    check(!!shutRow && !shutRow.open && !!shutPointed && shutPointed.display === 'none', 'the row shut by a click on its head has no Open diff, pointed at or not', shutPointed && { open: shutPointed.open, display: shutPointed.display });
-    await C.tap(f, `${headOf('Edit')} .tool-name`);
+    check(!!shutRow && !shutRow.open && !!shutPointed && shutPointed.display === 'none', 'the row shut by a click on its count has no Open diff, pointed at or not', shutPointed && { open: shutPointed.open, display: shutPointed.display });
+    await C.tap(f, `${headOf('Edit')} > .tool-state`);
     await when('Edit', (x) => !!x && x.freed && x.open);
     await fold();
     const again = await when('Edit', (x) => !!x && x.held) || await read('Edit');

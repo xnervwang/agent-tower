@@ -1,0 +1,103 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The command menu the / button opens on a Claude Code or OpenCode page (media/claude-command-filter.js), as the Claude
+   Code panel's new look draws the one its button opens:
+   - the Filter commands… field across the top of the menu, 12px (--keyline) at its sides and 8px over and under its
+     words on the rows' line, with no fill and no corners, a line under it in the page's hairline that takes a
+     control's edge while the field has the focus; its words in the menu's strong ink, its placeholder in the menu's
+     quiet ink;
+   - in a high contrast theme the field a box 5px (--inset) in from the menu's edges and 4px over the list, 1px of the
+     strong hairline round it with corners of 6px, 4px over and under its words and 6px at their sides, its placeholder
+     in the quiet ink; its edge in the focus colour while no row is lit;
+   - the list under the field scrolls on its own, padded and barred as the menu is when "/" typed in the box opens it
+     (claude-command-rows.css, claude-command-sections.css), so the field stays in view;
+   - the / button pressed while the menu is open: a ghost button's fill under the pointer with the fill's edge inside
+     it; in a high contrast theme no fill and the dashed ring of the focus colour it has under the pointer.
+   After chat.css, claude-command-rows.css, claude-command-sections.css and claude-composer-footer.css, whose rules for
+   the menu and the button it replaces here. A Codex page keeps Codex's. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0 var(--inset, 5px);
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter]:not([data-words=""]) > .menu-list {
+  scrollbar-gutter: auto;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar {
+  width: calc(8px + var(--bar-reach, 0px));
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-track {
+  margin-block: 8px;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-left-width: calc(2px + var(--bar-reach, 0px));
+  border-radius: calc(4px + var(--bar-reach, 0px)) 4px 4px calc(4px + var(--bar-reach, 0px)) / 4px;
+  background-clip: padding-box;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+    border-color: Canvas;
+  }
+}
+
+body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 8px var(--keyline, 12px);
+  border: none;
+  border-bottom: 1px solid var(--at-hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cc-menu-strong);
+  font: inherit;
+  line-height: calc(1em + 5px);
+  outline: none;
+}
+body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:is(:focus, :focus-visible) {
+  border-bottom-color: var(--cc-control-border);
+  outline: none;
+}
+body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter::placeholder {
+  color: var(--cc-menu-quiet);
+  opacity: 1;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter {
+  margin: var(--inset, 5px) var(--inset, 5px) 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 6px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter::placeholder {
+  color: var(--cc-quiet);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"]) {
+  border-color: var(--at-accent);
+}
+
+body:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"] {
+  background: var(--cc-ghost-hover);
+  box-shadow: inset 0 0 0 1px var(--cc-fill-border);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"] {
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"]:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}

@@ -28,7 +28,10 @@ function pageHtml(engine) {
 const welcomeOf = (html) => (/\n<div id="welcome">[^\n]*\n/.exec(html) || [''])[0].trim();
 
 test("every agent's empty page has a wordmark of its own mark and its name, and holds every agent's mark for the rows", () => {
-  for (const [engine, name, piece] of [['claude', 'Claude Code', '<path d="M4.709 15.955'],
+  const claude = welcomeOf(pageHtml('claude'));
+  assert.match(claude, /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-graphic" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none"><path d="M4\.65938 16\.2682[^"]*" fill="#D97757"\/>[\s\S]*?<\/svg><\/div><p>/, 'claude: the drawn wordmark, its star in Claude orange, then the line');
+  assert.ok(!/wordmark-name/.test(claude), 'claude: no written name beside it');
+  for (const [engine, name, piece] of [
     ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
     const w = welcomeOf(pageHtml(engine));
     const mark = /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">([^<]*)<\/span><\/div><p>/.exec(w);

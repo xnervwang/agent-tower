@@ -167,7 +167,7 @@ test('on a Claude Code or OpenCode page your words draw a file named with an @ a
   assert.match(PAGE, /box\.append\(entry\.att, fold, entry\.less\);/);
   assert.doesNotMatch(PAGE, /box\.append\(fold, entry\.less, entry\.att\)/, 'a Codex page too');
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/);
-  const words = /function userWords\(text\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  const words = /function userWords\(text, shaped = true\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(words, /if \(AGENT !== 'Codex'\) \{\n\s*for \(const m of P\.userMentions\(s\)\) if \(!marks\.some\(\(c\) => c\.code && m\.start < c\.end && c\.start < m\.end\)\) marks\.push\(m\);/,
     'only beside Codex\'s page, and not in `code`');
   assert.match(PAGE, /const chip = target\.closest\('\.msg\.user \.mention-chip'\);\n\s*if \(chip && chip\.dataset\.path\) \{ api\.postMessage\(\{ type: 'openFile', path: chip\.dataset\.path, line: Number\(chip\.dataset\.line\) \|\| 0, col: 0 \}\); return; \}/);

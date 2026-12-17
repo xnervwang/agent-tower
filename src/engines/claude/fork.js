@@ -9,7 +9,8 @@
  * its program resumes (--resume <copy>), and rewinds work on the copy's own checkpoints.
  *
  * The copy holds the conversation's active chain from its first record up to and with the record it goes on from (the
- * last user or assistant record before the message it is made before, else the conversation's last one), each record
+ * last user or assistant record before the message it is made before, else the conversation's last one, or what a
+ * command the program ran by itself printed after it), each record
  * under a new uuid and joined to the new uuid of the record before it on the chain, and saying where it came from
  * (forkedFrom). The other records an assistant message was split into, and the tool results that answer it, come with
  * it; a compaction's preserved messages come with its boundary when they lie before that record. A trailing compaction
@@ -54,6 +55,14 @@ const PLAN_WORDS = [
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const timeOf = (r) => new Date(r && r.timestamp).getTime();
 const isTurn = (r) => r.type === 'user' || r.type === 'assistant';
+/* What a command the program ran by itself (/rename, /model) printed, when it printed anything: the panel shows that as
+   a reply of its own, so a copy of the whole conversation goes on to it. */
+const OUTPUT = /^<(local-command-std(?:out|err))>([\s\S]*)<\/\1>$/;
+const printed = (r) => {
+  if (r.type !== 'system' || r.subtype !== 'local_command' || typeof r.content !== 'string') return false;
+  const m = OUTPUT.exec(r.content);
+  return !!m && m[2].replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').trim() !== '';
+};
 
 /* Every record of `file` that parses, in file order. */
 async function readRecords(file) {
@@ -400,7 +409,8 @@ function anchorBefore(byUuid, before) {
  * it. opts:
  *   before       the uuid of a typed message: the copy ends before it, with the last user or assistant record above it
  *   at           without `before` (or with one the transcript does not have): the uuid of the record the copy ends with
- *                ('' with neither: the conversation as it is, to its last user or assistant record)
+ *                ('' with neither: the conversation as it is, to its last user or assistant record, or the output
+ *                of a command the program ran by itself after it, as Claude Code's panel forks at its last message)
  *   title        the original's title, '' for none; custom whether the user gave it
  *   takesPlace   the copy takes the original's place (a rewind): it keeps the title, the plan name, the scheduled
  *                tasks and the worktree
@@ -425,7 +435,7 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   let f = chainOf(latest, messages);
   let t = before && messages.has(before) ? anchorBefore(messages, before) : at;
   if (before && messages.has(before) && !t) return null;
-  if (!t) { const last = [...f].reverse().find((r) => isTurn(r) && r.isSidechain !== true); t = last ? last.uuid : ''; }
+  if (!t) { const last = [...f].reverse().find((r) => (isTurn(r) || printed(r)) && r.isSidechain !== true); t = last ? last.uuid : ''; }
   if (t) {
     const side = d.filter((r) => !r.isSidechain);
     const lastTurn = [...f].reverse().find(isTurn) || latest;

@@ -562,6 +562,13 @@ const shareWindow = (s, turn) => {
   const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
   return own > 0 ? own : turn.contextWindow;
 };
+/* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
+   Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
+   the agent reports one, a call waits for it (callShares), as Claude Code Plus writes no share without a window. */
+const callWindow = (s, turn) => {
+  const w = shareWindow(s, turn);
+  return turn.windowGuessed && w === turn.contextWindow ? 0 : w;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -645,7 +652,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, callWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -701,10 +708,10 @@ function figuresPatch(s, id, figures) {
    (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
-  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0) || !(callWindow(s, turn) > 0)) return s;
   for (const it of s.items) {
     if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
-    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, callWindow(s, turn)) }, s.engine);
     s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
@@ -1047,6 +1054,7 @@ function startTurn(s, id, at, effort) {
       effort: typeof effort === 'string' ? effort : '',
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
+      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && reportedFirst(s),
       tools: {},
       others: [],
       costUsd: 0,
@@ -1173,6 +1181,25 @@ function hushTurn(s, id) {
   return s;
 }
 
+/*
+ * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
+ * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn),
+ * as Claude Code Plus times a reply from the latest prompt before it. A Claude Code message shows the time the program
+ * recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the moment the turn
+ * began here; a conversation drawn again from its transcript begins the turn at that recorded time, so the duration
+ * reads the same before and after. A turn no message of its own began, and a Codex turn, count from when it began.
+ */
+function turnFrom(s, turn, end) {
+  if (s.engine === 'codex') return turn.startedAt;
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it) continue;
+    if (it.kind === 'figures' && it.turn !== turn.id) break;
+    if (it.kind === 'user' && it.turn === turn.id && it.at > 0 && it.at <= end) return it.at;
+  }
+  return turn.startedAt;
+}
+
 function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
@@ -1230,7 +1257,7 @@ function endTurn(s, ev, at) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const figures = {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
-    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
+    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turnFrom(s, turn, at)),
     contextUsed: used || 0,
     contextWindow: shareWindow(s, turn),
     contextPct: contextPct(used, shareWindow(s, turn)),
@@ -1764,9 +1791,9 @@ function todoSummary(todos) {
    that a row still finds its file at their start, however deep the folder the file is in. */
 const FILE_PATH_MAX = 1024;
 
-/* The file a call reads or writes: { path, line? }. */
+/* The file a call reads or writes: { path, line? }; a notebook a Claude Code NotebookEdit edits is its file too. */
 function fileOf(input, change) {
-  const where = input && typeof input === 'object' ? pick(input, PATH_KEYS) : undefined;
+  const where = input && typeof input === 'object' ? pick(input, [...PATH_KEYS, 'notebook_path']) : undefined;
   const p = where || (change && change.path) || '';
   if (!p || p.length > FILE_PATH_MAX || /[\n\0]/.test(p)) return null;
   const from = input && Number(input.offset);
@@ -2751,6 +2778,7 @@ function reduce(s, ev, now) {
           turn: {
             ...s.turn,
             contextWindow: win || s.turn.contextWindow,
+            ...(win ? { windowGuessed: false } : {}),
             contextUsed: used,
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
@@ -2795,12 +2823,16 @@ function reduce(s, ev, now) {
           waitMs: typeof ev.waitMs === 'number' ? ev.waitMs : 0,
           error: errorText(ev.error, s.engine),
           at,
-          /* What Codex says of its reconnects, for its page's line in the timeline: of how many attempts, whether its
-             server is busy, the details it gave and its own words. */
+          /* Of how many attempts, which Claude Code says too; and what Codex says of its reconnects, for its page's
+             line in the timeline: whether its server is busy, the details it gave and its own words. */
           ...('maxAttempts' in ev ? { maxAttempts: Number.isFinite(ev.maxAttempts) ? ev.maxAttempts : null } : {}),
           ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
           ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
           ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
+          /* Why Claude Code retries, and whether it says when the retried request goes out, for the page's spinner
+             row and its note under it (media/retry-note.js). */
+          ...(typeof ev.reason === 'string' && ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.hears === true ? { hears: true } : {}),
         },
       };
 
@@ -2848,7 +2880,8 @@ function reduce(s, ev, now) {
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
-        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
+        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
+          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
          conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */

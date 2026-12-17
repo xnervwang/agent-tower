@@ -193,6 +193,16 @@ body:not([data-agent="Codex"]) .map-top > .map-dot {
 body:not([data-agent="Codex"]) .map-top > .map-dot + .map-title {
   margin-left: 4px;
 }
+/* A background task's title in its details is the whole description its call was given: wrapped, a word longer than
+   the line broken, at most three lines, as the Claude Code panel's new look draws a card's title. */
+body:not([data-agent="Codex"]) .map-top > .map-task-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 body:not([data-agent="Codex"]) .map-body {
   margin: 3px -13px -16px -8px;
   padding: 0 5px 16px 8px;

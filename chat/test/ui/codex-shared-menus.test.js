@@ -47,7 +47,7 @@ const PAGE = [{ name: 'new', description: 'Start a blank chat in the same worksp
   { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' },
   { name: 'instructions', description: "Open this folder's AGENTS.md, made empty if there is none", icon: 'book' },
   { name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
-  { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
+  { name: 'copy', description: 'Copy the last response to clipboard (/copy 2 for the one before)', icon: 'copy', args: true, over: true },
   { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true },
   { name: 'plan', description: 'Turn plan mode on', icon: 'checklist' }, { name: 'ide', description: 'Include context from your IDE', icon: 'code' }];
 const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:${c.action ? c.label : c.name}`);

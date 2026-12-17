@@ -55,7 +55,7 @@ async function run(t) {
     const opened = await until(async () => { const x = await C.diffLabels(call); return x.includes(tab('alpha.txt')) ? x : null; }, 10000, 300);
     check(JSON.stringify(opened) === JSON.stringify([tab('alpha.txt')]), "the first request's diff is the one open", opened || await C.diffLabels(call));
     await shot('cards-late-01-waiting', { features: ['claude-late-requests'],
-      expect: 'Left, the Claude Code chat tab with two cards still waiting, "Make this edit to alpha.txt?" (it may be scrolled partly out of view at the top) and "Make this edit to beta.txt?", each with "#from subagent Bump …", its answers and View diff; under them the message "[turn:echo] Anything new?" and its reply "Anything new?", a turn that ended while the two wait. Right, the diff "alpha.txt · Claude Code" with its bar "Accept or reject this change".' });
+      expect: 'Left, the Claude Code chat tab with two cards still waiting, "Make this edit to alpha.txt?" (it may be scrolled partly out of view at the top) and "Make this edit to beta.txt?", each with "#from subagent Bump …" and its answers, with no "View diff" line under them; under them the message "[turn:echo] Anything new?" and its reply "Anything new?", a turn that ended while the two wait. Right, the diff "alpha.txt · Claude Code" with its bar "Accept or reject this change".' });
 
     // TL2. Yes on alpha's card, after those turns ended.
     if (alpha) await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${alpha.request}"]`);
