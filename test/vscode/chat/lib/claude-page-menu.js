@@ -170,6 +170,18 @@ async function run(t) {
       .map((r) => r.cssText).filter((t) => /terminal-uri-icon-/.test(t)).map((t) => t.slice(0, 260)));
     const probe = async () => {
       const out = { rulesFirst: await dyn() };
+      try {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('DOM.enable');
+        await cdp.send('CSS.enable');
+        const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+        const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.tabs-container .tab .monaco-icon-label.terminal-tab' });
+        const m = await cdp.send('CSS.getMatchedStylesForNode', { nodeId });
+        const before = (m.pseudoElements || []).filter((x) => x.pseudoType === 'before').flatMap((x) => x.matches || []);
+        out.cdp = before.map((x) => ({ sel: x.rule.selectorList.text.slice(0, 200), origin: x.rule.origin,
+          props: x.rule.style.cssProperties.filter((c) => /^(background|background-image|content|display)$/.test(c.name)).map((c) => `${c.name}: ${c.value}${c.important ? ' !important' : ''}`) }))
+          .filter((x) => x.props.length);
+      } catch (e) { out.cdp = String(e && e.message); }
       for (const [tag, opts] of [['shell, focus', { location: { viewColumn: -2, preserveFocus: false } }], ['program, focus', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2, preserveFocus: false } }],
         ['program, beside', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2 } }]]) {
         await call(`const t = vscode.window.createTerminal({ name: arg[0], iconPath: vscode.Uri.file(arg[1]), isTransient: true, ...arg[2] }); t.show(false);
