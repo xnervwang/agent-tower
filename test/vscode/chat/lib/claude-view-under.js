@@ -212,9 +212,10 @@ async function run(t) {
     await layout(share, 1);
     const sentWrite = await k.send(f, log, DIFF_TURN);
     check(sentWrite && !!(await k.readIn(log, (w) => w.startsWith(DIFF_TURN))), 'the second message goes to the stand-in program', sentIn(log));
-    /* The write's card lists 360 under 400 alone only while it or its change is over, as the panel's card does. */
-    const writeSteps = (y) => { const s = stepsFor(y.view, y.size).filter((v) => v !== 360 || y.view < 360); return s[s.length - 1] === 400 && y.over ? [...s, 360] : s; };
-    const isWrite = (y) => !!y && y.view > 0 && y.under !== null && y.under === writeSteps(y).join(' ');
+    /* The write's card under 400 alone lists 360 too when it was over as its steps were listed, as the panel's card does;
+       once under 360 it may no longer be over, so either list is its view's. */
+    const writeSteps = (y) => { const s = stepsFor(y.view, y.size).filter((v) => v !== 360 || y.view < 360); return s[s.length - 1] === 400 ? [s, [...s, 360]] : [s]; };
+    const isWrite = (y) => !!y && y.view > 0 && y.under !== null && writeSteps(y).some((s) => y.under === s.join(' '));
     const wrote = await until(async () => (isWrite(await f.evaluate(readWrite)) ? true : null), 30000, 300);
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
