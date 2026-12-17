@@ -18,8 +18,12 @@
  *       the end of the name's line, what the call works on after them; Request stays at the end of the first line.
  *   CH3 Request opened: no IN and no OUT in sight, both still read out; the input a field to a line, the names in the
  *       page's font and the quiet ink, the values in one column 2ch past the longest name, in the panel's primary ink,
- *       no colon; a copy of the input has a tab between a name and its value; Request's caret 2px under the row's
+ *       no colon; a copy of the input has a name, a space and its value on a line; Request's caret 2px under the row's
  *       words' top.
+ *   CH4 a second turn (helper/stand-in-turns/claude-call-fields.js): a name of 17 to 28 plain ASCII characters stands
+ *       in the column on a wide page, a longer one and one not plain ASCII run into their value's line; an input of 62
+ *       fields shows its first 4 over "56 more fields" and Open in editor, the count unfolding the first 60 and an
+ *       ellipsis, then reading Show less, which folds them again.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the rows' widths
  * and the channel setting are put back.
  */
@@ -88,26 +92,31 @@ function readHeads() {
   };
 }
 
-/* In the page: the MCP call's input and result under its Request, once it is open. Null until it is. */
-function readRequest() {
+/* In the page: the input and result under the Request of the `at`-th MCP call's row of the log (the last for -1), once
+   it is open. Null until it is. */
+function readRequest(at = -1) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0,0,0,0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3]]; };
-  const first = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const r = [...rg.getClientRects()].find((x) => x.width > 0); return r ? { left: r.left, right: r.right, top: r.top } : null; };
-  const rows = [...document.querySelectorAll('.tool.mcp-row.req-open:not(.diag-row)')].filter((r) => r.getClientRects().length);
-  const el = rows[rows.length - 1];
-  if (!el) return null;
+  const box = (n) => { if (!n) return null; const rg = document.createRange(); rg.selectNodeContents(n); const r = [...rg.getClientRects()].find((x) => x.width > 0); return r ? { left: r.left, right: r.right, top: r.top } : null; };
+  const rows = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].filter((r) => r.getClientRects().length);
+  const el = rows[at < 0 ? rows.length + at : at];
+  if (!el || !el.classList.contains('req-open')) return null;
   const inBox = el.querySelector(':scope > .tool-body > .tool-in');
   const outBox = el.querySelector(':scope > .tool-body > .tool-out');
   const pre = inBox && inBox.querySelector('pre[data-fields]');
   if (!pre || inBox.hidden) return null;
   const label = (b) => { const l = b && b.querySelector(':scope > .tool-row-label'); return l ? { text: l.textContent, width: l.getBoundingClientRect().width, clip: getComputedStyle(l).clipPath } : null; };
   const mono = (() => { const s = document.createElement('span'); s.style.cssText = 'position:absolute;white-space:pre'; s.textContent = '00'; pre.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })();
-  const fields = [...pre.querySelectorAll(':scope > .field')].map((f) => {
-    const n = f.querySelector('.field-name'), v = f.querySelector('.field-value');
-    return { name: n.textContent, value: v.textContent, nameBox: first(n), valueBox: first(v), nameInk: rgba(getComputedStyle(n).color), valueInk: rgba(getComputedStyle(v).color), nameFont: getComputedStyle(n).fontFamily, valueFont: getComputedStyle(v).fontFamily };
+  const fields = [...pre.querySelectorAll(':scope > .field:not(.field-more)')].map((f) => {
+    const n = f.querySelector('.field-name');
+    const words = n.firstElementChild;
+    const value = f.lastChild && f.lastChild.nodeType === 3 ? f.lastChild : null;
+    return { name: words.textContent, value: value ? value.textContent : '', shown: f.getClientRects().length > 0, past: f.hasAttribute('data-past'),
+      nameBox: box(words), valueBox: box(value), nameInk: rgba(getComputedStyle(n).color), valueInk: rgba(getComputedStyle(f).color), nameFont: getComputedStyle(words).fontFamily };
   });
+  const foot = inBox.querySelector(':scope > .in-foot');
   const sel = getSelection();
   sel.removeAllRanges();
   const rg = document.createRange();
@@ -116,6 +125,8 @@ function readRequest() {
   const copied = sel.toString();
   sel.removeAllRanges();
   return { inLabel: label(inBox), outLabel: label(outBox), outText: outBox ? outBox.textContent : '', mono, fields, copied, text: pre.textContent,
+    more: !!pre.querySelector(':scope > .field-more') && pre.querySelector(':scope > .field-more').getClientRects().length > 0,
+    foot: foot && !foot.hidden ? [...foot.children].map((b) => b.textContent) : null,
     pageFont: (() => { const p = document.createElement('div'); p.style.fontFamily = 'var(--at-page-font)'; document.body.append(p); const v = getComputedStyle(p).fontFamily; p.remove(); return v; })() };
 }
 
@@ -193,7 +204,7 @@ async function run(t) {
       // CH3. Request opened, once, in the first theme.
       if (kind === 'dark') {
         await f.click('#log .tool.mcp-row:not(.diag-row) .tool-request');
-        const r = await until(() => f.evaluate(readRequest), 10000, 100);
+        const r = await until(() => f.evaluate(readRequest, -1), 10000, 100);
         if (check(!!r, `${kind}: Request opens the MCP call's input as fields`, r)) {
           for (const [what, l] of [['IN', r.inLabel], ['OUT', r.outLabel]]) {
             check(!!l && l.text === what && l.width <= 1 && l.clip === 'inset(50%)', `${kind}: no ${what} in sight, ${what} still read out`, l);
@@ -205,7 +216,7 @@ async function run(t) {
             `${kind}: the values are in one column 2ch past the longest name`, { fields: r.fields.map((x) => [x.nameBox, x.valueBox]), twoCh: r.mono });
           check(r.fields.every((x) => same(x.nameInk, v.quiet) && x.nameFont === r.pageFont && same(x.valueInk, v.primary)),
             `${kind}: the names are in the page's font and the quiet ink, the values in the panel's primary ink`, { fields: r.fields.map((x) => [x.nameInk, x.nameFont, x.valueInk]), quiet: v.quiet, primary: v.primary, pageFont: r.pageFont });
-          check(r.copied === 'query\tgroceries\nregion\tus-west\nlimit\t3', `${kind}: a copy of the input has a name and its value on a line, a tab between them`, r.copied);
+          check(r.copied === 'query groceries\nregion us-west\nlimit 3', `${kind}: a copy of the input has a name, a space and its value on a line`, r.copied);
           check(r.outText.includes('rate: 0.07'), `${kind}: the result is under the input`, r.outText);
           const h = await f.evaluate(readHeads);
           check(!!h && !!h.mcp.caret && near(h.mcp.caret.top - h.mcp.nameLines[0].top, 2), `${kind}: Request's caret is 2px under the top of the row's words`, h && { caret: h.mcp.caret, name: h.mcp.nameLines[0] });
@@ -213,6 +224,38 @@ async function run(t) {
           await f.evaluate(() => { const x = document.querySelector('#log .tool.mcp-row'); if (x) (x.previousElementSibling || x).scrollIntoView({ block: 'start' }); });
           await shot('claude-call-heads-03-request-dark', { features: ['claude-call-heads'], part: EDITOR,
             expect: 'The MCP row "Rates MCP · lookup rate groceries" with "Request" and a caret turned down at its right; under it one box: three lines "query groceries", "region us-west", "limit 3" with the names in grey proportional type and the values in brighter monospace lined up in one column, a thin line, then "category: groceries", "rate: 0.07", "currency: USD" in the reply\'s proportional font. No grey "IN" or "OUT" on the box\'s left, no colon after the names.' });
+        }
+        // CH4. Names too long for the column, and an input of more fields than the panel lists.
+        const before = await f.evaluate(() => document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)').length);
+        const sent = await k.send(f, log, '[turn:claude-call-fields] fields');
+        const all = await until(async () => { const x = await f.evaluate(() => ({ n: document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)').length, idle: document.body.dataset.status === 'idle' })); return sent && x.idle && x.n >= before + 4 ? x.n : null; }, 60000, 300);
+        if (check(!!all, `${kind}: the second turn draws four more MCP calls`, all)) {
+          for (const at of [all - 2, all - 1]) {
+            await f.evaluate((i) => { const r = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')][i]; r.scrollIntoView({ block: 'center' }); r.querySelector('.tool-request').click(); }, at);
+          }
+          const names = await until(() => f.evaluate(readRequest, all - 2), 10000, 100);
+          if (check(!!names && names.fields.length === 4, `${kind}: the input of four fields lists them all`, names)) {
+            const [q, wide, far, odd] = names.fields;
+            check(!q.past && wide.past && far.past && odd.past && near(wide.valueBox.left, q.valueBox.left),
+              `${kind}: a name of 17 to 28 plain ASCII characters stands in the column where the page is wide, its value in the column`, { q, wide });
+            check(far.valueBox.left > far.nameBox.right && far.valueBox.left > q.valueBox.left + 20 && odd.valueBox.left < q.valueBox.left - 20 && odd.valueBox.left > odd.nameBox.right,
+              `${kind}: a longer name, and one not plain ASCII, run into their values' line, out of the column`, { far, odd, q });
+          }
+          const lots = await until(() => f.evaluate(readRequest, all - 1), 10000, 100);
+          if (check(!!lots && lots.fields.length === 60, `${kind}: an input of 62 fields lists the first 60`, lots && lots.fields.length)) {
+            check(lots.fields.filter((x) => x.shown).length === 4 && !lots.more && JSON.stringify(lots.foot) === JSON.stringify(['56 more fields', 'Open in editor']),
+              `${kind}: it shows the first 4 over "56 more fields" and Open in editor`, { shown: lots.fields.filter((x) => x.shown).map((x) => x.name), foot: lots.foot });
+            await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop(); r.scrollIntoView({ block: 'start' }); });
+            await pointerAway(page, f, until);
+            await shot('claude-call-heads-05-fields-dark', { features: ['claude-call-heads'], part: EDITOR,
+              expect: 'Two MCP rows "Rates MCP · lookup rate" open under Request: the first box lists "query groceries" and "include_archived_rates true" with their values in one column, "a_name_far_too_long_for_any_column x" with its value right after the long name, and "r\u00e9gion ouest" with its value right after the name; the second lists "field1 value 1" to "field4 value 4" over "56 more fields" with a caret at the left and "Open in editor" at the right. No colon after any name.' });
+            await f.evaluate(() => [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop().querySelector('.in-foot .out-more').click());
+            const open = await until(async () => { const x = await f.evaluate(readRequest, all - 1); return x && x.fields.every((y) => y.shown) ? x : null; }, 5000, 100);
+            check(!!open && open.more && open.foot && open.foot[0] === 'Show less', `${kind}: its count unfolds all 60 and the ellipsis, and reads Show less`, open && { foot: open.foot, more: open.more });
+            await f.evaluate(() => [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop().querySelector('.in-foot .out-more').click());
+            const shut = await until(async () => { const x = await f.evaluate(readRequest, all - 1); return x && x.fields.filter((y) => y.shown).length === 4 ? x : null; }, 5000, 100);
+            check(!!shut && shut.foot && shut.foot[0] === '56 more fields', `${kind}: Show less folds them again`, shut && shut.foot);
+          }
         }
       }
       if (kind === 'light') {

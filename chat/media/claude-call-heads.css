@@ -109,9 +109,10 @@ body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-requ
 /* An MCP call's input under its Request and what the call got, in the one box they share (the line between them
    stays): no IN and no OUT in sight, both still read out, each part 6px above and below and 10px at the sides inside
    the edge, as the panel's new look draws them; the result as it is while Request is folded (claude-call-box.css). An
-   input of plain fields (claude-call-heads.js fields) is a field to a line: the names in a column as wide as the
-   longest and 2ch, in the page's font and the quiet ink, then each value in the box's font and the panel's primary
-   ink, no colon between; a copy has a tab between a name and its value. */
+   input that is an object (claude-call-heads.js fields) is a field to a line: the names in a column as wide as the
+   longest of up to 16 characters and 2ch, or of up to 28 where the page is wide enough (--names, --all-names, the
+   panel's own reckoning), in the page's font and the quiet ink, then each value in the box's font and the panel's
+   primary ink, no colon between. */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) {
   padding: 6px 10px;
 }
@@ -134,24 +135,58 @@ body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row).req-open > .tool-bo
   line-height: 1.5;
 }
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] {
-  display: table;
-  width: 100%;
-  border-spacing: 0;
   color: var(--cc-primary, var(--at-ink-read));
 }
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field {
-  display: table-row;
+  --column: max(clamp(0px, (100vw - 120px - var(--names) - 12ch) * 999, var(--names)), clamp(0px, (100vw - 120px - var(--all-names) - 30ch) * 999, var(--all-names)));
+  display: block;
+  min-height: 1lh;
+  padding-left: var(--column);
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[hidden] {
+  display: none;
 }
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-name {
-  display: table-cell;
-  width: 0;
+  float: left;
+  min-width: var(--column);
+  margin-left: calc(-1 * var(--column));
   white-space: pre;
   color: var(--cc-quiet, var(--at-ink-quiet));
-  font-family: var(--at-page-font);
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-value {
-  display: table-cell;
-  padding-left: 2ch;
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-name > span {
+  font-family: var(--at-page-font);
+  line-height: 1;
+  unicode-bidi: isolate;
+}
+/* A name too long for the column, or not plain ASCII, runs into its value's line; one of WIDE characters at most
+   still takes the column's room where it fits. */
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past] > .field-name {
+  display: inline;
+  float: none;
+  white-space: inherit;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name {
+  display: inline-block;
+  white-space: pre;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name > span {
+  white-space: pre-wrap;
+}
+/* The count of the fields an input of more than LISTED folds, and Open in editor, under its first fields, as under a
+   long output (chat.css .out-foot). */
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in:has(> .in-foot:not([hidden])) {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in > .in-foot {
+  flex: 1 0 100%;
+  margin-top: 1px;
+}
+/* The count's words at the fields' left edge, its padding outside it, as the panel's. */
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in > .in-foot > .out-more {
+  margin-left: -4px;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in > .in-foot[hidden] {
+  display: none;
 }
 
 /* Request's caret 1px lower than the middle of its block, where the panel's sits. */

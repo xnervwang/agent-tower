@@ -2835,6 +2835,8 @@
   /* A failed command's and an MCP call's words as one run, what an MCP call works on in a part of its own, as the
      Claude Code panel's new look writes them on a Claude Code or OpenCode page (claude-call-heads.js). */
   const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
+  /* The measure of the names of an MCP call's input (HD.nameWidth), made the first time one is listed. */
+  let nameWidth = null;
   /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
      the programs of a command of several parts marked (claude-shell-words.js). */
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
@@ -7830,8 +7832,12 @@
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
-          /* An MCP call's input under its Request is a field to a line, as the panel lists it (HD.fields). */
-          if (HD && mcp && prompt == null) HD.fields(entry.inPre, item.input, document);
+          /* An MCP call's input under its Request is a field to a line, as the panel lists it, with Open in editor
+             under a long one (HD.fields). */
+          if (HD && mcp && prompt == null) {
+            if (!nameWidth) nameWidth = HD.nameWidth(document);
+            HD.fields(entry.inPre, item.input, document, { measure: nameWidth, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+          }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }

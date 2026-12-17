@@ -36,6 +36,15 @@ function fakeDoc() {
     createElement(tag) {
       const e = {
         nodeType: 1, tagName: tag.toUpperCase(), ownerDocument: doc, attrs: new Map(), dataset: {}, children: [], parentElement: null, hidden: false, className: '', title: '',
+        style: { props: new Map(), setProperty(k, v) { this.props.set(k, v); } }, listeners: new Map(),
+        addEventListener(type, fn) { this.listeners.set(type, fn); },
+        click() { const fn = this.listeners.get('click'); if (fn) fn({ stopPropagation() {} }); },
+        get classList() {
+          const e = this;
+          const list = () => e.className.split(' ').filter(Boolean);
+          return { contains: (k) => list().includes(k), add: (k) => { if (!list().includes(k)) e.className = [...list(), k].join(' '); },
+            remove: (k) => { e.className = list().filter((x) => x !== k).join(' '); }, toggle(k, on) { if (on) this.add(k); else this.remove(k); return !!on; } };
+        },
         setAttribute(k, v) { this.attrs.set(k, String(v)); },
         hasAttribute(k) { return this.attrs.has(k); },
         removeAttribute(k) { this.attrs.delete(k); if (k === 'title') this.title = ''; },
@@ -54,8 +63,11 @@ function fakeDoc() {
         },
         querySelector(sel) {
           if (sel === '[data-odd]') return this.children.find((c) => c.nodeType === 1 && c.hasAttribute('data-odd')) || null;
-          const m = /^:scope > \.([\w-]+)$/.exec(sel);
-          if (m) return this.children.find((c) => c.nodeType === 1 && c.className.split(' ').includes(m[1])) || null;
+          const has = (c, list) => c.nodeType === 1 && list.every((k) => c.className.split(' ').includes(k));
+          const m = /^:scope > ((?:\.[\w-]+)+)$/.exec(sel);
+          if (m) return this.children.find((c) => has(c, m[1].slice(1).split('.'))) || null;
+          const d = /^((?:\.[\w-]+)+)$/.exec(sel);
+          if (d) { const list = d[1].slice(1).split('.'); const walk = (e) => { for (const c of e.children || []) { if (has(c, list)) return c; const x = c.nodeType === 1 ? walk(c) : null; if (x) return x; } return null; }; return walk(this); }
           throw new Error(`fake querySelector: ${sel}`);
         },
       };
@@ -128,26 +140,59 @@ test('together() keeps the tool\'s words together while they are TOGETHER charac
   assert.equal('beside' in lead.dataset, false);
 });
 
-test('fields() writes an input of plain fields a field to a line, name and value apart, and leaves any other as it is', () => {
+test('fields() writes an input a field to a line, its name, a space and its value, and leaves any other as it is', () => {
   const doc = fakeDoc();
   const pre = doc.createElement('pre');
-  assert.equal(HD.fields(pre, JSON.stringify({ query: 'groceries', region: 'us-west', limit: 3, on: true, x: null }), doc), true);
-  assert.deepEqual(pre.children.map((f) => [f.className, f.children.map((c) => [c.className, c.textContent])]), [
-    ['field', [['field-name', 'query'], ['field-value', 'groceries']]],
-    ['field', [['field-name', 'region'], ['field-value', 'us-west']]],
-    ['field', [['field-name', 'limit'], ['field-value', '3']]],
-    ['field', [['field-name', 'on'], ['field-value', 'true']]],
-    ['field', [['field-name', 'x'], ['field-value', 'null']]],
-  ]);
+  const input = { query: 'groceries', limit: 3, on: true, x: null, nested: { a: 1 }, blank: ' ', lines: 'one\ntwo' };
+  assert.equal(HD.fields(pre, JSON.stringify(input), doc), true);
+  const words = (f) => f.children.map((c) => c.textContent).join('');
+  assert.deepEqual(pre.children.map(words), ['query groceries', 'limit 3', 'on true', 'x null', 'nested {"a":1}', 'blank " "', 'lines one\ntwo'],
+    'a value that is not text, or only blanks, is its JSON; text is as it is');
+  assert.deepEqual(pre.children.map((f) => [f.className, f.children[0].className, f.children[0].children[0].textContent]).slice(0, 1), [['field', 'field-name', 'query']]);
   const first = pre.children;
-  HD.fields(pre, JSON.stringify({ query: 'groceries', region: 'us-west', limit: 3, on: true, x: null }), doc);
+  HD.fields(pre, JSON.stringify(input), doc);
   assert.equal(pre.children, first, 'the same input is not written again');
   const other = doc.createElement('pre');
-  other.textContent = '{"a":{"b":1}}';
-  assert.equal(HD.fields(other, '{"a":{"b":1}}', doc), false, 'a field that is not one line of plain words');
-  assert.equal(other.textContent, '{"a":{"b":1}}');
-  assert.equal(HD.plainFields('{"a":"one\\ntwo"}'), null, 'a value of two lines');
-  assert.equal(HD.plainFields('[1,2]'), null, 'not an object');
+  other.textContent = '[1,2]';
+  assert.equal(HD.fields(other, '[1,2]', doc), false, 'not an object');
+  assert.equal(other.textContent, '[1,2]');
+  assert.equal(HD.plainFields('{"a":"' + 'x'.repeat(HD.LISTED * 20) + '"}')[0][1].length, 1001, 'a value is cut at 1000 characters with an ellipsis');
+});
+
+test('fields() puts the names in a column as the panel does: up to 16 characters, or 28 of plain ASCII where the page is wide', () => {
+  const doc = fakeDoc();
+  const pre = doc.createElement('pre');
+  const measure = (n) => n.length * 0.5;
+  HD.fields(pre, JSON.stringify({ query: 'q', include_archived_rates: true, a_name_far_too_long_for_any_column: 'x', ['r\u00e9gion']: 'y' }), doc, { measure });
+  assert.deepEqual(pre.children.map((f) => [f.hasAttribute('data-past'), f.hasAttribute('data-wide')]), [[false, true], [true, true], [true, false], [true, false]]);
+  assert.deepEqual([...pre.children[0].style.props], [['--names', 'calc(2.50em + 2ch)'], ['--all-names', 'calc(11.00em + 2ch)']],
+    'the column of names of up to 16 characters, and of those of up to 28 plain ASCII ones, each the widest one\'s width and 2ch');
+  assert.deepEqual(HD.columns(['ab', 'abcd'], null), { names: '4ch', all: '4ch' }, 'without a measure, the longest name\'s length in ch');
+});
+
+test('fields() shows the first 4 of more than 60 fields and folds the rest under their count, which unfolds them and reads Show less', () => {
+  const doc = fakeDoc();
+  const row = doc.createElement('div');
+  const pre = doc.createElement('pre');
+  row.append(pre);
+  let opened = 0;
+  const input = Object.fromEntries(Array.from({ length: 62 }, (_, i) => [`field${i + 1}`, `value ${i + 1}`]));
+  HD.fields(pre, JSON.stringify(input), doc, { open: () => { opened += 1; } });
+  assert.equal(pre.children.length, HD.LISTED + 1, 'sixty fields and an ellipsis');
+  assert.deepEqual(pre.children.map((f) => f.hidden).filter((h) => !h).length, HD.SHOWN);
+  assert.equal(pre.children[HD.LISTED].textContent, '\u2026');
+  const foot = row.querySelector(':scope > .out-foot.in-foot');
+  assert.ok(foot && !foot.hidden, 'a foot after the fields');
+  const [count, open] = foot.children;
+  assert.deepEqual([count.className, count.textContent, open.className, open.textContent], ['out-more', '56 more fields', 'out-open', 'Open in editor']);
+  count.click();
+  assert.deepEqual([pre.children.every((f) => !f.hidden), count.textContent], [true, 'Show less']);
+  count.click();
+  assert.deepEqual([pre.children.filter((f) => !f.hidden).length, count.textContent], [HD.SHOWN, '56 more fields']);
+  open.click();
+  assert.equal(opened, 1, 'Open in editor opens the whole input');
+  HD.fields(pre, JSON.stringify({ a: 1 }), doc, {});
+  assert.equal(foot.hidden, true, 'an input of few fields has no foot');
 });
 
 test('the editor\'s problems name the file they are asked for apart from "get diagnostics"', () => {
@@ -162,7 +207,6 @@ test('chat.js gives an MCP call\'s row the tool\'s words alone and writes what i
   assert.match(PAGE, /if \(HD && \(mcp \|\| \(problems && !asking\)\)\) \{\n\s*const on = inFolder\(\(mcp \? own\.about : problems\.head\.about\) \|\| ''\);\n\s*HD\.about\(entry\.summary, FR && AGENT === 'Claude Code' \? FR\.escaped\(on\) : on, document\);\n\s*HD\.together\(entry\.summary, entry\.summary\.textContent\);/);
   assert.match(PAGE, /if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);/);
   assert.match(PAGE, /put\(entry\.exit, code == null \? '' : `Exit code \$\{code\}`\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(HD\) HD\.beside\(entry\.lead, code == null \? '' : `Exit code \$\{code\}`\);/);
-  assert.match(PAGE, /if \(HD && mcp && prompt == null\) HD\.fields\(entry\.inPre, item\.input, document\);/, 'its input under Request a field to a line');
 });
 
 test('a PowerShell call is a shell call, its row open on its command after ">" and its silence the panel\'s', () => {
@@ -194,11 +238,15 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
   assert.match(HEADS, /\.tool-request \.thought-caret \{\n\s*position: relative;\n\s*top: 1px;/);
 });
 
-test('an MCP call\'s input and result under Request show no IN and no OUT, the input a table of fields', () => {
+test('an MCP call\'s input and result under Request show no IN and no OUT, the input a field to a line, the names in a column', () => {
   assert.match(HEADS, /\.tool\.mcp-call\.req-open > \.tool-body > :is\(\.tool-in, \.tool-out\) > \.tool-row-label \{\n\s*position: absolute;[\s\S]*?clip-path: inset\(50%\);/);
-  assert.match(HEADS, /pre\[data-fields\] \{\n\s*display: table;/);
-  assert.match(HEADS, /\.field > \.field-value \{\n\s*display: table-cell;\n\s*padding-left: 2ch;/);
-  assert.match(HEADS, /\.field > \.field-name \{[\s\S]*?color: var\(--cc-quiet, var\(--at-ink-quiet\)\);\n\s*font-family: var\(--at-page-font\);/);
+  assert.match(HEADS, /pre\[data-fields\] > \.field \{\n\s*--column: max\(clamp\(0px, \(100vw - 120px - var\(--names\) - 12ch\) \* 999, var\(--names\)\), clamp\(0px, \(100vw - 120px - var\(--all-names\) - 30ch\) \* 999, var\(--all-names\)\)\);\n\s*display: block;\n\s*min-height: 1lh;\n\s*padding-left: var\(--column\);/);
+  assert.match(HEADS, /\.field > \.field-name \{\n\s*float: left;\n\s*min-width: var\(--column\);\n\s*margin-left: calc\(-1 \* var\(--column\)\);\n\s*white-space: pre;\n\s*color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
+  assert.match(HEADS, /\.field > \.field-name > span \{\n\s*font-family: var\(--at-page-font\);/);
+  assert.match(HEADS, /\.field\[data-past\] > \.field-name \{\n\s*display: inline;\n\s*float: none;/);
+  assert.match(HEADS, /\.field\[data-past\]\[data-wide\] > \.field-name \{\n\s*display: inline-block;\n\s*white-space: pre;/);
+  assert.match(HEADS, /> \.in-foot > \.out-more \{\n\s*margin-left: -4px;/);
+  assert.match(PAGE, /HD\.fields\(entry\.inPre, item\.input, document, \{ measure: nameWidth, open: \(\) => api\.postMessage\(\{ type: 'openToolPart', itemId: item\.id, part: 'input' \}\) \}\);/);
 });
 
 test('the page loads the sheet after the ones whose rules it replaces and the script before chat.js', () => {
