@@ -65,6 +65,8 @@ const STYLES = Object.freeze([
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
+  /* How the lines of a running command's box fade as it scrolls, after claude-row-look.css, which draws the box. */
+  ['media', 'claude-live-box.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],

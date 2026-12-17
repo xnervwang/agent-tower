@@ -23,6 +23,7 @@ const LB = require('../../media/claude-live-box.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
+const LIVE = read('claude-live-box.css');
 const LOOK = read('claude-look.css');
 const CHAT = read('chat.css');
 const CHAT_JS = read('chat.js');
@@ -214,9 +215,10 @@ test('the page asks for the output, shows it under the card once there is some, 
   try {
     const { entry, inBox } = fakePage();
     const sent = [];
+    let grown = 0;
     const item = { state: 'running', movable: true, toolId: 'toolu_made_up_2' };
     inBox.classList.add('one-row');
-    LB.paint(entry, item, true, (m) => sent.push(m));
+    LB.paint(entry, item, true, (m) => sent.push(m), () => { grown += 1; });
     const box = entry.liveBox.box;
     assert.deepEqual(sent, [{ type: 'commandOutput', toolId: 'toolu_made_up_2' }], 'it asks at once');
     assert.equal(entry.bodyBox.next, box, 'the box goes right under the card\'s');
@@ -227,6 +229,7 @@ test('the page asks for the output, shows it under the card once there is some, 
 
     assert.equal(LB.answer({ type: 'commandOutput', toolId: 'toolu_made_up_2', output: '', totalBytes: 0, truncated: false }), true);
     assert.equal(box.hidden, true, 'an answer with nothing in it shows nothing');
+    assert.equal(grown, 0, 'and the page is not told of a change');
     assert.deepEqual(timers.map((t) => t.ms), [1000], 'and it asks again a second later');
     timers.shift().f();
     assert.equal(sent.length, 2);
@@ -240,6 +243,10 @@ test('the page asks for the output, shows it under the card once there is some, 
     assert.equal(pre.scrollTop, pre.scrollHeight, 'scrolled to its end');
     assert.deepEqual([entry.el.classList.contains('cc-live'), entry.el.classList.contains('cc-live-one')], [true, true], 'the card is joined to it, a command of one row so marked');
     assert.equal(entry.liveBox.note.hidden, true);
+    assert.equal(grown, 1, 'the page is told the box changed, so that a log at its end follows it');
+    timers.shift().f();
+    LB.answer({ type: 'commandOutput', toolId: 'toolu_made_up_2', output: '1\n2\n    3\n', totalBytes: 9, truncated: false });
+    assert.equal(grown, 1, 'an answer the same as the last changes nothing');
 
     timers.shift().f();
     LB.answer({ type: 'commandOutput', toolId: 'toolu_made_up_2', output: 'ut cut\n4\n5', totalBytes: 2048, truncated: true });
@@ -294,6 +301,13 @@ test('the card joins the box under it as the panel\'s does: its lower edge the l
     'twelve lines at most, scrolling, its words 10px in and in the output\'s type');
   assert.deepEqual(of(ROW, LIVE_OUT_ONE), { 'padding-top': '0' }, 'under a command of one row the output starts at the box\'s top');
   assert.equal(of(ROW, `${NOT_CODEX} .tool.cc-shell:not(.open) > .cc-live-box`).display, 'none', 'a folded card hides it too');
+  assert.ok(pageAt('claude-row-look.css') < pageAt('claude-live-box.css'), 'the fade\'s sheet after the one that draws the box');
+  const fade = of(LIVE, `${NOT_CODEX}:not(.vscode-high-contrast) .cc-live-box > .cc-live-out`);
+  assert.deepEqual([fade['mask-image'], fade['animation-name'], fade['animation-timeline'], fade['animation-range'], fade['animation-fill-mode']],
+    ['linear-gradient(transparent, black var(--cc-live-above) calc(100% - var(--cc-live-below)), transparent)', 'cc-live-above, cc-live-below', 'scroll(self), scroll(self)', '0 1px, 0 calc(100% - 4px)', 'both, none'],
+    'outside a high contrast theme its lines fade at its edges as it scrolls, as the panel\'s');
+  assert.match(LIVE, /@keyframes cc-live-above \{\n  to \{ --cc-live-above: 0\.5lh; \}\n\}/, 'half a line at its top once scrolled down');
+  assert.match(LIVE, /@keyframes cc-live-below \{\n  0%, to \{ --cc-live-below: 16px; \}\n\}/, '16px at its foot until near its end');
   /* The card's own rules: its edge, a 1px line of --cc-well-border, and its 8px corners (chat.css .tool-body). */
   assert.equal(of(CHAT, '.tool-body')['border-radius'], '8px');
   assert.ok(atLeast(specificity(LIVE_CARD), specificity(BOX)) && atLeast(specificity(LIVE_ONE), specificity(LIVE_CARD)));
@@ -303,7 +317,10 @@ test('chat.js draws the box on a Claude Code page only, for a shell call\'s card
   assert.ok(pageAt('claude-live-box.js') >= 0 && pageAt('claude-live-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeLiveBox');
   const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeLiveBox'));
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
-  assert.equal(lines[0].trim(), "if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m));");
+  assert.equal(lines[0].trim(), "if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
+    'the box\'s growth scrolls a log at its end to it, as a message\'s changes do (scheduleEnd)');
+  assert.match(CHAT_JS, /\n  function scheduleEnd\(\) \{\n    if \(endFrame\) return;\n    endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/,
+    'which follows the log\'s end only while it is there');
   assert.ok(CHAT_JS.indexOf(lines[0]) > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'));
   assert.match(PANEL, /case 'commandOutput': \{[\s\S]{0,700}this\.conversation\.commandOutput\(toolId\)/, 'the host asks the conversation');
   assert.match(PANEL, /\{ type: 'commandOutput', toolId, failed: true \}/, 'and answers a failure when it has nothing');

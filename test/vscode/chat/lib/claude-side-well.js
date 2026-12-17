@@ -19,9 +19,9 @@
  * (helper/stand-in-turns/claude-side-box-well.js) runs a Bash command, asks to Write a file and replies with a code
  * block, in the side bar's page and in a tab's, and the fills of the command's box and the code block are read as the
  * page paints them over its background: in Dark 2026's side bar the page's well, black at 66/255 over the side bar's
- * background; in Light 2026's the text colour at 5% and the editor's background as before; in a tab the faint fill of
- * a box there, white at .043 or black at .031. The Write card and the change's rows are not in either. The engine for
- * new conversations, the theme and the channel setting are put back as they were.
+ * background; in Light 2026's the editor's background, both, as the panel fills a Bash row's box with its well; in a
+ * tab the faint fill of a box there, white at .043 or black at .031. The Write card and the change's rows are not in
+ * either. The engine for new conversations, the theme and the channel setting are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -88,7 +88,7 @@ function readBoxes() {
   const probe = document.createElement('i');
   document.body.append(probe);
   const fill = (expr) => { probe.style.backgroundColor = ''; probe.style.backgroundColor = expr; return getComputedStyle(probe).backgroundColor; };
-  const want = { dark: over(['rgb(0 0 0 / 0.2588)']), lightBash: over([fill('color-mix(in srgb, var(--at-fg) 5%, transparent)')]),
+  const want = { dark: over(['rgb(0 0 0 / 0.2588)']),
     editor: over([fill('var(--vscode-editor-background)')]), tabDark: over(['rgb(255 255 255 / 0.043)']), tabLight: over(['rgb(0 0 0 / 0.031)']) };
   probe.remove();
   const inBox = (el) => !!el && !!el.closest('.tool.cc-shell > .tool-body, .md pre');
@@ -234,7 +234,7 @@ async function run(t) {
     }
     const l = await boxes(f, 'Light 2026', 'vscode-light');
     if (check(!!l && l.place === 'sidebar' && !l.ground, '(Light 2026, side bar) the page is in the side bar with no ground', l)) {
-      check(near(l.bash, l.want.lightBash), "(Light 2026, side bar) the command's box keeps the text colour at 5% over the side bar's background", { got: l.bash, want: l.want.lightBash });
+      check(near(l.bash, l.want.editor), "(Light 2026, side bar) the command's box is the page's well there, the editor's background", { got: l.bash, want: l.want.editor });
       check(near(l.code, l.want.editor), "(Light 2026, side bar) the code block keeps the editor's background", { got: l.code, want: l.want.editor });
       console.log(`  note  claude side well: Light 2026's side bar ${JSON.stringify({ page: l.page, bash: l.bash, code: l.code, rows: l.rows })}`);
     }

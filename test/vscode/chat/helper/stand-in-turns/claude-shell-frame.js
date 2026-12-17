@@ -14,13 +14,15 @@ const fs = require('fs');
 const path = require('path');
 
 const listed = Array.from({ length: 12 }, (_, i) => `file${String(i + 1).padStart(2, '0')}.js`).join('\n');
+/* More lines than the box of a running command shows, so that it scrolls. */
+const ticks = Array.from({ length: 16 }, (_, i) => `tick ${i + 1}`).join('\n');
 const FRAME = Object.freeze({
   opening: 'I will run the commands.',
   long: Object.freeze({ command: 'ls src', description: 'List the source folder', output: listed, more: 7 }),
   parted: Object.freeze({ command: 'ls -la src && echo "all of src is listed"', description: 'List the source folder and say so', output: 'sum.js\nall of src is listed' }),
   live: Object.freeze([
     Object.freeze({ key: 'one', task: 'bframeone1', command: 'sleep 30', description: 'Wait half a minute', printed: 'tick 1\ntick 2\ntick 3\n', oneRow: true }),
-    Object.freeze({ key: 'long', task: 'bframelong2', command: 'for i in 1 2 3; do echo "tick $i"; sleep 10; done', description: 'Tick three times', printed: 'tick 1\ntick 2\n', oneRow: false }),
+    Object.freeze({ key: 'long', task: 'bframelong2', command: 'for i in $(seq 16); do echo "tick $i"; sleep 2; done', description: 'Tick sixteen times', printed: `${ticks}\n`, oneRow: false }),
   ]),
   done: 'SHELL-FRAME-DONE',
 });

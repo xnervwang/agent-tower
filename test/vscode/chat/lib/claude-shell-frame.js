@@ -20,7 +20,9 @@
  *   live box   while a command runs in the foreground, once the program says what it printed, a box right under its
  *              card with that, the card's lower edge the box's divider and its lower corners square; under a command of
  *              one row outside a high contrast theme no line at all and the output at the box's top; the box's sides and
- *              foot the card's edge, its lower corners round, its fill the card's; once the command ends, no box
+ *              foot the card's edge, its lower corners round, its fill the card's; twelve lines high at most,
+ *              scrolled to its end, where half a line fades at its top, and back at its top 16px fades at its foot; once
+ *              the command ends, no box; a log at its end stays there as the box grows
  *
  * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
@@ -95,12 +97,16 @@ function readFrame() {
         top: r2(lb.top - b.bottom), h: r2(lb.height), fill: rgba(lc.backgroundColor), top0: edgeOf(lc, 'Top'),
         edge: ['Right', 'Bottom', 'Left'].map((s) => edgeOf(lc, s)), radius: [lc.borderTopLeftRadius, lc.borderTopRightRadius, lc.borderBottomRightRadius, lc.borderBottomLeftRadius],
         marginBottom: parseFloat(lc.marginBottom), outTop: parseFloat(getComputedStyle(out).paddingTop),
+        outH: r2(out.clientHeight - parseFloat(getComputedStyle(out).paddingTop) - parseFloat(getComputedStyle(out).paddingBottom)), outLine: parseFloat(getComputedStyle(out).lineHeight),
+        scrolls: out.scrollHeight - out.clientHeight > 1, atEnd: out.scrollHeight - out.scrollTop - out.clientHeight < 4,
+        above: getComputedStyle(out).getPropertyValue('--cc-live-above').trim(), below: getComputedStyle(out).getPropertyValue('--cc-live-below').trim(),
         printed: [...out.querySelectorAll('span')].map((s) => s.textContent.replace(/\n$/, '')),
       },
     };
   });
   probe.remove();
-  return { kind, place, theme: document.body.dataset.vscodeThemeName || '', want, boxes };
+  const log = document.getElementById('log');
+  return { kind, place, theme: document.body.dataset.vscodeThemeName || '', want, boxes, logAtEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40 };
 }
 
 function same(a, b) {
@@ -143,6 +149,10 @@ async function run(t) {
         const lined = hc || !live.oneRow;
         check(b.cardLive && b.cardOne === live.oneRow, `${name}: the card is joined to it${live.oneRow ? ', its command of one row so marked' : ''}`, { live: b.cardLive, one: b.cardOne });
         check(b.live.printed.join('\n') === words.join('\n'), `${name}: the box shows each line the command printed, the last one first seen at its end`, b.live.printed);
+        if (tag === 'dark') {
+          const end = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); return x && x.logAtEnd ? x : null; }, 5000, 100);
+          check(!!end, `${name}: the log stays at its end as the box grows under the card`, end ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAtEnd);
+        }
         check(near(b.live.top, 0), `${name}: the box starts right where the card ends`, b.live.top);
         check(lined ? b.bottom.width === 1 && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
           `${name}: ${lined ? 'the card\'s lower edge is the box\'s divider, a 1px line in the panel\'s colour for it' : 'no line parts the card from the box under a command of one row'}`, { bottom: b.bottom, want: v.want.line });
@@ -152,10 +162,19 @@ async function run(t) {
         check(b.live.radius.map(parseFloat).join(' ') === '0 0 8 8' && b.live.marginBottom === 4 && same(b.live.fill, b.fill) && same(b.live.fill, v.want.well),
           `${name}: its lower corners are round, 4px under it the next row, and its fill the card's, the page's well`, { radius: b.live.radius, margin: b.live.marginBottom, fill: b.live.fill, card: b.fill, want: v.want.well });
         check(b.live.outTop === (live.oneRow && !hc ? 0 : 6), `${name}: its output starts ${live.oneRow && !hc ? 'at its top' : '6px under its top'}`, b.live.outTop);
+        if (!live.oneRow) {
+          /* Sixteen lines in a box of twelve: scrolled to its end as they came, its top line half faded, its foot not. */
+          check(b.live.scrolls && b.live.atEnd && near(b.live.outH, 12 * b.live.outLine), `${name}: the box shows twelve lines of the sixteen, scrolled to its end`, b.live);
+          check(b.live.above === '0.5lh' && b.live.below === '0px', `${name}: scrolled to its end, half a line fades at its top and nothing at its foot`, { above: b.live.above, below: b.live.below });
+          await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = 0; });
+          const top = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); const y = x && x.boxes.find((z) => z.command === live.command); return y && y.live && !y.live.atEnd && y.live.above === '0px' && y.live.below === '16px' ? y.live : null; }, 5000, 100);
+          check(!!top, `${name}: scrolled back to its top, nothing fades there and 16px fades at its foot`, top);
+          await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = o.scrollHeight; });
+        }
         const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
           expect: live.oneRow
             ? `A Claude Code conversation in ${name} whose last Bash row, "$ sleep 30", runs: under the command, in one box with it, "tick 1", "tick 2" and "tick 3", ${hc ? 'a line in the contrast colour between the command and those lines' : 'no line between the command and those lines'}, the box's corners round only at its top and at its foot. Not: two boxes with a gap between them, a line under "$ sleep 30"${hc ? ' missing' : ''}.`
-            : `A Claude Code conversation in ${name} whose last Bash row, the long "for" loop, runs: under the command a faint line, then "tick 1" and "tick 2" in the same box. Not: two boxes with a gap between them, no line under the command.` };
+            : `A Claude Code conversation in ${name} whose last Bash row, the long "for" loop, runs: under the command a faint line, then in the same box twelve lines of ticks ending with "tick 16" at its foot, the top one faded. Not: two boxes with a gap between them, no line under the command, a box taller than twelve lines.` };
         if (live.oneRow && tag === 'dark') await shot('claude-shell-frame-01-live-one-dark', opts);
         else if (live.oneRow && tag === 'light') await shot('claude-shell-frame-02-live-one-light', opts);
         else if (live.oneRow) await shot('claude-shell-frame-03-live-one-high-contrast', opts);

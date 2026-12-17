@@ -16,7 +16,8 @@
  * last carriage return; when the program sent only its end, that end's first line, which is cut, is dropped and
  * "Showing the end of <size> of output." (sizeOf) follows. Each line is a block of its own, the rows after its first
  * set in under it by the spaces it starts with and two characters more (hangOf), not at all for a line with a tab in it.
- * The box stays scrolled to its end unless it was scrolled up.
+ * The box stays scrolled to its end unless it was scrolled up, and each time what it shows changes the page is told
+ * (paint's `grew`), so that a log at its end follows the box as it grows, as the panel's does.
  *
  * Its functions but paint and answer have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeLiveBox.
@@ -150,13 +151,15 @@
     s.box.hidden = false;
     marks(entry);
     if (s.atEnd) s.pre.scrollTop = s.pre.scrollHeight;
+    if (typeof s.grew === 'function') s.grew();
   }
 
   /*
    * The box of the card `entry` (its el, bodyBox and inBox) for `item`, a shell call when `shell`, after the page drew
-   * the card; `post` sends the page's messages to the host. Made, asked for and taken away as the call runs and ends.
+   * the card; `post` sends the page's messages to the host, `grew` is called once what the box shows has changed. Made,
+   * asked for and taken away as the call runs and ends.
    */
-  function paint(entry, item, shell, post) {
+  function paint(entry, item, shell, post, grew) {
     const s = entry.liveBox;
     if (!wants(item, shell)) { drop(entry); return; }
     if (s && s.toolId === item.toolId) { marks(entry); return; }
@@ -175,7 +178,7 @@
     note.hidden = true;
     box.append(pre, note);
     entry.bodyBox.after(box);
-    const live = { toolId: item.toolId, box, pre, note, post, fails: 0, timer: 0, waiting: false, atEnd: true, key: '', onSeen: null };
+    const live = { toolId: item.toolId, box, pre, note, post, grew, fails: 0, timer: 0, waiting: false, atEnd: true, key: '', onSeen: null };
     pre.addEventListener('scroll', () => { live.atEnd = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 4; });
     entry.liveBox = live;
     asking.set(item.toolId, entry);
