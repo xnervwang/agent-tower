@@ -6,8 +6,8 @@
 /*
  * A Claude Code conversation's agent map pill, rows and a subagent's details as the Claude Code panel's new look draws
  * them, for test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/claude-map-look.js, on the
- * background profile of lib/t7-bg-kit.js): a subagent that finished after three tool calls, one of them failed, and a
- * Monitor and a command left running in the background. In a dark, a light and a high contrast theme:
+ * background profile of lib/t7-bg-kit.js): a background subagent that finished after three tool calls, one of them
+ * failed, and handed back a report, and a Monitor and a command left running in the background. In a dark, a light and a high contrast theme:
  *   - the pill's hover text is the panel's sentence alone, "Background tasks are running · Click to open the agent
  *     map", with no line of the pill's own words before it, and its name the whole line;
  *   - this conversation's row says "Main agent", the model and the context on one line, cut short at its edge;
@@ -50,7 +50,11 @@ function read() {
   const main = dlg ? dlg.querySelector('.map-card.map-main') : null;
   const mainMeta = main ? main.querySelector(':scope > .map-meta') : null;
   const ms = mainMeta ? getComputedStyle(mainMeta) : null;
-  const rows = dlg ? [...dlg.querySelectorAll('.map-card.map-row')].map((c) => ({ name: text(c.querySelector('.map-name')), meta: text(c.querySelector('.map-meta:not(.map-nums)')) })) : [];
+  const rows = dlg ? [...dlg.querySelectorAll('.map-card.map-row')].map((c) => {
+    const first = c.querySelector('.map-nums > .map-part'), second = c.querySelector('.map-nums > .map-part:nth-child(2)');
+    return { name: text(c.querySelector('.map-name')), meta: text(c.querySelector('.map-meta:not(.map-nums)')), line: box(c.querySelector('.map-line')),
+      time: box(first), tokens: box(second), second: box(c.querySelector('.map-meta:not(.map-nums)')) };
+  }) : [];
   const sub = dlg ? dlg.querySelector('.map-sub:not(.map-me-detail):not(.map-task-detail)') : null;
   const state = sub ? sub.querySelector(':scope > .map-meta .map-state') : null;
   const report = sub ? sub.querySelector(':scope > .map-report') : null;
@@ -130,6 +134,8 @@ async function run(t) {
       const watch = m && row(m, RUN.watch.description), cmd = m && row(m, RUN.command.description), agent = m && row(m, RUN.agent.description);
       check(!!watch && watch.meta === 'shell' && !!cmd && cmd.meta === 'shell', `${tag}: the Monitor's row and the command's both say "shell", as the panel counts a Monitor that runs a script`, m && m.rows);
       check(!!agent && agent.meta === 'Finished', `${tag}: the subagent's row says "Finished"`, agent);
+      check(!!watch && !!watch.time && !!watch.line && near(watch.time.top, watch.line.top) && near(watch.time.height, watch.line.height),
+        `${tag}: a background task's time is on its title's line, level with it, not between its two lines`, watch && { time: watch.time, line: watch.line });
       if (tag === 'dark') {
         await c.f.click(`#background .map-card.map-row:has(.map-name[data-full="${RUN.watch.description}"])`);
         const tk = await when((r) => r.view === 'task');
@@ -153,7 +159,7 @@ async function run(t) {
       check(!!failed && failed.end === 'Failed' && failed.said === 'Failed' && failed.dot.fill === s.error,
         `${tag}: the failed call has a dot of the error mark, ${s && s.error}, and says Failed`, failed);
       const subShot = { features: ['claude-map-look'], part: kit.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing a subagent's details: a back arrow, a green dot and the title "List expense files"; a line starting with "Finished" in bold, then a time and "13.7k tokens"; the report in two ordinary paragraphs ("The folder holds README.md and expenses.csv." and "README.md describes the expense tracker."); a shut "Prompt" fold; "Tool calls (3)" with three lines, each after a small dot: "Bash List files in the folder" (green dot), "Search tools" (red dot, "Failed" at the line's end) and "Send report" (green dot). Not: the report or the prompt in a monospace code box, an open prompt, the names ToolSearch or SubagentHandback, a numbered list.` };
+        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing a subagent's details: a back arrow, a green dot and the title "List expense files"; a line starting with "Finished" in bold, then a time; the report in two ordinary paragraphs ("The folder holds README.md and expenses.csv." and "README.md describes the expense tracker."); a shut "Prompt" fold; "Tool calls (3)" with three lines, each after a small dot: "Bash List files in the folder" (green dot), "Search tools" (red dot, "Failed" at the line's end) and "Send report" (green dot). Not: the report or the prompt in a monospace code box, an open prompt, the names ToolSearch or SubagentHandback, a numbered list.` };
       if (tag === 'dark') await shot('claude-map-look-02-subagent-dark', subShot);
       else if (tag === 'light') await shot('claude-map-look-03-subagent-light', subShot);
       await closeMap();
@@ -167,8 +173,8 @@ async function run(t) {
     const n = await when((r) => r.width === w && /\bagents(-up)?\b/.test(r.lowered), 15000) || await now();
     const up = /\bagents-up\b/.test(n.lowered), squeezed = /\bagents\b/.test(n.lowered.replace(/agents-up/g, ''));
     check(up || squeezed, `on a page ${w}px wide the narrow box lifts the pill or squeezes it (data-lowered "${n.lowered}")`, n);
-    if (up) check(!!n.pill && !!n.model && Math.abs(n.pill.top + n.pill.height / 2 - (n.model.top + n.model.height / 2)) <= 1,
-      'lifted, the pill is on the model\'s line', { pill: n.pill, model: n.model });
+    if (up) check(!!n.pill && !!n.model && Math.abs(n.pill.top + n.pill.height / 2 - (n.model.top + n.model.height / 2)) <= 1 && n.pill.left >= n.model.right && n.pill.left - n.model.right <= 8,
+      'lifted, the pill is on the model\'s line, right after the model\'s name', { pill: n.pill, model: n.model });
     if (squeezed) check(!!n.mark && n.mark.shown && near(n.mark.width, 16) && near(n.mark.height, 16) && !!n.rest && !n.rest.shown && n.label === '2 tasks',
       'squeezed, the pill shows a 16px diagram mark, its dot and its count "2", the words after it left out', { mark: n.mark, rest: n.rest });
     else check(!!n.mark && !n.mark.shown && !!n.rest && n.rest.shown, 'not squeezed, its words stay whole and no mark shows', { mark: n.mark, rest: n.rest });

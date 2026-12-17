@@ -14,6 +14,14 @@ body[data-agent="Claude Code"] #background > summary > .bg-mark {
   body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"] > #background {
     order: 3;
   }
+  /* Right after the model's name: what else went up (chat.css) comes after it. */
+  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"][data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"][data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+    order: 4;
+  }
+  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"] .ctx-pill {
+    order: 5;
+  }
 }
 body[data-agent="Claude Code"] :is(#tools[data-fit="1"][data-squeeze~="agents"], #tools[data-lowered~="agents"]) > #background.pill {
   padding: 0 7px 0 0;
@@ -167,4 +175,14 @@ body:not([data-agent="Codex"]) .map-calls .map-tool-end {
 }
 body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end {
   color: var(--cc-error-mark);
+}
+
+/* A row's numbers at its right as the panel's new look sets them: how long it has run on the title's line, level with
+   the title, and a subagent's tokens on the second line under it; a background task's lone time stays on the first
+   line rather than between the two. */
+body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums {
+  align-self: start;
+}
+body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums > .map-part:first-child {
+  line-height: calc(var(--vscode-chat-font-size, 13px) * 1.4);
 }

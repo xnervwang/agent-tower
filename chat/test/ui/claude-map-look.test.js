@@ -79,6 +79,17 @@ test("this conversation's row says Main agent, the model and the context on one 
   assert.match(rule('body:not([data-agent="Codex"]) .map-tree > .map-card.map-main > .map-meta .map-sep'), /position: static;/, 'its dots in the line');
 });
 
+test("a row's time is on its title's line, level with it, and a subagent's tokens under it", () => {
+  assert.match(rule('body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums'), /align-self: start;/, "a background task's lone time not between the two lines");
+  assert.match(rule('body:not([data-agent="Codex"]) .map-card.map-row > .map-meta.map-nums > .map-part:first-child'), /line-height: calc\(var\(--vscode-chat-font-size, 13px\) \* 1\.4\);/,
+    "the title's line, 1.4 of the chat's size");
+});
+
+test("lifted on the narrow box's lines, the pill comes right after the model's name", () => {
+  assert.match(CSS, /#tools\[data-lowered~="agents-up"\]\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent="Claude Code"\] #tools\[data-lowered~="agents-up"\]\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\) \{\n\s*order: 4;/);
+  assert.match(CSS, /#tools\[data-lowered~="agents-up"\] \.ctx-pill \{\n\s*order: 5;/);
+});
+
 test("a subagent that handed back its report while a command of its own runs says Waiting on its row", () => {
   assert.equal(L.rowWord({ parked: true }, false), 'Waiting');
   assert.equal(L.rowWord({ parked: true }, true), '', 'Needs input while a request of its own waits');

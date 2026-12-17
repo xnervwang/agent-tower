@@ -6,9 +6,10 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-map-look]`, for the window test of
  * the agent map's pill, rows and a subagent's details as the Claude Code panel's new look draws them
- * (lib/claude-map-look.js): the model calls Agent in the foreground, whose subagent runs Bash, then ToolSearch, which
- * fails, then SubagentHandback, and ends with a report of two paragraphs and its tokens counted; then the model starts
- * a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn while both run. They end
+ * (lib/claude-map-look.js): the model calls Agent with run_in_background, whose subagent runs Bash, then ToolSearch,
+ * which fails, then SubagentHandback, and ends with a report of two paragraphs that its task's notice carries; then the
+ * model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn while both
+ * run. They end
  * once the step opens the gate RUN.end (t7-bg-kit.js). The messages are what Claude Code 2.1.347 sends, as
  * src/engines/claude/mapper.js and background.js read them. The ids and words are made up.
  */
@@ -17,7 +18,7 @@ const kit = require('./t7-bg-kit');
 
 const RUN = Object.freeze({
   agent: Object.freeze({ description: 'List expense files', prompt: 'List the files here, then report their names.', type: 'general-purpose',
-    report: 'The folder holds README.md and expenses.csv.\n\nREADME.md describes the expense tracker.', tokens: 13700, id: 'c5f3d4e6a7b8c9012' }),
+    report: 'The folder holds README.md and expenses.csv.\n\nREADME.md describes the expense tracker.' }),
   steps: Object.freeze({
     bash: Object.freeze({ command: 'ls', description: 'List files in the folder' }),
     search: Object.freeze({ query: 'select:Read' }),
@@ -34,10 +35,14 @@ async function play(ctx) {
   const agentId = ctx.id('toolu'), bashId = ctx.id('toolu'), searchId = ctx.id('toolu'), handId = ctx.id('toolu');
   const watchId = ctx.id('toolu'), cmdId = ctx.id('toolu'), cmdTask = ctx.id('task');
   const a = RUN.agent;
+  const agentTask = ctx.id('task');
   /* A result of the subagent's call `id`, which the program sends with the Agent call as its parent. */
   const inner = (id, content, isError = false) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
     parent_tool_use_id: agentId, ...ctx.base() });
-  ctx.answer([{ type: 'tool_use', id: agentId, name: 'Agent', input: { description: a.description, prompt: a.prompt, subagent_type: a.type } }], 'tool_use');
+  ctx.answer([{ type: 'tool_use', id: agentId, name: 'Agent', input: { description: a.description, prompt: a.prompt, subagent_type: a.type, run_in_background: true } }], 'tool_use');
+  kit.sys(ctx, 'background_tasks_changed', { tasks: [{ task_id: agentTask, task_type: 'local_agent', description: a.description, start_time: Date.now() }] });
+  kit.sys(ctx, 'task_started', { task_id: agentTask, tool_use_id: agentId, task_type: 'local_agent', is_backgrounded: true, description: a.description });
+  ctx.result(agentId, 'Async agent launched successfully.', { isAsync: true, status: 'async_launched', agentId: agentTask, description: a.description, prompt: a.prompt });
   ctx.answer([{ type: 'tool_use', id: bashId, name: 'Bash', input: RUN.steps.bash }], 'tool_use', agentId);
   inner(bashId, 'README.md\nexpenses.csv');
   ctx.answer([{ type: 'tool_use', id: searchId, name: 'ToolSearch', input: RUN.steps.search }], 'tool_use', agentId);
@@ -45,8 +50,8 @@ async function play(ctx) {
   ctx.answer([{ type: 'tool_use', id: handId, name: 'SubagentHandback', input: RUN.steps.handback }], 'tool_use', agentId);
   inner(handId, 'Report delivered.');
   ctx.answer([{ type: 'text', text: a.report }], 'end_turn', agentId);
-  ctx.result(agentId, [{ type: 'text', text: a.report }], { status: 'completed', prompt: a.prompt, agentId: a.id, content: [{ type: 'text', text: a.report }],
-    totalDurationMs: 4200, totalTokens: a.tokens, totalToolUseCount: 3 });
+  kit.sys(ctx, 'task_notification', { task_id: agentTask, tool_use_id: agentId, status: 'completed', summary: a.report });
+  kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
 
   const file = kit.fileOf(`${RUN.watchTask}.output`);
   fs.writeFileSync(file, 'line 1\n');
