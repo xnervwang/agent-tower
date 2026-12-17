@@ -51,6 +51,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
 const { awayAndBack, awayAndBackByLog, clickLog } = require('./focus-back');
+const ICONS = require('./cx-icons');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -751,6 +752,24 @@ async function cards(t) {
     'View changes is 28px high, rounded 10px, in 12px words, a 2.5% fill in a 1px edge at 8% of the words\' colour', look.view);
   check(Math.abs(look.place.words - 63) <= 1 && Math.abs(look.place.undoToView - 8) <= 1 && Math.abs(look.place.afterView - 13) <= 1,
     'its words start 63px in from the card\'s left, View changes 8px after Undo and 12px in from the card\'s right edge', look.place);
+  /* The card's icon and Undo's arrow are Codex's drawings over the codicons the card is made with (lib/cx-icons.js): a
+     square with a plus over a minus at 24px, an arrow turning back to the left at 14px. */
+  const drawnOver = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const over = (n) => {
+      if (!n) return null;
+      const b = getComputedStyle(n, '::before');
+      return { glyph: (n.className.match(/codicon-[\w-]+/g) || []).filter((x) => x !== 'codicon-modifier-spin').join(' '), content: b.content, width: b.width, height: b.height,
+        mask: b.maskImage && b.maskImage !== 'none' ? b.maskImage : b.webkitMaskImage, fill: b.backgroundColor, colour: getComputedStyle(n).color };
+    };
+    return { icon: over(c.querySelector('.changes-icon .codicon')), undo: over(c.querySelector('.changes-undo:not([hidden]) .codicon')) };
+  });
+  const cardIcon = drawnOver.icon && { ...drawnOver.icon, ...ICONS.against(ICONS.maskSvg(drawnOver.icon.mask), 'changes') };
+  check(!!cardIcon && cardIcon.same && cardIcon.content === '""' && cardIcon.width === '24px' && cardIcon.height === '24px' && cardIcon.fill === cardIcon.colour,
+    'its icon is Codex\'s square with a plus over a minus, 24px, in the icon\'s colour, no codicon glyph', cardIcon && { ...cardIcon, mask: undefined });
+  const undoArrow = drawnOver.undo && { ...drawnOver.undo, ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo') };
+  check(!!undoArrow && undoArrow.glyph === 'codicon-discard' && undoArrow.same && undoArrow.content === '""' && undoArrow.width === '14px' && undoArrow.height === '14px',
+    'Undo\'s arrow is Codex\'s, turning back to the left, 14px', undoArrow && { ...undoArrow, mask: undefined });
   /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
      than folded onto a second line: at 192px (a 262px page) they are gone, at 276px (346) the title is cut short. */
   const narrowCard = async (w) => chat.evaluate((width) => {

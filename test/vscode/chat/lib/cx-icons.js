@@ -1,0 +1,58 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
+ * (cx-apprmenu, cx-tl-cards, codex-own) and for chat/test/ui/codex-panel-cx101icon.test.js: each one's frame (viewBox),
+ * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
+ * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
+ * these.
+ */
+const crypto = require('crypto');
+
+const OFFICIAL = Object.freeze({
+  /* The approval mode's menu, Codex's permissions dropdown: Ask for approval's hand, Approve for me's shield with a
+     prompt in it, Full access's shield with an exclamation mark, Custom's gear, a named profile's shield with a check. */
+  ask: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'ee6d881655126e0c' }),
+  autoReview: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '9c5c33564423e3be' }),
+  fullAccess: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '1483b94f51395534' }),
+  custom: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
+  profile: Object.freeze({ viewBox: '0 0 24 24', paths: 2, digest: '3ec3766d375c23de' }),
+  /* The change card: its square with a plus over a minus, Undo's arrow turning back to the left, Reapply's two arrows
+     going round. */
+  changes: Object.freeze({ viewBox: '0 0 24 24', paths: 3, digest: 'c177e978b8d54f01' }),
+  undo: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '5e199d7724d4748a' }),
+  reapply: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '215d729463fa56e4' }),
+  /* The hook before Hook feedback under a hook's feedback. */
+  hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
+});
+/* The approval modes' keys in OFFICIAL, by the mode's value. */
+const MODE_KEYS = Object.freeze({ ask: 'ask', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
+
+/* An SVG's frame, size and paths ([d, fill rule]), from its markup, quoted with " or '. */
+function drawing(svg) {
+  const s = String(svg || '');
+  const attr = (tag, k) => { const m = new RegExp(`\\s${k}=(["'])([^"']*)\\1`).exec(tag); return m ? m[2] : null; };
+  const head = (/<svg\b[^>]*>/.exec(s) || [''])[0];
+  const paths = [...s.matchAll(/<path\b[^>]*>/g)].map((m) => [attr(m[0], 'd'), attr(m[0], 'fill-rule') || 'nonzero']);
+  return { viewBox: attr(head, 'viewBox'), width: attr(head, 'width'), height: attr(head, 'height'), paths };
+}
+const digest = (paths) => crypto.createHash('sha256').update(JSON.stringify(paths)).digest('hex').slice(0, 16);
+/* The SVG a mask's url() holds (a computed mask-image or a declaration, the url in double quotes), decoded; '' with
+   none. */
+function maskSvg(decl) {
+  const m = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(String(decl || ''));
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch { return ''; }
+}
+/* How `svg` compares with Codex's icon `key`: { same, viewBox, paths, digest }. */
+function against(svg, key) {
+  const d = drawing(svg);
+  const want = OFFICIAL[key];
+  const got = { viewBox: d.viewBox, paths: d.paths.length, digest: digest(d.paths) };
+  return { same: !!want && got.viewBox === want.viewBox && got.paths === want.paths && got.digest === want.digest, ...got, width: d.width, height: d.height };
+}
+
+module.exports = { OFFICIAL, MODE_KEYS, drawing, digest, maskSvg, against };
