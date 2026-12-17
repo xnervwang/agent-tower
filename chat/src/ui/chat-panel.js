@@ -263,13 +263,13 @@ function packedMark(engine) {
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
 const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
-/* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/logos/
-   claude-code-wordmark.svg, see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
+/* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
+   see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name. Other agents keep their mark beside their name. */
 function wordmarkOf(engine, agent) {
   if (engine === 'claude') {
     let svg = '';
-    try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'logos', 'claude-code-wordmark.svg'), 'utf8'); } catch (_) { svg = ''; }
+    try { svg = fs.readFileSync(path.join(__dirname, '..', '..', 'images', 'claude-code-wordmark.svg'), 'utf8'); } catch (_) { svg = ''; }
     const open = /<svg\b[^>]*>/.exec(svg);
     if (open) {
       const drawing = svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/\s*\n\s*/g, '').trim();

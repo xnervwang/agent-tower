@@ -31,7 +31,7 @@ SOFTWARE.
 
 Claude Code wordmark
 
-chat/images/logos/claude-code-wordmark.svg is the "Claude Code" wordmark drawn at the top of an empty conversation
+chat/images/claude-code-wordmark.svg is the "Claude Code" wordmark drawn at the top of an empty conversation
 in Anthropic's Claude Code extension for Visual Studio Code (anthropic.claude-code, version 2.1.347, webview/index.js),
 its paths unchanged, its orange given as the colour the extension names for it (#D97757) and its letters drawn in
 currentColor where the extension uses its foreground colour. Claude, Claude Code and the Claude logo are trademarks

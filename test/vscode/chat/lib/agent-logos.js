@@ -71,7 +71,7 @@ const SOURCE = { claude: ['claude-code'], codex: ['codex'], opencode: ['opencode
 /* A drawing's path data, by which a picture of it is told. */
 const CLAUDE_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude.svg'), 'utf8'))[1];
 /* The first stroke of the Claude Code panel's drawn wordmark, which a Claude Code page's empty page shows. */
-const CLAUDE_WORDMARK_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude-code-wordmark.svg'), 'utf8'))[1];
+const CLAUDE_WORDMARK_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'claude-code-wordmark.svg'), 'utf8'))[1];
 const CODEX_PATH = /<path\s+d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'codex.svg'), 'utf8'))[1];
 
 /* The data: URI the session list and the history list draw a packed logo file with (src/session-list-view.js logoUri). */
