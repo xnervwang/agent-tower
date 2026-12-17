@@ -1090,10 +1090,10 @@ body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Cod
   background: var(--vscode-focusBorder);
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
 }
-/* In a Claude Code conversation it has the dot the Claude Code panel's new look gives a call that needs input: the
-   panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off the dot,
-   the page showing between. */
-body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+/* In a Claude Code or an OpenCode conversation it has the dot the Claude Code panel's new look gives a call that needs
+   input: the panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off
+   the dot, the page showing between. */
+body:not([data-agent="Codex"]) .tl.state-running.waiting::before, body:not([data-agent="Codex"]) .tool.asking::before {
   background: var(--cc-waiting-mark);
   box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
 }
