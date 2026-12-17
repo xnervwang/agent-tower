@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * More of the parts a Codex page shares with the other agents' pages, drawn as a Claude Code page draws them, for
+ * More of the parts a Codex page shares with the other agents' pages, which it draws as a Claude Code page does, for
  * test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
  * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared2  a stopped turn's Interrupted at 12/13 of the chat's size on a line of 1.5 of that; a patch row's
- *                    change in one column in a box narrower than the side-by-side width, whatever it removes; your
- *                    long message folded with Show more on a row of its own under the faded lines, not over them, its
- *                    words in the strong ink and its time at the start of its first line in a narrow tab; and, for
- *                    the record, a read row's file name, a command row's box and a small table's width; a turn's
- *                    change card right under the reply's words, 16px down, and the reply's Copy and the buttons after
- *                    it under the card, as Codex's page closes a turn
+ *   cx-cx101shared2  a stopped turn's Interrupted at 12/13 of the chat font size, with a line height of 1.5; a patch
+ *                    row's change in one column in a box narrower than the side-by-side width, whatever it removes;
+ *                    your long message folded, with Show more on its own row under the faded lines, not over them,
+ *                    its text in the strong ink and its time at the start of its first line in a narrow tab; a read
+ *                    row's file name, a command row's box and a small table's width, logged for the record; and a
+ *                    turn's change card 16px under the reply's text, with the reply's Copy and the buttons after it
+ *                    under the card, as Codex's page ends a turn
  */
 const fs = require('fs');
 const os = require('os');
@@ -28,7 +28,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* The width from which a change's row draws it side by side (chat/media/claude-row-sides.js WIDE). */
 const WIDE = 1200;
 
-/* In the page: the Interrupted row's type. */
+/* Reads the Interrupted row's font size, line height and words. */
 function readStopped() {
   const r = document.querySelector('#log .interrupted-row');
   if (!r) return null;
@@ -36,15 +36,15 @@ function readStopped() {
   return { size: cs.fontSize, line: cs.lineHeight, words: r.textContent.trim() };
 }
 
-/* In the page: each change box of a call's row, its width and whether it is drawn side by side. */
+/* Reads each change box in a call's row: its width and whether it is drawn side by side. */
 function readSides() {
   return [...document.querySelectorAll('#log .tool .tool-diff')].filter((b) => b.getClientRects().length > 0).map((b) => ({
     width: Math.round(b.getBoundingClientRect().width), split: !!b.querySelector('.diff-split'), rows: b.querySelectorAll('.diff-row').length,
   }));
 }
 
-/* In the page: your last message, its box, its words' ink against the strong ink, its time against its first line,
-   and its fold. */
+/* Reads your last message: its box, its text colour and the strong ink to compare it with, where its time sits
+   beside its first line, and its fold. */
 function readUser() {
   const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
   if (!m) return null;
@@ -82,7 +82,7 @@ function readUser() {
   };
 }
 
-/* In the page: each Read row's name, its file's words, whether they are a link and their colour. */
+/* Reads each Read row: the file name it shows, whether that is a link, and its colour. */
 function readReads() {
   return [...document.querySelectorAll('#log .tool')].filter((t) => (t.querySelector('.tool-name') || {}).textContent === 'Read').map((t) => {
     const s = t.querySelector('.tool-summary');
@@ -90,7 +90,7 @@ function readReads() {
   });
 }
 
-/* In the page: the first command row's box of its command, its fill, width and where its command starts. */
+/* Reads the box holding the first command row's command: its fill, its width and where the command starts. */
 function readShell() {
   const t = [...document.querySelectorAll('#log .tool')].find((n) => (n.querySelector('.tool-name') || {}).textContent === 'Shell');
   if (!t) return null;
@@ -99,14 +99,14 @@ function readShell() {
   return { cls: t.className, inCls: inBox ? inBox.className : null, bg: cs ? cs.backgroundColor : null, width: inBox ? Math.round(inBox.getBoundingClientRect().width) : null };
 }
 
-/* In the page: each reply's table, its width and the width of the reply's words. */
+/* Reads each reply's table: its width and the width of the reply's text. */
 function readTables() {
   return [...document.querySelectorAll('#log .msg.reply .md table')].map((t) => ({ width: Math.round(t.getBoundingClientRect().width),
     words: Math.round((t.closest('.md') || t).getBoundingClientRect().width) }));
 }
 
-/* In the page: the last reply's words, the turn's change card and its box, and the reply's actions, each its top,
-   bottom and left; whether the card is in the reply and before the actions. */
+/* Reads the top, bottom and left of the last reply's text, the turn's change card and its box, and the reply's
+   actions, and whether the card is inside the reply and before the actions. */
 function readCard() {
   const card = document.querySelector('#log .changes-card');
   if (!card) return null;
@@ -142,12 +142,12 @@ async function run(t) {
     const chatSize = await chat.evaluate(() => parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13);
     const size = chatSize * 12 / 13;
     check(!!stopped && Math.abs(parseFloat(stopped.size) - size) < 0.05 && Math.abs(parseFloat(stopped.line) - size * 1.5) < 0.1,
-      `a stopped turn ends with Interrupted at 12/13 of the chat's size (${size}px) on a line 1.5 of that, as on a Claude Code page`, stopped);
+      `a stopped turn ends with Interrupted at 12/13 of the chat font size (${size}px), with a line height of 1.5, as on a Claude Code page`, stopped);
     await cx.pointerAway(chat);
     await shot('cxs2-1-interrupted', { features: ['codex interrupted size'], part: EDITOR,
       expect: 'A Codex conversation: "Count the rows." answered "Counting the rows now.", then a row with a small hollow ring at its left and the word "Interrupted" a little smaller than the reply\'s words.' });
 
-    /* In a tab narrower than the side-by-side width, an edit that adds and removes lines in one column. */
+    /* In a tab narrower than the side-by-side width, an edit that adds and removes lines is drawn in one column. */
     await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.5 }, { size: 0.5 }] }); return true;').catch(() => {});
     await sleep(600);
     const edit = toolCallOf({ type: 'fileChange', id: 'sd1', status: 'completed', changes: [
@@ -167,9 +167,10 @@ async function run(t) {
     check(!!box && box.width < WIDE && !box.split, `in a box narrower than ${WIDE}px the change that adds and removes a line is in one column, as on a Claude Code page`, sides);
     await cx.pointerAway(chat);
     await shot('cxs2-2-one-column', { features: ['codex change box sides'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide, "Round the total." and a row of an edit of budget.py open on its lines: the removed line on a red fill and the added line on a green fill one under the other, in a single column, not side by side.' });
+      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide, "Round the total." and an edit row for budget.py, expanded to show its lines: the removed line on a red fill and the added line on a green fill, one under the other in a single column.' });
 
-    /* Your long message folded, its words, its time in the narrow tab; a read row; a command row; a small table. */
+    /* Your long message (folded, its text colour, its time in the narrow tab), then a read row, a command row and a
+       small table. */
     await call('const f = vscode.workspace.workspaceFolders; return !!(f && f[0]);');
     fs.writeFileSync(path.join(folder, 'report.py'), 'print("report")\n');
     const long = Array.from({ length: 31 }, (_, i) => `Line ${i + 1} of the plan: check the October rows and the November rows.`).join('\n');
@@ -185,11 +186,11 @@ async function run(t) {
     const user = await until(async () => { const u = await chat.evaluate(readUser); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readUser);
     check(!!user && user.folded && !!user.more && user.more.position === 'static' && user.more.top >= user.clipBottom - 1,
       'your long message is folded with Show more on a row of its own under the faded lines, not over them, as on a Claude Code page', user);
-    check(!!user && user.ink === user.strong, "its words in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
+    check(!!user && user.ink === user.strong, "its text is in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
     check(!!user && user.timeTop != null && user.firstTop != null && user.timeTop < user.firstBottom && user.timeBottom > user.firstTop,
       'in a tab about half the window wide its time is at the start of its first line, not on a line of its own', user);
     const reads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
-    /* As Codex names a read's file, by its path from the folder the command ran in. */
+    /* Codex names a read's file by its path relative to the folder the command ran in. */
     const relRead = { id: 'rd2', name: 'shell', input: { command: "/bin/bash -lc 'cat report.py'", cwd: folder, commandActions: [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }] } };
     const shell = await chat.evaluate(readShell);
     const tables = await chat.evaluate(readTables);
@@ -210,9 +211,9 @@ async function run(t) {
     await cx.pointerAway(chat);
     const card = await until(async () => { const c = await chat.evaluate(readCard); return c && c.acts && c.box ? c : null; }, 8000) || await chat.evaluate(readCard);
     check(!!card && card.inReply && card.beforeActs && card.acts.top >= card.card.bottom - 0.5,
-      "a turn's change card is under the reply's words and the reply's Copy and the buttons after it under the card, as Codex's page closes a turn", card);
+      "a turn's change card is under the reply's text, and the reply's Copy and the buttons after it are under the card, as Codex's page ends a turn", card);
     check(!!card && !!card.words && Math.abs(card.box.top - card.words.bottom - 16) <= 2 && card.dot === 'none',
-      "the card's box 16px under the reply's words, with no dot of its own", card);
+      "the card's box is 16px under the reply's text, with no dot of its own", card);
     const relReads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
     console.log(`  note  Codex read row of a path from the folder ${JSON.stringify(relReads)}; card ${JSON.stringify(card)}`);
     await shot('cxs2-4-card-under-reply', { features: ['codex change card order'], part: EDITOR,

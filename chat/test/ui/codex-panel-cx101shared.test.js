@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * Where a Codex page differs from the other agents' pages in the parts the three share (src/ui/chat-panel.js,
- * media/chat.js, chat.css, composer.js, claude-page-head.css), drawn as Codex's page or the Claude Code panel draws it,
- * and the Claude Code and OpenCode pages as they were:
- *   the header       in a tab the new look's header, its words Bookmarks, Session history and New session, Codex's
- *                    More and Settings first among its buttons, the history button a spinner while a Codex
- *                    conversation is in progress
- *   reply actions    under the last reply alone at rest, as on the other pages
- *   a review's line  the rows its folded Worked line puts away are no rows of the turn's line
- *   a patch          each file's row in its change ends with the lines it adds and removes
- *   the / menu       the Goal row titled as Codex's composer titles it for /goo and /gooal
- *   the lock         a conversation open in another app has its notice in the message box's place
- * Parts of the page script run here on their own, on elements enough for them.
+ * How a Codex page differs from the other agents' pages in the parts all three share (src/ui/chat-panel.js,
+ * media/chat.js, chat.css, composer.js, claude-page-head.css). On a Codex page each part follows Codex's page or the
+ * Claude Code panel, while the Claude Code and OpenCode pages keep their own:
+ *   the header       in a tab, the new look's header with Bookmarks, Session history and New session; Codex's
+ *                    More and Settings come first among its buttons, and the history button turns into a spinner
+ *                    while a Codex conversation is in progress
+ *   reply actions    shown at rest only under the last reply, as on the other pages
+ *   a review's line  the rows a review's folded Worked line hides are left off the turn's line
+ *   a patch          each file's row in a change ends with its added and removed line counts
+ *   the / menu       the Goal row takes the title Codex's composer gives it for what is typed (Gooal for /goo)
+ *   the lock         a conversation open in another app shows its notice in place of the message box
+ * The tests run parts of the page script on their own, on stand-in elements.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,7 +60,7 @@ function htmlOf(engine, { inSidebar = false } = {}) {
 const headOf = (engine, opts) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, opts)) || [''])[0];
 const headButtons = (h) => [...h.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 
-test("a Codex page in a tab has the new look's header, its title the title button, its buttons Bookmarks, Session history and New session", () => {
+test("a Codex page in a tab has the new look's header: its title is the title button, and its buttons are Bookmarks, Session history and New session", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
@@ -70,25 +70,25 @@ test("a Codex page in a tab has the new look's header, its title the title butto
   assert.equal(headOf('codex', { inSidebar: true }), '', "in the sidebar the page draws Codex's own header (codex-chrome.js)");
 });
 
-test("the Claude Code and OpenCode pages' headers are the panel's, the title a button that renames the conversation", () => {
-  assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page's: the title a button that renames it");
-  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page's the same");
+test("the Claude Code and OpenCode pages have the panel's header, whose title is a button that renames the conversation", () => {
+  assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page has it");
+  assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page has the same");
   assert.deepEqual(headButtons(headOf('claude')), [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
   for (const engine of ['claude', 'opencode']) assert.equal(headOf(engine, { inSidebar: true }), claudePageHead.html({ sideBar: true }), `${engine} in the sidebar has the panel's side bar header`);
 });
 
-test("the new look's header rules reach a Codex page, weighing what they weighed, and a Codex page's column edges are its sides", () => {
+test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from its sides", () => {
   assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no rule of the header leaves a Codex page out');
-  /* Review changes, a Claude Code page's button alone (claude-extras.js), has rules of its own besides. */
+  /* Review changes is a button only a Claude Code page has (claude-extras.js), and it has rules of its own as well. */
   const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
   assert.equal(sels.length, 12, "the rules of the header's box and buttons, on the body");
-  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, as :not([data-agent="Codex"]) was`);
+  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as :not([data-agent="Codex"])`);
   assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/, "a Codex page's header measured from its sides");
   assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings as large as the drawn marks");
 });
 
-/* A page of elements enough for codex-chrome.js create(), its header as src/ui/chat-panel.js writes it in a tab now:
-   the history button's clock drawn in lines (an svg of class head-mark). */
+/* A stand-in page with the elements codex-chrome.js create() needs. Its header is the one src/ui/chat-panel.js writes
+   in a tab, where the history button's clock is an svg of class head-mark. */
 class Text {
   constructor(t) { this.nodeType = 3; this.textContent = String(t); this.parentNode = null; }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
@@ -196,7 +196,7 @@ function chromePage() {
   return { doc, chrome, state, history, restore: () => Object.assign(global, saved) };
 }
 
-test("in the new look's header the history button is a spinner while a Codex conversation is in progress, its clock back after", () => {
+test("in the new look's header the history button turns into a spinner while a Codex conversation is in progress, and shows its clock again afterwards", () => {
   const p = chromePage();
   try {
     const acts = p.doc.body.querySelector('.page-acts');
@@ -216,7 +216,7 @@ test("in the new look's header the history button is a spinner while a Codex con
 
 /* ---- the log's line and the replies' actions (chat.js markLines) ---- */
 
-/* markLines on its own, on a page of agent `agent` with log rows `rows` (elements of codex-fake-page.js). */
+/* Runs markLines on its own, on a page of agent `agent` whose log holds `rows` (elements of codex-fake-page.js). */
 function marker(agent, rows, bodyClasses = []) {
   const body = slice('  function markLines() {', '\n  }\n');
   const log = el('main', '');
@@ -237,48 +237,48 @@ const reply = (id) => { const r = el('div', 'msg reply tl'); r.dataset.id = id; 
 const user = (id) => { const r = el('div', 'msg user'); r.dataset.id = id; return r; };
 const lastOf = (rows) => rows.filter((r) => r.classList.contains('last-reply')).map((r) => r.dataset.id);
 
-test('a Codex page shows the reply actions at rest under the last reply alone, as the other pages do', () => {
+test('a Codex page shows the reply actions at rest only under the last reply, as the other pages do', () => {
   const rows = [user('u1'), reply('r1'), user('u2'), reply('r2')];
   marker('Codex', rows, ['cx-tl'])();
   assert.deepEqual(lastOf(rows), ['r2']);
-  assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page keeps no room of the panel under them (claude-reply-room.css)');
+  assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page does not reserve the panel\'s space under the replies (claude-reply-room.css)');
   const css = rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act');
-  assert.match(css, /opacity: 0;/, 'out of sight at rest on every page');
+  assert.match(css, /opacity: 0;/, 'hidden at rest on every page');
   const shown = CSS.slice(CSS.indexOf('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
   assert.match(shown, /^\nbody\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
-    'in sight under the last reply, under the pointer or the focus and once bookmarked');
+    'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
   assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'no rule of theirs leaves a Codex page out');
-  assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and while its … menu is open, as Codex's");
+  assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
 });
 
-test('on a Claude Code or OpenCode page the last reply and the room under the others are marked as before', () => {
+test('on a Claude Code or OpenCode page markLines marks the last reply and the space under the other replies', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     const rows = [user('u1'), reply('r1'), user('u2'), reply('r2')];
     marker(agent, rows)();
     assert.deepEqual(lastOf(rows), ['r2'], agent);
     assert.equal(rows[1].dataset.actsRoom, undefined, `${agent}: a reply whose row has no actions keeps none`);
-    /* A row of a turn after the last reply ends it, shown or not, as before. */
+    /* A row of a later turn, even a hidden one, means the reply before it is not the last. */
     const later = el('div', 'tl');
     later.hidden = true;
     const rows2 = [user('u1'), reply('r1'), later];
     marker(agent, rows2)();
-    assert.deepEqual(lastOf(rows2), [], `${agent}: a hidden row of the turn after it still ends it`);
+    assert.deepEqual(lastOf(rows2), [], `${agent}: a hidden row of a later turn still counts`);
   }
 });
 
-test("a review's rows its folded Worked line puts away are no rows of the turn's line, nor do they end its reply", () => {
+test("the rows a review's folded Worked line hides are left off the turn's line, and the reply after them is still the last", () => {
   const worked = el('div', 'cx-worked tl cx-review-worked');
   const out1 = el('div', 'tool tl cx-review-work-out');
   const out2 = el('div', 'tool tl cx-review-work-out');
   const answer = reply('r1');
   const rows = [user('u1'), worked, out1, out2, answer];
   marker('Codex', rows, ['cx-tl'])();
-  assert.equal(worked.dataset.next, 'reply', 'the Worked line goes on to the reply, not to a row out of sight');
+  assert.equal(worked.dataset.next, 'reply', 'the Worked line connects to the reply, not to a hidden row');
   assert.equal(worked.dataset.line, 'first');
   assert.equal(answer.dataset.line, 'last');
-  assert.equal(out1.dataset.line, undefined, 'a row put away is not on the line');
+  assert.equal(out1.dataset.line, undefined, 'a hidden row is not on the line');
   assert.deepEqual(lastOf(rows), ['r1']);
-  /* Unfolded, they are rows of the line again. */
+  /* Once unfolded, the rows are on the line again. */
   out1.classList.remove('cx-review-work-out');
   out2.classList.remove('cx-review-work-out');
   marker('Codex', rows, ['cx-tl'])();
@@ -307,7 +307,7 @@ const heads = (pg, change, split) => {
   return findAll(box, /(?:^|\s)d-file(?:\s|$)/).map((r) => [r.textContent, r.title]);
 };
 
-test("on a Codex page each file's row in a patch's change ends with the lines it adds and removes, a deleted file's with none", () => {
+test("on a Codex page each file's row in a patch ends with its added and removed line counts, except a deleted file's", () => {
   const pg = drawer('Codex');
   const want = [['Update NOTES.md+2 -1', `Update ${WS}/NOTES.md`], ['Add tests/test_notes.py+2 -0', `Add ${WS}/tests/test_notes.py`], ['Delete old.md', `Delete ${WS}/old.md`]];
   assert.deepEqual(heads(pg, patch(), true), want, 'side by side');
@@ -319,7 +319,7 @@ test("on a Codex page each file's row in a patch's change ends with the lines it
   assert.match(rule(CSS, '.diff-row.d-file > .d-file-count'), /gap: 4px;\n {2}margin-left: 8px;\n {2}font-weight: 400;/);
 });
 
-test("on a Claude Code or OpenCode page a file's row of a change is its words alone, as before", () => {
+test("on a Claude Code or OpenCode page a file's row in a change has no line counts", () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     assert.deepEqual(heads(drawer(agent), patch(), true), [['Update NOTES.md', `Update ${WS}/NOTES.md`], ['Add tests/test_notes.py', `Add ${WS}/tests/test_notes.py`], ['Delete old.md', `Delete ${WS}/old.md`]], agent);
   }
@@ -327,7 +327,7 @@ test("on a Claude Code or OpenCode page a file's row of a change is its words al
 
 /* ---- the / menu's Goal row (composer.js codexPanel, chat.js) ---- */
 
-test("the Goal row of a Codex page's / menu is titled as Codex's composer titles it for the words typed", () => {
+test("the Goal row of a Codex page's / menu takes the title Codex's composer gives it for what is typed", () => {
   assert.equal(typeof C.goalTitle, 'function');
   const titles = Object.fromEntries(['g', 'go', 'goa', 'goal', 'goo', 'gooa', 'gooal', 'GOOAL', 'goooooal', 'gol', 'goals', 'gooall'].map((q) => [q, C.goalTitle(q)]));
   assert.deepEqual(titles, { g: null, go: 'Goal', goa: 'Goal', goal: 'Goal', goo: 'Gooal', gooa: 'Gooal', gooal: 'Gooal', GOOAL: 'Gooal', goooooal: 'Goooooal', gol: null, goals: null, gooall: null });
@@ -341,7 +341,7 @@ test("the Goal row of a Codex page's / menu is titled as Codex's composer titles
     const it = goalOf(agentName, 'goo') || goalOf(agentName, 'goal');
     assert.ok(!it || !('displayTitle' in it), `${agentName}: no such title`);
   }
-  assert.match(PAGE, /const title = CH \? \(typeof it\.displayTitle === 'string' && it\.displayTitle\) \|\| CH\.slashTitle\(it\) : '';/, 'a Codex page draws the row by it');
+  assert.match(PAGE, /const title = CH \? \(typeof it\.displayTitle === 'string' && it\.displayTitle\) \|\| CH\.slashTitle\(it\) : '';/, 'a Codex page draws the row with that title');
 });
 
 /* ---- the lock (chat.js applyReadOnly) ---- */
@@ -371,7 +371,7 @@ function lockPage(agent) {
 }
 const HELD = 'This is open in another app\nClose it there to continue here.';
 
-test("a Codex conversation open in another app has its notice in the message box's place, the box out of sight", () => {
+test("a Codex conversation open in another app shows its notice in place of the message box, which is hidden", () => {
   const p = lockPage('Codex');
   p.applyReadOnly({ text: HELD, retry: true, busy: false });
   const bar = p.form.previousElementSibling;
@@ -381,10 +381,10 @@ test("a Codex conversation open in another app has its notice in the message box
   assert.equal(p.middle.previousElementSibling, null, 'nothing over the log');
   assert.equal(bar.textContent, `${HELD}Retry`);
   p.applyReadOnly({ text: 'Opening this conversation here…', retry: true, busy: true });
-  assert.equal(p.form.previousElementSibling, bar, 'there while it opens');
+  assert.equal(p.form.previousElementSibling, bar, 'still there while it opens');
   assert.equal(bar.querySelector('.held-retry').disabled, true);
-  /* One that did not open is Codex's red row over the log; a sub-agent's and one whose turn takes the page's messages
-     keep the banner over the log too. */
+  /* A conversation that did not open gets Codex's red row over the log. The banner also stays over the log for a
+     sub-agent's conversation and for one whose turn takes the page's messages. */
   for (const m of [{ text: 'Failed to resume chat\nno rollout found', retry: true, error: true }, { text: 'x', child: true }, { text: 'x', live: true, retry: true }]) {
     p.applyReadOnly(m);
     assert.equal(p.middle.previousElementSibling, bar, JSON.stringify(m));
@@ -401,7 +401,7 @@ test("a Codex conversation open in another app has its notice in the message box
   assert.match(box, /border: 1px solid var\(--at-hairline-strong\);\n {2}border-radius: 24px;/);
 });
 
-test('on a Claude Code or OpenCode page the banner stays over the log, the message box under it', () => {
+test('on a Claude Code or OpenCode page the banner stays over the log and the message box stays under it', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     const p = lockPage(agent);
     p.applyReadOnly({ text: 'Open in another process.', retry: true });

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The goal bar's buttons (media/goal-bar.js) under the pointer as Codex's own ghost icon buttons are: the theme's list
- * hover fill (Codex's secondary ghost hover, which its panel in VS Code takes from list.hoverBackground), and no fill
- * at all while a button is disabled, as Codex's ghost buttons take theirs only when they are not.
+ * Under the pointer the goal bar's buttons (media/goal-bar.js) look like Codex's own ghost icon buttons: they take the
+ * theme's list hover fill (Codex's secondary ghost hover, which its panel in VS Code takes from list.hoverBackground),
+ * and a disabled button takes no fill at all, since Codex fills its ghost buttons only while they are enabled.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ function styleOf() {
   return head.children[0].textContent;
 }
 
-/* The style sheet's rules, innermost first where one is nested in an at-rule: each selector of a rule's list with the
+/* The style sheet's rules, innermost first where one is nested in an at-rule, as one entry per selector with the
    rule's declarations. */
 function rules(css) {
   const out = [];
@@ -48,11 +48,11 @@ test("the goal bar's buttons take the theme's list hover fill under the pointer,
   assert.ok(fills.length > 0, 'a rule fills a goal bar button under the pointer');
   for (const r of fills) {
     assert.match(r.body, /(^|;)\s*background: var\(--vscode-list-hoverBackground\);/, `${r.sel} fills with the list hover colour`);
-    assert.doesNotMatch(r.body, /8%/, `${r.sel} is not a share of the text's colour`);
+    assert.doesNotMatch(r.body, /8%/, `${r.sel} is not the text colour at 8%`);
   }
 });
 
-test('a disabled goal bar button takes no fill under the pointer, as Codex\'s ghost buttons take theirs only when enabled', () => {
+test('a disabled goal bar button takes no fill under the pointer, since Codex fills its ghost buttons only while they are enabled', () => {
   const fills = hoverFills();
   assert.ok(fills.length > 0, 'a rule fills a goal bar button under the pointer');
   for (const r of fills) {

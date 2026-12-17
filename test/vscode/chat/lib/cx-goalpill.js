@@ -4,25 +4,32 @@
 
 'use strict';
 /*
- * The agent map's pill of a Codex conversation whose goal is paused, then blocked, for test/vscode/chat/run.js, against
- * the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals) as the
- * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out as the
- * official panel's footer is with its pill (Dark 2026, an editor tab): on pages 440 to 566 pixels wide the row keeps
- * +, /, the model's name, IDE context, the approval mode and the send button, and a line under it holds the
- * information, Focus view and sound buttons at its left and the context ring and the pill at its right end; 786 pixels
- * wide every part is on one line, the pill after the ring; in the narrow box (262 to 393) the model's name has a line of
- * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
- * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
- * context ring has gone up to that line too, the pill has a line of its own under the buttons, at its right end
- * (media/composer-fit.js, data-map-up). Nothing runs past the row; no
- * word in it is cut short: the model's name whole, the approval mode its icon alone at 440 and below and its words
- * whole from 500, IDE context its icon alone at 346 and below and its words whole from 393, as the official footer;
- * the pill's dot is the map's idle grey; the context ring has after it the share in use its name for a screen reader
- * gives, as the official panel's meter writes it, and nothing while it gives none. Then, the window itself as wide as each page, Work locally
- * shows its icon alone on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives
- * up its smallest controls' words where it is no wider than 300px. The goal is cleared with its bar's Clear goal, whose
- * fill under the pointer is read first (the theme's list hover fill, as Codex's ghost buttons), the channel setting
- * goes back as it was, and the tab closes.
+ * The agent map's pill for a Codex conversation whose goal is paused, then blocked. The step runs in
+ * test/vscode/chat/run.js against the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js
+ * answering for goals) as the first Codex channel.
+ *
+ * At each page width from 262 to 786px the row under the message box must be laid out as the official panel's footer
+ * is with its pill (Dark 2026, in an editor tab):
+ *
+ *   786px           every part on one line, the pill right after the context ring
+ *   440 to 566px    the row keeps +, /, the model's name, IDE context, the approval mode and the send button; a line
+ *                   under it holds the information, Focus view and sound buttons at the left, and the context ring
+ *                   and the pill at the right end
+ *   346 and 393px   the narrow box: the model's name has its own line over the buttons, and the pill goes at the
+ *                   right end of that line, so the row has two lines as the official footer does at these widths
+ *   262px           the context ring also moves up to the model's line, which leaves no room for the pill, so the
+ *                   pill gets its own line under the buttons, at the right end (media/composer-fit.js, data-map-up)
+ *
+ * At every width nothing runs past the row and no word in it is cut short. The model's name is always whole. The
+ * approval mode shows only its icon at 440px and below and its whole words from 500px; IDE context shows only its icon
+ * at 346px and below and its whole words from 393px, as in the official footer. The pill's dot is the map's idle grey.
+ * After the context ring comes the share in use given by the ring's name for a screen reader, written as the official
+ * panel's meter writes it, or nothing when the name gives no share.
+ *
+ * Next the window itself is made as wide as each page: Work locally shows only its icon on a page 346 pixels wide and
+ * its words on pages 393 and 440 wide, because the official footer drops the words of its smallest controls once it is
+ * no wider than 300px. Finally the goal is cleared with Clear goal on the goal bar, after its fill under the pointer is
+ * read (the theme's list hover fill, as on Codex's ghost buttons); the channel setting is restored and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -34,14 +41,14 @@ const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
-/* How the official footer lays the row out at each width, with the pill (see the head of this file). */
+/* The layout the official footer uses at width `w`, with the pill (see the head of this file). */
 const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
-/* The narrow box's widths at which the model's line has room for the pill: the official footer has two lines at every
-   one of them, the pill on one with its other parts; at 262 the model's line holds the ring as well and has no room. */
+/* The narrow-box widths at which the model's line has room for the pill, so the official footer has two lines there;
+   at 262 the ring is on that line too and leaves no room. */
 const UP_AT = (w) => w >= 346 && w <= 393;
 
-/* The page `w` pixels wide (0 for its own width), once the row has been fitted again: codex-chrome.js and composer-fit.js
-   fit it on the frame after its width changes. */
+/* Sets the page to `w` pixels wide (0 for its own width) and waits until the row has been fitted again: codex-chrome.js
+   and composer-fit.js fit it on the frame after the width changes. */
 async function widen(w) {
   const html = document.documentElement;
   html.style.width = w ? `${w}px` : '';
@@ -50,9 +57,10 @@ async function widen(w) {
   return true;
 }
 
-/* The row under the box: how it is laid out (the narrow box's lines, the line under a wider row, or one line), its
-   parts by line from the top, each line's left to right; whether anything runs past it; the pill's place and words;
-   the words of the model's name, the approval mode and IDE context, and whether they are cut short; the pill's dot. */
+/* Measures the row under the box: which layout it has (the narrow box's lines, a wider row with a line under it, or
+   one line); its parts line by line from the top, each line left to right; whether anything runs past it; where the
+   pill is and what it says; the text of the model's name, the approval mode and IDE context, and whether each is cut
+   short; and the pill's dot. */
 function measure(w) {
   const tools = document.getElementById('tools'), bg = document.getElementById('background');
   const sum = bg && bg.querySelector('summary');
@@ -95,19 +103,19 @@ function measure(w) {
   };
 }
 
-/* In the page: Work locally's button, and the words it shows (none where it shows its icon alone). */
+/* Reads the Work locally button and its text, which is empty where the button shows only its icon. */
 function readWhere() {
   const b = document.querySelector('.cx-where-btn');
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0;
   const words = b && b.querySelector(':scope > span:not(.codicon)');
   return { page: innerWidth, there: shown(b), words: shown(words) ? words.textContent.trim() : '', icon: !!b && shown(b.querySelector(':scope > .codicon')) };
 }
-/* Work locally as the official footer has it on a page `w` pixels wide: its icon alone on one no wider than 348px,
-   where that footer, 48px narrower than its page, is no wider than the 300px at which it gives up the words of its
-   smallest controls; its words, "Work locally", on a wider one. */
+/* Whether Work locally looks as the official footer has it on a page `w` pixels wide. The footer is 48px narrower than
+   its page and drops the words of its smallest controls once it is 300px wide or less, so on a page of 348px or less
+   the button shows only its icon, and on a wider page its words, "Work locally". */
 const whereAsOfficial = (r, w) => !!r && r.there && r.icon && (w <= 348 ? r.words === '' : r.words === 'Work locally');
 
-/* The row `m` laid out as the official footer has it with the pill at that width. */
+/* Whether row `m` is laid out as the official footer lays it out, with the pill, at that width. */
 function placed(m) {
   if (!m || m.layout !== LAYOUT_AT(m.w)) return false;
   const last = m.lines[m.lines.length - 1] || [];
@@ -122,15 +130,16 @@ function placed(m) {
     return m.lines.length === 2 && ['attach', 'slashBtn', 'model', 'send'].every((x) => row.includes(x))
       && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
   }
-  /* The narrow box: the model's name on a line over the buttons, + and / with the send button; the pill last on the
-     model's line where that has room for it, two lines in all, else alone under the buttons. */
+  /* In the narrow box the model's name is on a line over the buttons, and + and / are on the send button's line. Where
+     the model's line has room, the pill is last on it and the row has two lines; otherwise the pill is alone under the
+     buttons. */
   if (UP_AT(m.w)) {
     const top = m.lines[0] || [];
     return m.lines.length === 2 && top.includes('model') && top[top.length - 1] === 'background' && at('send') === 1 && at('attach') === 1 && atEnd;
   }
   return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
 }
-/* The words of the row whole, as the official footer has them at that width. */
+/* Whether the row's text is whole and shows what the official footer shows at that width. */
 function wordsAsOfficial(m) {
   if (!m || m.model.cut || m.mode.cut || m.ide.cut || !m.model.words) return false;
   const mode = m.w <= 440 ? m.mode.words === '' : m.w >= 500 ? m.mode.words === 'Ask for approval' : true;
@@ -146,7 +155,7 @@ async function run(t) {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   await setting(QUIET, false).catch(() => {});
-  /* The page in front, found again: the first message of a new conversation starts its thread and reloads the page. */
+  /* Finds the page again: the first message of a new conversation starts its thread and reloads the page. */
   const frame = () => until(async () => {
     const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
     if (!f) return null;
@@ -161,15 +170,16 @@ async function run(t) {
     await sleep(1500);
     chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
-    /* The page at least as wide as the widest width read, so that its rules by the window's width (IDE context's icon
-       alone in a window no wider than 302px) do not hide what each width shows: a side bar left wide is closed. */
+    /* Make the page at least as wide as the widest width measured, so that the rules keyed to the window's width (IDE
+       context shows only its icon in a window of 302px or less) do not change what each width shows; a wide side bar
+       left open is closed. */
     const widest = Math.max(...WIDTHS);
     if ((await chat.evaluate(() => innerWidth).catch(() => 0)) < widest) {
       await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
       chat = (await frame()) || chat;
     }
     const room = await until(() => chat.evaluate((n) => (innerWidth >= n ? innerWidth : null), widest).catch(() => null), 5000);
-    if (!check(!!room, `the Codex page is at least ${widest} pixels wide, for the widths read`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
+    if (!check(!!room, `the Codex page is at least ${widest} pixels wide, enough for every width measured`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
     await chat.fill('#input', '/goal Keep the monthly totals right');
     await chat.press('#input', 'Enter');
     await sleep(1500);
@@ -193,15 +203,15 @@ async function run(t) {
         const m = (await until(async () => { const x = await chat.evaluate(measure, w); return placed(x) && wordsAsOfficial(x) ? x : null; }, 3000))
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of its line'
-          : 'in the narrow box the model\'s name on a line over the buttons, the ring gone up with it, and the pill on a line of its own under them, at its right end',
+          : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line under them, at the right end',
           line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the context ring then the pill at its right end',
           row: 'every part on one line, the pill right after the context ring' }[LAYOUT_AT(w)];
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as in the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
-        check(m.ring.share === m.ring.said && (!m.ring.said || m.ring.size === '12px'), `${w}px, ${word}: the context ring has after it the share in use it is named with, in 12px words, as the official panel's meter, and nothing while it is named with none (${m.ring.said || 'none'})`, m.ring);
+        check(m.ring.share === m.ring.said && (!m.ring.said || m.ring.size === '12px'), `${w}px, ${word}: after the context ring comes the share in use from its name for a screen reader, in 12px text, as on the official panel's meter, or nothing when the name gives no share (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);
       }
     }
@@ -210,8 +220,8 @@ async function run(t) {
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
       expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring with the share in use after it, such as "0%", then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
-    /* Work locally by the width of the window, which its rule reads: the conversation's group as wide as each page, an
-       empty group beside it. */
+    /* Work locally depends on the window's width, which its rule reads: the conversation's editor group is made as wide
+       as each page, with an empty group beside it. */
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
     const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
     try {
@@ -227,15 +237,15 @@ async function run(t) {
         const r = (await until(async () => { const x = await chat.evaluate(readWhere).catch(() => null); return x && Math.abs(x.page - want) <= 3 && whereAsOfficial(x, x.page) ? x : null; }, 5000))
           || await chat.evaluate(readWhere).catch(() => null);
         check(!!r && Math.abs(r.page - want) <= 3 && whereAsOfficial(r, r.page),
-          `a page ${want} pixels wide: Work locally ${want <= 348 ? 'shows its icon alone' : 'shows its icon and its words'}, as the official footer`, r);
+          `a page ${want} pixels wide: Work locally ${want <= 348 ? 'shows its icon alone' : 'shows its icon and its words'}, as in the official footer`, r);
       }
     } finally {
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     }
   } finally {
-    /* The goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step starts
-       does not come with it. Under the pointer first, the button takes the theme's list hover fill, as Codex's ghost
-       buttons do. */
+    /* Clear the goal with Clear goal on the goal bar before the tab closes, so that a Codex conversation started by a
+       later step does not inherit it. With the pointer on it first, the button should take the theme's list hover fill,
+       as Codex's ghost buttons do. */
     const f = chat ? ((await frame()) || chat) : null;
     if (f && await f.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) {
       await f.hover('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
@@ -253,7 +263,7 @@ async function run(t) {
         "Clear goal under the pointer takes the theme's list hover fill, as Codex's ghost buttons do", fill);
       await f.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
       const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
-      check(!!gone, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
+      check(!!gone, 'Clear goal on the goal bar removes the conversation\'s goal, so the steps after this one start without one');
     }
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});

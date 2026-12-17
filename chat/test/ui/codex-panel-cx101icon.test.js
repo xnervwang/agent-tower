@@ -4,25 +4,25 @@
 
 'use strict';
 /*
- * A Codex page draws the icons Codex's own page draws, with the same paths in the same frames:
+ * A Codex page draws the same icons as Codex's own page, with the same paths in the same frames:
  *
- *   the approval mode's menu   each mode's icon as Codex's permissions dropdown has it (a hand for Ask for approval, a
+ *   the approval mode's menu   each mode has the icon of Codex's permissions dropdown (a hand for Ask for approval, a
  *                              shield with a prompt in it for Approve for me, a shield with an exclamation mark for
- *                              Full access, a gear for Custom and for a named profile), 18px, at
- *                              three quarters until its row is under the pointer or has the focus, 5px before the words
+ *                              Full access, a gear for Custom and for a named profile). The icon is 18px and 5px
+ *                              before the words, at 75% opacity until its row is under the pointer or has the focus
  *                              (media/codex-chrome.js approvalRows and its menu, media/codex-chrome.css)
- *   the change card            its icon a square with a plus over a minus in it, 24px; Undo's arrow turning back to the
- *                              left and Reapply's two arrows round, 14px (media/codex-timeline.css, over the codicons
- *                              the card is made with)
- *   a hook's feedback          the hook before Hook feedback, 16px (media/codex-timeline.js ANCHOR_SVG)
+ *   the change card            a 24px square with a plus over a minus in it; Undo has an arrow turning back to the
+ *                              left and Reapply two arrows going round, both 14px (media/codex-timeline.css, drawn
+ *                              over the codicons the card is made with)
+ *   a hook's feedback          a 16px hook before Hook feedback (media/codex-timeline.js ANCHOR_SVG)
  *
- * and the message box asks for an agent tagged only while the background agents panel shows one: once a sub-agent is
- * stopped (Stop all) the panel leaves it out, and so does the placeholder, which goes back to every page's idle words
- * (media/codex-chrome.js agentsShown, with the panel's own reading of a stopped sub-agent, media/codex-agents.js
- * cutShort; media/chat.js uses Codex's words only while agentsShown holds).
+ * The file also tests the message box's placeholder, which asks to tag an agent only while the background agents
+ * panel shows one. Once a sub-agent is stopped (Stop all) the panel leaves it out, and the placeholder goes back to the
+ * idle words every page uses (media/codex-chrome.js agentsShown, which reads a stopped sub-agent the way the panel does
+ * through media/codex-agents.js cutShort; media/chat.js uses Codex's words only while agentsShown is true).
  *
- * Each icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js,
- * which the window steps read the page against too).
+ * Each icon is checked against Codex's viewBox, the number of its paths and a digest of their data
+ * (test/vscode/chat/lib/cx-icons.js, which the window steps also use to check the page).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +46,7 @@ function isOfficial(svg, key, what) {
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
   assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
-  assert.equal(digest(d.paths), want.digest, `${what}: the paths Codex's page draws`);
+  assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
 }
@@ -183,10 +183,10 @@ test('each approval mode has the icon Codex\'s permissions dropdown draws for it
   for (const r of rows) {
     const d = isOfficial(r.mark, MODE_KEYS[r.value], r.value);
     assert.deepEqual([d.width, d.height], ['18', '18'], `${r.value}: 18px`);
-    assert.match(r.mark, /^<svg [^>]*aria-hidden="true"/, `${r.value}: hidden from a screen reader, its row named by its words`);
+    assert.match(r.mark, /^<svg [^>]*aria-hidden="true"/, `${r.value}: hidden from a screen reader, which names the row by its text`);
     assert.ok(drawing(r.mark).paths.length && !/stroke=/.test(r.mark), `${r.value}: filled, as Codex's`);
   }
-  assert.equal(CH.approvalRows([{ value: 'other', name: 'Other' }], '')[0].mark, '', 'a mode Codex has no icon for keeps the codicon it falls back to');
+  assert.equal(CH.approvalRows([{ value: 'other', name: 'Other' }], '')[0].mark, '', 'a mode Codex has no icon for gets no drawn icon, so its row keeps the fallback codicon');
 });
 
 test('the opened menu draws each row\'s icon in place of a codicon, before its words', () => withPage({}, (p) => {
@@ -206,10 +206,10 @@ test('the opened menu draws each row\'s icon in place of a codicon, before its w
     assert.equal(b.querySelectorAll('.codicon').length, 0, `${MODES[i].value}: no codicon in its place`);
     assert.equal(b.children[1].className, 'cx-pop-words');
   });
-  assert.ok(items[0].querySelector('.cx-pop-tick'), 'the mode in use still has its check at the right, Codex\'s (codex-panel-cx101icon2.test.js)');
+  assert.ok(items[0].querySelector('.cx-pop-tick'), 'the mode in use keeps Codex\'s check at the right (codex-panel-cx101icon2.test.js)');
 }));
 
-test('codex-chrome.css: a row\'s icon is 18px at three quarters, whole under the pointer or with the focus, 5px before the words, where Codex\'s sits', () => {
+test('codex-chrome.css: a row\'s icon is 18px and 5px before the words, at 75% opacity until the row is under the pointer or has the focus, and sits where Codex\'s does', () => {
   const MENU = '.cx-pop.cx-modes';
   const mark = rule(CHROME, `${MENU} .cx-pop-mark`);
   assert.ok(mark, 'a rule for the icon in the approval mode menu');
@@ -231,7 +231,7 @@ const CARD = 'body.cx-tl #log .changes-card';
 test('the change card\'s icon is Codex\'s square with a plus over a minus, 24px, in the card icon\'s colour', () => {
   const before = rule(TL, `${CARD} .changes-icon .codicon-diff::before`);
   assert.ok(before, 'a rule drawing over the card\'s codicon');
-  assert.equal(value(before, 'content'), "''", 'the codicon\'s glyph gone');
+  assert.equal(value(before, 'content'), "''", 'the codicon\'s glyph is removed');
   assert.equal(value(before, 'display'), 'block');
   assert.equal(value(before, 'width'), '24px');
   assert.equal(value(before, 'height'), '24px');
@@ -241,7 +241,7 @@ test('the change card\'s icon is Codex\'s square with a plus over a minus, 24px,
   assert.match(value(before, 'mask'), /\) center \/ 24px 24px no-repeat$/);
 });
 
-test('Undo\'s arrow turns back to the left and Reapply\'s go round, as on Codex\'s card, 14px', () => {
+test('Undo\'s arrow turns back to the left and Reapply\'s two arrows go round, both 14px, as on Codex\'s card', () => {
   for (const [glyph, key] of [['discard', 'undo'], ['sync', 'reapply']]) {
     const before = rule(TL, `${CARD} .changes-undo .codicon-${glyph}::before`);
     assert.ok(before, `a rule drawing over ${glyph}`);
@@ -283,7 +283,7 @@ const SPAWN = [
 ];
 const STOPPED = { type: 'subagent', childId: CHILD, title: 'Sleep task', status: 'stopped', noLine: true };
 const AGAIN = { type: 'subagent', childId: CHILD, title: 'Sleep task', status: 'running', noLine: true };
-/* The log's items the page draws from the engine's events, as the window steps fold them. */
+/* Folds the engine's events into the log items the page draws, the same way the window steps do. */
 function itemsOf(events) {
   const now = Date.now();
   const s = vm.reduceAll(events.map((e, i) => ({ ...e, at: now - 60000 + i * 1000 })), vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), now);
@@ -291,22 +291,22 @@ function itemsOf(events) {
 }
 const shownBy = (items, status) => AG.panelOf([{ id: CHILD, name: 'Hume', status }], items, true);
 
-test('after Stop all the message box no longer asks for an agent tagged, as the panel no longer shows one', () => withPage({}, (p) => {
+test('after Stop all the message box stops asking to tag an agent, because the panel shows none', () => withPage({}, (p) => {
   const before = itemsOf(SPAWN);
   assert.equal(shownBy(before, 'active').rows.length, 1, 'the panel lists the sub-agent the turn started');
   assert.equal(CH.agentsShown(before), true);
   p.state.items = before;
-  assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow up changes or @ to tag an agent', 'while it shows, Codex\'s words for tagging one');
+  assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow up changes or @ to tag an agent', 'while the panel shows it, the placeholder has Codex\'s words for tagging one');
 
   const after = itemsOf([...SPAWN, STOPPED]);
   assert.deepEqual([...AG.cutShort(after)], [CHILD], 'the log has it stopped');
   assert.equal(shownBy(after, 'done').shown, false, 'the panel goes with it');
-  assert.equal(CH.agentsShown(after), false, 'and so does the message box\'s line about it: the page then has every page\'s idle words');
+  assert.equal(CH.agentsShown(after), false, 'and the placeholder drops its words about tagging one for the idle words every page has');
   assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{/,
     'chat.js puts Codex\'s words in the box only while agentsShown says the panel shows one (or plan mode is on)');
 
   const again = itemsOf([...SPAWN, STOPPED, AGAIN]);
-  assert.equal(CH.agentsShown(again), true, 'a stopped sub-agent that runs again is shown again');
+  assert.equal(CH.agentsShown(again), true, 'a stopped sub-agent that starts running again is back in the panel');
 }));
 
 test('a stopped, interrupted or failed sub-agent of the latest turn is left out, whether on the call that started it or on a row of its own', () => {

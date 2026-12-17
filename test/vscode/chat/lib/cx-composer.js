@@ -15,15 +15,15 @@
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
- *                      row before the first message, closed by Esc, by its × and by a click beside it; Reasoning led by
- *                      Codex's brain in the colour of the other rows' icons, and so is each effort of the list it opens,
- *                      in the colour of its words.
+ *                      row before the first message, closed by Esc, by its × and by a click beside it; Reasoning starts
+ *                      with Codex's brain in the colour of the other rows' icons, and so does each effort in the list it
+ *                      opens, there in the colour of the row's text.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
- *                      its first words and Show in text field in Codex's card look (52px high, Codex's pasted-text mark
- *                      in a 40px square, a shade lighter under the pointer, the × only under the pointer and letting
- *                      the pointer through until then), which puts the words back, and × takes it away; the page's notes in
- *                      one place of toasts, the newest first and three shown; the button back to the end of a long log,
- *                      marked with a dot once rows come in below.
+ *                      its first words and Show in text field, which puts the words back. The card looks like Codex's
+ *                      (52px high, Codex's pasted-text mark in a 40px square, a shade lighter under the pointer, and a ×
+ *                      that shows only then and lets the pointer through until it does); × takes the card away. The
+ *                      page's notes are in one place of toasts, the newest first and three shown; the button back to
+ *                      the end of a long log is marked with a dot once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
  *                      first answer, Enter after a click on the second's card answers that one, a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
@@ -349,9 +349,9 @@ async function menu(t) {
   await leave(t, 1);
 }
 
-/* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
-   the rows of the list it opens, each with its leading icon (its class, markup, box, its drawing's box, colour and
-   opacity) and the colour it is set against: the icons of the menu's other rows, and a list row's words. */
+/* Reads Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK), in the "/" menu's Reasoning
+   row and in the rows of the list it opens. For each it returns the leading icon (class, markup, size, drawn size, colour
+   and opacity) and the colour to compare it with: the icons of the menu's other rows, or a list row's text. */
 function readReasoning() {
   const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
   const look = (n) => {
@@ -370,9 +370,9 @@ function readReasoning() {
     list: pop ? [...pop.querySelectorAll('.cx-pop-item')].map((b) => ({ words: getComputedStyle(b.querySelector('.cx-pop-name')).color, lead: look(b.firstElementChild), codicons: b.querySelectorAll('.codicon').length })) : null,
   };
 }
-/* "/" lists Reasoning (the stand-in's account takes an OpenAI sign-in) led by Codex's brain in the place and the colour
-   of the other rows' icons, the lit row's own colour once "/reasoning" lights it; Enter opens its list, each effort led
-   by the brain in the colour of its words. */
+/* The stand-in's account takes an OpenAI sign-in, so "/" lists Reasoning. Its row starts with Codex's brain in the place
+   and colour of the other rows' icons, or in the highlighted row's colour once "/reasoning" highlights it; Enter opens
+   its list, where each effort starts with the brain in the colour of its text. */
 async function reasoningIcons(t, chat) {
   const { page, check, until } = t;
   const brain = (l) => !!l && ICONS.against(l.svg, 'brain').same && l.box[0] === 16 && l.box[1] === 16 && !!l.drawn && l.drawn[0] === 16 && l.drawn[1] === 16 && l.opacity === '1';
@@ -380,15 +380,15 @@ async function reasoningIcons(t, chat) {
   const all = await until(() => chat.evaluate(readReasoning).then((r) => (r.row ? r : null)), 5000);
   check(!!all && !all.row.lit && all.row.lead.cls === 'cx-slash-mark' && brain(all.row.lead) && all.row.codicons.every((c) => /\bcodicon-chevron-right\b/.test(c))
     && !!all.other && all.row.lead.color === all.other.color,
-  'the "/" menu\'s Reasoning row is led by Codex\'s brain, 16px, in the colour of the other rows\' icons, and has no light bulb', all);
+  'the "/" menu\'s Reasoning row starts with Codex\'s 16px brain in the colour of the other rows\' icons, and has no light bulb', all);
   await slash(t, chat, 'reasoning');
   const lit = await until(() => chat.evaluate(readReasoning).then((r) => (r.row && r.row.lit ? r : null)), 5000);
   check(!!lit && lit.row.lead.cls === 'cx-slash-mark' && brain(lit.row.lead) && lit.row.lead.color === lit.row.color,
-    'lit by "/reasoning", its brain is in the lit row\'s own colour', lit);
+    'once "/reasoning" highlights the row, its brain takes the row\'s own colour', lit);
   await page.keyboard.press('Enter');
   const list = await until(() => chat.evaluate(readReasoning).then((r) => (r.list && r.list.length ? r : null)), 5000);
   check(!!list && list.list.length === 3 && list.list.every((x) => x.lead.cls === 'cx-pop-mark' && brain(x.lead) && x.lead.color === x.words && x.codicons === 0),
-    'Enter opens Reasoning\'s list, each effort led by Codex\'s brain, 16px, in the colour of its words, with no codicon', list);
+    'Enter opens Reasoning\'s list; each effort starts with Codex\'s 16px brain in the colour of its text, with no codicon', list);
   await page.keyboard.press('Escape');
   await until(() => chat.evaluate(() => !document.querySelector('.cx-pop.cx-reasoning')), 3000);
 }
@@ -432,8 +432,6 @@ async function pageStep(t) {
   check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
     'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
 
-  /* The model button's effort: in the quiet ink at rest, in the colour of the model's name under the pointer and while
-     the model's menu is open, as a Claude Code page has it. */
   const inks = () => chat.evaluate(() => {
     const model = document.getElementById('model');
     const effort = model && model.querySelector('.model-effort');
@@ -453,12 +451,12 @@ async function pageStep(t) {
   if (open && open.open && (await inks() || {}).open) await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const shut = (await until(async () => { const x = await inks(); return x && !x.open && x.effort !== x.name ? x : null; }, 5000)) || await inks();
   check(!!rest && rest.effort !== rest.name && !!hot && hot.effort === hot.name && !!open && open.open && open.effort === open.name && !!shut && !shut.open && shut.effort === rest.effort,
-    "the model button's effort is in the quiet ink at rest, and in the colour of the model's name under the pointer and while the model's menu is open, as a Claude Code page has it", { rest, hot, open, shut });
+    "the model button's effort is in the quiet ink at rest, and takes the colour of the model's name under the pointer and while the model's menu is open, as on a Claude Code page", { rest, hot, open, shut });
 
-  /* A page as narrow as a side bar 262 pixels wide, where the Claude Code panel keeps its information, Focus view and
-     sound buttons on its buttons' line under the model's name: so does this page, IDE context going up to the model's
-     line where the panel's selection chip goes, and the context ring after the model's name where the buttons' line
-     has no room for it. */
+  /* Narrows the page to a 262-pixel side bar. There the Claude Code panel keeps its information, Focus view and sound
+     buttons on the buttons' line under the model's name, and this page should too, with IDE context moved up to the
+     model's line (where the panel puts its selection chip) and the context ring after the model's name when the
+     buttons' line has no room for it. */
   const narrowRow = await until(() => chat.evaluate(async (w) => {
     const html = document.documentElement;
     html.style.width = `${w}px`;
@@ -481,7 +479,7 @@ async function pageStep(t) {
     return out.lines.length === 2 && up[0] === 'model' && up.every((x) => ['model', 'ring', 'ideCtx'].includes(x)) && down[0] === 'attach'
       && down[down.length - 1] === 'send' && ['infoBtn', 'focusBtn', 'sound'].every((x) => down.includes(x)) && !past.length ? out : null;
   }, 262).catch(() => null), 5000);
-  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, IDE context and the context ring on the model\'s line, nothing past the box, as the Claude Code panel keeps them',
+  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, as on the Claude Code panel; IDE context and the context ring are on the model\'s line, and nothing runs past the box',
     narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}`)));
   if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}"`);
   await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; });
@@ -509,8 +507,8 @@ async function pageStep(t) {
   check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
     && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
     'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
-  /* Its look, as Codex's panel draws the card: about 52px by 224px, Codex's pasted-text mark at 24px in a 40px filled
-     square, the first words at 13px in the page's own colour, a shade lighter under the pointer, and the × out of sight
+  /* The card should look as Codex's panel draws it: about 52px by 224px, Codex's pasted-text mark at 24px in a 40px
+     filled square, the first words at 13px in the page's own colour, a shade lighter under the pointer, and the × hidden
      and letting the pointer through until the pointer is on the card. */
   const pasteOff = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const pasteLook = () => chat.evaluate(() => {
@@ -550,7 +548,7 @@ async function pageStep(t) {
     "the icon is Codex's pasted-text mark, four corners round two lines, at 24px in place of the codicon's glyph", { look: brief(looks), markOf });
   check(!!looks && looks.nameSize === '13px' && looks.nameColor === looks.page,
     'its first words are in the page\'s own size and colour', looks);
-  check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is out of sight while the pointer is off the card, and the pointer goes through it', brief(looks));
+  check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is hidden while the pointer is off the card, and lets the pointer through', brief(looks));
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
   check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and takes the pointer', brief(hovered));
@@ -558,19 +556,19 @@ async function pageStep(t) {
   const crossOf = cross && ICONS.against(cross.svg, 'remove');
   check(!!crossOf && crossOf.same && cross.text === '' && cross.box && cross.box.join() === '12,12'
     && cross.image.includes(cross.desc) && cross.fill === cross.drop && cross.color === cross.drop,
-    "its × is Codex's 12px cross in the drop-downs' colour on a disc in the colour of descriptions, as Codex's card draws it", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf });
+    "its × is Codex's 12px cross, drawn in the drop-downs' colour on a disc in the description colour", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf });
   check(!!looks && !!hovered && looks.opens && looks.shade === 'none' && /linear-gradient/.test(hovered.shade),
-    "the card, its file written, is a shade lighter while the pointer is on it, as Codex's card is", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
+    "once its file is written, the card turns a shade lighter while the pointer is on it, as Codex's card does", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
   await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box is empty, with one card over it about 52px high: in a 40px rounded grey square a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it about 52px high. At its left a 40px rounded grey square holds a grey mark of four corner brackets round two short lines, the lower one longer. Beside it "Reply with exactly: PASTED. The li…" is in the page\'s own size and colour on one line, cut with "…", and under it "Show in text field ›" is small, grey and underlined. There is no × on the card while the pointer is off it, and no pasted words in the box.' });
   await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
   const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
   check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
   await chat.fill('#input', '');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
   const again = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
-  /* The × takes the pointer once the pointer is on the card. */
+  /* Hover the card first: its × takes clicks only while the pointer is on the card. */
   if (again) await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   if (again) await chat.click('#dock .att-paste .att-remove, #composer .att-paste .att-remove');
   const taken = await until(() => read().then((r) => (!r.cards ? r : null)), 5000);
