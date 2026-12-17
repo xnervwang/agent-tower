@@ -8,7 +8,9 @@
  * page, as the Claude Code panel's new look draws them: in a dark theme's side bar, neither background on the other
  * side of the theme's kind, the page's well (--cc-well, media/claude-look.css, a dark tint over the side bar's
  * background); in a tab the faint fill of a box there; with the editor's or the side bar's background standing in for
- * the page's, the page's well of media/chat.css; elsewhere what they had. A Codex page keeps its own.
+ * the page's, the page's well of media/chat.css. A command's box is the page's well elsewhere too, as the panel fills
+ * a Bash row's box with its well (media/claude-row-look.css): in a light side bar, in a high contrast theme and on a
+ * page with both backgrounds on the other side; a code block keeps what it had there. A Codex page keeps its own.
  *
  * Worked out from the page's sheets alone, in the order the page loads them: which of their rules for the background
  * of the two elements hold for the page's root and body, the more specific over the less and the later over the
@@ -115,26 +117,27 @@ test('in a dark side bar a command\'s box and a code block are the page\'s well,
   assert.equal(of(look, 'body:not([data-agent="Codex"])')['--cc-well'], '#00000042', 'the dark well');
 });
 
-test('a light side bar, a tab and a high contrast theme keep what they had', () => {
+test('in a light side bar and a high contrast theme a command\'s box is the page\'s well, a code block keeps what it had, and a tab keeps the faint fill of a box there', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
-    assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent }), OWN.bash, `${agent}, light, a command`);
+    assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent }), WELL, `${agent}, light, a command`);
     assert.equal(fillOf('code', { place: 'sidebar', classes: KINDS.light, agent }), 'var(--vscode-editor-background)', `${agent}, light, code`);
     for (const k of ['light', 'dark']) {
       for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'tab', classes: KINDS[k], agent }), 'var(--tab-well)', `${agent}, ${k}, tab, ${kind}`);
     }
     for (const place of ['sidebar', 'tab']) {
-      assert.equal(fillOf('bash', { place, classes: KINDS.hc, agent }), 'var(--vscode-editor-background)', `${agent}, hc, ${place}, a command`);
+      assert.equal(fillOf('bash', { place, classes: KINDS.hc, agent }), WELL, `${agent}, hc, ${place}, a command`);
       assert.equal(fillOf('code', { place, classes: KINDS.hc, agent }), OWN.code, `${agent}, hc, ${place}, code`);
     }
   }
 });
 
-test('a page with a ground keeps what it had', () => {
+test('a page with a ground keeps chat.css\'s well, and with both backgrounds on the other side a command\'s box is the page\'s well', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     for (const ground of ['editor', 'side-bar']) {
       for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground }), 'var(--at-well)', `${agent}, ${ground}, ${kind}`);
     }
-    for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), OWN[kind], `${agent}, both, ${kind}`);
+    assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), WELL, `${agent}, both, bash`);
+    assert.equal(fillOf('code', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'both' }), OWN.code, `${agent}, both, code`);
   }
 });
 
