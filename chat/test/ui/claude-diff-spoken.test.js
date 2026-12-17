@@ -142,3 +142,14 @@ test('the page lays out each change it draws, on a Claude Code page alone, loadi
   assert.match(PAGE, /const DSP = AGENT === 'Claude Code' && window\.ClaudeDiffSpoken \? window\.ClaudeDiffSpoken\.follow\(window\) : null;/);
   assert.match(PAGE, /box\.replaceChildren\(list\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(typeof DSP !== 'undefined' && DSP\) DSP\.lay\(list\);/);
 });
+
+test("laid out for a screen reader the code shows as text alone, unless the change's lines hold a right-to-left script", () => {
+  const SRC = fs.readFileSync(path.join(MEDIA, 'claude-diff-spoken.js'), 'utf8');
+  assert.ok(SP.RIGHT_TO_LEFT.test('x = "שלום עולם"'), 'Hebrew');
+  assert.ok(SP.RIGHT_TO_LEFT.test('label = "مرحبا"'), 'Arabic');
+  assert.ok(!SP.RIGHT_TO_LEFT.test('total = width * height'), 'no script written right to left');
+  assert.match(SRC, /const text = on && !lines\.some\(\(l\) => RIGHT_TO_LEFT\.test\(/, 'one such line keeps every line of the change in colour');
+  assert.match(SRC, /coloured\.set\(code, Array\.from\(code\.childNodes\)\.map\(\(n\) => n\.cloneNode\(true\)\)\);\n\s*for \(let k = code\.querySelector\(KIND\); k; k = code\.querySelector\(KIND\)\) k\.replaceWith\(\.\.\.Array\.from\(k\.childNodes\)\);/,
+    'the pieces of its kinds give way to their text, the marks of its changed words kept, and what was drawn is kept');
+  assert.match(SRC, /if \(was\) \{ code\.replaceChildren\(\.\.\.was\); coloured\.delete\(code\); \}/, 'laid out otherwise again, the code as it was drawn');
+});
