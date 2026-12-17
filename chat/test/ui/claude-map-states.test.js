@@ -66,9 +66,9 @@ test('a slash command name is semibold in the editor font at nine tenths of the 
   assert.match(rule('.msg [data-command-name]'), /font:\s*600 calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\) \/ 1 var\(--vscode-editor-font-family/);
 });
 
-test('the map marks what runs in the tab marks\' green and rings the conversation row in it', () => {
+test('the map marks what runs in the tab marks\' green and rings the conversation row in it, 3px wide', () => {
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog'), /--map-working-mark:\s*#22c55e/);
-  assert.match(rule('.map-main .map-dot.dot-background'), /border:\s*calc\(2px \/ 1\.71429\) solid #22c55e/);
+  assert.match(rule('.map-main .map-dot.dot-background'), /box-shadow:\s*inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e/);
 });
 
 test('the page loads the sheet and the script where their rules and calls apply', () => {

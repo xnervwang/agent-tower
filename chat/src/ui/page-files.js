@@ -338,6 +338,10 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* A Claude Code Agent call's prompt box and caret, the subagent filter's button while no subagent runs and its focus
+     ring, and the second line of a row in the agent map, after chat.css, claude-row-look.css, claude-footer-marks.css and
+     agent-map-detail.css, whose rules for them it replaces. */
+  ['media', 'claude-sub-rows.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -416,6 +420,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-tip.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
+  /* A Claude Code Agent call's row opened to its prompt alone, before chat.js, which paints a row with it. */
+  ['media', 'claude-agent-prompt.js'],
   ['media', 'claude-status-room.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],

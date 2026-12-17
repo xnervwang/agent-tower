@@ -12,8 +12,9 @@
  * The map lists the command under Background tasks and the session under claude --bg sessions. A click on the command
  * shows its details in the list's place, with its state, its command line and its Output, the end of the file its
  * output goes to, which grows as the file does; the back arrow goes back to the list, and a click on the session's card
- * opens it on what it is doing, its task and the commands that reach it from a terminal. The work then ends, the
- * session with its result, which its card shows.
+ * opens it on what it is doing, its task and the commands that reach it from a terminal. While the session runs its
+ * card's dot is the green of the command's row, the map's working mark. The work then ends, the session with its
+ * result, which its card shows.
  */
 const kit = require('./t7-bg-kit');
 const { MAP } = require('../helper/stand-in-turns/t7-bg-map');
@@ -30,7 +31,11 @@ function readMap() {
   const out = dlg ? dlg.querySelector('pre.map-out-text') : null;
   const intro = dlg ? dlg.querySelector('.map-body > .map-intro') : null;
   const fold = dlg ? dlg.querySelector('.map-sessions details.map-fold') : null;
-  return { pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null, open: !!bg && !bg.hidden && bg.open, solo: !!bg && bg.classList.contains('solo'),
+  /* A dot's class and fill, and the map's working mark as the dialog resolves it. */
+  const dotOf = (sel) => { const d = dlg ? dlg.querySelector(sel) : null; return d ? { cls: d.className, fill: getComputedStyle(d).backgroundColor } : null; };
+  let mark = '';
+  if (dlg) { const p = document.createElement('span'); p.style.backgroundColor = 'var(--map-working-mark)'; dlg.append(p); mark = getComputedStyle(p).backgroundColor; p.remove(); }
+  return { dots: { session: dotOf('.map-sessions .map-card .map-dot'), task: dotOf('.map-work .map-card .map-dot') }, mark, pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null, open: !!bg && !bg.hidden && bg.open, solo: !!bg && bg.classList.contains('solo'),
     title: dlg ? text(dlg.querySelector('.map-top .map-title')) : '', back: !!(dlg && dlg.querySelector('.map-back')), sections, intro: text(intro),
     detail: dlg ? text(dlg.querySelector('.map-task-detail')) : '', cmdline: dlg ? text(dlg.querySelector('.map-cmdline')) : '',
     outLabel: dlg ? text(dlg.querySelector('.map-out-head')) : '', output: out ? out.textContent : '',
@@ -92,8 +97,13 @@ async function run(t) {
       { head: work && work.head, intro: list.intro });
     check(!!bgs && /claude --bg/.test(bgs.head) && bgs.cards.length === 1 && bgs.cards[0].name === MAP.session.name,
       'and the claude --bg session under claude --bg sessions, by its name', bgs);
+    /* The session's card while it runs has its dot in the green of the background task's row, the map's working mark,
+       as Claude Code Plus marks everything that runs in its map; not the page's other green. */
+    const dots = list.dots || {};
+    check(!!dots.session && /\bdot-working\b/.test(dots.session.cls) && !!dots.task && dots.session.fill === dots.task.fill && dots.session.fill === list.mark,
+      `the claude --bg session's card, while it runs, has its dot in the background task row's green, the map's working mark ${list.mark}`, { dots, mark: list.mark });
     await shot('t7-bg-map-02-list', { features: ['claude-agent-map-work'], part: kit.EDITOR,
-      expect: `The Agent map near the top of the chat tab: this conversation's row with its "Main agent" line and no heading over it; under a thin line the quiet words "1 background task" and one row "${MAP.description}" over "shell", a running time at its right and a chevron; a section headed "claude --bg sessions" with the badge 1 and one card "${MAP.session.name}" with a green dot. The command menu is closed.` });
+      expect: `The Agent map near the top of the chat tab: this conversation's row with its "Main agent" line and no heading over it; under a thin line the quiet words "1 background task" and one row "${MAP.description}" over "shell", a running time at its right and a chevron; a section headed "claude --bg sessions" with the badge 1 and one card "${MAP.session.name}" with a green dot, the same bright green as the mark of the command's row above it. The command menu is closed. Not: the card's dot in a paler, greyer green than that mark.` });
 
     // M4. A click on the command: its details in the list's place, with its command line and its Output, which grows.
     await c.f.click('#background .map-work .map-card');

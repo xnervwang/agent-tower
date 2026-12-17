@@ -1,0 +1,124 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A subagent's parts on a Claude Code page once the subagent has ended, as the Claude Code panel's new look draws them,
+ * for test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
+ * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark and a light theme:
+ *   - the subagent filter's button "All · 1" with no fill and as tall as its row, 26px, its focus ring 1px outside it;
+ *   - the Agent call's row, a click on it opening one box: the prompt the subagent was given after the quiet word
+ *     Prompt, the box's IN label kept for a screen reader only, no box of the call's result (its agent id and usage),
+ *     and a caret right after the row's description in place of the arrow at the row's end;
+ *   - in the agent map this conversation's row, while only the command it left in the background runs, ringed in a
+ *     ring 3px wide, and the subagent's second line on one line, not broken inside a word.
+ * The theme is put back as it was.
+ */
+const kit = require('./t7-bg-kit');
+const { pointerAway } = require('./pointer-away');
+const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
+
+const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
+
+/* In the page: the filter's button, the Agent call's row and what the map shows. */
+function read() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { w: r.width, h: r.height, x: r.left, shown: r.width > 0 && r.height > 0 }; };
+  const btn = document.getElementById('subBtn');
+  const bs = btn ? getComputedStyle(btn) : null;
+  const row = document.querySelector('#log .tool.agent-prompt');
+  const head = row ? row.querySelector(':scope > .tool-head') : null;
+  const summary = head ? head.querySelector('.tool-summary') : null;
+  const caret = summary && summary.nextElementSibling && summary.nextElementSibling.classList.contains('agent-caret') ? summary.nextElementSibling : null;
+  const inBox = row ? row.querySelector(':scope > .tool-body > .tool-in') : null;
+  const pre = inBox ? inBox.querySelector('pre') : null;
+  const outBox = row ? row.querySelector(':scope > .tool-body > .tool-out') : null;
+  const chev = head ? head.querySelector(':scope > .chev') : null;
+  const bg = document.getElementById('background');
+  const dlg = bg ? bg.querySelector('.map-dialog') : null;
+  const main = dlg ? dlg.querySelector('.map-main .map-dot') : null;
+  const ms = main ? getComputedStyle(main) : null;
+  const subRow = dlg ? [...dlg.querySelectorAll('.map-tree .map-card.map-row')].find((c) => text(c.querySelector('.map-name')) === 'List expense files') : null;
+  const meta = subRow ? subRow.querySelector(':scope > .map-meta:not(.map-nums)') : null;
+  const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
+  return {
+    theme: t, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300), pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null,
+    button: btn && !btn.hidden ? { label: text(btn), runs: btn.classList.contains('runs'), fill: bs.backgroundColor, ...box(btn), focused: btn.matches(':focus-visible'),
+      offset: bs.outlineOffset, outline: bs.outlineStyle } : null,
+    row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
+      inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
+      before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
+      words: text(row.querySelector(':scope > .tool-body')) } : null,
+    map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '',
+      meta: meta ? { text: text(meta), h: meta.getBoundingClientRect().height, line: parseFloat(getComputedStyle(meta).lineHeight) || parseFloat(getComputedStyle(meta).fontSize) * 1.4,
+        wrap: getComputedStyle(meta).whiteSpace, cut: getComputedStyle(meta).textOverflow } : null } : null,
+  };
+}
+
+/* The ring's width in the page, from a computed box-shadow "rgb(…) 0px 0px 0px 1.75px inset" and the dot's scale. */
+const ringWidth = (m) => { const n = /(\d+(?:\.\d+)?)px inset/.exec(m.ring || ''); return n ? Number(n[1]) * (Number(m.scale) || 1) : 0; };
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  await theme(THEMES[0][1]);
+  const c = await kit.conversation(t, 'sub-rows');
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  const now = () => c.f.evaluate(read);
+  const when = (ok, ms = 20000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
+  try {
+    check(await c.send('[turn:claude-ended-subagents] List the expense files, then wait in the background.'), 'the message goes to the stand-in program', await now());
+    const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.pill === '1 task' && !!r.button && !!r.row, 60000);
+    check(!!left, 'the turn ends with its subagent finished and a command left in the background, its Agent call drawn as the panel draws one', left || await now());
+    if (!left) return;
+    for (const [tag, name] of THEMES) {
+      await theme(name);
+      await pointerAway(page, c.f, until);
+      const r = await when((x) => x.theme === tag && !!x.button, 20000);
+      const b = r && r.button;
+      check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
+        `${tag}: with no subagent running the filter's button "All · 1" has no fill and is 26px tall, its row's height`, b);
+      await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
+      const f = await when((x) => !!x.button && x.button.focused, 5000);
+      check(!!f && f.button.offset === '1px' && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());
+      await c.f.evaluate(() => document.getElementById('subBtn').blur());
+    }
+    await theme(THEMES[0][1]);
+    await when((x) => x.theme === 'dark', 20000);
+
+    // The Agent call's row, opened.
+    await c.f.click('#log .tool.agent-prompt > .tool-head');
+    const o = await when((x) => !!x.row && x.row.open && x.row.inShown, 10000);
+    const row = o && o.row;
+    check(!!row && row.prompt === RUN.agent.prompt && !/description:|subagent_type:/.test(row.words),
+      `a click on the Agent call's row opens one box, the prompt alone: "${RUN.agent.prompt}"`, row || await now());
+    check(!!row && /Prompt/.test(row.before) && !!row.label && row.label.w <= 1 && row.label.h <= 1 && !/monospace/i.test(row.font.split(',')[0]),
+      'after the quiet word Prompt, in the chat\'s words, the box\'s IN label kept for a screen reader only', row);
+    check(!!row && !row.outShown && !/agentId:|<usage>|subagent_tokens/.test(row.words), 'and no box of the call\'s result: no agent id, no usage', row);
+    check(!!row && row.caret && row.caretStroke !== 'rgba(0, 0, 0, 0)' && !(row.chev && row.chev.shown),
+      'a caret right after the row\'s description, in sight while it is open, and no arrow at the row\'s end', row);
+    await shot('claude-sub-rows-01-prompt', { features: ['claude-agent-prompt-box'], part: kit.EDITOR,
+      expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with a small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "All · 1" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
+
+    // The agent map: this conversation's ring and the subagent's second line.
+    await c.f.click('#background > summary');
+    const m = await when((x) => !!x.map && !!x.map.meta, 15000);
+    const map = m && m.map;
+    check(!!map && /\bdot-background\b/.test(map.mainCls) && Math.abs(ringWidth(map) - 3) <= 0.5,
+      'in the agent map this conversation\'s row is ringed while only its background command runs, the ring 3px wide', map);
+    check(!!map && map.meta.wrap === 'nowrap' && map.meta.cut === 'ellipsis' && map.meta.h <= map.meta.line * 1.5 && /^Finished\b/.test(map.meta.text),
+      'the subagent\'s second line, "Finished", on one line cut with an ellipsis rather than broken inside a word', map && map.meta);
+    await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box'], part: kit.EDITOR,
+      expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. Not: a thin hairline ring, the word "Finished" split over two lines.' });
+    await c.f.click('#background .map-close').catch(() => {});
+    c.open(RUN.end, 'completed');
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, read };

@@ -21,11 +21,18 @@ body:not([data-agent="Codex"]) .msg [data-command-name] {
 }
 
 /* What runs in the map, marked in the green of the tab marks, and the conversation's own row ringed in it while only
-   work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size. */
+   work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size, the ring
+   3px wide as the Claude Code panel's new look draws its own row's. The ring is a shadow, not a border: a border's
+   width is cut to whole pixels before the dot is scaled, which would leave it 1px. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog,
 body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
   --map-working-mark: #22c55e;
+}
+/* A card's dot while what it shows runs (a detached command, a claude -p or claude --bg session), in the same green as
+   the tree's and the tasks' rows, as Claude Code Plus marks everything that runs in its map. */
+body[data-agent="Claude Code"] .map-dialog .map-card .map-dot.dot-working {
+  background: var(--map-working-mark);
 }
 /* A subagent that finished, in the success green rather than the grey of one that was stopped. */
 body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done {
@@ -35,7 +42,8 @@ body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done {
 body:not([data-agent="Codex"]) .map-main .map-dot.dot-background,
 body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
   background: transparent;
-  border: calc(2px / 1.71429) solid #22c55e;
+  border: 0;
+  box-shadow: inset 0 0 0 calc(3px / 1.71429) #22c55e;
   opacity: 1;
   scale: 1.71429;
 }
