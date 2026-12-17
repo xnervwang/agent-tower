@@ -65,7 +65,7 @@ test("a long command output shows its first five lines, a count of the rest and 
   const lines = (n) => Array.from({ length: n }, (_, i) => `l${i + 1}`).join('\n');
   assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
   assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
-  assert.match(PAGE, /const fold = shell && !entry\.outAll && !live \? P\.headFold\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
+  assert.match(PAGE, /const fold = shell && !entry\.outAll && !live && !tailed \? P\.headFold\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all; on a Claude Code page a command that does not only list folds between its first and last lines instead (claude-out-tail.test.js)");
   assert.ok(!PAGE.includes('outTail'), 'no last lines after the count');
   assert.match(PAGE, /entry\.outOpen = el\('button', 'out-open', 'Open in editor'\);/);
   assert.match(PAGE, /if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/, 'it opens the whole output, as a click on a cut box does');

@@ -111,17 +111,18 @@ test('a call row colours a line over LINE_CHARS from what it keeps of it, and th
   assert.deepEqual(kinds(drawn.get(2)), ['control', 'number'], 'the line before it on its side');
   assert.deepEqual(kinds(drawn.get(0)).slice(0, 2), ['declaration', 'function']);
   const pressed = F.fold(change, { width: 600, fontSize: FONT, more: 1 });
-  assert.deepEqual([pressed.shortened, pressed.change.rows[3].t], [false, LONG], 'Show more draws it whole');
-  assert.deepEqual([0, 1, 2, 3].map((i) => CD.colorsOf(hl, change, pressed.change.rows).has(i)), [false, true, false, false], 'and then over LINE_CHARS as drawn');
+  const kept500 = pressed.change.rows[3];
+  assert.deepEqual([pressed.shortened, kept500.t.length <= 500, kept500.cut && kept500.cut[1] > 0], [false, true, true], 'Show more keeps the cut to 500 characters the panel makes as it builds a change');
+  assert.deepEqual([0, 1, 2, 3].map((i) => CD.colorsOf(hl, change, pressed.change.rows).has(i)), [true, true, true, true], 'and colours what it keeps');
 });
 
-test('a line still over LINE_CHARS as a call row cuts it stays plain, and only it', { skip: NO_HL }, () => {
+test('a line a box wide enough for more is still cut to 500 characters, and coloured from them', { skip: NO_HL }, () => {
   const change = edit(numbers(400));
   const kept = F.fold(change, { width: 1400, fontSize: FONT });
   const cut = kept.change.rows[3];
-  assert.ok(cut.cut && cut.cut[0] === 0 && cut.t.length > CD.LINE_CHARS, `cut to ${cut.t.length} characters`);
+  assert.ok(cut.cut && cut.cut[0] === 0 && cut.t.length <= CD.LINE_CHARS, `cut to ${cut.t.length} characters`);
   const drawn = CD.colorsOf(hl, change, kept.change.rows);
-  assert.deepEqual([0, 1, 2, 3].map((i) => drawn.has(i)), [true, true, true, false]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => drawn.has(i)), [true, true, true, true]);
 });
 
 test('a line whose start a call row cuts off stays plain and is no part of its side', { skip: NO_HL }, () => {

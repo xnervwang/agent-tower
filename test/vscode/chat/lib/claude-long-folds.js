@@ -52,7 +52,7 @@ function readOutput(command) {
     ink: { more: getComputedStyle(more).color, want: probe(foot, 'var(--at-ink-quiet)') },
     words: [...foot.children].filter(shown).map((b) => b.textContent),
     top: shown(tool.querySelector('.out-less-top')),
-    scrolls: pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1),
+    scrolls: pres.some((p) => { const cs = getComputedStyle(p); return cs.maxHeight !== 'none' || cs.overflowY !== 'visible' || p.scrollHeight - p.clientHeight > 1; }),
   };
 }
 

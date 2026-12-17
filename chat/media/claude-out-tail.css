@@ -52,7 +52,7 @@ body[data-agent="Claude Code"] .tool-out .out-less {
   border-radius: 6px;
   background: transparent;
   color: var(--at-ink-quiet);
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   line-height: 1.5em;
   white-space: nowrap;
