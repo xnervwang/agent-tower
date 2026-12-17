@@ -359,8 +359,9 @@
    * ChatGPT the email, a click on which copies the user ID, then the workspace or else Personal account; with an API key
    * or Amazon Bedrock a greyed "Logged in with ..."; Sign in with ChatGPT where Codex needs an OpenAI sign-in and has no
    * ChatGPT, API key or token sign-in nor an OpenAI one kept. Then a line, Codex settings and Keyboard shortcuts, then
-   * Log out while Codex is signed in through Amazon Bedrock or needs an OpenAI sign-in. A provider of config.toml that
-   * needs no OpenAI sign-in, and Vertex AI, have the two rows.
+   * Log out while Codex needs an OpenAI sign-in. A provider of config.toml that needs no OpenAI sign-in, and Vertex AI,
+   * have the two rows. Codex's menu has Log out for Amazon Bedrock too; here it has none, as its Log out takes the
+   * Bedrock provider out of config.toml (the engine's logOutOf()).
    */
   const AUTH_WORDS = Object.freeze({ apiKey: 'Logged in with API key', amazonBedrock: 'Logged in with Amazon Bedrock' });
   const OPENAI_KINDS = Object.freeze(['chatgpt', 'apiKey', 'personalAccessToken']);
@@ -374,7 +375,7 @@
     if (a && Object.prototype.hasOwnProperty.call(AUTH_WORDS, a.kind)) top.push({ id: 'auth', label: AUTH_WORDS[a.kind], icon: 'account', disabled: true });
     if (a && a.required && !OPENAI_KINDS.includes(a.kind) && !a.openAIAuth) top.push({ id: 'signin', label: 'Sign in with ChatGPT', icon: 'sign-in' });
     const out = [...top, ...(top.length ? [{ kind: 'sep', id: 'sep' }] : []), ...SETTINGS_ROWS];
-    if (a && (a.kind === 'amazonBedrock' || a.required)) out.push({ id: 'logout', label: 'Log out', icon: 'sign-out' });
+    if (a && a.required && a.kind !== 'amazonBedrock') out.push({ id: 'logout', label: 'Log out', icon: 'sign-out' });
     return out;
   }
   /* The host's 'cxChromeAuth', every field checked. */
