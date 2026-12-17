@@ -110,18 +110,23 @@ async function run(t) {
     const dark = await call(`const all = vscode.extensions.all.flatMap((e) => (e.packageJSON.contributes && e.packageJSON.contributes.themes) || []);
       const x = all.find((e) => e.uiTheme === "vs-dark" && /dark_modern|dark_plus/.test(e.path || "")); return x ? (x.id || x.label) : null;`);
     if (dark) { changedTheme = true; await setTheme(dark); }
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
+    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it, laid out
+       again after a tab the step opened there is closed, which can close that group with it. */
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
     const widthNow = () => f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.5;
-    for (let i = 0; i < 4; i++) {
-      const was = await widthNow();
-      await layout(share);
-      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.9, Math.max(0.15, share * WIDTH / w));
-    }
+    const narrow = async () => {
+      const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+      let share = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.5;
+      for (let i = 0; i < 4; i++) {
+        const was = await widthNow();
+        await layout(share);
+        const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
+        if (!w || Math.abs(w - WIDTH) <= 1) break;
+        share = Math.min(0.9, Math.max(0.15, share * WIDTH / w));
+      }
+      return widthNow();
+    };
+    await narrow();
     check(Math.abs((await widthNow()) - WIDTH) <= 2, `the OpenCode page is about ${WIDTH} pixels wide, an empty group beside it`, await widthNow());
     const newPath = path.join(folder, NEW.file);
     await c.play([
@@ -176,6 +181,7 @@ async function run(t) {
     const after = await read('edit');
     check(!!after && after.waits && after.freed && C.fileText(folder, LEVELS.file) === LEVELS.before, 'the request still waits and the file is as it was', after && { waits: after.waits, freed: after.freed });
     await closeTabs(TITLE);
+    check(Math.abs((await narrow()) - WIDTH) <= 2, `with the diff closed the page is about ${WIDTH} pixels wide again`, await widthNow());
 
     // OD4. Unfolded, the card holds the row again, with none.
     await fold();
@@ -222,6 +228,9 @@ async function run(t) {
     check(!!text && text.length === 1 && text[0].text === NEW.content && !('before' in text[0]), 'it opens the text the write asks to write in an editor of its own', text);
     const wAfter = await read('write');
     check(!!wAfter && wAfter.waits && C.fileText(folder, NEW.file) === null, 'the request still waits and the file is not made', wAfter && { waits: wAfter.waits });
+    await closeTabs(`Write ${NEW.file}`).catch(() => 0);
+    await closeTabs(NEW.file).catch(() => 0);
+    check(Math.abs((await narrow()) - WIDTH) <= 2, `the page is about ${WIDTH} pixels wide again`, await widthNow());
 
     // OD7. Allowed: the turn ends with its reply.
     await fold();
