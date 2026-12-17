@@ -255,9 +255,14 @@ const STYLES = Object.freeze([
   /* The / and @ lists' corners and shadow and the / list's inks and lit row on a Claude Code or OpenCode page, after
      chat.css, claude-look.css, claude-command-sections.css and claude-menu-hover.css, whose rules for them it replaces. */
   ['media', 'claude-menu-look.css'],
+  /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
+     error words, after the sheets whose rules for these parts it replaces. */
+  ['media', 'claude-plan-states.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The name of a slash command you sent in the command font (chat.js userWords). */
+  ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
@@ -266,6 +271,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-time-line.css'],
   /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
   ['media', 'claude-plan-link.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
