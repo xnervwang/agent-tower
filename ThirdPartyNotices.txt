@@ -102,3 +102,9 @@ Claude Code welcome art
 The welcome art that chat/images/welcome-art-dark.svg and chat/images/welcome-art-light.svg hold, the picture over a
 Claude Code conversation's sign-in page, is resources/welcome-art-dark.svg and resources/welcome-art-light.svg of the
 Claude Code extension for VS Code (anthropic.claude-code) version 2.1.346, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code shield icon
+
+The struck-through shield that chat/media/chat.js draws for Bypass permissions (DRAWN_ICONS 'shield-off') is the
+ShieldSlash drawing from webview/index.js in the Claude Code extension for VS Code (anthropic.claude-code) version
+2.1.347, its path copied unchanged. Copyright Anthropic PBC.

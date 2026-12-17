@@ -84,8 +84,8 @@ test('with the auto mode line the whole box loses that ring, and a box laid over
 test('the ring\'s box runs from the line\'s bottom edge, the box\'s top edge there, to the box\'s outer edge, with its bottom corners', () => {
   assert.equal(rule(LINE, 'body.vscode-high-contrast #composer > .cl-mode-line')['anchor-name'], '--cl-mode-line');
   const ring = rule(LINE, RING);
-  assert.equal(ring.top, 'calc(anchor(--cl-mode-line bottom, 0px) - 1px)', 'the line\'s 1px bottom edge, 1px over the box\'s padding; the whole box where there is no anchor');
-  assert.deepEqual([ring.right, ring.bottom, ring.left], ['-1px', '-1px', '-1px'], 'out over the box\'s 1px edge');
+  assert.equal(ring.top, 'anchor(--cl-mode-line bottom, 0px)', 'the line\'s bottom edge, where the box\'s top edge under it starts; the whole box where there is no anchor');
+  assert.deepEqual([ring.right, ring.bottom, ring.left], ['0', '0', '0'], 'the box\'s outer edge: it draws no edge of its own while it has the line');
   assert.equal(ring['border-radius'], '0', 'square where it meets the line');
   assert.deepEqual([ring['border-bottom-right-radius'], ring['border-bottom-left-radius']], ['inherit', 'inherit'], 'the box\'s own corners at the bottom');
 });
@@ -101,8 +101,9 @@ test('with the focus in the line itself the box has no ring and its edges at res
 
 test('the line\'s own box over the message box\'s edge is unchanged: its top and sides the contrast border', () => {
   const r = rule(LINE, 'body.vscode-high-contrast .cl-mode-line');
-  assert.equal(r.margin, '-1px -1px 0');
+  assert.equal(r.margin, '-1px -1px 1px');
   assert.match(r.border, /^1px solid var\(--at-hairline-strong\b/);
+  assert.equal(r['border-bottom'], 'none');
 });
 
 test('the line\'s style sheet comes after chat.css in the page', () => {

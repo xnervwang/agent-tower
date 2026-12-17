@@ -303,6 +303,10 @@ const STYLES = Object.freeze([
   /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
      error words, after the sheets whose rules for these parts it replaces. */
   ['media', 'claude-plan-states.css'],
+  /* The mode button under the message box of a Claude Code or OpenCode page, and the send and stop buttons while
+     permissions are bypassed, after chat.css, claude-composer-footer.css and claude-plan-states.css, whose rules for
+     them it replaces. */
+  ['media', 'claude-mode-pill.css'],
   /* The name of a slash command you sent in the command font (chat.js userWords). */
   ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
@@ -329,6 +333,10 @@ const STYLES = Object.freeze([
   /* A long shell command of one line folded in its box and the row under it, after chat.css, claude-row-look.css and
      claude-call-marks.css, whose rules for the command's height, scroll bar and wrapped rows it replaces or keeps. */
   ['media', 'claude-command-fold.css'],
+  /* The agent map's pill squeezed, this conversation's row and a subagent's details of a Claude Code or OpenCode
+     conversation as the panel's new look draws them, after agent-map-detail.css, chat.css and claude-map-states.css,
+     whose rules for them it replaces. */
+  ['media', 'claude-map-look.css'],
   /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
      and claude-look.css, whose inks it uses. */
   ['media', 'claude-quote.css'],
@@ -372,6 +380,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
+  /* The room plan mode's words keep on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
+  ['media', 'claude-mode-hold.js'],
   ['media', 'claude-edit-failure.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
@@ -506,9 +516,11 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-word-breaks.js'],
   /* A call's file name as a link of its own in the tab order, which chat.js reads as window.ClaudeNameLink. */
   ['media', 'claude-name-link.js'],
-  /* The agent map's states on a Claude Code page (its own dot, the running marks, a finished agent's dot), which
-     chat.js reads as window.ClaudeMapStates; before the libraries, which keep highlight.js next to kit.js. */
+  /* The agent map's states on a Claude Code page (its own dot, the running marks, a finished agent's dot) and its new
+     look on a Claude Code or OpenCode page, which chat.js reads as window.ClaudeMapStates and window.ClaudeMapLook;
+     before the libraries, which keep highlight.js next to kit.js. */
   ['media', 'claude-map-states.js'],
+  ['media', 'claude-map-look.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

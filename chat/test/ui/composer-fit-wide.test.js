@@ -42,7 +42,7 @@ function rowOf({ room, pill = 132, squeezed = 61, clock = 44, bare = 26, model =
     const gaps = stage === 1 ? 0 : 2 * (parts.length - 1);
     return parts.reduce((a, b) => a + b, 0) + gaps <= room + 1 && (stage !== 1 || !pill || squeezed >= 52);
   };
-  return { fits, has: () => !!clock };
+  return { fits, has: (s) => s !== 'agents' && !!clock };
 }
 const at = (room, more = {}) => { const r = rowOf({ room, ...more }); return F.wide(r.fits, r.has); };
 
@@ -70,7 +70,7 @@ test("a row that does not fit even squeezed takes the narrow box's lines, as the
 });
 
 test('each squeeze is taken once, in the panel\'s order, and only one the row has; the stages are asked in turn', () => {
-  assert.deepEqual(F.SQUEEZES, ['clock', 'countdown']);
+  assert.deepEqual(F.SQUEEZES, ['clock', 'agents', 'countdown']);
   const asked = [];
   const got = F.wide((stage, squeeze) => { asked.push(`${stage}:${squeeze.join(' ')}`); return false; }, (s) => s === 'countdown');
   assert.deepEqual(got, { stage: 2, squeeze: [] });
@@ -123,7 +123,7 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
 test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and marks the box only for the narrow box\'s lines', () => {
   assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n\s*if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
-  assert.match(SCRIPT, /const got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, warmClock\);\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
+  assert.match(SCRIPT, /const got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, hasSqueeze\);\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The parts as they are laid out: the pill at stage 1 cut short down to its 52px whatever squeeze is left, the others
      not cut; the last ends inside the row's padding, to the fraction of a pixel. */
   assert.match(SCRIPT, /if \(!\(stage === 1 && e === pill\) && cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');

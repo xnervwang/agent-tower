@@ -5187,6 +5187,20 @@ async function main() {
        second line's ink, and the sign-in page's heading drawn as Claude Code's wordmark, in Dark Modern, Light Modern
        and Default High Contrast, on the stand-in claude program (lib/claude-start-look.js). */
     if (!real && step('claude-start-look')) await require('./lib/claude-start-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The mode button under a Claude Code page's message box: its icon 5px in and its words 4px after it, Plan keeping
+       the room of "Auto", Bypass permissions' words in the error label with a struck-through shield and the send button
+       in the mode's colour, and the model's effort 4px after its name, in three themes, on the stand-in claude program
+       (lib/claude-mode-pill.js). */
+    if (!real && step('claude-mode-pill')) await require('./lib/claude-mode-pill').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code conversation's agent map as the Claude Code panel's new look draws it: the pill's hover the sentence
+       alone, this conversation's row on one line, a Monitor's row and details as a shell task's, a subagent's details
+       with its state, its report, its prompt shut and its tool calls after a dot, and the pill on a narrow page lifted
+       or squeezed, on the stand-in claude program (lib/claude-map-look.js). */
+    if (!real && step('claude-map-look')) await require('./lib/claude-map-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row under a Claude Code page's message box with background work, narrowed: the agent map's pill up after the
+       model's name and the subagent button up with it, nothing past the row's edge, on the stand-in claude program
+       (lib/claude-row-pills.js). */
+    if (!real && step('claude-row-pills')) await require('./lib/claude-row-pills').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

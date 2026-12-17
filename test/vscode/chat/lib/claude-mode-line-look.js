@@ -26,8 +26,9 @@
  *                  computer and on a line of its own on another
  *   the ×          24 by 20, 7px from the box's right edge and 8.9px down, in the quiet ink
  *   the edges      inside the message box's edge with the hairline under it; in a high contrast theme a box of its own
- *                  laid over the message box's edge, its top and sides the contrast border, under it the message box's
- *                  own edge, the focus colour while the focus is in the box
+ *                  laid over the message box's edge, its top and sides the contrast border and no edge under it, the
+ *                  message box's own edge starting right under it, square there, in the focus colour while the focus
+ *                  is in the box, the message box's words under that edge
  *   the ring       in a high contrast theme, with the focus in the box, 2px of the focus colour 1px inside the box's
  *                  outer edge round the part of the box under the line, as the panel rings its box and not its notice
  *                  line: its top on the line's bottom edge, so that the edge between them is 2px of the focus colour;
@@ -103,6 +104,12 @@ function readLine() {
     learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
     close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
     boxOutline: getComputedStyle(box).outlineStyle,
+    /* The box's own edge under the line in a high contrast theme, drawn by its ::before from the line's bottom edge. */
+    under: (() => {
+      const b = getComputedStyle(box, '::before');
+      if (b.content === 'none' || b.position !== 'absolute') return null;
+      return { top: parseFloat(b.top), width: parseFloat(b.borderTopWidth), color: rgba(b.borderTopColor), radius: [b.borderTopLeftRadius, b.borderTopRightRadius] };
+    })(),
     ring: (() => {
       const a = getComputedStyle(box, '::after');
       if (a.content === 'none' || a.position !== 'absolute') return null;
@@ -202,20 +209,24 @@ async function run(t) {
       /* The words' lines, or Learn more's own line as far as its margin box reaches (its bottom margin pulls it up into
          the line it is on), then the line's 8px under them and its edge. */
       const wordsHeight = Math.max(19.8 * v.lines, v.learn.bottom + v.learn.margins[2] - v.text.y);
-      check(near(v.text.h, wordsHeight) && near(v.line.bottom - v.line.widths[2] - v.text.bottom, 8) && near(v.input.y, v.line.bottom),
+      /* In a high contrast theme the box's own edge is between the line and its words. */
+      const boxEdge = name === 'hc' ? 1 : 0;
+      check(near(v.text.h, wordsHeight) && near(v.line.bottom - v.line.widths[2] - v.text.bottom, 8) && near(v.input.y, v.line.bottom + boxEdge),
         `${name}: the line ends 8px under its words or under Learn more on a line of its own, and the message box's words start right under it`,
         { text: at(v.text), lines: v.lines, place: fit.place, wordsHeight: round(wordsHeight), input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
       if (name === 'hc') {
-        check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && v.line.widths.every((n) => SP.isEdge(n, 1, PX))
-          && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline)) && same(v.line.edges.bottom, o.edges.bottom) && same(o.edges.bottom, want.focus),
-        'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border, under it the message box\'s edge in the focus colour',
-        { line: at(v.line), edges: v.line.edges, widths: v.line.widths, boxEdge: o.edges.bottom, want: [want.hairline, want.focus] });
+        const u = v.under;
+        check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && [0, 1, 3].every((i) => SP.isEdge(v.line.widths[i], 1, PX)) && v.line.widths[2] === 0
+          && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline))
+          && !!u && near(o.y + u.top, v.line.bottom) && SP.isEdge(u.width, 1, PX) && same(u.color, want.focus) && u.radius.every((x) => x === '0px'),
+        'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border with no edge under it, and right under it the message box\'s own edge in the focus colour, square there',
+        { line: at(v.line), edges: v.line.edges, widths: v.line.widths, under: u && { ...u, top: round(u.top), lineBottom: round(v.line.bottom - o.y) }, want: [want.hairline, want.focus] });
         /* The ring's box from the box's padding edge, where its placing starts: its top on the line's bottom edge. */
         const r = v.ring;
         const ringTop = r ? o.y + r.edge + r.top : NaN;
         check(v.boxOutline === 'none' && !!r && r.style === 'solid' && SP.isEdge(r.width, 2, PX) && SP.isEdge(-parseFloat(r.offset), 1, PX) && same(r.color, want.focus)
-          && near(ringTop, v.line.bottom - 1) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
-        'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the line\'s bottom edge so the edge between them is 2px, and none round the line',
+          && near(ringTop, v.line.bottom) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
+        'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the box\'s top edge right under the line so the edge between them is 2px, and none round the line',
         { boxOutline: v.boxOutline, ring: r, ringTop: round(ringTop - o.y), lineBottom: round(v.line.bottom - o.y), want: want.focus });
       } else {
         check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && SP.isEdge(v.line.widths[2], 1, PX) && same(v.line.edges.bottom, want.hairline),

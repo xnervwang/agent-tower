@@ -1,0 +1,63 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The mode button at the end of the row under the message box of a Claude Code or OpenCode page, and the send and stop
+   buttons after it while permissions are bypassed, as the Claude Code panel's new look draws them. After chat.css,
+   claude-composer-footer.css and claude-plan-states.css, whose rules for these parts it replaces; a Codex page keeps
+   Codex's (codex-chrome.css). */
+
+/* The mode's icon 5px in from the button's left end and its words 4px after the icon (the panel's 5px round its icon
+   less the 1px it pulls its words back), 6px from the right end, all in the text colour. */
+body:not([data-agent="Codex"]) #tools .send-group .mode-pick {
+  gap: 4px;
+  padding: 0 6px 0 5px;
+  color: var(--cc-primary);
+}
+
+/* In plan mode on a Claude Code page the words take the room "Auto" takes where that is more than "Plan" needs, as the
+   panel's do, so that the button keeps its width as Shift+Tab moves between the two; claude-mode-hold.js measures that
+   room in the words' font (--cl-plan-room). A width rather than a flex basis, which the browser leaves out of the
+   button's own width; they still give it up where the row has no room for it (chat.css's min-width of 0). */
+body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group .mode-pick select {
+  width: var(--cl-plan-room, auto);
+}
+
+/* While permissions are bypassed the mode's icon and words are in the panel's error label (the error text a quarter of
+   the way to the text colour; in a dark theme the error text at a lightness of .85 and a chroma of at most .11), turned
+   from orange to red as the box's mode colour is (chat.css --box-mode). */
+body:not([data-agent="Codex"]) #tools {
+  --cl-error-label: color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary));
+}
+body.vscode-dark:not([data-agent="Codex"]) #tools {
+  --cl-error-label: oklch(from var(--cc-error-text) .85 min(c, .11) h);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #tools .send-group .mode-pick {
+  color: oklch(from var(--cl-error-label) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
+}
+
+/* While permissions are bypassed the send and stop buttons are filled in the mode's colour with their marks in the
+   raised surface's colour, a tenth brighter under the pointer; with nothing to send the send button is the mode's colour
+   at 16% with its arrow 70% of the way from the raised surface to the mode's colour. In a high contrast theme the empty
+   send button has no fill, as the panel's, and keeps its dashed contrast edge and an arrow in the disabled ink 60% of
+   the way over the raised surface. */
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn {
+  border-color: transparent;
+  background: var(--box-mode);
+  color: var(--box-raised);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn:not(.empty):hover {
+  background: var(--box-mode);
+  filter: brightness(1.1);
+}
+body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
+  opacity: 1;
+  background: color-mix(in srgb, var(--box-mode) 16%, transparent);
+  color: color-mix(in srgb, var(--box-mode) 70%, var(--box-raised));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--box-raised));
+}
