@@ -564,8 +564,8 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode, Plan and IDE context show their icons alone, the approval mode in a
-   button as wide as the row's others; its hover and the name a screen reader gives it are the same at every width. */
+   permissions and of its Plan, the approval mode and Plan show their icons alone, the approval mode in a button as
+   wide as the row's others; its hover and the name a screen reader gives it are the same at every width. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode {
     padding: 0 5px;
@@ -573,7 +573,14 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
   }
-  body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
+  body.cx-chrome #tools #planToggle > span:not(.codicon) {
+    display: none;
+  }
+}
+/* IDE context shows its icon alone where the row is no wider than 325px, as Codex's composer footer writes its words
+   on a page 393px wide and not on one 346px wide; wider, its words are whole where they fit (below). */
+@container tools (max-width: 325px) {
+  body.cx-chrome #tools #ideCtx > span:not(.codicon) {
     display: none;
   }
 }
@@ -599,11 +606,50 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode {
     min-width: 32px;
   }
 }
+/* In a row wider than the narrow box with no room for every part of it whole on one line (codex-chrome.js rowLayout,
+   which marks #tools data-cx-line), the information, Focus view and sound buttons go to a line of their own under it,
+   at its left end, and the context ring to that line's right end, the agent map's pill after it, as the official panel
+   puts its buttons, its meter and its pill on the line it adds under Codex's composer footer: the row keeps +, /, the
+   model's name, Codex's own buttons and the send button. The model's name is whole where the row has room for it
+   before Codex's own buttons' words take any, and is cut short only where none of those is left to give up. */
+body.cx-chrome #tools[data-cx-line] {
+  flex-wrap: wrap;
+}
+body.cx-chrome #tools[data-cx-line]::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+}
+body.cx-chrome #tools[data-cx-line] :is(#infoBtn, #focusBtn, #sound) {
+  order: 2;
+}
+body.cx-chrome #tools[data-cx-line] #ring {
+  order: 3;
+  margin-left: auto;
+}
+body.cx-chrome #tools[data-cx-line] > #background {
+  order: 4;
+}
+body.cx-chrome #tools[data-cx-line] .model-pill {
+  flex: 9999 1 40px;
+  max-width: max-content;
+}
+/* In the narrow box IDE context goes on the model's line after its name, where the Claude Code panel puts its
+   selection's chip (chat.css), after the context ring where that has gone up too (composer-fit.js). */
+@container composer (max-width: 400px) {
+  body.cx-chrome #tools #ideCtx {
+    order: -2;
+  }
+  body.cx-chrome #tools[data-lowered] #ideCtx {
+    order: 4;
+  }
+}
 /* In a narrow side bar, where the buttons' line has no room for the information, Focus view and sound buttons beside
    the others even once the context ring has gone up after the model's name (composer-fit.js), those three give way, so
    that the buttons stay on one line under the model's name rather than some taking a line of their own over it: +, /,
-   IDE context and the approval mode as their icons, those three and the send button take 230px. */
-@container tools (width < 230px) {
+   those three, the approval mode as its icon and the send button take 198px. */
+@container tools (width < 198px) {
   body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound) {
     display: none;
   }
@@ -1415,18 +1461,22 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
 body.cx-chrome #tools #historyBtn {
   display: none;
 }
-/* The agent map's pill ("goal paused", "1 timer") goes on a line of its own under the row, at its right end, as Codex
-   Plus puts it on the line it adds under Codex's composer footer: the row keeps the room it has without the pill, so
-   nothing in it is cut short, wraps or runs past the box because of it. */
-body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
-  position: relative;
-  padding-bottom: 27px;
-}
-body.cx-chrome #tools > #background:not([hidden]):not(.solo) {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  max-width: calc(100% - 14px);
+/* The agent map's pill ("goal paused", "1 timer") stays in a wider box's row after the context ring where every part of
+   the row fits whole with it, as the official panel keeps it after its meter in Codex's composer footer, and goes with the ring
+   to the line under the row where they do not (data-cx-line, above). In the narrow box, where the model's name has a
+   line of its own over the buttons, it goes on a line of its own under them, at its right end, so that the buttons'
+   line keeps the room it has without the pill. */
+@container composer (max-width: 400px) {
+  body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
+    position: relative;
+    padding-bottom: 27px;
+  }
+  body.cx-chrome #tools > #background:not([hidden]):not(.solo) {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    max-width: calc(100% - 14px);
+  }
 }
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
    does (codex-chrome.js escapeStep). */

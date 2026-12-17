@@ -4,9 +4,12 @@
 
 'use strict';
 /*
- * The agent map's pill on a Codex conversation's page ("goal paused", "goal blocked"): on a line of its own under the
- * row of buttons, at its right end, as Codex Plus puts it on the line it adds under Codex's composer footer, so that the
- * row keeps the room it has without it (media/codex-chrome.css); and its dot grey for a goal alone, as Codex Plus's.
+ * The agent map's pill on a Codex conversation's page ("goal paused", "goal blocked"): in the narrow box, where the
+ * model's name has a line of its own over the buttons, on a line of its own under them, at its right end, so that the
+ * buttons' line keeps the room it has without it; in a wider box in the row after the context ring where the row has
+ * room for it, else with the ring at the right end of the line under the row, as the official panel puts it on the line
+ * it adds under Codex's composer footer (media/codex-chrome.css, codex-panel-cx101bar.test.js); and its dot grey for a
+ * goal alone, as the official panel's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,16 +32,22 @@ const decl = (body, prop) => {
   return m ? m[1].trim() : null;
 };
 
-test('a shown pill leaves the row of buttons for a line under it, at its right end', () => {
-  const pill = ruleOf(CSS, 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)');
+test('in the narrow box a shown pill leaves the buttons\' line for a line under it, at its right end; wider, it goes with the ring', () => {
+  const head = '\n@container composer (max-width: 400px) {\n';
+  const at = CSS.indexOf(head, CSS.indexOf('/* The agent map\'s pill'));
+  assert.ok(at >= 0, 'the narrow box\'s rules for the pill');
+  const narrow = CSS.slice(at, CSS.indexOf('\n}\n', at));
+  const pill = ruleOf(narrow, 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)');
   assert.ok(pill, 'a rule places the shown pill');
   assert.equal(decl(pill, 'position'), 'absolute', 'out of the row, which keeps the room it has without it');
   assert.equal(decl(pill, 'right'), '5px', 'at the right end, under the send button');
   assert.equal(decl(pill, 'bottom'), '5px', 'on the line under the buttons');
-  const row = ruleOf(CSS, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))');
+  const row = ruleOf(narrow, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))');
   assert.ok(row, 'the row makes room for that line');
   assert.equal(decl(row, 'position'), 'relative');
   assert.ok(parseFloat(decl(row, 'padding-bottom')) >= 5 + 18 + 2, 'a line as high as the pill (18px) under the buttons');
+  const ring = Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] #ring'), 'order'));
+  assert.ok(Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')) > ring, 'wider, after the ring on the line under the row');
 });
 
 test('the map that holds only a goal, blocked or paused, dots its pill grey, as Codex Plus does', () => {

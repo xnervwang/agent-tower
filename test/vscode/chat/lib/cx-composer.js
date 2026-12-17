@@ -372,6 +372,37 @@ async function pageStep(t) {
   check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
     'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
 
+  /* A page as narrow as a side bar 262 pixels wide, where the Claude Code panel keeps its information, Focus view and
+     sound buttons on its buttons' line under the model's name: so does this page, IDE context going up to the model's
+     line where the panel's selection chip goes, and the context ring after the model's name where the buttons' line
+     has no room for it. */
+  const narrowRow = await until(() => chat.evaluate(async (w) => {
+    const html = document.documentElement;
+    html.style.width = `${w}px`;
+    html.style.overflowX = 'hidden';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tools = document.getElementById('tools'), box = document.getElementById('composer');
+    const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+    const name = (e) => (e.classList.contains('model-pill') ? 'model' : e.classList.contains('send-group') ? 'send' : e.id || e.classList[0] || e.tagName);
+    const lines = [];
+    for (const e of [...tools.children].filter((x) => shown(x) && !x.classList.contains('spacer'))) {
+      const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const line = lines.find((l) => Math.abs(l.mid - mid) <= 6);
+      if (line) line.parts.push({ what: name(e), left: r.left }); else lines.push({ mid, parts: [{ what: name(e), left: r.left }] });
+    }
+    const b = box.getBoundingClientRect();
+    const past = [...tools.children].filter((x) => shown(x) && (x.getBoundingClientRect().right > b.right + 1)).map(name);
+    const out = { w, tools: Math.round(tools.clientWidth), lowered: tools.dataset.lowered || '', past,
+      lines: lines.sort((a, c) => a.mid - c.mid).map((l) => l.parts.sort((a, c) => a.left - c.left).map((x) => x.what)) };
+    const [up, down] = out.lines;
+    return out.lines.length === 2 && up[0] === 'model' && up.every((x) => ['model', 'ring', 'ideCtx'].includes(x)) && down[0] === 'attach'
+      && down[down.length - 1] === 'send' && ['infoBtn', 'focusBtn', 'sound'].every((x) => down.includes(x)) && !past.length ? out : null;
+  }, 262).catch(() => null), 5000);
+  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, IDE context and the context ring on the model\'s line, nothing past the box, as the Claude Code panel keeps them',
+    narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}`)));
+  if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}"`);
+  await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; });
+
   /* A long paste, through the clipboard and the key that pastes. */
   const words = filler(6000);
   await call('await vscode.env.clipboard.writeText(arg); return true;', words);

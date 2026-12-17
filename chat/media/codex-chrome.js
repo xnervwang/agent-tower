@@ -604,6 +604,19 @@
     return off;
   }
   /*
+   * How the row under a message box wider than the narrow one lays out, as the official panel fits its controls into
+   * Codex's composer footer: as it is where every part of it fits whole on its line, the agent map's pill in it; else with
+   * the information, Focus view and sound buttons, the context ring and the pill on a line of their own under it
+   * (codex-chrome.css data-cx-line), its model's name whole before Codex's own buttons keep any words, and those words
+   * given up as wordsOff gives them up in the room left. `fits(line, off)` lays the row out so, with the words `off`
+   * given up, and says whether every part left in the row fits whole on its one line; `shown` is wordsOff's. Returns
+   * { line, off }.
+   */
+  function rowLayout(fits, shown = () => true) {
+    if (fits(false, [])) return { line: false, off: [] };
+    return { line: true, off: wordsOff((off) => fits(true, off), shown) };
+  }
+  /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
    * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
    */
@@ -2237,11 +2250,12 @@
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
     }
-    /* Codex's own buttons' words in a row wider than the narrow box, whole or not at all (wordsOff): worked out again
-       from none whenever the row's width or its parts change, and marked on #tools (data-cx-icons), which
-       codex-chrome.css draws. In the narrow box the row is laid out by the rules every page shares (composer-fit.js)
-       and these show their icons alone by their width (codex-chrome.css), so nothing is marked there. Only where the
-       page lays itself out. */
+    /* A row wider than the narrow box laid out as rowLayout says: on one line, or with the line under it (data-cx-line),
+       and Codex's own buttons' words whole or not at all (data-cx-icons); worked out again from neither whenever the
+       row's width or its parts change, and drawn by codex-chrome.css. In the narrow box the row is laid out by the
+       rules every page shares (composer-fit.js) and these show their icons alone by their width (codex-chrome.css), so
+       nothing is marked there. While Retry loading models is written in full, the row wraps as Codex's footer does and
+       only the words are worked out. Only where the page lays itself out. */
     const row = $('tools');
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
@@ -2254,6 +2268,9 @@
       const mark = (off) => {
         const v = off.join(' ');
         if (v) { if (row.dataset.cxIcons !== v) row.dataset.cxIcons = v; } else if (row.dataset.cxIcons !== undefined) delete row.dataset.cxIcons;
+      };
+      const markLine = (on) => {
+        if (on) { if (row.dataset.cxLine === undefined) row.dataset.cxLine = ''; } else if (row.dataset.cxLine !== undefined) delete row.dataset.cxLine;
       };
       /* The pixels of `e`'s words cut short at most, in it or in anything inside it, as composer-fit.js counts them:
          none of what is placed out of the flow or set inline, nor what is held to its own width in pixels (max-width),
@@ -2278,27 +2295,39 @@
         return most;
       };
       /* Every shown part whole and the last ending inside the row's padding, allowing for the 64ths of a device pixel
-         the page is laid out in (composer-fit.js lineFits). */
+         the page is laid out in (composer-fit.js lineFits); where `oneLine`, those left in the row (not on the line
+         under it) on the same line as its first. */
       const GRAIN = 2 / 64;
-      const rowFits = () => {
+      const rowFits = (oneLine) => {
         const s = getComputedStyle(row);
         const edge = row.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
-        let end = -Infinity;
+        let end = -Infinity, first = null;
         for (const e of row.children) {
           if (!shownEl(e) || e.classList.contains('spacer')) continue;
           const c = getComputedStyle(e);
           if (c.position === 'absolute' || c.position === 'fixed') continue;
           if (cutBy(e) > 0) return false;
-          end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
+          const b = e.getBoundingClientRect();
+          if (oneLine && Number(c.order) === 0) {
+            if (!first) first = b;
+            else if (b.top >= first.bottom - 1 || b.bottom <= first.top + 1) return false;
+          }
+          end = Math.max(end, b.right + px(c.marginRight));
         }
         return end <= edge + GRAIN / (window.devicePixelRatio || 1);
       };
+      const model = $('model');
       let queued = false;
       const fitWords = () => {
         queued = false;
         mark([]);
+        markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
-        mark(wordsOff((off) => { mark(off); return rowFits(); }, (w) => shownEl(wordsOf[w]())));
+        const has = (w) => shownEl(wordsOf[w]());
+        if (model && model.dataset.cxModelState === 'failed') { mark(wordsOff((off) => { mark(off); return rowFits(false); }, has)); return; }
+        const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true); }, has);
+        markLine(got.line);
+        mark(got.off);
       };
       const later = () => {
         if (queued) return;
@@ -2931,5 +2960,6 @@
     placeholderOf, agentsShown, approvalRows, approvalWord, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
+    rowLayout,
     FOCUS_KEYS, keyboardFocus, create };
 }));

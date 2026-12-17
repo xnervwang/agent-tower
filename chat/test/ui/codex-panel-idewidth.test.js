@@ -9,9 +9,12 @@
  * Codex's composer footer shows a control's words whole or not at all. Where the row has no room for every part whole,
  * the approval mode keeps its words where they fit, then Plan, then IDE context in the room left, as Codex's footer
  * keeps the words of its permissions and of its Plan down to a fixed width and shows IDE context's by the room it has
- * after them; and where the row is no wider than 440px, the width at which Codex's footer shows only the icons of its
- * permissions and of its Plan, the three show their icons alone. The window step cx-tl-plan reads the row of a Codex
- * conversation in an editor tab 541 and 500 pixels wide.
+ * after them; where the row is no wider than 440px, the width at which Codex's footer shows only the icons of its
+ * permissions and of its Plan, those two show their icons alone, and IDE context its icon alone where the row is no
+ * wider than 325px, as Codex's footer writes its words on a page 393 pixels wide. The words give way only once the
+ * information, Focus view and sound buttons and the context ring have gone to the line under the row (rowLayout,
+ * codex-panel-cx101bar.test.js). The window step cx-tl-plan reads the row of a Codex conversation in an editor tab 346
+ * to 786 pixels wide.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,14 +79,16 @@ test('where the row has no room for every part whole, the approval mode keeps it
 test('the 541 and 500px editor tabs of a Codex conversation, with the rows the window reads there', () => {
   /* The row's parts as the window reads them with the model "GPT Test Medium": IDE context 96px with its words, the
      approval mode 122px with its words, and the rest (+, /, the context ring, the model, the information, Focus view
-     and sound buttons, the send button and the gaps between them) 316px, 497px in all in the 496px row at 541. */
+     and sound buttons, the send button and the gaps between them) 316px, 534px in all, more than the 496px row at 541:
+     the three buttons and the ring go to the line under it, and the 422px left keep every word. */
   const gap = 2;
-  const parts = (off) => ({ attach: 26, slash: 26, ring: 26, model: 106, ide: off.includes('ide') ? 28 : 96, info: 26, focus: 26, sound: 26,
-    mode: off.includes('mode') ? 26 : 122, send: 30 });
-  const need = (off) => { const p = Object.values(parts(off)); return p.reduce((a, b) => a + b, 0) + gap * (p.length + 2); };
-  const at = (row) => CH.wordsOff((o) => need(o) <= row, (w) => w !== 'plan');
-  assert.deepEqual(at(496), ['ide'], `541: the approval mode's words, IDE context its icon (${need(['ide'])}px of 496; ${need([])}px with both)`);
-  assert.deepEqual(at(455), ['mode'], `500: IDE context's words in the room the approval mode's icon leaves (${need(['mode'])}px of 455; ${need(['ide'])}px with the mode's words)`);
+  const parts = (line, off) => ({ attach: 26, slash: 26, model: 106, ide: off.includes('ide') ? 28 : 96, mode: off.includes('mode') ? 26 : 122, send: 30,
+    ...(line ? {} : { ring: 26, info: 26, focus: 26, sound: 26 }) });
+  const need = (line, off) => { const p = Object.values(parts(line, off)); return p.reduce((a, b) => a + b, 0) + gap * (p.length + 2); };
+  const at = (row) => CH.rowLayout((line, o) => need(line, o) <= row, (w) => w !== 'plan');
+  assert.deepEqual(at(496), { line: true, off: [] }, `541: every word, on a row of ${need(true, [])}px of 496 (${need(false, [])}px on one line)`);
+  assert.deepEqual(at(455), { line: true, off: [] }, `500: every word, on a row of ${need(true, [])}px of 455`);
+  assert.deepEqual(at(741), { line: false, off: [] }, '786: one line');
 });
 
 test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button as wide as the row\'s others', () => {
@@ -96,26 +101,28 @@ test('codex-chrome.css: given up, each shows its icon alone, the approval mode i
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');
 });
 
-test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer has its permissions and its Plan, the three show their icons alone', () => {
+test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer has its permissions and its Plan, those two show their icons alone, IDE context at 325px', () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, MODE), 'display'), 'none', 'the approval mode');
-  assert.equal(value(rule(narrow, `${PLAN}, ${IDE}`), 'display'), 'none', 'Plan and IDE context');
+  assert.equal(value(rule(narrow, PLAN), 'display'), 'none', 'Plan');
+  const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
+  assert.equal(value(rule(narrower, IDE), 'display'), 'none', 'IDE context');
   assert.equal(px(value(rule(narrow, 'body.cx-chrome #tools .cx-mode'), 'padding'), 1), 5);
   assert.ok(!atRule(CHROME, '@container tools (max-width: 460px)'), 'no wider width of its own for the approval mode');
   /* Wider, nothing but the words given up hides them. */
   const at = CHROME.indexOf(GIVEN);
-  const rest = CHROME.replace(narrow, '').replace(at < 0 ? '' : CHROME.slice(at, CHROME.indexOf('}', at) + 1), '');
+  const rest = CHROME.replace(narrow, '').replace(narrower, '').replace(at < 0 ? '' : CHROME.slice(at, CHROME.indexOf('}', at) + 1), '');
   assert.doesNotMatch(rest, /\.cx-mode-words[^{]*\{[^}]*display:\s*none/);
   assert.doesNotMatch(rest, /\n\s*body\.cx-chrome #tools(?:\[[^\]]*\])? #(?:planToggle|ideCtx) > span[^{]*\{[^}]*display:\s*none/);
 });
 
 test('codex-chrome.js: the row is fitted again from none whenever its width or its parts change, outside the narrow box only', () => {
-  assert.match(OWN, /mark\(wordsOff\(\(off\) => \{ mark\(off\); return rowFits\(\); \}, \(w\) => shownEl\(wordsOf\[w\]\(\)\)\)\);/, 'marked on #tools from wordsOff');
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
   assert.match(OWN, /row\.dataset\.cxIcons = v;/);
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
-  assert.match(OWN, /mark\(\[\]\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
+  assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
   assert.match(OWN, /new ResizeObserver\(\(\) => \{ if \(row\.clientWidth !== width\) \{ width = row\.clientWidth; later\(\); \} \}\)\.observe\(row\);/);
   assert.match(OWN, /new MutationObserver\(later\)\.observe\(row, \{ subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: \['hidden', 'class', 'style'\] \}\);/,
     'not on data-cx-icons, which it sets');

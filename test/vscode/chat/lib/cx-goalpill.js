@@ -6,10 +6,15 @@
 /*
  * The agent map's pill of a Codex conversation whose goal is paused, then blocked, for test/vscode/chat/run.js, against
  * the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals) as the
- * first Codex channel: at each width of the message box (262 to 786px) the pill is on a line of its own under the row of
- * buttons, at its right end, the row's buttons where they are without the pill, nothing running past the row, and the
- * pill's words, the model's name and the approval mode's words whole; its dot is the map's idle one. The channel
- * setting goes back as it was, and the tab closes.
+ * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out as the
+ * official panel's footer is with its pill (Dark 2026, an editor tab): on pages 440 to 566 pixels wide the row keeps
+ * +, /, the model's name, IDE context, the approval mode and the send button, and a line under it holds the
+ * information, Focus view and sound buttons at its left and the context ring and the pill at its right end; 786 pixels
+ * wide every part is on one line, the pill after the ring; in the narrow box (262 to 393) the model's name has a line of
+ * its own over the buttons and the pill a line of its own under them, at its right end. Nothing runs past the row; no
+ * word in it is cut short: the model's name whole, the approval mode its icon alone at 440 and below and its words
+ * whole from 500, IDE context its icon alone at 346 and below and its words whole from 393, as the official footer;
+ * the pill's dot is the map's idle grey. The channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -21,39 +26,82 @@ const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
+/* How the official footer lays the row out at each width, with the pill (see the head of this file). */
+const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
 
-/* The row under the box at page width `w`, measured with the pill shown and again with it hidden. */
-function measure(w) {
+/* The page `w` pixels wide (0 for its own width), once the row has been fitted again: codex-chrome.js and composer-fit.js
+   fit it on the frame after its width changes. */
+async function widen(w) {
   const html = document.documentElement;
-  html.style.width = `${w}px`;
-  html.style.overflowX = 'hidden';
+  html.style.width = w ? `${w}px` : '';
+  html.style.overflowX = w ? 'hidden' : '';
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return true;
+}
+
+/* The row under the box: how it is laid out (the narrow box's lines, the line under a wider row, or one line), its
+   parts by line from the top, each line's left to right; whether anything runs past it; the pill's place and words;
+   the words of the model's name, the approval mode and IDE context, and whether they are cut short; the pill's dot. */
+function measure(w) {
   const tools = document.getElementById('tools'), bg = document.getElementById('background');
   const sum = bg && bg.querySelector('summary');
-  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
-  const kids = () => [...tools.children].filter((n) => n !== bg && shown(n));
-  /* Where each part is in the row, from the row's top: the line under it grows the box upward, moving the row as a whole. */
-  const boxes = () => { const top = tools.getBoundingClientRect().top; return kids().map((n) => { const r = n.getBoundingClientRect(); return [n.id || n.className, Math.round(r.left), Math.round(r.top - top), Math.round(r.width)]; }); };
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden' && n.getBoundingClientRect().width > 0;
+  const name = (e) => (e.classList.contains('model-pill') ? 'model' : e.classList.contains('send-group') ? 'send' : e.id || e.classList[0] || e.tagName);
+  const boxes = [...tools.children].filter((e) => shown(e) && !e.classList.contains('spacer'))
+    .map((e) => { const r = e.getBoundingClientRect(); return { what: name(e), left: r.left, mid: r.top + r.height / 2 }; });
+  const lines = [];
+  for (const b of [...boxes].sort((a, c) => a.mid - c.mid)) {
+    const line = lines.find((l) => Math.abs(l.mid - b.mid) <= 6);
+    if (line) line.parts.push(b); else lines.push({ mid: b.mid, parts: [b] });
+  }
+  lines.forEach((l) => l.parts.sort((a, c) => a.left - c.left));
   const cut = (n) => !!n && shown(n) && n.scrollWidth > n.clientWidth + 1;
-  const words = [document.querySelector('#tools .model-pill #model'), document.querySelector('#tools .cx-mode .cx-mode-words'), document.querySelector('#tools #ideCtx > span:not(.codicon)')];
-  const tr = tools.getBoundingClientRect(), send = document.getElementById('send').getBoundingClientRect();
-  const with_ = boxes();
-  const pr = bg.getBoundingClientRect();
-  const lowest = Math.max(...kids().map((n) => n.getBoundingClientRect().bottom));
-  const out = {
-    w, rows: new Set(with_.map((b) => b[2])).size,
-    overflow: tools.scrollWidth > tools.clientWidth + 1, sendInside: send.right <= tr.right + 0.5,
-    pillBelow: pr.top >= lowest - 0.5, pillRight: Math.round(tr.right - pr.right), pillInside: pr.left >= tr.left - 0.5 && pr.right <= tr.right + 0.5,
-    pillCut: cut(sum), pillText: sum ? sum.textContent : '', wordsCut: words.map(cut),
-    dot: bg.dataset.dot, dotColour: sum ? getComputedStyle(sum, '::before').backgroundColor : '',
+  const words = (n) => (shown(n) ? n.textContent.trim() : '');
+  const model = document.querySelector('#tools .model-pill #model');
+  const mode = document.querySelector('#tools .cx-mode .cx-mode-words');
+  const ide = document.querySelector('#tools #ideCtx > span:not(.codicon)');
+  const tr = tools.getBoundingClientRect(), send = document.getElementById('send').getBoundingClientRect(), pr = bg.getBoundingClientRect();
+  /* The map's idle grey, as the page resolves it. */
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--vscode-descriptionForeground)';
+  document.body.appendChild(probe);
+  const grey = getComputedStyle(probe).color;
+  probe.remove();
+  return {
+    w, tools: Math.round(tools.clientWidth), layout: getComputedStyle(tools, '::before').content !== 'none' ? 'narrow' : tools.dataset.cxLine !== undefined ? 'line' : 'row',
+    lines: lines.map((l) => l.parts.map((p) => p.what)),
+    overflow: tools.scrollWidth > tools.clientWidth + 1, sendInside: send.left >= tr.left - 0.5 && send.right <= tr.right + 0.5,
+    pillRight: Math.round(tr.right - pr.right), pillInside: pr.left >= tr.left - 0.5 && pr.right <= tr.right + 0.5,
+    pillCut: cut(sum), pillText: sum ? sum.textContent : '',
+    model: { words: words(model), cut: cut(model) }, mode: { words: words(mode), cut: cut(mode) }, ide: { words: words(ide), cut: cut(ide) },
+    dot: bg.dataset.dot, dotColour: sum ? getComputedStyle(sum, '::before').backgroundColor : '', grey,
   };
-  bg.hidden = true;
-  const without = boxes();
-  bg.hidden = false;
-  out.sameRow = JSON.stringify(with_) === JSON.stringify(without);
-  if (!out.sameRow) out.diff = { with: with_, without };
-  html.style.width = '';
-  html.style.overflowX = '';
-  return out;
+}
+
+/* The row `m` laid out as the official footer has it with the pill at that width. */
+function placed(m) {
+  if (!m || m.layout !== LAYOUT_AT(m.w)) return false;
+  const last = m.lines[m.lines.length - 1] || [];
+  const at = (what) => m.lines.findIndex((l) => l.includes(what));
+  const atEnd = m.pillInside && m.pillRight >= 5 && m.pillRight <= 9;
+  if (m.layout === 'row') {
+    const line = m.lines[0] || [];
+    return m.lines.length === 1 && line.indexOf('background') === line.indexOf('ring') + 1;
+  }
+  if (m.layout === 'line') {
+    const [row, under] = m.lines;
+    return m.lines.length === 2 && ['attach', 'slashBtn', 'model', 'send'].every((x) => row.includes(x))
+      && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
+  }
+  /* The narrow box: the model's name on a line over the buttons, + and / with the send button, the pill alone under them. */
+  return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
+}
+/* The words of the row whole, as the official footer has them at that width. */
+function wordsAsOfficial(m) {
+  if (!m || m.model.cut || m.mode.cut || m.ide.cut || !m.model.words) return false;
+  const mode = m.w <= 440 ? m.mode.words === '' : m.w >= 500 ? m.mode.words === 'Ask for approval' : true;
+  const ide = m.w <= 346 ? m.ide.words === '' : m.w >= 393 ? m.ide.words === 'IDE context' : true;
+  return mode && ide;
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -78,6 +126,15 @@ async function run(t) {
     }, 30000);
     let chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
+    /* The page at least as wide as the widest width read, so that its rules by the window's width (IDE context's icon
+       alone in a window no wider than 302px) do not hide what each width shows: a side bar left wide is closed. */
+    const widest = Math.max(...WIDTHS);
+    if ((await chat.evaluate(() => innerWidth).catch(() => 0)) < widest) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      chat = (await frame()) || chat;
+    }
+    const room = await until(() => chat.evaluate((n) => (innerWidth >= n ? innerWidth : null), widest).catch(() => null), 5000);
+    if (!check(!!room, `the Codex page is at least ${widest} pixels wide, for the widths read`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
     await chat.fill('#input', '/goal Keep the monthly totals right');
     await chat.press('#input', 'Enter');
     await sleep(1500);
@@ -96,25 +153,26 @@ async function run(t) {
         return bg && !bg.hidden && !bg.classList.contains('solo') && bg.querySelector('summary').textContent === wd && document.body.dataset.status === 'idle' ? true : null;
       }, word).catch(() => null), 30000);
       if (!check(!!up, `the pill says "${word}" once the goal is ${status}`)) continue;
-      await sleep(400);
       for (const w of WIDTHS) {
-        const m = await chat.evaluate(measure, w);
-        check(m.pillBelow && m.pillInside && m.pillRight >= 5 && m.pillRight <= 9, `${w}px, ${word}: the pill is on a line of its own under the buttons, at the row's right end`, m);
-        check(m.sameRow, `${w}px, ${word}: the row's buttons are where they are without the pill`, m);
+        await chat.evaluate(widen, w);
+        const m = (await until(async () => { const x = await chat.evaluate(measure, w); return placed(x) && wordsAsOfficial(x) ? x : null; }, 3000))
+          || await chat.evaluate(measure, w);
+        const where = { narrow: 'in the narrow box the model\'s name on a line over the buttons and the pill on a line of its own under them, at its right end',
+          line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the context ring then the pill at its right end',
+          row: 'every part on one line, the pill right after the context ring' }[LAYOUT_AT(w)];
+        check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        /* Whether the model's name and the approval mode's and IDE context's words are whole at this width is the row's
-           own give-way between words and icons, the same with the pill or without it (sameRow above); it is read here and
-           checked where that give-way is. */
-        if (m.wordsCut.some(Boolean)) console.log(`  note  ${w}px, ${word}: the row's words cut (model, approval mode, IDE context): ${JSON.stringify(m.wordsCut)}`);
-        check(m.dot === 'idle', `${w}px, ${word}: the pill's dot is the map's idle one, a goal alone (${m.dotColour})`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
+        check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
+        console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);
       }
     }
-    await chat.evaluate(() => { document.documentElement.style.width = '440px'; });
+    await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Under the box\'s row of buttons (+, /, the context ring, the model\'s name, IDE context, then at the right the information, Focus view, sound and approval buttons and the send button, all on one line and inside the box), a second line holds only the "goal blocked" pill at its right end, under the send button, its dot grey.' });
-    await chat.evaluate(() => { document.documentElement.style.width = ''; });
+      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
+    await chat.evaluate(widen, 0);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
@@ -122,4 +180,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, measure, WIDTHS };
+module.exports = { run, measure, placed, wordsAsOfficial, LAYOUT_AT, WIDTHS };
