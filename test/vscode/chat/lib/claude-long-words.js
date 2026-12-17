@@ -150,6 +150,19 @@ function readWords(has) {
     mac: /Macintosh/.test(navigator.userAgent), theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark' };
 }
 
+/* The first `n` characters of rows `rows`, on the same rows, the last of them shortened; all of them for n Infinity. */
+function keptRows(rows, n) {
+  if (!Number.isFinite(n)) return rows;
+  const out = [];
+  let left = n;
+  for (const r of rows) {
+    if (left <= 0) break;
+    out.push(r.slice(0, left));
+    left -= r.length;
+  }
+  return out;
+}
+
 /* Selects the text of the first line of the row whose change has `has` in it; what the selection reads. */
 function selectLine(has) {
   const box = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.getClientRects().length > 0 && d.textContent.includes(has));
@@ -309,7 +322,27 @@ async function run(t) {
       const panel = PANEL_ROWS[cols];
       if (check(!!panel, `${tag} at ${px}px: the panel's rows were measured at ${cols} columns`, { cols, measured: Object.keys(PANEL_ROWS),
         want, tried, width: fetchRow.lines[0].width, ch: fetchRow.lines[0].ch, size: fetchRow.lines[0].size, box: fetchRow.box, rows: lines.map((l) => l.rows) })) {
-        lines.forEach((l, i) => check(JSON.stringify(l.rows) === JSON.stringify(panel[i]), `${tag} at ${px}px, line ${i + 1}: on the rows the panel's is on`, { got: l.rows, panel: panel[i] }));
+        lines.forEach((l, i) => {
+          /* A cut line is compared as far as both keep it: where the cut falls comes from the box's width, which a page
+             holding these columns may have a few pixels more or less of than the panel's had (the cut is checked
+             against the box below). */
+          const both = l.cutWords.length ? Math.min(l.rows.join('').length, panel[i].join('').length) : Infinity;
+          const got = keptRows(l.rows, both), theirs = keptRows(panel[i], both);
+          check(JSON.stringify(got) === JSON.stringify(theirs), `${tag} at ${px}px, line ${i + 1}: on the rows the panel's is on${l.cutWords.length ? ', as far as both keep the line' : ''}`,
+            { got: l.rows, panel: panel[i], kept: Number.isFinite(both) ? both : null });
+        });
+      }
+      /* The command cut where the panel cuts it for a box of this width: for one within FOLLOW_STEP of it, as the box is
+         drawn again only once its width has moved further than that (claude-diff-fold.js). */
+      if (runRow.lines[0].cutWords.length) {
+        const font = DF.lineFont(runRow.editorFont, runRow.font, runRow.mac);
+        const cuts = new Map();
+        for (let w = runRow.box - DF.FOLLOW_STEP; w <= runRow.box + DF.FOLLOW_STEP; w++) {
+          const kept = LC.cut([{ k: '+', t: WORDS.flags }], { per: DF.perLine(w, font) }).rows[0].t;
+          if (!cuts.has(kept.length)) cuts.set(kept.length, w);
+        }
+        check(cuts.has(runRow.lines[0].text.length), `${tag} at ${px}px: the command is cut where the panel cuts it for a box within ${DF.FOLLOW_STEP}px of this ${runRow.box}px one`,
+          { kept: runRow.lines[0].text.length, words: runRow.lines[0].cutWords, cuts: [...cuts] });
       }
 
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
@@ -347,4 +380,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readWords, expectedOf, PANEL_ROWS };
+module.exports = { run, readWords, expectedOf, keptRows, PANEL_ROWS };
