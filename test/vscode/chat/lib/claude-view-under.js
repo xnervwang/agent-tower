@@ -170,11 +170,26 @@ async function run(t) {
       seen[s.join(' ')] = y;
     };
     checkAt(whole, 'the editor area');
+    /* The group's share for a view in the step of `aim`: first from the page's height less the view on the whole group,
+       then moved by what the view read is off its aim, as the bar under the log and the page's head need not take the
+       same height on every group, until the view is in the aim's step. */
+    const clampHigh = (h) => Math.min(1, Math.max(0.12, h));
+    const stepOf = (v, size) => stepsFor(v, size).join(' ');
+    const aimAt = async (aim) => {
+      let high = clampHigh((aim + less) / groupPage);
+      let y = null;
+      for (let i = 0; i < 6; i++) {
+        const at = high;
+        y = await layoutTo(at, (x) => listed(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1);
+        if (!listed(y) || stepOf(y.view, y.size) === stepOf(aim, y.size)) break;
+        high = clampHigh(high + (aim - y.view) / groupPage);
+        if (high === at) break;
+      }
+      return { y, high };
+    };
     let shotDark = false;
     for (const aim of AIMS) {
-      const high = Math.min(1, Math.max(0.12, (aim + less) / groupPage));
-      const want = (y) => listed(y) && Math.abs(y.width - WIDTH) <= 2 && Math.abs(y.page - (aim + less)) < groupPage * 0.15;
-      const y = await layoutTo(high, want);
+      const { y, high } = await aimAt(aim);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
       checkAt(y, aim);
       if (!shotDark && y.under === '600 480') {
