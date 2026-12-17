@@ -52,3 +52,8 @@ body[data-agent="Claude Code"] .tool-out.out-lined .out-open {
 body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open {
   text-decoration-color: currentColor;
 }
+/* In a high contrast theme the count is underlined too, 2px under its words, as the panel marks its buttons there. */
+body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-more {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

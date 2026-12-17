@@ -217,6 +217,8 @@ test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its si
   assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .tool-out.out-lined .out-open'), {
     'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)', 'text-underline-offset': '2px' }, 'underlined as the panel underlines it');
   assert.deepEqual(of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open'), { 'text-decoration-color': 'currentColor' });
+  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-more'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+    'the count underlined in a high contrast theme');
   assert.ok(rules.every((r) => r.selector.startsWith('body[data-agent="Claude Code"]')), 'a Claude Code page\'s alone');
   assert.ok(at('claude-out-fold.css') > at('claude-out-lines.css') && at('claude-out-fold.css') > at('chat.css'), 'after the sheets whose rules it sets again');
 });
