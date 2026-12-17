@@ -709,6 +709,24 @@ function errorOf(result) {
   return { kind: 'unavailable', message: words };
 }
 
+/* The attempt from which a retried call that failed with no HTTP status and no known cause reads as one with no answer
+   (or the program's last attempt, if it allows fewer). */
+const NO_ANSWER_FROM = 3;
+
+/*
+ * Why the program retries a model call, from its api_retry message, as Claude Code's panel names it on its spinner
+ * row: 'overloaded' for an overloaded provider, 'serverError' for an HTTP status of 500 or above, 'noAnswer' for a
+ * request that got no headers in time (no_response) or, from the third attempt on, one that failed with no status and
+ * no known cause; '' for any other (a rate limit, an early failed connection), which the row does not name.
+ */
+function retryReason(msg) {
+  if (msg.error === 'overloaded') return 'overloaded';
+  if (num(msg.error_status) >= 500) return 'serverError';
+  const late = typeof msg.max_retries === 'number' && num(msg.attempt) >= Math.min(NO_ANSWER_FROM, msg.max_retries);
+  if (msg.no_response || (msg.error === 'unknown' && msg.error_status === null && late)) return 'noAnswer';
+  return '';
+}
+
 /* The usage figures of one model call; contextUsed is its input, cache and output tokens together. */
 function usageOf(u) {
   const input = num(u.input_tokens), output = num(u.output_tokens);
@@ -972,6 +990,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let callModel = '';
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
+  /* Whether the program has said it sends a model request (a status message of 'requesting'), which tells a page that
+     it will also say when a retried request goes out. */
+  let saysRequesting = false;
   /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
      message_start, or, without streaming, at its first assistant message. */
   let callKey = '';
@@ -1462,6 +1483,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       estimateIs(out, msg.estimated_tokens);
       return;
     }
+    if (s === 'status' && msg.status === 'requesting') saysRequesting = true;
     if (!turn && !opening && (s === 'init' || (s === 'status' && msg.status === 'requesting'))) opening = at;
     if (s === 'init') {
       if (typeof msg.session_id === 'string') state.sessionId = msg.session_id;
@@ -1508,6 +1530,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
       if (msg.error_status || msg.error) ev.error = errorOf({ api_error_status: msg.error_status, result: typeof msg.error === 'string' ? msg.error : '' });
+      if (num(msg.max_retries) > 0) ev.maxAttempts = num(msg.max_retries);
+      const reason = retryReason(msg);
+      if (reason) ev.reason = reason;
+      if (saysRequesting) ev.hears = true;
       out.push(ev);
     } else if (s === 'informational' && typeof msg.content === 'string' && msg.content) {
       const blocked = promptBlockedOf(msg.content, msg.prompt_submit_outcome, { id: msg.uuid, at });
@@ -1652,4 +1678,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

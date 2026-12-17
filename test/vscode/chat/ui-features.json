@@ -1333,4 +1333,7 @@
 ,{ "id": "claude-context-mcp-row", "what": "The Context usage table of a Claude Code page lists the MCP tools the program loaded up front as a row of their own, after System tools and before Skills, with their tokens, their share and a swatch no other row has, the name in the reading ink and the share in the quiet ink as the other rows', and leaves out the MCP tools and system tools the program deferred, as the Claude Code panel's table does, in Dark Modern and Light Modern",
   "steps": ["claude-mcp-row-turn-time"], "looks": ["claude-mcp-row-turn-time-02-usage-dark", "claude-mcp-row-turn-time-03-usage-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-retry-note", "what": "The working line of a Claude Code turn whose model call is retried, as the Claude Code panel's new look writes its spinner row: the reason when the program names one (No answer from the server in the strong ink with its dots in the warning colour and standing still, Server overloaded, Server error) instead of the word and the time, and under it in small quiet figures Retrying in 15s · attempt 7 of 15, lined up with the row's words; without a reason the turn's word stays, the note under it",
+  "steps": ["claude-retry-note"], "looks": ["claude-retry-note-01-dark", "claude-retry-note-02-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

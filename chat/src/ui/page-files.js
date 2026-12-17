@@ -308,6 +308,9 @@ const STYLES = Object.freeze([
   /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
      and claude-look.css, whose inks it uses. */
   ['media', 'claude-quote.css'],
+  /* The working line while the agent retries a model call (retry-note.js), after chat.css, whose rules for the line it
+     adds to, and claude-look.css, whose inks it uses. */
+  ['media', 'retry-note.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -367,6 +370,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'early-send.js'],
   ['media', 'agent-map-detail.js'],
   ['media', 'notice-queue.js'],
+  /* The working line's words and note while the agent retries a model call (window.ChatRetryNote), before chat.js,
+     which paints the line with it. */
+  ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
   ['media', 'slash-match.js'],

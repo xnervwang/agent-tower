@@ -4999,6 +4999,9 @@ async function main() {
     /* A Claude Code turn's duration counted from the time the program recorded its message at, and the MCP tools row of
        the Context usage table, on the stand-in claude program, slow to start (lib/claude-mcp-row-turn-time.js). */
     if (!real && step('claude-mcp-row-turn-time')) await require('./lib/claude-mcp-row-turn-time').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The working line of a Claude Code turn whose model call is retried: the reason on the row and "Retrying in 15s ·
+       attempt 7 of 15" under it, in a dark and a light theme, on the stand-in claude program (lib/claude-retry-note.js). */
+    if (!real && step('claude-retry-note')) await require('./lib/claude-retry-note').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
