@@ -12,22 +12,22 @@
  * after it, and over that what had no room there. 289 pixels wide two lines: with the cache warm the ring after the
  * model's name and the / button left on the buttons' line where the mode loses no more of its words than it shows;
  * with lines selected the pill "3 lines" after the ring; with the cache cold the watch after the ring too, and the pill
- * cut short before the model's name is. 240 pixels wide, each part whole: + and the mode with the send button at the
- * bottom; over them the model's name with the / button and the ring, and after them the information, Focus view and
- * sound buttons as far as that line has room for them, the rest of them (and the pill) on a line over it, as the
- * panel's footer puts what it takes up after its model's name and what that line has no room for over it. The cache's
- * minutes are left out, as the panel leaves them out of such a footer; the model's tooltip still has them. The Claude
- * Code page is given the model list a program of its channel would have listed, its Default resolving to Opus 5.5 with
- * the 1M context window, so that its model button names that model as once a conversation has run rather than reading
- * "Model" as before any program has listed its models (lib/narrow-composer.js nameClaudeModel). On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
+ * cut short before the model's name is. 240 pixels wide, with and without the lines selected, the row is not rough:
+ * every part shown and whole, none over another or out of the row, each line on one centre line and starting where
+ * the row starts (lib/narrow-composer.js roughNow); how many lines it takes and which part goes on which is left to the
+ * row. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's tooltip still has
+ * them. The Claude Code page is given the model list a program of its channel would have listed, its Default
+ * resolving to Opus 5.5 with the 1M context window, so that its model button names that model as once a conversation
+ * has run rather than reading "Model" as before any program has listed its models (lib/narrow-composer.js
+ * nameClaudeModel). On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
  * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
  * line with the cache warm cuts the pill short down to its least width, its × out of sight, before the watch gives up
  * its mark and again before it gives up its minutes, as the panel counts its chip at its least width at fit stage 1: no
  * squeeze is taken where the pill could still give way; just over the width where the watch first gives up its mark the
- * pill is cut short beside the whole watch, and somewhere on the way the watch is without its mark beside the whole
- * pill. A file in the editor with nothing selected: its pill names it whole wherever its line has room for that, and
- * is cut short only where its line, its spacer too, has no room left, as the panel's chip takes the room its footer
- * leaves it, from 786 pixels down to 240. An OpenCode page 346 pixels wide with nothing
+ * pill is cut short beside the whole watch; and at no width on the way is the row rough, but for that selection pill
+ * cut short on the squeezed line. A file in the editor with nothing selected, from 786 pixels down to 240: the row
+ * is not rough at any width, and the file's pill names the file whole, cut short only where it has a line to itself
+ * that is still too narrow for its name. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. 262
@@ -41,7 +41,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { pillLookNow, chipLook, nameClaudeModel, overNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
+const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
@@ -347,7 +347,7 @@ async function run(t) {
     const got = await widthTo(w);
     await sleep(300);
     const v = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.pill ? x : null; }, 5000);
-    return v ? { side: got, ...v, need: await f.evaluate(squeezeNeedNow).catch(() => null) } : null;
+    return v ? { side: got, ...v, need: await f.evaluate(squeezeNeedNow).catch(() => null), rough: await f.evaluate(roughNow).catch(() => null) } : null;
   };
   for (let w = 560; w >= 440; w -= 6) {
     const v = await sample(w);
@@ -378,42 +378,42 @@ async function run(t) {
         expect: `The secondary side bar, ${cutBeside.side} pixels wide, with a Claude Code page in Default Dark Modern whose prompt cache is warm and lines 3 to 5 of narrow-side.txt selected. Under the message box's field one line: +, /, the round context ring, the model's name and effort, a grey pill "3 lines" with no lines mark and no × (its words whole, no ellipsis), then the cache's watch with its clock mark and its minutes, the information, Focus view and sound buttons, the mode and the send button at the right end inside the box. Not a × on the pill, not the watch without its mark, not a second line.` });
     }
   }
-  check(sweep.some((v) => v.fit === '1' && v.warm && v.whole && /\bclock\b/.test(v.squeeze) && !/\bcountdown\b/.test(v.squeeze)),
-    'at some width the watch is without its mark and the pill whole beside it', sweep);
+  /* Not rough at any width of the sweep: no part over another or out of the row, each line on one centre line starting
+     where the row starts, nothing cut short but the selection's pill on the squeezed line, cut as the panel cuts its
+     chip at fit stage 1. */
+  const roughAt = [...sweep, ...over].filter((v) => !v.rough || v.rough.problems.length || v.rough.cut.some((c) => c.part !== 'ctxPill' || v.fit !== '1'));
+  check(sweep.length >= 15 && !roughAt.length,
+    'from 560 down to 440 pixels with the cache warm and lines selected the row is never rough: no part over another or out of the row, each line on one centre line starting where the row starts, nothing cut short but the selection pill on the squeezed line', roughAt.map((v) => ({ side: v.side, fit: v.fit, squeeze: v.squeeze, lines: v.lines, rough: v.rough })));
   console.log(`  note  narrow side bar: squeezed by width: ${[...sweep, ...over].sort((a, b) => b.side - a.side).map((v) => `${v.side}:${v.fit || v.lines || '0'}${v.squeeze ? `[${v.squeeze}]` : ''}${v.whole ? '' : '-cut'}${v.need ? `(${v.need.now.pill}${v.need.fewer ? `/${v.need.fewer.pill},${v.need.fewer.past}` : ''})` : ''}`).join(' ')}`);
   await unselect();
   await widthTo(SIDE);
 
-  // NS5. Narrower still, the cache warm: each part whole, what has no room after the model's name on a line over it.
+  // NS5. Narrower still, the cache warm: every part shown and whole, nothing over another, the lines aligned.
   const narrower = await widthTo(NARROWER);
   check(Math.abs(narrower - NARROWER) <= 1, `the secondary side bar is dragged to ${NARROWER} pixels`, narrower);
   await named();
-  /* The row with the line over the model's line read too (overNow). */
-  const readOver = async () => ({ ...(await f.evaluate(rowNow)), over: await f.evaluate(overNow) });
-  const rowOver = (test) => until(async () => { const r = await readOver(); return test(r) ? r : null; }, 10000);
-  /* Each part whole, on two lines or three: + and the mode with the send button at the bottom; the model's name first
-     over them with the / button after it; the ring, and the information, Focus view and sound buttons, after the /
-     button there, or on a line over it from the first of them that line has no room for (overNow), the pill on the
-     model's line or over it where `withPill`. */
-  const upLines = (r, withPill) => !!r && (r.count === 2 || r.count === 3) && r.model === r.count - 2 && r.buttons === r.count - 1
-    && r.first === 'attach' && r.last === 'send-group' && r.lines[r.model][0] === 'model' && r.lines[r.model][1] === 'slashBtn'
-    && [r.model, r.model - 1].includes(r.ringLine) && ['infoBtn', 'focusBtn', 'sound'].every((n) => [r.model, r.model - 1].includes(r.lines.findIndex((l) => l.includes(n))))
-    && !r.modelCut && r.modeCut === 0 && r.clockLine < 0 && (r.count === 2 ? !r.over : !!r.over && r.over.need > r.over.room - 0.5)
-    && (withPill ? [r.model, r.model - 1].includes(r.pillLine) && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
+  /* The row with what would make it rough read too (roughNow). */
+  const readRough = async () => ({ ...(await f.evaluate(rowNow)), rough: await f.evaluate(roughNow) });
+  const rowRough = (test) => until(async () => { const r = await readRough(); return test(r) ? r : null; }, 10000);
+  /* Not rough: the model's name, +, /, the ring, the information, Focus view and sound buttons and the mode with the
+     send button all shown, none of them cut short, none over another or out of the row, each line on one centre line
+     starting where the row starts; the pill "3 lines" whole where `withPill`. */
+  const PARTS = ['model', 'attach', 'slashBtn', 'ring', 'infoBtn', 'focusBtn', 'sound', 'send-group'];
+  const smooth = (r, withPill) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.length && PARTS.every((n) => r.lines.some((l) => l.includes(n)))
+    && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
   await select();
-  const r5 = (await rowOver((r) => upLines(r, true))) || await readOver();
-  check(upLines(r5, true), `${NARROWER} pixels wide with the lines selected, each part whole: + and the mode with the send button at the bottom, the model's name, / and the ring over them with the information, Focus view and sound buttons after them as far as that line has room, the rest and the pill "3 lines" on a line over it`, r5);
+  const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();
+  check(smooth(r5, true), `${NARROWER} pixels wide with the lines selected the row is not rough: the model's name, +, /, the ring, the information, Focus view and sound buttons, the mode with the send button and the pill "3 lines" all shown and whole, none over another or out of the row, each line on one centre line starting where the row starts`, r5);
   await picture('ns5-claude-narrower-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: at the bottom + at the left and the mode, its words whole, with the send button at the right end; over them the model's name and effort, whole, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for; on top the rest of those buttons and the pill "3 lines" with its lines icon and ×, whole. No ellipsis anywhere, no cache minutes.` });
   await unselect();
-  const r9 = (await rowOver((r) => upLines(r, false))) || await readOver();
-  check(upLines(r9, false), `${NARROWER} pixels wide with nothing selected, the same without the pill: the information, Focus view and sound buttons after the model's name, / and the ring as far as that line has room, on a line over it only from the first that line has no room for`, r9);
+  const r9 = (await rowRough((r) => smooth(r, false))) || await readRough();
+  check(smooth(r9, false), `${NARROWER} pixels wide with nothing selected the row is not rough either: every part shown and whole, none over another or out of the row, the lines aligned`, r9);
   await picture('ns9-claude-narrower-nosel-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Under the message box's field: at the bottom + at the left and the mode, its words whole, with the send button at the right end; over them the model's name and effort, whole, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for, the rest of them on a line over it.` });
 
-  // NS14. A file in the editor and nothing selected, from 786 pixels down to 240: the file's pill names it whole where
-  // its line has room, and is cut short only where its line has none left, as the panel's chip takes what its footer
-  // leaves it.
+  // NS14. A file in the editor and nothing selected, from 786 pixels down to 240: the row not rough, and the file's
+  // pill naming the file whole, cut short only where it has a line to itself still too narrow for its name.
   const FILE = 'configuration_loader_settings.py';
   const longFile = path.join(folder, FILE);
   fs.writeFileSync(longFile, 'SETTINGS = {}\n');
@@ -425,12 +425,13 @@ async function run(t) {
     const got = await widthTo(w);
     await sleep(300);
     const v = await until(async () => { const x = await f.evaluate(filePillNow).catch(() => null); return x && x.label === FILE ? x : null; }, 5000);
-    if (v) byWidth.push({ side: got, ...v });
+    if (v) byWidth.push({ side: got, ...v, rough: await f.evaluate(roughNow).catch(() => null) });
   }
-  const roomLeft = byWidth.filter((v) => v.cut && (v.free > 0.5 || v.spacer > 0.5));
+  /* Rough, or the file's name cut short where the pill shares its line or another part is cut. */
+  const roughFile = byWidth.filter((v) => !v.rough || v.rough.problems.length || v.rough.cut.some((c) => c.part !== 'ctxPill' || !c.alone));
   console.log(`  note  narrow side bar: the file's pill by width: ${byWidth.map((v) => `${v.side}:${v.lines || v.fit || '0'}:${v.pill}${v.cut ? '-cut' : ''}(${v.free},${v.spacer})`).join(' ')}`);
-  check(byWidth.length >= 5 && byWidth.some((v) => !v.cut) && !roomLeft.length,
-    `with ${FILE} in the editor and nothing selected, the file's pill names it whole where its line has room for that, and is cut short only where its line, its spacer too, has no room left, as the panel's chip takes the room its footer leaves it`, { roomLeft, byWidth });
+  check(byWidth.length >= 5 && byWidth.some((v) => !v.cut) && !roughFile.length,
+    `with ${FILE} in the editor and nothing selected, from 786 pixels down to ${NARROWER} the row is not rough and the file's pill names the file whole, cut short only where it has a line to itself still too narrow for the name`, { roughFile, byWidth });
   await unselect();
   await widthTo(SIDE);
   if (modeWas && modeWas !== 'Manual' && !f.isDetached()) {

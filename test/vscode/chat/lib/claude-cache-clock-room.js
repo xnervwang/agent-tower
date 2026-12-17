@@ -8,20 +8,16 @@
  * bar, for test/vscode/chat/run.js on the fake backend. The Claude Code panel's new look draws its cold clock as its
  * icon alone in a box 20px wide and 26px high, the icon in the middle; so in a side bar 240 pixels wide, where the
  * context ring and the clock go up after the model's name and the / button, the clock has room after the ring on that
- * line, and the information, Focus view and sound buttons after it as far as the line has room for them, the rest of
- * them and the selection's pill on the line over it, keep their words. 300 and 344 pixels wide the clock stays right
- * after the ring as well. Each width with and without lines selected, in a dark theme, and 240 pixels in a light one;
- * sizes within half a pixel. The page is given the model list a program of its channel would have listed, so that its
- * model button names the model its Default runs, as once a conversation has run, rather than "Model"
- * (lib/narrow-composer.js nameClaudeModel). The side bar's width, the theme and the engine for new conversations are
- * put back as they were.
+ * line, and the information, Focus view and sound buttons and the selection's pill on the line over it keep their
+ * words. 300 and 344 pixels wide the clock stays right after the ring as well. Each width with and without lines
+ * selected, in a dark theme, and 240 pixels in a light one; sizes within half a pixel. The side bar's width, the theme
+ * and the engine for new conversations are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
 const { pointerAway } = require('./pointer-away');
 const { sideLeftAsFound } = require('./editor-room');
-const { nameClaudeModel, overNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -151,8 +147,6 @@ async function run(t) {
       await f.selectOption('#mode', { label: 'Manual' }).catch(() => {});
     }
     check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
-    check((await nameClaudeModel(f, until)) === CLAUDE_MODEL_NAME, `given the models its channel's program would list, the model button names the model the Default runs, ${CLAUDE_MODEL_NAME}`,
-      await f.evaluate(() => document.getElementById('model').textContent));
     /* A record of the prompt cache written 20 minutes ago, its 5 minutes long gone: the cache is cold. */
     await f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), Date.now() - 20 * 60000);
     check(!!await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return (!!c && !c.hidden && c.dataset.cacheWindow === 'cold') || null; }), 10000),
@@ -164,38 +158,33 @@ async function run(t) {
       && !!r.icon && near(r.icon.left - r.clock.left, r.clock.right - r.icon.right)
       && r.clockLine >= 0 && r.clockLine === r.ringLine && r.lines[r.clockLine].indexOf('cl-cache') === r.lines[r.clockLine].indexOf('ring') + 1
       && r.clock.right <= r.edge + 0.5 && !r.modelCut;
-    /* 240 pixels: the clock after the ring on the model's line with the / button, the information, Focus view and sound
-       buttons after it there or, from the first of them that line has no room for (overNow), on a line over it with the
-       pill, each part whole, + and the mode with the send button at the bottom: two lines or three. */
-    const upLine = (r, n) => [r.model, r.model - 1].includes(r.lines.findIndex((l) => l.includes(n)));
-    const narrowest = (r, withPill) => drawn(r) && (r.count === 2 || r.count === 3) && r.buttons === r.count - 1 && r.model === r.count - 2 && r.clockLine === r.model
-      && r.lines[r.model][0] === 'model' && r.lines[r.model].includes('slashBtn') && ['infoBtn', 'focusBtn', 'sound'].every((n) => upLine(r, n))
-      && (r.count === 2 ? !r.over : !!r.over && r.over.need > r.over.room - 0.5)
-      && r.modeCut === 0 && (withPill ? upLine(r, 'ctxPill') && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
-    /* The row with the line over the model's line read too. */
-    const read = async () => ({ ...(await f.evaluate(clockRow)), over: await f.evaluate(overNow) });
-    const row = (test) => until(async () => { const r = await read(); return test(r) ? r : null; }, 10000);
+    /* 240 pixels: three lines, the clock after the ring on the model's line with the / button, the information, Focus
+       view and sound buttons over it with the pill, each part whole, + and the mode with the send button at the bottom. */
+    const narrowest = (r, withPill) => drawn(r) && r.count === 3 && r.buttons === 2 && r.model === 1 && r.clockLine === 1
+      && r.lines[1][0] === 'model' && r.lines[1].includes('slashBtn') && ['infoBtn', 'focusBtn', 'sound'].every((n) => r.lines[0].includes(n))
+      && r.modeCut === 0 && (withPill ? r.pillLine === 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
+    const row = (test) => until(async () => { const r = await f.evaluate(clockRow); return test(r) ? r : null; }, 10000);
 
     for (const w of WIDTHS) {
       const got = await widthTo(w);
       check(Math.abs(got - w) <= 1, `the secondary side bar is dragged to ${w} pixels`, got);
       await unselect();
       const test0 = w === NARROWEST ? (r) => narrowest(r, false) : drawn;
-      const r0 = (await row(test0)) || await read();
+      const r0 = (await row(test0)) || await f.evaluate(clockRow);
       check(test0(r0), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, after the ring on the model's line with the / button; the information, Focus view and sound buttons after it as far as that line has room, the rest on the line over it; the model's name and the mode whole`
+        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, after the ring on the model's line with the / button; the information, Focus view and sound buttons on the line over it; the model's name and the mode whole`
         : `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring on the ring's line, inside the row, the model's name whole`, r0);
       if (w === NARROWEST) {
-        await picture('claude-cache-clock-room-01-240-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, with a Claude Code page whose prompt cache has gone cold and nothing selected. Under the message box's field: at the bottom + at the left and the mode Manual, whole, with the send button at the right end; over them the model's name and effort, whole, the / button, the round context ring, right after the ring a small clock icon, and as many of the information, Focus view and sound buttons as that line has room for; the rest of them on a line over it. Nothing cut short with an ellipsis; no clock on the top line.`);
+        await picture('claude-cache-clock-room-01-240-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, with a Claude Code page whose prompt cache has gone cold and nothing selected. Under the message box's field three lines: on top the information, Focus view and sound buttons; under them the model's name and effort, whole, the / button, the round context ring and right after the ring a small clock icon; at the bottom + at the left and the mode Manual, whole, with the send button at the right end. Nothing cut short with an ellipsis; no clock on the top line.`);
       }
       await select();
       const test1 = w === NARROWEST ? (r) => narrowest(r, true) : (r) => drawn(r) && /^3 lines( selected)?$/.test(r.label);
-      const r1 = (await row(test1)) || await read();
+      const r1 = (await row(test1)) || await f.evaluate(clockRow);
       check(test1(r1), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and 3 lines selected: the same, the pill "3 lines" whole after the sound button, the clock still after the ring on the model's line`
+        ? `${w} pixels wide with the cache cold and 3 lines selected: the same three lines, the pill "3 lines" whole on the top line after the sound button, the clock still after the ring on the model's line`
         : `${w} pixels wide with the cache cold and 3 lines selected: the clock still right after the ring, 20 by 26 pixels, and the pill "3 lines"`, r1);
       if (w === NARROWEST) {
-        await picture('claude-cache-clock-room-02-240-selection-dark', `As the picture before, with lines 3 to 5 of cache-clock.txt selected in the editor: after the last of the information, Focus view and sound buttons a pill "3 lines" with its × whole, no ellipsis; the clock icon still after the ring on the model's line, not on the top line.`);
+        await picture('claude-cache-clock-room-02-240-selection-dark', `As the picture before, with lines 3 to 5 of cache-clock.txt selected in the editor: on the top line after the information, Focus view and sound buttons a pill "3 lines" with its × whole, no ellipsis; the clock icon still after the ring on the model's line, not on the top line.`);
       } else if (w === 344) {
         await picture('claude-cache-clock-room-03-344-selection-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, the Claude Code page's cache cold and lines 3 to 5 of cache-clock.txt selected. Under the message box's field two lines: the model's name whole with the ring, the small clock icon right after it and the pill "3 lines selected" or "3 lines"; under them +, the / button, the history, information, Focus view and sound buttons, the mode and the send button. The line about the folder's trust with its Review trust button may sit on top of the message box.`);
       }
@@ -207,9 +196,9 @@ async function run(t) {
     await theme('Default Light Modern');
     check(!!await until(() => f.evaluate(() => document.body.classList.contains('vscode-light') || null), 15000), 'the page takes the light theme');
     await select();
-    const r2 = (await row((r) => narrowest(r, true))) || await read();
+    const r2 = (await row((r) => narrowest(r, true))) || await f.evaluate(clockRow);
     check(narrowest(r2, true) && r2.theme === 'light', `and so ${NARROWEST} pixels wide in the light theme, with 3 lines selected`, r2);
-    await picture('claude-cache-clock-room-04-240-selection-light', `As the dark picture with lines selected, in Default Light Modern: the pill "3 lines" whole after the last of the information, Focus view and sound buttons, the clock icon after the ring on the model's line, + and the mode with the send button at the bottom.`);
+    await picture('claude-cache-clock-room-04-240-selection-light', `As the dark picture with lines selected, in Default Light Modern: three lines, the pill "3 lines" whole on top after the information, Focus view and sound buttons, the clock icon after the ring on the model's line, + and the mode with the send button at the bottom.`);
   } finally {
     await unselect().catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});

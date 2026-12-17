@@ -61,32 +61,84 @@ async function nameClaudeModel(f, until) {
   return (await until(async () => ((await name()) === CLAUDE_MODEL_NAME ? CLAUDE_MODEL_NAME : null), 10000)) || '';
 }
 
-/* In the page: the line just over the model's line of a narrow row, whose lines are drawn from the bottom (chat.css):
-   its first part, the room it would take at the end of the model's line as the row's lines are broken (the row's gap,
-   its margins and its size then: its flex basis where that is in pixels, else its width, never under its least width),
-   and the room the model's line has left past its last part and that part's margin. A part goes over the model's line
-   only where that line has no room for it, so `need` is more than `room` there, to half a pixel. Null where nothing is over the model's
-   line. */
-function overNow() {
+/* In the page: what would make the row under the message box rough, read from its parts as they are laid out: a part's
+   words cut short (in it or in anything in it, as composer-fit.js counts them, the mode's words by their width in their
+   font), two parts over each other, a part out of the row's inner edges, the parts of a line off one centre line, and a
+   line that does not start where the row starts (a part's own margin before it counted). Each problem as { what,
+   part, by }; `cut` the parts cut short, each with whether it is alone on its line, as a pill longer than a line of
+   its own has to be; `lines` the parts by line, top to bottom. Half a pixel is allowed throughout. */
+function roughNow() {
   const tools = document.getElementById('tools');
-  const model = tools && tools.querySelector('.model-pill');
-  if (!model || !model.getClientRects().length) return null;
+  if (!tools) return null;
   const n = (v) => parseFloat(v) || 0;
-  const mid = (e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
-  const shown = [...tools.children].filter((e) => !e.classList.contains('spacer') && !e.hidden && e.getClientRects().length
-    && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
-  const at = mid(model);
-  const s = getComputedStyle(tools);
-  const end = Math.max(...shown.filter((e) => Math.abs(mid(e) - at) <= 8).map((e) => e.getBoundingClientRect().right + n(getComputedStyle(e).marginRight)));
-  const edge = tools.getBoundingClientRect().right - n(s.paddingRight) - n(s.borderRightWidth);
-  const over = shown.filter((e) => mid(e) < at - 8);
-  if (!over.length) return null;
-  const next = Math.max(...over.map(mid));
-  const first = over.filter((e) => Math.abs(mid(e) - next) <= 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
-  const c = getComputedStyle(first);
-  const size = Math.max(n(c.minWidth), /px$/.test(c.flexBasis) ? n(c.flexBasis) : first.getBoundingClientRect().width);
+  const box = (e) => e.getBoundingClientRect();
+  const mid = (e) => box(e).top + box(e).height / 2;
+  const name = (e) => e.id || e.classList[0] || e.tagName;
+  const shown = [...tools.children].filter((e) => {
+    if (e.classList.contains('spacer') || e.hidden || !e.getClientRects().length) return false;
+    const c = getComputedStyle(e);
+    return c.display !== 'none' && c.visibility !== 'hidden' && c.position !== 'absolute' && c.position !== 'fixed' && box(e).width > 0;
+  });
+  const s = getComputedStyle(tools), t = box(tools);
+  const inLeft = t.left + n(s.borderLeftWidth) + n(s.paddingLeft), inRight = t.right - n(s.borderRightWidth) - n(s.paddingRight);
+  const rows = [];
+  for (const e of shown.slice().sort((a, b) => mid(a) - mid(b))) {
+    const last = rows[rows.length - 1];
+    if (last && mid(e) - last.mid <= 8) last.parts.push(e); else rows.push({ mid: mid(e), parts: [e] });
+  }
+  for (const r of rows) r.parts.sort((a, b) => box(a).left - box(b).left);
   const r2 = (v) => Math.round(v * 100) / 100;
-  return { first: first.id || first.classList[0] || first.tagName, need: r2(n(s.columnGap) + n(c.marginLeft) + size + n(c.marginRight)), room: r2(edge - end) };
+  const problems = [];
+  /* Cut short as composer-fit.js counts it: not what is placed out of the flow, set inline or hidden, nor what is held
+     to a width in pixels of its own. */
+  const cutIn = (e) => {
+    const held = (x) => {
+      for (let y = x; y; y = y === e ? null : y.parentElement) {
+        const c = getComputedStyle(y);
+        if (y !== x && (c.position === 'absolute' || c.position === 'fixed')) return true;
+        if (/px$/.test(c.maxWidth) && y.clientWidth >= parseFloat(c.maxWidth) - 1) return true;
+      }
+      return false;
+    };
+    let most = 0;
+    for (const x of [e, ...e.querySelectorAll('*')]) {
+      if (!(x instanceof HTMLElement) || x.tagName === 'SELECT') continue;
+      const c = getComputedStyle(x);
+      if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
+      const d = x.scrollWidth - x.clientWidth;
+      if (d > 1 && !held(x)) most = Math.max(most, d);
+    }
+    const sel = e.querySelector('select');
+    if (sel && sel.selectedIndex >= 0 && sel.getClientRects().length) {
+      const ctx = document.createElement('canvas').getContext('2d');
+      const c = getComputedStyle(sel);
+      ctx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      most = Math.max(most, ctx.measureText(sel.options[sel.selectedIndex].text).width - sel.clientWidth - 1);
+    }
+    return most > 0.5 ? r2(most) : 0;
+  };
+  const cut = [];
+  for (const r of rows) for (const e of r.parts) {
+    const by = cutIn(e);
+    if (by) cut.push({ part: name(e), by, alone: r.parts.length === 1 });
+  }
+  for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+    const a = box(shown[i]), b = box(shown[j]);
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 0.5 && h > 0.5) problems.push({ what: 'over each other', part: `${name(shown[i])} ${name(shown[j])}`, by: r2(w) });
+  }
+  for (const e of shown) {
+    const b = box(e);
+    if (b.left < inLeft - 0.5 || b.right > inRight + 0.5) problems.push({ what: 'out of the row', part: name(e), by: r2(Math.max(inLeft - b.left, b.right - inRight)) });
+  }
+  for (const r of rows) {
+    const mids = r.parts.map(mid);
+    if (Math.max(...mids) - Math.min(...mids) > 0.5) problems.push({ what: 'off its line', part: r.parts.map(name).join(' '), by: r2(Math.max(...mids) - Math.min(...mids)) });
+    const first = r.parts[0];
+    const at = box(first).left - n(getComputedStyle(first).marginLeft);
+    if (Math.abs(at - inLeft) > 0.5) problems.push({ what: 'line not where the row starts', part: name(first), by: r2(at - inLeft) });
+  }
+  return { problems, cut, lines: rows.map((r) => r.parts.map(name)) };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
@@ -189,4 +241,4 @@ async function run(t) {
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => {});
 }
 
-module.exports = { run, pillLookNow, chipLook, nameClaudeModel, overNow, CLAUDE_MODEL_NAME };
+module.exports = { run, pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME };
