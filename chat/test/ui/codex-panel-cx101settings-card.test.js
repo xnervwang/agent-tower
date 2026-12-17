@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Codex's suggestion of settings and an MCP server's form on a Codex page, as Codex's own page draws them:
- *  - the card's words as Codex's page words it (codex-timeline.js SETTINGS_WORDS);
+ *  - the card's text word for word as on Codex's page (codex-timeline.js SETTINGS_WORDS);
  *  - a line in the log for each form, "<name> requests information" while it waits over the message box and its
  *    folded "<name> requested information" row once answered (paintFormLine);
  *  - under a waiting settings card, the information and sound buttons and the context ring, the rest of the message
@@ -80,7 +80,7 @@ function docked(item) {
 }
 const label = (n) => (n ? n.textContent : undefined);
 
-test("the settings card's words are Codex's page's, word for word", () => {
+test("the settings card's text is word for word what Codex's page shows", () => {
   const at = TLJS.indexOf('const SETTINGS_WORDS = Object.freeze(');
   assert.ok(at > 0);
   const words = TLJS.slice(at, TLJS.indexOf('});', at) + 3);
@@ -117,7 +117,7 @@ for (const c of [
     assert.ok(log.children.includes(slot));
     pg.paintRequest(entry, item);
     assert.equal(slot.children.length, 1, 'drawn again, one line');
-    /* Answered: chat.js puts the card back in the log; it is its row alone, folded, naming the server. */
+    /* Answered: chat.js puts the card back in the log, where only its folded row shows, naming the server. */
     for (const [action, said] of [['decline', 'Declined'], ['accept', 'Accepted'], ['cancel', 'Cancelled']]) {
       const answered = itemOf([c.ask, { type: 'questionSettled', requestId: c.ask.requestId, action, ...(action === 'accept' ? { answer: { page: 'a' } } : {}) }]);
       const page = docked(item);
@@ -145,14 +145,14 @@ for (const c of [
   });
 }
 
-test("under a waiting settings card stay the information and sound buttons and the context ring, the rest of the box out of the page", () => {
+test("under a waiting settings card the information and sound buttons and the context ring stay, and the rest of the box is out of the page", () => {
   const pre = 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer';
-  /* The box itself stays, with no edge or ground: not out of the page. */
+  /* The box itself stays on the page, with no edge or background. */
   const box = rule(TL, pre);
   assert.ok(box, 'a rule for the box under a waiting card');
   assert.notEqual(box.display, 'none');
   assert.deepEqual([box['--box-raised'], box['--box-at-rest'], box['--box-mode']], ['transparent', 'transparent', 'transparent'], 'no ground and no edge, focused or not');
-  /* Everything but the tools row, and in it everything but those three, out of the page. */
+  /* Everything but the tools row is out of the page, and in that row everything but those three. */
   const gone = selectorsWith(TL, 'display: none !important');
   assert.ok(gone.includes(`${pre} > :not(#tools)`));
   assert.ok(gone.includes(`${pre} > #tools > :not(#infoBtn, #sound, #ring)`));
@@ -166,15 +166,15 @@ test("under a waiting settings card stay the information and sound buttons and t
   /* The card in the dock is as wide as the box and in the flow, not the log's request card. */
   assert.deepEqual(rule(TL, 'body.cx-tl #dock > .question.cx-settings.docked'), { position: 'relative', bottom: 'auto', width: 'auto', 'max-width': 'none', margin: '0' });
   assert.equal(row['margin-left'], '-1px', "its first button's edge on the card's, past the box's edge");
-  /* An answered form's row is no row of the timeline: no dot, no line, on the reply's left edge. */
+  /* An answered form's row is not a timeline row: it has no dot or line and sits on the reply's left edge. */
   assert.equal(rule(TL, 'body.cx-tl #log .question.cx-form-done')['padding-left'], '0');
   assert.ok(selectorsWith(TL, 'display: none').includes('body.cx-tl #log .question.cx-form-done::before'));
   /* No rule takes the whole box out any more. */
   assert.ok(!selectorsWith(TL, 'display: none').some((s) => s === pre));
 });
 
-test("chat.js leaves the settings card in the log; it goes to the message box's place itself while it waits and back once answered", () => {
-  /* The page as chat.js leaves an MCP server's form: its card in the log, the dock with Work locally and the box. */
+test("chat.js leaves the settings card in the log; the card moves itself to the message box's place while it waits, and back once answered", () => {
+  /* The page as chat.js leaves the settings card: its card in the log, the dock with Work locally and the box. */
   const log = el('main');
   log.id = 'log';
   const dock = el('div');

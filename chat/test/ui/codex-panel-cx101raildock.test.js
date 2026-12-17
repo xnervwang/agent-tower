@@ -5,12 +5,12 @@
 'use strict';
 /*
  * The rail on the right of a Codex page beside a request in the message box's place (an MCP server's form, Codex's
- * suggestion of settings, a question of Codex's own): such a request is in the bottom bar, which stands over the rail.
+ * suggestion of settings, a question of Codex's own): the request is in the bottom bar, which stands over the rail.
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request takes over
- * the log's right padding. Where the rail has no room over the bar, a short page with a tall request, the bar leaves the
- * rail's column (codex-timeline.js keepRailOver marks it cx-rail-by): what it holds ends at the log's column and its
- * ground stops there, so neither covers the other's buttons. The window step cx-railcard reads the same on pages in a
- * tab and in the side bar, in a window 600 pixels high, with document.elementFromPoint.
+ * the log's right padding. Where the rail has no room over the bar (a short page with a tall request), the bar leaves
+ * the rail's column (codex-timeline.js keepRailOver marks it cx-rail-by): what it holds ends at the log's column and
+ * its background stops there, so neither covers the other's buttons. The window step cx-railcard reads the same on
+ * pages in a tab and in the side bar, in a window 600 pixels high, with document.elementFromPoint.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+/* The value of `prop` in the declarations `body` (the last one where it is declared more than once), or null. */
 function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
@@ -54,14 +54,14 @@ function first(v) {
 const BAR_BY = 'body[data-agent="Codex"] #bottom.cx-rail-by';
 const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
 
-test("Codex's own question over the message box is as wide as the box, as the tabbed card is there on every page", () => {
+test("Codex's own question over the message box is as wide as the box, like the tabbed card there on every page", () => {
   assert.equal(value(rule(CHROME, ASK_IN_DOCK), 'width'), '100%', "a question of Codex's own in the dock is the dock's width");
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)',
     'an open request elsewhere takes the width over the log\'s right padding');
   assert.equal(value(rule(CSS, 'body .question.cc-ask.cc-tabs.docked'), 'width'), '100%', 'as chat.css has the tabbed card over the box');
 });
 
-test("with no room for the rail over the bottom bar, the bar's contents end at the log's column and its ground stops there, clear of the rail", () => {
+test("with no room for the rail over the bottom bar, the bar's contents end at the log's column and its background stops there, clear of the rail", () => {
   const by = rule(CHROME, BAR_BY);
   assert.ok(by, 'a rule for the bar marked cx-rail-by on a Codex page');
   const railW = parseFloat(value(rule(CSS, '.rail-btn'), 'width'));
@@ -72,13 +72,13 @@ test("with no room for the rail over the bottom bar, the bar's contents end at t
     const inner = w - px(value(by, 'padding-right'), w, vars);
     assert.equal(inner, logColumn, `a page ${w}px wide: what the bar holds ends at the log's column (${logColumn})`);
     const ground = px(first(value(by, 'background-size')), w, vars);
-    assert.equal(ground, logColumn, `and its ground ends there too (${ground})`);
+    assert.equal(ground, logColumn, `and its background ends there too (${ground})`);
     assert.ok(ground <= w - sb - railW, `short of the rail, ${w - sb - railW}px from the page's left`);
   }
   assert.ok(!/cx-rail-by/.test(CSS), "chat.css, the three pages' sheet, has no cx-rail-by");
 });
 
-/* ---- the page's side, on stand-ins of the page's parts ---- */
+/* ---- the page script's side (codex-timeline.js), on stand-ins for the page's parts ---- */
 
 function classes(list = []) {
   const set = new Set(list);
@@ -109,7 +109,7 @@ function stage(cards, g) {
     removeEventListener() {},
     getElementById: (id) => ids[id] || null,
     querySelectorAll: (sel) => {
-      assert.match(sel, /#dock > \.question:not\(\.settled\)/, 'the open requests in the dock are looked for');
+      assert.match(sel, /#dock > \.question:not\(\.settled\)/, 'it looks for the open requests in the dock');
       return els.filter((e) => e.isConnected && !e.classList.contains('settled'));
     },
   };
@@ -178,11 +178,11 @@ test('the bar keeps its width with the request in the log, or the rail hidden', 
   }
 });
 
-test("the settings card's box to change a setting is 7rem wide at most, narrower in a card too narrow for it", () => {
+test("the settings card's input box is 7rem wide at most, and narrower in a card without room for 7rem", () => {
   const TL = read('media', 'codex-timeline.css');
   assert.equal(value(rule(TL, '.cx-settings-row'), 'grid-template-columns'), 'minmax(0, 1fr) auto auto minmax(0, 7rem)',
     'the last column, the box, shrinks with the card rather than running past its side and under the rail');
   const boxRule = rule(TL, '.cx-settings-effort, .cx-settings-limit');
   assert.equal(value(boxRule, 'width'), '100%', 'the box fills its column');
-  assert.equal(value(boxRule, 'min-width'), '0', 'and a select or number box gives up its own least width');
+  assert.equal(value(boxRule, 'min-width'), '0', 'and a select or number box drops its own minimum width');
 });

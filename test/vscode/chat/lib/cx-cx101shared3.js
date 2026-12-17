@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Your message and a shell call's row on a Codex page drawn as a Claude Code page draws them, for
- * test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
- * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
+ * Your message and a shell call's row on a Codex page, drawn as on a Claude Code page, for test/vscode/chat/run.js on
+ * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
+ * made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared3  your message's box with a 1px edge that shows nothing and a 3px bar, 7px over and under its words,
- *                    11px after and 9px after the bar; a long one's Show more on the message's fill with its arrow; one
- *                    of exactly as many lines as a message shows folded is shown whole; a shell call's box on the
- *                    page's well, as a Claude Code page's, inside a 1px edge, its rows 6px in, and the programs of a
- *                    command of several parts in the strong ink at 600
+ *   cx-cx101shared3  your message's box with a transparent 1px edge and a 3px bar, 7px over and under its words, 11px
+ *                    after them and 9px after the bar; a long one's Show more on the message's fill with its arrow; one
+ *                    with exactly as many lines as a folded message shows is shown whole; a shell call's box on the
+ *                    page's well, as on a Claude Code page, inside a 1px edge, its rows 6px in, and the programs of a
+ *                    command of several parts in the strong ink at font weight 600
  */
 const fs = require('fs');
 const os = require('os');
@@ -31,7 +31,7 @@ function readMessage(start) {
   const clip = m.querySelector('.fold-clip');
   const more = m.querySelector('.fold-more');
   const probe = document.createElement('span');
-  /* The fill of your message's buttons on a Claude Code page (claude-own-message.css, b409). */
+  /* The fill of your message's buttons on a Claude Code page (claude-own-message.css). */
   probe.style.background = 'var(--own-bg)';
   box.append(probe);
   const fill = getComputedStyle(probe).backgroundColor;
@@ -91,12 +91,12 @@ async function run(t) {
 
     const msg = await until(async () => { const u = await chat.evaluate(readMessage, 'Line 1 '); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readMessage, 'Line 1 ');
     check(!!msg && msg.pad === '7px 11px 7px 9px' && msg.left === '3px' && msg.top === '1px' && msg.topColor === 'rgba(0, 0, 0, 0)',
-      'your message\'s box has a 1px edge that shows nothing and a 3px bar, 7px over and under its words, 11px after and 9px after the bar, as on a Claude Code page', msg);
+      'your message\'s box has a transparent 1px edge and a 3px bar, 7px over and under its words, 11px after them and 9px after the bar, as on a Claude Code page', msg);
     /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
     check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'static',
       'a long one\'s Show more is on a row of its own on the message\'s fill with its arrow, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
     const one = await chat.evaluate(readMessage, 'Step 1:');
-    check(!!one && !one.folded && !one.more, `a message of ${lines} lines, as many as a message shows folded, is shown whole`, one);
+    check(!!one && !one.folded && !one.more, `a message of ${lines} lines, as many as a folded message shows, is shown whole`, one);
     console.log(`  note  Codex message ${JSON.stringify(msg)}; whole ${JSON.stringify(one)}`);
     await chat.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user')].find((n) => n.textContent.includes('Line 1 ')); if (m) m.scrollIntoView({ block: 'start' }); });
     await cx.pointerAway(chat);
@@ -105,9 +105,9 @@ async function run(t) {
 
     const shell = await until(async () => { const s = await chat.evaluate(readShellBox); return s && s.programs.length ? s : null; }, 8000) || await chat.evaluate(readShellBox);
     check(!!shell && shell.bg === shell.well && shell.well !== 'rgba(0, 0, 0, 0)' && shell.edge === '1px' && shell.edgeStyle === 'solid' && shell.rowPad === '6px' && shell.marginTop === '6px',
-      'a shell call\'s box is on the page\'s well, as a Claude Code page\'s, inside a 1px edge, 6px under its row and its rows 6px in', shell);
+      'a shell call\'s box is on the page\'s well, as on a Claude Code page, inside a 1px edge, 6px under its row and its rows 6px in', shell);
     check(!!shell && shell.programs.length >= 2 && shell.programs.every((p) => p.weight === '600'),
-      'the programs of a command of several parts are in the strong ink at 600, as on a Claude Code page', shell && shell.programs);
+      'the programs of a command of several parts are in the strong ink at font weight 600, as on a Claude Code page', shell && shell.programs);
     console.log(`  note  Codex shell box ${JSON.stringify(shell)}`);
     await chat.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell'); if (r) r.scrollIntoView({ block: 'center' }); });
     await cx.pointerAway(chat);

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Parts a Codex page shares with the other agents' pages, drawn as a Claude Code page draws them:
- *  - a stopped turn's Interrupted at 12/13 of the chat's size, its dot on the middle of that line (chat/media/chat.css,
+ * Parts a Codex page shares with the other agents' pages, drawn as on a Claude Code page:
+ *  - a stopped turn's Interrupted at 12/13 of the chat's size, its dot centred on that line (chat/media/chat.css,
  *    as claude-interrupted.css draws it on a Claude Code page);
- *  - a patch row's change side by side only in a box as wide as the shared rule wants (claude-row-sides.js), not
+ *  - a patch row's change side by side only in a box the shared rule finds wide enough (claude-row-sides.js), not
  *    whenever it removes a line (chat/media/chat.js SIDES);
  *  - your message's fill, ink, first line and fold (chat/media/chat.css), with no rule there that leaves a Codex page out.
  */
@@ -29,11 +29,11 @@ function rule(sel) {
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
 }
 
-test('a stopped turn says Interrupted at 12/13 of the chat\'s size on a Codex page, its dot on the middle of its line', () => {
+test('a stopped turn says Interrupted at 12/13 of the chat\'s size on a Codex page, its dot centred on its line', () => {
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row'), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' });
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row::before'), { top: 'calc(5px + 0.5lh - 3.5px)' });
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row[data-steps="last"]::after'), { height: '0.5lh' });
-  /* The same as a Claude Code page's, which an OpenCode page's is too (claude-interrupted.css). */
+  /* The same as on a Claude Code page, and on an OpenCode page (claude-interrupted.css). */
   const cc = fs.readFileSync(path.join(MEDIA, 'claude-interrupted.css'), 'utf8');
   assert.match(cc, /body:not\(\[data-agent="Codex"\]\) \.interrupted-row \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   assert.match(cc, /top: calc\(5px \+ 0\.5lh - 3\.5px\);/);
@@ -41,7 +41,7 @@ test('a stopped turn says Interrupted at 12/13 of the chat\'s size on a Codex pa
   assert.ok(CSS.indexOf('\nbody[data-agent="Codex"] .interrupted-row {') > CSS.indexOf('\nbody .interrupted-row::before {'));
 });
 
-test('a Codex page\'s patch row draws its change side by side only as wide as the shared rule wants it', () => {
+test('a Codex page\'s patch row draws its change side by side only where the shared rule finds its box wide enough', () => {
   assert.match(JS, /\n\s*const SIDES = window\.ClaudeRowSides \? window\.ClaudeRowSides\.sides\(window\) : null;/, 'SIDES on every agent\'s page');
   assert.doesNotMatch(JS, /const SIDES = AGENT !== 'Codex'/);
   assert.doesNotMatch(JS, /change\.rows\.some\(\(r\) => r\.k === '-'\)/, 'no page splits a change because it removes a line');
@@ -54,8 +54,8 @@ test('a Codex page\'s patch row draws its change side by side only as wide as th
   assert.equal(Sides.sides(fakeWin(1600)).of({}, { added: 1, removed: 1 }), true, 'wide enough, both sides: side by side');
 });
 
-test('your message on a Codex page lies on the shared fill, in the strong ink, its time on its first line and its fold the shared one', () => {
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)\)? \.msg\.user(?! \+ details)/, 'no rule of your message in chat.css leaves a Codex page out');
+test('your message on a Codex page has the shared fill and the strong ink, its time on its first line, and the shared fold', () => {
+  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)\)? \.msg\.user(?! \+ details)/, 'no rule in chat.css for your message leaves a Codex page out');
   assert.equal(rule('body .msg.user .user-box:where(*)').padding, '7px 11px 7px 8px', '7px over and under the words, 11px after them, 8px after the bar');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\):not\(\[data-off~="timestamps"\]\) #log \.msg\.user/);
   assert.ok(rule('body .msg.user, body #pinned')['--own-bg'], 'the fill on every agent\'s page');
@@ -65,7 +65,7 @@ test('your message on a Codex page lies on the shared fill, in the strong ink, i
   const more = rule('body .msg.user .fold-more');
   assert.equal(more.position, 'static', 'Show more on a row of its own under the faded lines, not over them');
   assert.equal(more.margin, '-1px -3px -3px auto');
-  /* In a narrow log a Codex page's time stays at the start of the first line, as the other pages'. */
+  /* In a narrow log a Codex page's time stays at the start of the first line, as on the other pages. */
   const narrow = CSS.slice(CSS.indexOf('@container (max-width: 600px) {'), CSS.indexOf('@container middle (max-width: 665px)'));
   assert.ok(narrow.includes('.tl > .meta {'));
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);

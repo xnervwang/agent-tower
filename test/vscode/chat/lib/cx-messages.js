@@ -12,19 +12,20 @@
  * through the view model (chat/src/ui/view-model.js) and posted to the page as the extension posts them.
  *
  *   cx-messages-chat     a command of Codex's own picked from the / menu (/init) is sent at once; Copy as Markdown in
- *                        the header's Copy menu copies the conversation in Codex's own form; a reply's single line break
- *                        is a line break and its table a scroll box named Table with no Copy table, faded at its right
- *                        while a narrow page leaves it more to show and not once a wide one has room for it; the Copy
- *                        under a reply says Copy response, and once clicked shows a check mark alone; the bar of a goal
- *                        set with /goal <objective> is the row over Work locally, one panel with it, with the room and the icons
- *                        of Codex's goal row, and its message is marked Sent as goal with Codex's target; its Edit opens
- *                        Edit goal with the goal's objective, its mark and a close button, and its Clear clears it; messages that
- *                        could not be read are a warning line at the top of the log with Retry, which stays there when
- *                        the log is drawn again and goes once Retry has had them read again
+ *                        the header's Copy menu copies the conversation in Codex's own form; a reply's single line
+ *                        break is a line break and its table a scroll box named Table with no Copy table, faded at its
+ *                        right while a narrow page hides part of it, and not once a wide page has room for all of it;
+ *                        the Copy under a reply says Copy response, and once clicked shows a check mark alone; the bar
+ *                        of a goal set with /goal <objective> is the row over Work locally, one panel with it, with the
+ *                        room and the icons of Codex's goal row, and its message is marked Sent as goal with Codex's
+ *                        target; its Edit opens Edit goal with the goal's objective, its mark and a close button, and
+ *                        its Clear removes the goal; messages that could not be read are a warning line at the top of
+ *                        the log with Retry, which stays there when the log is drawn again and goes once Retry has had
+ *                        them read again
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
- *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour
- *                        of the words, as Codex's own page draws it; a long paste a message went with is the page's chip
+ *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour of
+ *                        the words, as Codex's own page draws it; a long paste sent with a message is the page's chip
  *                        of a file named by the paste's first words, as Codex's page draws a pasted file on a message
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
  *                        branches or when they could not be read heads them with Review against a base branch, its rows
@@ -283,7 +284,7 @@ async function chatStep(t) {
       && near(x.objectiveAfter, 4) && near(x.objective, Math.max(0, Math.min(x.objectiveFull, x.box - x.labelWidth - 4 - 6 - x.figureWidth)), 1)
       && (!x.figureShown || near(x.figureAfter, 6));
     check(!!room && [220, 304, 499].every((w, k) => codexRoom(room.wide[k], w)),
-      "the goal's row has Codex's room at Codex's widths: the target 11px in, the words 33px in to 99px before the edge, 24px buttons 28px apart", room);
+      "the goal's row is spaced as Codex's is at the same widths: the target 11px in, the words 33px in to 99px before the edge, 24px buttons 28px apart", room);
     check(!!room && !room.narrow.labelCut && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
       'in a bar with room for the label alone, the label shows whole and the objective, its dot and the figure are cut off after it, as on Codex\'s panel', room && room.narrow);
     /* Its icons are Codex's: the target before the words, and an active goal's trash, pause in a ring and pencil. */
@@ -333,11 +334,11 @@ async function chatStep(t) {
     const spinOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.spin.mask), 'spinner');
     check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && pair(goalLook.spin.box, 12, 12) && goalLook.spin.name === 'codicon-spin'
       && goalLook.spin.time === '2s' && /^steps\(60(, end)?\)$/.test(goalLook.spin.steps) && goalLook.spin.still === 'none',
-    "a button pressed while the extension answers turns Codex's spinner at 12px, once in 2 s in 60 steps, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, spinOf });
+    "a button pressed while the extension answers shows Codex's 12px spinner, turning once in 2 s in 60 steps while the button itself stays still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, spinOf });
     const achievedOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.achieved.mask), 'achieved');
     check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && pair(goalLook.achieved.box, 16, 16),
       "Goal achieved's icon is Codex's check in a ring at 16px", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, achievedOf });
-    /* The objective sent as the goal is marked Sent as goal under it, with Codex's target 8px before the words. */
+    /* The message that set the goal has Sent as goal under it, with Codex's target 8px before the words. */
     const sentGoal = await until(() => chat.evaluate(() => {
       const m = document.querySelector('#log .sent-goal');
       const i = m && m.querySelector('.codicon-target'), w = m && m.querySelector('span');
@@ -504,11 +505,11 @@ async function chatStep(t) {
         chat = (await sized((w) => w >= WIDE_PAGE)) || chat;
         const wide = (await until(() => readFade(chat).then((x) => (x && !overflows(x) && !x.right ? x : null)), 5000, 200)) || await readFade(chat);
         check(!!wide && !overflows(wide) && !wide.right && !wide.left,
-          "the page made wide, the whole table fits and its fade goes, as Codex's panel measures its tables again when they change size", wide);
+          "the page made wide, the whole table fits and its fade goes", wide);
         await narrowLayout(NARROW_PAGE);
         chat = (await sized((w) => w <= NARROW_PAGE + 60)) || chat;
         const again2 = (await until(() => readFade(chat).then((x) => (overflows(x) && x.right ? x : null)), 5000, 200)) || await readFade(chat);
-        check(overflows(again2) && again2.right && !again2.left, 'made narrow again, the table is faded at its right again', again2);
+        check(overflows(again2) && again2.right && !again2.left, 'made narrow again, the table is faded at its right', again2);
       }
     } finally {
       await single();
@@ -641,13 +642,13 @@ async function editStep(t) {
     await shot('cxm15-user-code-ink', { features: ['codex user code ink'], part: EDITOR,
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
 
-    // A long paste a message went with, as Codex's page draws a pasted file on a message of a conversation on this
-    // computer: a file it went with, named by the paste's first words, the same chip as the file beside it.
+    // A long paste sent with a message, as Codex's page draws a pasted file on a message of a conversation on this
+    // computer: a file sent with it, named by the paste's first words, the same chip as the file beside it.
     const pasteAt = path.join(t.folder || os.tmpdir(), 'attachments', '0b6f3c1e-5d2a-4c8e-9f10-2a3b4c5d6e7f', 'Pasted text.txt');
     const sentPaste = [{ user: 'Sum these up.', said: ['The total is 21.'],
       attachments: [{ kind: 'file', name: 'budgets.py', path: path.join(t.folder || os.tmpdir(), 'expenses', 'budgets.py') },
         { kind: 'paste', name: 'row 1: January 12 row 2: February 9', path: pasteAt }] }];
-    if (!check(!!(await draw(t, chat, viewOf(sentPaste, 'Totals'), 'The total is 21.')), 'the page draws a message that went with a file and a long paste', null)) return;
+    if (!check(!!(await draw(t, chat, viewOf(sentPaste, 'Totals'), 'The total is 21.')), 'the page draws a message sent with a file and a long paste', null)) return;
     const chips = await until(() => chat.evaluate(() => {
       const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
       const cards = m ? [...m.querySelectorAll('.user-att .att-card')] : [];
@@ -661,9 +662,9 @@ async function editStep(t) {
     const [fileChip, pasteChip] = chips || [];
     check(!!pasteChip && pasteChip.cls.split(' ').includes('att-file') && pasteChip.cls.split(' ').includes('cx-sent-paste') && pasteChip.name === 'row 1: January 12 row 2: February 9'
       && !pasteChip.sub && pasteChip.path === pasteAt && /codicon-file\b/.test(pasteChip.icon),
-    "a long paste the message went with is a file's chip named by the paste's first words, with no Pasted text card, and opens the pasted file", chips);
+    "a long paste sent with the message is a file's chip named by the paste's first words, with no Pasted text card, and the chip opens the pasted file", chips);
     check(!!fileChip && !!pasteChip && fileChip.look === pasteChip.look && fileChip.icon === pasteChip.icon,
-      'its chip looks as the chip of the file beside it, as Codex\'s page draws a pasted file as any file the message went with', chips);
+      'its chip looks like the chip of the file beside it, as Codex\'s page draws a pasted file like any other file sent with the message', chips);
   });
 }
 

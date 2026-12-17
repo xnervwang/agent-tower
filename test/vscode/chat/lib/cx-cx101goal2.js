@@ -51,7 +51,8 @@ function readRail() {
   const edges = (e) => { const s = getComputedStyle(e); return [['Top', s.borderTopWidth, s.borderTopColor], ['Right', s.borderRightWidth, s.borderRightColor], ['Left', s.borderLeftWidth, s.borderLeftColor]].map(([, w, c]) => (parseFloat(w) > 0 ? c : 'none')); };
   const G = r(g), B = r(box), W = w ? r(w) : null;
   const icon = r(g.querySelector('.goal-icon')), label = r(g.querySelector('.goal-label'));
-  /* What a point inside the box's top left corner, where Work locally runs on under it, shows: the box. */
+  /* The element at a point inside the box's top left corner, where Work locally runs on under it: the box should be
+     on top there. */
   const hit = W ? document.elementFromPoint(B.left + 6, B.top + 6) : null;
   return {
     page: innerWidth, box: [n(B.left), n(B.right), n(B.top)], bar: [n(G.left), n(G.right), n(G.height)], where: W && [n(W.left), n(W.right), n(W.bottom)],
@@ -132,7 +133,7 @@ async function run(t) {
     check(!!rail && rail.barEdges.every(clear) && rail.whereEdges.length === 3 && rail.whereEdges.every(clear) && rail.radius === '16px',
       'the bar\'s and Work locally\'s edges are clear and the bar\'s top corners round at 16px, as Codex\'s rail', rail);
     check(!!rail && near(rail.under, 13) && rail.boxOnTop,
-      'Work locally runs on under the message box by its 12px corners besides the 1px it joins the box\'s edge by (13px under the box\'s top), and the box is drawn over it', rail);
+      'Work locally runs on 13px under the message box\'s top (the box\'s 12px corners and the 1px it joins the box\'s edge by), and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
     /* The goal as Codex would have counted it by then, as another process would write it. */
@@ -165,7 +166,7 @@ async function run(t) {
       expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is its row of small grey buttons (copy, bookmark, …, branch), and under that row, on a line of its own starting where the row starts, a faint thin rule, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right.' });
 
     /* ── a new goal takes it away ── */
-    /* The goal achieved is cleared first, as Codex's panel clears it, so the new one replaces none. */
+    /* The achieved goal is cleared first, as Codex's panel does, so the new goal does not replace one. */
     const cleared = await until(() => { try { return Object.keys(JSON.parse(fs.readFileSync(goals, 'utf8'))).length === 0 ? true : null; } catch (_) { return null; } }, 15000);
     check(!!cleared, 'the goal achieved is cleared in Codex', cleared);
     await chat.evaluate(widen, 541);

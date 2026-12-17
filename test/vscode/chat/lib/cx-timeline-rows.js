@@ -26,11 +26,11 @@
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
  *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
- *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder; Undo's
- *                    icon while a press is under way Codex's spinner; View changes under the pointer filled with the
- *                    theme's colour of a list row under the pointer (Light 2026 and Light Modern too), ringed only by
- *                    the keyboard's focus
- *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
+ *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder;
+ *                    while a press of Undo is under way, its icon Codex's spinner; View changes under the pointer
+ *                    filled with the theme's list hover colour (Light 2026 and Light Modern too), ringed only by the
+ *                    keyboard's focus
+ *   cx-tl-commands   a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
  *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered, and
@@ -41,11 +41,11 @@
  *                    asks it, with no row once answered; a question Codex's model asks (request_user_input), while it
  *                    waits, a row "Question" with the ringed dot of a row waiting for an answer over its card, as the
  *                    Claude Code panel keeps one
- *   cx-tl-thinking  a thinking row whose words stream a few seconds after it starts has the time it started
+ *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
- *                    a second look that comes while the turn runs rolls the count, as Codex's page rolls it: "an" goes
+ *                    a second look that comes while the turn runs rolls the count as on Codex's page: "an" goes
  *                    up as the 2 comes in, and the plural's s grows in and fades in
  */
 const fs = require('fs');
@@ -381,9 +381,9 @@ function wordsWhole(r) {
   return each && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
 }
 
-/* The words Codex's composer footer, with the official panel's buttons beside it, shows on a page `page` pixels
-   wide: the model's name whole, the approval mode its icon alone at 440 and below and its words from 500, IDE context
-   its icon alone at 346 and below and its words from 393. */
+/* The words Codex's composer footer, with the official panel's buttons beside it, shows on a page `page` pixels wide:
+   the model's name is whole; the approval mode is its icon alone at 440 and below and its words from 500; IDE context
+   is its icon alone at 346 and below and its words from 393. */
 function officialWords(r) {
   if (!r || !r.mode || !r.model || r.model.cut) return false;
   const mode = r.page <= 440 ? r.mode.words === '' : r.page >= 500 ? r.mode.words === WHOLE.mode : true;
@@ -453,11 +453,11 @@ async function narrowFoot(t) {
   const split = await until(async () => { const r = await chat.evaluate(readWords); return r && r.layout === 'line' && wordsWhole(r) && r.model && !r.model.cut ? r : null; }, 8000)
     || await chat.evaluate(readWords);
   check(!!split && split.layout === 'line' && wordsWhole(split) && !!split.model && !split.model.cut && officialLayout({ ...split, page: 500 }),
-    'there the information, Focus view and sound buttons and the context ring are on a line under the row, and the model\'s name and the words of Plan, IDE context and the approval mode are whole or their icons alone', split);
+    'there the information, Focus view and sound buttons and the context ring are on a line under the row, the model\'s name is whole, and Plan, IDE context and the approval mode each show their whole words or their icon alone', split);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
-    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Inside the message box's rounded border, under its field, there are two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of the width where the approval mode gives up its words: a row a little narrower than MODE_ICON_ROW shows
      its icon alone; a row a little wider its words whole where the row has room for them once IDE context and Plan
      have given theirs up, else its icon alone, never its words cut short. The page's width for a row's comes from this
@@ -526,9 +526,9 @@ async function tabWords(t) {
   await post(chat, viewOf(events, now));
   await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); const model = document.getElementById('model'); return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null; }), 20000);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the
-     editor area needs for the widest page beside an empty group, a group being no narrower than VS Code lets it be:
-     it is closed while the page is measured and opened again after. */
+  /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the editor
+     area needs for the widest page beside an empty group, which VS Code keeps above a minimum width: it is closed while
+     the page is measured and opened again after. */
   const auxShown = () => page.locator(AUX).first().isVisible().catch(() => false);
   const auxWas = await auxShown();
   if (auxWas) {
@@ -565,7 +565,7 @@ async function tabWords(t) {
       check(!!got && officialLayout(got), { narrow: 'there the model\'s name has a line of its own over the buttons, as on the other pages in a narrow box',
         line: 'there the information, Focus view and sound buttons are at the left of a line under the row and the context ring at its right end, as the official footer puts them',
         row: 'there every part of the row is on one line, as the official footer has it' }[layoutAt(want)], got);
-      check(officialButton(got), "there the approval mode's button is Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", got && { modeBox: got.modeBox, words: got.mode && got.mode.words });
+      check(officialButton(got), "there the approval mode's button has the size of Codex's permissions button: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", got && { modeBox: got.modeBox, words: got.mode && got.mode.words });
       if (got) console.log(`  note  editor tab ${got.page}px (row ${got.tools}px): ${got.layout}, lines ${JSON.stringify(got.lines)}, model "${got.model ? got.model.words : ''}", approval "${got.mode ? got.mode.words : ''}", IDE context "${got.ide ? got.ide.words : ''}", room ${got.room}, approval button ${JSON.stringify(got.modeBox)}, widths ${JSON.stringify(got.widths)}`);
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
@@ -584,7 +584,7 @@ async function tabWords(t) {
       const good = (r) => r && Math.abs(r.page - want) <= 3 && !!r.share && officialLayout(r) && wordsWhole(r);
       const got = (await until(async () => { const r = await chat.evaluate(readWords); return good(r) ? r : null; }, 8000)) || await chat.evaluate(readWords);
       check(!!got && !!got.share && got.share.words === '2%' && got.share.size === '12px' && officialLayout(got) && wordsWhole(got),
-        `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it in 12px words, as the official panel's meter, the row ${layoutAt(want) === 'row' ? 'on one line' : 'with the ring at the right end of the line under it'}`, got);
+        `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it in 12px type, as on the official panel's meter, the row ${layoutAt(want) === 'row' ? 'on one line' : 'with the ring at the right end of the line under it'}`, got);
       if (layoutAt(want) === 'row') check(!!got && got.room >= ROW_KEEP, `there the row on one line keeps at least ${ROW_KEEP}px between its two groups, as the official panel does for its controls`, got && { room: got.room, widths: got.widths });
       if (got) console.log(`  note  editor tab ${got.page}px with 2% in use: ${got.layout}, lines ${JSON.stringify(got.lines)}, share ${JSON.stringify(got.share)}, room ${got.room}`);
     }
@@ -641,9 +641,8 @@ function readSideRow() {
 /* The model's name on a line of its own over the buttons, as on the other pages in a narrow message box, IDE context
    after it where the other pages put the selection's chip, and the context ring where the buttons have no room for it;
    every button on one line under it, from + to the approval mode and the send button, their tops within a pixel (the
-   approval mode is 28px tall, the others 26);
-   the approval mode its icon alone; the send button in the box. Where `three`, the information, Focus view and sound
-   buttons are on that line, as on the other pages at that width. */
+   approval mode is 28px tall, the others 26); the approval mode its icon alone; the send button in the box. Where
+   `three`, the information, Focus view and sound buttons are on that line, as on the other pages at that width. */
 function oneButtonLine(r, readTops, three = false) {
   if (!r || r.lines.length !== 2) return false;
   const [up, down] = r.lines;
@@ -748,7 +747,7 @@ async function sideFoot(t) {
       const tick = ticked[0] && ICONS.against(ticked[0].tick, 'tick');
       check(!!m && m.border === '0px' && m.radius === '16px' && /\/ 0\.9\)$|, 0\.9\)$/.test(m.bg) && m.left >= 4 && m.right >= 4 && m.rows.every((x) => !x.descCut)
         && ticked.length === 1 && ticked[0].current && !!tick && tick.same,
-        `${want} pixels wide, the approval mode's menu has no border, a 16px radius and a 90% surface, inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark, as Codex's`,
+        `${want} pixels wide, the approval mode's menu has no border, a 16px radius and a 90% surface, inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark`,
         m && { page: m.page, w: m.w, left: m.left, right: m.right, border: m.border, radius: m.radius, bg: m.bg, rows: m.rows.map((x) => [x.name, x.descCut, x.descLines, !!x.tick]) });
       if (m) console.log(`  note  side bar ${m.page}px: approval menu ${m.w}px wide, ${m.left}px from the left and ${m.right}px from the right, rows ${JSON.stringify(m.rows.map((x) => [x.name, x.h, x.descLines]))}`);
       await page.keyboard.press('Escape');
@@ -756,10 +755,10 @@ async function sideFoot(t) {
       await quiet(call);
       if (want === SIDE_WIDE) {
         await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. All the buttons of that lower line stand on the same line, none on a line of its own, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. None of those buttons wraps onto a line of its own, and the send button is whole inside the box's rounded border.` });
       } else {
         await shot('cx-tl-plan-side-240', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring where it went up after it and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring, moved up there, and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
       }
     }
     /* Wider, the widths at which the official footer has its approval mode and IDE context give their words up or
@@ -774,7 +773,7 @@ async function sideFoot(t) {
       check(!!r && wordsWhole(r) && officialWords(r),
         `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode ${want <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${want <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, r);
       check(!!r && officialLayout(r), `and its row laid out as the official footer's there (${layoutAt(r ? r.page : want)})`, r);
-      check(officialButton(r), "and its approval mode's button is Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", r && { modeBox: r.modeBox, words: r.mode && r.mode.words });
+      check(officialButton(r), "and its approval mode's button has the size of Codex's permissions button: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", r && { modeBox: r.modeBox, words: r.mode && r.mode.words });
       if (r && r.layout === 'row') check(r.room >= ROW_KEEP, `and on its one line at least ${ROW_KEEP}px between the row's two groups`, { room: r.room, widths: r.widths });
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
     }
@@ -1142,15 +1141,15 @@ async function oneFileCard(t, chat, now) {
   const lit = await chat.evaluate(readViewLit);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
   check(lit.fill === lit.listHover && lit.fill !== 'rgba(0, 0, 0, 0)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
-    'under the pointer View changes is filled with the theme\'s colour of a list row under the pointer (8% white in Dark 2026) in its 8% edge, with no tip over it, named by its words', lit);
+    'under the pointer View changes is filled with the theme\'s list hover colour (8% white in Dark 2026) inside its 8% edge, with no tooltip over it, and is named by its words', lit);
   await pointerAway(chat);
   await undoSpinner(t, chat);
   await viewChangesLight(t, chat);
   await viewChangesRing(t, chat);
 }
 
-/* View changes as it is drawn now: its fill and edge, a tip over it, its title and words, and the theme's colour of a
-   list row under the pointer (VS Code's list.hoverBackground), which Codex's panel fills it with. */
+/* View changes as it is drawn now: its fill and edge, any tooltip over it, its title and words, and the theme's list
+   hover colour (VS Code's list.hoverBackground), which Codex's panel fills it with. */
 function readViewLit() {
   const v = document.querySelector('#log .changes-card .changes-view');
   const s = getComputedStyle(v);
@@ -1166,7 +1165,7 @@ function readViewLit() {
 
 /* Undo's icon while a press is under way: the codicon codex-undo.js puts in the button then (codicon-loading marked
    to spin, chat/test/ui/codex-undo.test.js), drawn as Codex's spinner, 14px, turning once in 2 s in 60 steps. The host
-   answers a press at once, so the spinner is read off such a codicon put in the card's Undo for the reading. */
+   answers a press at once, so the reading puts such a codicon in the card's Undo and reads the spinner off it. */
 async function undoSpinner(t, chat) {
   const { check } = t;
   const r = await chat.evaluate(() => {
@@ -1190,8 +1189,8 @@ async function undoSpinner(t, chat) {
     'and turns once in 2 s in 60 steps, as Codex\'s spinner turns (still where motion is reduced)', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
 }
 
-/* In a light theme View changes under the pointer has that theme's colour of a list row under the pointer, as Codex's
-   panel takes it in VS Code: 8% of black in Light 2026, #F2F2F2 in Light Modern. The theme it had goes back after. */
+/* In a light theme View changes under the pointer has that theme's list hover colour, as Codex's panel takes it in VS
+   Code: 8% black in Light 2026, #F2F2F2 in Light Modern. The theme it had goes back after. */
 async function viewChangesLight(t, chat) {
   const { call, check, until, sleep } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -1206,7 +1205,7 @@ async function viewChangesLight(t, chat) {
       await hoverOn(chat, '#log .changes-card .changes-view');
       await sleep(400);
       const lit = await chat.evaluate(readViewLit);
-      check(lit.fill === want && lit.fill === lit.listHover, `in ${id} View changes under the pointer is filled with the theme's colour of a list row under the pointer, ${want}`, lit);
+      check(lit.fill === want && lit.fill === lit.listHover, `in ${id} View changes under the pointer is filled with the theme's list hover colour, ${want}`, lit);
     }
   } finally {
     await theme(themeWas);
@@ -1548,9 +1547,9 @@ async function requests(t) {
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
 
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
-     page's model gives it the call a Claude Code question has, so that while it waits the log has the row the Claude
-     Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer (the page's
-     focus colour, Codex's green on this page, as the MCP call's above), over its card. */
+     page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
+     Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
+     (the page's focus colour, Codex's green on this page, as the MCP call's above), over its card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
@@ -1574,7 +1573,7 @@ async function requests(t) {
     { ...(asking || await chat.evaluate(readAsk, ASK)), focusInk });
   await post(chat, viewOf([...askEvents, { type: 'questionSettled', requestId: 'rq-ask', action: 'accept', answer: { date_format: 'ISO 8601' }, at: at(3) }], now));
   const answered = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return !r.row || !r.row.asking ? r : null; }, 5000);
-  check(!!answered, 'answered, no row of it waits any more', await chat.evaluate(readAsk, ASK));
+  check(!!answered, 'answered, no row for it waits any more', await chat.evaluate(readAsk, ASK));
   await closeTab(call, uri);
   await dropStandIn(call);
 }
@@ -1645,7 +1644,7 @@ function readLooks(reply) {
   };
 }
 /* The words of the gallery's row as they roll (codex-timeline.js paintCount): its parts, the count's box and its first
-   place (the digit, the word or digit it took the place of), the plural's ending, the animations each runs, and
+   place (the digit, and the word or digit it replaced), the plural's ending, the animations each runs, and
    whether motion is reduced. */
 function readRoll() {
   const row = [...document.querySelectorAll('#log .tool.cx-gallery')].find((r) => !r.hidden && getComputedStyle(r).display !== 'none');
@@ -1698,7 +1697,7 @@ async function galleryLive(t) {
   }, 15000);
   if (!check(!!looked, 'the two looks of the stand-in\'s script are one row, Viewed 2 images, its images under it', looked ? looked.r : null)) return;
   const chat = looked.f;
-  /* The count rolls as Codex's page rolls it while the turn runs: the 2 comes in where "an" stood, which goes up and
+  /* While the turn runs the count rolls as on Codex's page: the 2 comes in where "an" stood, which goes up and
      narrows to a digit's width, and the plural's s grows in and then fades in; where motion is reduced the words simply
      change, as on Codex's page. */
   const roll = await chat.evaluate(readRoll);
@@ -1707,7 +1706,7 @@ async function galleryLive(t) {
     : roll.label === '2' && roll.from === 'an' && roll.word === 'true' && roll.digit === '2' && !!roll.ending && roll.ending.text === 's' && roll.ending.arrive
       && /\bcx-narrow\b/.test(roll.anim.place) && roll.anim.digit === 'cx-digit-in' && roll.anim.leaving === 'cx-digit-out'
       && /\bcx-ending-grow\b/.test(roll.anim.ending) && /\bcx-ending-fade\b/.test(roll.anim.ending)),
-    'the second look while the turn runs rolls the count, as Codex\'s page rolls it: the 2 comes in where "an" stood, which goes up, and the plural\'s s grows in and fades in', roll);
+    'the second look while the turn runs rolls the count as on Codex\'s page: the 2 comes in where "an" stood, which goes up, and the plural\'s s grows in and fades in', roll);
   /* Each image stands in Codex's frame, 1px round it: the frame 2px higher than the image. */
   const readFrames = () => chat.evaluate(() => [...document.querySelectorAll('#log .tool.cx-gallery .cx-gallery-strip > .tool-image')].map((n) => {
     const img = n.querySelector('img');

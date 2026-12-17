@@ -12,8 +12,8 @@
  *   Goal achieved       in the colour of descriptions, after a rule of 8% of the text's colour, as Codex's row of
  *                       actions draws it; on a line of its own under the reply's buttons, from the row's start, where
  *                       the row has no room for it after them, as Codex's row wraps (media/goal-bar.js)
- *                       taken off the turn it labels once a goal that is not complete is heard of, a new one set or
- *                       one paused or resumed; a goal cleared leaves it (src/ui/view-model.js)
+ *                       taken off the turn it labels once a goal that is not complete comes in, or a goal is set,
+ *                       paused or resumed; a goal cleared leaves it (src/ui/view-model.js)
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,8 +60,8 @@ test('Work locally under the goal bar is the rail\'s next row: as wide, clear ed
   const css = goalCss();
   const where = rule(css, '.goal-bar:not([hidden]) + .cx-where');
   assert.ok(where, 'the rule for Work locally under the bar');
-  /* Its sides, edges and running on under the box are Work locally's own, as it has them alone (codex-chrome.css
-     .cx-where, codex-panel-cx101toolbar.test.js): the rule under the bar sets none of them. */
+  /* The rule under the bar sets none of Work locally's sides, its edges or how it runs on under the box: those are the
+     ones it has alone (codex-chrome.css .cx-where, codex-panel-cx101toolbar.test.js). */
   const chrome = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
   const base = rule(chrome, '.cx-where');
   assert.equal(value(where, 'margin'), null, 'no margin of its own under the bar');
@@ -72,8 +72,8 @@ test('Work locally under the goal bar is the rail\'s next row: as wide, clear ed
   assert.equal(value(base, 'border'), '1px solid transparent', 'its edges are clear too');
   assert.equal(value(where, 'border-top'), '0', 'no line between it and the bar');
   assert.equal(value(where, 'border-radius'), '0', 'and no corners of its own under the bar');
-  /* It runs on under the message box by the box's corner and the 1px it joins the box's edge by; under the bar the room
-     over and under its words is Codex's row's under another, 2px and 18px. */
+  /* It runs on under the message box by the box's corner and the 1px it joins the box's edge by. Under the bar, the
+     room over and under its words is 2px and 18px, as in a row of Codex's under another. */
   const box = rule(CHAT_CSS, '#composer');
   const corner = px(value(box, 'border-radius'));
   assert.equal(corner, 12, 'the message box\'s corners');
@@ -100,7 +100,7 @@ test('where the reply\'s row has no room for Goal achieved after its buttons, it
   assert.ok(after, 'the room after the buttons is the row\'s own last item');
   assert.deepEqual([value(after, 'content'), value(after, 'order')], ["''", '1'], 'an empty item ordered between the buttons and the line');
   const item = rule(css, '.reply-acts > .goal-achieved');
-  assert.deepEqual([value(item, 'order'), value(item, 'margin-left')], ['2', '0'], 'the line after it, with no margin of its own: on a line of its own it starts at the row\'s start');
+  assert.deepEqual([value(item, 'order'), value(item, 'margin-left')], ['2', '0'], 'the line after it, with no margin: where it wraps, it starts at the row\'s start');
   /* On the buttons' line, it stands as far after them as before: the row's gap, the item, the gap again. */
   const gap = px(value(rule(CHAT_CSS, '.reply-acts'), 'gap'));
   const was = px(value(rule(css, '.goal-achieved'), 'margin-left'));
@@ -108,7 +108,7 @@ test('where the reply\'s row has no room for Goal achieved after its buttons, it
   assert.equal(gap + px(value(after, 'width')) + gap, gap + was, 'on the buttons\' line the room before it is what its own 6px margin made it');
 });
 
-/* ── the label taken off once another goal is heard of ── */
+/* ── the label taken off once another goal comes in ── */
 const T0 = Date.parse('2026-12-01T10:00:00Z');
 const run = (events) => vm.reduceAll([{ type: 'ui.agent', engine: 'codex' }, ...events], vm.initialState(), T0 + 600000);
 const turn = (id, at, text) => [

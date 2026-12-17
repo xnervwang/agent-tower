@@ -143,7 +143,7 @@ async function run(t) {
     const row = back ? await back.evaluate(readRow, STARTED) : null;
     const drawn = back ? await back.evaluate(() => { const r = document.querySelector('#log .cx-review-chat'); return r ? { unshown: r.classList.contains('cx-unshown'), display: getComputedStyle(r).display } : null; }) : null;
     check(!!row && row.chat && !!drawn && drawn.unshown && drawn.display === 'none',
-      `the conversation /review was typed in draws no row for it, as Codex's page adds nothing there: the row ${STARTED} is kept, not drawn, for the review's conversation to open`, { row, drawn, reviewUri });
+      `the conversation /review was typed in draws no row for it, as Codex's page adds nothing there: the row ${STARTED} is kept but not drawn, for the review's conversation to open`, { row, drawn, reviewUri });
     await shot('cxro2-review-row', { features: ['codex detached review'], part: EDITOR,
       expect: `The conversation /review was typed in, in front again: its log ends as it did before /review, with no row saying a code review started.` });
 
