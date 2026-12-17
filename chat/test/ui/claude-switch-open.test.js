@@ -76,10 +76,15 @@ test('the row keeps the switch line\'s room, and words cut short keep 16px clear
   assert.match(open, /text-align: center;/);
 });
 
-test('on a page 330px wide or less the closed line reads "Switched model"', () => {
+test('on a page 330px wide or less the closed line of words cut short reads "Switched model", and words that fit keep their full words', () => {
   assert.match(ruleOf('.switch-short'), /display: none;/);
   const narrow = CSS.indexOf('@media (max-width: 330px) {');
   assert.ok(narrow >= 0);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label:not(.open) > .switch-full', narrow), /display: none;/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label:not(.open) > .switch-short', narrow), /display: inline;/);
+  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-full', narrow), /display: none;/);
+  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-short', narrow), /display: inline;/);
+  /* Hiding the full words of a line that is not yet a button would leave its words empty, never wider than their box,
+     so never cut short. */
+  for (const [sel, body] of CSS.slice(narrow).matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (/\.switch-full\b/.test(sel) && /display:\s*none/.test(body)) assert.match(sel, /\.openable\b/, `${sel.trim()} hides the full words only of a line that opens`);
+  }
 });

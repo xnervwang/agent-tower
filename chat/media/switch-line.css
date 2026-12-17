@@ -78,10 +78,10 @@ body:not([data-agent="Codex"]) .switch-label.open > .switch-chevron {
   transform: rotate(90deg);
 }
 @media (max-width: 330px) {
-  body:not([data-agent="Codex"]) .switch-label:not(.open) > .switch-full {
+  body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-full {
     display: none;
   }
-  body:not([data-agent="Codex"]) .switch-label:not(.open) > .switch-short {
+  body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-short {
     display: inline;
   }
 }
