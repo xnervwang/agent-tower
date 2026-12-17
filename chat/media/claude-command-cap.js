@@ -12,7 +12,9 @@
  *   without a command too): the log's, with the strip over the log the panel lets a card rise into, at most the
  *   page's, less the blocks shown in the bar under the log (underOf), as the panel takes away its message box's stack
  *   and not the room around it, and less the button to the latest message inside its edge (jumpOf), which the panel
- *   lays out among those blocks even while it is hidden. The card is at most its room (`--room`); the
+ *   lays out among those blocks even while it is hidden, but only in a conversation with something in it: while the log
+ *   holds nothing but requests waiting for their answer (asksOnly), the panel has no such button. The view is worked out
+ *   again as the log gains or loses a row (watchRows). The card is at most its room (`--room`); the
  *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
  *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
@@ -80,14 +82,40 @@
   function jumpOf(jump, win) {
     return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
   }
+  const isAsk = (e) => !!e.classList && (e.classList.contains('permission') || e.classList.contains('question'));
+  /* Whether log `log` holds a request waiting for its answer (a permission, question or dialog card that is not settled)
+     and nothing of the conversation besides: no row but the working line, the queue while it is empty, and requests
+     answered that leave no row of their own (hidden). The panel keeps its requests out of the conversation's messages,
+     so a conversation whose program asks before its first message has, for the panel, nothing in it yet. */
+  function asksOnly(log) {
+    if (!log || !log.children) return false;
+    let waits = false;
+    for (const e of Array.from(log.children)) {
+      if (e.id === 'status' || (e.id === 'queued' && !e.firstElementChild && !e.textContent)) continue;
+      if (!isAsk(e)) return false;
+      if (!e.classList.contains('settled')) waits = true;
+      else if (!e.hidden) return false;
+    }
+    return waits;
+  }
+  /* Calls `fn` as the log of page `doc`, or its queue, gains or loses a row; gives the watch, to disconnect, or null. */
+  function watchRows(doc, fn) {
+    const M = doc && doc.defaultView && doc.defaultView.MutationObserver;
+    if (typeof M !== 'function') return null;
+    const watch = new M(() => fn());
+    for (const id of ['log', 'queued']) { const e = doc.getElementById(id); if (e) watch.observe(e, { childList: true }); }
+    return watch;
+  }
   /* The view of a request card on page `doc`, with a command or not, as the panel works it out for a card over its
      message box: the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
-     takes its root's), less the blocks of the bar under the log and the button to the latest message. */
+     takes its root's), less the blocks of the bar under the log, and the button to the latest message unless the log
+     holds only requests (asksOnly). */
   function viewFor(doc) {
     const win = doc.defaultView;
     const log = doc.getElementById('log');
     const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
-    return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jumpOf(doc.getElementById('toBottom'), win));
+    const jump = asksOnly(log) ? 0 : jumpOf(doc.getElementById('toBottom'), win);
+    return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jump);
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
@@ -480,6 +508,8 @@
   function stop(s) {
     if (s.watch) s.watch.disconnect();
     s.watch = null;
+    if (s.rows) s.rows.disconnect();
+    s.rows = null;
     unheld(s);
     setTakes(s.card, '');
     s.card.style.removeProperty('--view');
@@ -501,6 +531,8 @@
       s.watch = new doc.defaultView.ResizeObserver(() => soon(s));
       for (const e of [card, box, s.row, doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
     }
+    /* A row the log gains or loses can end or begin a log of requests alone, which the view depends on (asksOnly). */
+    if (!s.rows) s.rows = watchRows(doc, () => soon(s));
     const text = textOf(box);
     if (s.text !== text) {
       s.text = text;
@@ -509,6 +541,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, asksOnly, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
     firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

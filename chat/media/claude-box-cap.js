@@ -10,7 +10,8 @@
  * page loads it as window.ClaudeBoxCap after claude-command-cap.js and before chat.js.
  *
  * - A card with no command is given its view (`--view`) by the function claude-command-cap.js gives one with a command
- *   its view by (viewFor), so that the card's room and the caps of its boxes are worked out from it.
+ *   its view by (viewFor), so that the card's room and the caps of its boxes are worked out from it, again as the log
+ *   gains or loses a row (watchRows).
  * - The change's box is at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a change of more
  *   than LONG lines, `data-long`), and 1.85 lines more while its lines fit; once they do not (`data-full`), the box
  *   scrolls without the 1.85 lines, and a row under it says how many lines are below or above it, its button paging the
@@ -243,12 +244,14 @@
     s.list = null;
   }
   function start(card, doc) {
-    const s = { card, doc, box: null, list: null, view: null, shape: '', wordsKey: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null };
+    const s = { card, doc, box: null, list: null, view: null, shape: '', wordsKey: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null, rows: null };
     const win = doc.defaultView;
     if (typeof win.ResizeObserver === 'function') {
       s.watch = new win.ResizeObserver(() => soon(s));
       for (const e of [card, doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
     }
+    /* The log gaining or losing a row can change the view (claude-command-cap.js asksOnly). */
+    s.rows = C.watchRows(doc, () => soon(s));
     s.onCardScroll = () => soon(s);
     card.addEventListener('scroll', s.onCardScroll, { passive: true });
     held.set(card, s);
@@ -258,6 +261,7 @@
     releaseBox(s);
     releaseWords(s);
     if (s.watch) s.watch.disconnect();
+    if (s.rows) s.rows.disconnect();
     s.card.removeEventListener('scroll', s.onCardScroll);
     if (s.view !== null) s.card.style.removeProperty('--view');
     held.delete(s.card);
