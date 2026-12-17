@@ -110,8 +110,8 @@ test('Rewind keeps the focus on the dialog and marks its latest message current'
 test('MCP servers with none says so 24px from the line under it, and Add server is drawn as the panel\'s', () => {
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-none`)['padding-block'], '24px');
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-hook-foot > .cl-link`)['align-self'], 'flex-start', 'Learn more as wide as its words');
-  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add`)['font-weight'], '500');
-  const hover = rule(EX, `${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:hover`);
+  assert.equal(rule(EX, `${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add`)['font-weight'], '500');
+  const hover = rule(EX, `${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add:hover`);
   assert.deepEqual([hover.background, hover['text-decoration']], ['var(--at-fill-hover)', 'none']);
 });
 

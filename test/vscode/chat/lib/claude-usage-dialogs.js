@@ -8,9 +8,15 @@
  * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css):
  * at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
  * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
- * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline,
- * worked out in the page from the theme's variables. Each length within half a pixel; a colour a channel off by one at most. The channel setting and the theme
- * are put back as they were.
+ * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline;
+ * its table, from the breakdown the stand-in's profile (helper/stand-in-profiles/claude-usage-dialogs.js) gives, each
+ * share at least 3.4 of its size wide at the row's end and 8px more after the count where the view is 340px wide or
+ * more, the space kept free for compacting in the dialog's quiet ink and Free space's swatch the stronger hairline;
+ * worked out in the page from the theme's variables. Then, in Dark Modern, Rewind: the keyboard on its list and not in a
+ * row, the first row the current one on the list's hover fill and unframed, a row 9px from the box's edge and at least
+ * 28px high, its time a step smaller; and Account and usage: at most 426px wide and the page less 32px, each row 3px
+ * over and under its line 1.4 high. Each length within half a pixel; a colour a channel off by one at most. The channel
+ * setting and the theme are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -58,7 +64,58 @@ function readUsage() {
     closeBg: rgba(getComputedStyle(box.querySelector('.cl-dialog-head > .cl-icon-btn')).backgroundColor),
     closeHover: box.querySelector('.cl-dialog-head > .cl-icon-btn').matches(':hover') && !box.querySelector('.cl-dialog-head > .cl-icon-btn').getAnimations().length,
     fillHover: rgba(resolve('background-color', 'var(--at-fill-hover)')),
+    /* The table's rows: each kind's name, the room between its two counts, where its share ends, how wide the share is
+       and how wide at least, its size, and its swatch's colour and kind; with the dialog's quiet ink and the stronger
+       hairline as they resolve inside the dialog. */
+    rows: [...box.querySelectorAll('.cu-table > .cu-row:not(.cu-head)')].map((row) => {
+      const rb = row.getBoundingClientRect();
+      const tk = row.querySelector('.cu-tokens'), pc = row.querySelector('.cu-pct'), sw = row.querySelector('.cu-sw');
+      const pcs = pc ? getComputedStyle(pc) : null;
+      return { name: (row.querySelector('.cu-name') || { textContent: '' }).textContent.trim(),
+        gap: tk && pc ? pc.getBoundingClientRect().left - tk.getBoundingClientRect().right : null, pctRight: pc ? rb.right - pc.getBoundingClientRect().right : null,
+        pctW: pc ? pc.getBoundingClientRect().width : 0, pctMin: pcs ? parseFloat(pcs.minWidth) : 0, pctSize: pcs ? parseFloat(pcs.fontSize) : 0,
+        sw: sw ? rgba(getComputedStyle(sw).backgroundColor) : null, buffer: !!sw && sw.classList.contains('sw-buffer'), free: !!sw && !/(^|\s)sw-/.test(sw.className) };
+    }),
+    quietIn: (() => { const p = document.createElement('div'); p.style.color = 'var(--at-ink-quiet)'; box.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; })(),
+    hairlineIn: (() => { const p = document.createElement('div'); p.style.backgroundColor = 'var(--at-hairline-strong)'; box.append(p); const c = rgba(getComputedStyle(p).backgroundColor); p.remove(); return c; })(),
   };
+}
+
+/* In the page: the open Rewind dialog, each row's offset from the box's left edge, height, fill, outline and whether it
+   is the current one, the size of its time, where the keyboard is, and the fill the list's hover fill resolves to. */
+function readRewind() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const probe = document.createElement('div');
+  probe.style.setProperty('background-color', 'var(--at-fill-control)');
+  document.body.append(probe);
+  const fill = rgba(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-rewind-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const r = box.getBoundingClientRect();
+  const rows = [...box.querySelectorAll('.cl-rewind-row')].map((row) => {
+    const b = row.getBoundingClientRect();
+    const cs = getComputedStyle(row);
+    const ago = row.querySelector('.cl-rewind-ago');
+    return { left: b.left - r.left, height: b.height, bg: rgba(cs.backgroundColor), outline: cs.outlineStyle, current: row.classList.contains('cl-current'), ago: ago ? parseFloat(getComputedStyle(ago).fontSize) : 0 };
+  });
+  const a = document.activeElement;
+  return { open: true, rows, fill, inRow: !!(a && a.closest && a.closest('.cl-rewind-row')), inBox: !!(a && box.contains(a)),
+    chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+}
+
+/* In the page: the open Account and usage dialog's width and its rows' names: height, line, size and padding. */
+function readAccount() {
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-usage-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const rows = [...box.querySelectorAll('.cl-rows > dt')].map((dt) => {
+    const cs = getComputedStyle(dt);
+    return { name: dt.textContent.trim(), height: dt.getBoundingClientRect().height, line: parseFloat(cs.lineHeight), size: parseFloat(cs.fontSize), pad: `${cs.paddingTop} ${cs.paddingBottom}` };
+  });
+  return { open: true, width: box.getBoundingClientRect().width, vw: window.innerWidth, rows, text: box.innerText.slice(0, 300) };
 }
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
@@ -102,6 +159,14 @@ async function run(t) {
       check(near(u.compactH, 26), `Compact is 26px high (${name})`, u.compactH);
       if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact stands 4px under the top of what is in the dialog, as the panel's new look sets it beside the count (${name})`, u.compactTop);
       check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
+      const kinds = u.rows.filter((r) => r.name);
+      check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),
+        `its table lists the kinds the program gives (${name})`, kinds.map((r) => r.name));
+      check(kinds.every((r) => near(r.pctMin, r.pctSize * 3.4) && r.pctW >= r.pctMin - 0.5 && near(r.pctRight, 0) && near(r.gap, u.vw >= 340 ? 16 : 8)),
+        `each share is at least 3.4 of its own size wide at the row's right end, ${u.vw >= 340 ? '16px (8px more in a view 340px wide or more)' : '8px'} after the count of tokens (${name})`, kinds);
+      const buf = kinds.find((r) => r.buffer), free = kinds.find((r) => r.free);
+      check(!!buf && same(buf.sw, u.quietIn) && buf.sw[3] === 1, `the swatch of the space kept free for compacting is the dialog's quiet ink, opaque (${name})`, { sw: buf && buf.sw, want: u.quietIn });
+      check(!!free && same(free.sw, u.hairlineIn), `Free space's swatch is the stronger hairline (${name})`, { sw: free && free.sw, want: u.hairlineIn });
       await f.hover('.cu-box .cu-compact');
       const ch = await until(async () => { const y = await f.evaluate(readUsage); return y.compactHover ? y : null; }, 5000, 100);
       check(!!ch && same(ch.compactBg, u.compactBg), `under the pointer Compact keeps its fill, as the panel's (${name})`, { hover: ch && ch.compactBg, rest: u.compactBg });
@@ -111,13 +176,40 @@ async function run(t) {
       await pointerAway(page, f, until);
       if (name === 'dark') {
         await shot('claude-usage-dialogs-01-context-dark', { features: ['claude-usage-dialogs'], part: EDITOR,
-          expect: 'A Claude Code chat tab in Dark Modern, the page dimmed under the dialog "Context usage", with the orange line "Couldn\'t load context usage: the agent gave no breakdown" (the stand-in program gives none), the model\'s name in the usual text size, under it the count of tokens in use in bold and a little larger, and under that a grey bar a little thicker than a line of text is tall at a quarter, with a short coloured part at its left. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
+          expect: 'A Claude Code chat tab in Dark Modern, the page dimmed under the dialog "Context usage", the model\'s name in the usual text size, under it the count of tokens in use in bold and a little larger, and under that a grey bar a little thicker than a line of text is tall at a quarter, with a short coloured part at its left, then a table of four rows, each a small square swatch, a name and two numbers at its right: "System prompt" and "Messages" with coloured swatches, "Autocompact buffer" with a mid-grey one, "Free space" with a faint grey one. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
       } else {
         await shot('claude-usage-dialogs-02-context-light', { features: ['claude-usage-dialogs'], part: EDITOR,
-          expect: 'A Claude Code chat tab in Light Modern, the page dimmed under the white dialog "Context usage", with the orange line "Couldn\'t load context usage: the agent gave no breakdown", the model\'s name, the count of tokens in use in bold and a little larger in a dark ink, and a light grey bar under it with a short coloured part at its left. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
+          expect: 'A Claude Code chat tab in Light Modern, the page dimmed under the white dialog "Context usage", the model\'s name, the count of tokens in use in bold and a little larger in a dark ink, a light grey bar under it with a short coloured part at its left, and a table of four rows, "System prompt", "Messages", "Autocompact buffer" and "Free space", each with a small square swatch and two numbers at its right. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
       }
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readUsage)).open || null, 5000, 100), `Esc closes Context usage (${name})`, null);
+    }
+
+    // Rewind and Account and usage as the panel's new look draws them, in Dark Modern.
+    await theme('Default Dark Modern');
+    await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), 'vscode-dark')) || null, 15000, 200);
+    await pointerAway(page, f, until);
+    await f.fill('#input', '/rewind');
+    await f.press('#input', 'Enter');
+    const rw = await until(async () => { const y = await f.evaluate(readRewind); return y.open && y.rows.length ? y : null; }, 15000, 200);
+    if (check(!!rw, '/rewind opens Rewind with the message sent', await f.evaluate(readRewind))) {
+      const first = rw.rows[0];
+      check(!rw.inRow && rw.inBox && first.current && same(first.bg, rw.fill) && first.outline === 'none',
+        'the keyboard stays on the list, not in a row; the first row is the current one, on the list\'s hover fill, unframed', rw);
+      check(near(first.left, 9) && first.height >= 28 - 0.5 && near(first.ago, rw.chat - 1),
+        'a row starts 9px from the box\'s edge, at least 28px high, its time a step under the chat\'s size', first);
+      await page.keyboard.press('Escape');
+      check(!!await until(async () => !(await f.evaluate(readRewind)).open || null, 5000, 100), 'Esc closes Rewind', null);
+    }
+    await f.fill('#input', '/usage');
+    await f.press('#input', 'Enter');
+    const acc = await until(async () => { const y = await f.evaluate(readAccount); return y.open && y.rows.length ? y : null; }, 15000, 200);
+    if (check(!!acc, '/usage opens Account and usage with its rows', await f.evaluate(readAccount))) {
+      check(near(acc.width, Math.min(426, acc.vw - 32)), `Account and usage is ${Math.min(426, acc.vw - 32)}px wide: at most 426px and the page less 32px`, acc);
+      check(acc.rows.every((y) => y.pad === '3px 3px' && near(y.line, y.size * 1.4, 0.1)) && acc.rows.some((y) => near(y.height, y.line + 6)),
+        'each row is 3px over and under its line 1.4 high: 24.2px for a line at 13px', acc.rows);
+      await page.keyboard.press('Escape');
+      check(!!await until(async () => !(await f.evaluate(readAccount)).open || null, 5000, 100), 'Esc closes Account and usage', null);
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
@@ -128,4 +220,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readUsage };
+module.exports = { run, readUsage, readRewind, readAccount };
