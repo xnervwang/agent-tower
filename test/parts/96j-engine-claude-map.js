@@ -335,6 +335,14 @@ module.exports = async ({ eq, tmp, root }) => {
     emit({ type: 'background', kind: 'session', id: '2f2f2f2f', title: 'asks', status: 'done', outcome: 'stopped', endedAt: clock });
     await run(70000);
     eq(sent, [], 'a session the conversation stopped itself is not news');
+    for (const [ids, command, outcome] of [[['6d6d6d6d'], 'CC=/x/claude; "$CC" rm 6d6d6d6d', 'died'],
+      [['7e7e7e7e', '8f8f8f8f'], 'for j in 7e7e7e7e 8f8f8f8f; do "$CC" stop $j; "$CC" rm $j; done', 'stopped']]) {
+      for (const id of ids) emit({ type: 'background', kind: 'session', id, title: 'own', status: 'running', state: 'working' });
+      emit({ type: 'toolCall', id: 'y', name: 'Bash', input: { command } });
+      for (const id of ids) emit({ type: 'background', kind: 'session', id, title: 'own', status: 'done', outcome, endedAt: clock });
+      await run(70000);
+      eq(sent, [], `a session the conversation removed itself, or stopped in a loop over the ids, is not news: ${command}`);
+    }
     on = false;
     emit({ type: 'background', kind: 'session', id: '3a3a3a3a', title: 'quiet', status: 'running', state: 'working' });
     emit({ type: 'background', kind: 'session', id: '3a3a3a3a', title: 'quiet', status: 'done', outcome: 'failed', endedAt: clock });

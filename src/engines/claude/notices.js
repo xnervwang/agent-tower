@@ -11,7 +11,7 @@
  *
  * The news comes from the conversation's `background` events (background.js, left-running.js). A session that had
  * already ended when it was first seen (one found again in the transcript as the program started) is not news. Nor is
- * a session the conversation stopped itself with `claude stop <id>` in a Bash call, nor a detached command whose program
+ * a session the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program
  * none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on the way.
  *
  * Changes that come close together are told in one notice: it goes once BATCH_QUIET_MS have passed since the latest, or
@@ -46,7 +46,11 @@ const SEEN_SLACK_MS = 60000;
 const NOTICE_TEXT = 300;
 const NOTICE_COMMAND = 200;
 const ENDED = new Set(['done', 'failed', 'stopped', 'died']);
-const STOP_CMD = /\bclaude\s+stop\s+([0-9a-f]{8})\b/g;
+/* The sessions a Bash command stops or removes, read as the supervisors' notices read them (src/supervisors/turn-ends.js):
+   `claude stop <id>`, `"$CC" rm <id>`, or a loop over the ids, `for j in <id> …; do "$CC" rm $j; done`. */
+const OWN_STOP = /\b(?:stop|rm)\s+["']?([0-9a-f]{8})\b/g;
+const OWN_LOOP = /\bfor\s+(\w+)\s+in\s+([^;\n]*)[\s\S]*?\b(?:stop|rm)\s+["']?\$\{?\1\b/g;
+const JOB_ID = /\b[0-9a-f]{8}\b/g;
 /* Sessions named in the hover of the Detached sessions row; the rest are counted. */
 const MAX_LISTED = 10;
 const NOT_YET = 'no cost until its process ends';
@@ -256,14 +260,17 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     if (!ENDED.has(s.outcome)) return;
     const endedAt = Number(ev.endedAt) || 0;
     if (!seenRunning.has(id) && !(endedAt && endedAt >= began - SEEN_SLACK_MS)) return;
-    if (s.outcome === 'stopped' && selfStopped.has(id)) return;
+    /* A removed session's record is gone, so it ends as one whose process died. */
+    if ((s.outcome === 'stopped' || s.outcome === 'died') && selfStopped.has(id)) return;
     record({ type: 'session', key: `${id}:${s.outcome}`, kind: s.outcome, job: id, name: s.title, result: ev.result, endedAt, goneAt: now() });
   };
 
   const listener = (ev) => {
     if (!ev || typeof ev !== 'object') return;
     if (ev.type === 'toolCall' && ev.name === 'Bash' && ev.input && typeof ev.input.command === 'string') {
-      for (const m of ev.input.command.matchAll(STOP_CMD)) selfStopped.add(m[1]);
+      const command = ev.input.command;
+      for (const m of command.matchAll(OWN_STOP)) selfStopped.add(m[1]);
+      for (const m of command.matchAll(OWN_LOOP)) for (const id of m[2].matchAll(JOB_ID)) selfStopped.add(id[0]);
     } else if (ev.type === 'background' && ev.kind === 'session') sessionEvent(ev);
     else if (ev.type === 'background' && ev.kind === 'detached') {
       if (ev.status === 'running') { seenRunning.add(String(ev.id)); return; }
