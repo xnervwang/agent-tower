@@ -315,8 +315,10 @@ async function run(t) {
         if (h) {
           if (h.covers) heldSeen.push(round(y.view));
           const kept = h.kept === h.l ? 'all of itself' : h.kept > 0 ? 'its button\'s line' : 'none of itself';
-          check((h.risen || near(h.rowBottom, h.floor - 1 + h.sunk, 1)) && h.marks.sunk === h.sunk > 0.5 && near(h.cssSunk, h.sunk > 0.5 ? h.sunk : 0, 0.5) && h.marks.noFoot === (h.kept === 0) && h.tab === (h.kept === 0 ? -1 : 0),
-            `${name} ${h.risen ? `the box ends over where the row would stop, the row under it (${h.risen})` : `the row keeps ${kept} over the answers, a line and a half of the box over it, the rest sunk under them`}`, h);
+          /* Held only while the box reaches under where it stops; else it is under the box, no lower than that. */
+          const held = h.covers && !h.risen;
+          check((held ? near(h.rowBottom, h.floor - 1 + h.sunk, 1) : h.rowBottom <= h.floor - 1 + h.sunk + 0.5) && h.marks.sunk === h.sunk > 0.5 && near(h.cssSunk, h.sunk > 0.5 ? h.sunk : 0, 0.5) && h.marks.noFoot === (h.kept === 0) && h.tab === (h.kept === 0 ? -1 : 0),
+            `${name} ${held ? `the row keeps ${kept} over the answers, a line and a half of the box over it, the rest sunk under them` : `the box ends over where the row would stop, the row under it${h.risen ? ` (${h.risen})` : ''}`}`, h);
           check(h.marks.covers === h.covers && (!h.covers || /\b8px\b/.test(h.shadow)) && near(h.cssInView, h.inView, 1) && h.marks.risen === h.risen,
             `${name} ${h.covers ? 'the row is over the box\'s end, the card\'s ground 8px under it so that none of the box shows between it and the answers' : 'the box ends over the row'}, ${h.inView}px of the box in view`, h);
           if (h.sunk > 0.5) check(h.foot === (h.kept > 0 && !h.risen ? '""' : 'none'), `${name} ${h.kept > 0 && !h.risen ? 'the row\'s sunk part has a foot drawn where it stops showing' : 'no foot is drawn over the row'}`, h.foot);
