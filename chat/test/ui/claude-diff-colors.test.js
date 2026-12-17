@@ -12,7 +12,8 @@
  * every mark held dark in a light one (by the box of the change's lines), a change not applied marked in the quiet
  * ink, on a request card held to a lightness that reads on the card and, not applied, in the text colour, semibold in
  * a high contrast theme; and the counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page
- * keeps its own.
+ * keeps its own on its call rows; its request card's fills, marks and numbers are the other pages' (claude-look.css,
+ * claude-diff-colors.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,6 +29,7 @@ const PAGE = read('chat.js');
 const CHAT_CSS = read('chat.css');
 const CARD_CSS = read('claude-card-diff.css');
 const CSS = read('claude-diff-colors.css');
+const LOOK_CSS = read('claude-look.css');
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -128,7 +130,7 @@ test("an added and a removed line take the fills the panel's new look works out 
     "a call's row and a request card draw their lines with them");
 });
 
-test("a Codex page keeps the fills of the theme's inserted and removed lines, in a light theme too", () => {
+test("a Codex page's call rows keep the fills of the theme's inserted and removed lines; its request card takes the others'", () => {
   const chat = rulesOf(CHAT_CSS);
   const codex = setBy(chat, 'body[data-agent="Codex"]');
   assert.deepEqual([codex['--at-diff-add-bg'], codex['--at-diff-del-bg']],
@@ -137,6 +139,22 @@ test("a Codex page keeps the fills of the theme's inserted and removed lines, in
   assert.ok(at('body[data-agent="Codex"]') > at('body.vscode-light') && at('body[data-agent="Codex"]') > at('body.vscode-high-contrast'),
     "its fills come after the light and the high contrast themes' fills, which have the same specificity");
   assert.equal(specificity('body[data-agent="Codex"]').join(), specificity('body.vscode-light').join());
+  /* On its request card the fills are the other pages' (claude-look.css), in the same order of the same weights, so
+     that a light high contrast theme fills no line there either. */
+  const look = rulesOf(LOOK_CSS);
+  const card = [['body[data-agent="Codex"] .permission', OFFICIAL.add, OFFICIAL.del], ['body.vscode-light[data-agent="Codex"] .permission', OFFICIAL.lightAdd, OFFICIAL.lightDel],
+    ['body.vscode-high-contrast[data-agent="Codex"] .permission', 'transparent', 'transparent']];
+  for (const [sel, add, del] of card) {
+    const set = setBy(look, sel);
+    assert.deepEqual([flat(set['--at-diff-add-bg']), flat(set['--at-diff-del-bg'])], [flat(add), flat(del)], sel);
+  }
+  const lookAt = (sel) => look.findIndex((r) => r.selector === sel && r.decl['--at-diff-add-bg']);
+  assert.ok(lookAt(card[0][0]) >= 0 && lookAt(card[0][0]) < lookAt(card[1][0]) && lookAt(card[1][0]) < lookAt(card[2][0]), 'the base, the light and the high contrast fills in that order');
+  assert.equal(specificity(card[1][0]).join(), specificity(card[2][0]).join(), 'the light and the high contrast fills of the same weight');
+  assert.ok(beats(card[1][0], card[0][0]), "the light theme's over the base");
+  assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), card.map((c) => c[0]),
+    "only a Codex page's request card is given them there; the rest of the page, its call rows too, keeps chat.css's");
+  assert.ok(STYLES.findIndex((e) => e[1] === 'claude-look.css') > STYLES.findIndex((e) => e[1] === 'chat.css'), 'after chat.css');
 });
 
 test("the marks of a change's lines and a row's counts are in the panel's green and red", () => {

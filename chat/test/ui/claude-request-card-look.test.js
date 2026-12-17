@@ -104,7 +104,7 @@ test("the card marks a line removed with a minus sign, as the panel's new look d
   const edit = el('div');
   drawChange(edit, { rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] }, false, RC.signOf);
   assert.deepEqual(cells(edit), [['−', 'a'], ['+', 'b']], 'an edit with no numbers has a column less');
-  assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);\n\s*if \(entry\.change !== shown\) \{ entry\.change = shown; drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null\); \}/);
+  assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);\n\s*if \(entry\.change !== shown\) \{ entry\.change = shown; drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null, CARD_CUT\); \}/);
 });
 
 test("an unchanged line of the card's change stays on one row, cut with an ellipsis, while a line added or removed wraps", () => {

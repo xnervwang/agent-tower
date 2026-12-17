@@ -5507,6 +5507,9 @@ async function main() {
     /* The keyboard's focus on a Claude Code page's call rows: a head's and No problems reported's ring, a file name's
        reach, Request's ink and underline, and no Open diff while the focus is on an edit's count (lib/claude-call-focus.js). */
     if (!real && step('claude-call-focus')) await require('./lib/claude-call-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Codex request card's lines added and removed filled as the other pages fill them, and its long line cut with its
+       words (lib/cx-cx101shared8.js). */
+    if (!real && step('cx-cx101shared8')) await require('./lib/cx-cx101shared8').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

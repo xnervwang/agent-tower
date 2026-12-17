@@ -242,7 +242,7 @@ test('every kind has its colour on the card, the kinds and the marks in the colo
 
 test("the page draws a file card's lines with the painter, and loads the painter and its style", () => {
   assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
-  assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null\)/,
+  assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null, CARD_CUT\)/,
     "only a Claude Code card for a file is drawn with it");
   assert.match(PAGE, /const paint = painter \? painter\(change\.rows\) : null;/);
   assert.match(PAGE, /if \(paint\) paint\(i, text\);/);
