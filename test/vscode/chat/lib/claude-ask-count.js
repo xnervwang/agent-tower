@@ -22,6 +22,8 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 347;
 const NARROW = 250;
@@ -75,10 +77,13 @@ function readCount() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -86,13 +91,18 @@ async function run(t) {
   if (!c) return;
   const EDITOR = common.EDITOR;
   try {
-    /* The chat's group `px` wide, an empty group beside it, until the page is that wide. */
+    /* The chat's group `px` wide, an empty group beside it, until the page is that wide. A zoomed-out window lays the
+       groups out on whole screen pixels, and its page can come out a few pixels short of the group's size: each try asks
+       for the size the last one missed by more. */
     const width = async (px) => {
-      for (let i = 0; i < 3; i++) {
+      let ask = px;
+      for (let i = 0; i < 4; i++) {
         const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-        await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg.a }, { size: arg.b }] }); return true;', { a: px, b: Math.max(200, area - px) });
+        await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg.a }, { size: arg.b }] }); return true;', { a: ask, b: Math.max(200, area - ask) });
         const w = await until(async () => { await c.again(); const x = c.f ? await c.f.evaluate(() => innerWidth) : 0; return Math.abs(x - px) <= 1 ? x : null; }, 5000, 200);
         if (w) return w;
+        const got = c.f ? await c.f.evaluate(() => innerWidth) : 0;
+        if (got > 0) ask += px - got;
       }
       return c.f ? c.f.evaluate(() => innerWidth) : 0;
     };
@@ -110,7 +120,7 @@ async function run(t) {
       'picking Tea goes on to Which colour?, Submit answers held with "1 of 2 answered" in it', second);
     const tab = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-tab', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return card((r) => r.question === question && !!r.count);
     };
 
@@ -125,7 +135,7 @@ async function run(t) {
       }, 15000, 200);
       if (!check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
       quietWas = want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
 
       const x = await card((r) => r.question === ASK.questions[1].question && !!r.count);
       const n = x && x.count;

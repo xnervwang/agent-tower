@@ -30,10 +30,16 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-cap] Write the list, grow the plan and fetch the page.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
-const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+/* Whether a computed outline is a solid one of `w` pixels in colour `color`, its width as the screen draws it. */
+const outlineIs = (o, w, color) => { const m = /^([0-9.]+)px solid (.+)$/.exec(String(o || '')); return !!m && SP.isEdge(Number(m[1]), w, PX) && m[2] === color; };
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const NARROW = 393;
 
@@ -43,20 +49,24 @@ function readCard() {
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find((c) => !c.hidden && c.getClientRects().length > 0);
   if (!card) return null;
   const r2 = (n) => Math.round(n * 100) / 100;
-  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  /* Within one screen pixel where the window is zoomed out (screen-px.js), else half a pixel. */
+  const onePx = 1 / window.devicePixelRatio;
+  const near = (a, b) => Math.abs(a - b) <= (onePx > 1 ? onePx : 0.5);
   const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r2(r.left), top: r2(r.top), right: r2(r.right), bottom: r2(r.bottom), width: r2(r.width), height: r2(r.height) }; };
   const ink = (prop, expr) => { const p = document.createElement('span'); p.style[prop] = expr; card.appendChild(p); const v = getComputedStyle(p)[prop]; p.remove(); return v; };
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 26 : 0;
+  /* The blocks of the bar and the panel's button to the latest message, 28px high inside a 1px edge, which a zoomed-out
+     window draws on one screen pixel; the page at most its body's height when that is more, as the panel takes its root's. */
+  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 28 - 2 * (onePx > 1 ? onePx : 1) : 0;
   const k = getComputedStyle(card);
   const out = {
     label: text(card.querySelector('.perm-title .perm-label')),
     request: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset ? card.querySelector('button[data-decision="allowOnce"]').dataset.request : '',
     chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - under),
+    view: Math.max(0, Math.min(log.clientHeight + 35, Math.max(innerHeight, document.body.offsetHeight)) - under),
     viewSet: parseFloat(card.style.getPropertyValue('--view')),
     cardMax: parseFloat(k.maxHeight), cardOverflow: k.overflowY, card: rect(card),
     hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
@@ -120,8 +130,9 @@ function readRow({ has, mark }) {
     lines: ls ? { max: ls.maxHeight, overflowY: ls.overflowY, scrolls: list.scrollHeight > list.clientHeight + 1 } : null,
     buttons: [...box.querySelectorAll(':scope > .diff-foot > .diff-fold-more')].map((b) => {
       const s = getComputedStyle(b);
-      const i = b.querySelector('.codicon');
-      return { text: b.textContent.trim(), icon: i ? i.className : '', color: s.color, size: parseFloat(s.fontSize), padding: s.padding, radius: s.borderTopLeftRadius,
+      /* The new look's caret after the words, and which way it points (claude-diff-fold.css). */
+      const i = b.querySelector(':scope > svg.diff-fold-caret');
+      return { text: b.textContent.trim(), icon: i ? `caret ${getComputedStyle(i).rotate}` : '', color: s.color, size: parseFloat(s.fontSize), padding: s.padding, radius: s.borderTopLeftRadius,
         line: parseFloat(s.lineHeight), bg: s.backgroundColor, decoration: s.textDecorationLine };
     }),
     rest: rest ? { hidden: rest.getAttribute('hidden'), lines: rest.textContent.split('\n').length, shown: rest.getClientRects().length > 0 } : null,
@@ -139,6 +150,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { CAP, DONE } = C.turnOf('claude-diff-cap');
   fs.rmSync(path.join(folder, CAP.list), { force: true });
@@ -186,7 +198,7 @@ async function run(t) {
        height on that line; with some systems' fonts (Segoe UI on Windows) its baseline sits low enough to make the
        line up to a pixel and a half taller. */
     const line = v ? v.chat * 1.1 * 1.5 : 0;
-    const inside = r ? r.rect.height - 2 : 0;
+    const inside = r ? r.rect.height - 2 * SP.edge(1, PX) : 0;
     check(!!r && inside >= line - 0.5 && inside <= line + 1.5 && near(r.more.rect.left - r.rect.left, 3),
       `${tag}: the row one line of 1.1 of the chat's size high inside its edges, the button 2px in`, r && { row: r.rect, more: r.more.rect, line });
   };
@@ -200,14 +212,14 @@ async function run(t) {
     const listReq = v.request;
     judgeBox('the Write, dark', v);
     judgeRow('the Write, dark', v);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-diff-cap-01-card-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
       expect: 'The card "Allow write to list.txt?" with "Creates the file." under it, then a box of the new file\'s lines, "item 1" to about "item 8" with their numbers, darker than the card and no taller than about 11 lines, cut at its foot; right under it, joined to it, a row of the same dark well with a light grey edge at its sides and its rounded foot: "16 more lines" (or about that many) in a medium weight with a small arrow down at its left. Then the answers. Not: the box showing all 24 lines, a box scrolled inside the box with no row, or a gap between the box and the row.' });
     /* The focus from the keyboard: Shift+Tab from the row's button. */
     const focused = await C.key(f, `${CARD} .box-more`, 'Shift+Tab');
     v = await cardIn('dark', (x) => isList(x) && x.active && x.diff.focusVisible);
     const d0 = v && v.diff;
-    check(focused && !!d0 && d0.focusVisible && d0.border === v.inks.accent && d0.outline === `1px solid ${v.inks.accent}` && d0.outlineOffset === '-1px',
+    check(focused && !!d0 && d0.focusVisible && d0.border === v.inks.accent && outlineIs(d0.outline, 1, v.inks.accent) && SP.isEdge(-parseFloat(d0.outlineOffset), 1, PX),
       'the box, focused from the keyboard, has the focus ring for its edge and a 1px outline of it inside', d0 && { border: d0.border, outline: d0.outline, offset: d0.outlineOffset, accent: v.inks.accent });
     check(!!v && !!v.row && v.row.shadow.includes(v.inks.accent) && v.row.top === 'rgba(0, 0, 0, 0)', 'the ring goes on down the row\'s sides and foot, its top edge clear', v && v.row && { shadow: v.row.shadow, top: v.row.top });
     const was = d0 ? d0.scroll.top : 0;
@@ -227,7 +239,7 @@ async function run(t) {
       presses.push({ by: next.diff.scroll.top - before, shown, lineAtTop: next.diff.lineAtTop, end: next.diff.scroll.top + next.diff.scroll.client >= next.diff.scroll.height - 1 });
       at = next;
     }
-    check(presses.length > 0 && presses.every((p) => p.by > 0 && p.by <= p.shown + 0.5 && (p.end || p.lineAtTop)),
+    check(presses.length > 0 && presses.every((p) => p.by > 0 && p.by <= p.shown + Math.max(0.5, PX > 1 ? PX : 0) && (p.end || p.lineAtTop)),
       'the row\'s button pages the box down by what shows over the row at most, stopping at the start of a line, to its end', presses);
     const up = at && at.row;
     check(!!up && !up.below && /codicon-arrow-up/.test(up.arrow) && up.words === `${at.diff.above} more ${at.diff.above === 1 ? 'line' : 'lines'}` && up.label.endsWith(' above'),
@@ -242,9 +254,9 @@ async function run(t) {
       if (kind === 'hc') {
         await C.key(f, `${CARD} .box-more`, 'Shift+Tab');
         const h = await cardIn('hc', (y) => isList(y) && y.active && y.diff.focusVisible);
-        check(!!h && h.diff.border === h.inks.contrast && h.diff.outline === `2px solid ${h.inks.accent}`, 'in high contrast the focused box keeps the contrast border, the outline 2px of the ring',
+        check(!!h && h.diff.border === h.inks.contrast && outlineIs(h.diff.outline, 2, h.inks.accent), 'in high contrast the focused box keeps the contrast border, the outline 2px of the ring',
           h && { border: h.diff.border, outline: h.diff.outline, inks: h.inks });
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('claude-diff-cap-02-card-focus-hc', { features: ['claude-diff-cap'], part: C.EDITOR,
           expect: 'The window in the high contrast theme, black with white edges. The card "Allow write to list.txt?", its box of the file\'s lines with a 2px focus ring of the theme\'s focus colour drawn inside its white edge, and the row under it, its sides and foot in the focus colour, "N more lines" underlined with a small arrow down. Not: the box with no ring, or a coloured fill behind the lines.' });
       }
@@ -259,8 +271,8 @@ async function run(t) {
     if (grow) judgeBox('the Edit', grow);
     await f.evaluate(bringIn, 'item 1');
     let r = await rowIn('item 1', 'list', (x) => x.buttons.length === 1);
-    check(!!r && r.rows === 6 && r.buttons.length === 1 && r.buttons[0].text === '18 more lines' && /codicon-chevron-down/.test(r.buttons[0].icon),
-      'the Write\'s row shows the first 6 of the file\'s 24 lines, "18 more lines" with a chevron down under them', r && { rows: r.rows, buttons: r.buttons });
+    check(!!r && r.rows === 6 && r.buttons.length === 1 && r.buttons[0].text === '18 more lines' && r.buttons[0].icon === 'caret 90deg',
+      'the Write\'s row shows the first 6 of the file\'s 24 lines, "18 more lines" with the new look\'s caret turned down under them', r && { rows: r.rows, buttons: r.buttons });
     check(!!r && !!r.lines && r.lines.max === 'none' && r.lines.overflowY === 'visible' && !r.lines.scrolls, 'its lines do not scroll', r && r.lines);
     const b = r && r.buttons[0];
     check(!!b && b.color === r.quiet && near(b.size, r.chat * 0.85) && b.padding === '3px 7px' && b.radius === '6px' && near(b.line, r.chat * 0.85 * 1.5) && b.bg === 'rgba(0, 0, 0, 0)',
@@ -268,7 +280,7 @@ async function run(t) {
     check(!!r && !!r.rest && r.rest.hidden === 'until-found' && r.rest.lines === 18 && !r.rest.shown, 'the 18 lines left out are in the row, hidden until the page\'s find reveals them', r && r.rest);
     await C.tap(f, '[data-test-cap="list"] > .diff-foot > .diff-fold-more');
     r = await rowIn('item 1', 'list', (x) => x.rows === 24);
-    check(!!r && r.rows === 24 && r.buttons.map((x) => x.text).join() === 'Show less' && /codicon-chevron-up/.test(r.buttons[0].icon) && !r.rest,
+    check(!!r && r.rows === 24 && r.buttons.map((x) => x.text).join() === 'Show less' && r.buttons[0].icon === 'caret -90deg' && !r.rest,
       'pressed, it shows all 24 lines and says Show less with a chevron up', r && { rows: r.rows, buttons: r.buttons, rest: r.rest });
     await C.tap(f, '[data-test-cap="list"] > .diff-foot > .diff-fold-more');
     r = await rowIn('item 1', 'list', (x) => x.rows === 6);
@@ -276,7 +288,8 @@ async function run(t) {
     if (grow) await C.tap(f, `${CARD} button[data-decision="allowOnce"][data-request="${grow.request}"]`);
 
     // DC3. The address's card: the card's room and view, the box held to 40% of the view.
-    const isFetch = (x) => !!x.address;
+    /* Read once the page has given the card its view: the address shows before the view is worked out, on a frame after. */
+    const isFetch = (x) => !!x.address && Number.isFinite(x.viewSet) && near(x.viewSet, x.view);
     const fetch = await cardIn('dark', isFetch);
     if (check(!!fetch, 'the WebFetch asks with its card, the address in a box', fetch || await f.evaluate(readCard))) {
       const room = Math.max(fetch.view * 0.7, Math.min(36 * fetch.chat, fetch.view - 118));
@@ -288,7 +301,8 @@ async function run(t) {
         'the address is at most 40% of the view and 1.85 lines more while it fits, 40% once it does not', { address: fits, view: fetch.view });
       const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
       await layout(area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.3);
-      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450);
+      /* Read once the card has the narrow page's view too, which it is given after its width. */
+      const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450 && near(x.viewSet, x.view));
       const a = held && held.address;
       check(!!a && a.full && near(a.max, held.view * 0.4) && a.height <= a.max + 0.5 && a.sizing === 'border-box' && a.overflowY === 'auto' && a.scroll.height > a.scroll.client + 1,
         `on a narrow page the address is held to 40% of the view, ${held ? Math.round(held.view * 40) / 100 : '?'}px with its padding, and scrolls`, held ? { address: a, view: held.view } : await f.evaluate(readCard));
@@ -299,7 +313,7 @@ async function run(t) {
     check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'the turn ends with its reply, and the page logs no error', ended && { broken: ended.broken, errors: ended.errors });
     await f.evaluate(bringIn, 'item 1');
     await rowIn('item 1', 'list', (x) => x.rows === 6);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-diff-cap-03-row-dark', { features: ['claude-diff-cap'], part: C.EDITOR,
       expect: 'In the conversation the row "Write list.txt" with "+24" at its right, open: six lines "item 1" to "item 6" with their numbers 1 to 6 at the left, and under them, small and grey, "18 more lines" with a chevron pointing down and "Open diff" underlined at the far right; under it the row "Edit plan.txt" open to its first lines ("step two", the removed "step three", then "part 1" onward) and "N more lines" under them. Not: all 24 lines of the list, a scroll bar beside the lines, or the other lines\' text showing.' });
 
@@ -321,7 +335,7 @@ async function run(t) {
       await f.evaluate(bringIn, 'part 1');
       const n = await rowIn('part 1', 'plan', (x) => x.width < 448 && x.rows === 6);
       check(!!n && n.rows === 6 && n.buttons[0].text === `${total - 6} more lines`, 'once the page narrows the box under 448px, the row shows its first 6 lines', n && { width: n.width, rows: n.rows, buttons: n.buttons });
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('claude-diff-cap-04-row-narrow', { features: ['claude-diff-cap'], part: C.EDITOR,
         expect: `The chat narrowed beside an empty editor group. The row "Edit plan.txt", open: six lines, the removed "step three" and "part 1" to "part 5" added, and under them, small and grey, "${total - 6} more lines" with a chevron down and "Open diff" underlined at the right. Not: more than six lines, or a scroll bar beside them.` });
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

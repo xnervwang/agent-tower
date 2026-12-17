@@ -8,8 +8,9 @@
  * Claude Code panel's new look lays out a narrow message box: it does not wrap until the box has no room for it, the
  * model's words are cut short, then the model's name takes a line of its own over the buttons, the information, Focus
  * view and sound buttons staying; the buttons this extension adds give way only at the widths they do on the other
- * pages, and the send button keeps its size. Codex's own: Retry loading models in full, and IDE context only its icon
- * on a narrow page (media/codex-chrome.css).
+ * pages, and the send button keeps its size. Codex's own: Retry loading models in full, IDE context only its icon
+ * on a narrow page, and the approval mode only its icon in a row no wider than 440px, as Codex's footer on a narrow
+ * page (media/codex-chrome.css, codex-panel-apprw.test.js, codex-panel-idewidth.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,5 +36,5 @@ test("a Codex page's toolbar is the other pages' row, the model going over its b
   assert.doesNotMatch(css, /#tools :is\(#infoBtn, #focusBtn, #sound\) \{\n\s*display: none;/, 'those three stay on every page');
   assert.doesNotMatch(css, /data-agent="Codex"\]\)? #tools \{\n\s*flex-wrap: nowrap;/, 'no row of Codex\'s own');
   const own = read('media', 'codex-chrome.css');
-  assert.ok(!own.includes('@container tools (max-width: 460px) {') && own.includes('@media (max-width: 302px) {'), 'no width of its own for the approval mode; IDE context\'s icon on a narrow page');
+  assert.ok(own.includes('@container tools (max-width: 440px) {') && own.includes('@media (max-width: 302px) {'), 'the approval mode\'s icon alone in a row no wider than 440px; IDE context\'s icon on a narrow page');
 });

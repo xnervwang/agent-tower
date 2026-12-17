@@ -15,7 +15,13 @@
  * cut short before the model's name is. 240 pixels wide three lines, each part whole: the information, Focus view and
  * sound buttons (and the pill) over the model's name with the / button and the ring, and under them + and the mode
  * with the send button. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's
- * tooltip still has them. Then the history list in the side bar with words that match none of its rows, in the
+ * tooltip still has them. On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
+ * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
+ * line with the cache warm keeps the pill whole with its × until the watch has given up its mark and its minutes, and
+ * somewhere on the way the watch is without its mark beside the whole pill. An OpenCode page 346 pixels wide with nothing
+ * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
+ * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
+ * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. Then the history list in the side bar with words that match none of its rows, in the
  * panel's words: "Search sessions…", no heading, "No sessions found".
  */
 const fs = require('fs');
@@ -26,6 +32,9 @@ const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
 const SIDE = 289;
 const NARROWER = 240;
+/* As wide as the side bar where an OpenCode page's mode, longer than the Claude Code panel's Manual, first sends the
+   ring up while the panel's own Manual keeps it on the buttons' line. */
+const OPENCODE_WIDE = 346;
 
 /* Where the parts of the row under the message box are: its shown parts by line, top to bottom, each line's parts
    left to right by id (or class), and whether the model's name, the pill's words and the mode's words are cut short. */
@@ -48,15 +57,21 @@ function rowNow() {
   const label = document.getElementById('addSelection');
   const model = document.getElementById('model');
   const select = tools.querySelector('.send-group .mode-pick select');
-  let modeCut = 0, modeShown = 0, mode = '';
+  let modeCut = 0, modeShown = 0, modeNeed = 0, mode = '';
   if (select && select.selectedIndex >= 0 && box(select)) {
     const ctx = document.createElement('canvas').getContext('2d');
     const s = getComputedStyle(select);
     ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
     mode = select.options[select.selectedIndex].text;
     modeShown = select.clientWidth;
-    modeCut = Math.max(0, Math.round(ctx.measureText(mode).width - modeShown - 1));
+    modeNeed = ctx.measureText(mode).width;
+    modeCut = Math.max(0, Math.round(modeNeed - modeShown - 1));
   }
+  /* What the ring takes on a line, as composer-fit.js counts it (its width, margins and the row's gap), and the
+     spacer's width on the buttons' line: the room the mode has there besides its own. */
+  const ring = document.getElementById('ring'), spacer = tools.querySelector(':scope > .spacer');
+  const rs = ring && box(ring) ? getComputedStyle(ring) : null;
+  const ringTakes = rs ? ring.getBoundingClientRect().width + parseFloat(rs.marginLeft) + parseFloat(rs.marginRight) + (parseFloat(getComputedStyle(tools).columnGap) || 0) : 0;
   const clock = tools.querySelector('.cl-cache');
   return { composer: document.getElementById('composer').clientWidth, lines, count: lines.length, agent: document.body.dataset.agent || '',
     lowered: tools.dataset.lowered || '', model: lineOf('model'), buttons: lineOf('send-group'), first: lines.length ? lines[lines.length - 1][0] : '',
@@ -64,7 +79,31 @@ function rowNow() {
     clockLine: lineOf('cl-cache'), slashLine: lineOf('slashBtn'), infoLine: lineOf('infoBtn'),
     label: label && !label.hidden ? label.innerText.trim() : '', pillCut: !!label && !label.hidden && label.scrollWidth > label.clientWidth + 1,
     modelWords: model ? model.innerText.trim() : '', modelCut: !!model && model.scrollWidth > model.clientWidth + 1, mode, modeCut, modeShown,
+    modeNeed: Math.round(modeNeed * 10) / 10, ringTakes: Math.round(ringTakes * 10) / 10, spacer: spacer ? Math.round(spacer.getBoundingClientRect().width * 10) / 10 : 0,
     clockWindow: clock ? clock.dataset.cacheWindow || '' : '', clockWords: clock ? clock.textContent : '', modelTip: (model || {}).title || '' };
+}
+
+/* How far the selection's pill starts after the part before it on its line, in pixels, and that part's name. Where it
+   is the first part of its line, `first` instead, and `inset`: how far it starts after where the other lines start. */
+function pillGapNow() {
+  const pill = document.getElementById('ctxPill');
+  if (!pill || pill.hidden || !pill.getClientRects().length) return null;
+  const pb = pill.getBoundingClientRect(), mid = pb.top + pb.height / 2;
+  const parts = [...document.getElementById('tools').children].filter((e) => e !== pill && !e.classList.contains('spacer') && e.getClientRects().length)
+    .map((e) => ({ e, b: e.getBoundingClientRect() })).filter((x) => x.b.width > 0);
+  const prev = parts.filter((x) => Math.abs(x.b.top + x.b.height / 2 - mid) <= 8 && x.b.right <= pb.left + 0.5)
+    .sort((a, b) => b.b.right - a.b.right)[0];
+  if (prev) return { gap: Math.round((pb.left - prev.b.right) * 100) / 100, after: prev.e.id || prev.e.classList[0] };
+  const start = Math.min(...parts.filter((x) => Math.abs(x.b.top + x.b.height / 2 - mid) > 8).map((x) => x.b.left));
+  return { gap: null, first: true, inset: Number.isFinite(start) ? Math.round((pb.left - start) * 100) / 100 : null };
+}
+/* A wide row's fit (#tools data-fit, data-squeeze), the box's width, whether the cache's watch is warm, and whether the
+   pill's × is on the pill's line, the pill whole. */
+function squeezeNow() {
+  const tools = document.getElementById('tools'), pill = document.getElementById('ctxPill'), x = document.getElementById('ctxDrop');
+  const on = !!pill && !!x && !x.hidden && (() => { const pb = pill.getBoundingClientRect(), xb = x.getBoundingClientRect(); return xb.top >= pb.top - 1 && xb.bottom <= pb.bottom + 1 && xb.right <= pb.right + 1; })();
+  return { composer: document.getElementById('composer').clientWidth, fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', lines: document.getElementById('composer').dataset.fit || '',
+    warm: !!tools.querySelector('.cl-cache[data-cache-window="warm"]'), pill: !!pill && !pill.hidden, whole: on };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder } */
@@ -167,6 +206,8 @@ async function run(t) {
     `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), whole, then the buttons with the mode and the send button at their end`, r2);
   const look2 = await f.evaluate(pillLookNow).catch(() => null);
   check(chipLook(look2), "on a Claude Code page the selection's pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px, its lines mark 12px 7px in and 4px before the words, and a 24px × holding a 12px cross", look2);
+  const gap2 = await f.evaluate(pillGapNow).catch(() => null);
+  check(!!gap2 && Math.abs(gap2.gap - 8) <= 0.5, "on the model's line the pill starts 8px after the part before it, the row's 2px gap and 6px more, as the panel's chip at its footer's second fit stage", gap2);
   await picture('ns2-claude-side-selection-dark', { features: ['narrow side bar message box'],
     expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring and a pill "3 lines" with its lines icon and a × (the words whole, no ellipsis), the pill a grey box with slightly rounded corners rather than a round-ended capsule; on the line under it +, /, the information, Focus view and sound buttons, and the mode (its words maybe cut short) and the send button at the right end. No third line.` });
 
@@ -204,6 +245,24 @@ async function run(t) {
   await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
 
+  // NS10. Wider, the cache warm and the lines selected: squeezed onto one line, the watch gives up its mark and then its
+  // minutes before the pill loses its ×, as the panel gives up its watch before its chip.
+  await select();
+  const sweep = [];
+  for (let w = 560; w >= 440; w -= 6) {
+    const got = await widthTo(w);
+    await sleep(300);
+    const v = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.pill ? x : null; }, 5000);
+    if (v) sweep.push({ side: got, ...v });
+  }
+  const early = sweep.filter((v) => v.fit === '1' && v.warm && !v.whole && !/\bcountdown\b/.test(v.squeeze));
+  check(sweep.length >= 15 && !early.length, 'squeezed onto one line with the cache warm, the pill keeps its × until the watch has given up its mark and its minutes, from 560 down to 440 pixels', { early, sweep });
+  check(sweep.some((v) => v.fit === '1' && v.warm && v.whole && /\bclock\b/.test(v.squeeze) && !/\bcountdown\b/.test(v.squeeze)),
+    'at some width the watch is without its mark and the pill whole beside it', sweep);
+  console.log(`  note  narrow side bar: squeezed by width: ${sweep.map((v) => `${v.side}:${v.fit || v.lines || '0'}${v.squeeze ? `[${v.squeeze}]` : ''}${v.whole ? '' : '-cut'}`).join(' ')}`);
+  await unselect();
+  await widthTo(SIDE);
+
   // NS5. Narrower still, the cache warm: three lines, each part whole.
   const narrower = await widthTo(NARROWER);
   check(Math.abs(narrower - NARROWER) <= 1, `the secondary side bar is dragged to ${NARROWER} pixels`, narrower);
@@ -240,8 +299,31 @@ async function run(t) {
       && (r.count === 2 || (r.lowered.split(' ').includes('menu') && r.slashLine === r.model));
     const r6 = (await row(opencode)) || await f.evaluate(rowNow);
     check(opencode(r6), `an OpenCode page ${SIDE} pixels wide with 3 lines selected: the buttons' line at the bottom from + to the send group, the model's name over it, the pill "3 lines" whole, the mode cut by no more than it shows; a third line only where the / button went up`, r6);
+    const gap6 = await f.evaluate(pillGapNow).catch(() => null);
+    /* Where the buttons that went up leave no room for the pill beside them, it is alone on the top line, 6px in from
+       where the lines start: its 6px past the row's gap, nothing else before it. */
+    check(!!gap6 && (gap6.first ? gap6.inset !== null && Math.abs(gap6.inset - 6) <= 0.5 : Math.abs(gap6.gap - 8) <= 0.5),
+      'on an OpenCode page too the pill starts 8px after the part before it on its line, or 6px in from where the lines start where it is alone on its line', gap6);
     await picture('ns6-opencode-side-selection-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page and lines 3 to 5 of narrow-side.txt selected. At the bottom of the message box + at the left and the mode Ask before edits with the send button at the right end; over them the model's name with the / button, the ring and some of the information, Focus view and sound buttons after it; on top the rest of those buttons and the pill "3 lines selected" (or "3 lines") with a ×, whole. Where the mode's line has room for / and the buttons, two lines instead.` });
+
+    // NS11. The OpenCode page 346 pixels wide with nothing selected.
+    await unselect();
+    const wide = await widthTo(OPENCODE_WIDE);
+    check(Math.abs(wide - OPENCODE_WIDE) <= 1, `the secondary side bar is dragged to ${OPENCODE_WIDE} pixels`, wide);
+    /* Whether the mode's words would be cut with the ring on the buttons' line: the room the spacer has left given back
+       to the ring first. */
+    const wouldCut = (r) => r.modeNeed - (r.modeShown - Math.max(0, r.ringTakes - r.spacer)) - 1 > 0;
+    const ocWide = (r) => !!r && r.count === 2 && r.model === 0 && r.buttons === 1 && r.first === 'attach' && r.last === 'send-group' && r.pillLine < 0
+      && !r.modelCut && r.modeCut <= r.modeShown && r.slashLine === r.buttons && r.infoLine === r.buttons
+      && (r.lowered === 'readings' ? r.lines[0][0] === 'model' && r.lines[0][1] === 'ring' && wouldCut(r) : r.lowered === '' && r.ringLine === r.buttons && r.modeCut === 0);
+    const r11 = (await row(ocWide)) || await f.evaluate(rowNow);
+    console.log(`  note  narrow side bar: an OpenCode page ${r11.composer}px wide in "${r11.mode}": data-lowered "${r11.lowered}", lines ${JSON.stringify(r11.lines)}, the mode's words ${r11.modeNeed}px in ${r11.modeShown}px, the ring takes ${r11.ringTakes}px, the spacer ${r11.spacer}px`);
+    check(ocWide(r11),
+      `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected has two lines, the model's name and every button whole: the ring right after the model's name where the mode's words "${r11.mode}" would be cut with it on the buttons' line, as the panel's footer takes its readings step, and on the buttons' line where they fit; +, /, the information, Focus view and sound buttons, the mode and the send button under the name, the mode cut by no more than it shows, nothing else gone up`, r11);
+    await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
+      expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button); on the lower one +, the / button, the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole or cut short with an ellipsis, and the send button. No third line.` });
+    await widthTo(SIDE);
     /* A turn, so that the history list has a row for the words below to match none of. */
     await unselect();
     await f.fill('#input', 'Reply with only the word narrow.');

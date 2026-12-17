@@ -63,7 +63,34 @@ const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-async function run({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }) {
+/*
+ * The request limit in service-worker.js as VS Code ships it, and as first-start's Raise it this time sets it. A run
+ * that stopped between first-start and request-limit, which puts it back, or one that took first-start alone, would
+ * leave the VS Code it used with the limit raised, and the next run's first-start finds no question to ask. So a run
+ * puts it back as it ends, however it ends, and before its main window opens, for a VS Code left so by a run that was
+ * killed. Only the raised value is put back: any other number is VS Code's own, which first-start checks.
+ */
+const SHIPPED_LIMIT = 32, RAISED_LIMIT = 1000000;
+const LIMIT = /maxActiveHostResourceResponseBodies=(\d+),/;
+function putBackLimit(appRoot, note, when) {
+  if (!appRoot) return false;
+  const file = path.join(appRoot, SW);
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return false; }
+  const m = LIMIT.exec(text);
+  if (!m || Number(m[1]) !== RAISED_LIMIT) return false;
+  fs.writeFileSync(file, text.replace(LIMIT, `maxActiveHostResourceResponseBodies=${SHIPPED_LIMIT},`));
+  note(`VS Code's service-worker.js had the request limit at ${RAISED_LIMIT} ${when}; put back to ${SHIPPED_LIMIT}`);
+  return true;
+}
+
+/* Runs the windows (windows() below); `used.appRoot` is the VS Code they ran, whose request limit is put back after. */
+async function run(o) {
+  const used = { appRoot: '' };
+  try { return await windows(o, used); } finally { putBackLimit(used.appRoot, o.note, 'when this run ended'); }
+}
+
+async function windows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -130,7 +157,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      before each picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would
      clear this extension's notifications too. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
-  let agentHostCleared = 0, agentHostWatching = true;
+  let agentHostCleared = 0;
   const clearAgentHostNotice = async () => {
     if (!page) return;
     const item = page.locator('.notification-list-item').filter({ hasText: AGENT_HOST_FAILED }).first();
@@ -138,13 +165,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  const agentHostWatch = (async () => {
-    while (agentHostWatching) {
-      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading or closed */ }
-      /* Unreferenced, so that a run that fails before its end still exits. */
-      await new Promise((resolve) => setTimeout(resolve, 500).unref());
-    }
-  })();
+  /* Stopped at the end of the run, when the last window may already be closed (lib/window.js every()). */
+  const agentHostWatch = win.every(clearAgentHostNotice, 500);
   const writeSettings = (more) => {
     const file = path.join(profile.user, 'User', 'settings.json');
     fs.writeFileSync(file, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), more), null, 2));
@@ -446,6 +468,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      that question is checked, once per VS Code build. */
   writeSettings({ 'agentTower.webviewRequestLimit': 'leave' });
   await open('alone', []);
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
+  putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
     /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
        screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
@@ -482,7 +506,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
      registers as it activates, never finds the id taken. */
   await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
-  appRoot = await call('return vscode.env.appRoot;');
+  appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');
 
@@ -734,12 +758,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /^1 question · \d+ open · working$/.test(got.b.description),
       'a question asked before it does not turn a running conversation red, nor make it say it needs you', got.b);
     check(got.q.icon === 'codicon-question' && /^asked 1m ago$/.test(got.q.description), 'the question row has a question mark and how long ago it was asked', got.q);
-    const tab = await page.evaluate(() => {
+    const badge = () => page.evaluate(() => {
       const a = [...document.querySelectorAll('.part.panel .composite-bar .action-item')].find((x) => /Conversations/.test(x.innerText || x.getAttribute('aria-label') || ''));
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    const st = await entry('conversations');
+    /* The status bar entry and the tab's badge are read once they have taken in this list, as the other steps read the
+       count: the conversations of the steps before may still be counted there a moment after the rows have changed. */
+    const counted = await until(async () => { const s = await entry('conversations'); const b = await badge(); return s && /1 conversation needs you/.test(s.text) && b === '1' ? { s, b } : null; }, 10000, 300);
+    const tab = counted ? counted.b : await badge();
+    const st = counted ? counted.s : await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
@@ -2784,9 +2812,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
-    const unreadMark = (t) => sl.evaluate((x) => [...document.querySelectorAll('.sl-row')].some((r) => r.querySelector('.sl-title').textContent === x && !!r.querySelector('.sl-unread svg')), t);
+    const unreadMark = (t) => sl.evaluate((x) => [...document.querySelectorAll('.sl-row')].some((r) => r.querySelector('.sl-title').textContent === x && !!r.querySelector('.sl-unread-dot')), t);
     check(!slFind(rows, SLT.kid) && await unreadMark(SLT.unread) && !await unreadMark(SLT.quiet),
-      'a sub-agent is hidden, and only the unread conversation has the envelope', rows.map((r) => [r.title, r.marks]));
+      'a sub-agent is hidden, and only the unread conversation has the orange dot', rows.map((r) => [r.title, r.marks]));
     const weeks = slFind(rows, SLT.weeks) || {};
     check(/feature-x/.test(weeks.marks || '') && /· 2 processes/.test(weeks.marks || '') && !/processes/.test((slFind(rows, SLT.quiet) || {}).marks || ''),
       'a conversation in a git worktree has the worktree\'s name on its row, and one open in two processes at once shows the count on its row', weeks);
@@ -2813,7 +2841,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!menu && menu.needs.n === 3 && menu.working.n === 4 && menu.needs.n + menu.working.n + menu.completed.n === drawn.all
       && menu.open.n === 1 && menu.open.n + menu.closed.n === drawn.all && menu.pinned.n === 0 && menu.active.n === drawn.dots + drawn.quietUnread
       && Object.values(menu).every((x) => !x.on),
-    'the filter menu counts both red dots for Needs input, the other four running for Working, the rest for Completed, the one open here for Open and the rest for Closed, none for Pinned, and for Active every row with a dot or an envelope; nothing is ticked',
+    'the filter menu counts both red dots for Needs input, the other four running for Working, the rest for Completed, the one open here for Open and the rest for Closed, none for Pinned, and for Active every row with a dot or an orange dot; nothing is ticked',
     { menu, drawn });
     /* The Conversations tab's badge is read from the panel's tab bar. The tab is in that bar only while the panel is open,
        and other tabs can push it into the bar's overflow unless it is the tab shown. A run that starts with these steps
@@ -2856,7 +2884,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -2874,24 +2902,26 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(300);
     const mails = await until(() => sl.evaluate(() => {
       const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].filter((r) => r.offsetParent);
-      const icons = rows.map((r) => r.querySelector('.sl-unread svg')).filter(Boolean);
+      const icons = rows.map((r) => r.querySelector('.sl-unread-dot')).filter(Boolean);
       if (icons.length < 3) return null;
       const box = (e) => e.getBoundingClientRect();
       const spread = (xs) => Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10;
       const aways = rows.map((r) => r.querySelector('.sl-away:not(.sl-hidden) svg')).filter(Boolean);
+      /* A row waiting for the user that is not the current one shows Needs input where its time goes. */
+      const timeOf = (r) => [r.querySelector('.sl-time'), r.querySelector('.sl-needs')].find((e) => e && e.offsetParent) || r.querySelector('.sl-time');
       return { titles: icons.map((i) => i.closest('.sl-row').querySelector('.sl-title').textContent), spread: spread(icons.map((i) => box(i).left)),
-        beforeTime: icons.every((i) => { const gap = box(i.closest('.sl-row').querySelector('.sl-time')).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
-        times: spread(rows.map((r) => box(r.querySelector('.sl-time')).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
+        beforeTime: icons.every((i) => { const gap = box(timeOf(i.closest('.sl-row'))).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
+        times: spread(rows.map((r) => box(timeOf(r)).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
     }), 15000, 300);
     check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.bg].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
-      'the envelopes of unread rows stand in one column right before the times, whatever the title, and the times of all rows end at the same place at the right', mails);
+      'the orange dots of unread rows stand in one column right before the times, whatever the title, and the times (or Needs input) of all rows end at the same place at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
-      'and the icons of the two rows open somewhere else stay in one column, whether or not the row has an envelope', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the filter button partly or wholly out of view. No row is hovered or picked from the keyboard (the blue-tinted row is the one open in this window). ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
+      'and the icons of the two rows open somewhere else stay in one column, whether or not the row has an orange dot', mails);
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the filter button partly or wholly out of view. No row is hovered or picked from the keyboard (the blue-tinted row is the one open in this window). ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small orange dot just before the time, and the three dots are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its orange dot, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
     await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
-    check(!!await until(() => sl.evaluate(() => document.querySelectorAll('.sl-row .sl-unread svg').length === 1), 15000, 300), 'and once they are read again, only the first keeps its envelope');
+    check(!!await until(() => sl.evaluate(() => document.querySelectorAll('.sl-row .sl-unread-dot').length === 1), 15000, 300), 'and once they are read again, only the first keeps its orange dot');
 
     const crowned = (on) => Promise.all([patch('sl-run', { steward: on }), src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt, on)]),
       src('return src.setOther(arg[0], arg[1]);', ['opencode', slOpenCode(slAt, on)])]);
@@ -2941,12 +2971,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!over.length, 'in a narrow side bar every row still fits, its title cut short', over);
     const narrowMail = await sl.evaluate((t) => {
       const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
-      const i = r && r.querySelector('.sl-unread svg'), time = r && r.querySelector('.sl-time');
+      const i = r && r.querySelector('.sl-unread-dot'), time = r && r.querySelector('.sl-time');
       if (!i) return null;
       const b = i.getBoundingClientRect(), rb = r.getBoundingClientRect(), tb = time.getBoundingClientRect();
       return { width: Math.round(b.width), inRow: b.left >= rb.left && tb.right <= rb.right + 0.5, beforeTime: b.right <= tb.left + 0.5 };
     }, SLT.unread);
-    check(!!narrowMail && narrowMail.width >= 14 && narrowMail.inRow && narrowMail.beforeTime, 'and the envelope stays whole, right before the time', narrowMail);
+    check(!!narrowMail && narrowMail.width === 8 && narrowMail.inRow && narrowMail.beforeTime, 'and the unread dot stays whole, 8 px wide, right before the time', narrowMail);
     /* Quiet for three weeks has a worktree badge and a count of processes, more than fits beside its title here. */
     const narrowMarks = await slMarkStates();
     const narrowWeeks = narrowMarks.find((s) => s.title === SLT.weeks);
@@ -2963,7 +2993,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const rowFit = await sl.evaluate(() => { const r = document.querySelector('.sl-new-row').getBoundingClientRect(), t = document.querySelector('.sl-new-temp').getBoundingClientRect();
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the envelope of Review archive sweep right before it, whole from left to right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow. Review archive sweep may be the last row in view, cut across by the bottom edge of the list.' }, sidebarBox());
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the orange dot of Review archive sweep right before it, whole from left to right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow. Review archive sweep may be the last row in view, cut across by the bottom edge of the list.' }, sidebarBox());
     /* A fork's title as Claude Code writes it, far too long for the narrow list. */
     const forkTitle = `${SLT.quiet}, with a title far too long for a narrow side bar (fork)`;
     await patch('sl-quiet', { title: forkTitle });
@@ -3491,7 +3521,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].filter((r) => r.offsetParent);
       const box = (e) => e.getBoundingClientRect();
       const spread = (xs) => (xs.length ? Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10 : null);
-      const mails = rows.map((r) => r.querySelector('.sl-unread svg')).filter(Boolean);
+      const mails = rows.map((r) => r.querySelector('.sl-unread-dot')).filter(Boolean);
       const pins = rows.map((r) => r.querySelector('.sl-pinned:not(.sl-hidden)')).filter(Boolean);
       return { unread: mails.map((m) => m.closest('.sl-row').querySelector('.sl-title').textContent), mails: spread(mails.map((m) => box(m).left)),
         beforeTime: mails.every((m) => { const gap = box(m.closest('.sl-row').querySelector('.sl-time')).left - box(m).right; return gap >= -0.5 && gap <= 8; }),
@@ -3500,15 +3530,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     });
     const pinMail = await until(async () => { const c = await mailCols(); return c.unread.includes(SLT.quiet) && c.unread.includes(SLT.unread) && c; }, 8000, 300) || await mailCols();
     check(pinMail.unread.includes(SLT.quiet) && pinMail.unread.includes(SLT.unread) && pinMail.mails <= 1 && pinMail.beforeTime && pinMail.pinFirst,
-      'a pinned row with a reply not read has its envelope after its pin and right before the time, in line with the other envelopes', pinMail);
-    check(pinMail.pins === 3 && pinMail.pinSpread <= 1, 'and the pinned rows without an envelope keep room for one, so that the three pins stay in one column', pinMail);
+      'a pinned row with a reply not read has its orange dot after its pin and right before the time, in line with the other dots', pinMail);
+    check(pinMail.pins === 3 && pinMail.pinSpread <= 1, 'and the pinned rows without an orange dot keep room for one, so that the three pins stay in one column', pinMail);
     await sleep(300);
-    await look('sessions-pinned-unread', { expect: `The list, scrolled so that ${SLT.unread} and the three pinned rows are in view, the pointer on none of them. ${SLT.unread} (not pinned) has a small envelope right before its time. ${SLT.quiet} is pinned and has a reply not read: its purple pin, its envelope and its time, the envelope in line with the envelope of ${SLT.unread}. ${SLT.month} and ${SLT.weeks} are pinned with no envelope: a blank as wide as an envelope between the pin and the time, so that all three purple pins stand in one column.` },
+    await look('sessions-pinned-unread', { expect: `The list, scrolled so that ${SLT.unread} and the three pinned rows are in view, the pointer on none of them. ${SLT.unread} (not pinned) has a small orange dot right before its time. ${SLT.quiet} is pinned and has a reply not read: its purple pin, its orange dot and its time, the dot in line with the dot of ${SLT.unread}. ${SLT.month} and ${SLT.weeks} are pinned with no orange dot: a blank as wide as a dot between the pin and the time, so that all three purple pins stand in one column.` },
       sidebarBox());
     await patch('sl-quiet', { unseen: false });
     check(!!await until(() => sl.evaluate((ts) => [...document.querySelectorAll('.sl-row')].filter((x) => ts.includes(x.querySelector('.sl-title').textContent))
       .every((r) => getComputedStyle(r.querySelector('.sl-mail')).display === 'none'), [SLT.quiet, SLT.month, SLT.weeks]), 8000, 300),
-    'and once it is read, no pinned row keeps room for an envelope');
+    'and once it is read, no pinned row keeps room for an orange dot');
     await slChoose('pinned');
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
     const pinChoice = await slChoices();
@@ -3560,8 +3590,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slRowLoc(SLT.cc).click({ modifiers: ['ControlOrMeta'] });
     await slRowLoc(SLT.cc).click({ button: 'right' });
     const many = await slMenu();
-    check(!!many && many.includes('Archive 2 Conversations') && many.includes('New Group from 2 Conversations'),
-      'Ctrl or Cmd and a click selects several conversations, of any agents, and the menu acts on them all', many);
+    check(!!many && many.includes('Archive') && many.includes('New Group from Conversations') && !many.some((x) => /\d/.test(x))
+      && !['Rename', 'Title Color', 'Copy Session ID', 'Switch to Session', 'Resume Session', 'Open in Tab', 'Open in Sidebar', 'Open in Agent Tower Chat'].some((x) => many.includes(x)),
+      'Ctrl or Cmd and a click selects several conversations, of any agents, and the menu acts on them all: no counts, and no item for one conversation', many);
+    await look('sessions-several-menu', { pointer: true, expect: 'Two rows of the Conversations list selected and a right-click menu over them with items for the selection alone, such as Pin, New Group from Conversations, Mark as Unread, Archive and Delete...: no Open in Tab, Open in Sidebar, Rename, Title Color, Copy Session ID or Fork Conversation, and no counts in the items.' }, sidebarBox());
     await slClose();
     await page.keyboard.press('Escape');
     check(!!await until(() => sl.evaluate(() => !document.querySelector('.sl-row.sl-selected')), 5000, 200), 'and Esc clears the selection');
@@ -3623,7 +3655,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
     const envelope = (section) => sl.evaluate(([t, sec]) => [...document.querySelectorAll(`.sl-section[data-key="${sec}"] .sl-row`)]
-      .some((r) => r.querySelector('.sl-title').textContent === t && !!r.querySelector('.sl-unread svg')), [SLT.quiet, section]);
+      .some((r) => r.querySelector('.sl-title').textContent === t && !!r.querySelector('.sl-unread-dot')), [SLT.quiet, section]);
     const markUnread = async () => {
       await slRowLoc(SLT.quiet, 'archived').click({ button: 'right' });
       await slMenu();
@@ -4980,7 +5012,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         'with a Codex conversation in front, the panel gives it its own list to tick, and does not send the user to the Supervisor box first', ownList);
       const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
       check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
-      const box = await f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      /* The box offers only the conversations counted as open, and the one in front was opened last: it is read once it
+         offers all three, or as it stands after a few seconds. */
+      const readBox = () => f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
+      const box = (await until(async () => { const b = await readBox(); return b && b.all.length >= 4 ? b : null; }, 10000, 300)) || await readBox();
       check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
         && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
       'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
@@ -5008,6 +5043,24 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
+      /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
+         or below the mark, as Claude Code Plus's panel shows it; the mark carries no native title, and moving off takes the
+         box away. */
+      await f.hover('li.row .role.lead');
+      const tip = await until(() => f.evaluate(() => {
+        const b = document.querySelector('[data-sup-why]'), lead = document.querySelector('li.row .role.lead');
+        if (!b || !lead) return null;
+        const r = b.getBoundingClientRect(), l = lead.getBoundingClientRect(), s = getComputedStyle(b);
+        return { text: b.textContent, why: lead.dataset.why, title: lead.getAttribute('title'), bg: s.backgroundColor, border: s.borderTopStyle,
+          clear: r.bottom <= l.top + 0.5 || r.top >= l.bottom - 0.5, shown: r.width > 0 && r.height > 0 };
+      }), 5000, 200);
+      check(!!tip && tip.shown && tip.text === tip.why && /^This supervisor leads it/.test(tip.text) && tip.title === null && tip.bg !== 'rgba(0, 0, 0, 0)'
+        && tip.border === 'solid' && tip.clear,
+      'pointing at Lead shows its explanation in a box of the hover colours beside the mark, with no native title on it', tip);
+      await look('supervisor-panel-hover', { expect: 'The same Supervisor view with the pointer on the orange Lead of Port the parser: a small box with a thin border, in the theme\'s hover colours, sits just above or below Lead and reads This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it, wrapped over a few lines; the rest of the panel is as before.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.hover('.who');
+      check(!!(await until(() => f.evaluate(() => !document.querySelector('[data-sup-why]')), 5000, 200)), 'and moving off takes the box away');
       /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:
          the panel moved beside the editor, the side bars closed, and narrowed by dragging the edge between the editor
          and it. At every width the title is whole, the heading's words being narrower than the panel, and the two
@@ -5894,7 +5947,7 @@ exports.handle = (method, p, fake) => {
     const cxNotes = () => call(`await vscode.window.showTextDocument(vscode.Uri.file(${JSON.stringify(path.join(CXW, 'notes.txt'))}), { preview: false }); return true;`);
     /* The session list's rows as its page holds them. */
     const cxRows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
-      unread: !!r._row.unread, color: r._row.color || '', archived: !!r._row.archived, envelope: !!r.querySelector('.sl-unread svg') }))).catch(() => []);
+      unread: !!r._row.unread, color: r._row.color || '', archived: !!r._row.archived, envelope: !!r.querySelector('.sl-unread-dot') }))).catch(() => []);
     const cxRow = async (id) => (await cxRows()).find((r) => r.s === 'codex' && r.id === id) || null;
     const cxRowWait = (id, fn, ms = 20000) => until(async () => { const r = await cxRow(id); return r && fn(r) ? r : null; }, ms, 300);
     /* A hover box of the session list's page stays up when the pointer leaves the page by a jump, so before a picture of
@@ -6174,10 +6227,9 @@ exports.handle = (method, p, fake) => {
       check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
     });
   }
-  agentHostWatching = false;
-  await agentHostWatch;
+  await agentHostWatch.stop();
   if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
   await shut();
 }
 
-module.exports = { run, LOOK_SETTINGS };
+module.exports = { run, putBackLimit, LOOK_SETTINGS };

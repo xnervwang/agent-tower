@@ -29,6 +29,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Claude Code wordmark
+
+chat/images/claude-code-wordmark.svg is the "Claude Code" wordmark drawn at the top of an empty conversation
+in Anthropic's Claude Code extension for Visual Studio Code (anthropic.claude-code, version 2.1.347, webview/index.js),
+its paths unchanged, its orange given as the colour the extension names for it (#D97757) and its letters drawn in
+currentColor where the extension uses its foreground colour. Claude, Claude Code and the Claude logo are trademarks
+of Anthropic, PBC; the wordmark is shown to mark Claude Code conversations as Claude Code's own panel does.
+
 Codicons
 
 node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code,
@@ -81,3 +89,9 @@ schemas/claude-code-settings.json is the schema for Claude Code's settings files
 was taken at. VS Code checks .claude/settings.json and Claude Code's other settings files against it. It is licensed
 under the Apache License 2.0, whose text and the project's NOTICE are packed as schemas/LICENSE.txt and
 schemas/NOTICE.txt.
+
+Claude Code hooked arrow
+
+The hooked arrow that chat/media/chat.css (--wrap-mark) and chat/media/command-lines.css (--cc-goes-on-sign) hold, the
+mark before a wrapped or continued line, is the --app-wrap-mask / --goes-on-sign drawing from webview/newLook.css in the
+Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.

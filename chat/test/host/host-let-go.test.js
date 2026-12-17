@@ -330,3 +330,64 @@ test('the history page given `answer` sends the page\'s answers to a permission 
   await assert.rejects(q.respond('p1', 'allow'), (e) => e.message === REFUSED, 'without `answer` the page answers nothing');
   assert.equal(typeof q.conversation.respondQuestion, 'undefined');
 });
+
+test("the turn of a conversation the background process has is stopped, sent a message and has a call moved there, under the key its peek gave, without attaching to it", async () => {
+  const key = `claude:${A}`;
+  const h = hostOf({ answer: { outcome: 'later', state: 'working' }, events: [{ type: 'userMessage', text: 'hi', at: 1 }], key,
+    replies: { abort: true, send: { end: { type: 'turnEnd', reason: 'endTurn' } }, runInBackground: 'moved' } });
+  const lg = createHostLetGo(h.deps);
+  assert.equal(lg.takes(A), false, 'nothing is known of its key before its peek');
+  assert.equal(await lg.act(A, 'abort', { requestId: 'x' }), true);
+  assert.equal(lg.takes(A), true, 'its peek gave a key');
+  assert.deepEqual(await lg.act(A, 'send', { text: 'Reply queued.', extra: { images: [] }, op: 'op1', key: 'other' }), { end: { type: 'turnEnd', reason: 'endTurn' } });
+  assert.equal(await lg.act(A, 'runInBackground', { toolId: 'call-1' }), 'moved', "the host's own answer comes back");
+  assert.deepEqual(h.asked, [['peek', { id: A }], ['abort', { key }], ['send', { key, text: 'Reply queued.', extra: { images: [] }, op: 'op1' }],
+    ['runInBackground', { key, toolId: 'call-1' }]], 'only the fields the host takes go with each, under the key of its peek; nothing attaches to the conversation');
+  await assert.rejects(lg.act(A, 'attach', {}), /no such request/, 'only the three are taken');
+  h.replies.send = null;
+  await assert.rejects(lg.act(A, 'send', { text: 'x' }), (e) => e.message === NO_HOST && e.code === 'noHost', 'with no host to take it, it fails and says so');
+  const gone = Object.assign(new Error('The conversation is not open in the conversation host.'), { code: 'notOpen' });
+  const refusing = createHostLetGo({ ...h.deps, ask: async (method) => { if (method === 'peek') return { key, events: [] }; if (method === 'send') throw gone; return null; } });
+  await assert.rejects(refusing.act(A, 'send', { text: 'x' }), (e) => e.code === 'notOpen', "the host's own refusal comes back as it is");
+
+  const old = hostOf({ answer: { outcome: 'later', state: 'working' }, events: [], replies: { abort: true } });
+  const olg = createHostLetGo(old.deps);
+  await assert.rejects(olg.act(A, 'abort', {}), (e) => e.code === 'noKey' && e.message === NO_KEY, 'one whose peek gives no key takes nothing');
+  assert.equal(olg.takes(A), false);
+});
+
+test("while a turn runs or waits for an answer in the background process, the tab's history page has its message box in use and does what it asks there; with work in the background alone it does not", async () => {
+  const events = [{ type: 'userMessage', text: 'Wait a minute.', at: 1 }];
+  const h = hostOf({ answer: { outcome: 'later', state: 'working' }, events, key: `claude:${A}`, replies: { abort: true } });
+  const letGo = createHostLetGo(h.deps);
+  const kept = [];
+  const s = tabSetup(h);
+  s.provider.deps.backgroundAct = (id, method, params) => letGo.act(id, method, params);
+  s.provider.deps.backgroundTakes = (id) => letGo.takes(id);
+  s.provider.deps.backgroundLater = (id, text, extra) => kept.push([id, text, extra]);
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  const v = s.views[0];
+  assert.deepEqual(v.banners[0], { text: WORDS.working, retry: true, busy: false, live: true }, 'a turn there: the box is in use');
+  assert.equal(await v.held.act('abort', {}), true, "the page's Stop goes to the background process");
+  assert.equal(typeof v.held.takes, 'function');
+  await v.held.read();
+  assert.equal(v.held.takes(), true);
+  v.held.later('Reply later.', {});
+  assert.deepEqual(kept, [[A, 'Reply later.', {}]], 'a message it did not take is kept for this conversation');
+  s.watches[0].on.changed({ state: 'waiting', words: WORDS.waiting });
+  assert.equal(v.banners.at(-1).live, true, 'waiting for an answer there, its turn still runs');
+  s.watches[0].on.changed({ state: 'background', words: WORDS.background });
+  assert.deepEqual(v.banners.at(-1), { text: WORDS.background, retry: true, busy: false }, 'work in the background alone: out of use, as before');
+
+  const b = hostOf({ answer: { outcome: 'later', state: 'background' }, events, key: `claude:${A}` });
+  const sb = tabSetup(b);
+  sb.provider.deps.backgroundAct = () => true;
+  await sb.provider.resolveCustomEditor(sb.provider.openCustomDocument(uriOf(A)), control.panel());
+  assert.deepEqual(sb.views[0].banners[0], { text: WORDS.background, retry: true, busy: false }, 'one with work in the background alone opens with its box out of use');
+
+  const plain = hostOf({ answer: { outcome: 'later', state: 'working' }, events });
+  const sp = tabSetup(plain);
+  await sp.provider.resolveCustomEditor(sp.provider.openCustomDocument(uriOf(A)), control.panel());
+  assert.deepEqual([sp.views[0].banners[0].live, sp.views[0].held.act], [undefined, undefined], 'a window that cannot reach the turn there keeps the box out of use');
+});

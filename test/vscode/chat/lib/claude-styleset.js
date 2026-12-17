@@ -39,6 +39,8 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
@@ -162,7 +164,9 @@ function readPlaces() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether card `x.card` is as wide as the message box and over it, the box 16px from the page's sides or centred in a
    page wider than its 1280px. */
 const onBox = (x) => {
@@ -172,6 +176,7 @@ const onBox = (x) => {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -210,6 +215,9 @@ async function run(t) {
     }, 30000, 300);
     const answerFirst = async () => {
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision]').first().click();
+      /* The pointer leaves the answer it pressed: the next card's lit answer can come up under it and be measured
+         under the pointer rather than as it is lit. */
+      await pointerAway(page, f, until);
       await until(async () => !(await f.evaluate(readCard, false)) || null, 15000, 200);
       await sleep(300);
     };
@@ -323,7 +331,7 @@ async function run(t) {
     const ask = await until(() => f.evaluate(readCard, true), 30000, 300);
     if (check(!!ask, 'the turn asks two questions', ask)) {
       await f.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await inThemes('the question card', async (name, want) => {
         const x = await f.evaluate(readCard, true);
         check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),

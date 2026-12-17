@@ -19,6 +19,8 @@
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 /* The middling grey the theme's text colour is made. */
 const GREY = '#8c8c8c';
@@ -60,7 +62,9 @@ function blurBox() {
 }
 
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
-const near = (a, b) => Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* The checks of one theme's lines `r`, named by `tag`; `grey` when the theme's text colour is the middling grey, so that
    the panel's lines are not the grey's. */
@@ -79,6 +83,7 @@ function linesAre(check, r, tag, grey) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const conf = (key) => call('return vscode.workspace.getConfiguration("workbench").inspect(arg).globalValue;', key);
   const put = (key, value) => call(`await vscode.workspace.getConfiguration("workbench").update(arg[0], arg[1] === null ? undefined : arg[1], vscode.ConfigurationTarget.Global);
@@ -118,7 +123,7 @@ async function run(t) {
     const darkGrey = await settled('dark', GREY) || await f.evaluate(readLines);
     check(!!darkGrey && darkGrey.fg === GREY, `the theme's text colour is ${GREY}`, darkGrey && darkGrey.fg);
     linesAre(check, darkGrey, 'dark, grey text', true);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-hairline-01-dark-grey', { features: ['claude-hairline'], part: C.EDITOR,
       expect: 'An empty Claude Code conversation in a tab, a dark theme whose text is a middling grey: the header at the top with a thin faint line under it across the page, and the message box at the foot with a faint edge a little stronger than that line, both a light grey rather than a dim one. Not: no line under the header, a box with no edge, or a line or edge so dark that it is hard to see on the dark page.' });
 
@@ -130,7 +135,7 @@ async function run(t) {
       const lit = await settled('light', GREY) || await f.evaluate(readLines);
       linesAre(check, lit, 'light, grey text', true);
       check(!!lit && !!darkGrey && !sameInk(lit.got.hairline, darkGrey.got.hairline), "the light theme's hairline is not the dark theme's", { light: lit && lit.got.hairline, dark: darkGrey && darkGrey.got.hairline });
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('claude-hairline-02-light-grey', { features: ['claude-hairline'], part: C.EDITOR,
         expect: 'The same empty conversation in a light theme whose text is a middling grey: a thin faint grey line under the header and a faint grey edge round the message box, a little darker than the line. Not: no line under the header, a box with no edge, or a line or edge so pale that it is lost on the white page.' });
     }
@@ -144,7 +149,7 @@ async function run(t) {
       const high = await settled(theme) || await f.evaluate(readLines);
       linesAre(check, high, theme === 'hc' ? 'high contrast' : 'light high contrast', false);
       if (theme === 'hc') {
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('claude-hairline-03-high-contrast', { features: ['claude-hairline'], part: C.EDITOR,
           expect: 'The same empty conversation in a dark high contrast theme: the line under the header and the message box\'s edge both in the contrast border\'s colour, as bright as the other edges of the window. Not: a faint grey line or edge, or none.' });
       }

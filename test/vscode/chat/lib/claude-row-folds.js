@@ -17,6 +17,7 @@
  * back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-folds] Raise the level and add the second file.';
 /* How far two lengths may be apart and still be the same. */
@@ -95,7 +96,7 @@ async function run(t) {
   const { f } = conv;
   const row = (tool) => f.evaluate(readRow, tool);
   const rowWhen = (tool, pred, ms = 15000) => until(async () => { const x = await row(tool); return pred(x) ? x : null; }, ms, 200);
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   const fold = () => C.tap(f, '#log .permission:not(.settled) button.perm-fold');
   const headOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head`;
   const nameOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head .tool-name`;
@@ -111,7 +112,7 @@ async function run(t) {
     // RF1. The card folded to its title: the row opens by itself on its change, its count and its arrow at its right.
     await fold();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
-    check(opened(open1) && open1.title === 'Hide the input and result', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down', open1);
+    check(opened(open1) && open1.title === '', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down, no hover on its head', open1);
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
     check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });

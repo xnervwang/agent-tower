@@ -5,29 +5,33 @@
 'use strict';
 /*
  * The foot of a command's output box on a Claude Code page once the box shows the whole output, after its count of
- * more lines or Show more, as the Claude Code panel's new look has it (media/claude-out-fold.css draws its arrow):
+ * more lines or Show more, where no other fold of the page draws one: a short listing's output and a failed command's,
+ * as the Claude Code panel's new look has it (media/claude-out-less.css draws its arrow). The fold over the middle of
+ * an output has ClaudeOutTail's Show less, a long listing's has ClaudeOutLines.less's.
  *
- *   foot    the box's button says Show less, its arrow pointing up, with Open in editor at its right (`out-less`)
- *   press   Show less folds the box again, back to its count of more lines, or to Show more while a line of it is cut
+ *   foot    the box's button says Show less, its arrow pointing up, with Open in editor at its right (`out-foot-less`)
+ *   fold    Show less folds the box again, back to its count of more lines, or to Show more while a line of it is cut
  *           short; the button keeps the focus, and the log is scrolled by as much as the box shrank, so that the
- *           button stays where it was in the view. Taken from the keyboard, either way, the button is then scrolled
- *           into the view if it left it.
+ *           button stays where it was in the view. Taken from the keyboard, the button is then scrolled into the view
+ *           if it left it.
+ *   shown   once the page has shown the whole output: the button, now Show less, keeps the focus, and is scrolled into
+ *           the view if a key pressed it
  *   holds   a held Enter or Space on the button does not fold and unfold the box again with each repeat
  *
  * The page's button (chat.js entry.outMore) is the same element in each of its states, so the focus stays on it.
- * The page loads it as window.ClaudeOutFold.
+ * The page loads it as window.ClaudeOutLess.
  */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ClaudeOutFold = api;
+  else root.ClaudeOutLess = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   /* The words of the button under a box that shows the whole output, the class that marks it and that of its words. */
   const SHOW_LESS = 'Show less';
-  const LESS = 'out-less';
+  const LESS = 'out-foot-less';
   const WORDS = 'out-words';
 
-  /* Whether `button` is Show less. */
+  /* Whether `button` is this Show less. */
   const isLess = (button) => !!button && button.classList.contains(LESS);
 
   /*
@@ -55,23 +59,29 @@
   }
 
   /*
-   * A press of `button`, the foot's button of `entry`'s box, from the `keyboard` or not: `show(all)` has the page show
-   * the whole output or fold it. Show less folds it, its foot worked out at once, so that Show more is there for a box
-   * that still cuts a line, and the log `scroller` keeps the button where it was; any other press shows it all.
+   * A press of Show less, `button`, the foot's button of `entry`'s box, from the `keyboard` or not: `refold()` has the
+   * page fold the box; its foot is worked out at once, so that Show more is there for a box that still cuts a line, and
+   * the log `scroller` keeps the button where it was.
    */
-  function press(entry, button, keyboard, show, scroller) {
-    const less = isLess(button);
+  function fold(entry, button, keyboard, refold, scroller) {
     const top = button.getBoundingClientRect().top;
-    show(!less);
+    refold();
     /* The page's lines of a box (claude-out-lines.js), which measure whether one is cut short. */
     const lines = globalThis.ClaudeOutLines;
-    if (less && lines) lines.foot(entry);
+    if (lines) lines.foot(entry);
     if (button.hidden) return;
     button.focus({ preventScroll: true });
-    if (less && scroller) {
+    if (scroller) {
       const by = button.getBoundingClientRect().top - top;
       if (by) scroller.scrollBy({ top: by, behavior: 'instant' });
     }
+    if (keyboard) button.scrollIntoView({ block: 'nearest' });
+  }
+
+  /* `button` once the page has shown the whole output: the focus on it, and in the view after a key's press. */
+  function shown(button, keyboard) {
+    if (button.hidden) return;
+    button.focus({ preventScroll: true });
     if (keyboard) button.scrollIntoView({ block: 'nearest' });
   }
 
@@ -82,5 +92,5 @@
     });
   }
 
-  return { foot, press, holds, isLess, SHOW_LESS, LESS, WORDS };
+  return { foot, fold, shown, holds, isLess, SHOW_LESS, LESS, WORDS };
 }));

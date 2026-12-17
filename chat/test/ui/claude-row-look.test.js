@@ -6,7 +6,7 @@
 /*
  * The column and the call rows of a Claude Code or OpenCode page as the Claude Code panel's new look lays them out
  * (media/claude-row-look.css): the column's least margin 16px, an open request as wide as the message box, a call's row
- * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's in 400), and the arrow
+ * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's too), and the arrow
  * that opens a row in the row's flow only after words that fold its box, taking no room and showing only under the
  * pointer or the keyboard's focus on any other row; Open diff and Copy command take no room either and show only then,
  * before the state's words or the row's end. A Codex page keeps chat.css's rules.
@@ -82,9 +82,10 @@ test('an open request stays as wide as the message box: wider than the log\'s co
   /* chat.css's own value, a Codex page's, is the same sum for its log's right padding of 35px and the scrollbar. */
   assert.match(CHAT_CSS, /\nbody \{\n\s*--dock: 1280px;\n\s*--ask-w: min\(var\(--dock\), calc\(100% \+ 35px - var\(--page-side\) \+ var\(--sb, 0px\)\)\);/);
   assert.match(CHAT_CSS, /\n#log \{[^}]*\n\s*padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
-  /* For a page 393px wide whose log keeps the rail's 35px at its right, the scrollbar's 10px among them: the message box
-     and the request both 361px. */
-  const page = 393, edge = 16, room = 35;
+  /* The rail's room is its 35px beside the scrollbar. For a page 393px wide whose log keeps it at its right, the
+     scrollbar 10px: the message box and the request both 361px. */
+  assert.equal(decls(PAGE)['--rail-room'], 'calc(35px + var(--sb, 0px))');
+  const page = 393, edge = 16, room = 35 + 10;
   const column = page - edge - room;
   assert.equal(Math.min(1280, column + Math.max(0, room - edge)), page - 2 * edge);
 });
@@ -93,9 +94,9 @@ test('a call\'s row reaches 4px past its words at either side, as the panel\'s r
   assert.deepEqual(decls(`${PAGE} .tool-head`), { position: 'relative', 'margin-inline': '-4px', 'padding-inline': '4px' });
 });
 
-test('the words after a call\'s name are in weight 500, an MCP call\'s in 400, and those that are not a link in the panel\'s text colour', () => {
+test('the words after a call\'s name are in weight 500, an MCP call\'s too, and those that are not a link in the panel\'s text colour', () => {
   assert.equal(decls(`${PAGE} .tool:not(.other) > .tool-head .tool-summary`)['font-weight'], '500');
-  assert.equal(decls(`${PAGE} .tool.mcp-row > .tool-head .tool-summary`)['font-weight'], '400');
+  assert.ok(!SHEET_RULES.some((r) => r.selectors.some((s) => /\.mcp-row/.test(s)) && 'font-weight' in r.decls));
   assert.equal(decls(`${PAGE} .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link)`).color, 'var(--cc-primary, var(--at-ink-read))');
   /* The link's own colour (chat.css) is left alone. */
   assert.ok(!SHEET_RULES.some((r) => r.selectors.some((s) => /\.file-link(?!\))/.test(s.replace(/:not\(\.file-link\)/g, '')))));

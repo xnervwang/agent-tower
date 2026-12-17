@@ -1,0 +1,110 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code reply's Copy and Bookmark, its time line and its image, as the Claude Code panel's new look draws them
+ * with Claude Code Plus's time line (media/claude-reply-tail.css), for test/vscode/chat/run.js, on the stand-in claude
+ * program (lib/t3-replies-common.js). One turn, READY; in a dark and a light theme:
+ *   Copy and Bookmark   24x24 with a 16px icon, the first 5px left of the words, the second right after it with no gap,
+ *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row 22px high
+ *   time line           at the start of the words' line: its top on that line, the word starting after it, with the
+ *                       log 600px wide and again 500px wide (where it used to take a line of its own)
+ *   a heading first     a reply in the page starting with a heading has its time in the strong ink
+ *                       (var(--at-ink-strong)) with the heading's letter spacing, -0.18px for a level one heading
+ *   an image            4px corner
+ * The last two on a reply the page is given in its log for the check and takes out after; sizes to 0.5px. The theme and
+ * the channel setting are put back as they were.
+ */
+const common = require('./t3-replies-common');
+
+const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
+const EXPECT = { expect: 'The READY reply with Copy (two squares) and Bookmark under its words, the first icon under the start of READY, the two buttons touching; its time line on the same line as READY, READY after it. Not: the time on a line of its own, a gap between the buttons, a single-sheet copy icon.' };
+
+/* In the page, with the log `width` pixels wide (0: as it is): READY's buttons, time line and words, and a reply made
+   for the check that starts with a heading and holds an image. */
+function readTail(width) {
+  const log = document.getElementById('log');
+  const was = log.style.maxWidth;
+  if (width) log.style.maxWidth = `${width}px`;
+  const ink = (v) => { const p = document.createElement('div'); p.style.cssText = `position:absolute;visibility:hidden;color:var(${v})`; log.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
+  const reply = [...log.querySelectorAll(':scope > .msg.reply.tl')].filter((r) => r.querySelector(':scope > .reply-acts')).pop();
+  const out = { theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark', quiet: ink('--at-ink-quiet'), strong: ink('--at-ink-strong'), logWidth: log.clientWidth };
+  if (reply) {
+    const p = reply.querySelector(':scope > .md > p');
+    const meta = reply.querySelector(':scope > .meta');
+    const acts = reply.querySelector(':scope > .reply-acts');
+    let word = null;
+    const text = p && [...p.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (text) { const r = document.createRange(); r.setStart(text, 0); r.setEnd(text, 1); word = box(r); }
+    out.reply = { words: p ? p.textContent.trim() : '', p: box(p), word, meta: box(meta), metaFloat: meta ? getComputedStyle(meta).float : '',
+      acts: box(acts), buttons: [...acts.children].map((b) => ({ box: box(b), color: getComputedStyle(b).color, icon: box(b.querySelector('.codicon')) })) };
+  }
+  /* A reply that starts with a heading and holds an image, drawn by the page's own sheets. */
+  const made = document.createElement('div');
+  made.className = 'msg reply tl';
+  const part = (tag, cls, words) => { const e = document.createElement(tag); if (cls) e.className = cls; if (words) e.textContent = words; return e; };
+  const meta = part('div', 'meta');
+  meta.append(part('span', 'time', '8:00 AM'));
+  const md = part('div', 'md');
+  const para = part('p');
+  const img = part('img', 'reply-image');
+  img.width = 40;
+  img.height = 20;
+  para.append(img);
+  md.append(part('h1', '', 'Title'), para);
+  made.append(meta, md);
+  log.append(made);
+  const time = made.querySelector('.time');
+  out.made = { color: getComputedStyle(time).color, spacing: getComputedStyle(made.querySelector('.meta')).letterSpacing,
+    radius: getComputedStyle(made.querySelector('img')).borderTopLeftRadius };
+  made.remove();
+  log.style.maxWidth = was;
+  return out;
+}
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  await theme(THEMES[0][0]);
+  const c = await common.open(t, 'reply-tail');
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+  try {
+    await c.send('Reply with the single word READY');
+    check(!!(await c.ended('READY')), 'the stand-in answers a message', await c.state().catch(() => null));
+    for (const [name, tag] of THEMES) {
+      await theme(name);
+      const r = await until(async () => { const x = await c.f.evaluate(readTail, 0).catch(() => null); return x && x.theme === tag && x.reply && x.reply.p ? x : null; }, 20000, 200);
+      if (!check(!!r, `${tag}: READY's reply is drawn with Copy and Bookmark`, r)) continue;
+      const { reply } = r;
+      const [copy, mark] = reply.buttons;
+      check(reply.buttons.length === 2 && reply.buttons.every((b) => near(b.box.width, 24) && near(b.box.height, 24) && near(b.icon.width, 16)),
+        `${tag}: Copy and Bookmark are 24x24 with a 16px icon, as on the panel`, reply.buttons);
+      check(near(copy.box.left, reply.p.left - 5) && near(mark.box.left, copy.box.right),
+        `${tag}: Copy is 5px left of the words and Bookmark right after it with no gap (${(copy.box.left - reply.p.left).toFixed(1)}px, ${(mark.box.left - copy.box.right).toFixed(1)}px)`, reply);
+      check(reply.buttons.every((b) => b.color === r.quiet), `${tag}: Copy and Bookmark are in the quiet ink, ${r.quiet}`, reply.buttons);
+      check(near(reply.acts.height, 22), `${tag}: the row of Copy and Bookmark stays 22px high (${reply.acts.height.toFixed(1)}px)`, reply.acts);
+      for (const width of [0, 500]) {
+        const x = width ? await c.f.evaluate(readTail, width) : r;
+        const y = x.reply;
+        check(y.metaFloat === 'left' && y.word && y.meta && y.word.left >= y.meta.right - 0.5 && y.word.top < y.meta.bottom && y.meta.top < y.word.bottom,
+          `${tag}: with the log ${x.logWidth}px wide the time line is at the start of the words' line, READY after it`, y);
+      }
+      check(r.made.color === r.strong && r.made.spacing === '-0.18px', `${tag}: on a reply starting with a heading the time is in the strong ink with the heading's spacing`, r.made);
+      check(r.made.radius === '4px', `${tag}: an image in a reply has a 4px corner`, r.made);
+      await c.f.hover('#log .msg.reply.tl >> nth=-1');
+      if (tag === 'dark') await shot('claude-reply-tail-01-dark', EXPECT);
+      else await shot('claude-reply-tail-02-light', EXPECT);
+    }
+  } finally {
+    await c.close();
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+  }
+}
+
+module.exports = { run };

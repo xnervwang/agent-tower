@@ -147,7 +147,11 @@ test("a sub-agent's row keeps the shared row and box, with a button at its right
   p.paintItem(row, { kind: 'subagent', id: 's1', childId: 'th-9', title: 'Verify totals', status: 'running' });
   assert.equal(findIn(row.el, /\bcx-child-line\b/), null, 'no line of its own');
   assert.ok(box.box.children.includes(box.head), 'the shared box stays');
-  const b = findIn(box.head, /\bcx-child-open\b/);
+  /* A sub-agent that is an item of its own has the shared Agent row over its box, with the button on that row's head as
+     on a call's row. */
+  const rowHead = row.el.children.find((n) => /\btool-head\b/.test(n.className));
+  assert.ok(rowHead, 'it has the shared Agent row');
+  const b = findIn(rowHead, /\bcx-child-open\b/);
   assert.equal(b.tagName, 'BUTTON');
   assert.equal(b.getAttribute('aria-label'), 'Open Verify totals subagent');
   assert.equal(b.hidden, false);

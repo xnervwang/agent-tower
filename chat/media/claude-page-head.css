@@ -1,0 +1,201 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The header of a Claude Code conversation in a tab (src/ui/claude-page-head.js), as the Claude Code panel's new look
+   draws its own. 35px high over its hairline, 3px over and under its buttons (1px on a page at most 350px high, where it
+   is 31px high); the title's words start at the column's left edge (its button reaches 6px past them) and the last
+   button ends 7px past the column's right edge, the buttons 2px apart. Each button is a square of the words' size
+   times 1.1 and 6px, rounded to an even number, at least 28px, with corners of 6px; its mark is drawn in lines 1.25px
+   wide on a square of the words' size and 3px, rounded down to an even number, from 16 to 20px. Under the pointer, with
+   the keyboard's focus and while what it opens is open, a button takes a ghost button's fill and the strong ink; the
+   keyboard's ring is drawn 2px inside it. In a high contrast theme a dashed ring goes round a button under the pointer,
+   and an open one's fill has the hairline inside its edge.
+
+   The title is a button that renames the conversation (claude-page-head.js): its words in the strong ink and bold once
+   the conversation has a title; "Untitled" before that, drawn only under the pointer and with the keyboard's focus.
+   Under the pointer and with the keyboard's focus a pencil in the quiet ink follows the words. While the title is being
+   renamed its box takes the rest of the header, on the dark well in a dark theme, with the focus ring 2px inside it. */
+body:not([data-agent="Codex"]) #pageHead.cc-head {
+  --cc-head-button: max(28px, round(var(--vscode-chat-font-size, 13px) * 1.1 + 6px, 2px));
+  --cc-head-icon: max(16px, min(round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px), round(down, var(--vscode-chat-font-size, 13px), 2px));
+  height: auto;
+  min-height: 35px;
+  gap: 2px;
+  padding: 3px calc(max(var(--chat-edge), (100% - var(--dock)) / 2) - 7px) 3px calc(max(var(--chat-edge), (100% - var(--dock)) / 2) - 6px);
+  color: var(--cc-primary);
+}
+@media (max-height: 350px) {
+  body:not([data-agent="Codex"]) #pageHead.cc-head {
+    height: auto;
+    min-height: 31px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+}
+
+/* ---------- the title ---------- */
+
+#pageHead.cc-head .title-group {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 480px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-family: var(--at-page-font);
+}
+#pageHead.cc-head .title-group:focus-within {
+  background: var(--cc-ghost-hover);
+}
+#pageHead.cc-head .title-group:has(> .title-text:focus-visible) {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}
+#pageHead.cc-head .title-group.editing {
+  flex-grow: 1000;
+  background: var(--cc-well);
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}
+body.vscode-light #pageHead.cc-head .title-group.editing {
+  background: transparent;
+}
+body.vscode-high-contrast #pageHead.cc-head .title-group:has(> .title-text:enabled:not(:focus-visible)):hover {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+#pageHead.cc-head .title-text,
+#pageHead.cc-head .title-input {
+  box-sizing: border-box;
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  outline: none;
+  font: inherit;
+  unicode-bidi: plaintext;
+}
+#pageHead.cc-head .title-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  line-height: max(20px, 1.225em);
+  text-align: left;
+  color: inherit;
+  cursor: text;
+}
+#pageHead.cc-head .title-text:disabled {
+  cursor: default;
+}
+#pageHead.cc-head .title-text:not([data-named], :hover, :focus-visible) {
+  opacity: 0;
+}
+#pageHead.cc-head .title-text:disabled:not([data-named]) {
+  visibility: hidden;
+}
+#pageHead.cc-head .title-inner {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  unicode-bidi: plaintext;
+}
+#pageHead.cc-head .title-text[data-named] {
+  color: var(--cc-ink-strong);
+}
+#pageHead.cc-head .title-text[data-named] .title-inner {
+  font-weight: 600;
+}
+#pageHead.cc-head .title-edit {
+  display: none;
+  flex: none;
+  width: var(--cc-head-icon);
+  height: var(--cc-head-icon);
+  color: var(--cc-quiet);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pageHead.cc-head .title-group:hover .title-text:enabled .title-edit,
+#pageHead.cc-head .title-text:focus-visible .title-edit {
+  display: block;
+}
+#pageHead.cc-head .title-input {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.225em;
+  font-weight: 600;
+  color: var(--cc-ink-strong);
+}
+
+/* An OpenCode conversation's title is a heading (src/ui/claude-page-head.js heading()), its words where the title
+   button's start, 6px in from the header's padding. */
+body:not([data-agent="Codex"]) #pageHead.cc-head > .page-title {
+  padding-left: 6px;
+}
+
+/* ---------- the buttons ---------- */
+
+body:not([data-agent="Codex"]) #pageHead.cc-head .page-acts {
+  gap: 2px;
+  margin-right: 0;
+}
+body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn {
+  position: relative;
+  width: var(--cc-head-button);
+  height: var(--cc-head-button);
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--cc-primary));
+}
+body[data-ground]:not([data-agent="Codex"]) #pageHead.cc-head .head-btn {
+  color: var(--cc-primary);
+}
+body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:is(:hover:not(:disabled), :focus-visible, [aria-expanded="true"], [aria-pressed="true"]) {
+  background: var(--cc-ghost-hover);
+  color: var(--cc-ink-strong);
+}
+body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:active {
+  opacity: 0.8;
+}
+body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:is([aria-expanded="true"], [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1px var(--at-hairline);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+#pageHead.cc-head .head-mark {
+  flex: none;
+  width: var(--cc-head-icon);
+  height: var(--cc-head-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The bookmark is filled while the Bookmarks panel is open. */
+#pageHead.cc-head .head-mark .mark-fill {
+  display: none;
+  fill: currentColor;
+}
+#pageHead.cc-head .head-btn[aria-pressed="true"] .head-mark .mark-fill {
+  display: inline;
+}

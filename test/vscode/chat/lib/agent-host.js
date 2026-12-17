@@ -226,9 +226,10 @@ async function run(t) {
   check(!!away && closedRows.rows === 1 && stated(id) === 1 && afterHosts.length === 1 && hostNow.length === 1 && afterHosts[0].pid === hostNow[0].pid,
     'with its tab closed, after a reload the same host holds the conversation once with no window on it, its state file has one entry, and the list one row besides Recently closed',
     { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
-  /* The host keeps it, so the list does not count it closed (chat/src/host/session-source.js live). */
-  const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'live') && !r.some((x) => x.id === id && x.section === 'closed'), 20000);
-  check(!!liveRows, 'and as the host keeps it, its row has the stripe of a conversation running with no tab open, and it is not in Recently closed',
+  /* The host keeps it idle, so the list counts it closed from when its tab closed, as the Claude Code panel's
+     conversation is once its process leaves with the tab (src/session-list.js closedAt). */
+  const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);
+  check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row has the closed stripe',
     (liveRows || await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]));
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too

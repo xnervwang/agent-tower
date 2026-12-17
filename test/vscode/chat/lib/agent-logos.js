@@ -70,6 +70,8 @@ const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode
 const SOURCE = { claude: ['claude-code'], codex: ['codex'], opencode: ['opencode', 'opencode-plus'] };
 /* A drawing's path data, by which a picture of it is told. */
 const CLAUDE_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude.svg'), 'utf8'))[1];
+/* The first stroke of the Claude Code panel's drawn wordmark, which a Claude Code page's empty page shows. */
+const CLAUDE_WORDMARK_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'claude-code-wordmark.svg'), 'utf8'))[1];
 const CODEX_PATH = /<path\s+d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'codex.svg'), 'utf8'))[1];
 
 /* The data: URI the session list and the history list draw a packed logo file with (src/session-list-view.js logoUri). */
@@ -95,11 +97,13 @@ function settings(root) {
 
 /* What a chat page shows of its empty view: its agent, the wordmark's mark, and the rows under it with their marks. */
 function readEmpty() {
-  const mark = document.querySelector('#welcome .wordmark-mark');
+  const mark = document.querySelector('#welcome .wordmark-mark'), graphic = document.querySelector('#welcome .wordmark-graphic');
   const shown = (e) => !!e && getComputedStyle(e).display !== 'none';
   const drawn = (svg) => (svg ? [...svg.querySelectorAll(':scope > svg')].filter(shown).map((s) => s.innerHTML) : []);
   return { agent: document.body.dataset.agent || '', light: document.body.classList.contains('vscode-light'),
     mark: mark ? mark.innerHTML : '', markShown: drawn(mark),
+    graphic: graphic && shown(graphic) && graphic.getBoundingClientRect().width > 0 ? { label: graphic.getAttribute('aria-label') || '', html: graphic.innerHTML,
+      w: graphic.getBoundingClientRect().width, h: graphic.getBoundingClientRect().height } : null,
     rows: [...document.querySelectorAll('#recent .recent-row')].map((r) => { const m = r.querySelector('.recent-mark');
       return { agent: m ? m.getAttribute('data-agent') : '', title: (r.querySelector('.recent-title') || {}).textContent || '', drawn: drawn(m) }; }) };
 }
@@ -118,7 +122,7 @@ function readLook() {
   const textX = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r1(g.getBoundingClientRect().x); };
   const root = getComputedStyle(document.documentElement);
   const welcome = document.getElementById('welcome'), recent = document.getElementById('recent');
-  const name = document.querySelector('#welcome .wordmark-name'), head = document.querySelector('#recent .recent-head');
+  const name = document.querySelector('#welcome .wordmark-name, #welcome .wordmark-graphic'), head = document.querySelector('#recent .recent-head');
   const mark = document.querySelector('#welcome .wordmark'), pageHead = document.getElementById('pageHead'), form = document.getElementById('composer');
   const px = (e, k) => (e ? parseFloat(getComputedStyle(e).getPropertyValue(k)) || 0 : 0);
   const rows = [...document.querySelectorAll('#recent .recent-row')];
@@ -140,17 +144,45 @@ function readLook() {
 }
 
 /* How far a chat page keeps its parts from its sides: the page's width, the log's left padding, the right edge of the
-   log's column and the scrollbar's width, the edges of your message's row and of the reply's, the header's left
-   padding, and the message box's two edges. */
+   log's column and the scrollbar's width, the edges of your message's row and of the reply's, where the header's
+   title starts its words (inside the title button's padding on a page with the panel's header, inside the header's
+   padding where the title is not shown), and the message box's two edges. `vw` is the page's width as clientWidth rounds it and `width` as it is
+   laid out: in a window zoomed out, as on a macOS runner, a page is a whole number of device pixels wide, which is a
+   fraction of a CSS pixel more or less than clientWidth says; `dpr` the size of a device pixel in CSS pixels' terms. */
 function readSides() {
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r1(b.left), right: r1(b.right) }; };
   const log = document.getElementById('log'), head = document.getElementById('pageHead');
   const logRight = log ? r1(log.getBoundingClientRect().left + log.clientWidth - (parseFloat(getComputedStyle(log).paddingRight) || 0)) : 0;
-  return { body: document.body.className, vw: document.documentElement.clientWidth, logPad: log ? getComputedStyle(log).paddingLeft : '',
+  return { body: document.body.className, vw: document.documentElement.clientWidth, width: document.documentElement.getBoundingClientRect().width,
+    dpr: window.devicePixelRatio || 1, logPad: log ? getComputedStyle(log).paddingLeft : '',
     logRight, sb: log ? log.offsetWidth - log.clientWidth : 0,
     user: box(document.querySelector('#log .msg.user')), reply: box(document.querySelector('#log .msg.reply')),
-    headPad: head && head.getClientRects().length ? getComputedStyle(head).paddingLeft : null, composer: box(document.getElementById('composer')) };
+    headWords: headWords(head), composer: box(document.getElementById('composer')) };
+  function headWords(h) {
+    if (!h || !h.getClientRects().length) return null;
+    const inside = (e) => { const c = getComputedStyle(e); return r1(e.getBoundingClientRect().left + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.paddingLeft) || 0)); };
+    const title = h.querySelector('.title-text, .page-title');
+    return title && title.getClientRects().length ? inside(title) : inside(h);
+  }
+}
+
+/* Your message's words, its time, the page's strong ink and the theme's foreground, as a canvas paints them. */
+function readOwnInk() {
+  const paint = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const probe = (v) => { const e = document.createElement('span'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+  const words = document.querySelector('#log > .msg.user:not(.peer) .bubble'), time = document.querySelector('#log > .msg.user:not(.peer) .meta .time');
+  return { words: words ? paint(getComputedStyle(words).color) : null, time: time ? paint(getComputedStyle(time).color) : null,
+    strong: paint(probe('var(--at-ink-strong)')), fg: paint(probe('var(--vscode-foreground)')) };
+}
+
+/* An empty page's context ring, its share's dash and whether it is drawn, and the Focus view button's opacity while it
+   shows. */
+function readFoot() {
+  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn');
+  return { dash: fill ? fill.getAttribute('stroke-dasharray') : null, drawn: !!fill && getComputedStyle(fill).visibility === 'visible',
+    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, pressed: focus.getAttribute('aria-pressed') } : null };
 }
 
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
@@ -219,14 +251,17 @@ function readShort() {
   const probe = document.createElement('span');
   document.body.appendChild(probe);
   probe.style.color = 'var(--vscode-contrastBorder)';
-  const contrast = getComputedStyle(probe).color;
+  /* What a 1px line computes to on this page: zoomed out, as on a macOS runner, a border is drawn in whole device
+     pixels, 1px at level -2 coming to 1.44px. */
+  probe.style.borderTop = '1px dashed';
+  const contrast = getComputedStyle(probe).color, hair = getComputedStyle(probe).borderTopWidth;
   probe.remove();
   return { agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth, vh: window.innerHeight,
     chatFs: parseFloat(root.getPropertyValue('--vscode-chat-font-size')) || 13, cell: px(welcome, '--cell'), above: px(welcome, '--above-start'), late: px(welcome, '--late-offer'),
     welcome: box(welcome), words: box(words), wordmark: box(welcome && welcome.querySelector('.wordmark')), list,
     listShown: !!list && list.x < (box(words) || box(welcome)).right, formTop: r1(document.getElementById('composer').getBoundingClientRect().top),
     input: input ? { h: r1(input.getBoundingClientRect().height), scroll: input.scrollHeight, lh: parseFloat(getComputedStyle(input).lineHeight) || 0, pad: parseFloat(getComputedStyle(input).paddingTop) + parseFloat(getComputedStyle(input).paddingBottom) } : null,
-    send: sc ? { empty: send.classList.contains('empty'), style: sc.borderTopStyle, edge: sc.borderTopColor, width: sc.borderTopWidth, fill: sc.backgroundColor, opacity: sc.opacity } : null, contrast };
+    send: sc ? { empty: send.classList.contains('empty'), style: sc.borderTopStyle, edge: sc.borderTopColor, width: sc.borderTopWidth, fill: sc.backgroundColor, opacity: sc.opacity } : null, contrast, hair };
 }
 
 /*
@@ -495,14 +530,18 @@ async function run(t) {
           const e = await f.evaluate(readEmpty).catch(() => null);
           const fill = which === 'light' ? 'fill="black"' : 'fill="white"';
           const ok = (a, drawn) => drawn.length === 1 && drawn[0].includes(wantMark[a]) && (a !== 'codex' || drawn[0].includes(fill));
-          return e && e.light === (which === 'light') && ok(agent, e.markShown) && e.rows.length >= 3
+          /* A Claude Code page's wordmark is the panel's drawn one, read as Claude Code, 172 by 24 units drawn at the
+             wordmark's height; the other agents' are their mark beside their name. */
+          const own = agent === 'claude' ? !!e && !!e.graphic && e.graphic.label === 'Claude Code' && e.graphic.html.includes(CLAUDE_WORDMARK_PATH)
+            && e.graphic.html.includes('fill="#D97757"') && Math.abs(e.graphic.w / e.graphic.h - 172 / 24) < 0.05 : !!e && ok(agent, e.markShown);
+          return e && e.light === (which === 'light') && own && e.rows.length >= 3
             && e.rows.every((r) => ok(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
         }, 20000);
         const seen = empty || await f.evaluate(readEmpty).catch(() => null);
         check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is its packed logo, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
-          seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
+          seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), graphic: seen.graphic && { label: seen.graphic.label, w: seen.graphic.w, h: seen.graphic.h }, rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
-        const logo = agent === 'claude' ? 'the orange starburst of Claude Code\'s logo' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
+        const logo = agent === 'claude' ? 'Claude Code\'s drawn wordmark, the orange starburst followed by the letters "Claude Code" in the page\'s strong ink, with no separate serif name beside it' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
         await page.mouse.move(5, 5);
         await clear();
         const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo} followed by "${NAMES[agent]}" in large serif letters; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
@@ -524,7 +563,7 @@ async function run(t) {
     }, label);
     const bars = [
       ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'editor-title'],
-      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex in Side Bar', 'editor-title'],
+      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex Sidebar', 'editor-title'],
     ];
     for (const [where, ours, codex] of bars) {
       await setting('agentTower.chat.tabBarButton', where === 'tab' ? undefined : where);
@@ -640,6 +679,17 @@ async function run(t) {
         const place = placeOff(seen);
         check(!place.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vh : '?'} pixels high: the wordmark's top where the Claude Code panel puts its own`,
           { place, seen: seen && { vh: seen.vh, headBottom: seen.headBottom, above: seen.above, late: seen.late, welcome: seen.welcome, wordmark: seen.wordmark, chatFs: seen.chatFs } });
+        if (th === LOOK_THEMES[0]) {
+          /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
+             OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
+             off, at 0.6 of its opacity on the first two, as Claude Code Plus draws its button. */
+          const foot = await f.evaluate(readFoot).catch(() => null);
+          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share, as Codex Plus draws its meter', foot);
+          else {
+            check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
+            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.opacity === '0.6')), `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, at 0.6 of its opacity`, foot);
+          }
+        }
         if (!PICTURED.includes(`${agent} ${th.name}`)) continue;
         await page.mouse.move(5, 5);
         await clear();
@@ -658,6 +708,11 @@ async function run(t) {
         `empty look: a ${NAMES[agent]} page's wordmark stays where it is while the message box grows by three lines`,
         { box: before && tall && [before.formTop, tall.formTop], wordmark: before && tall && [before.wordmark, tall.wordmark] });
       await f.fill('#input', '').catch(() => {});
+      /* AL7c. A Claude Code page's wordmark as high as the panel's at two widths, a row of Recent sessions under the
+         pointer as the panel lights it, and the rows' times moving on (lib/claude-empty-page.js). */
+      if (agent === 'claude') {
+        await require('./claude-empty-page').run({ page, id, check, shot, until, lookTheme, themes: LOOK_THEMES, share, layout, pageOf, clear, markGroup, width: LOOK_WIDTH, slack: LOOK_SLACK });
+      }
 
       // AL7b. The same page in Dark 2026 on shorter pages, its group split under it: the words give way as the Claude
       // Code panel's do, Recent sessions cut away whole once it has no room (shortOff); with sixteen lines the box
@@ -739,13 +794,13 @@ async function run(t) {
           const ready = await until(async () => { const x = await g.evaluate(readShort).catch(() => null); return x && x.body.split(' ').includes(th.body) && x.send && x.send.empty ? x : null; }, 10000);
           const x = ready || await g.evaluate(readShort).catch(() => null);
           const s = x && x.send;
-          if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}), fill ${s.fill}, opacity ${s.opacity}`);
+          if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}, a 1px line ${x.hair}), fill ${s.fill}, opacity ${s.opacity}`);
           if (agent === 'codex') {
             check(!!s && s.empty && s.style !== 'dashed', `send button, ${th.name}: a Codex page's send button with nothing to send keeps its own edge`, x && x.send);
             continue;
           }
-          check(!!s && s.empty && s.style === 'dashed' && s.width === '1px' && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
-            `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast });
+          check(!!s && s.empty && s.style === 'dashed' && s.width === x.hair && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
+            `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast, hair: x.hair });
           if (agent !== 'claude') continue;
           await page.mouse.move(5, 5);
           await clear();
@@ -781,16 +836,31 @@ async function run(t) {
             return v && v.body.split(' ').includes(BODY[which]) && v.user && v.composer ? v : null;
           }, 15000);
           const v = sides || await g.evaluate(readSides).catch(() => null);
-          const side = v ? Math.max(16, (v.vw - 1280) / 2) : 16;
-          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= 0.5;
-          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; header padding ${v.headPad}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
-          check(!!v && !!v.user && !!v.composer && v.logPad === `${side}px` && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headPad === null || v.headPad === `${side}px`)
-            && at(v.composer.left, side) && at(v.vw - v.composer.right, side),
+          /* Each edge is laid out to a whole device pixel, so it may be as much as half of one from where it is meant
+             to be: half a CSS pixel, and more in a window zoomed out. A padding is laid out in 64ths of a device pixel
+             and reads back that close to what it is set to (15.9975px for 16px at level -2). */
+          const vw = v ? v.width : 0;
+          const side = v ? Math.max(16, (vw - 1280) / 2) : 16;
+          const near = v ? Math.max(0.5, 0.5 / v.dpr) : 0.5;
+          const at = (x, want) => typeof x === 'number' && Math.abs(x - want) <= near;
+          const pad = (x) => typeof x === 'string' && Math.abs(parseFloat(x) - side) < 0.05;
+          if (v && v.composer) console.log(`  note  page sides, ${agent} ${which}, ${v.vw}px: log padding ${v.logPad}; your message at ${v.user && v.user.left}, the reply at ${v.reply && v.reply.left}; the header's title at ${v.headWords}; message box ${v.composer.left} to ${v.composer.right} (${Math.round((v.vw - v.composer.right) * 10) / 10} from the right)`);
+          check(!!v && !!v.user && !!v.composer && pad(v.logPad) && at(v.user.left, side) && (!v.reply || at(v.reply.left, side)) && (v.headWords === null || at(v.headWords, side))
+            && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
-          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px, on a Claude Code
-             or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its right. */
-          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35);
-          check(!!v && !!v.user && at(v.logRight, v.vw - right) && at(v.user.right, v.vw - right) && (!v.reply || at(v.reply.right, v.vw - right)),
+          /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the
+             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its
+             right. */
+          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
+          if (agent !== 'codex') {
+            /* Your message's words in the strong ink, as its time is, as the Claude Code panel's new look writes a
+               message; in a dark or a light theme that is not the theme's foreground. */
+            const ink = await g.evaluate(readOwnInk).catch(() => null);
+            const eq = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+            check(!!ink && eq(ink.words, ink.strong) && eq(ink.words, ink.time) && (which === 'hc' || !eq(ink.words, ink.fg)),
+              `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page: your message's words in the strong ink, as its time${which === 'hc' ? '' : ', brighter or darker than the theme\'s foreground'}`, ink);
+          }
+          check(!!v && !!v.user && at(v.logRight, vw - right) && at(v.user.right, vw - right) && (!v.reply || at(v.reply.right, vw - right)),
             `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: your message and the reply end ${right}px from the page's right side, ${agent === 'codex' ? 'the log\'s right padding and its scrollbar' : 'the rail\'s room, as the Claude Code panel\'s margin there is narrower'}`, v);
           await page.mouse.move(5, 5);
           await clear();

@@ -1,0 +1,64 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, as the Claude Code
+   panel's new look draws its own, after chat.css, whose rules for them it replaces. A Codex page keeps chat.css's. */
+
+/* The wordmark as high as the panel's: 1.6 times the chat's text size, at most 11% of the page's width, and 1.9 times
+   it on a page at least 52 times the text size wide and 480px high, where the panel draws its own larger. The row of
+   the wordmark keeps the panel's 14px under it, so that what is under it moves down as the wordmark grows. Learn
+   Claude Code keeps chat.css's smaller wordmark over it. */
+body:not([data-agent="Codex"]) #welcome {
+  --wordmark-h: min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw);
+}
+@media (min-height: 480px) {
+  body:not([data-agent="Codex"]) #welcome {
+    --wordmark-h: clamp(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw),
+      (100vw - var(--vscode-chat-font-size, 13px) * 52 + 0.1px) * 999, var(--vscode-chat-font-size, 13px) * 1.9);
+  }
+}
+body:not([data-agent="Codex"]) #welcome .wordmark {
+  --wordmark: var(--wordmark-h);
+}
+/* A Claude Code page's wordmark is the panel's drawn one (chat-panel.js wordmarkOf), as high as the wordmark and as
+   wide as its drawing, its letters in the wordmark's strong ink as the panel has them in its own. */
+body:not([data-agent="Codex"]) #welcome .wordmark-graphic {
+  display: block;
+  flex: none;
+  width: auto;
+  height: var(--wordmark);
+}
+body:not([data-agent="Codex"]) #welcome .welcome-words > .wordmark {
+  margin-bottom: calc(var(--wordmark-h) + 14px - var(--wordmark));
+}
+
+/* A row of Recent sessions under the pointer on the panel's hover fill, the page's primary ink at 14% (11% in a light
+   theme), with its time in that ink. A high contrast theme keeps the page's hover fill, none in a dark one and the
+   list's in a light one, and draws a dashed 1px line of the focus colour inside the row's edge unless the keys have
+   put the focus on it. */
+body:not([data-agent="Codex"]) #recent .recent-row:hover {
+  --welcome-quiet: var(--welcome-ink);
+  background: color-mix(in srgb, var(--welcome-ink) 14%, transparent);
+}
+body.vscode-light:not([data-agent="Codex"]) #recent .recent-row:hover {
+  background: color-mix(in srgb, var(--welcome-ink) 11%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+
+/* The line under the wordmark at most 280px wide, as the panel's new look holds its own, so that it wraps where the
+   panel's does once the page is wider than that: "What to do first? Ask about this / codebase or we can start writing
+   code." on two lines rather than one. Its room at the page's sides stays chat.css's, and on a Claude Code page that of
+   claude-start-scroll.css, whose column is narrower than the page. */
+body:not([data-agent="Codex"]) #welcome .welcome-words > p {
+  max-width: min(280px, calc(100% - 40px));
+}
+body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p {
+  max-width: min(280px, calc(100% - 8px));
+}

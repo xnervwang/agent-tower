@@ -13,11 +13,14 @@
  *   the Bash of a long run of letters   its card has that view, its command's box held to 40% of it.
  *   the WebFetch of a long address      its card, which has no command, has the same view on the same page, and its
  *       address's box is held to 40% of it; on a page about three quarters as high, a view less by what the page is
- *       less; in Light Modern the same view and box as in Dark Modern.
+ *       less; in Light Modern again the view from that read's own page and the box from that view, and the blocks under
+ *       the card as high as laid out in Dark Modern (lib/claude-view-themes.js says why the two views are not compared
+ *       with each other).
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const { movedBlocks } = require('./claude-view-themes');
 const { VIEW } = require('../helper/stand-in-turns/claude-request-view');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -30,12 +33,14 @@ const PANEL_JUMP = 28 - 2;
 const LOWER = 0.75;
 
 /* In the page: the open request card's view as the card has it, the blocks the bar under the log shows in its flow,
-   each inside its edges in whole pixels as the panel's clientHeight gives them, and its command's or its address's box. */
+   each inside its edges in whole pixels as the panel's clientHeight gives them and as laid out, and its command's or
+   its address's box. */
 function readView() {
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find((c) => !c.hidden && c.getClientRects().length > 0);
   if (!card) return null;
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const blocks = [...document.getElementById('bottom').children].filter(inFlow).map((d) => ({ name: d.id || d.className, height: d.clientHeight }));
+  const blocks = [...document.getElementById('bottom').children].filter(inFlow)
+    .map((d) => ({ name: d.id || d.className, height: d.clientHeight, laid: d.getBoundingClientRect().height }));
   const boxOf = (e) => {
     if (!e || !e.getClientRects().length) return null;
     const s = getComputedStyle(e);
@@ -50,7 +55,9 @@ function readView() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel would give a card over its message box on page `x`. */
 const panelView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const round = (v) => Math.round(v * 100) / 100;
@@ -59,6 +66,7 @@ const capOf = (x, box) => x.viewSet * 0.4 + (box.full ? 0 : 1.85 * x.chat);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -114,8 +122,11 @@ async function run(t) {
     const fetched = await until(async () => (isFetch(await f.evaluate(readView)) ? true : null), 30000, 300);
     if (!check(!!fetched, 'the next request is the WebFetch of the long address, a card with no command', await f.evaluate(readView))) return;
     const y = await settled(isFetch);
-    check(near(y.viewSet, panelView(y)) && near(y.viewSet, x.viewSet),
-      `the card without a command has the same view, ${round(panelView(y))}px, not the page less the whole bar under the log`, { set: y.viewSet, command: x.viewSet, blocks: y.blocks });
+    /* Each card's view against its own page, and the blocks under the two cards compared, not the two views: two
+       readings rounded apart can differ by a pixel. */
+    const sameBlocks = movedBlocks(x.blocks, y.blocks);
+    check(near(y.viewSet, panelView(y)) && !sameBlocks.length,
+      `the card without a command has the same view, ${round(panelView(y))}px, not the page less the whole bar under the log`, { set: y.viewSet, command: x.viewSet, moved: sameBlocks, blocks: y.blocks });
     check(near(y.address.max, capOf(y, y.address)) && y.address.height <= y.address.max + 0.5,
       `its address's box is at most 40% of that view${y.address.full ? '' : ' and 1.85 lines'}, ${round(capOf(y, y.address))}px`, y.address);
     await shot('claude-request-view-01-dark', { features: ['claude-request-view'], part: EDITOR,
@@ -126,18 +137,29 @@ async function run(t) {
     const isLower = (z) => isFetch(z) && z.page < y.page - 20;
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
-    check(!!low && near(low.viewSet, panelView(low)) && near(y.viewSet - low.viewSet, y.page - low.page) && near(low.address.max, capOf(low, low.address)),
-      `on a page about ${LOWER * 100}% as high the card's view is less by what the page is less, and its address's box follows it`,
-      low ? { page: [y.page, low.page], view: [y.viewSet, low.viewSet], blocks: low.blocks, address: low.address } : await f.evaluate(readView));
+    /* The view comes from the log's and the bar's heights, each laid on whole screen pixels in a zoomed-out window: there
+       it may be off the panel's sum by a screen pixel for each. */
+    const nearSum = (a, b) => (PX > 1 ? typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 2 * PX : near(a, b));
+    const lowMoved = low ? movedBlocks(y.blocks, low.blocks) : null;
+    check(!!low && nearSum(low.viewSet, panelView(low)) && !lowMoved.length && near(low.address.max, capOf(low, low.address)),
+      `on a page about ${LOWER * 100}% as high the card's view is less by what the page is less, the blocks under it laid out as before, and its address's box follows it`,
+      low ? { page: [y.page, low.page], view: [y.viewSet, low.viewSet], moved: lowMoved, blocks: low.blocks, address: low.address } : await f.evaluate(readView));
     await layout(share, 1);
     await until(async () => { const z = await f.evaluate(readView); return z && z.page === y.page && near(z.viewSet, y.viewSet) ? z : null; }, 15000, 200);
 
-    /* Light Modern: the same view and the same box. */
+    /* Light Modern: the read held to its own page, and the theme to the blocks under the card, not the two views to each
+       other (lib/claude-view-themes.js). */
     await theme('Default Light Modern');
-    const lit = await until(async () => { const z = await f.evaluate(readView); return z && z.light && isFetch(z) && near(z.viewSet, panelView(z)) ? z : null; }, 15000, 200)
-      || await f.evaluate(readView);
-    check(!!lit && lit.light && near(lit.viewSet, y.viewSet) && near(lit.address.max, y.address.max),
-      'in Light Modern the card\'s view and its address\'s box are those of Dark Modern', lit && { view: [y.viewSet, lit.viewSet], max: [y.address.max, lit.address && lit.address.max] });
+    const keeps = (z) => !!z && z.light && isFetch(z) && near(z.viewSet, panelView(z)) && near(z.address.max, capOf(z, z.address)) && !movedBlocks(y.blocks, z.blocks).length;
+    const lit = await until(async () => { const z = await f.evaluate(readView); return keeps(z) ? z : null; }, 15000, 200) || await f.evaluate(readView);
+    const litFetch = !!lit && lit.light && isFetch(lit);
+    check(litFetch && near(lit.viewSet, panelView(lit)) && near(lit.address.max, capOf(lit, lit.address)),
+      `in Light Modern the card's view is again the one its page gives a card over its message box${litFetch ? `, ${round(panelView(lit))}px (${round(y.viewSet)}px in Dark Modern)` : ''}, and its address's box follows it`,
+      lit && { set: lit.viewSet, page: [y.page, lit.page], log: [y.log, lit.log], blocks: lit.blocks, address: lit.address });
+    const moved = litFetch ? movedBlocks(y.blocks, lit.blocks) : null;
+    check(litFetch && !moved.length,
+      `Light Modern lays out the blocks under the card as Dark Modern does, each as high within half a pixel${litFetch ? `: ${lit.blocks.map((b) => `${b.name} ${round(b.laid)}px`).join(', ')}` : ''}`,
+      { moved, dark: y.blocks, light: lit && lit.blocks });
     await shot('claude-request-view-02-light', { features: ['claude-request-view'], part: EDITOR,
       expect: `The same Claude Code chat tab ${WIDTH} pixels wide in Light Modern: the card over the message box asking to fetch the long address, its box about two fifths of the tab's height and scrolling, the answers under it inside the card, the message box under the card. Not: the card running under the message box.` });
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();

@@ -48,6 +48,14 @@ test('the sides: the whole file around an edit that is in it, else the changed p
   assert.equal(toolDiffSides(callOf('Bash', { command: 'ls' }).item, ''), null);
 });
 
+test('the sides of an edit you declined are what it asked for, not the file read now, which it left as it was', () => {
+  const edit = callOf('Edit', { file_path: '/w/a.js', old_string: 'let x = 1;', new_string: 'let x = 2;' }).item;
+  const declined = { ...edit, state: 'error', result: "The user doesn't want to proceed with this tool use." };
+  assert.deepEqual(toolDiffSides(declined, 'a\nlet x = 2;\nb\n'), { before: 'let x = 1;', after: 'let x = 2;', whole: false },
+    'the file holding its new text once does not make it the whole file');
+  assert.deepEqual(toolDiffSides(edit, 'a\nlet x = 2;\nb\n').whole, true, 'an edit that went through is the whole file');
+});
+
 test('the button is on an edit\'s or a write\'s row of a page other than Codex\'s, and asks the extension for that row', () => {
   const edit = callOf('Edit', { file_path: '/w/a.js', old_string: 'a', new_string: 'b' }).item;
   assert.equal(P.opensDiff(edit, 'Claude Code'), true);
@@ -56,7 +64,7 @@ test('the button is on an edit\'s or a write\'s row of a page other than Codex\'
   assert.equal(P.opensDiff({ ...edit, state: 'error' }, 'Claude Code'), false, 'an edit that failed changed nothing');
   assert.equal(P.opensDiff(callOf('Bash', { command: 'ls' }).item, 'Claude Code'), false);
   assert.match(PAGE, /if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\);/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);/);
 });
 
 test('the panel opens that change in VS Code\'s diff, named as Claude Code\'s panel names it', async () => {

@@ -56,6 +56,12 @@ function withModelChoice(inner, deps) {
     get waitingInput() { return inner.waitingInput; },
     get waitingKind() { return inner.waitingKind || ''; },
     get turnRunning() { return inner.turnRunning; },
+    /* Whether a message steered into the running turn has a userMessageTaken of its clientId once the program took
+       it there (src/engines/contract.js), for the window's receipt of a message it hands on (src/delivery-receipt.js). */
+    get steerSignal() { return inner.steerSignal === true; },
+    /* Whether a message that begins a turn has a userMessageTaken once its program takes it (Claude Code's and
+       OpenCode's), so that the same receipt waits for the program to take the message. */
+    get takenSignal() { return inner.takenSignal === true; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
     /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of
@@ -117,6 +123,7 @@ function withModelChoice(inner, deps) {
     },
     respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
     runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
+    commandOutput: (toolId) => (typeof inner.commandOutput === 'function' ? Promise.resolve().then(() => inner.commandOutput(toolId)) : Promise.resolve(null)),
     /* Only for an agent that can say what fills its context: the panel offers the breakdown when the conversation has
        contextUsage, and an agent without one (OpenCode) would answer null, which the box over the ring shows as a failure. */
     ...(typeof inner.contextUsage === 'function' ? { contextUsage: (o) => Promise.resolve().then(() => inner.contextUsage(o)) } : {}),
@@ -281,13 +288,15 @@ function withModelChoice(inner, deps) {
 /* What an answer to a permission request passes on to the conversation besides its decision (src/engines/contract.js
    respondPermission), from the options the chat page answered with: the call's input changed before it runs (a part of
    an edit accepted), where the second answer keeps its grant (`destination`, the place picked on Claude Code's card),
-   and that the user read the request's message to its end (`readToEnd`). null when it passes on none of them. */
+   that the user read the request's message to its end (`readToEnd`), and that a deny was given with Esc (`byEscape`,
+   on a Claude Code page). null when it passes on none of them. */
 function allowExtras(opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const out = {};
   if (o.input && typeof o.input === 'object' && !Array.isArray(o.input)) out.input = o.input;
   if (typeof o.destination === 'string' && o.destination) out.destination = o.destination;
   if (o.readToEnd === true) out.readToEnd = true;
+  if (o.byEscape === true) out.byEscape = true;
   return Object.keys(out).length ? out : null;
 }
 

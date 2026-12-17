@@ -61,7 +61,7 @@ test("every agent's page splits its code blocks into lines before the paths in t
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.code-line/, 'not only for the other pages');
 });
 
-test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head; Codex's scrolls in a box of its own", () => {
+test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head, scrolling in a box of its own", () => {
   assert.match(CSS, /\nbody \.md table \{\n\s*margin: 0\.85em 0 4px;\n\s*border: 1px solid oklab\(from var\(--at-bg\) 0\.32 a b \/ clamp\(0, \(0\.2 - l\) \* 99, 1\)\);\n\s*border-radius: 8px;\n\s*background: var\(--at-well\);\n\}/);
   assert.match(CSS, /\n\.md :is\(th, td\) \{\n\s*padding: 4px 7px;\n\s*border: none;/);
   assert.match(CSS, /\n\.md td \{\n\s*min-width: 2em;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
@@ -69,7 +69,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/, 'Codex\'s scrolling box stays; Claude Code\'s page has one too');
+  assert.match(PAGE, /\n    wrapTables\(target\);\n/, 'every agent\'s page has its scrolling box');
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table at the top of its box');
 });
 
@@ -89,7 +89,10 @@ test("a narrow message box on every agent's page puts the model over its buttons
   const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {'));
   assert.match(narrow, /^@container composer \(max-width: 400px\) or style\(--fit-lines: 1\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\s*body\[data-agent\] #tools \.ctx-pill \{\n\s*order: -2;\n\s*flex: 1 1 52px;\n\s*min-width: 52px;\n\s*\}\n\s*body\[data-agent\] #tools \.send-group \{\n\s*flex: 999999 1 54px;\n\s*min-width: 54px;\n\s*\}\n\}/);
   assert.doesNotMatch(CSS, /#tools \.mode-pick select \{\n\s*max-width: 0;/);
-  assert.doesNotMatch(read('media', 'codex-chrome.css'), /\.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too');
+  const codex = read('media', 'codex-chrome.css');
+  const iconOnly = codex.indexOf('\n@container tools (max-width: 440px) {\n');
+  const wide = iconOnly < 0 ? codex : codex.slice(0, iconOnly) + codex.slice(codex.indexOf('\n}\n', iconOnly) + 3);
+  assert.doesNotMatch(wide, /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too, but in a row no wider than 440px, where it shows only its icon as Codex does (codex-panel-apprw.test.js), and where the row has no room for them whole (codex-panel-idewidth.test.js)');
 });
 
 test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange; an OpenCode page and high contrast keep the theme's", () => {

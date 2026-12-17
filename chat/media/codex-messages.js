@@ -11,9 +11,10 @@
  * whose rows show Codex's card on hover, a message that set a goal (/goal <objective>) as its objective and one that
  * carries out the plan as "Yes, implement this plan", a plugin a message names as the plugin's icon and name, what went
  * with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for a paste
- * an older message sent as a file), and the message box's cards for a file or selection added from the editor. The
- * functions with no DOM are for the tests; create() gives the page (media/chat.js) what it calls. The page loads this
- * as window.CodexMessages before chat.js, and uses it only in a Codex conversation.
+ * a message sent as a file), and the message box's cards for a file or selection added from the editor and for a long
+ * paste that goes with the message as a file of its own. The functions with no DOM are for the tests; create() gives
+ * the page (media/chat.js) what it calls. The page loads this as window.CodexMessages before chat.js, and uses it only
+ * in a Codex conversation.
  */
 (function (root, factory) {
   const api = factory();
@@ -43,9 +44,17 @@
   const CODE_ICON = 'file-code';
   /* Codex's panel's words in its larger view of an image. */
   const CLOSE_IMAGE = 'Close image preview';
-  /* A long paste an older message sent as a file of its own: the file's name, and the words on its card (sentPasteCard). */
+  /* A paste this long goes with the message as a file, as in Codex's panel, under this name; a message that went with
+     one shows its card (sentPasteCard). */
+  const PASTE_ATTACH_CHARS = 5000;
   const PASTE_NAME = 'Pasted text.txt';
   const PASTE_TITLE = 'Pasted text';
+  const PASTE_SHOW = 'Show in text field';
+  const PASTE_ADDING = 'Adding pasted text…';
+  const PASTE_REMOVE = 'Remove pasted text attachment';
+  const PASTE_PREVIEW_CHARS = 80;
+  /* A paste longer than this can no longer be put back in the message box. */
+  const PASTE_RESTORE_MAX = 25000;
   /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
@@ -400,6 +409,22 @@
   /* A click on a plugin a message names: the Plugins section of Codex Settings. */
   const PLUGIN_SETTINGS = Object.freeze({ type: 'pageCommand', name: 'settings', text: 'plugins' });
 
+  /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
+  const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
+  /* A pasted file's card title, as Codex's panel writes it: the paste trimmed, every run of white space as one space,
+     cut to PASTE_PREVIEW_CHARS characters, the last of them "…"; "Pasted text" for one with no words. The message names
+     the paste to Codex by the same words (src/engines/codex/pasted.js previewOf). */
+  function pastePreview(text) {
+    let out = '';
+    for (let rest = String(text == null ? '' : text).trim(); rest && out.length <= PASTE_PREVIEW_CHARS;) {
+      const c = rest.charAt(0).trim();
+      out += c || ' ';
+      rest = c ? rest.slice(1) : rest.trimStart();
+    }
+    if (!out) return PASTE_TITLE;
+    return out.length > PASTE_PREVIEW_CHARS ? out.replace(/[\uD800-\uDBFF]?..$/, '…') : out;
+  }
+
   /* `text` without the @-tokens of the selections that go with it as cards (`tokens`, such as @budget.py#L2-3), as Codex's
      panel sends only the words around them: each token goes with the spaces after it, or the one before it when
      punctuation follows; the rest of the text is left as it was. */
@@ -417,10 +442,10 @@
 
   /*
    * What the page calls in a Codex conversation. deps: el(tag, cls, text), icon(name), linkFile(href) (media/chat.js),
-   * api (the webview's), render() to draw the message box's cards again, and inFolder(path) to write a path relative
-   * to the conversation's folder.
+   * api (the webview's), input (the message box), render() to draw the message box's cards again, note(text) to say
+   * why a paste could not be attached, and inFolder(path) to write a path relative to the conversation's folder.
    */
-  function create({ el, icon, linkFile, api, render, inFolder } = {}) {
+  function create({ el, icon, linkFile, api, input, render, note, inFolder } = {}) {
     /* The card of a sub-agent's first message that carries on its parent's turns, as Codex's panel puts it among what
        went with the message: Parent chat, which opens the conversation that started it. */
     function parentPill() {
@@ -782,17 +807,101 @@
     }
     const rangeChips = () => ranges.map((r) => (r.startLine ? resourceCard : fileTile)(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
     const rangeFiles = () => ranges.filter((r) => r.startLine > 0).map((r) => ({ ...r }));
-    /* The files the box's cards send whole: those the editor added. */
-    const pasteFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
-    /* Whether a card of this file waits in the message box: a file or a selection. */
-    const hasCards = () => ranges.length > 0;
-    /* The message went: its files and selections went with it. */
-    const sent = () => { ranges.length = 0; };
+    const wholeFiles = () => ranges.filter((r) => !r.startLine).map((r) => ({ path: r.path, name: r.name }));
+    /*
+     * Long pastes waiting in the message box, each { id, text, path, name, pending } until the message goes: a card
+     * each over the box (pasteChips), with its first words and Show in text field, which puts its words back in the box
+     * (for a paste of at most PASTE_RESTORE_MAX characters; a longer one says Pasted text), and a click on it opens the
+     * pasted file; the file goes with the message (pasteFiles) once the extension has written it ('pastedFile').
+     */
+    const pastes = [];
+    let pasteSeq = 0;
+    /* Puts `text` back in the message box where its caret is, as if typed there. */
+    function insertText(text) {
+      if (!input) return;
+      const at = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+      const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : at;
+      input.value = input.value.slice(0, at) + text + input.value.slice(end);
+      input.selectionStart = input.selectionEnd = at + text.length;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    }
+    function takeBack(p, restore) {
+      const i = pastes.indexOf(p);
+      if (i < 0) return;
+      pastes.splice(i, 1);
+      if (p.path && api) api.postMessage({ type: 'pasteDrop', path: p.path });
+      if (restore) insertText(p.text);
+      redraw();
+    }
+    function pasteCard(p) {
+      const card = el('span', 'att-card att-paste');
+      card.title = p.path || PASTE_NAME;
+      card.append(icon('note'));
+      const words = el('span', 'cx-paste-words');
+      words.append(el('span', 'att-name', pastePreview(p.text)));
+      if (p.pending) words.append(el('span', 'cx-paste-sub', PASTE_ADDING));
+      else if (String(p.text).length > PASTE_RESTORE_MAX) words.append(el('span', 'cx-paste-sub', PASTE_TITLE));
+      else {
+        const show = el('button', 'cx-paste-show', PASTE_SHOW);
+        show.type = 'button';
+        show.append(icon('chevron-right'));
+        show.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, true); });
+        words.append(show);
+      }
+      card.append(words);
+      const x = el('button', 'att-remove', '×');
+      x.type = 'button';
+      x.title = PASTE_REMOVE;
+      x.setAttribute('aria-label', PASTE_REMOVE);
+      x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, false); });
+      card.append(x);
+      if (p.path && !p.pending) card.classList.add('opens');
+      card.addEventListener('click', (e) => {
+        if (!p.path || p.pending || !api) return;
+        e.preventDefault();
+        api.postMessage({ type: 'openFile', path: p.path, line: 0, col: 0 });
+      });
+      return card;
+    }
+    /* A paste into the message box: a long one goes as a file of its own (true), anything else is left to the box. */
+    function onPaste(e) {
+      const text = e && e.clipboardData && typeof e.clipboardData.getData === 'function' ? e.clipboardData.getData('text/plain') : '';
+      if (!pasteAttaches(text) || !api) return false;
+      e.preventDefault();
+      const p = { id: `paste${++pasteSeq}`, text, path: '', name: PASTE_NAME, pending: true };
+      pastes.push(p);
+      api.postMessage({ type: 'pasteFile', id: p.id, text });
+      redraw();
+      return true;
+    }
+    function pasteAnswered(m) {
+      const p = pastes.find((x) => x.id === String((m && m.id) || ''));
+      if (!p) { if (m && typeof m.path === 'string' && m.path && api) api.postMessage({ type: 'pasteDrop', path: m.path }); return; }
+      if (m.error || typeof m.path !== 'string' || !m.path) {
+        pastes.splice(pastes.indexOf(p), 1);
+        if (typeof note === 'function') note(String(m.error || 'The pasted text could not be attached.'));
+        insertText(p.text);
+      } else {
+        p.path = m.path;
+        p.name = typeof m.name === 'string' && m.name ? m.name : PASTE_NAME;
+        p.pending = false;
+      }
+      redraw();
+    }
+    const pasteChips = () => pastes.map(pasteCard);
+    /* The files the box's cards send whole: its written pastes and the files the editor added. */
+    const pasteFiles = () => [...pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name })), ...wholeFiles()];
+    const hasPastes = () => pastes.length > 0;
+    /* Whether a card of this file waits in the message box: a paste, a file or a selection. */
+    const hasCards = () => pastes.length > 0 || ranges.length > 0;
+    /* The message went: its pastes, files and selections went with it. */
+    const sent = () => { pastes.length = 0; ranges.length = 0; };
     return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, userAttachments, resourceCard, dressViewer, paintViewer,
-      viewerZoomKey, withoutTokens, pasteFiles, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
+      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
-    viewerArrows, viewerZoomKey, resourceParts, mentionParts, codeCommentOf, takeCodeComments, commentPath, create,
-    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_NAME };
+    viewerArrows, viewerZoomKey, resourceParts, mentionParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, commentPath, create,
+    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
 }));

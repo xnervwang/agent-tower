@@ -15,11 +15,13 @@
  *       on the page as high as the editor area and on one about three quarters of that, whose view is less by what the
  *       page is less.
  *   a short run of letters  the box at most 40% of the view and 1.85 of the chat's lines, not held, in Dark Modern and in
- *       Light Modern, the same in both.
+ *       Light Modern: in each the view from that read's own page, and the blocks under the card as high in Light Modern
+ *       as laid out in Dark Modern (lib/claude-view-themes.js says why the two views are not compared with each other).
  * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const { movedBlocks } = require('./claude-view-themes');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -39,9 +41,11 @@ function readView() {
   const card = box.closest('.permission');
   const log = document.getElementById('log');
   /* The blocks under the card: those the bar under the log shows in its flow, each inside its edges, in whole pixels as
-     the panel's clientHeight gives them; not the bar's own room around them, nor a menu or a button placed over them. */
+     the panel's clientHeight gives them, and as laid out; not the bar's own room around them, nor a menu or a button
+     placed over them. */
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const blocks = [...document.getElementById('bottom').children].filter(inFlow).map((d) => ({ name: d.id || d.className, height: d.clientHeight }));
+  const blocks = [...document.getElementById('bottom').children].filter(inFlow)
+    .map((d) => ({ name: d.id || d.className, height: d.clientHeight, laid: d.getBoundingClientRect().height }));
   const c = getComputedStyle(box);
   const r = box.getBoundingClientRect();
   return {
@@ -118,8 +122,12 @@ async function run(t) {
       `on a page about ${LOWER * 100}% as high the view is again the page less the blocks under the card and ${PANEL_JUMP}px, and the box is held to 40% of it`,
       low ? { page: low.page, set: low.viewSet, under: low.under, blocks: low.blocks, max: low.max } : await f.evaluate(readView));
     if (low) {
-      check(near(x.viewSet - low.viewSet, x.page - low.page) && low.height <= low.max + 0.5,
-        `the lower page's view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`, { views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
+      /* Each view is checked against its own page above; across the two pages only the blocks under the card are
+         compared, since two readings of a view rounded apart can differ by a pixel. */
+      const shifted = movedBlocks(x.blocks, low.blocks);
+      check(!shifted.length && low.height <= low.max + 0.5,
+        `the lower page lays out the blocks under the card as the taller one does, so its view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`,
+        { moved: shifted, views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
     }
     await layout(share, 1);
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);
@@ -134,11 +142,22 @@ async function run(t) {
     check(near(short.viewSet, panelView(short)), `the short command's card has the same view, ${round(panelView(short))}px`, { set: short.viewSet, blocks: short.blocks });
     check(near(short.max, cap(short)) && short.height < short.max,
       `the short command's box is at most 40% of the view and 1.85 of the chat's ${short.chat}px lines, ${round(cap(short))}px, and not that high`, { max: short.max, height: short.height, view: short.viewSet });
+    /* Light Modern: the read held to its own page, and the theme to the blocks under the card, not the two views to each
+       other (lib/claude-view-themes.js). */
     await theme('Default Light Modern');
-    const lit = await until(async () => { const y = await f.evaluate(readView); return y && y.light && isShort(y) && near(y.viewSet, panelView(y)) ? y : null; }, 15000, 200)
-      || await f.evaluate(readView);
-    check(!!lit && lit.light && near(lit.viewSet, short.viewSet) && near(lit.max, short.max),
-      'in Light Modern the view and the box\'s height at most are those of Dark Modern', lit && { view: [short.viewSet, lit.viewSet], max: [short.max, lit.max] });
+    const keeps = (y) => !!y && y.light && isShort(y) && near(y.viewSet, panelView(y)) && near(y.max, cap(y)) && !movedBlocks(short.blocks, y.blocks).length;
+    const lit = await until(async () => { const y = await f.evaluate(readView); return keeps(y) ? y : null; }, 15000, 200) || await f.evaluate(readView);
+    const litShort = !!lit && lit.light && isShort(lit);
+    check(litShort && near(lit.viewSet, panelView(lit)),
+      `in Light Modern the card's view is again the log's height and 35px, at most the page's, less the blocks under the card and the panel's ${PANEL_JUMP}px${litShort ? `: ${round(panelView(lit))}px, ${round(short.viewSet)}px in Dark Modern` : ''}`,
+      lit && { set: lit.viewSet, page: [short.page, lit.page], log: [short.log, lit.log], blocks: lit.blocks });
+    check(litShort && near(lit.max, cap(lit)) && lit.height < lit.max,
+      `in Light Modern the short command's box is again at most 40% of that view and 1.85 of the chat's lines${litShort ? `, ${round(cap(lit))}px` : ''}, and not that high`,
+      lit && { max: lit.max, height: lit.height, view: lit.viewSet });
+    const moved = litShort ? movedBlocks(short.blocks, lit.blocks) : null;
+    check(litShort && !moved.length,
+      `Light Modern lays out the blocks under the card as Dark Modern does, each as high within half a pixel${litShort ? `: ${lit.blocks.map((b) => `${b.name} ${round(b.laid)}px`).join(', ')}` : ''}`,
+      { moved, dark: short.blocks, light: lit && lit.blocks });
     await shot('claude-command-view-02-light', { features: ['claude-command-view'], part: EDITOR,
       expect: `A Claude Code chat tab ${WIDTH} pixels wide in Light Modern with the card "Allow this bash command?" over the message box. Its command box holds "$ echo" and a run of the letters abcdefghij over about seven lines, each after a small ↳, the last ending "> ${CAP.midFile}", all of it in view: no scrollbar in the box and no row with "More" or "End of command" under it. Under the box "Write a shorter run of letters", then the answers 1 to 4; the message box under the card. Above the card, the first command's row with "The user refused this call."` });
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
@@ -155,4 +174,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readView, PANEL_JUMP };
+module.exports = { run, readView, panelView, PANEL_JUMP };

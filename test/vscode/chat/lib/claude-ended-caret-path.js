@@ -15,13 +15,16 @@
  *   the drawing  its picture is the same, pixel for pixel, as that of a polyline through those three points drawn in its
  *                place with the same style; and its ink, its largest share and its sum, within .06 and .6 pixels of
  *                what the Claude Code panel's own caret measures the same way in the same theme (PANEL_INK)
- * The declined Edit's caret is read again once a click folds the change and it points right. Every length within half a
- * pixel. The theme and the tab are put back as they were.
+ * The declined Edit's caret is read again once a click folds the change and it points right. Before its pictures are
+ * taken a row is brought into the middle of the log, and its caret is checked to show clearly there: inside the log, and
+ * under your message pinned over the log's top and the band under it, which would draw over a row scrolled up to them.
+ * Every length within half a pixel. The theme and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { DECLINED, DONE, LEFT, END } = require('../helper/stand-in-turns/claude-ended-fold');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']];
@@ -95,6 +98,32 @@ function swapLine([name, points]) {
   return svg.firstElementChild.outerHTML;
 }
 
+/* In the page: puts the head of the call row whose summary is `name` in the middle of the log, or as near it as the log
+   scrolls, so that neither your message pinned over the log's top nor the band under it is drawn over the row. */
+function bringIn(name) {
+  const head = [...document.querySelectorAll('#log .tool.tl > .tool-head')].find((h) => (h.querySelector('.tool-summary') || {}).textContent === name);
+  if (head) head.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  return !!head;
+}
+
+/* In the page: where the caret of the row whose summary is `name` is against the part of the log that shows rows
+   clearly: inside the log above its bottom padding, and under your pinned message and the band of the page's
+   background under it (chat.css #pinned::after) while the message is pinned. */
+function clearOf(name) {
+  const head = [...document.querySelectorAll('#log .tool.tl > .tool-head')].find((h) => (h.querySelector('.tool-summary') || {}).textContent === name);
+  const svg = head && head.querySelector(':scope > .tool-state > .ended-caret');
+  const log = document.getElementById('log');
+  if (!svg || !log) return null;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const b = svg.getBoundingClientRect();
+  const l = log.getBoundingClientRect();
+  const pin = document.getElementById('pinned');
+  const shown = pin && !pin.hidden && pin.getClientRects().length > 0;
+  const band = shown ? parseFloat(getComputedStyle(pin, '::after').height) || 0 : 0;
+  return { caret: { top: r2(b.top), bottom: r2(b.bottom) }, log: { top: r2(l.top), bottom: r2(l.bottom - parseFloat(getComputedStyle(log).paddingBottom)) },
+    pinned: shown ? { bottom: r2(pin.getBoundingClientRect().bottom), band } : null };
+}
+
 /* Resolves once the page has drawn two frames. */
 const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
@@ -117,6 +146,17 @@ function inkOf(img, scale, ink) {
   }
   const r2 = (v) => Math.round(v * 100) / 100;
   return { ground, peak: r2(peak), solid: Math.round(solid / (scale * scale)), sum: r2(sum / (scale * scale)) };
+}
+/* The part of window picture `img` under page box `b` (x, y, width, height), one screen pixel being `px` page pixels:
+   from the screen pixel the box's left and top fall in to the one its right and bottom do. A zoomed-out window's
+   picture has its screen pixels from its top left, as the element's own picture there does not line up with it. */
+function cropScreen(img, b, px) {
+  const x0 = Math.max(0, Math.floor(b.x / px)), y0 = Math.max(0, Math.floor(b.y / px));
+  const x1 = Math.min(img.width, Math.ceil((b.x + b.width) / px)), y1 = Math.min(img.height, Math.ceil((b.y + b.height) / px));
+  const width = Math.max(0, x1 - x0), height = Math.max(0, y1 - y0);
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) img.data.copy(data, y * width * 4, ((y0 + y) * img.width + x0) * 4, ((y0 + y) * img.width + x1) * 4);
+  return { width, height, data };
 }
 /* How many pixels of pictures `a` and `b`, of one size, differ by more than `by` in any channel; -1 for two sizes. */
 function differing(a, b, by = 2) {
@@ -141,6 +181,8 @@ async function run(t) {
   const names = ROWS.map(([e]) => name(e));
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (n) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', n);
+  /* One screen pixel in page pixels (screen-px.js): more than one where the window is zoomed out. */
+  const PX = await SP.screenPx(t.page);
   const c = await common.open(t, 'ended-caret-path');
   if (!c) return;
   const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -150,16 +192,30 @@ async function run(t) {
     await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
     await until(() => c.f.evaluate(() => !document.querySelector('#log .tool-head:hover')), 5000, 100);
   };
-  /* The caret of row `n` against a polyline through POINTS drawn in its place: both pictures and the line put back. */
+  /* The picture of the caret of row `n`: its own, or where the window is zoomed out the window's cut to the screen
+     pixels under the caret's box. */
+  const picture = async (n) => {
+    if (!(PX > 1)) return pixels.decode(await caretOf(n).screenshot({ animations: 'disabled' }));
+    const b = await caretOf(n).boundingBox();
+    return cropScreen(pixels.decode(await t.page.screenshot({ animations: 'disabled' })), b, PX);
+  };
+  /* Whether a caret placed as `k` (clearOf) shows clearly: inside the log and under the pinned message's band. */
+  const isClear = (k) => !!k && k.caret.top >= k.log.top - NEAR && k.caret.bottom <= k.log.bottom + NEAR
+    && (!k.pinned || k.caret.top >= k.pinned.bottom + k.pinned.band - NEAR);
+  /* The caret of row `n`, its row brought into the middle of the log, against a polyline through POINTS drawn in its
+     place: where it is in the log, both pictures and the line put back. */
   const against = async (n) => {
+    await c.f.evaluate(bringIn, n);
+    const clear = await until(async () => { const k = await c.f.evaluate(clearOf, n); return isClear(k) ? k : null; }, 5000, 100) || await c.f.evaluate(clearOf, n);
+    await away();
     await c.f.evaluate(frames);
-    const own = pixels.decode(await caretOf(n).screenshot({ animations: 'disabled' }));
+    const own = await picture(n);
     const swapped = await c.f.evaluate(swapLine, [n, POINTS]);
     await c.f.evaluate(frames);
-    const ref = pixels.decode(await caretOf(n).screenshot({ animations: 'disabled' }));
+    const ref = await picture(n);
     const back = await c.f.evaluate(swapLine, [n, null]);
     await c.f.evaluate(frames);
-    return { own, ref, swapped, back };
+    return { own, ref, swapped, back, clear };
   };
   /* The checks of the caret of each row in ROWS in state `got`, `down` whether it points down, `at` the theme's name. */
   const lines = (got, at, down) => {
@@ -183,12 +239,19 @@ async function run(t) {
   /* The pictures of the caret of row `e` in this theme against the polyline, and its ink against the panel's, `panel`. */
   const drawing = async (e, what, at, rgb, panel) => {
     const p = await against(name(e));
+    check(isClear(p.clear), `${at}: brought into the log, the caret after ${what} shows clearly, inside the log and under your pinned message and the band under it`, p.clear);
     const diff = differing(p.own, p.ref);
     check(/^<polyline points="6,4 10,8 6,12"/.test(p.swapped || '') && /^<path d=/.test(p.back || ''), `${at}: the polyline is drawn in place of the caret after ${what}, then its line again`, { swapped: p.swapped, back: p.back });
     check(diff === 0, `${at}: the caret after ${what} draws the same pixels as a polyline through (6,4), (10,8) and (6,12) in its place`,
       { differing: diff, size: [p.own.width, p.own.height] });
-    const ink = inkOf(p.own, p.own.width / 12, rgb);
-    check(near(ink.peak, panel.peak, 0.06) && near(ink.sum, panel.sum, 0.6),
+    const ink = inkOf(p.own, PX > 1 ? 1 / PX : p.own.width / 12, rgb);
+    /* Where the window is zoomed out the line lies on screen pixels 1.44 page pixels wide, and how much of it each takes
+       turns on where it falls among them: the panel's own caret there reads about .82 at most and 8.2 to 8.5 pixels'
+       worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at level 0. There the
+       picture is to hold the caret's ink, at least half the panel's at level 0 and no more than that. */
+    const like = PX > 1 ? ink.peak >= panel.peak / 2 && ink.sum >= panel.sum / 2 && ink.sum <= panel.sum + 0.6
+      : near(ink.peak, panel.peak, 0.06) && near(ink.sum, panel.sum, 0.6);
+    check(like,
       `${at}: the caret after ${what} has the ink of the panel's own caret (largest share ${panel.peak}, ${panel.sum} pixels' worth in all)`, { ink, panel });
     return ink;
   };
@@ -246,4 +309,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCarets, swapLine, inkOf, differing, POINTS, LENGTH, PANEL_INK };
+module.exports = { run, readCarets, swapLine, bringIn, clearOf, inkOf, differing, cropScreen, POINTS, LENGTH, PANEL_INK };

@@ -3,27 +3,21 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-out-fold]`, for the window test of the
-   foot of a command's whole output (lib/claude-out-fold.js): the model writes a few paragraphs, runs each command of
-   OUT.calls with Bash, one after another, each printing its output, the last one failing, and ends the turn with more
-   paragraphs and OUT.done. The paragraphs give the log room to scroll above and below the boxes. The outputs: a listing
-   of twelve long lines, folded behind its count; five lines of a script whose long lines are cut on a narrow page; twelve
-   lines of a script that fails, folded behind its count. */
-const long = (n) => `line ${n}: the quick brown fox jumps over the lazy dog and keeps running past the old mill, the river bend and the far hills until the sun goes down ${n}`;
-const NUMBERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-const PHRASE = 'the quick brown fox jumps over the lazy dog and keeps running past the old mill, the river bend and the far hills';
-const paragraphs = (word, n) => Array.from({ length: n }, (_, i) => `${word} ${i + 1}: a few words that take up a line or two of the page, so that the log has room to scroll.`).join('\n\n');
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-out-fold]`, for the window test of how
+   a long command output folds on a Claude Code page (lib/claude-out-fold.js): the model runs each command of OUT.calls
+   with Bash, one after another, each printing its output, and ends the turn with OUT.done. A script of twelve lines,
+   its last too long for a row; a script of eleven lines; a listing of twelve; a script of 1234 lines. */
+const PHRASE = 'the quick brown fox jumps over the lazy dog and keeps running past the old mill, the river bend and the far hills until the sun goes down';
+const lines = (n, word, last) => Array.from({ length: n }, (_, i) => (i === n - 1 && last ? `${word} ${i + 1} of ${n}: ${last}` : `${word} ${i + 1} of ${n} prints a few words`));
 
 const OUT = Object.freeze({
-  opening: `I will run the three commands.\n\n${paragraphs('Before', 12)}`,
+  opening: 'I will run the four commands.',
   calls: Object.freeze([
-    Object.freeze({ key: 'listing', command: 'grep -n "" long.txt', description: 'Print long.txt with line numbers', output: NUMBERS.map((n, i) => `${i + 1}:${long(n)}`).join('\n') }),
-    Object.freeze({ key: 'five', command: 'sh five.sh', description: 'Run the five script',
-      output: ['one', `two: ${PHRASE} until the sun goes down`, 'three', `    four: indented, ${PHRASE}`, `five: ${PHRASE} until the sun goes down five`].join('\n') }),
-    Object.freeze({ key: 'failed', command: 'sh fail.sh', description: 'Run the failing script', failed: true,
-      output: `Exit code 1\n${NUMBERS.map((n) => `step ${n} failed: no such file`).join('\n')}` }),
+    Object.freeze({ key: 'long', command: 'sh long.sh', description: 'Run the long script', output: lines(12, 'line', `${PHRASE}, ${PHRASE}`).join('\n') }),
+    Object.freeze({ key: 'eleven', command: 'sh eleven.sh', description: 'Run the eleven script', output: lines(11, 'line').join('\n') }),
+    Object.freeze({ key: 'listing', command: 'cat twelve.txt', description: 'Print twelve.txt', output: lines(12, 'row').join('\n') }),
+    Object.freeze({ key: 'many', command: 'sh many.sh', description: 'Run the many script', output: Array.from({ length: 1234 }, (_, i) => `n ${i + 1}`).join('\n') }),
   ]),
-  closing: paragraphs('After', 16),
   done: 'OUT-FOLD-DONE',
 });
 
@@ -32,11 +26,9 @@ async function play(ctx) {
   for (const c of OUT.calls) {
     const id = ctx.id('toolu');
     ctx.answer([{ type: 'tool_use', id, name: 'Bash', input: { command: c.command, description: c.description } }], 'tool_use');
-    if (c.failed) {
-      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: c.output, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
-    } else ctx.result(id, c.output, { stdout: c.output, stderr: '', interrupted: false, isImage: false });
+    ctx.result(id, c.output, { stdout: c.output, stderr: '', interrupted: false, isImage: false });
   }
-  ctx.answer([{ type: 'text', text: `${OUT.closing}\n\n${OUT.done}` }], 'end_turn');
+  ctx.answer([{ type: 'text', text: OUT.done }], 'end_turn');
   ctx.end(OUT.done);
 }
 

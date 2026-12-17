@@ -11,12 +11,17 @@
  * agent, as when a tab shows it. Only once the host has let go of it is it not open.
  *
  *   createAlive({ instancesDir, readStates, alive, everyMs, now })
- *     has(sourceId, sessionId)   whether the host has that conversation open; OpenCode's two source ids count as one
+ *     has(sourceId, sessionId, fresh)
+ *                                whether the host has that conversation open; OpenCode's two source ids count as one;
+ *                                with `fresh` the file is read now, for a click that must not go by a reading taken before
+ *                                the host began to hold it
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
  *                                quietAt?, waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped',
  *                                `attached` the number of windows that show it and `quietAt` when its latest turn ended,
- *                                when that turn answered with quiet replies only (state.js)
+ *                                when that turn answered with quiet replies only (state.js); not one made for a page
+ *                                that waits for its first message (state.js `standby`), which is no conversation yet,
+ *                                though has() and engineOf() still name it
  *   The file is read again at most every `everyMs`.
  *
  *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', or OpenCode's id
@@ -40,8 +45,8 @@ function processAlive(pid) {
 function createAlive({ instancesDir, readStates = require('./state').readStates, alive = processAlive, everyMs = EVERY_MS, now = Date.now } = {}) {
   let at = -Infinity;
   let rows = [];
-  const read = () => {
-    if (now() - at < everyMs) return rows;
+  const read = (fresh) => {
+    if (!fresh && now() - at < everyMs) return rows;
     at = now();
     let states = [];
     try { states = (instancesDir && readStates(instancesDir)) || []; } catch (_) { states = []; }
@@ -54,21 +59,22 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
         if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
         if (r.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') r.waitingFor = c.waitingFor;
+        if (c.standby === true) r.standby = true;
         return r;
       });
     return rows;
   };
   return {
-    has(sourceId, sessionId) {
+    has(sourceId, sessionId, fresh = false) {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string' || !sessionId) return false;
-      return read().some((r) => r.sessionId === sessionId && sourceIds.same(r.sourceId, sourceId));
+      return read(fresh === true).some((r) => r.sessionId === sessionId && sourceIds.same(r.sourceId, sourceId));
     },
     engineOf(sessionId) {
       if (typeof sessionId !== 'string' || !sessionId) return '';
       const r = read().find((x) => x.sessionId === sessionId);
       return r ? r.engine : '';
     },
-    list: () => read().map((r) => ({ ...r })),
+    list: () => read().filter((r) => !r.standby).map((r) => ({ ...r })),
   };
 }
 

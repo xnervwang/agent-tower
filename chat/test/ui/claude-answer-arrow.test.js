@@ -8,8 +8,8 @@
  * lines as the Claude Code panel's new look draws its small icons (media/claude-look.css) rather than as the icon
  * font's chevron that chat.css gives every page: the panel's small icon size, 1px less than the chat's text rounded
  * down to an even size and so 12px at its usual 13px; a caret in a 16-unit square, 1.67 units wide with round ends and
- * joins, pointing down, and up while the list the arrow opens is open; in the answer's own colour, the button's text
- * colour when the system's colours are forced. A Codex page keeps the icon font's chevron.
+ * joins, pointing down; in the answer's own colour, the button's text colour when the system's colours are forced. A
+ * Codex page keeps the icon font's chevron.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -24,7 +24,6 @@ const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const P = 'body:not([data-agent="Codex"])';
 const ANSWER = `${P} .permission:not(.settled) .perm-actions > button[data-decision]`;
 const ARROW = `${ANSWER} > .perm-more::before`;
-const OPEN = `${P} .permission:not(.settled) .perm-actions > button.grant-open[data-decision] > .perm-more::before`;
 const SIZE = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 const FORCED = '@media (forced-colors: active)';
 
@@ -126,13 +125,10 @@ test('a caret in a 16-unit square, 1.67 units wide with round ends and joins, po
   assert.ok(Math.abs(1.67 * sizeAt(13) / 16 - 1.25) < 0.01, 'about 1.25px wide at 12px');
 });
 
-test('pointing up while the list the arrow opens is open, the rest as it was', () => {
-  const o = of(OPEN);
-  assert.deepEqual(Object.keys(o), ['--cc-more-sign'], 'only its mark changes');
-  const svg = svgOf(o['--cc-more-sign']);
-  const down = svgOf(of(ARROW)['--cc-more-sign']);
-  assert.equal(svg.replace(/ d='[^']*'/, ''), down.replace(/ d='[^']*'/, ''), 'the same square and the same line');
-  assert.deepEqual(pointsOf(attr(svg, 'path', 'd')), [[4, 10], [8, 6], [12, 10]]);
+test('it opens the menu of places alone, so no style turns it for an open list under the answer', () => {
+  for (const [name, css] of [['claude-look.css', LOOK], ['chat.css', CHAT]]) {
+    assert.doesNotMatch(css, /grant-open|\.perm-grant\b/, `${name} has no rule for such a list`);
+  }
 });
 
 test('with the system\'s colours forced, the arrow in the button\'s text colour rather than the forced background', () => {
@@ -144,14 +140,11 @@ test('these rules win over chat.css\'s glyph on a Claude Code or OpenCode page, 
   assert.ok(styles.indexOf('claude-look.css') > styles.indexOf('chat.css'), 'claude-look.css after chat.css');
   const glyph = rulesOf(CHAT);
   const down = glyph.filter((r) => r.selector === 'body .perm-actions button .perm-more::before');
-  const up = glyph.filter((r) => r.selector === 'body .perm-actions button.grant-open .perm-more::before');
-  assert.deepEqual([down.length, up.length], [1, 1]);
+  assert.equal(down.length, 1);
   assert.equal(down[0].decl.content, "'\\eab4'");
   assert.equal(down[0].decl['font-family'], 'codicon');
-  assert.equal(up[0].decl.content, "'\\eab7'");
-  assert.ok(beats(specificity(ARROW), specificity(up[0].selector)), `${specificity(ARROW)} over ${specificity(up[0].selector)}`);
-  assert.ok(beats(specificity(OPEN), specificity(up[0].selector)));
+  assert.ok(beats(specificity(ARROW), specificity(down[0].selector)), `${specificity(ARROW)} over ${specificity(down[0].selector)}`);
   const mine = RULES.filter((r) => /\.perm-more::before$/.test(r.selector));
-  assert.equal(mine.length, 3);
+  assert.equal(mine.length, 2);
   assert.ok(mine.every((r) => r.selector.startsWith(P)), 'none reaches a Codex page');
 });

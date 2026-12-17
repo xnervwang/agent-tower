@@ -1,0 +1,318 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The edge round an edit's or a write's change on its call row, drawn by the change's box itself as the Claude Code
+ * panel's new look draws it on its diff box, for test/vscode/chat/run.js on the stand-in claude program
+ * (helper/stand-in-turns/claude-long-lines.js and claude-edit-failure.js; chat/media/claude-diff-box-edge.css):
+ *   DE1 Dark Modern, Light Modern, Default High Contrast, a page 393px wide   the rows of the Edit and of the new file:
+ *       the row's body draws no edge and the box draws a 1px solid one on each side, in the colour the body's edge
+ *       (--cc-well-border, the shell box's edge, claude-call-box.css) resolves to: unseen on Dark Modern, whose page is
+ *       lighter than .2, the hairline at 11% in Light Modern, the contrast border in high contrast; its corners the body's; the box as wide and as high as the body, the room for its
+ *       lines what is inside that edge.
+ *   DE2 the same themes   Tab from the element before the Edit's box focuses it with its ring 2px inside the box, so
+ *       right inside the edge: in the window's picture, on the box's left side, the pixel inside the edge is in the
+ *       theme's accent and the one after it is not; in high contrast the 2px ring covers the edge as well.
+ *   DE3 Dark Modern   the Edit's 126-character lines are cut as the panel cuts them for the room inside the edge: with
+ *       the box one pixel narrower than the panel's limit they are cut, one pixel wider they are whole (each width set
+ *       in one step from the 393px page, as the box's width is followed only past 32px).
+ *   DE4 failed Edits, Dark Modern and Default High Contrast   one whose words are folded has the edge on its box, in
+ *       high contrast in the error text's colour; one whose words show above its lines keeps the edge on its body,
+ *       round both, its box drawing none at its sides.
+ *   DE5 an OpenCode page with a made-up edit, Dark Modern   the same edge on the box, none on the body.
+ * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the layout and the
+ * tabs are put back.
+ */
+const fs = require('fs');
+const path = require('path');
+const common = require('./t3-replies-common');
+const pixels = require('../../lib/pixels');
+const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lines');
+const FAIL = require('../helper/stand-in-turns/claude-edit-failure');
+const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { pointerAway } = require('./pointer-away');
+
+const WIDE = 393;
+const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
+const NEAR = 0.5;
+const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* The panel's reckoning of the characters a line holds (claude-diff-fold.js perLine): the pixels of a box that are not
+   its text, a character's width in ems, the size of a change's text as a part of the page's, the lines' 5 rows. */
+const BOX_ROOM = 98;
+const CHAR_EM = 0.6;
+const META = 0.85;
+const ROWS_UNCUT = 5;
+/* The longest of the Edit's two lines. */
+const LONGEST = Math.max(LONG.old.length, LONG.new.length);
+
+/* In the page: the call row box whose change has `has` in it, marked `mark`: its edge and its body's, their boxes, the
+   room for its lines, its focus ring, whether a line is cut, and the colours the page resolves. Null while there is
+   no such box shown. */
+function readEdge({ has, mark }) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const box = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.getClientRects().length > 0 && d.textContent.includes(has));
+  if (!box) return null;
+  box.dataset.testEdge = mark;
+  const body = box.parentElement;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const alpha = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return cx.getImageData(0, 0, 1, 1).data[3] / 255; };
+  /* What `expr` resolves to as an edge's colour in the body. */
+  const edgeInk = (expr) => { const p = document.createElement('span'); p.style.borderLeft = `1px solid ${expr}`; body.appendChild(p); const v = getComputedStyle(p).borderLeftColor; p.remove(); return v; };
+  const edgeOf = (e) => {
+    const s = getComputedStyle(e);
+    const b = e.getBoundingClientRect();
+    return { widths: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].map(parseFloat), style: s.borderLeftStyle, color: s.borderLeftColor,
+      top: s.borderTopColor, radius: s.borderTopLeftRadius, rect: { left: r2(b.left), top: r2(b.top), right: r2(b.right), bottom: r2(b.bottom), width: r2(b.width), height: r2(b.height) } };
+  };
+  const s = getComputedStyle(box);
+  const rows = box.querySelector(':scope > .diff-rows');
+  const accent = edgeInk('var(--at-accent)');
+  const editor = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-editor-font-size')) || 0;
+  return {
+    agent: document.body.dataset.agent || '', page: innerWidth,
+    theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark',
+    body: edgeOf(body), box: edgeOf(box), room: box.clientWidth, rows: rows ? rows.offsetWidth : null,
+    shown: [...body.children].filter((k) => !k.hidden && k.getClientRects().length > 0).map((k) => k.className),
+    cut: !!box.querySelector('.diff-cut-end'), font: { editor, page: parseFloat(getComputedStyle(document.body).fontSize) || 13, mac: /Macintosh/.test(navigator.userAgent) },
+    focused: document.activeElement === box,
+    ring: box.matches(':focus-visible') ? { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: s.outlineColor } : null,
+    ink: { edge: edgeInk('var(--cc-well-border)'), edgeAlpha: alpha(edgeInk('var(--cc-well-border)')), contrast: edgeInk('var(--vscode-contrastBorder)'), accent, error: edgeInk('var(--cc-error-text)') }, accentRgb: rgb(accent),
+  };
+}
+
+/* The focus on the last element before the box marked `mark` that takes it from Tab. What that element is. */
+function focusBefore(mark) {
+  const box = document.querySelector(`[data-test-edge="${mark}"]`);
+  const all = [...document.querySelectorAll('a[href], button, input, textarea, select, summary, [tabindex]')]
+    .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0 && e !== box && !box.contains(e) && (e.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const prev = all.pop();
+  if (!prev) return null;
+  prev.focus();
+  return document.activeElement === prev ? `${prev.tagName.toLowerCase()}.${prev.className}` : null;
+}
+
+/* Three animation frames of the page, by which a width its boxes took is followed and drawn (claude-diff-fold.js). */
+const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+/* The characters a line of a box with `room` pixels inside its edge holds, as the panel reckons them. */
+function perLine(room, font) {
+  const size = font.editor > 0 && !(font.editor === 12 || (font.editor === 14 && !font.mac)) ? font.editor : font.page * META;
+  return Math.max(24, (room - BOX_ROOM) / (size * CHAR_EM));
+}
+
+/* The view of an OpenCode conversation whose one turn edits a file. */
+function openCodeView(now) {
+  const at = (s) => now - 60000 + s * 1000;
+  const events = [
+    { type: 'userMessage', text: 'Raise the limit.', at: at(1) },
+    { type: 'turnStart', turnId: 'de1', at: at(1) },
+    { type: 'toolCall', id: 'de-call-1', name: 'edit', input: { filePath: '/work/app/limits.js', oldString: 'const LIMIT = 10;', newString: 'const LIMIT = 12;' }, at: at(2) },
+    { type: 'toolResult', id: 'de-call-1', content: 'Done.', at: at(3) },
+    { type: 'text', delta: 'The limit is 12.', at: at(4) },
+    { type: 'turnEnd', turnId: 'de1', reason: 'endTurn', at: at(5) },
+  ];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  s = vm.reduceAll(events, s, now);
+  return vm.toView(s);
+}
+
+/* Whether a box `x` (readEdge) draws the edge and its body none: 1px on each side, solid, in `ink`, the body's corners,
+   the body's place, the room for its lines inside the edge. */
+function edgeOnBox(x, ink) {
+  return !!x && x.body.widths.every((w) => w === 0) && x.box.widths.every((w) => near(w, 1)) && x.box.style === 'solid' && x.box.color === ink
+    && x.box.radius === x.body.radius && ['left', 'top', 'right', 'bottom'].every((k) => near(x.box.rect[k], x.body.rect[k]))
+    && near(x.room, x.box.rect.width - 2) && near(x.rows, x.room);
+}
+
+/* t: { page, call, check, shot, until, frameWith, folder, root } */
+async function run(t) {
+  const { call } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  try {
+    await claudeCode(t, theme);
+    await theme(THEMES[0][0]);
+    await openCode(t);
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+  }
+}
+
+async function claudeCode(t, theme) {
+  const { page, call, check, shot, until, folder } = t;
+  const put = (rel, text) => { const f = path.join(folder, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+  put(LONG.edit, BEFORE);
+  fs.rmSync(path.join(folder, LONG.write), { force: true });
+  put(FAIL.LIMIT.file, FAIL.LIMIT.before);
+  put(FAIL.SAME.file, FAIL.SAME.before);
+  fs.rmSync(path.join(folder, FAIL.MISSING.file), { force: true });
+  await theme(THEMES[0][0]);
+  const c = await common.open(t, 'diff-box-edge');
+  if (!c) return;
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
+  const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
+  const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
+  /* The share of the editor area that left the page each width, once found. */
+  const shares = new Map();
+  /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, found by
+     setting a share and reading the page's width once its frame and the page inside it have taken it. */
+  const sizeTo = async (px) => {
+    let share = shares.get(px) || (area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3);
+    let w = 0;
+    for (let i = 0; i < 6; i++) {
+      const was = await frameWidth();
+      await layout(share);
+      await c.again(5000);
+      w = await until(async () => { const v = await pageWidth(); const fw = await frameWidth(); return v && fw === v && (fw !== was || fw === px) ? v : null; }, 15000, 100) || await pageWidth();
+      if (!w || w === px) break;
+      share = Math.min(0.8, Math.max(0.15, share + (px - w) / area));
+    }
+    if (w === px) shares.set(px, share);
+    return w;
+  };
+  const edgeOf = (has, mark) => c.f.evaluate(readEdge, { has, mark });
+  const edgeIn = async (has, mark, want, ms = 20000) => (await until(async () => { const v = await edgeOf(has, mark); return v && want(v) ? v : null; }, ms, 100)) || edgeOf(has, mark);
+  /* The pixels of the window across the left side of the box marked `mark`, at its middle: the edge's, then the two
+     inside it. */
+  const across = async (mark) => {
+    const fe = await c.f.frameElement();
+    const fb = await fe.boundingBox();
+    const b = await c.f.evaluate((m) => { const e = document.querySelector(`[data-test-edge="${m}"]`); const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, height: r.height }; }, mark);
+    const img = pixels.decode(await page.screenshot());
+    const at = (x, y) => { const i = (Math.floor(y) * img.width + Math.floor(x)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const y = fb.y + b.top + b.height / 2;
+    return [0.5, 1.5, 2.5].map((dx) => at(fb.x + b.left + dx, y));
+  };
+  const isInk = (p, ink) => !!p && !!ink && p.every((v, i) => Math.abs(v - ink[i]) <= 24);
+  const tabTo = async (mark) => {
+    await c.f.locator('#input').click().catch(() => {});
+    const was = await c.f.evaluate(focusBefore, mark);
+    if (!was) return false;
+    await page.keyboard.press('Tab');
+    return c.f.evaluate((m) => document.activeElement === document.querySelector(`[data-test-edge="${m}"]`), mark);
+  };
+  try {
+    const got = await sizeTo(WIDE);
+    check(Math.abs(got - WIDE) <= 2, `the chat's page is about ${WIDE} pixels wide`, got);
+    await c.send('[turn:claude-long-lines]');
+    const ended = await c.ended(DONE);
+    check(!!ended, 'the turn of the Edit and the new file ends with its reply', ended && ended.log.slice(-300));
+    common.drewCleanly(check, ended, 'the rows whose boxes draw their edge');
+
+    for (const [name, tag] of THEMES) {
+      await theme(name);
+      await c.again();
+      // DE1. The edge on the box, none on the body.
+      for (const [has, mark, what] of [['SUMMARY', 'edit', 'the Edit'], ['def report', 'write', 'the new file']]) {
+        const x = await edgeIn(has, mark, (v) => v.theme === tag && v.box.widths.every((w) => w > 0));
+        check(!!x && x.theme === tag, `${tag}: the page is in the theme, ${what}'s row drawn`, x && { theme: x.theme });
+        check(edgeOnBox(x, x && x.ink.edge),
+          `${tag}: ${what}'s row body draws no edge; its box a 1px solid one on each side in the body's colour, its corners the body's, in the body's place, the room for its lines 2px less than the box`,
+          x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
+        /* The panel's well border: none to see on Dark Modern, 11% in Light Modern, the contrast border in high contrast. */
+        const seen = tag === 'dark' ? !!x && x.ink.edgeAlpha === 0 : tag === 'light' ? !!x && Math.abs(x.ink.edgeAlpha - 0.11) <= 0.01 : !!x && x.ink.edge === x.ink.contrast;
+        check(seen, `${tag}: ${what}'s box edge is the panel's well border (${tag === 'dark' ? 'transparent' : tag === 'light' ? 'the hairline at 11%' : 'the contrast border'})`, x && { ink: x.ink.edge, alpha: x.ink.edgeAlpha });
+      }
+      // DE2. The ring right inside the edge.
+      const focused = await tabTo('edit');
+      const e = await edgeIn('SUMMARY', 'edit', (v) => v.theme === tag && !!v.ring, 5000);
+      const ringWidth = tag === 'high-contrast' ? 2 : 1;
+      check(focused && !!e && !!e.ring && e.ring.style === 'solid' && near(e.ring.width, ringWidth) && near(e.ring.offset, -2) && e.ring.color === e.ink.accent,
+        `${tag}: Tab from the element before it focuses the Edit's box, its ring ${ringWidth}px wide 2px inside the box, in the accent`, e && { focused, ring: e.ring, accent: e.ink.accent });
+      const px = await across('edit');
+      const ringRight = tag === 'high-contrast' ? isInk(px[0], e && e.accentRgb) && isInk(px[1], e && e.accentRgb) && !isInk(px[2], e && e.accentRgb)
+        : !isInk(px[0], e && e.accentRgb) && isInk(px[1], e && e.accentRgb) && !isInk(px[2], e && e.accentRgb);
+      check(!!e && ringRight, tag === 'high-contrast' ? `${tag}: in the picture the 2px ring covers the box's edge` : `${tag}: in the picture the ring is the pixel right inside the box's edge, the edge not in the accent`,
+        { pixels: px, accent: e && e.accentRgb });
+      await pointerAway(page, c.f, until);
+      const look = { features: ['claude-diff-box-edge'], part: common.EDITOR };
+      if (tag === 'dark') await shot('claude-diff-box-edge-01-focus-dark', { ...look, expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its lines in red and green bands in a box whose edge, like the edge of a command\'s box, does not show against Dark Modern\'s page; a thin blue ring right inside the box\'s edge, following its rounded corners. Not: a grey line round the box, a dark line between the box\'s edge and the blue ring, or the ring with square corners inside rounded ones.' });
+      if (tag === 'light') await shot('claude-diff-box-edge-02-focus-light', { ...look, expect: 'The same conversation in a light theme. The Edit\'s box has a light grey edge and a thin blue ring right inside it, round at the corners. Not: a white line between the edge and the ring, or the ring with square corners.' });
+      if (tag === 'high-contrast') await shot('claude-diff-box-edge-03-focus-hc', { ...look, expect: 'The same conversation in the high contrast theme, black with white text. The Edit\'s box drawn with an orange ring 2 pixels wide where its edge is, round at the corners. Not: a blue edge left outside the orange ring.' });
+      await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
+    }
+
+    // DE3. The lines cut by the room inside the edge, as the panel cuts them.
+    await theme(THEMES[0][0]);
+    await c.again();
+    await sizeTo(WIDE);
+    const w0 = await edgeIn('SUMMARY', 'edit', (v) => v.theme === 'dark' && v.page === WIDE);
+    const offset = w0 ? w0.page - w0.box.rect.width : 0;
+    /* The room in which a line of LONGEST characters is just whole: per(room) * 5 >= LONGEST. */
+    let limit = 0;
+    if (w0) for (let r = 200; r < 400 && !limit; r++) if (perLine(r, w0.font) * ROWS_UNCUT >= LONGEST) limit = r;
+    check(!!w0 && limit > 0, `dark: the Edit's box at ${WIDE}px, and the room in which its ${LONGEST}-character lines are just whole`, w0 && { page: w0.page, box: w0.box.rect.width, font: w0.font, limit });
+    const wide = shares.get(WIDE) || 0.8;
+    for (const [room, cut] of limit > 0 ? [[limit - 1, true], [limit, false]] : []) {
+      const outer = room + 2;
+      const at = outer + offset;
+      const landed = (await sizeTo(at)) === at;
+      check(landed, `dark: the page can be set ${at}px wide, for the box to be ${outer}px`, await pageWidth());
+      if (!landed) continue;
+      await layout(wide);
+      await until(async () => ((await pageWidth()) >= at + 40 ? true : null), 15000, 100);
+      await c.f.evaluate(frames);
+      await layout(shares.get(at));
+      const x = await until(async () => { const v = await edgeOf('SUMMARY', 'edit'); return v && v.page === at && near(v.box.rect.width, outer) ? v : null; }, 15000, 100);
+      await c.f.evaluate(frames);
+      const y = x ? await edgeIn('SUMMARY', 'edit', (v) => v.cut === cut, 3000) : null;
+      check(!!y && near(y.box.rect.width, outer) && near(y.room, room) && y.cut === cut,
+        `dark: with the box ${outer}px wide, ${room}px inside its edge, the Edit's ${LONGEST}-character lines are ${cut ? 'cut' : 'whole'}, as the panel reckons ${Math.round(perLine(room, w0.font) * 100) / 100} characters a row`,
+        y && { page: y.page, box: y.box.rect.width, room: y.room, cut: y.cut, limit, offset });
+    }
+
+    // DE4. Failed Edits: the edge on the box while it is all the body shows, on the body round the words and the lines.
+    await sizeTo(WIDE);
+    await c.send('[turn:claude-edit-failure] Raise the limit and tidy the files.');
+    const failed = await c.ended(FAIL.DONE);
+    check(!!failed, 'the turn of the refused calls ends with its reply', failed && failed.log.slice(-300));
+    for (const [name, tag] of [THEMES[0], THEMES[2]]) {
+      await theme(name);
+      await c.again();
+      const folded = await edgeIn(FAIL.LIMIT.new, 'folded', (v) => v.theme === tag);
+      const ink = folded && (tag === 'high-contrast' ? folded.ink.error : folded.ink.edge);
+      check(edgeOnBox(folded, ink), `${tag}: the failed Edit whose words are folded: the edge on its box${tag === 'high-contrast' ? ' in the error text\'s colour' : ''}, none on its body`,
+        folded && { body: folded.body, box: folded.box, ink, shown: folded.shown });
+      const shown = await edgeIn(FAIL.LIMIT.otherNew, 'shown', (v) => v.theme === tag);
+      const sides = shown && [shown.box.widths[1], shown.box.widths[3]];
+      check(!!shown && shown.shown.some((k) => /\btool-out\b/.test(k)) && shown.body.widths.every((w) => near(w, 1)) && shown.body.color === (tag === 'high-contrast' ? shown.ink.error : shown.ink.edge) && sides.every((w) => w === 0),
+        `${tag}: the failed Edit whose words show above its lines keeps the edge on its body, round both; its box draws none at its sides`, shown && { body: shown.body, box: shown.box, shown: shown.shown });
+    }
+  } finally {
+    await c.close();
+  }
+}
+
+async function openCode(t) {
+  const { page, call, check, shot, until, frameWith } = t;
+  await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+  await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+  const id = await until(async () => (await activeId()) || null, 30000);
+  if (!check(!!id, 'a new OpenCode conversation opens in a tab')) return;
+  const f = await frameWith(page, '#input', 30000, id);
+  if (!check(!!f, 'its page loads')) return;
+  try {
+    // DE5. The same edge on an OpenCode page's box.
+    await f.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), openCodeView(Date.now()));
+    const x = await until(async () => { const v = await f.evaluate(readEdge, { has: 'const LIMIT = 12;', mark: 'opencode' }); return v && v.theme === 'dark' && v.box.widths.every((w) => w > 0) ? v : null; }, 15000, 200)
+      || await f.evaluate(readEdge, { has: 'const LIMIT = 12;', mark: 'opencode' });
+    check(!!x && x.agent === 'OpenCode', 'the OpenCode page draws the edit\'s row', x && { agent: x.agent });
+    check(edgeOnBox(x, x && x.ink.edge), 'OpenCode, dark: the edit\'s row body draws no edge; its box a 1px solid one on each side in the body\'s colour, its corners the body\'s',
+      x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
+    await pointerAway(page, f, until);
+    await shot('claude-diff-box-edge-04-opencode-dark', { features: ['claude-diff-box-edge'], part: common.EDITOR,
+      expect: 'An OpenCode conversation in a dark theme. The row of the edit of limits.js open, its two lines in red and green bands in a box with a faint grey edge and rounded corners, then the reply "The limit is 12.". Not: a box without an edge, or two edges one inside the other.' });
+  } finally {
+    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  }
+}
+
+module.exports = { run, readEdge, perLine, edgeOnBox, LONGEST };

@@ -59,7 +59,7 @@ test('the switch line is made of classes of its own, not the date line\'s or the
   assert.doesNotMatch(made[1], /day-|model-switch/, 'none of the date line\'s classes, nor the menu row\'s model-switch');
   assert.ok(filled, 'fillOther fills a switch');
   assert.doesNotMatch(filled[1], /\.el\.title\s*=|\.title = |setAttribute\('title'/, 'no tooltip on the line');
-  assert.match(filled[1], /put\(entry\.lineLabel, `Switched to /);
+  assert.match(filled[1], /put\(entry\.lineFull \|\| entry\.lineLabel, `Switched to /, 'into the full words where the line\'s words are a button');
 });
 
 test('the date line keeps its classes and its straight lines', () => {
@@ -105,6 +105,8 @@ test('no rule gives the switch line a pointer, a fill under it or a menu row\'s 
     for (const [sel, body] of rules(css)) {
       if (!/\.switch-(line|label|wave)\b/.test(sel)) continue;
       assert.equal(name, 'switch-line.css', `only switch-line.css styles the switch line (${name}: ${sel})`);
+      /* A Claude Code or OpenCode page's words are a button that opens them (claude-switch-open.test.js). */
+      if (sel === 'body:not([data-agent="Codex"]) .switch-label.openable') continue;
       assert.doesNotMatch(body, /\bcursor\s*:/, `${sel} sets no pointer`);
       assert.doesNotMatch(sel, /:hover|:focus/, `${sel} changes nothing under the pointer or the keys`);
     }

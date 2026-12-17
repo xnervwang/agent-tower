@@ -11,7 +11,7 @@
  * image that cannot be shown saying why, a reply's buttons always shown, the messages sent while a turn runs at the end
  * of the log (Codex's own queue drawn as queued boxes), the idle box reading Ask Codex with its / button, the / and @
  * lists' widths, the message box with no line over its buttons and the model's name unfilled, a click in the log's
- * empty room focusing the box, and a failed or stopped turn's own rows. What only Codex has (a code block's Wrap
+ * empty room focusing the log, named Conversation as on Codex's panel, and a failed or stopped turn's own rows. What only Codex has (a code block's Wrap
  * button, Steer, Turn off queueing) stays.
  */
 const test = require('node:test');
@@ -96,10 +96,10 @@ test('the message box has no line over its buttons and the model\'s name has no 
   assert.ok(!CSS.includes('ring-label'), 'no share beside the ring');
 });
 
-test('a click in the log\'s empty room focuses the box, and a failed or stopped turn ends with the new look\'s rows', () => {
-  assert.match(PAGE, /if \(e\.button !== 0 \|\| e\.detail > 1 \|\| e\.defaultPrevented \|\| form\.inert \|\| input\.disabled\) return;/);
+test('a click in the log\'s empty room focuses the log, and a failed or stopped turn ends with the new look\'s rows', () => {
+  assert.match(PAGE, /\n  log\.tabIndex = 0;\n  log\.setAttribute\('role', 'region'\);\n  log\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Conversation' :/, "the log, Conversation as on Codex's panel");
   assert.match(PAGE, /if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);/);
-  assert.match(PAGE, /if \(item\.reason !== 'aborted'\) \{/);
+  assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
   assert.match(PAGE, /const x = exited && typeof exited === 'object' \? exited : null;/, 'the box of a program that quit');
   assert.ok(!TL_CSS.includes('cx-error-card'), 'no card of Codex\'s for a failed turn');
 });

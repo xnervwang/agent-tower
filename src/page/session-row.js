@@ -6,7 +6,7 @@
  * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
  * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
  * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
+ * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row.
  *
@@ -115,9 +115,12 @@
       const meta = el('span', 'sl-meta');
       const away = el('span', 'sl-away sl-hidden');
       const time = el('span', 'sl-time');
+      /* As the Claude Code panel's session row: one waiting for you that is not the current row says so where its time
+         goes (session-row.css). */
+      const needs = el('span', 'sl-needs', 'Needs input');
       const mail = el('span', 'sl-mail');
       const box = el('span', 'sl-actions');
-      const parts = { stripe, img, dot, title, marks, procs, pinned, away, time, mail };
+      const parts = { stripe, img, dot, title, marks, procs, pinned, away, time, needs, mail };
       for (const [act, label, drawing] of acts) {
         const b = button('sl-act', label, icon(drawing));
         b.dataset.act = act;
@@ -126,7 +129,7 @@
         box.appendChild(b);
         parts[act === 'unarchive' ? 'restore' : act] = b;
       }
-      meta.append(away, pinned, mail, time, box);
+      meta.append(away, pinned, mail, time, needs, box);
       r.append(stripe, logo, name, procs, meta);
       r._p = parts;
       r._sig = '';
@@ -148,6 +151,7 @@
       o.setLogo(r._p.img, row.s);
       r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
+      r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
       if (!r._editing) markTitle(r);
       r._p.title.style.color = o.themeColor(row.color);
@@ -158,7 +162,7 @@
       if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
-        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
       }
       setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');

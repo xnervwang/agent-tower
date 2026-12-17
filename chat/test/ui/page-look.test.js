@@ -53,9 +53,10 @@ test("a failed command's output leaves out the exit code its row ends with, on e
 test('a command row starts open, closed while its permission request waits, as the Claude Code panel\'s new look draws a Bash row, on every page', () => {
   assert.equal(P.outputFold, undefined, 'no fold of its own that keeps the last lines');
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
-  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && entry\.held !== waiting\) \{ entry\.held = waiting; setOpen\(entry, !waiting\); \}/,
-    'in the new look it is open but while its permission request waits, and opens again once that is answered');
-  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" on a closed one while it waits or runs');
+  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n[^\n]*\n\s*const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);\n\s*if \(shut && entry\.held !== heldShut\) \{ entry\.held = heldShut; setOpen\(entry, !heldShut\); \}/,
+    'in the new look it is open but while its permission request waits with its card open, and opens again once that is answered or folded');
+  assert.match(PAGE, /else if \(shut && \(!entry\.open \|\| \(EFOLD && heldShut\)\) && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/,
+    '"Command ›" on a closed one while it waits or runs; on a Claude Code or OpenCode page also on an open one while it waits with its card open (claude-command-fold.test.js)');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
   assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return planRow\(item\);/, 'the call that presents it is "Claude’s plan" and its title (planRow)');
@@ -65,11 +66,13 @@ test("a long command output shows its first five lines, a count of the rest and 
   const lines = (n) => Array.from({ length: n }, (_, i) => `l${i + 1}`).join('\n');
   assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
   assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
-  assert.match(PAGE, /const fold = shell && !entry\.outAll && !live \? P\.headFold\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
+  /* A Claude Code or OpenCode page folds a command that did not fail as the Claude Code panel does (claude-out-fold.test.js). */
+  assert.match(PAGE, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, "any other page's, and a failed command's");
+  assert.match(PAGE, /let fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
   assert.ok(!PAGE.includes('outTail'), 'no last lines after the count');
   assert.match(PAGE, /entry\.outOpen = el\('button', 'out-open', 'Open in editor'\);/);
   assert.match(PAGE, /if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/, 'it opens the whole output, as a click on a cut box does');
-  assert.match(PAGE, /entry\.outOpen\.hidden = !\(shell && \(fold \|\| \(entry\.outAll && P\.headFold\(result\)\)\)\);/, 'only on a long one, and still once it all shows');
+  assert.match(PAGE, /entry\.outOpen\.hidden = !\(shell && \(fold \|\| \(entry\.outAll && foldOf\(result\)\)\)\);/, 'only on a long one, and still once it all shows');
   assert.match(CSS, /\.out-open \{[\s\S]*?margin: 0 4px 0 auto;[\s\S]*?text-decoration: underline;/, 'at the right, underlined');
   assert.match(CSS, /\nbody:not\(\.vscode-high-contrast\) \.tool\.cc-shell > \.tool-body \{\n\s*border-color: transparent;/, 'in one well without a frame');
 });
@@ -118,7 +121,7 @@ test("on every agent's page a reply's time, and the turn's figures on its last, 
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
   assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
     'the time comes before the words in the row');
 });
 
@@ -211,7 +214,7 @@ test("the empty page shows the conversation's own agent's mark", () => {
     conversation: { engine, cwd: '' } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
   /* The agents' official logos packed with Agent Tower (chat/test/host/packed-logos.test.js has the whole drawing). */
-  assert.match(mark(page('claude')), /^<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4\.709 15\.955/, "Claude Code's starburst");
+  assert.match(page('claude'), /<div class="wordmark"><svg class="wordmark-graphic" role="img" aria-label="Claude Code"[^>]*><path d="M4\.65938 16\.2682/, "Claude Code's drawn wordmark");
   assert.match(mark(page('codex')), /^<svg class="mark-light" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="black"/, "a Codex page Codex's knot, black in a light theme");
   assert.match(mark(page('codex')), /<svg class="mark-dark" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="white"/, 'and white in a dark one');
   /* OpenCode's official logo packed with Agent Tower, the light theme's file and the dark one's, each shown in its own
@@ -235,7 +238,7 @@ test('a history button by the info button runs the host\'s /history, shown while
 
 test('every agent\'s empty page has its wordmark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /\n<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">\$\{AGENT_MARKS\[engine\]\}<\/svg><span class="wordmark-name">\$\{agent\}<\/span><\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
+  assert.match(PANEL, /\n<div id="welcome"><div class="welcome-words"><div class="wordmark">\$\{wordmarkOf\(engine, agent\)\}<\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
   assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });

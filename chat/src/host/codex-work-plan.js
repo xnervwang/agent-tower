@@ -40,6 +40,14 @@
  *   asking()      the question of the trust dialog the messages the window sends wait on, while it waits for its
  *                 answer, else '': the page of a conversation with such a message says what it waits for
  *                 (codex-turn-gate.js createTrustWait)
+ *   checking()    whether a message, or the start of a conversation, waits for a pass that had not listed the hooks
+ *                 when it came (beforeConversation), as after an update the window's first pass installs the new
+ *                 plugin: their pages say so too
+ *   onDidChangeHooks
+ *                 fires when the hooks waiting for trust, by key, hash and status, are not those the window last
+ *                 listed: after an install or a load of the plugin, a trust, a stop; not for what a pass takes up from
+ *                 an earlier look, which is what Codex holds still. The open Codex pages read Review hooks again then
+ *                 (codex-hooks.js followPlan)
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentTower.chat.workPlan,
  *                 agentTower.chat.conversationBrief and agentTower.chat.tellCodexYourTimeZone decide; replyImages
  *                 follows agentTower.chat.replyImages outside Interface
@@ -266,6 +274,15 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const askingChanged = new vscode.EventEmitter();
   subs.push(askingChanged);
   const setAsking = (q) => { if (q === asking) return; asking = q; if (!disposed) askingChanged.fire(q); };
+  /* How many calls of beforeConversation wait for a pass under way that had not listed the hooks (checking()). */
+  let checks = 0;
+  const checkingChanged = new vscode.EventEmitter();
+  subs.push(checkingChanged);
+  const countCheck = (d) => {
+    const was = checks > 0;
+    checks = Math.max(0, checks + d);
+    if (was !== checks > 0 && !disposed) checkingChanged.fire(checks > 0);
+  };
   let offered = '';
   /* Whether the plugin was just installed or loaded again by the window itself (a pass, or a change of the token mode),
      not by the Install command: the trust that follows is then a dialog. */
@@ -279,6 +296,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let review = [];
   /* Whether a pass has listed the hooks waiting for trust in this window. */
   let listed = false;
+  /* Those hooks as the window last listed them, by key, hash and status (onDidChangeHooks). */
+  let shownHooks = '';
+  const hooksListed = new vscode.EventEmitter();
+  subs.push(hooksListed);
+  const hooksKey = () => review.map((h) => `${h && h.key}\u0000${h && h.currentHash}\u0000${h && h.trustStatus}`).sort().join('\n');
   /* The other copies of the plugin Codex loaded at the last look, and config.toml as it was then: while it is
      unchanged, so is that answer. */
   let others = [];
@@ -346,6 +368,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (n !== shownNotice) { shownNotice = n; changed.fire(); }
     const f = JSON.stringify(plansFrom());
     if (f !== shownFrom) { shownFrom = f; say(f === '[]' ? 'the plans are read from this copy\'s folder' : `the plans are read from ${JSON.parse(f).join(', ')}`); fromChanged.fire(); }
+    const h = hooksKey();
+    if (h !== shownHooks) { shownHooks = h; hooksListed.fire(); }
   }
 
   const notInstalled = (step, said) => ({ title: 'The plugin that writes work plans is not installed', description: 'click to try again',
@@ -535,6 +559,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (f.listed) listed = true;
     problems.python = heldOff || python ? null : noPython();
     problems.trust = review.length ? NOT_TRUSTED : null;
+    shownHooks = hooksKey();
     return true;
   }
 
@@ -606,14 +631,16 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * sends one (codex-turn-gate.js): the hooks waiting for trust are offered, and a dialog is answered first. A trust
    * given once the conversation is open reaches it from its next turn (onTrusted); a notification, which may be left
    * unanswered, is not waited for. Until a pass has listed the hooks, one under way is waited for up to PASS_WAIT_MS
-   * first.
+   * first (checking()).
    */
   async function beforeConversation() {
     if (disposed || !trusted()) return;
     if (running && !listed) {
       let timer = null;
-      await Promise.race([running.catch(() => null), new Promise((r) => { timer = setTimeout(r, PASS_WAIT_MS); })]);
-      clearTimeout(timer);
+      countCheck(1);
+      try {
+        await Promise.race([running.catch(() => null), new Promise((r) => { timer = setTimeout(r, PASS_WAIT_MS); })]);
+      } finally { clearTimeout(timer); countCheck(-1); }
     }
     offer();
     await offering;
@@ -846,6 +873,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
        onDidChangeAsking hears each change, with the question or ''. */
     asking: () => asking,
     onDidChangeAsking: askingChanged.event,
+    /* Whether beforeConversation waits for a pass that had not listed the hooks when it was called, until that pass
+       ends or for PASS_WAIT_MS; onDidChangeChecking hears each change, with true or false. */
+    checking: () => checks > 0,
+    onDidChangeChecking: checkingChanged.event,
+    /* Fires when the hooks waiting for trust are not those last listed (the header above). */
+    onDidChangeHooks: hooksListed.event,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,

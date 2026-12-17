@@ -45,8 +45,8 @@ function readLine(tool, name) {
   if (!meta) return null;
   const mb = meta.getBoundingClientRect();
   /* The opacity a part is drawn at: its own for the time and the delay, its line of figures' for a figure. */
-  const opacityOf = (e) => getComputedStyle(e.parentElement === meta ? e : e.parentElement).opacity;
-  const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span')].map((e) => ({
+  const opacityOf = (e) => getComputedStyle(e.parentElement === meta || e.parentElement.classList.contains('stamp') ? e : e.parentElement).opacity;
+  const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span, :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > span')].map((e) => ({
     cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize, opacity: opacityOf(e),
     boxes: [...e.getClientRects()].filter((b) => b.width > 0).map((b) => ({ left: r2(b.left - mb.left), right: r2(b.right - mb.left), top: r2(b.top - mb.top), bottom: r2(b.bottom - mb.top) })),
   }));
@@ -156,6 +156,9 @@ async function run(t) {
       check(figs.length === 3 && figs.every((p) => p.boxes.length === 1), `${where}: each figure stays whole on one line`, figs.map((p) => ({ text: p.text, boxes: p.boxes })));
       const starts = lines.slice(1).map((l) => l.boxes.slice().sort((x, y) => x.left - y.left)[0]);
       check(starts.every((s) => s && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left`, starts);
+      /* Claude Code Plus keeps each "·" at the end of the line before, so no wrapped line begins with one. */
+      check(starts.every((s) => s && !/sep/.test(s.cls) && !/^\s*\u00b7/.test(s.text)), `${where}: no wrapped line begins with the "·" between two figures`,
+        lines.map((l) => l.boxes.slice().sort((x, y) => x.left - y.left).map((b) => b.text).join('')));
       const right = v ? Math.max(...v.parts.flatMap((p) => p.boxes.map((b) => b.right))) : Infinity;
       check(right <= v.width + NEAR, `${where}: nothing on the line runs past the row's right edge`, { right, width: v && v.width });
       const time = v ? v.parts.find((p) => p.cls === 'time') : null;
@@ -174,7 +177,7 @@ async function run(t) {
       }
       await sizeTo(WIDTHS[0]);
       const opts = { features: ['claude-call-cost'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left. Above "Edit ${editName}" its time line runs over two lines in small monospace: the time, "0s", "ctx 0%", "cost $0.043" and "stand-in-1" in that order, separated by dots; above "Write ${writeName}" the same with "cost $0.047". The "Read ${path.basename(READ.file)}" row's line has no cost, and the reply's line over "${END}" ends in "cost $0.049 · stand-in-1". No figure is cut at the page's right edge or split over two lines.` };
+        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left. Above "Edit ${editName}" its time line runs over two lines in small monospace: the time, "0s", "ctx 0%", "cost $0.043" and "stand-in-1" in that order, separated by dots; above "Write ${writeName}" the same with "cost $0.047". The "Read ${path.basename(READ.file)}" row's line has no cost, and the reply's line over "${END}" ends in "cost $0.049 · stand-in-1". No figure is cut at the page's right edge or split over two lines, and no wrapped line begins with a dot.` };
       if (label === 'dark') await shot('claude-call-cost-01-dark', opts);
       else if (label === 'light') await shot('claude-call-cost-02-light', opts);
       else await shot('claude-call-cost-03-high-contrast', opts);

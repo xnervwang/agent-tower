@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The foot of a command's output box on a Claude Code page once it shows the whole output (media/claude-out-fold.js,
- * media/claude-out-fold.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
- * look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
- * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view; a
- * held Enter or Space does nothing more. Other pages keep the page's own button.
+ * A long command output on a Claude Code or OpenCode page folds as the Claude Code panel's new look folds it
+ * (media/claude-out-lines.js foldOf and paint, media/claude-out-fold.css, their wiring in media/chat.js,
+ * media/claude-find.js and src/ui/page-files.js). A listing keeps its first five lines, more when a line of dashes
+ * under a table's heads is among them, over a count of the rest; any other command keeps its first three lines, a row
+ * with the count of the lines left out and Open in editor, then its last five, the last of them wrapping. A GitHub CLI
+ * view lists only when its output folds. A Codex page keeps its own fold.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,227 +19,269 @@ const { at } = require('./page-order');
 const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
-const F = require(path.join(ROOT, 'media', 'claude-out-fold.js'));
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
+/* A Claude Code or an OpenCode page; not a Codex page. */
+const PAGES = 'body:not([data-agent="Codex"])';
+const ROW = `${PAGES} .tool-out.out-lined .out-fold`;
 
-/* A stand-in for an element: its class list, its words and the parts they are in, and the calls made on it. Its words
-   set as one run replace its parts, as an element's do. */
-function fakeEl(tag) {
-  const o = { tagName: tag.toUpperCase(), className: '', hidden: false, attrs: {}, calls: [], props: {}, children: [],
-    scrollWidth: 100, clientWidth: 100, scrollHeight: 20, clientHeight: 20, tops: [0] };
-  let words = '';
-  Object.defineProperty(o, 'textContent', { get: () => words, set: (v) => { words = String(v); o.children = []; } });
-  Object.defineProperty(o, 'firstElementChild', { get: () => o.children[0] || null });
-  o.replaceChildren = (...kids) => { o.textContent = kids.map((k) => k.textContent).join(''); o.children = kids; };
-  o.ownerDocument = { createElement: fakeEl };
-  o.classList = {
-    add: (c) => { const s = new Set(o.className.split(' ').filter(Boolean)); s.add(c); o.className = [...s].join(' '); },
-    remove: (c) => { o.className = o.className.split(' ').filter((x) => x && x !== c).join(' '); },
-    contains: (c) => o.className.split(' ').includes(c),
+/* An output of `n` lines, "line 1" to "line n". */
+const out = (n, at1 = 1) => Array.from({ length: n }, (_, i) => `line ${i + at1}`).join('\n');
+const count = (s) => (s == null ? null : s.split('\n').length);
+
+/* ---------- how an output folds ---------- */
+
+test('another command\'s output of more than eight lines keeps its first three and last five about the count of the rest', () => {
+  for (const n of [1, 3, 8, 9, 10, 11]) assert.equal(L.foldOf('sh run.sh', out(n)), null, `${n} lines show whole`);
+  assert.deepEqual(L.foldOf('sh long.sh', `${out(12)}\n`), {
+    head: 'line 1\nline 2\nline 3', hidden: 4, rest: out(4, 4), tail: out(5, 8), total: 12,
+  }, 'as the panel folds a script of twelve lines: three, "4 more lines", the last five');
+  const twenty = L.foldOf('python3 x.py', out(20));
+  assert.deepEqual([count(twenty.head), twenty.hidden, twenty.tail], [3, 12, out(5, 16)]);
+  const many = L.foldOf('sh many.sh', out(1234));
+  assert.deepEqual([count(many.head), many.hidden, count(many.tail)], [3, 1226, 5]);
+  assert.equal(L.moreWords(many.hidden), '1,226 more lines', 'the count in the panel\'s words, its thousands parted');
+  assert.equal(L.moreWords(1), '1 more line');
+});
+
+test('blank lines at the edges of what is left out stay in it, and the output is trimmed first', () => {
+  const lines = ['line 1', 'line 2', '', 'line 4', 'line 5', 'line 6', 'line 7', 'line 8', 'line 9', '', 'line 11', 'line 12', 'line 13', 'line 14'];
+  const f = L.foldOf('sh gap.sh', lines.join('\n'));
+  assert.deepEqual([f.head, f.hidden, f.tail], ['line 1\nline 2', 8, 'line 11\nline 12\nline 13\nline 14'], 'as the panel folds it: two, "8 more lines", four');
+  assert.equal(f.rest, lines.slice(2, 10).join('\n'));
+  assert.equal(L.trimmed('\n  \n\tone\ntwo  \n\n'), '\tone\ntwo', 'blank lines first and blanks last are not drawn');
+  assert.equal(L.foldOf('sh x.sh', `\n\n${out(8)}\n\n\n`), null, 'eight lines among blank ones show whole');
+  assert.equal(L.foldOf('sh x.sh', `\n\n${out(12)}`).head, 'line 1\nline 2\nline 3');
+});
+
+test('a listing\'s output keeps its first five lines over the count of the rest, more when a table\'s rule is among them', () => {
+  assert.equal(L.foldOf('cat twelve.txt', out(8)), null, 'eight lines show whole');
+  assert.deepEqual(L.foldOf('cat twelve.txt', out(9)), { head: out(5), hidden: 4, rest: out(4, 6), total: 9 }, 'nine fold, unlike another command\'s');
+  assert.deepEqual(L.foldOf('grep -n x a.txt', out(12)), { head: out(5), hidden: 7, rest: out(7, 6), total: 12 }, 'no row under the count, no last lines');
+  const table = ['Listing of the sample folder', '', 'Name        Size', '----        ----', ...out(10).split('\n')];
+  assert.deepEqual([count(L.foldOf('cat table.txt', table.join('\n')).head), L.foldOf('cat table.txt', table.join('\n')).hidden], [7, 7],
+    'as the panel folds it: the rule on the fourth line keeps three more under it');
+  assert.equal(L.foldOf('cat table.txt', table.slice(0, 10).join('\n')), null, 'and lets three more stay unfolded');
+  const late = [...out(5).split('\n'), '----  ----', ...out(10, 6).split('\n')];
+  assert.equal(count(L.foldOf('cat a.txt', late.join('\n')).head), 5, 'a rule past the fifth line keeps no more');
+});
+
+test('a GitHub CLI view lists only when its output folds, as the panel counts it; on other pages it lists always', () => {
+  assert.equal(L.listsOnly('gh pr view 12', false), false);
+  assert.equal(L.listsOnly('gh pr view 12', true), true);
+  assert.equal(L.listsOnly('gh pr view 12'), true, 'left out, as before');
+  assert.equal(L.listsOnly('cat a.txt | gh search repos x', false), false);
+  assert.equal(L.listsOnly('git log -3', false), true, 'any other listing lists either way');
+  assert.equal(L.foldOf('gh pr view 12', out(9)).hidden, 4, 'a long one folds as a listing');
+  assert.equal(L.foldOf('gh pr view 12', out(12)).tail, undefined);
+  assert.equal(L.wrapsFrom('gh pr view 12', ['a', 'b', 'c', 'd'], false, 4), 3, 'a short one\'s last line wraps on a Claude Code page');
+  assert.equal(L.wrapsFrom('gh pr view 12', ['a', 'b', 'c', 'd'], false), 4, 'and on another page none does');
+});
+
+test('of the lines under the row, the last wraps, cut to two rows, as of the whole output', () => {
+  const shapes = (text, total) => L.lineShapes('sh x.sh', text, false, false, total).map((s) => [s.wraps, s.clamp]);
+  assert.deepEqual(shapes(out(5), 12), [[false, false], [false, false], [false, false], [false, false], [true, true]]);
+  assert.deepEqual(shapes('line 13\nline 14', 14), [[false, false], [true, true]], 'two lines under it, of fourteen: only the last');
+  assert.deepEqual(shapes('line 14', 14), [[true, true]], 'one alone is cut to two rows too: the box folds');
+  assert.deepEqual(shapes('a  b\nc\td', 12), [[false, false], [false, false]], 'the last two in columns: none wraps');
+  assert.deepEqual(shapes('a\nb\nc', 3), [[true, false], [true, false], [true, false]], 'a short output of its own wraps whole, uncut');
+  assert.deepEqual(L.lineShapes('sh x.sh', out(3), true, false, 12).map((s) => s.wraps), [false, false, false], 'the lines over the row keep to a row each');
+});
+
+/* ---------- the box ---------- */
+
+/* A stand-in for the parts of the DOM the box uses: elements and comments that move between parents. */
+function fakeDom() {
+  const kids = (p) => p.childNodes;
+  const detach = (n) => { if (n.parentNode) { const k = kids(n.parentNode); k.splice(k.indexOf(n), 1); n.parentNode = null; } };
+  const insert = (p, n, i) => { detach(n); kids(p).splice(i, 0, n); n.parentNode = p; };
+  const node = (o) => Object.assign(o, {
+    parentNode: null,
+    before(n) { insert(this.parentNode, n, kids(this.parentNode).indexOf(this)); },
+    replaceWith(n) { const p = this.parentNode; const i = kids(p).indexOf(this); detach(this); insert(p, n, i); },
+  });
+  const doc = { defaultView: { ResizeObserver: class { observe() {} unobserve() {} } } };
+  doc.createComment = () => node({ nodeType: 8, textContent: '' });
+  doc.createElement = (tag) => {
+    const e = node({ nodeType: 1, tagName: tag.toUpperCase(), className: '', childNodes: [], props: {}, hidden: false, ownerDocument: doc,
+      scrollWidth: 100, clientWidth: 100, scrollHeight: 20, clientHeight: 20 });
+    Object.defineProperty(e, 'children', { get: () => e.childNodes.filter((c) => c.nodeType === 1) });
+    Object.defineProperty(e, 'textContent', {
+      get: () => (e.childNodes.length ? e.childNodes.map((c) => c.textContent).join('') : e.text || ''),
+      set: (v) => { e.childNodes.splice(0).forEach((c) => { c.parentNode = null; }); e.text = String(v); },
+    });
+    e.classList = {
+      add: (c) => { if (!e.className.split(' ').includes(c)) e.className = `${e.className} ${c}`.trim(); },
+      remove: (c) => { e.className = e.className.split(' ').filter((x) => x && x !== c).join(' '); },
+      contains: (c) => e.className.split(' ').includes(c),
+    };
+    e.style = { setProperty: (k, v) => { e.props[k] = v; } };
+    e.append = (...ns) => ns.forEach((n) => insert(e, n, e.childNodes.length));
+    e.replaceChildren = (...ns) => { e.childNodes.splice(0).forEach((c) => { c.parentNode = null; }); e.append(...ns); };
+    return e;
   };
-  o.setAttribute = (k, v) => { o.attrs[k] = String(v); };
-  o.removeAttribute = (k) => { delete o.attrs[k]; };
-  Object.defineProperty(o, 'title', { get: () => o.attrs.title || '', set: (v) => { o.attrs.title = String(v); } });
-  o.style = { setProperty: (k, v) => { o.props[k] = v; } };
-  /* Each read of its place gives the next of `tops`, the last one again once they run out. */
-  o.getBoundingClientRect = () => ({ top: o.tops.length > 1 ? o.tops.shift() : o.tops[0] });
-  o.focus = (opts) => o.calls.push(['focus', opts]);
-  o.scrollIntoView = (opts) => o.calls.push(['scrollIntoView', opts]);
-  const listeners = {};
-  o.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
-  o.dispatch = (type, ev) => { for (const fn of listeners[type] || []) fn(ev); return ev; };
-  return o;
+  /* The box as chat.js builds it: the lines' pre, then a foot with the count and Open in editor. */
+  const wrap = doc.createElement('div');
+  const pre = doc.createElement('pre');
+  const foot = doc.createElement('div');
+  foot.className = 'out-foot';
+  const entry = { outPre: pre, outBox: doc.createElement('div'), outMore: doc.createElement('button'), outOpen: doc.createElement('button') };
+  entry.outMore.className = 'out-more';
+  entry.outOpen.className = 'out-open';
+  entry.outOpen.textContent = 'Open in editor';
+  foot.append(entry.outMore, entry.outOpen);
+  wrap.append(pre, foot);
+  return { entry, pre, foot };
 }
-function fakeEntry() {
-  return { outMore: fakeEl('button'), outOpen: fakeEl('button') };
-}
-const fakeScroller = () => { const s = { calls: [] }; s.scrollBy = (o) => s.calls.push(o); return s; };
 
-/* ---------- the foot ---------- */
-
-test('under the whole output the button is Show less, with no tip, and Open in editor shows at its right', () => {
-  const entry = fakeEntry();
-  entry.outMore.hidden = true;
-  entry.outMore.title = 'Show the whole output';
-  entry.outOpen.hidden = true;
-  F.foot(entry, true);
-  assert.equal(entry.outMore.textContent, 'Show less');
-  assert.equal(F.SHOW_LESS, 'Show less');
-  assert.deepEqual(entry.outMore.children.map((c) => [c.tagName, c.className, c.textContent]), [['SPAN', 'out-words', 'Show less']],
-    'its words in a part of their own, for a high contrast theme to underline without the arrow');
-  const words = entry.outMore.firstElementChild;
-  F.foot(entry, true);
-  assert.equal(entry.outMore.firstElementChild, words, 'written once, not again with each update');
-  assert.ok(entry.outMore.classList.contains('out-less'));
-  assert.ok(F.isLess(entry.outMore));
-  assert.equal(entry.outMore.hidden, false);
-  assert.equal(entry.outMore.attrs.title, undefined, 'no tip: its words name it, as the panel\'s button has none');
-  assert.equal(entry.outOpen.hidden, false, 'Open in editor beside it');
-  /* Folded again, the button is what the page made it, no longer Show less. */
-  entry.outMore.textContent = '7 more lines';
-  F.foot(entry, false);
-  assert.ok(!F.isLess(entry.outMore));
-  assert.equal(entry.outMore.textContent, '7 more lines', 'the page\'s words are left alone');
-  assert.equal(F.isLess(null), false);
+test('the row of a fold stands between the lines kept over it and those under it, with the box\'s count and Open in editor', () => {
+  const { entry, pre, foot } = fakeDom();
+  const f = L.foldOf('sh long.sh', out(12));
+  entry.outMore.textContent = L.moreWords(f.hidden);
+  L.paint(entry, f.head, 'sh long.sh', true, false, { total: f.total, tail: f.tail, rest: f.rest });
+  assert.deepEqual(pre.children.map((s) => [s.className, s.textContent, !!s.hidden]), [
+    ['out-line', 'line 1\n', false], ['out-line', 'line 2\n', false], ['out-line', 'line 3\n', false],
+    ['out-fold', '4 more linesOpen in editor', false], ['out-rest', `${out(4, 4)}\n`, true],
+    ['out-line', 'line 8\n', false], ['out-line', 'line 9\n', false], ['out-line', 'line 10\n', false], ['out-line', 'line 11\n', false],
+    ['out-line out-wraps out-clamp', 'line 12', false]], 'the lines left out hidden under the row, in their place for a copy');
+  const row = pre.children[3];
+  assert.deepEqual(row.children, [entry.outMore, entry.outOpen], 'the count, then Open in editor');
+  assert.equal(row.outRest, out(4, 4), 'the row holds the lines it leaves out, for the page\'s search');
+  assert.deepEqual(foot.children, [], 'nothing under the box');
+  /* Painted again with the same fold, the row is drawn afresh and the buttons go with it. */
+  L.paint(entry, f.head, 'sh long.sh', true, false, { total: f.total, tail: f.tail, rest: f.rest });
+  assert.equal(entry.outMore.parentNode, row, 'the same lines are not drawn again');
+  const g = L.foldOf('sh long.sh', out(20));
+  L.paint(entry, g.head, 'sh long.sh', true, false, { total: g.total, tail: g.tail, rest: g.rest });
+  assert.equal(entry.outMore.parentNode, pre.children[3], 'into the new row');
+  /* The whole output, after the count is pressed: the buttons back under the box, each where it was. */
+  L.paint(entry, out(20), 'sh long.sh', false, true, { total: 20, tail: null, rest: null });
+  assert.ok(pre.children.every((s) => s.className === 'out-line out-wraps'), 'every line wraps');
+  assert.deepEqual(foot.children, [entry.outMore, entry.outOpen], 'back under the box, in their order');
+  assert.equal(foot.childNodes.length, 2, 'no marker left');
+  /* Cleared for a failed command's text as one run, they are back under it too. */
+  L.paint(entry, g.head, 'sh long.sh', true, false, { total: g.total, tail: g.tail, rest: g.rest });
+  assert.notEqual(entry.outMore.parentNode, foot);
+  L.clear(entry);
+  assert.deepEqual(foot.children, [entry.outMore, entry.outOpen]);
 });
 
-/* ---------- a press ---------- */
-
-test('Show less folds the box, keeps the focus on the button and the button where it was, the log scrolled by as much', () => {
-  const entry = fakeEntry();
-  F.foot(entry, true);
-  const b = entry.outMore;
-  /* Before the press the button is 400px down the view; folded, the box shrinks and it would be 85px down. */
-  b.tops = [400, 85];
-  const shown = [];
-  const measured = [];
-  globalThis.ClaudeOutLines = { foot: (e) => measured.push(e) };
-  try {
-    const log = fakeScroller();
-    F.press(entry, b, false, (all) => { shown.push(all); if (!all) F.foot(entry, false); }, log);
-    assert.deepEqual(shown, [false], 'the page folds the box');
-    assert.deepEqual(measured, [entry], 'its foot is measured at once, for Show more where a line is cut');
-    assert.deepEqual(b.calls, [['focus', { preventScroll: true }]], 'the focus stays on the button, nothing scrolled into view for a pointer');
-    assert.deepEqual(log.calls, [{ top: -315, behavior: 'instant' }], 'the log scrolled up by as much as the box shrank');
-    /* From the keyboard, the button is then scrolled into the view if it left it. */
-    F.foot(entry, true);
-    b.tops = [300, 300];
-    b.calls.length = 0;
-    const log2 = fakeScroller();
-    F.press(entry, b, true, () => F.foot(entry, false), log2);
-    assert.deepEqual(b.calls, [['focus', { preventScroll: true }], ['scrollIntoView', { block: 'nearest' }]]);
-    assert.deepEqual(log2.calls, [], 'not scrolled when the button did not move');
-  } finally {
-    delete globalThis.ClaudeOutLines;
-  }
+test('a listing folded behind its count keeps the count under the box; another page paints as before', () => {
+  const { entry, pre, foot } = fakeDom();
+  const f = L.foldOf('cat twelve.txt', out(12));
+  L.paint(entry, f.head, 'cat twelve.txt', true, false, { total: f.total, tail: f.tail, rest: f.rest });
+  assert.deepEqual(pre.children.map((s) => s.className), [...Array(5).fill('out-line'), 'out-rest'], 'its lines left out hidden after them, for a copy');
+  assert.deepEqual(foot.children, [entry.outMore, entry.outOpen]);
+  L.paint(entry, out(4), 'gh pr view 1', false, false);
+  assert.deepEqual(pre.children.map((s) => s.className), Array(4).fill('out-line'), 'without the page\'s fold, a GitHub CLI view lists always');
+  L.paint(entry, out(4), 'gh pr view 1', false, false, { total: 4 });
+  assert.equal(pre.children[3].className, 'out-line out-wraps out-clamp', 'on a Claude Code page its short output\'s last line wraps');
 });
 
-test('the count of more lines or Show more shows the whole output and keeps the focus, the log left where it is', () => {
-  const entry = fakeEntry();
-  const b = entry.outMore;
-  b.textContent = '7 more lines';
-  b.tops = [300, 620];
-  const shown = [];
-  let measured = 0;
-  globalThis.ClaudeOutLines = { foot: () => { measured += 1; } };
-  try {
-    const log = fakeScroller();
-    F.press(entry, b, false, (all) => { shown.push(all); F.foot(entry, all); }, log);
-    assert.deepEqual(shown, [true]);
-    assert.equal(b.textContent, 'Show less', 'the same button now says Show less');
-    assert.equal(measured, 0, 'nothing to measure under the whole output');
-    assert.deepEqual(log.calls, [], 'the box grows down, the log is not scrolled');
-    assert.deepEqual(b.calls, [['focus', { preventScroll: true }]]);
-    /* From the keyboard, the button, now under the whole output, is scrolled into the view. */
-    F.foot(entry, false);
-    b.textContent = 'Show more';
-    b.calls.length = 0;
-    F.press(entry, b, true, (all) => F.foot(entry, all), log);
-    assert.deepEqual(b.calls, [['focus', { preventScroll: true }], ['scrollIntoView', { block: 'nearest' }]]);
-  } finally {
-    delete globalThis.ClaudeOutLines;
-  }
-});
-
-test('a box that has nothing cut once folded loses its button, and the press does no more', () => {
-  const entry = fakeEntry();
-  F.foot(entry, true);
-  const b = entry.outMore;
-  const log = fakeScroller();
-  F.press(entry, b, true, () => { F.foot(entry, false); b.hidden = true; }, log);
-  assert.deepEqual(b.calls, [], 'no focus given to a hidden button, nothing scrolled');
-  assert.deepEqual(log.calls, []);
-});
-
-test('Show less on a short output brings Show more back at once where a line is still cut, before the box is measured again', () => {
-  /* The page's lines of a box (claude-out-lines.js) on a box whose second line is cut short. */
-  const pre = fakeEl('pre');
-  const observers = [];
-  class RO {
-    constructor(cb) { this.cb = cb; this.on = new Set(); observers.push(this); }
-    observe(t) { this.on.add(t); }
-    unobserve(t) { this.on.delete(t); }
-  }
-  pre.ownerDocument = { defaultView: { ResizeObserver: RO }, createElement: fakeEl };
-  const entry = { outPre: pre, outBox: fakeEl('div'), outMore: fakeEl('button'), outOpen: fakeEl('button') };
-  const out = 'one\ntwo is long\nthree\nfour\nfive';
-  /* What chat.js showOutput does for a short output on a Claude Code page: no count, the lines painted, then the foot. */
-  const showOutput = () => {
-    entry.outMore.hidden = true;
-    entry.outOpen.hidden = true;
-    L.paint(entry, out, 'sh five.sh', false, !!entry.outAll);
-    F.foot(entry, !!entry.outAll);
-  };
-  const cutSecond = () => { pre.children[1].scrollWidth = 400; };
-  showOutput();
-  cutSecond();
-  for (const o of observers) o.cb([...o.on].map((target) => ({ target })));
-  assert.equal(entry.outMore.textContent, 'Show more');
-  assert.equal(entry.outMore.hidden, false);
-  globalThis.ClaudeOutLines = L;
-  try {
-    const show = (all) => { entry.outAll = all; showOutput(); if (!all) cutSecond(); };
-    F.press(entry, entry.outMore, false, show, fakeScroller());
-    assert.equal(entry.outMore.textContent, 'Show less');
-    assert.equal(entry.outOpen.hidden, false);
-    assert.deepEqual(pre.children.map((s) => s.className), Array(5).fill('out-line out-wraps'), 'every line wraps');
-    F.press(entry, entry.outMore, false, show, fakeScroller());
-    assert.equal(entry.outMore.hidden, false, 'Show more is back with no wait for the box to be measured again');
-    assert.equal(entry.outMore.textContent, 'Show more');
-    assert.ok(!F.isLess(entry.outMore));
-    assert.equal(entry.outOpen.hidden, false, 'Open in editor beside it');
-    assert.equal(entry.outMore.calls.filter((c) => c[0] === 'focus').length, 2, 'the button kept the focus each time');
-  } finally {
-    delete globalThis.ClaudeOutLines;
-  }
-});
-
-test('a held Enter or Space on the button does nothing more; a press, or another key, is left to it', () => {
-  const b = fakeEl('button');
-  F.holds(b);
-  const key = (k, repeat) => { const ev = { key: k, repeat, prevented: false, preventDefault() { this.prevented = true; } }; b.dispatch('keydown', ev); return ev.prevented; };
-  assert.equal(key('Enter', true), true);
-  assert.equal(key(' ', true), true);
-  assert.equal(key('Enter', false), false);
-  assert.equal(key(' ', false), false);
-  assert.equal(key('ArrowDown', true), false);
-  assert.equal(key('Tab', true), false);
+test('a copy of a selection that holds a fold\'s hidden lines takes them, hidden again before the page is drawn', () => {
+  let heard = null;
+  const frames = [];
+  const rest = [{ hidden: true, name: 'in' }, { hidden: true, name: 'out' }];
+  const sel = { rangeCount: 1, containsNode: (e) => e.name === 'in' };
+  const win = { getSelection: () => sel, requestAnimationFrame: (fn) => frames.push(fn) };
+  const doc = { defaultView: win, querySelectorAll: (q) => (q === '.out-rest[hidden]' ? rest.filter((e) => e.hidden) : []),
+    addEventListener: (type, fn, capture) => { if (type === 'copy' && capture === true) heard = heard ? 'twice' : fn; } };
+  L.copiesRest(doc);
+  L.copiesRest(doc);
+  assert.equal(typeof heard, 'function', 'one listener for the window, heard before the page\'s own');
+  heard();
+  assert.deepEqual(rest.map((e) => e.hidden), [false, true], 'the fold the selection holds is shown for the copy, another not');
+  assert.equal(frames.length, 1);
+  frames[0]();
+  assert.deepEqual(rest.map((e) => e.hidden), [true, true], 'and hidden again before the page is next drawn');
+  sel.rangeCount = 0;
+  heard();
+  assert.equal(frames.length, 1, 'nothing selected, nothing shown');
 });
 
 /* ---------- the style sheet ---------- */
 
-test('Show less\'s arrow points up and is not read out, its words underlined in a high contrast theme, on a Claude Code page only', () => {
+test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its size, a hairline to Open in editor at the right', () => {
   const rules = rulesOf(CSS);
-  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .out-more.out-less::after'), { content: "'\\eab7' / ''" },
-    'the codicon arrow up, with no words for a screen reader');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
-    'its words underlined, not the arrow: a flex item would take the underline of the button too');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less'), {}, 'not the button itself');
-  for (const r of rules) {
-    assert.match(r.selector, /\[data-agent="Claude Code"\]/, `${r.selector}: on a Claude Code page only`);
-    assert.match(r.selector, /\.out-more\.out-less/, `${r.selector}: Show less alone`);
-  }
+  assert.deepEqual(of(rules, ROW), {
+    display: 'flex', 'align-items': 'center', 'column-gap': '8px', 'margin-block': '1px 2px', color: 'var(--at-ink-quiet)',
+    'font-family': 'var(--at-page-font)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 0.85)', 'font-variant-numeric': 'tabular-nums',
+    'line-height': '1.5', 'white-space': 'nowrap', 'user-select': 'none',
+  });
+  assert.deepEqual(of(rules, `${ROW}::after`), { content: '""', flex: '1', 'margin-left': '-6px', 'border-top': '1px solid var(--at-hairline)' });
+  assert.deepEqual(of(rules, `${ROW} > .out-more`), {
+    'align-self': 'auto', margin: '-1px 0 -1px -8px', padding: '0 5px 0 7px', border: '1px solid transparent', 'font-size': 'inherit', 'line-height': 'inherit',
+  }, 'its words where the lines start, as high as the row');
+  assert.deepEqual(of(rules, `${ROW} > .out-open`), { order: '1', margin: '0', 'font-size': 'inherit', 'line-height': 'inherit' }, 'after the hairline');
+  assert.deepEqual(of(rules, `${ROW} > .out-more::after`), { 'line-height': '1' }, 'the arrow no taller than itself');
+  assert.deepEqual(of(rules, `${PAGES} .tool-out.out-lined .out-open`), {
+    'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)', 'text-underline-offset': '2px' }, 'underlined as the panel underlines it');
+  assert.deepEqual(of(rules, `${PAGES}.vscode-high-contrast .tool-out.out-lined .out-open`), { 'text-decoration-color': 'currentColor' });
+  assert.deepEqual(of(rules, `${PAGES}.vscode-high-contrast .tool-out.out-lined .out-more`), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+    'the count underlined in a high contrast theme');
+  assert.ok(rules.every((r) => r.selector.startsWith(PAGES)), 'a Claude Code or OpenCode page\'s, not a Codex page\'s');
+  assert.ok(at('claude-out-fold.css') > at('claude-out-lines.css') && at('claude-out-fold.css') > at('chat.css'), 'after the sheets whose rules it sets again');
 });
 
 /* ---------- the page ---------- */
 
-test('the page folds a whole output again with Show less on a Claude Code page only, its other pages as they were', () => {
-  assert.match(PAGE, /const OF = AGENT === 'Claude Code' && window\.ClaudeOutFold \? window\.ClaudeOutFold : null;/);
+test('a Claude Code or OpenCode page folds a command that did not fail with foldOf, trimmed, its count in the panel\'s words', () => {
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.ok(body.indexOf('if (OF && shell) OF.foot(entry, !!entry.outAll);') > body.indexOf('if (OL) OL.paint('),
-    'the foot of a command\'s box, after the page and its lines have set it');
-  assert.match(body, /entry\.outOpen\.hidden = !\(shell && \(fold \|\| \(entry\.outAll && P\.headFold\(result\)\)\)\);/, 'other pages keep their foot');
-  assert.match(PAGE, /entry\.outMore\.hidden = true;\n\s*if \(OF\) OF\.holds\(entry\.outMore\);/, 'the button takes no held key\'s repeat');
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,200}const show = \(all\) => \{\n\s*entry\.outAll = all;[\s\S]{0,300}if \(OF\) OF\.press\(entry, more, e\.detail === 0, show, log\);\n\s*else show\(true\);/,
-    'a press from the keyboard has no pointer\'s click count; the log keeps the button in place');
-  assert.match(PAGE, /!entry\.outMore\.hidden && !\(OF && OF\.isLess\(entry\.outMore\)\)\);/, 'a box that shows the whole output does not open in an editor on a click');
+  assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
+  assert.match(body, /const CF = OL;/, 'the page that draws the lines folds them');
+  assert.match(body, /if \(CF\) result = CF\.trimmed\(result\);/);
+  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
+  assert.match(body, /put\(entry\.outMore, CF \? CF\.moreWords\(fold\.hidden\) : `\$\{fold\.hidden\} more line\$\{fold\.hidden === 1 \? '' : 's'\}`\);/);
+  assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest, \.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\) \} : undefined\);/,
+    'the lines under the row and those it leaves out go to the box');
+  assert.match(PAGE, /const pre = e\.target\.closest && e\.target\.closest\('pre'\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(e\.target\.closest && e\.target\.closest\('button'\)\) return;\n\s*if \(!pre \|\| !box\.contains\(pre\)/,
+    'a press of the count in the row does not also open the editor');
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
+  assert.match(FIND, /if \(has\(foot, 'out-fold'\)\) return \[String\(foot\.outRest \|\| ''\)\];/, 'the search looks in the lines the row leaves out, not again in those under it');
 });
 
-test('the page loads Show less\'s style after chat.css and its script before chat.js', () => {
-  assert.ok(at('claude-out-fold.css') > at('chat.css'));
-  assert.ok(at('claude-out-fold.js') > at('claude-out-lines.js') && at('claude-out-fold.js') < at('chat.js'));
+/* showOutput run on a page of `agent` for a command that printed `text`: what it told ClaudeOutLines and the page. */
+function shown(agent, text, state = 'done') {
+  const body = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/)[0];
+  const calls = [];
+  const OL = {
+    trimmed: (t) => { calls.push('trimmed'); return t; },
+    foldOf: (cmd, t) => { calls.push('foldOf'); return { head: 'head', hidden: 4, total: t.split('\n').length, tail: 'tail', rest: 'rest' }; },
+    moreWords: (n) => `${n} more lines`,
+    linesOf: (t) => t.split('\n'),
+    paint: (e, t, cmd, folded, whole, page) => calls.push({ paint: t, folded, page }),
+    clear: () => calls.push('clear'),
+  };
+  const P = {
+    exitLess: (n, r) => r, isShell: (n) => n === 'bash', commandOf: (input) => JSON.parse(input).command,
+    headFold: () => { calls.push('headFold'); return { head: 'first five', hidden: 7 }; },
+  };
+  const put = (node, words) => { node.words = words; };
+  const setText = (entry, key, node, value) => { node.text = value; };
+  /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not. */
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, put, setText);
+  const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
+  run(entry, text);
+  return { calls, entry };
+}
+
+test('an OpenCode page folds a long output as a Claude Code page does; a Codex page and a failed command keep the first lines', () => {
+  const twelve = out(12);
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const { calls, entry } = shown(agent, twelve);
+    assert.deepEqual(calls.slice(0, 2), ['trimmed', 'foldOf'], `${agent}: trimmed, then folded as the panel folds it`);
+    assert.equal(calls.includes('headFold'), false, `${agent}: not the first lines over a count`);
+    const paint = calls.find((c) => c && c.paint);
+    assert.deepEqual(paint.page, { total: 12, tail: 'tail', rest: 'rest' }, `${agent}: the lines under the row and those left out go to the box`);
+    assert.equal(entry.outMore.words, '4 more lines', `${agent}: the count in the panel's words`);
+  }
+  const codex = shown('Codex', twelve);
+  assert.deepEqual(codex.calls, ['headFold', 'clear'], 'a Codex page: its first lines over a count, not drawn line by line');
+  assert.equal(codex.entry.outMore.words, '7 more lines');
+  const failed = shown('OpenCode', twelve, 'error');
+  assert.deepEqual(failed.calls, ['headFold', 'clear'], 'a failed command on an OpenCode page keeps its first lines over a count');
 });

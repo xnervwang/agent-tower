@@ -13,9 +13,11 @@
  *   cx-composer-menu   a new conversation's "/" menu, floating over the conversation as on every agent's page, the
  *                      bottom bar as high as before (lib/menu-float.js): Extension settings under Settings, found
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
+ *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it.
- *   cx-composer-page   another new conversation: a 6000-character paste stays in the box as words; the page's notes in
+ *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
+ *                      its first words and Show in text field, which puts the words back, and × takes it away; the page's notes in
  *                      one place of toasts, the newest first and three shown; the button back to the end of a long log,
  *                      marked with a dot once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
@@ -283,6 +285,16 @@ async function menu(t) {
   await shot('cx-composer-slash-none', { features: ['codex slash no commands'], part: EDITOR,
     expect: 'The message box holds "/zzqx" and the menu stays open over it with the single grey line "No commands"; no rows of commands, and the menu is not empty or closed.' });
 
+  /* "/in" as Codex's own menu orders it: one list of Codex's commands and the page's, by score and then by title, so
+     Init (the words at its start) comes before /settings (the words inside it), its section first and lit. */
+  const inWords = await slash(t, chat, 'in');
+  const inCodex = under(inWords, 'Codex');
+  check(!!inWords && inWords.rows[0] && inWords.rows[0].section === 'Codex' && /^Init\b/.test(inWords.rows[0].text) && inWords.rows[0].lit
+    && inCodex.some((x) => /^\/settings\b/.test(x)) && inCodex.findIndex((x) => /^Init\b/.test(x)) < inCodex.findIndex((x) => /^\/settings\b/.test(x)),
+  '"/in" lists Init first, lit, and /settings after it in the Codex section, as Codex orders its commands by how well they answer', inWords);
+  await shot('cx-composer-slash-in', { features: ['codex slash fuzzy order'], part: EDITOR,
+    expect: 'The message box holds "/in" and the menu over it starts with the section name "Codex": its first row "Init" with the words "Create an AGENTS.md file with instructions for Codex", lit, then a "/settings" row; under it other sections with rows such as "Instructions".' });
+
   const stat = await slash(t, chat, 'stat');
   const lit = stat ? stat.rows.find((r) => r.lit) : null;
   check(!!lit && /^Status\b/.test(lit.text), '"/stat" lights the Status row, with no arrow key pressed', stat);
@@ -328,6 +340,37 @@ async function pageStep(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
 
+  /* The parts of the empty message box it shares with the Claude Code panel, as that panel's new look has them: the
+     text's room, the placeholder in the quiet ink, Focus view dimmed while off, the model a 26px button read out as
+     Switch model or effort. */
+  const shared = await chat.evaluate(() => {
+    const box = document.getElementById('input');
+    const cs = getComputedStyle(box);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--at-ink-quiet)';
+    document.body.appendChild(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.remove();
+    const focus = document.getElementById('focusBtn');
+    const model = document.getElementById('model');
+    return { empty: box.value === '', padding: cs.padding, height: box.getBoundingClientRect().height,
+      placeholder: getComputedStyle(box, '::placeholder').color, quiet,
+      /* The rule that colours the placeholder, from the page's own sheets, where the pseudo-element's computed style
+         is the box's own. */
+      placeholderRule: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
+        .filter((r) => { try { return /^[^,]*::placeholder$/.test(r.selectorText || '') && box.matches(r.selectorText.replace(/::placeholder$/, '')); } catch { return false; } })
+        .map((r) => r.style.getPropertyValue('color').trim()).pop() || '',
+      focusOpacity: focus && focus.getAttribute('aria-pressed') !== 'true' ? getComputedStyle(focus).opacity : '',
+      modelHeight: model ? model.getBoundingClientRect().height : 0, modelLabel: model ? model.getAttribute('aria-label') : '' };
+  });
+  check(shared.empty && shared.padding === '12px 3px 10px 11px' && Math.abs(shared.height - 41.5) <= 0.6,
+    'the empty message box\'s text 12px under its edge, 10px over the buttons, 11px in at the left and 3px at the right, the box 41.5px high, as the Claude Code panel\'s', shared);
+  check(!!shared.quiet && (shared.placeholder === shared.quiet || shared.placeholderRule === 'var(--at-ink-quiet)'),
+    'the placeholder in the quiet ink, as the Claude Code panel draws its own', shared);
+  check(shared.focusOpacity === '0.6', 'the Focus view button at 0.6 of its opacity while Focus view is off', shared);
+  check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
+    'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
+
   /* A long paste, through the clipboard and the key that pastes. */
   const words = filler(6000);
   await call('await vscode.env.clipboard.writeText(arg); return true;', words);
@@ -335,14 +378,33 @@ async function pageStep(t) {
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
   const read = () => chat.evaluate((n) => {
     const box = document.getElementById('input');
-    const cards = [...document.querySelectorAll('#dock .att-card, #dock .att-paste, #composer .att-card, #composer .att-paste')].filter((c) => c.getBoundingClientRect().width > 0);
-    return { chars: box.value.length, whole: box.value.length === n, cards: cards.length };
+    const shown = (c) => c.getBoundingClientRect().width > 0;
+    const cards = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].filter(shown);
+    const card = cards[0];
+    const show = card && card.querySelector('.cx-paste-show');
+    const x = card && card.querySelector('.att-remove');
+    return { chars: box.value.length, whole: box.value.length === n, cards: cards.length,
+      name: card ? (card.querySelector('.att-name') || {}).textContent || '' : '', show: show && shown(show) ? show.textContent.trim() : '',
+      sub: card ? ((card.querySelector('.cx-paste-sub') || {}).textContent || '') : '', remove: x ? x.getAttribute('aria-label') : '',
+      above: card ? card.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1 : false };
   }, words.length);
-  const pasted = await until(() => read().then((r) => (r.chars ? r : null)), 8000);
-  check(!!pasted && pasted.whole && pasted.cards === 0,
-    'a 6000-character paste goes into the message box as its words, with no card of its own, as on the other agents\' pages', pasted || await read());
+  const pasted = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
+  check(!!pasted && pasted.chars === 0 && pasted.cards === 1,
+    'a 6000-character paste leaves the message box empty and becomes one card of its own, as on Codex\'s page', pasted || await read());
+  check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
+    && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
+    'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box holds many lines of pasted words ("line 0118 of a long paste...." and the lines before it, one under the other), the box taller and scrolled to its end with a scroll bar, so its top line may be cut by the box\'s edge. No "Pasted text" card or any attachment card above or in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it: a note icon, "Reply with exactly: PASTED. The lines below are filler. line 0000 of a long paste…" on one line cut with "…", and under it "Show in text field ›" underlined, and a × at the card\'s right. No pasted words in the box.' });
+  await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
+  const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
+  check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
+  await chat.fill('#input', '');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V');
+  const again = await until(() => read().then((r) => (r.cards && r.show ? r : null)), 8000);
+  if (again) await chat.click('#dock .att-paste .att-remove, #composer .att-paste .att-remove');
+  const taken = await until(() => read().then((r) => (!r.cards ? r : null)), 5000);
+  check(!!again && !!taken && taken.chars === 0, 'its × takes the card away and puts nothing in the box', taken || await read());
   await chat.fill('#input', '');
 
   /* The page's notes, as the host and the page give them: three by their words, one with its level. */

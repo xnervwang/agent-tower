@@ -118,7 +118,9 @@ test("Reveal in Explorer View, Quote Reply Text and Ask Side Question act on the
     assert.deepStrictEqual(revealed(), [file, file], 'the Explorer shows the file');
     assert.deepStrictEqual(control.state.said.slice(notices), [], 'with no error');
     assert.strictEqual(await run('revealLink', { agentTowerChatSession: a, path: path.join(dir, 'gone.md'), webview: 'agentTower.chat.chat' }), false);
-    assert.match(control.state.said[control.state.said.length - 1].message, /gone\.md is not there any more/, 'a file that is gone is said so');
+    await until(() => control.state.said.length > notices);
+    assert.deepStrictEqual(control.state.said.slice(notices).map(({ kind, message }) => [kind, message]),
+      [['warning', 'Couldn’t find gone.md. It may have been moved or deleted.']], 'a file that is gone is said so, as the Claude Code panel says it');
 
     const quotes = (p) => p.webview.posted.filter((m) => m.type === 'quote' || m.type === 'askAbout').map(({ now, ...m }) => m);
     assert.strictEqual(await run('quoteSelection', { agentTowerChatSession: a, agentTowerChatReplySelected: true, text: 'simple habit', webview: 'agentTower.chat.chat' }), true);

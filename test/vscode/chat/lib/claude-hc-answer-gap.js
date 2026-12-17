@@ -15,6 +15,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { GAP } = require('../helper/stand-in-turns/claude-hc-answer-gap');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-hc-answer-gap] List the notes and plan.';
@@ -47,7 +48,9 @@ function readGap() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 /* The space between each row of the list and the one after it, less the two rows' own margins there: the list's gap. */
 const spaces = (x) => x.rows.slice(1).map((r, i) => r2(r.top - x.rows[i].bottom - x.rows[i].under - r.over));
@@ -57,6 +60,7 @@ const answerSpaces = (x) => x.rows.slice(1).map((r, i) => [x.rows[i], r]).filter
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

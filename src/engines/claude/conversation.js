@@ -36,7 +36,9 @@
  * yet, `held`, and again, with the same messageId and no `held`, once the program takes it up: at its command_lifecycle
  * `started` or its replay, whichever comes first, together with every message written before it that still waited, in
  * the order written, and at the time the replay gives when the replay comes first (takeUp()); the program's word that
- * it completed or refused one it had not started takes it up too. A message that begins a turn is the program's only
+ * it completed or refused one it had not started takes it up too. A replay that gives another time than the one a
+ * message was given without `held` gives it that time, the one the transcript keeps, in a userMessageTime (recorded()).
+ * A message that begins a turn is the program's only
  * once it takes it up so, too, or a model request names it, or, from a program whose init does not name the lifecycle,
  * once it replies in the main thread: until then it is in the turn begun for it, given and not taken. A message that does not reach the model is withdrawn instead (userMessageWithdrawn, withdraw()): `takenBack`
  * when the program cancels it (takeBack(), or its own command_lifecycle `cancelled`), `discarded` when the program drops
@@ -278,7 +280,13 @@ const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 /* How many of the ids of the messages it wrote a conversation keeps, to know them in its transcript. */
 const WROTE_KEPT = 1000;
-const DENIED = 'The user declined this tool use.';
+/* What Claude Code's own card answers a call the user declines without saying what to do instead: the program's own
+   sentence for such a call, which is also what the model reads in its place. */
+const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
+/* What Claude Code's own card adds to a denial the user gave on it, with which the program records the call as refused
+   (call_ended, toolCallEnded in the transcript); Esc there adds BY_ESCAPE as well. */
+const USER_REJECT = Object.freeze({ decisionClassification: 'user_reject' });
+const BY_ESCAPE = Object.freeze({ byEscape: true });
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
    words follow it. */
 const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
@@ -293,6 +301,10 @@ const SESSION_ONLY = / for this session only$/;
 const SAVED = ' and saved as your default for new sessions';
 /* The program's answer to background_tasks in a session that runs nothing in the background. */
 const NO_BACKGROUND = 'Background tasks are disabled in this session.';
+/* How long the program has to say what a command running in the foreground printed (commandOutput), and how many
+   such commands are remembered at most. */
+const COMMAND_OUTPUT_MS = 5000;
+const FOREGROUND_KEPT = 50;
 /* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
 const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 const EFFORT_UNSET = 'Auto';
@@ -997,6 +1009,17 @@ function createConversation(opts) {
     return withheldFor.withheld;
   };
 
+  /* The task each call running in the foreground became, by the call's id: the program's task_started for a call it
+     runs in the foreground names both (commandOutput()). */
+  const foregroundTasks = new Map();
+  const noteForeground = (msg) => {
+    if (!msg || msg.type !== 'system' || msg.subtype !== 'task_started' || msg.is_backgrounded !== false) return;
+    if (typeof msg.task_id !== 'string' || !msg.task_id || typeof msg.tool_use_id !== 'string' || !msg.tool_use_id) return;
+    foregroundTasks.delete(msg.tool_use_id);
+    foregroundTasks.set(msg.tool_use_id, msg.task_id);
+    if (foregroundTasks.size > FOREGROUND_KEPT) foregroundTasks.delete(foregroundTasks.keys().next().value);
+  };
+
   const emit = (ev) => {
     if (!ev) return;
     /* A prompt suggestion the program sends where Claude Code's panel would show none is not shown. */
@@ -1127,8 +1150,18 @@ function createConversation(opts) {
      turn, which is given once too. */
   const shownMessage = (e, at, held = false) => {
     const ev = messageEvent(e, at || now(), held);
-    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; heldNow.delete(e.uuid); }
+    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; e.shownAt = ev.at; heldNow.delete(e.uuid); }
     return ev;
+  };
+  /* The program's replay of message `e`, shown here, says when the program recorded it (`timestamp`), the time its
+     transcript keeps: the message's time from then on, given once it differs from the one shown (userMessageTime), as
+     Claude Code's panel takes the replay's time for the message it showed as it sent it. A replay without a time
+     changes nothing. */
+  const recorded = (e, msg) => {
+    const at = Date.parse((msg && msg.timestamp) || '');
+    if (!(at > 0) || !e || !e.shown || e.withdrawn || e.shownAt === at) return;
+    e.shownAt = at;
+    emit({ type: 'userMessageTime', messageId: e.uuid, at });
   };
   /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
      without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). Once the
@@ -1515,6 +1548,7 @@ function createConversation(opts) {
           const own = [...inbox.values()].find((e) => e.turn === current && !e.taken);
           if (own) take(own);
         }
+        noteForeground(msg);
         const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
         const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
         noteFast(msg);
@@ -1525,6 +1559,7 @@ function createConversation(opts) {
         const echo = evs.find((ev) => ev.type === 'userMessage');
         begun(mine);
         takeUp(mine, echo && echo.at);
+        recorded(mine, msg);
         for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
       },
     });
@@ -2260,7 +2295,8 @@ function createConversation(opts) {
    * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
    * too). As with Claude Code's own No and a reason,
    * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
-   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()),
+   * for what the user says next; `opts.byEscape` says the user declined it with Esc. A denial carries USER_REJECT, as
+   * one the user gives on Claude Code's own card does. allowSession applies what the request's allowSession names (mapper.js grantOf()),
    * kept where `opts.destination` says when it is one of the request's `places` (localSettings, userSettings,
    * projectSettings, session), as Claude Code's prompt keeps it where the user moved it with the arrow keys.
    * With an allowing decision, `opts.input` changes the call's input before it runs, its fields over the call's own
@@ -2281,9 +2317,11 @@ function createConversation(opts) {
     }
     const message = opts && typeof opts === 'object' ? opts.message : opts;
     const instead = typeof message === 'string' ? message.trim() : '';
-    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false });
-    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
+    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false, ...USER_REJECT });
+    return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true, ...escaped(opts), ...USER_REJECT });
   };
+  /* BY_ESCAPE for a denial the user gave with Esc (`opts.byEscape`), which carries no words. */
+  const escaped = (opts) => (opts && typeof opts === 'object' && opts.byEscape === true ? BY_ESCAPE : {});
 
   /*
    * Answers an ExitPlanMode request with one of its choices (planRequest()), or with a common decision from a page that
@@ -2299,8 +2337,8 @@ function createConversation(opts) {
     if (decision === 'deny') {
       const message = opts && typeof opts === 'object' ? opts.message : opts;
       const instead = typeof message === 'string' ? message.trim() : '';
-      const denial = PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
-        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true };
+      const denial = { ...(PLAN_COMMENTS.test(instead) ? { behavior: 'deny', message: `${PLAN_KEEP}\n\n${instead}`, interrupt: false }
+        : instead ? { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false } : { behavior: 'deny', message: PLAN_KEEP, interrupt: true }), ...escaped(opts), ...USER_REJECT };
       const back = (mode || initMode) !== 'plan' && !!proto && !proto.closed;
       if (back) ask.settled = ((was) => (d, c) => ({ ...was(d, c), backToPlan: true }))(ask.settled);
       return settle(requestId, 'deny', back ? switchMode('plan').then(() => denial) : denial, 'deny');
@@ -2317,7 +2355,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    if (!answer || answer.action !== 'accept') return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED });
+    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
+       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    if (!answer || answer.action !== 'accept') {
+      mapper.interrupted();
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+    }
     const input = ask.req.input || {};
     const answers = {};
     /* An answer of the user's own (q<i>_custom, Other) stands for the question when no option was chosen, and joins
@@ -3091,6 +3134,24 @@ function createConversation(opts) {
   };
 
   /*
+   * What command `toolId`, running in the foreground long enough to be a task of the program's (noteForeground), has
+   * printed so far, as Claude Code's own panel shows it under the call's card while it runs (the program's
+   * get_task_output): { output, totalBytes, truncated }, `output` the end of it when `truncated`. Null when the call is
+   * no such task, the program is not running or it does not answer, as one too old to know the request does not.
+   */
+  conv.commandOutput = async (toolId) => {
+    const task = typeof toolId === 'string' ? foregroundTasks.get(toolId) : undefined;
+    if (!task || !proto || proto.closed) return null;
+    try {
+      const r = await proto.request('get_task_output', { task_id: task }, { timeout: COMMAND_OUTPUT_MS });
+      if (!r || typeof r.output !== 'string') return null;
+      return { output: r.output, totalBytes: Number(r.total_bytes) || 0, truncated: r.truncated === true };
+    } catch (_) {
+      return null;
+    }
+  };
+
+  /*
    * What fills the context window, as Claude Code's own context usage box shows it (the program's get_context_usage),
    * or null when the program does not answer. A conversation whose program is not running starts it first, as Claude
    * Code's own panel does to ask; one another process has open is not started (start()) and answers null:
@@ -3160,4 +3221,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, DENIED, USER_REJECT, PLAN_KEEP, LIVE_FORMAT };

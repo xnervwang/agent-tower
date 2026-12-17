@@ -8,14 +8,15 @@
  * FAKE_CODEX_EXTRA. Codex given SIGTERM takes a while to exit, and a request that comes meanwhile gets no answer: this
  * stand-in does the same at once, so that nothing in the check hangs on time.
  *
- * FAKE_CODEX_EXIT_TURN names a file, the arming file, JSON { id, on, records, says, noTurnsList }. While it exists and
- * `<file>.<id>.done` does not, the first request of method `on` ('turn/start' unless it says 'turn/steer') writes
- * `<file>.<id>.done` (JSON { pid, method, clientId, text }) and the process exits with code 0 without answering it. With
- * `records` it first keeps the message in the record (`<file>.record`, a JSON line { threadId, clientId, text } each),
- * as a Codex that wrote it down before it exited; with `says` it first sends the message's item/started, as one that
- * reported it. An app-server started after that gives the kept messages, each in a turn of its own after the turn the
- * stand-in's thread/resume gives, in thread/turns/list and in thread/read with includeTurns; with `noTurnsList`,
- * thread/turns/list fails as on an app-server that has none.
+ * FAKE_CODEX_EXIT_TURN names a file, the arming file, JSON { id, on, records, says, noTurnsList, unreadable, refuse }.
+ * While it exists and `<file>.<id>.done` does not, the first request of method `on` ('turn/start' unless it says
+ * 'turn/steer') writes `<file>.<id>.done` (JSON { pid, method, clientId, text }) and the process exits with code 0
+ * without answering it. With `records` it first keeps the message in the record (`<file>.record`, a JSON line
+ * { threadId, clientId, text } each), as a Codex that wrote it down before it exited; with `says` it first sends the
+ * message's item/started, as one that reported it. An app-server started after that gives the kept messages, each in a
+ * turn of its own after the turn the stand-in's thread/resume gives, in thread/turns/list and in thread/read with
+ * includeTurns; with `noTurnsList`, thread/turns/list fails as on an app-server that has none; with `unreadable`, it fails
+ * as on one that cannot read the record; with `refuse`, a turn/start of the message (its clientUserMessageId) fails.
  */
 const fs = require('fs');
 
@@ -54,8 +55,14 @@ module.exports = {
       process.stdout.write('', () => process.exit(0));
       return true;
     }
+    if (arm && arm.refuse && method === 'turn/start' && fs.existsSync(done)) {
+      let was = {};
+      try { was = JSON.parse(fs.readFileSync(done, 'utf8') || '{}'); } catch (_) { was = {}; }
+      if (was.clientId && String(params.clientUserMessageId || '') === was.clientId) { fake.fail('the thread is busy'); return true; }
+    }
     if (method === 'thread/turns/list' && armFile) {
       if (arm && arm.noTurnsList) { fake.fail('unknown method thread/turns/list'); return true; }
+      if (arm && arm.unreadable) { fake.fail('the thread record could not be read'); return true; }
       const all = turnsOf(params.threadId);
       const ordered = params.sortDirection === 'asc' ? all : [...all].reverse();
       fake.reply({ data: params.limit ? ordered.slice(0, params.limit) : ordered, nextCursor: null });
