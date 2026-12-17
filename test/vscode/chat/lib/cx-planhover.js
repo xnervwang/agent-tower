@@ -43,11 +43,13 @@ function writeRollout(file) {
   fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
 }
 
-/* In the page: the box over the ring, each of its lines' words in order, and whether it is Codex's meter. */
+/* In the page: the box over the ring, each of its lines' words in order (a row's name, count and share apart, as
+   "Total 150"), and whether it is Codex's meter. */
 function readBox() {
   const box = document.getElementById('ctxBox');
   if (!box || box.hidden) return null;
-  return { meter: box.classList.contains('cx-meter'), lines: [...box.children].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+  const words = (n) => (n.children.length ? [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' ') : n.textContent).replace(/\s+/g, ' ').trim();
+  return { meter: box.classList.contains('cx-meter'), lines: [...box.children].map(words),
     plan: [...box.querySelectorAll('.cx-meter-plan')].map((n) => n.textContent) };
 }
 
