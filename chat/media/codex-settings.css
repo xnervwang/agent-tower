@@ -21,10 +21,13 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 }
-/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, only their icons. */
+/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, only their icons. In a page
+   too narrow for the list and the section beside it, the list gives way down to the icons' width, the names cut short,
+   so that the section keeps its room (#main's min-width); it stays unfolded, as Codex's does at any width. */
 #nav {
-  flex: none;
+  flex: 0 1 auto;
   width: 148px;
+  min-width: 28px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -65,6 +68,10 @@ body {
   justify-content: center;
   padding: 0;
 }
+/* A section's button narrower than its icon and name keeps what does not fit inside it. */
+.nav-item {
+  overflow: hidden;
+}
 .nav-name {
   min-width: 0;
   overflow: hidden;
@@ -84,11 +91,14 @@ body {
 .nav-item.on .codicon {
   color: inherit;
 }
+/* The section takes the room the list leaves, and keeps at least 160px of it (less only where the page has no more
+   beside the folded list's width and the gap), the list giving way first. */
 #main {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min(160px, 100% - 52px);
   max-width: 768px;
   margin: 0 auto;
+  container-type: inline-size;
 }
 .head {
   display: flex;
@@ -97,22 +107,43 @@ body {
   gap: 16px;
   margin-bottom: 24px;
 }
+/* A title of one word wider than a narrow column, Personalization, breaks rather than run past the page's edge. */
 h1 {
   margin: 0 0 4px;
   font-size: 1.85em;
   font-weight: 400;
+  overflow-wrap: break-word;
 }
 .subtitle, .muted, .row-desc, .count, .for {
   color: var(--muted);
 }
+/* What the head has on the right, at most half of it: its buttons, the conversation it is for and the channel. The
+   conversation's name gives way on their line (it asks no room of its own, flex-basis 0, so it never moves to a line
+   of its own), and the buttons go onto a second line where they do not fit in that half. */
 .head-side {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   max-width: 50%;
 }
+/* In a column under 360px they go under the title, the whole column theirs, rather than past the page's edge. */
+@container (max-width: 359px) {
+  .head {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .head > .titles {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .head > .head-side {
+    max-width: 100%;
+  }
+}
 .for {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -126,8 +157,10 @@ h1 {
   color: var(--vscode-dropdown-foreground);
   font: inherit;
 }
+/* A group's name and its buttons, which go under it where the column has no room for them beside it. */
 .group-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 24px;
@@ -143,10 +176,13 @@ h1 {
 .group-desc {
   margin-top: 4px;
 }
+/* A row's control goes under its words where the row has no room for both side by side, rather than past the page's
+   edge: in a narrow column, as Codex's stacked rows have their control under the words. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
   padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -158,6 +194,13 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/* In a column under 300px, where that share is under 120px, a row's words keep 120px beside its control, the control
+   going under them where that leaves it too little room, so that they are not two or three words a line. */
+@container (max-width: 299px) {
+  .row > .row-text {
+    min-width: min(100%, 120px);
+  }
 }
 .row-title {
   display: flex;
@@ -184,10 +227,13 @@ h1 {
 .row-desc.warn {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
+/* A row's buttons, one line of them that wraps in a row narrower than they are. */
 .row-ctrl {
   position: relative;
   flex: none;
+  max-width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -405,9 +451,11 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   white-space: nowrap;
 }
 
-/* General's choices: two or three side by side, or a list. */
+/* General's choices: two or three side by side, or a list; side by side ones wrap where the row is narrower. */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
 }
 .seg-item {
@@ -448,9 +496,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* No wider than the page leaves it, in a narrow one. */
 .menu.choices {
-  min-width: 220px;
-  max-width: 320px;
+  min-width: min(220px, 100vw - 40px);
+  max-width: min(320px, 100vw - 40px);
 }
 .choice {
   display: flex;
@@ -586,7 +635,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   z-index: 10;
   display: flex;
   flex-direction: column;
-  min-width: 160px;
+  min-width: min(160px, 100vw - 40px);
   padding: 4px;
   border: 1px solid var(--vscode-menu-border, var(--rule));
   border-radius: 8px;
@@ -639,6 +688,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 
 /* Codex instructions: its name and description beside Save, then the text of AGENTS.md. */
 .instructions-head {
+  flex-wrap: nowrap;
   align-items: flex-start;
 }
 .instructions-head .row-text {
@@ -657,9 +707,11 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 6px;
   padding: 12px 0;
 }
+/* A field narrower than an input's own width shrinks the input with it, the remove button beside it in view. */
 .text {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   padding: 4px 8px;
   border: 1px solid var(--vscode-input-border, var(--rule));
   border-radius: 6px;
@@ -689,6 +741,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .form-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 0;
