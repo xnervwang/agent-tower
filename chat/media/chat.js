@@ -5282,11 +5282,8 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
-      /* A note the host writes itself (/copy's), as the new look draws the panel's own notes: a dash, no time. */
-      const noted = NEW_LOOK && item.panelNote === true;
-      entry.lineTime.hidden = rewound || noted;
-      if (!rewound && !noted) stampIn(entry.lineTime, item);
-      entry.el.classList.toggle('panel-note', noted);
+      entry.lineTime.hidden = rewound;
+      if (!rewound) stampIn(entry.lineTime, item);
       const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
@@ -5304,6 +5301,10 @@
       }
       entry.el.classList.toggle('line-warning', warned);
       entry.el.classList.toggle('failed', item.state === 'error');
+      /* A note the host writes itself (/copy's), as the new look draws the panel's own notes: a dash, no time. */
+      const noted = NEW_LOOK && item.panelNote === true;
+      if (noted) entry.lineTime.hidden = true;
+      entry.el.classList.toggle('panel-note', noted);
       return;
     }
     if (entry.line === 'blocked') {

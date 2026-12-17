@@ -139,7 +139,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (a.panelNote === true) ok('the /copy line is marked as a note the host writes itself');
   else bad('the /copy line is marked as a note the host writes itself');
   /* On the page, such a note has no time and is marked for its dash; a line of the program's keeps its time. */
-  if (/const noted = NEW_LOOK && item\.panelNote === true;\s+entry\.lineTime\.hidden = rewound \|\| noted;\s+if \(!rewound && !noted\) stampIn\(entry\.lineTime, item\);\s+entry\.el\.classList\.toggle\('panel-note', noted\);/.test(page))
+  if (/const noted = NEW_LOOK && item\.panelNote === true;\s+if \(noted\) entry\.lineTime\.hidden = true;\s+entry\.el\.classList\.toggle\('panel-note', noted\);\s+return;/.test(page))
     ok('the /copy note has no time and is marked panel-note');
   else bad('the /copy note has no time and is marked panel-note');
   has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note', { margin: '4.75px 0 0', padding: '3px 0 5px 20px',

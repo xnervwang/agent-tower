@@ -29,6 +29,8 @@
  * Colours are compared as the page resolves them, sizes to 0.5px. The rows put in are taken out again, the theme and
  * the tab put back as they were.
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 
@@ -216,6 +218,26 @@ function lgReply(words) {
 }
 
 /* t: { page, call, check, shot, until } */
+/* The transcript of a conversation in which /compact was refused and /cost run, as the program keeps them: each command
+   its record of a command's output (made-up ids). */
+const REPLAY_COST = 'Total cost: $0.0000';
+function replayLines(id, folder) {
+  let at = Date.parse('2026-12-15T09:00:00.000Z');
+  const uid = (n) => `00000000-6666-4666-8666-${String(n).padStart(12, '0')}`;
+  const rec = (o) => JSON.stringify({ isSidechain: false, cwd: folder, sessionId: id, timestamp: new Date(at += 1000).toISOString(), ...o });
+  const typed = (n, name) => rec({ type: 'user', uuid: uid(n), parentUuid: n > 1 ? uid(n - 1) : null,
+    message: { role: 'user', content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args></command-args>` } });
+  const output = (n, name, text) => rec({ type: 'system', subtype: 'local_command', uuid: uid(n), parentUuid: uid(n - 1), level: 'info', isMeta: false,
+    content: `<local-command-stdout>${text}</local-command-stdout>`, commandRun: { command: name, args: '' } });
+  return [typed(1, 'compact'), output(2, 'compact', REFUSED), typed(3, 'cost'), output(4, 'cost', REPLAY_COST)];
+}
+
+/* In the page: whether the row holding each of `words` is a reply or a grey line. */
+function lgReplayed(words) {
+  const rowOf = (w) => { const e = [...document.querySelectorAll('#log .msg.reply, #log .notice.level-local')].find((x) => x.textContent.includes(w)); return e ? { reply: e.matches('.msg.reply'), line: e.matches('.notice.level-local') } : null; };
+  return { refused: rowOf(words[0]), cost: rowOf(words[1]) };
+}
+
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -353,6 +375,32 @@ async function run(t) {
     await pointerAway(page, c.f, until).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
+  }
+
+  // LG11. A conversation opened again from its transcript: the words of a refused /compact a reply, as they were while it
+  // ran and as the panel draws them again; /cost's output a grey line.
+  const o = await common.open(t, 'log-gaps-replay');
+  if (o) {
+    try {
+      const inTabs = `vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)`;
+      const uri = await call(`const x = ${inTabs}[0]; return x ? x.input.uri.toString() : "";`, o.id);
+      await call(`await vscode.window.tabGroups.close(${inTabs}); return true;`, o.id);
+      const shut = await until(async () => ((await call(`return ${inTabs}.length;`, o.id)) === 0 ? true : null), 15000, 300);
+      check(!!uri && !!shut, 'the stand-in conversation\'s tab closes', { uri, shut });
+      const where = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+        return { home: require("os").homedir(), project: require(require("path").join(e.extensionPath, "src", "engines", "claude", "sessions.js")).projectName(arg) };`, t.folder);
+      const dir = path.join(where.home, '.claude', 'projects', where.project);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${o.id}.jsonl`), replayLines(o.id, t.folder).join('\n') + '\n');
+      await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', uri);
+      const f = await o.again();
+      const read = () => (f ? f.evaluate(lgReplayed, [REFUSED, REPLAY_COST]).catch(() => null) : null);
+      const got = await until(async () => { const x = await read(); return x && x.refused && x.cost ? x : null; }, 30000, 300) || await read();
+      check(!!got && !!got.refused && got.refused.reply && !got.refused.line && !!got.cost && got.cost.line && !got.cost.reply,
+        `opened again from its transcript, "${REFUSED}" is a reply and /cost's output "${REPLAY_COST}" a grey line`, got);
+    } finally {
+      await o.close();
+    }
   }
 }
 
