@@ -42,9 +42,11 @@ body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp {
    line: the block's second line starts at the column's edge again, under it, however far the time line is let down to
    its baseline. So the time line keeps the lines beside it no further down than a pixel short of the foot of that
    first line (--meta-line, the line of a paragraph or of a heading of each level, claude-reply-prose.css), wrapping or
-   not; the pixel keeps a line's rounding from putting the next line beside it too. */
+   not; the pixel keeps a line's rounding from putting the next line beside it too. The box is as high as the stamp's
+   lines, no line of the box's own text standing out of them (line-height 0), so that how far it goes is known. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta:is(:not(.with-figures), .with-figures) {
   margin-bottom: min(0px, calc(var(--meta-line, 19.5px) - 1px - var(--meta-drop, 0px) - (19.5px - var(--at-stamp-size) * 1.5) / 2 - var(--at-stamp-size) * 1.5));
+  line-height: 0;
 }
 body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h1:first-child) {
   --meta-line: calc(1.38em * 1.35);
