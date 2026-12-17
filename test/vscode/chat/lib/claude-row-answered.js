@@ -50,8 +50,8 @@ const opened = (x) => answered(x) && x.open && x.expanded === 'true' && x.glyph 
 const shut = (x) => answered(x) && !x.open && x.expanded === 'false' && x.glyph === RIGHT && x.body === 'none';
 /* The caret 3px after the words, its right edge 2px past the column's end, 12px wide, as the panel's. */
 const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.chev.right - x.column - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
-/* Its call has its result now: the row no longer runs, no request waits. */
-const ran = (x) => !!x && !x.running && !x.held && !x.waits;
+/* Its call has its result now: the row no longer runs, nor is held (the next call's request may wait by then). */
+const ran = (x) => !!x && !x.running && !x.held;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
