@@ -77,7 +77,8 @@ test('the sheet is loaded after chat.css and claude-row-look.css, and every rule
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
   assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
   assert.ok(RULES.length > 0);
-  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `)).map((r) => r.selector), [], 'a Codex page keeps chat.css\'s box');
+  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `) && !/^body(\.[\w-]+|:not\(\.[\w-]+\))*:not\(\[data-agent="Codex"\]\) /.test(r.selector)).map((r) => r.selector), [],
+    'a Codex page keeps chat.css\'s box');
   assert.deepEqual(RULES.filter((r) => r.at).map((r) => r.selector), [], 'no rule only in some pages or widths');
 });
 
@@ -124,4 +125,11 @@ test('Details right under the words; the line of links 1.4 of its own size high,
   assert.match(CHAT_CSS, /\n\.exit-fold \{[^}]*\n {2}margin: 2px 0 0 -4px;/);
   assert.match(CHAT_CSS, /\n\.exit-detail \{\n {2}margin: 0 0 4px;/);
   assert.match(CHAT_CSS, /\n\.exit-acts \{\n {2}margin-top: 4px;\n\}/);
+});
+
+test('in a light theme the output\'s well is the page\'s well where the page is, as the panel\'s; a dark theme keeps chat.css\'s', () => {
+  assert.deepEqual(of('body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail'), { '--at-well': 'var(--cc-well)' });
+  const LOOK = read('claude-look.css');
+  assert.match(LOOK, /:root\[data-place="tab"\] body\.vscode-light:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-well: #00000008;/, '3% black in an editor tab, as the panel\'s');
+  assert.match(CHAT_CSS, /\nbody\.vscode-dark \.exit-detail \{\n {2}--at-well: rgb\(0 0 0 \/ 0\.24\);/);
 });

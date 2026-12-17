@@ -37,6 +37,12 @@ body:not([data-agent="Codex"]) .exit-acts {
 body:not([data-agent="Codex"]) .exit-detail {
   margin-bottom: 7px;
 }
+/* In a light theme the output's well is the page's well as the panel's is where it is (claude-look.css --cc-well): 3%
+   black in an editor tab, the editor's background in the side bar. A dark theme keeps chat.css's well of an error's
+   output, a high contrast theme its own. */
+body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail {
+  --at-well: var(--cc-well);
+}
 
 /* Show logs and Troubleshooting at the panel's secondary size, 12/13 of the chat's text, in its quiet ink on a notice
    (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink, and in the strong ink

@@ -24,7 +24,7 @@ const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' &
 
 /* The box as the page draws it, or null while it is hidden: its words, which parts show, the gaps between them, and
    the well's background beside the one its theme's variables give (`wellWant`: rgb(0 0 0 / 0.24) in a dark theme as
-   the panel has it for an error's output, else the page's well). */
+   the panel has it for an error's output, else the page's well where the page is, claude-look.css --cc-well). */
 function readBox() {
   const b = document.getElementById('exitBox');
   if (!b || b.hidden) return null;
@@ -33,7 +33,7 @@ function readBox() {
   const title = b.querySelector('.exit-title'), detail = b.querySelector('.exit-detail'), logs = b.querySelector('.exit-logs'), help = b.querySelector('.exit-help');
   const r = (n) => n.getBoundingClientRect();
   const probe = document.createElement('div');
-  probe.style.background = document.body.classList.contains('vscode-dark') ? 'rgb(0 0 0 / 0.24)' : 'var(--at-well)';
+  probe.style.background = document.body.classList.contains('vscode-dark') ? 'rgb(0 0 0 / 0.24)' : 'var(--cc-well)';
   document.body.appendChild(probe);
   const wellWant = getComputedStyle(probe).backgroundColor;
   probe.remove();
@@ -83,7 +83,7 @@ async function run(t) {
       check(!!box && box.mono && near(box.sizes.detail, box.sizes.title * 0.85),
         `${where}: the output in the editor's monospaced font at 0.85 of the words' size`, box && { sizes: box.sizes, mono: box.mono });
       check(!!box && !!box.well && box.well === box.wellWant,
-        `${where}: the output's well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
+        `${where}: the output's well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well in a tab, black at 0.03, as the panel's in an editor tab"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
       check(!!box && box.logs === 'Show logs' && box.help === 'Troubleshooting' && box.acts === 'Show logsTroubleshooting' && box.oneRow && near(box.linkGap, 10, 1),
         `${where}: under it Show logs and, 10px after it on its line, Troubleshooting`, box);
       check(!!box && SP.near(box.underOutput, 7, px) && SP.near(box.overEdge, 9, px),
