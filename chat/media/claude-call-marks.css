@@ -102,7 +102,8 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:em
 }
 /* The name and what the call does are one run of words that wraps from the row's start, under the name, as the panel
    writes a Bash row, the row's state and buttons staying at its right on its first line; what it does then starts 3px
-   and a space after the name, where the row's gap put it before. */
+   and a space after the name, where the row's gap put it before. The 3px is the name's and the space one that may end
+   the line, so that what it does, when none of it fits on the name's line, starts right under the name. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
   display: block;
   flex: 1 1 auto;
@@ -113,8 +114,14 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary) {
   display: inline;
 }
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-name {
+  margin-right: 3px;
+}
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty) {
-  margin-left: 3px;
+  margin-left: 0;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before {
+  white-space: normal;
 }
 
 /* Under a long output in a narrow box the count of more lines and Open in editor each keep their words on one line,

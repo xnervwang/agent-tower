@@ -316,7 +316,11 @@ test('a shell call\'s name and what it does are one run of words from the row\'s
   const lead = of(rules, ROW);
   assert.deepEqual([lead.display, lead.flex, lead['min-width']], ['block', '1 1 auto', '0']);
   assert.equal(of(rules, `${ROW} > :is(.tool-name, .tool-summary)`).display, 'inline');
-  assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['margin-left'], '3px', 'the 3px the row\'s gap less 3px gave it before');
+  /* The 3px the row's gap less 3px gave it before is the name's, and the space before what it does one that may end the
+     line, so that a line of what it does that starts under the name starts right there. */
+  assert.equal(of(rules, `${ROW} > .tool-name`)['margin-right'], '3px');
+  assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['margin-left'], '0');
+  assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)::before`)['white-space'], 'normal');
   assert.equal(of(rules, 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before').content, '" "');
   const generic = of(sheet('tool-file-row.css'), 'body:not([data-agent="Codex"]) .tool-lead');
   assert.equal(generic.display, 'contents', 'every other row keeps its name and words as parts of the row');
