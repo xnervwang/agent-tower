@@ -386,6 +386,7 @@ const NEEDS = {
   'cx-cxreview': [],
   'claude-hook-blocked': [],
   'claude-map-states': [],
+  'claude-empty-line': [],
   'claude-footer-marks': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

@@ -4927,6 +4927,10 @@ async function main() {
        and the Agent map's running marks, as the Claude Code panel's new look draws them, in a dark, a light and the high
        contrast theme, on the stand-in claude program (lib/claude-map-states.js). */
     if (!real && step('claude-map-states')) await require('./lib/claude-map-states').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The line under the wordmark of a new Claude Code conversation's empty page, at most 280px wide so that it wraps
+       where the Claude Code panel's does, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-empty-line.js). */
+    if (!real && step('claude-empty-line')) await require('./lib/claude-empty-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The marks of the row under a new Claude Code conversation's message box drawn in lines, the empty send arrow's
        colour, the box's ground in a light theme and the row's focus ring with the box's edge at rest, in a dark and a
        light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the

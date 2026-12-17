@@ -97,6 +97,7 @@ function el(tag, cls, text) {
 
 /* The page's map functions for a page of agent `agent`, with `head` and a model button naming the model `model`. A
    subagent's card is a stand-in that carries its key; `waits` marks one waiting on a request of its own. */
+const listed = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 function page({ agent = 'Claude Code', head = null, model = 'Opus 5.5' } = {}) {
   const ctx = {
     AGENT: agent, KIT, head, el,
@@ -106,6 +107,9 @@ function page({ agent = 'Claude Code', head = null, model = 'Opus 5.5' } = {}) {
     mapModelName: () => model,
     subItem: (e) => { const c = el('div', 'map-card bg-row bg-subagent map-row'); c.dataset.detail = e.key; return c; },
     subWaiting: (e) => e.waits === true,
+    /* A Claude Code page's states (media/claude-map-states.js), as chat.js has them on that page only. */
+    MS: agent === 'Claude Code' ? require('../../media/claude-map-states.js') : null,
+    entriesOf: (m) => (m ? [...listed(m.subagents), ...listed(m.background), ...listed(m.detached)] : []),
   };
   vm.createContext(ctx);
   vm.runInContext(`${SOURCE()}\nthis.api = { meItem, meDetail, mapTree, plainHead, mapSection, MAP_EMPTY, ME_KEY };`, ctx);
