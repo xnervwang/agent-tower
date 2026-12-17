@@ -12,8 +12,10 @@
  *   HR2  a Read row with a range 150px wide: the range wraps between its words
  *   HR3  an Edit row with a long file name and a Declined state 180px wide: the file's name whole, not pressed into a
  *        narrow column, Declined over none of its words
- *   HR4  a row wide enough for its words: one line, the state after them on it, the words 3px after the name's box,
- *        which ends with its space
+ *   HR4  a row wide enough for its words: one line, the state after them on it, the words a space and a little after
+ *        the tool's name, not touching it and with no hole between, as far after it as a Read row's file name is
+ *        after "Read" (each read from the drawn letters, not from the boxes, which a row may end or start with a
+ *        space of their own)
  *   HR5  an MCP call's row the user declined, 210px wide as on a page 262 pixels wide: "Rates MCP · lookup rate" and
  *        what it works on written from the row's left, not pressed into a narrow column, nothing cut; Declined and
  *        Request on one line, Declined's pill and Request's words over none of the words and not over each other
@@ -30,6 +32,8 @@ function readRuns() {
   const head = (tool, words, state, extra = '') => `<div class="tool tl" data-tool="${tool}"><div class="tool-head" role="button" tabindex="0"><span class="tool-lead"><span class="tool-name">${tool}</span><span class="tool-summary">${words}</span>${extra}</span><span class="tool-dir" hidden></span><span class="tool-state">${state}</span><span class="chev"></span></div></div>`;
   const rects = (e) => [...e.getClientRects()].filter((r) => r.width > 0);
   const lines = (e) => { const tops = new Set(); for (const r of rects(e)) tops.add(Math.round(r.top)); return tops.size; };
+  /* The boxes of the letters in `e`, with none of the words its ::before or ::after adds; those of its first line. */
+  const ink = (e) => { const g = document.createRange(); g.selectNodeContents(e); const all = [...g.getClientRects()].filter((r) => r.width > 0); return all.filter((r) => all.length && Math.abs(r.top - all[0].top) < 2); };
   const read = (row) => {
     const h = row.querySelector('.tool-head');
     const lead = h.querySelector('.tool-lead');
@@ -41,7 +45,9 @@ function readRuns() {
     const wr = rects(words);
     const sr = state.getBoundingClientRect();
     const cs = getComputedStyle(words);
-    return { head: h.getBoundingClientRect().left, nameLeft: nr.left, nameRight: nr.right, nameTop: nr.top, stateTop: sr.top, stateLeft: sr.left,
+    const nameInk = ink(name), wordsInk = ink(words);
+    const gap = nameInk.length && wordsInk.length ? Math.min(...wordsInk.map((r) => r.left)) - Math.max(...nameInk.map((r) => r.right)) : null;
+    return { head: h.getBoundingClientRect().left, gap, nameLeft: nr.left, nameRight: nr.right, nameTop: nr.top, stateTop: sr.top, stateLeft: sr.left,
       wordsLeft: wr.length ? wr[0].left : null, lastLeft: wr.length ? wr[wr.length - 1].left : null, wordsRight: wr.length ? Math.max(...wr.map((r) => r.right)) : null,
       lines: lines(words), leadRight: lead.getBoundingClientRect().right, leadDisplay: getComputedStyle(lead).display,
       cut: cs.textOverflow !== 'clip' || cs.whiteSpace !== 'normal', rangeLines: range ? lines(range) : 0, rangeSpace: range ? getComputedStyle(range).whiteSpace : '',
@@ -99,8 +105,10 @@ async function run(t) {
     check(!r.edit.cut && !r.edit.stateOver && (r.edit.leadWidth >= r.edit.headWidth * 0.75 || r.edit.lines === 1),
       "an Edit's long file name whole, not pressed into a narrow column, Declined over none of it", r.edit);
     // HR4.
-    check(r.wide.lines === 1 && r.wide.stateLeft >= r.wide.leadRight + 5.5 && near(r.wide.stateTop, r.wide.nameTop, 2) && near(r.wide.wordsLeft - r.wide.nameRight, 3),
-      "a row wide enough: one line, the state after the words on it, the words 3px after the name's box, which ends with its space", r.wide);
+    check(r.wide.lines === 1 && r.wide.stateLeft >= r.wide.leadRight + 5.5 && near(r.wide.stateTop, r.wide.nameTop, 2)
+      && r.wide.gap >= 3 && r.wide.gap <= 12 && near(r.wide.gap, r.read.gap, 1.5),
+      "a row wide enough: one line, the state after the words on it, the words a space and a little after the tool's name, as far after it as a Read row's file name is after its name",
+      { wide: r.wide, readGap: r.read.gap });
     // HR5.
     check(!r.mcp.cut && !r.mcp.aboutCut && near(r.mcp.leadLeft, r.grep.leadLeft, 0.5) && r.mcp.leadWidth >= r.mcp.headWidth * 0.75,
       "a declined MCP call's row 210px wide: its words from the row's left across the row, not pressed into a narrow column, nothing cut", r.mcp);

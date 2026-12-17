@@ -2496,20 +2496,25 @@ function start(context, log, gate, channel, core) {
      first message, and its page waits for the user before starting it (ChatPanel waitToStart). A Codex one is made with
      no thread (the engine's createSession opts.standby), as Codex's thread/start takes no id of ours and runs the MCP
      servers of config.toml for each thread it starts: its first message starts a conversation of its own, which takes the
-     view (startFromStandby). key() names the agent, model and folder it starts with, so that one made with other choices
-     is not shown again; '' while the view draws its home page instead, OpenCode's, as OpenCode makes a conversation only
-     by starting its program and lists it from then on. start(kept) resolves { id, key, at, startsAnew?, picks? }: for
-     Claude Code `kept` itself while it was made with the choices of now and the engine still keeps it as made
-     (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to open again, which
-     while `kept` was made with the choices of now takes over what was picked on its page and the draft left in its box
-     (codexStandby), as a Claude Code one has them after a reload; null when none starts, and for Codex while it wants
-     a sign-in, for the home page, which is Codex's sign-in page then. */
+     view (startFromStandby). key() names the agent, model and folder it starts with, and for Claude Code the mode the
+     window's setting starts new conversations in (claude.initialPermissionMode, not the mode used last, which a pick on
+     the view's own page changes), so that one made with other choices is not shown again, as the Claude Code panel's
+     new conversation follows that setting; '' while the view draws its home page instead, OpenCode's, as OpenCode makes
+     a conversation only by starting its program and lists it from then on. start(kept) resolves { id, key, at,
+     startsAnew?, picks? }: for Claude Code `kept` itself while it was made with the choices of now and the engine still
+     keeps it as made (STANDBY_KEEP_MS), else a new one; for Codex always a new one, as one let go of has nothing to
+     open again, which while `kept` was made with the choices of now takes over what was picked on its page and the
+     draft left in its box (codexStandby), as a Claude Code one has them after a reload; null when none starts, and for
+     Codex while it wants a sign-in, for the home page, which is Codex's sign-in page then. */
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
     key: () => {
       const e = newEngine();
-      return standbyEngines.includes(e) ? JSON.stringify([e, named(), newFolder(e, vscode.workspace.workspaceFolders, os.homedir())]) : '';
+      if (!standbyEngines.includes(e)) return '';
+      const choices = [e, named(), newFolder(e, vscode.workspace.workspaceFolders, os.homedir())];
+      if (e === 'claude') choices.push(String(vscode.workspace.getConfiguration(brand.prefix).get('claude.initialPermissionMode') || ''));
+      return JSON.stringify(choices);
     },
     start: async (kept) => {
       await lookAuto();
