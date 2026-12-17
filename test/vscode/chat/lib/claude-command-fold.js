@@ -9,11 +9,11 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-command-fold.js, on the
  * background profile of lib/t7-bg-kit.js). In Dark Modern, Light Modern and Default High Contrast, the command that ran
  * and the same command declined each show its first four rows and no scroll bar, the box as tall as four of its lines;
- * under them, where the box's last line ends, a row of the chat's font at .85 of its size with Show more where the
+ * 3px under them a row of the chat's font at .85 of its size with Show more where the
  * command's words start and Open in editor underlined at the box's right, in the quiet ink. In Dark Modern: Show more on
  * the declined one shows the whole command under Show less, which keeps the focus, and Show less folds it again; Open in
  * editor opens the command alone in an editor tab titled command; the subagent's details in the Agent map show its
- * report formatted (bold words, a list) under Show as written in the quiet ink, underlined, which shows the report as
+ * report formatted (bold words, a list) under Show as written in a dialog's quiet ink, underlined, which shows the report as
  * written and says Show formatted. The theme is put back.
  */
 const kit = require('./t7-bg-kit');
@@ -66,7 +66,7 @@ function read(command) {
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
     theme: t === 'high-contrast' ? 'hc' : t, chat, rows,
-    quiet: ink('var(--cc-quiet)'), read: ink('var(--cc-ink-read)'), underline: (() => {
+    quiet: ink('var(--cc-quiet)'), dialogQuiet: ink('var(--cc-dialog-quiet)'), read: ink('var(--cc-ink-read)'), underline: (() => {
       const p = document.createElement('span');
       p.style.cssText = 'color:var(--cc-quiet);text-decoration-color:color-mix(in srgb, currentColor 75%, transparent)';
       document.body.append(p);
@@ -122,7 +122,7 @@ async function run(t) {
         check(x.pre.clamp === '4' && x.pre.overflowY === 'hidden' && !x.pre.scrolls, `${what} shows its first four rows, with no scroll bar of its own`, x.pre);
         check(near(x.pre.h, 4 * x.pre.line + x.pre.pad[0] + x.pre.pad[1]), `${what}: its box is four of its lines tall`, x.pre);
         if (!check(!!x.foot && x.foot.words.join('|') === 'Show more|Open in editor', `${what}: under it Show more and Open in editor`, x.foot)) continue;
-        check(near(x.foot.top, x.pre.bottom), `${what}: the row starts where the box's last line ends, 3px under its words`, { foot: x.foot.top, pre: x.pre.bottom });
+        check(near(x.foot.top, x.pre.bottom - x.pre.pad[1] + 3), `${what}: the row starts 3px under the command's last line`, { foot: x.foot.top, pre: x.pre.bottom, pad: x.pre.pad });
         check(!!x.more && near(x.more.left + 8, x.foot.left + x.foot.padLeft) && near(x.foot.padLeft, x.pre.pad[2]),
           `${what}: Show more where the command's words start, past "$ "`, { more: x.more, foot: x.foot, pre: x.pre.pad });
         check(!!x.open && near(x.open.right, x.foot.right - x.foot.padRight), `${what}: Open in editor at the box's right`, { open: x.open, foot: x.foot });
@@ -170,8 +170,8 @@ async function run(t) {
       const d = await when((r) => !!r.report && !!r.report.button);
       check(!!d && d.report.button.text === 'Show as written' && d.report.strong === 1 && d.report.items === 2 && d.report.whiteSpace === 'normal',
         'its details show the report formatted, bold words and a list, under Show as written', d && d.report);
-      check(!!d && d.report.button.color === d.quiet && d.report.button.deco === 'underline' && near(d.report.button.size, 0.85 * d.chat),
-        `the button in the quiet ink, ${d && d.quiet}, underlined, in the chat's text at .85 of its size`, d && d.report.button);
+      check(!!d && d.report.button.color === d.dialogQuiet && d.report.button.deco === 'underline' && near(d.report.button.size, 0.85 * d.chat),
+        `the button in a dialog's quiet ink, ${d && d.dialogQuiet}, underlined, in the chat's text at .85 of its size`, d && d.report.button);
       check(!!d && d.report.color === d.read, `the report in the reading ink, ${d && d.read}`, d && d.report.color);
       await shot('claude-command-fold-04-report', { features: ['claude-command-fold'], part: kit.EDITOR,
         expect: 'The Agent map open on the details of "Report the files": over its report a small grey underlined "Show as written", then "Two files are here:" with "Two files" in bold and a list of two items, a.txt and b.txt in code. Not: the report in a box of monospace text, the asterisks or dashes of the markdown.' });

@@ -20,7 +20,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds pre {
 
 /* The row under it while some of it is hidden or once it was unfolded: Show more where the command's words start (past
    the box's "$ ", 2ch of its font in), then Show less, and Open in editor at the right, in the quiet ink and the chat's
-   font at its .85, a row and a half high, under the command's last row; once both buttons show they are 8px apart
+   font at its .85, a row and a half high, 3px under the command's last row; once both buttons show they are 8px apart
    from a second line of the row. The buttons are in the page's font (--at-page-font). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot {
   display: flex;
@@ -31,6 +31,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot {
   row-gap: 8px;
   box-sizing: border-box;
   min-width: 0;
+  margin-top: 3px;
   padding: 0 4px 0 calc(4px + 2ch);
   color: var(--cc-quiet, var(--at-ink-quiet));
   font-family: var(--mono);

@@ -19,12 +19,12 @@ body:not([data-agent="Codex"]) .map-report-body.as-written {
 body:not([data-agent="Codex"]) .map-report-body.md {
   white-space: normal;
 }
-/* The button over it, Show as written or Show formatted: in the quiet ink, the chat's text at .85 of its size, at
+/* The button over it, Show as written or Show formatted: in a dialog's quiet ink, the chat's text at .85 of its size, at
    least 24px high and 2px in from its words, underlined in 75% of their ink (the whole of it in a high contrast
    theme), its words in the strong ink under the pointer, its focus ring 2px inside its edge; its words are not
    selected with the report's. */
 body:not([data-agent="Codex"]) .map-report-view {
-  color: var(--cc-quiet, var(--vscode-descriptionForeground));
+  color: var(--cc-dialog-quiet, var(--vscode-descriptionForeground));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   user-select: none;
 }

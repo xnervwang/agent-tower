@@ -236,7 +236,7 @@ test('the folded command and the row under it take the Claude Code panel\'s look
     'line-clamp: calc(var(--rows, 4) + var(--spare, 0));', 'max-height: none;', 'overflow: hidden;']) assert.ok(pre.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds'), /flex-wrap: wrap;/);
   const foot = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot');
-  for (const d of ['display: flex;', 'flex: 0 0 100%;', 'align-items: baseline;', 'column-gap: 10px;', 'row-gap: 8px;',
+  for (const d of ['display: flex;', 'flex: 0 0 100%;', 'align-items: baseline;', 'column-gap: 10px;', 'row-gap: 8px;', 'margin-top: 3px;',
     'padding: 0 4px 0 calc(4px + 2ch);', 'color: var(--cc-quiet, var(--at-ink-quiet));', 'font-family: var(--mono);', 'font-size: var(--small);',
     'line-height: 1.5;', 'white-space: nowrap;', 'user-select: none;']) assert.ok(foot.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
