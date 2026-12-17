@@ -214,7 +214,7 @@ test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its si
   assert.deepEqual(of(rules, `${ROW} > .out-more`), {
     'align-self': 'auto', margin: '-1px 0 -1px -8px', padding: '0 5px 0 7px', border: '1px solid transparent', 'font-size': 'inherit', 'line-height': 'inherit',
   }, 'its words where the lines start, as high as the row');
-  assert.deepEqual(of(rules, `${ROW} > .out-open`), { order: '1', margin: '0', 'font-size': 'inherit', 'line-height': 'inherit' }, 'after the hairline');
+  assert.deepEqual(of(rules, `${ROW} > .out-open`), { order: '1', margin: '0 0 0 auto', 'font-size': 'inherit', 'line-height': 'inherit' }, 'after the hairline, at the right of its line or of the next');
   assert.deepEqual(of(rules, `${ROW} > .out-more::after`), { 'line-height': '1' }, 'the arrow no taller than itself');
   assert.deepEqual(of(rules, `${PAGES} .tool-out.out-lined .out-open`), {
     'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)', 'text-underline-offset': '2px' }, 'underlined as the panel underlines it');
