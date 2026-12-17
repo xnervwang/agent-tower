@@ -65,3 +65,8 @@ body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h1:first-child) > .meta
 body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h2:first-child) > .meta {
   letter-spacing: -0.08px;
 }
+/* A reply right after your message has its first line, its time and words, as far under your message's box as the
+   panel has it, 4.5px lower than chat.css's room above a reply. */
+body[data-agent="Claude Code"] .msg.user + .msg.reply.tl {
+  padding-top: calc(10px + 4.5px);
+}

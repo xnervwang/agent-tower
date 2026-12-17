@@ -98,3 +98,9 @@ test('on a reply starting with a heading the time line has the strong ink and th
   assert.equal(value(`${CC}:has(> .md > h1:first-child) > .meta`, 'letter-spacing'), '-0.18px');
   assert.equal(value(`${CC}:has(> .md > h2:first-child) > .meta`, 'letter-spacing'), '-0.08px');
 });
+
+test("a reply right after your message starts 4.5px lower than chat.css's room above a reply, as on the panel", () => {
+  assert.equal(value(`body[data-agent="Claude Code"] .msg.user + .msg.reply.tl`, 'padding-top'), 'calc(10px + 4.5px)');
+  const css = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /body \.msg\.reply\.tl \{\s*padding: 10px 0 8px;/, "chat.css's room above a reply is the 10px this adds to");
+});
