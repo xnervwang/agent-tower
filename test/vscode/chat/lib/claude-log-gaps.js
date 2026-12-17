@@ -12,7 +12,8 @@
  * reads "Created: Open artifact ↗" in its body over its output, the link in code type, not in the row's head; a /compact
  * the program refuses (stand-in-turns/claude-log-gaps-compact.js) says "Not enough messages to compact." as a reply, its
  * time row first and a copy button, not as a grey line; and /copy
- * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, nothing over the message box. Then, in
+ * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, a dash before it and no time, nothing
+ * over the message box. Then, in
  * Dark 2026 and Light 2026, rows built as the page builds them are put in the log after a message of yours, and read:
  *   the switched-model line  2px further under the row above, its words cut short a button 26px high in a 34px line,
  *                            lit to the chat's ink under the pointer; two such lines 4px apart
@@ -22,11 +23,14 @@
  *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
  *   a finished compaction    6.5px under your message
  *   a hook's block           5px over its title, the warning sign centred on the title's line
- *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners, Open a button 24px high
+ *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners on the page's ground,
+ *                            Open a button 24px high with 6px corners on the controls' faint fill
  *                            at weight 500, the tree's name in code type
  * Colours are compared as the page resolves them, sizes to 0.5px. The rows put in are taken out again, the theme and
  * the tab put back as they were.
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 
@@ -61,7 +65,7 @@ function lgBuild() {
   const bar = document.getElementById('worktreeBar');
   if (bar) {
     bar.dataset.lgWas = bar.hidden ? 'hidden' : '';
-    bar.replaceChildren(mk('<i class="codicon codicon-repo-forked" aria-hidden="true"></i>'), mk('<span class="worktree-words">In worktree</span>'),
+    bar.replaceChildren(mk('<i class="codicon codicon-git-branch" aria-hidden="true"></i>'), mk('<span class="worktree-words">In worktree</span>'),
       mk('<span class="worktree-name">feature-tree</span>'), mk('<button type="button" class="worktree-open" aria-label="Open worktree">Open</button>'));
     bar.hidden = false;
   }
@@ -119,6 +123,12 @@ function lgRead() {
       titleMid: titleLine ? (titleLine.top + titleLine.bottom) / 2 : null } : null,
     bar: bar && !bar.hidden ? { box: box(bar), parent: box(barParent), radius: cs(bar).borderTopLeftRadius, edge: cs(bar).borderTopWidth,
       open: box(open), openWeight: cs(open).fontWeight, openEdge: cs(open).borderTopWidth, nameFont: cs(name).fontFamily,
+      top: box(bar).top - (bar.previousElementSibling ? bar.previousElementSibling.getBoundingClientRect().bottom : box(barParent).top),
+      bgColor: cs(bar).backgroundColor, page: probe('background-color', 'var(--page-bg)'), ink: cs(bar).color,
+      wantInk: probe('color', 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))'),
+      openRadius: cs(open).borderTopLeftRadius, openPad: cs(open).paddingLeft + ' ' + cs(open).paddingRight, openBg: cs(open).backgroundColor,
+      fill: probe('background-color', 'var(--at-fill-control)'), openInk: cs(open).color, read: probe('color', 'var(--at-ink-read)'),
+      openRight: box(bar).right - box(open).right,
       mono: probe('font-size', '1px') && getComputedStyle(document.body).getPropertyValue('--mono').trim() } : null,
   };
 }
@@ -135,6 +145,23 @@ function lgCopied() {
   const lines = [...document.querySelectorAll('#log .notice.level-local')].map((e) => e.textContent.replace(/\s+/g, ' ').trim());
   const notes = [...document.querySelectorAll('#note, .note, #notice')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).filter(Boolean);
   return { lines, notes };
+}
+
+/* In the page: the last /copy line's time, words and dash, and the quiet ink and chat size the page resolves. */
+function lgCopiedLook() {
+  const row = [...document.querySelectorAll('#log .notice.level-local.panel-note')].pop();
+  if (!row) return null;
+  const time = row.querySelector('.time');
+  const words = row.querySelector('.notice-text');
+  const dash = getComputedStyle(row, '::before');
+  const probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--at-ink-quiet);font-size:var(--vscode-chat-font-size, 13px)';
+  row.append(probe);
+  const quiet = getComputedStyle(probe).color, size = parseFloat(getComputedStyle(probe).fontSize);
+  probe.remove();
+  const r = row.getBoundingClientRect(), w = words.getBoundingClientRect();
+  return { timeShown: !!(time && !time.hidden && time.getClientRects().length), color: getComputedStyle(row).color, quiet, size, fontSize: parseFloat(getComputedStyle(row).fontSize),
+    wordsIn: w.left - r.left, dash: { content: dash.content, left: parseFloat(dash.left), top: parseFloat(dash.top), width: parseFloat(dash.width), border: dash.borderTopWidth + ' ' + dash.borderTopStyle } };
 }
 
 /* In the page: the declined row's box of your words, its OUT box, and what the page's variables resolve to there. */
@@ -191,6 +218,26 @@ function lgReply(words) {
 }
 
 /* t: { page, call, check, shot, until } */
+/* The transcript of a conversation in which /compact was refused and /cost run, as the program keeps them: each command
+   its record of a command's output (made-up ids). */
+const REPLAY_COST = 'Total cost: $0.0000';
+function replayLines(id, folder) {
+  let at = Date.parse('2026-12-15T09:00:00.000Z');
+  const uid = (n) => `00000000-6666-4666-8666-${String(n).padStart(12, '0')}`;
+  const rec = (o) => JSON.stringify({ isSidechain: false, cwd: folder, sessionId: id, timestamp: new Date(at += 1000).toISOString(), ...o });
+  const typed = (n, name) => rec({ type: 'user', uuid: uid(n), parentUuid: n > 1 ? uid(n - 1) : null,
+    message: { role: 'user', content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args></command-args>` } });
+  const output = (n, name, text) => rec({ type: 'system', subtype: 'local_command', uuid: uid(n), parentUuid: uid(n - 1), level: 'info', isMeta: false,
+    content: `<local-command-stdout>${text}</local-command-stdout>`, commandRun: { command: name, args: '' } });
+  return [typed(1, 'compact'), output(2, 'compact', REFUSED), typed(3, 'cost'), output(4, 'cost', REPLAY_COST)];
+}
+
+/* In the page: whether the row holding each of `words` is a reply or a grey line. */
+function lgReplayed(words) {
+  const rowOf = (w) => { const e = [...document.querySelectorAll('#log .msg.reply, #log .notice.level-local')].find((x) => x.textContent.includes(w)); return e ? { reply: e.matches('.msg.reply'), line: e.matches('.notice.level-local') } : null; };
+  return { refused: rowOf(words[0]), cost: rowOf(words[1]) };
+}
+
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -242,6 +289,11 @@ async function run(t) {
     await copyOnce();
     const two = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.filter((l) => l.includes(COPIED)).length === 2 ? r : null; }, 15000, 200);
     check(!!two, 'a second /copy leaves a second line', two || await c.f.evaluate(lgCopied).catch(() => null));
+    const look = await c.f.evaluate(lgCopiedLook).catch((e) => ({ error: String(e) }));
+    check(!!look && !look.error && !look.timeShown && look.color === look.quiet && Math.abs(look.fontSize - look.size * 12 / 13) <= 0.5 && Math.abs(look.wordsIn - 20) <= 0.5,
+      'the /copy line has no time, its words in the quiet ink at 12/13 of the chat\'s size, 20px in, as the panel\'s own notes', look);
+    check(!!look && look.dash && look.dash.content === '""' && Math.abs(look.dash.left - 3) <= 0.5 && Math.abs(look.dash.width - 7) <= 0.5 && look.dash.border === '1px solid',
+      'and a 7px dash before them in the column of the dots', look && look.dash);
     const copied = await call('return vscode.env.clipboard.readText();');
     check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
 
@@ -308,9 +360,13 @@ async function run(t) {
           `${tag}: the worktree bar is a card 16px in from each side, 36px high, 1px edge, 12px corners (${b.box.left - b.parent.left}, ${b.parent.right - b.box.right}, ${b.box.height}, ${b.radius}, ${b.edge})`, b);
         check(near(b.open.height, 24) && px(b.openWeight) === 500 && b.openEdge === '1px' && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
           `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
+        check(b.bgColor === b.page && b.ink === b.wantInk,
+          `${tag}: the card is on the page's own ground (${b.bgColor}), its words three parts quiet ink to one strong (${b.ink})`, b);
+        check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 11),
+          `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, its right edge 11px in from the card's, as the panel's (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)": your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
       if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
       else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);
@@ -320,6 +376,32 @@ async function run(t) {
     await pointerAway(page, c.f, until).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
+  }
+
+  // LG11. A conversation opened again from its transcript: the words of a refused /compact a reply, as they were while it
+  // ran and as the panel draws them again; /cost's output a grey line.
+  const o = await common.open(t, 'log-gaps-replay');
+  if (o) {
+    try {
+      const inTabs = `vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)`;
+      const uri = await call(`const x = ${inTabs}[0]; return x ? x.input.uri.toString() : "";`, o.id);
+      await call(`await vscode.window.tabGroups.close(${inTabs}); return true;`, o.id);
+      const shut = await until(async () => ((await call(`return ${inTabs}.length;`, o.id)) === 0 ? true : null), 15000, 300);
+      check(!!uri && !!shut, 'the stand-in conversation\'s tab closes', { uri, shut });
+      const where = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+        return { home: require("os").homedir(), project: require(require("path").join(e.extensionPath, "src", "engines", "claude", "sessions.js")).projectName(arg) };`, t.folder);
+      const dir = path.join(where.home, '.claude', 'projects', where.project);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${o.id}.jsonl`), replayLines(o.id, t.folder).join('\n') + '\n');
+      await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', uri);
+      const f = await o.again();
+      const read = () => (f ? f.evaluate(lgReplayed, [REFUSED, REPLAY_COST]).catch(() => null) : null);
+      const got = await until(async () => { const x = await read(); return x && x.refused && x.cost ? x : null; }, 30000, 300) || await read();
+      check(!!got && !!got.refused && got.refused.reply && !got.refused.line && !!got.cost && got.cost.line && !got.cost.reply,
+        `opened again from its transcript, "${REFUSED}" is a reply and /cost's output "${REPLAY_COST}" a grey line`, got);
+    } finally {
+      await o.close();
+    }
   }
 }
 
