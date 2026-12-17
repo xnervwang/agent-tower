@@ -7016,10 +7016,11 @@
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
            removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
-           OpenCode page (SIDES); whenever it removes lines on a Codex page. The colours worked out once are kept for
-           drawing it again. Its first lines only, with a button under them for the rest, on a Claude Code or OpenCode
-           page (DF, which drawChange asks), the fewer of them while the change is not applied, drawn again once that
-           changes; DF is undeclared where a check runs this on its own. */
+           OpenCode page (SIDES); whenever it removes lines on a Codex page. What fills the lines, with the characters
+           a changed line changed, is made once and kept for drawing it again; the colours are worked out again each
+           time from the lines drawn (DF.painterOf). Its first lines only, with a button under them for the rest, on a
+           Claude Code or OpenCode page (DF, which drawChange asks), the fewer of them while the change is not applied,
+           drawn again once that changes; DF is undeclared where a check runs this on its own. */
         if (entry.change !== change) {
           entry.change = change;
           const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
