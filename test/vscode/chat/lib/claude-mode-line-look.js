@@ -36,10 +36,13 @@
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
- * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
- * channel setting are put back as they were.
+ * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
+ * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
+ * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
+ * page and picked again at the end.
  */
 const C = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const SP = require('./screen-px');
@@ -129,6 +132,18 @@ const round = (n) => Math.round(n * 10) / 10;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  /* A closed line stays closed on this computer, and an earlier step closes it (lib/t2-cards-mode.js): the extension
+     names it closed with every auto mode message from its file, whatever the pages' storage holds, so the file is
+     emptied before the first page opens and put back once the step is done. */
+  const putFile = await LC.keepFile(t.call, { clear: true });
+  try {
+    await look(t);
+  } finally {
+    await putFile().catch(() => {});
+  }
+}
+
+async function look(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -139,6 +154,24 @@ async function run(t) {
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
   await clearPage(first.f);
+  /* The pages' own storage of a closed line too, put back at the end (lib/claude-mode-line-closed.js). */
+  const putPage = await LC.keepPage(first.f, { clear: true });
+  /* A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+     step may leave other than Auto (narrow-sidebar picks Manual), and the line shows in auto mode alone: the first
+     page then picks Auto, as the user would, once the program has said its mode (till then the page's value is ''),
+     and the mode it started in is picked again at the end, for the mode used last to be as it was. The first page's
+     own line showing says the extension has taken the pick, before the second page asks it for its mode. */
+  const modeOf = (g) => g.evaluate(() => { const s = document.getElementById('mode'); return s ? s.value : ''; });
+  const modeWas = await until(async () => (await modeOf(first.f)) || null, 30000, 200) || '';
+  if (modeWas && modeWas !== 'auto') {
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 200);
+    if (!check(!!picked, `Auto picked on a first page, the mode used last being ${modeWas}, its line shows, for the conversation looked at to start in it`, await modeOf(first.f))) {
+      await first.close();
+      await putBack();
+      return;
+    }
+  }
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!conv) { await putBack(); return; }
@@ -245,6 +278,11 @@ async function run(t) {
     if (changedTheme) await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
+    await putPage(f).catch(() => {});
+    if (modeWas && modeWas !== 'auto') {
+      await f.selectOption('#mode', modeWas).catch(() => {});
+      await until(async () => ((await modeOf(f).catch(() => '')) === modeWas) || null, 10000, 200);
+    }
     await conv.close();
     await putBack();
   }

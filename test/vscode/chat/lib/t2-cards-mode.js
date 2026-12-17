@@ -10,9 +10,14 @@
  * box a line says "Auto mode is now the default · Runs what it judges lower-risk, blocks the rest, rarely asks", with
  * Learn more and a close button. Learn more puts the longer description and a Permission modes link in its place and
  * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked;
- * Esc closes it, picking nothing. The close button takes the line away.
+ * Esc closes it, picking nothing. The close button takes the line away, and the extension keeps it closed for the
+ * pages opened later.
+ *
+ * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so the pages' storage of it and the
+ * extension's file are put back as the step found them, for the steps after it that look at the line.
  */
 const C = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 
 const TITLE = 'Auto mode is now the default';
 const LINE = 'Runs what it judges lower-risk, blocks the rest, rarely asks';
@@ -35,10 +40,12 @@ function readMode() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  const { check, shot, until, sleep } = t;
+  const { call, check, shot, until, sleep } = t;
+  const putFile = await LC.keepFile(call);
   const conv = await C.open(t, { channel: 'Stand-in auto', profile: 't2-cards-auto' });
-  if (!conv) return;
+  if (!conv) { await putFile().catch(() => {}); return; }
   const { f } = conv;
+  const putPage = await LC.keepPage(f);
   try {
     // TM1. The conversation starts in auto mode, with the line that says so.
     const auto = await until(async () => { const m = await f.evaluate(readMode); return m.mode === 'auto' && m.line ? m : null; }, 30000, 300);
@@ -71,8 +78,13 @@ async function run(t) {
     await C.tap(f, '.cl-mode-line .cl-mode-line-close');
     const closed = await until(async () => { const m = await f.evaluate(readMode); return !m.line ? m : null; }, 5000, 200);
     check(!!closed && closed.mode === 'auto', 'the close button takes the line away, the conversation still in auto mode', closed || await f.evaluate(readMode));
+    /* Closing the default's line closes the other one too, kept in the extension's file once the page has told it. */
+    const kept = await until(async () => { const k = await LC.closedKinds(call); return k.includes('fromDefault') && k.includes('on') ? k : null; }, 5000, 200);
+    check(!!kept, 'the extension keeps the default\'s line and the other one closed for the pages opened later', kept || await LC.closedKinds(call));
   } finally {
+    await putPage(f).catch(() => {});
     await conv.close();
+    await putFile().catch(() => {});
     await sleep(300);
   }
 }
