@@ -41,7 +41,7 @@ async function run(t) {
     const r = box(rail);
     const mid = r.top + Math.round(r.height / 2);
     const under = document.elementFromPoint(Math.round(lr.right) - Math.max(1, Math.round(sb / 2)), mid);
-    const shownRows = [...log.children].filter((n) => n.getBoundingClientRect().width > 0 && getComputedStyle(n).position !== 'absolute');
+    const shownRows = [...log.querySelectorAll('[data-id]')].filter((n) => n.getBoundingClientRect().width > 0 && getComputedStyle(n).position !== 'absolute');
     const pad = parseFloat(getComputedStyle(log).paddingRight);
     return { page: innerWidth, logRight: Math.round(lr.right), sb, rail: r, btns, overScrollbar: !!(under && rail.contains(under)),
       pad, column: Math.round(log.clientWidth - pad - parseFloat(getComputedStyle(log).paddingLeft)),
