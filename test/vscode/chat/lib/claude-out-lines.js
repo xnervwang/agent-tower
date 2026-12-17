@@ -164,7 +164,8 @@ async function run(t) {
         await api('await vscode.env.clipboard.writeText(""); return true;');
         await page.keyboard.press(COPY_KEY);
         const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
-        check(copied === want.join(COPIED_EOL), 'Dark Modern: a copy of them has the five lines whole', JSON.stringify(copied));
+        /* The copy takes the lines the count leaves out too, as the panel's does (claude-out-lines.js copiesRest). */
+        check(copied === linesOf('listing').join(COPIED_EOL), 'Dark Modern: a copy of them has the listing\'s twelve lines whole, those left out too', JSON.stringify(copied));
         await c.f.evaluate(() => getSelection().removeAllRanges());
         /* The log from its top, your message over the listing's row, which a row scrolled to the top would be under. */
         await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });

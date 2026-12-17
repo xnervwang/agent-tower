@@ -1,0 +1,41 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A compaction's line in the primary ink while the pointer is on it, as the Claude Code panel's new look draws it. */
+body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line:hover {
+  color: var(--cc-primary);
+}
+
+/* The plan bar keeps its own border under the pointer, as it does on the Claude Code panel; a high contrast theme
+   still outlines it in its focus colour there. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast):not(.vscode-high-contrast-light) #dock > [data-agent-tower-plan-bar]:hover {
+  border-color: var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, .35)));
+}
+
+/* The name of a slash command you sent, in the panel's command style: semibold, in the editor's font at nine tenths of
+   the words' size (claude-map-states.js commandParts). */
+body:not([data-agent="Codex"]) .msg [data-command-name] {
+  margin-inline-end: 2px;
+  font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
+}
+
+/* What runs in the map, marked in the green of the tab marks, and the conversation's own row ringed in it while only
+   work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog,
+body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
+body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
+  --map-working-mark: #22c55e;
+}
+/* A subagent that finished, in the success green rather than the grey of one that was stopped. */
+body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done {
+  background: var(--cc-success-mark);
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .map-main .map-dot.dot-background,
+body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
+  background: transparent;
+  border: calc(2px / 1.71429) solid #22c55e;
+  opacity: 1;
+  scale: 1.71429;
+}

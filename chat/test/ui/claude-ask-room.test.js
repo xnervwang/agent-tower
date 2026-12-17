@@ -110,7 +110,7 @@ test('the box is marked with more of it above or below, in the quiet ink, and fa
 });
 
 test('the page holds the card through this file once the card is filled, after the file whose view it uses', () => {
-  assert.match(PAGE, /dockAsk\(entry, !decided\);\n[^\n]*\n\s*if \(entry\.ccTabs && typeof window !== 'undefined' && window\.ClaudeAskRoom\) window\.ClaudeAskRoom\.paint\(entry\.el, entry\.form, document\);/);
+  assert.match(PAGE, /dockAsk\(entry, !decided\);\n(?:(?!\n\s*break;)[\s\S])*?\n\s*if \(entry\.ccTabs && typeof window !== 'undefined' && window\.ClaudeAskRoom\) window\.ClaudeAskRoom\.paint\(entry\.el, entry\.form, document\);/);
   const scripts = SCRIPTS.map((f) => f[1]);
   const styles = STYLES.map((f) => f[1]);
   assert.ok(scripts.indexOf('claude-ask-room.js') > scripts.indexOf('claude-command-cap.js') && scripts.indexOf('claude-ask-room.js') < scripts.indexOf('chat.js'));

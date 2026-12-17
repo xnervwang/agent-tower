@@ -59,7 +59,7 @@ test('the panel\'s blue and the mark drawn in it are claude-look.css\'s, the lig
 });
 
 test('a request\'s folded title is one line cut with an ellipsis, 4px under the card\'s top padding, not positioned', () => {
-  assert.deepEqual(of(RULES, TITLE), { 'padding-top': '4px', 'padding-bottom': '0', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' });
+  assert.deepEqual(of(RULES, TITLE), { 'padding-top': '4px', 'padding-bottom': '0', 'padding-left': '14px', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' });
   /* claude-look.css's rule for an open card's title sets its other sides; this one outweighs it. */
   const open = `${P} .permission:not(.settled) .perm-title`;
   assert.equal(of(LOOK, open).display, 'block');
@@ -83,7 +83,7 @@ test('what a folded title names runs on in its line, not a block of balanced lin
 
 test('the dot of a request\'s folded title: 6px, 8px before the words, centred on the line, in the mark\'s colour', () => {
   const d = of(RULES, DOT);
-  assert.deepEqual(d, { content: "''", float: 'left', width: '6px', height: '6px', margin: 'calc(.5lh - 3px) 8px 0 0', 'border-radius': '50%', background: 'var(--cc-waiting-mark)' });
+  assert.deepEqual(d, { content: "''", float: 'left', width: '6px', height: '6px', margin: 'calc(.5lh - 3px) 8px 0 -14px', 'border-radius': '50%', background: 'var(--cc-waiting-mark)' });
   /* The panel's dot takes the 14px of the title's left padding, and its top is 1px plus half a line under the top of a
      title with 4px over its line: here 4px of padding and the margin, for a line of 21px. */
   assert.equal(parseFloat(d.width) + parseFloat(d.margin.split(' ').slice(-3)[0]), 14);

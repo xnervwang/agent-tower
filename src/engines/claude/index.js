@@ -641,8 +641,10 @@ function createEngine(ctx = {}) {
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's.
      `turns`, when given, gets for each id what those processes say of its turn (sessions.js turnOf), a wait over a
      turn that runs. `hostPids` are the extension hosts of the window the places are for (hostPidsOf), under which
-     Claude Code's panel is that window's own. `snap` (snapshotNow()) answers what is asked of the processes. */
-  const placesOf = (ids, { tty, procs = null, turns = null, hostPids = hostPidsOf(), snap = snapshotNow() } = {}) => {
+     Claude Code's panel is that window's own. `snap` (snapshotNow()) answers what is asked of the processes.
+     `ownCopies`, when given, gets for each id whose processes run copies of its transcript in different folders which
+     copy this engine's own process runs, 'stale' or 'current' (sessions.js copyNotes). */
+  const placesOf = (ids, { tty, procs = null, turns = null, ownCopies = null, hostPids = hostPidsOf(), snap = snapshotNow() } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
@@ -662,6 +664,7 @@ function createEngine(ctx = {}) {
         /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env, own: snap.descendsFrom });
+        if (ownCopies && notes.copy && notes.copy.has('here')) ownCopies.set(id, notes.copy.get('here'));
         /* A process of the background process while no window that uses it shows the conversation: one this window can
            take up once that process lets go of it (chat/src/host/host-let-go.js), not another window's. */
         const background = (pid) => { const d = driverAt(pid, id); return !!d && d.background === true && !towerHost.shows(id); };
@@ -670,7 +673,7 @@ function createEngine(ctx = {}) {
           const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, background, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
-          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap, id), idle: idleProcess(id, p, h.env) })));
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap, id), idle: idleProcess(id, p, h.env), copy: (notes.copy && notes.copy.get(p.pid)) || '' })));
           return e;
         });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
@@ -1146,7 +1149,8 @@ function createEngine(ctx = {}) {
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
       const turns = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, hostPids: hostPidsOf(opts), snap });
+      const ownCopies = new Map();
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
       const bg = sessionsByStarter(snap);
@@ -1168,6 +1172,7 @@ function createEngine(ctx = {}) {
         if (n > 1) r.processes = n;
         /* Each process that has the conversation open, this engine's own among them: its pid, start and place. */
         const mine = ownProcess(c, snap);
+        if (mine && ownCopies.has(r.id)) mine.copy = ownCopies.get(r.id);
         const all = (mine ? [mine] : []).concat(procs.get(r.id) || []);
         if (all.length) r.procs = sessions.byStart(all);
       }
