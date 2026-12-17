@@ -4846,6 +4846,9 @@ async function main() {
     if (!real && step('cx-apprmenu')) await require('./lib/cx-apprmenu').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent with no spawning call, which ran no step, drawn as the shared Agent row (lib/cx-subrow.js). */
     if (!real && step('cx-subrow')) await require('./lib/cx-subrow').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
+       (lib/cx-cardfold.js). */
+    if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -1213,4 +1213,6 @@
   "steps": ["cx-apprmenu"], "looks": ["cx-apprmenu-541", "cx-apprmenu-262"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-subagent-agent-row", "what": "A Codex sub-agent the log knows no spawning call for, one Codex reports only by its activity, that ran no step, is the shared Agent row as one under its call is: a time line over it, Agent and the sub-agent's name, Finished at its end and the button that opens its conversation on the row, with no Subagent label; clicking the row opens its box, which says its start and end times and how it ended (chat/test/ui/codex-panel-cxsubrow.test.js)",
   "steps": ["cx-subrow"], "looks": ["cx-subrow-open"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-card-fold-narrow", "what": "On a Codex page the open request's fold button stays at the right end of the title's first line however narrow the card, as on the Claude Code panel: at 262 and 400 pixels wide it is centred on the first line of \"Allow this command?\" and the title has no line of its own for it.",
+  "steps": ["cx-cardfold"], "looks": ["cx-cardfold-01-262"], "settings": [], "commands": [], "views": [] }
 ]
