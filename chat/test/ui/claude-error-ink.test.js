@@ -8,7 +8,8 @@
  * for its error colour and for words in it, from the theme's error colour, in a dark, a light and both high contrast
  * themes; an error's severity in a getDiagnostics call's box (media/chat.js showProblems) drawn in it. The sheet comes
  * after chat.css, whose colour for the severity it replaces, and after claude-look.css, whose lift it reads; none of
- * its rules reaches a Codex page, which keeps the theme's error colour.
+ * its rules reaches a Codex page, which keeps the theme's error colour, but its tokens, given to a Codex page's shell
+ * call's row and request card.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -73,7 +74,11 @@ test('the sheet is loaded after chat.css and claude-look.css, and no rule of it 
   assert.ok(pageAt('claude-look.css') >= 0 && pageAt('claude-look.css') < pageAt('claude-error-ink.css'), 'after claude-look.css, whose lift it reads');
   assert.ok(RULES.length > 0);
   const loose = RULES.filter((r) => !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector)
-    && !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(r.selector));
+    && !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-agent="Codex"\] (\.tool\.cc-shell|\.permission)$/.test(r.selector));
+  /* The items for a Codex page set only the tokens. */
+  for (const r of RULES.filter((x) => /\[data-agent="Codex"\] \.permission$/.test(x.selector))) {
+    assert.ok(Object.keys(r.decl).length > 0 && Object.keys(r.decl).every((k) => k.startsWith('--cc-error')), r.selector);
+  }
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s');
 });
 

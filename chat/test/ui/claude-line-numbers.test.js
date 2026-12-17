@@ -210,11 +210,15 @@ test('a line number in a call\'s row and on a request card is in the quiet ink, 
   }
 });
 
-test("a Codex page keeps the page's colour for a number, at .7", () => {
+test("a Codex page keeps the page's colour for a number, at .7, in a call's row; its request card's are an OpenCode card's", () => {
   const base = rulesOf(sheet('chat.css')).filter((r) => r.selector === '.diff-n' && r.at === '');
   assert.deepEqual(base.map((r) => [r.decl.color, r.decl.opacity]), [['var(--muted)', '0.7']]);
   for (const theme of THEMES) {
-    for (const n of numbers('Codex', theme)) {
+    const oc = numbers('OpenCode', theme).filter((n) => n.where === 'card');
+    numbers('Codex', theme).filter((n) => n.where === 'card').forEach((n, i) => {
+      assert.deepEqual(['color', 'opacity'].map((p) => (cascade(n.chain, p) || {}).value), ['color', 'opacity'].map((p) => (cascade(oc[i].chain, p) || {}).value), `${theme}, card, ${n.k}`);
+    });
+    for (const n of numbers('Codex', theme).filter((x) => x.where === 'row')) {
       assert.deepEqual([cascade(n.chain, 'color'), cascade(n.chain, 'opacity')].map((d) => d && [d.file, d.value]), [['chat.css', 'var(--muted)'], ['chat.css', '0.7']],
         `${theme}, ${n.where}, ${n.k}`);
     }
