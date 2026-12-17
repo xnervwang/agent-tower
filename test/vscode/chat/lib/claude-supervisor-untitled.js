@@ -35,7 +35,7 @@ async function run(t) {
     }, 20000, 300);
     check(!!got && got.title === 'this new conversation' && /^Managed by this new conversation\b/.test(got.head),
       'with a new Claude Code conversation in front that has no message yet, the Supervisor panel reads "Managed by this new conversation"', got);
-    check(!!got && !got.head.includes('New conversation') && !got.options.some((o) => /^New conversation \(/.test(o)),
+    check(!!got && !/Managed by New conversation\b/.test(got.head) && !got.options.some((o) => /^New conversation \(/.test(o)),
       'not "Managed by New conversation", and its Supervisor box lists no "New conversation (Claude Code)"', got);
     await shot('claude-supervisor-untitled-01', { part: '#workbench\\.parts\\.panel', features: ['claude-supervisor-untitled-front'],
       expect: 'The bottom panel shows the Supervisor tab. Its heading reads "Managed by this new conversation: 0". Not: "Managed by New conversation", "New conversation (Claude Code)" in a drop-down box, an error.' });

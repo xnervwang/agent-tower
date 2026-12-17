@@ -49,7 +49,8 @@ function read() {
     row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
       inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
       before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
-      words: text(row.querySelector(':scope > .tool-body')) } : null,
+      /* What the open row shows, as drawn: a box that is hidden adds nothing. */
+      words: (row.querySelector(':scope > .tool-body') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() } : null,
     map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '',
       meta: meta ? { text: text(meta), h: meta.getBoundingClientRect().height, line: parseFloat(getComputedStyle(meta).lineHeight) || parseFloat(getComputedStyle(meta).fontSize) * 1.4,
         wrap: getComputedStyle(meta).whiteSpace, cut: getComputedStyle(meta).textOverflow } : null } : null,
