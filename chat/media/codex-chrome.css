@@ -492,6 +492,13 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
+/* On a page no wider than 440px, where Codex's composer gives up the words of its lesser controls, Work locally shows
+   its icon alone; its hover and the name a screen reader gives it stay the same. */
+@media (max-width: 440px) {
+  .cx-where-btn > span:not(.codicon) {
+    display: none;
+  }
+}
 
 /* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
    the mode's icon, then its name where the row is wider than 440px and has room for it whole (below), no fill but

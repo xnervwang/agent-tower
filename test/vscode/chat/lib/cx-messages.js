@@ -218,6 +218,44 @@ async function chatStep(t) {
     check(!!bar && Math.abs(bar.left - bar.wLeft) <= 1 && Math.abs(bar.right - bar.wRight) <= 1 && Math.abs(bar.bottom - bar.wTop) <= 1
       && bar.topRadius !== '0px' && bar.bottomRadius === '0px' && bar.bottomBorder === '0px' && bar.wTopBorder === '0px' && bar.wRadius === '0px' && bar.fill === bar.wFill,
     "with Work locally it is one panel: as wide, the same fill, the bar's corners round at the top, no line between the two", bar);
+    /* As Codex's panel draws its goal's row: 13px words on a 20px line, 14px icons in 20px buttons, Work locally's words
+       about 36px under the goal's; and in a bar too narrow for the objective, the label whole beside the figure, the
+       objective and its dot cut away. */
+    const look = await chat.evaluate(() => {
+      const g = document.querySelector('.goal-bar');
+      if (!g) return null;
+      const t = g.querySelector('.goal-text'), lab = g.querySelector('.goal-label'), obj = g.querySelector('.goal-objective'), fig = g.querySelector('.goal-figure');
+      const b = g.querySelector('.goal-buttons button'), wt = g.nextElementSibling && g.nextElementSibling.querySelector('.cx-where-btn span:not(.codicon)');
+      const ts = getComputedStyle(t);
+      const out = { font: ts.fontSize, line: ts.lineHeight, button: b ? [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)] : null,
+        icon: b ? getComputedStyle(b, '::before').fontSize : '', gap: wt ? Math.round(wt.getBoundingClientRect().top - lab.getBoundingClientRect().top) : null,
+        figure: fig.textContent.trim() };
+      const keep = g.style.width;
+      g.style.width = '240px';
+      out.narrow = { label: lab.textContent, labelCut: lab.scrollWidth > lab.clientWidth + 1, objective: Math.round(obj.getBoundingClientRect().width),
+        objectiveCut: obj.scrollWidth > obj.clientWidth + 1,
+        figureShown: fig.getBoundingClientRect().width > 0 && fig.getBoundingClientRect().right <= g.getBoundingClientRect().right };
+      g.style.width = keep;
+      return out;
+    });
+    check(!!look && look.font === '13px' && look.line === '20px' && look.button && look.button[0] === 20 && look.button[1] === 20 && look.icon === '14px',
+      "the goal's row has 13px words on a 20px line and 20px buttons with 14px icons", look);
+    check(!!look && look.gap !== null && look.gap >= 32 && look.gap <= 40, "Work locally's words stand about 36px under the goal's", look);
+    check(!!look && !/•/.test(look.figure) && !look.narrow.labelCut && look.narrow.objectiveCut && look.narrow.figureShown,
+      'in a narrow bar the objective and its dot give way first, the label staying whole beside the figure', look);
+    /* Under the pointer each of the goal's buttons shows its words in the page's own hover box, as Codex's panel does. */
+    await chat.evaluate(() => {
+      const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
+      if (b) { b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); b.dispatchEvent(new MouseEvent('mouseenter')); }
+    });
+    const goalTip = await until(() => chat.evaluate(() => {
+      const t = document.querySelector('.cx-tip');
+      const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
+      if (!t || t.hidden || !b || !t.textContent.trim()) return null;
+      return { text: t.textContent.trim(), above: Math.round(t.getBoundingClientRect().bottom) <= Math.round(b.getBoundingClientRect().top) + 1, title: b.getAttribute('title') };
+    }), 5000);
+    check(!!goalTip && goalTip.text === 'Clear goal' && goalTip.above && !goalTip.title, "the goal's Clear shows its words in the page's hover box over it, not a title", goalTip);
+    await chat.evaluate(() => { const b = document.querySelector('.goal-bar button'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); });
     await page.mouse.move(2, 450);
     await shot('cxm5-goal-bar', { features: ['codex goal bar'], part: EDITOR,
       expect: 'Over the message box one panel of two rows: on top the goal\'s row, a target mark, "Pursuing goal" and "Ship the parser fix with its tests" with the time it has been pursued (a few seconds) and at its right the Clear, Pause and Edit buttons; right under it, with no line between them, "Work locally" with its desktop icon. The two rows are as wide as each other and have the same background, the panel\'s top corners round, and the message box is right under it.' });
