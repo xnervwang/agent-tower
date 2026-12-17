@@ -44,7 +44,7 @@ body:not([data-agent="Codex"]) #pageHead.cc-head {
   overflow: hidden;
   border-radius: 6px;
   font-size: var(--vscode-chat-font-size, 13px);
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
 }
 #pageHead.cc-head .title-group:focus-within {
   background: var(--cc-ghost-hover);
