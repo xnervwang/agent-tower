@@ -5323,7 +5323,8 @@ async function main() {
     /* The states of a Claude Code request card's controls as the Claude Code panel's new look draws them: the fold button
        with the keys' focus ringed inside its edge on the faint fill, under the pointer in a high contrast theme framed by a
        dashed line; the answer with the keys' focus in a high contrast theme filled as the main button; the pointer over
-       where the second answer is kept lighting the arrow's strip and not the answer; on the stand-in claude program
+       where the second answer is kept lighting the arrow's strip and not the answer; a question card's fold and cancel
+       buttons under the pointer in a high contrast theme framed by the same dashed line; on the stand-in claude program
        (lib/claude-card-controls.js). */
     if (!real && step('claude-card-controls')) await require('./lib/claude-card-controls').run({ page, call, check, shot, until, folder: p.folder, root });
     /* An MCP server's form on a Claude Code page, as the Claude Code panel's new look draws it: the server's words in the
