@@ -172,7 +172,9 @@ async function run(t) {
 
     /* Folded with the pointer: its title, the whole page its view, the focus in the box. */
     await f.locator('.permission:not(.settled) button.perm-fold').first().click();
-    const folded = await once((y) => !!y.card && y.card.state === 'folded' && y.active === 'box');
+    /* The card's --view is written a frame after its size changes (claude-command-cap.js measure()), so it is waited for
+       along with the fold. */
+    const folded = await once((y) => !!y.card && y.card.state === 'folded' && y.active === 'box' && near(y.card.view, wholeView(y)));
     check(folded.card && folded.card.state === 'folded' && near(folded.card.height, FOLDED_HEIGHT * folded.chat / 13),
       `folded with the pointer the card is its title, ${FOLDED_HEIGHT}px high`, folded.card);
     check(near(folded.card.view, wholeView(folded)), `folded, its view is the whole page, ${round(wholeView(folded))}px`, { view: folded.card.view, page: folded.page, log: folded.log });
@@ -185,7 +187,7 @@ async function run(t) {
     await page.keyboard.press('Shift+Tab');
     await once((y) => y.active === 'fold');
     await page.keyboard.press('Enter');
-    const opened = await once((y) => !!y.card && y.card.state === 'opened' && !y.box.shown && near(y.card.bottom, y.page - OPENED_FOOT));
+    const opened = await once((y) => !!y.card && y.card.state === 'opened' && !y.box.shown && near(y.card.bottom, y.page - OPENED_FOOT) && near(y.card.view, wholeView(y)));
     check(opened.card && opened.card.state === 'opened' && !opened.box.shown && opened.bar.covered,
       'opened with Enter the card takes the box\'s place, the box out of the page', { card: opened.card, box: opened.box, bar: opened.bar });
     check(near(opened.card.bottom, opened.page - OPENED_FOOT), `its foot ${OPENED_FOOT}px over the page's foot, where the box's was`, { bottom: opened.card.bottom, page: opened.page });

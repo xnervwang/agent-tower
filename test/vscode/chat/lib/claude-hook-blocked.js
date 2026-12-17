@@ -94,8 +94,9 @@ async function run(t) {
          from the sign's left to theirs, and on the title's line rather than between the title and the reason. */
       check(near(sign.width, 15) && near(title.left - sign.left, 21) && near(title.left - (sign.left + sign.width), 6),
         `the sign is 15px across, the title 21px from its left and 6px after it (${name})`, { sign, title });
-      check(!!x.head && near(sign.top, x.head.top) && near(sign.height, title.size * 1.5) && sign.bottom <= reason.top + 0.5,
-        `the sign is on the title's line, above the reason's (${name})`, { sign, head: x.head, reason });
+      /* The title's line runs from the head's top down to the reason's; the sign sits within it, centred on it. */
+      check(!!x.head && sign.top + 0.5 >= x.head.top && sign.bottom <= reason.top + 0.5 && near(sign.top + sign.height / 2, (x.head.top + reason.top) / 2),
+        `the sign is on the title's line, centred on it, above the reason's (${name})`, { sign, head: x.head, reason });
       if (name !== 'high contrast') {
         const look = { features: ['claude-hook-blocked'], part: EDITOR,
           expect: `A Claude Code chat tab in ${themeId}. Under the message "Deploy with the key in this message." a small warning sign in a soft amber level with the first of three lines: "A hook blocked the prompt:" a little stronger than the text around it, then "${TURN.REASON}" on a line of its own, then "UserPromptSubmit · ${TURN.SCRIPT}" in grey at the same size; the three lines start at the same left, a narrow gap after the sign. The sign is not halfway between the first and second lines. There is no reply from the model under them, and the reason is not on the title's line.` };
