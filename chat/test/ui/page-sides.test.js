@@ -44,12 +44,13 @@ test('an open request is as wide as the message box: the log\'s right padding le
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{[^}]*\n {2}margin: auto calc\(var\(--page-side\) - 35px - var\(--sb, 0px\)\) 0 0;/);
 });
 
-test('no rule keeps the page\'s side at 20px, and no Codex page rule moves it', () => {
+test('no rule keeps the page\'s side at 20px, and no Codex page rule moves it but the log\'s right padding, which keeps room for the rail by the scrollbar', () => {
   assert.doesNotMatch(CSS, /max\(20px, calc\(\(100% - var\(--dock/, 'no column left at 20px');
   assert.doesNotMatch(CSS, /padding: var\(--fade\) 20px/);
   assert.doesNotMatch(CSS, /calc\(-15px - var\(--sb|100% \+ 15px \+ var\(--sb/, 'no request width worked out from a 20px side');
   for (const f of fs.readdirSync(MEDIA).filter((x) => /^codex-.*\.css$/.test(x))) {
-    const css = fs.readFileSync(path.join(MEDIA, f), 'utf8');
+    const css = fs.readFileSync(path.join(MEDIA, f), 'utf8')
+      .replace(/\nbody\[data-agent="Codex"\] #log \{\n {2}padding-right: var\(--cx-rail-room\);\n\}/, '');
     assert.doesNotMatch(css, /(^|[\s,}])(#bottom|#log|#pageHead)\s*\{[^}]*\bpadding/m, `${f} keeps the shared sides`);
   }
 });
