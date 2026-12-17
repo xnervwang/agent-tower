@@ -191,3 +191,25 @@ test('a Claude Code page counts the presses of a fold\'s count, and a Show more 
   assert.match(FIND, /if \(m\.from\.more\) \{ if \(has\(m\.from\.box, 'out-more'\)\) m\.from\.box\.dataset\.whole = ''; m\.from\.box\.click\(\); return true; \}/,
     'Find in session going to a line left out has the whole output shown');
 });
+
+test('a copy of a selection that ends at a listing\'s last shown line takes the lines it holds hidden, to the box\'s end', () => {
+  let heard = null;
+  const frames = [];
+  const box = { childNodes: [] };
+  const line = { name: 'line 5' };
+  const rest = { hidden: true, nextSibling: null, previousElementSibling: line, parentNode: box };
+  box.childNodes.push(line, rest);
+  const set = [];
+  const range = { cloneRange: () => range, setEnd: (n, at) => set.push(['end', n, at]) };
+  const sel = { rangeCount: 1, containsNode: (e) => e === line, getRangeAt: () => range,
+    removeAllRanges: () => set.push(['clear']), addRange: (r) => set.push(['add', r]) };
+  const win = { getSelection: () => sel, requestAnimationFrame: (fn) => frames.push(fn) };
+  const doc = { defaultView: win, querySelectorAll: (q) => (q === '.out-rest[hidden]' && rest.hidden ? [rest] : []),
+    addEventListener: (type, fn) => { if (type === 'copy') heard = fn; } };
+  L.copiesRest(doc);
+  heard();
+  assert.equal(rest.hidden, false, 'shown for the copy');
+  assert.deepEqual(set, [['end', box, 2], ['clear'], ['add', range]], 'the selection taken on to the box\'s end');
+  frames[0]();
+  assert.equal(rest.hidden, true, 'and hidden again before the page is next drawn');
+});

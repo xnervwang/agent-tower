@@ -285,9 +285,19 @@
     doc.addEventListener('copy', () => {
       const sel = win.getSelection && win.getSelection();
       if (!sel || !sel.rangeCount) return;
-      const shown = [...doc.querySelectorAll('.out-rest[hidden]')].filter((e) => sel.containsNode(e));
+      /* A listing's block ends its box, where a selection of the box ends at the last line shown: it is held when that
+         line is, and the selection is taken on to the box's end once it shows. */
+      const ends = (e) => !e.nextSibling && !!e.previousElementSibling && sel.containsNode(e.previousElementSibling);
+      const shown = [...doc.querySelectorAll('.out-rest[hidden]')].filter((e) => sel.containsNode(e) || ends(e));
       if (!shown.length) return;
       for (const e of shown) e.hidden = false;
+      const last = shown[shown.length - 1];
+      if (!sel.containsNode(last) && typeof sel.getRangeAt === 'function') {
+        const range = sel.getRangeAt(0).cloneRange();
+        range.setEnd(last.parentNode, last.parentNode.childNodes.length);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
       win.requestAnimationFrame(() => { for (const e of shown) e.hidden = true; });
     }, true);
   }
