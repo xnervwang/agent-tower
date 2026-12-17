@@ -1667,6 +1667,7 @@
       const left = w.kind === 'warm' && !inDoubt();
       clock.hidden = !cold && !left;
       clock.classList.toggle('cold', cold);
+      clock.classList.toggle('compacted', cold && w.reason === 'compacted');
       clockLeft.hidden = !left;
       clockLeft.textContent = left ? `${w.minutesLeft}m` : '';
       const tip = cacheTip(w);

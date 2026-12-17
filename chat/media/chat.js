@@ -1027,6 +1027,12 @@
   }
   /* What the box over the context ring says of the breakdown it asked for, as the Claude Code panel's Context usage
      says it: while it is read and none is shown yet, and when reading it failed, with why. */
+  /* Whether the box over the context ring asks the agent what fills the window as it opens: once the conversation has
+     something in it, a count of tokens in use (`h`, the page's head) or a message the user sent (`said`). Before that
+     the box says, as the Claude Code panel's does on a new conversation, that all of the context is left. */
+  function ctxAsksOnOpen(h, said) {
+    return said === true || !!(h && typeof h.contextUsed === 'number' && h.contextUsed > 0);
+  }
   function ctxAskLine(ask, shown) {
     if (ask && ask.state === 'failed') return `Couldn\u2019t load context usage: ${ask.reason || 'no answer came'}`;
     if (ask && ask.state === 'loading' && !shown) return 'Loading context usage\u2026';
@@ -1087,15 +1093,18 @@
     }
     return out.reverse();
   }
-  /* Of `rows`, the log's rows in order as { reply, ends, acts, user } (acts: a reply with Copy and Bookmark under it;
-     user: a message of the user's not still queued), the room each reply with Copy and Bookmark that lastReplies does
-     not pick keeps for them, by index: 'turn-end' when your next message comes right after it, as the Claude Code
-     panel's new look keeps it under the last row of a turn; 'in-turn' when another row comes first (the line saying
-     the model switched), as it keeps it under a reply that other rows of its turn follow; '' for any other row. */
+  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply with Copy and Bookmark under
+     it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
+     still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the Claude Code panel's new
+     look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as under the last row of the
+     resting turn, and 'last-later' when one does (the line saying the model switched); under any other, 'turn-end'
+     when your next message comes right after it, as under the last row of a turn, and 'in-turn' when another row
+     comes first, as under a reply that other rows of its turn follow; '' for any other row. */
   function replyRooms(rows) {
     const last = new Set(lastReplies(rows));
     return rows.map((r, i) => {
-      if (!r.reply || !r.acts || last.has(i)) return '';
+      if (!r.reply || !r.acts) return '';
+      if (last.has(i)) return rows.slice(i + 1).some((x) => x.row) ? 'last-later' : 'last';
       return rows[i + 1] && rows[i + 1].user ? 'turn-end' : 'in-turn';
     });
   }
@@ -2249,7 +2258,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -2827,6 +2836,8 @@
   const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
   /* The room a Claude Code row's words keep at the end of a whole folder's first line (claude-status-room.js). */
   const SRM = AGENT === 'Claude Code' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
+  /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
+  const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3046,6 +3057,7 @@
       delete entry.summary.dataset.path;
       delete entry.summary.dataset.line;
     }
+    if (PL) PL.paint(entry, AGENT);
   }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
      remove the link to a file that is gone. */
@@ -3377,10 +3389,14 @@
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
         return { reply, ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')),
-          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg') };
+          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
+          row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c.contains('queued-msg') && shown(n) };
       }));
       kids.forEach((n, i) => {
         if (rooms[i]) { if (n.dataset.actsRoom !== rooms[i]) n.dataset.actsRoom = rooms[i]; } else if (n.dataset.actsRoom !== undefined) delete n.dataset.actsRoom;
+        /* With the line saying the model switched right after it, which has room over its line on the panel. */
+        const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
+        if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
     }
   }
@@ -3557,9 +3573,17 @@
 
   /* ---------- items ---------- */
 
-  function metaRow(cls) {
+  /* With `stamped` on a Claude Code page (a reply's row or a call's), the time and what follows it on the line go in a
+     box of their own (`stamp`), as Claude Code Plus writes that line as one inline block (claude-time-line.css). */
+  function metaRow(cls, stamped) {
     const meta = el('div', `meta${cls ? ` ${cls}` : ''}`);
     const time = el('span', 'time');
+    if (stamped && AGENT === 'Claude Code') {
+      const stamp = el('span', 'stamp');
+      stamp.appendChild(time);
+      meta.appendChild(stamp);
+      return { meta, time, stamp };
+    }
     meta.appendChild(time);
     return { meta, time };
   }
@@ -3946,13 +3970,26 @@
     let timer = 0;
     /* The answer just picked on the new look's card, filled until the card goes on from it (chat.css q-confirming). */
     let confirming = null;
+    /* Whether the question of the answer just picked had no answer before it, which keeps Next question from being
+       pressed until the card goes on, as the panel's does. */
+    let freshPick = false;
+    /* Which questions were answered as the card last saw them, for freshPick. */
+    let answeredBefore = boxes.map((_, i) => isAnswered(i));
     function unconfirm() {
       if (confirming) confirming.classList.remove('q-confirming');
       confirming = null;
+      freshPick = false;
+    }
+    /* Ends the wait after a pick: the card does not go on. */
+    function cancelPick() {
+      clearTimeout(timer);
+      timer = 0;
+      unconfirm();
     }
     function show(n) {
-      clearTimeout(timer);
-      unconfirm();
+      /* On a Claude Code page the 300 ms after a pick run on while another question is shown by its header or by Left
+         and Right, as the panel's do; only Next question ends them (entry.showQuestion). */
+      if (!entry.ccTabs) cancelPick();
       const from = entry.qPage;
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
@@ -4000,7 +4037,7 @@
       const n = open.find((i) => i > entry.qPage);
       return n !== undefined ? n : open.length ? open[0] : -1;
     };
-    entry.showQuestion = turnTo;
+    entry.showQuestion = (n) => { cancelPick(); turnTo(n); };
     function paintPages() {
       const done = boxes.filter((_, i) => isAnswered(i)).length;
       tabList.forEach((t, i) => {
@@ -4015,7 +4052,7 @@
       put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
       /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end, and
          only lets the button (and Enter) go on once the question shown is answered, or send once all of them are. */
-      const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
+      const ready = next >= 0 ? isAnswered(entry.qPage) && !(entry.ccTabs && freshPick) : done === boxes.length;
       if (entry.ccTabs) {
         if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
         /* Its words in a span of their own, over a hidden copy of the button's words that keeps their room
@@ -4039,28 +4076,47 @@
     let focused = null;
     entry.form.addEventListener('focusin', (e) => { focused = e.target; });
     entry.form.addEventListener('focusout', () => { focused = null; });
+    /* Words typed into Other's box answer its question without a change of a choice. */
+    entry.form.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.type === 'text') answeredBefore = boxes.map((_, i) => isAnswered(i));
+    });
     entry.form.addEventListener('change', (e) => {
       const t = e.target;
+      const was = answeredBefore;
+      answeredBefore = boxes.map((_, i) => isAnswered(i));
       if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
+      /* On a Claude Code page a pick while the card waits to go on from another is the answer, but the wait and its mark
+         stay with the first pick, as the panel's do. */
+      if (entry.ccTabs && timer) return;
       const from = entry.qPage;
-      clearTimeout(timer);
-      unconfirm();
+      cancelPick();
       if (entry.ccTabs) {
         confirming = t.closest('.q-option');
         if (confirming) confirming.classList.add('q-confirming');
+        freshPick = !was[from];
+        if (freshPick) paintPages();
       }
       timer = setTimeout(() => {
+        timer = 0;
         unconfirm();
-        if (entry.qPage !== from || entry.sent) return;
-        /* The focus on the question just answered goes on with it to the next one's picked answer, else its first, as
-           the panel's does, rather than being lost with the question it hides. */
-        const held = !!focused && boxes[from].contains(focused);
+        if (entry.sent) return;
+        /* Codex's card stays on another question shown meanwhile; a Claude Code page's goes on from the question picked
+           to the one after it even then, as the panel's does. */
+        if (!entry.ccTabs && entry.qPage !== from) return;
+        /* The focus on the questions goes on with them to the next one's picked answer, else its first, as the panel's
+           does, rather than being lost with the question it hides. */
+        const held = !!focused && (entry.ccTabs ? entry.form.contains(focused) : boxes[from].contains(focused));
+        const at = entry.qPage;
         show(from + 1);
-        if (held) focusAnswer(entry.qPage);
+        if (held && entry.qPage !== at) focusAnswer(entry.qPage);
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
-      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      /* A Claude Code page's card turns its questions whatever key is held with Left or Right, and none while it is
+         folded to its head, as the panel's does; a Codex page's only with no key held. */
+      if (entry.ccTabs ? entry.askFolded : e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (e.target && e.target.matches && e.target.matches('input[type="text"], textarea')) return;
       const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
       if (n < 0 || n >= boxes.length) return;
@@ -4176,12 +4232,30 @@
       const cut = card.dataset.oneHead === 'cut';
       const above = cut ? 0 : entry.form.getBoundingClientRect().top - card.getBoundingClientRect().top - card.clientTop
         - (parseFloat(getComputedStyle(card).paddingTop) || 0) + card.scrollTop;
-      if (card.scrollHeight - above <= card.clientHeight + 1) card.dataset.oneHead = 'cut';
+      /* Where the questions scroll in a box of their own (claude-ask-room.css), the card itself does not: they fit while
+         that box does not scroll either. */
+      const box = entry.form;
+      const boxFits = typeof box.scrollHeight !== 'number' || box.scrollHeight <= box.clientHeight + 1;
+      if (card.scrollHeight - above <= card.clientHeight + 1 && boxFits) card.dataset.oneHead = 'cut';
       else delete card.dataset.oneHead;
     };
+    /* Whether the press of the fold button is a pointer's, pressed down on it, rather than a key's. */
+    let pressed = false;
+    fold.addEventListener('pointerdown', (e) => { pressed = e.pressure > 0 || e.pointerType !== 'mouse'; });
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
-      entry.foldAsk(!entry.askFolded);
+      const folding = !entry.askFolded;
+      const doc = entry.el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const held = !!doc && entry.el.contains(doc.activeElement);
+      const byPointer = pressed && !!e.pointerType;
+      pressed = false;
+      entry.foldAsk(folding);
+      /* Folded from the card, the panel's new look says the message box is back, and a pointer's press hands the focus
+         on to it; a key's leaves it on the fold button. */
+      if (!folding || !entry.ccTabs || !held) return;
+      if (typeof sayToReader === 'function') sayToReader('Waiting for your answer. The message box is back.');
+      const box = byPointer && doc.getElementById ? doc.getElementById('input') : null;
+      if (box) setTimeout(() => { if (entry.askFolded) box.focus(); }, 0);
     });
     if (entry.ccTabs) {
       fold.title = 'Collapse';
@@ -4194,7 +4268,14 @@
     close.setAttribute('aria-label', 'Cancel');
     close.append(icon('close'));
     close.addEventListener('click', (e) => { e.stopPropagation(); if (!entry.cancel.disabled) answerAsk(entry, false); });
+    /* Folded, the new look's card says it waits between its headers and its fold button, words a screen reader does
+       not read (claude-folded-ask.css). */
     entry.askHead.append(entry.askTitle, fold, close);
+    if (entry.ccTabs) {
+      const wait = el('span', 'q-card-wait');
+      wait.setAttribute('aria-hidden', 'true');
+      entry.askHead.insertBefore(wait, fold);
+    }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
@@ -4212,14 +4293,42 @@
        first or the last, and pick nothing; Enter on an answer not picked picks it, as Space does. The answers are radio
        buttons, whose own arrow keys pick as they move, Left and Right too where there is no question to go to: on the
        card no arrow key picks. Not while the question is folded, nor in Other's box. */
+    /* The answer of several a pick has just unticked, until the focus leaves an answer (answerKeys). */
+    if (entry.ccTabs && entry.form) {
+      entry.form.addEventListener('change', (e) => { const t = e.target; entry.askUnticked = t && t.type === 'checkbox' && !t.checked ? t : null; });
+      entry.form.addEventListener('focusout', () => { entry.askUnticked = null; });
+    }
+    /* Whether the question of answer `t` is answered. */
+    const fieldAnswered = (t) => {
+      const field = t.closest && t.closest('.q-field');
+      return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
+    };
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
       const t = e.target;
       const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
+      /* A letter typed on the folded card goes to the message box, as on the panel's. */
+      if (t && entry.askFolded && t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.isContentEditable !== true
+        && (e.isComposing || e.key === 'Dead' || (/^[^\s\d]$/u.test(e.key) && !e.metaKey && (!e.ctrlKey || (typeof e.getModifierState === 'function' && e.getModifierState('AltGraph')))))) {
+        const doc = entry.el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+        const box = doc && doc.getElementById ? doc.getElementById('input') : null;
+        if (box) box.focus();
+        return;
+      }
       if (!t || entry.askFolded || (!choice && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
       if (!entry.askHead.contains(t) && !entry.form.contains(t)) return;
-      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio' && plain) e.preventDefault(); return; }
-      if (e.key === 'Enter' && choice && !t.checked && plain) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio') e.preventDefault(); return; }
+      if (e.key === 'Enter' && choice) {
+        const held = e.ctrlKey || e.metaKey || e.altKey;
+        /* On the answer of several a pick just unticked, while its question is still answered, Enter is the card's (it
+           goes on or sends) rather than ticking it again, as on the panel's. */
+        if (!t.checked && !held && t === entry.askUnticked && fieldAnswered(t)) return;
+        if (!t.checked) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+        /* On an answer picked Enter is the card's, sending the answers as they were before it; with Ctrl, Alt or Cmd it
+           unticks an answer of several and sends nothing, and with Shift it is Enter, as on the panel's. */
+        if (held) { e.preventDefault(); e.stopPropagation(); if (t.type === 'checkbox') t.click(); return; }
+        if (e.shiftKey) { e.preventDefault(); e.stopPropagation(); answerAsk(entry, true); }
+        return;
+      }
       if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || (e.altKey && (e.ctrlKey || e.metaKey))) return;
       const shown = [...entry.form.querySelectorAll('.q-field')].find((f) => !f.hidden);
       const answers = shown ? [...shown.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox') : [];
@@ -4316,6 +4425,8 @@
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
+    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure). */
+    if (!OL && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -4732,6 +4843,7 @@
       entry.line = style;
       entry.el = el('div', 'switch-line');
       entry.lineLabel = el('span', 'switch-label');
+      if (AGENT !== 'Codex') openableSwitch(entry);
       entry.el.append(el('span', 'switch-wave'), entry.lineLabel, el('span', 'switch-wave'));
       return;
     }
@@ -4764,7 +4876,7 @@
       return;
     }
     entry.el = el('div', 'tool other tl');
-    const { meta, time } = metaRow();
+    const { meta, time } = metaRow('', true);
     entry.time = time;
     entry.head = el('div', 'tool-head');
     entry.head.setAttribute('role', 'button');
@@ -4793,6 +4905,29 @@
     entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
     entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
   }
+  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: its words a button with
+     a chevron after them that opens them whole, wrapped, and closes them again; on a page 330px wide or less the short
+     words "Switched model" (switch-line.css). */
+  function openableSwitch(entry) {
+    const label = entry.lineLabel;
+    entry.lineFull = el('span', 'switch-full');
+    label.append(entry.lineFull, el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
+    label.classList.add('openable');
+    label.setAttribute('role', 'button');
+    label.tabIndex = 0;
+    label.setAttribute('aria-expanded', 'false');
+    const toggle = () => {
+      const open = !label.classList.contains('open');
+      label.classList.toggle('open', open);
+      label.setAttribute('aria-expanded', String(open));
+    };
+    label.addEventListener('click', () => { const sel = window.getSelection(); if (!sel || sel.isCollapsed) toggle(); });
+    label.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) toggle();
+    });
+  }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
@@ -4813,7 +4948,7 @@
       /* A model the list has no row of, as before the list came to a reloaded page, by what the program said it set
          (media/claude-model-name.js setName); applyModels names the line again by the list. */
       const said = !known && MN ? MN.setName(item.title || item.text) : '';
-      put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || said || P.modelLabel(id)}`);
+      put(entry.lineFull || entry.lineLabel, `Switched to ${named || (known && listedName(known)) || said || P.modelLabel(id)}`);
       return;
     }
     if (entry.line === 'line') {
@@ -4935,7 +5070,7 @@
   function createProblems(entry) {
     entry.problems = true;
     entry.el = el('div', 'tool other tl other-bare ide-problems');
-    const { meta, time } = metaRow();
+    const { meta, time } = metaRow('', true);
     entry.time = time;
     const head = el('div', 'tool-head');
     entry.found = el('button', 'problems-found');
@@ -6015,9 +6150,10 @@
       }
       case 'text': {
         entry.el = el('div', 'msg reply tl');
-        const { meta, time } = metaRow();
+        const { meta, time, stamp } = metaRow('', true);
         entry.meta = meta;
         entry.time = time;
+        entry.stamp = stamp || null;
         entry.body = el('div', 'md');
         entry.el.append(meta, entry.body);
         break;
@@ -6037,7 +6173,7 @@
       }
       case 'tool': {
         entry.el = el('div', 'tool tl');
-        const { meta, time } = metaRow();
+        const { meta, time } = metaRow('', true);
         entry.time = time;
         entry.head = el('div', 'tool-head');
         entry.head.setAttribute('role', 'button');
@@ -6447,7 +6583,9 @@
     const host = unfigured(item) ? null : figuresHost(item);
     if (host) {
       host.meta.classList.add('with-figures');
-      if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
+      /* On the reply's time line, in its stamp where it has one (metaRow). */
+      const line = host.stamp || host.meta;
+      if (entry.el.parentElement !== line) line.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
       replyActions(host);
       return;
@@ -7089,7 +7227,7 @@
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         callFiguresInto(entry, item);
         /* Once answered, the question's row in its place carries the call's figures, as the call's row did. */
-        if (asked && asked.qBox && asked.time && !asking) callFiguresInto(asked, item);
+        if (asked && asked.qBox && asked.time && !asking) { asked.figuresFrom = item; callFiguresInto(asked, item); }
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* Claude Code's call of an MCP tool (ownRow, mcpRow) has the tool's words after a dot, and the tool's own name as
            the hover of its name. */
@@ -7343,6 +7481,8 @@
         /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
            them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
         if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
+        if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
         if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
@@ -7624,6 +7764,8 @@
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
+          /* The room of the new look's card over the message box, its questions scrolling in their own box. */
+          if (entry.ccTabs && typeof window !== 'undefined' && window.ClaudeAskRoom) window.ClaudeAskRoom.paint(entry.el, entry.form, document);
           if (entry.paintOneHead) entry.paintOneHead();
           if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: 'AskUserQuestion', doc: document });
         }
@@ -7653,7 +7795,9 @@
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
         if (item.contextUsed) parts.push(`Context: ${item.contextUsed.toLocaleString('en-US')} tokens` +
           (item.contextWindow ? ` of ${item.contextWindow.toLocaleString('en-US')}` : ''));
-        if (item.modelId) parts.push(`Model: ${item.modelId}`);
+        /* A Claude Code page names the model as its line does (view-model figureModel), not by the engine's id. */
+        const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
+        if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         /* Codex Plus's figures have no hover. */
         entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
@@ -10836,8 +10980,10 @@
   /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
-  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. */
-  const usageCompacts = () => agentHas('compact') || caps.compact === true;
+  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. Claude Code
+     always has /compact, also before its program has listed its commands with the first reply, so a new conversation's
+     ring is named "see usage or compact" as the Claude Code panel names its own. */
+  const usageCompacts = () => AGENT === 'Claude Code' || agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
@@ -10906,15 +11052,19 @@
       out.push(kinds);
     }
     ctxBox.replaceChildren(...out);
+    /* Only what is left and what a click does, as the panel's box over its ring has them before anything is in use. */
+    ctxBox.classList.toggle('ctx-brief', AGENT !== 'Codex' && out.length <= 2);
   }
-  /* 4px above the ring, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
+  /* 7px above the message box, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
      (agentTower.chat.contextUsageThreshold), as when /context opens the box. */
   function placeCtxBox() {
     const d = dock.getBoundingClientRect();
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
     /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
     const codex = AGENT === 'Codex';
-    ctxBox.style.bottom = `${Math.round(d.bottom - r.top + (codex ? 6 : 4))}px`;
+    /* Another's ends 7px above the message box, as the Claude Code panel's new look places the box over its ring. */
+    const over = codex ? r.top - 6 : Math.min(r.top - 4, $('composer').getBoundingClientRect().top - 7);
+    ctxBox.style.bottom = `${Math.round(d.bottom - over)}px`;
     const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
     ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
   }
@@ -10933,8 +11083,9 @@
     clearTimeout(ctxTimer);
     if (pin) ctxPinned = true;
     askMeterInfo();
-    /* What fills the window, which the agent counts again for each request: the panel asks only when it has changed. */
-    if (caps.contextUsage) api.postMessage({ type: 'contextUsage' });
+    /* What fills the window, which the agent counts again for each request: the panel asks only when it has changed, and
+       not before the conversation has anything in it, when its box says all of the context is left (P.ctxAsksOnOpen). */
+    if (caps.contextUsage && P.ctxAsksOnOpen(head, !!lastEntry((e) => e.item && e.item.kind === 'user'))) api.postMessage({ type: 'contextUsage' });
     fillCtxBox();
     ctxBox.hidden = false;
     ring.setAttribute('aria-expanded', 'true');
@@ -14010,11 +14161,13 @@
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */
     if (RR && RR.linkKey(e)) return;
+    if (PL && PL.linkKey(e)) return;
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     toolHead.click();
   });
+  if (PL) PL.keyTips({ doc: document, el, root: log });
 
   /* ---------- scrolling ---------- */
 
@@ -14768,7 +14921,8 @@
       if (agentMap) drawMap();
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
-      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.item);
+      /* An answered question's row writes them from its call's item (figuresFrom), not from the question's own. */
+      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.figuresFrom || e.item);
       if (AGENT === 'Claude Code') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {

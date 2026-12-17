@@ -42,18 +42,20 @@
   const whole = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
   /* The ring's share, a whole percent from 0 to 100, or null before anything is in use or with no window to be a share
-     of. */
+     of; 0 from a Claude Code compaction until a call counts the context again (the head's contextReset). */
   function ringShare(h) {
     const g = gauge(h);
+    if (h && h.contextReset) return g.window ? 0 : null;
     return g.used && g.window ? whole((100 * g.used) / g.window) : null;
   }
 
   /* The first line of the box over the ring, as the panel's: what is left of the size the agent fills before it
-     compacts, or of the window when it names no such point. */
+     compacts, or of the window when it names no such point. Before anything is in use all of it is left, as the panel
+     says on a new conversation. */
   function remainingLine(h) {
     const g = gauge(h);
     const of = g.at && g.window ? Math.min(g.at, g.window) : g.at || g.window;
-    if (!g.used || !of) return 'Context usage shows after the first reply.';
+    if (!g.used || !of) return '100% of context remaining until auto-compact.';
     return `${whole(100 - (100 * g.used) / of)}% of context remaining${g.at ? ' until auto-compact' : ''}.`;
   }
 
@@ -64,10 +66,9 @@
     return keyboard ? `Press Enter to ${what}.` : `Click to ${what}.`;
   }
 
-  /* The ring's name for a screen reader, as the panel names its own. */
+  /* The ring's name for a screen reader, as the panel names its own: 0% before anything is in use. */
   function ringName(s, compact) {
-    if (s == null) return 'Context usage';
-    return `${s}% context used, ${compact ? 'see usage or compact' : 'see usage'}`;
+    return `${s == null ? 0 : s}% context used, ${compact ? 'see usage or compact' : 'see usage'}`;
   }
 
   /* The dialog's Compact button by what the conversation is doing, as the panel's: null without one, else { label,
