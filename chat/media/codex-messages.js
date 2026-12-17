@@ -412,7 +412,8 @@
   /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
   const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
   /* A pasted file's card title, as Codex's panel writes it: the paste trimmed, every run of white space as one space,
-     cut to PASTE_PREVIEW_CHARS characters, the last of them "…"; "Pasted text" for one with no words. */
+     cut to PASTE_PREVIEW_CHARS characters, the last of them "…"; "Pasted text" for one with no words. The message names
+     the paste to Codex by the same words (src/engines/codex/pasted.js previewOf). */
   function pastePreview(text) {
     let out = '';
     for (let rest = String(text == null ? '' : text).trim(); rest && out.length <= PASTE_PREVIEW_CHARS;) {
