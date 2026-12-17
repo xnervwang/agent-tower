@@ -2838,6 +2838,9 @@
   /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
      (claude-monitor-started.js). */
   const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
+  /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
+     Code page in the new look (claude-running-rows.js). */
+  const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4488,6 +4491,8 @@
   /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
   function showOutput(entry, result) {
     const it = entry.item || {};
+    /* A command that went to the background shows the panel's one line for it in place of the program's sentence (CLR). */
+    if (showBgStarted(entry, it, result)) return;
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
@@ -4556,6 +4561,32 @@
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
+  }
+  /* The OUT box of a shell call whose command went to the background, on a Claude Code page in the new look: the
+     panel's one line for it, "Started in the background" or "Moved to the background", the task's id in the hover of
+     those words, which open the call's whole text in an editor as a started Monitor's do (CLR.started,
+     ClaudeMonitorStarted). False for any other call, whose output then shows; a box that had the line gives it up. */
+  function showBgStarted(entry, it, result) {
+    const LINE = window.ClaudeMonitorStarted;
+    const began = CLR && NEW_LOOK && LINE && entry.outPre ? CLR.started(it.name, result, it.state) : null;
+    if (!began) {
+      if (entry.bgStarted) { entry.bgStarted = false; entry.outShown = null; LINE.clear(entry.outPre); }
+      return false;
+    }
+    entry.bgStarted = true;
+    for (const part of [window.ClaudeOutLines, window.ClaudeOutTail, window.ClaudeFailedOut]) if (part && part.clear) part.clear(entry);
+    if (OF && OF.foot) OF.foot(entry, false);
+    entry.outShown = null;
+    entry.outMore.hidden = true;
+    entry.outOpen.hidden = true;
+    entry.outBox.classList.add('started-line');
+    LINE.paint(entry.outPre, { taskId: '', note: began.note, words: began.words }, {
+      live: false,
+      open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output', whole: true }); },
+    });
+    const words = entry.outPre.querySelector('.opens-said');
+    if (words) { if (began.id) words.title = `ID: ${began.id}`; else words.removeAttribute('title'); }
+    return true;
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -7859,6 +7890,9 @@
         } else if (entry.childC) {
           entry.childC.box.hidden = true;
         }
+        /* A background command's Running and a subagent's call row of one line, as the panel's new look draws them
+           (claude-running-rows.js); after the head's button is settled above, which the subagent's title then takes. */
+        if (CLR && NEW_LOOK) { CLR.paintBg(entry, item); paintAgentRow(entry, item); }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
         /* A failed edit's or write's words go above its change (claude-edit-failure.js), before the line below may fold them. */
@@ -10764,6 +10798,20 @@
   function childWaits(childId) {
     return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
       && n.item.subagent && n.item.subagent.childId === childId);
+  }
+  /* A subagent's call row on a Claude Code page (CLR.paintAgent): whether a request of its waits, whether the agent map
+     says it waits on work of its own, its start and end times, and its icon, which opens its details on the map while
+     the map lists it. Drawn again as the map changes (the agentMap message). */
+  function paintAgentRow(entry, item) {
+    const child = item && item.child;
+    const id = String((child && child.childId) || (item && item.toolId) || '');
+    const sub = child && agentMap && id ? listOf(agentMap.subagents).find((x) => x && String(x.id) === id) : null;
+    CLR.paintAgent(entry, item, {
+      waits: !!child && childWaits(child.childId),
+      parked: !!sub && sub.parked === true,
+      times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
+      show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
+    });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -15420,6 +15468,8 @@
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));
       for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
       drawMap();
+      /* A subagent's call row follows the map: its icon while the map lists it, Waiting while it waits on work of its own. */
+      if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
       /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
       const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
       if (sids !== mapSids) { mapSids = sids; paintSenders(); }

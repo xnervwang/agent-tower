@@ -9,8 +9,9 @@
  * extension posts them. What the user wrote and what a supervisor passed on for them are the user's messages, the second
  * with "Relayed by <supervisor>" under it; another conversation's message, a hand-off, a subagent's report and what a
  * `claude --bg` session handed back are other members' messages, a round mark, the sender's name and the time over a
- * grey bubble; a notice and a task's end are the program's lines, small and centred, which open to the message as it
- * came. A click on a subagent's name shows its card. Pictured in English, then in Chinese.
+ * grey bubble; a notice and a task's end are the program's lines, small, which open to the message as it came: a notice
+ * centred, a task's end on a Claude Code page left in the column with a short line in front, as the Claude Code panel's
+ * new look writes it. A click on a subagent's name shows its card. Pictured in English, then in Chinese.
  */
 const path = require('path');
 const CHAT = path.join(__dirname, '..', '..', '..', '..', 'chat');
@@ -173,11 +174,12 @@ async function run(t) {
   check(members[3].name === 'Nightly soak' && members[3].tag === 'background job' && members[3].words === 'All 40 runs passed; the slowest took 12 minutes.',
     "the claude --bg session's result is said by the session, with background job beside its name", members[3]);
   const lines = r.rows.filter((x) => x.kind === 'program');
-  check(lines.length === 2 && /Count files/.test(lines[0].words) && /Finished/.test(lines[0].words) && /^Agent Tower notice/.test(lines[1].words) && lines.every((x) => x.centred && !x.dot),
-    "the subagent's end and the rest of the session notice are the program's lines", lines);
+  check(lines.length === 2 && /Count files/.test(lines[0].words) && /Finished/.test(lines[0].words) && /^Agent Tower notice/.test(lines[1].words)
+    && !lines[0].centred && lines[0].dot && lines[1].centred && !lines[1].dot,
+    "the subagent's end and the rest of the session notice are the program's lines: the end left in the column with a short line in front, the notice centred", lines);
   await top();
   await picture('gc2-group-claude', { features: ['group chat', 'subagent message', 'background job message'],
-    expect: 'The top of the made-up Claude Code conversation as a group chat: the user\'s blue box, the Agent call\'s row "Agent Count files" and "Started a subagent."; then a round "C" mark with "Count files" and "subagent" in grey after it and a small time, over a grey bubble "Halfway: 9 files so far."; "Waiting for the rest."; another "C" message "17 files in src, 4 of them tests.", and under it, centred in small grey, the line of the subagent\'s end ("Agent “Count files” Finished", with its time in front); "17 files in all."; a round "R" mark with "@Release desk" over "Ship it once the soak is green." and the rows after it, as far as the log shows above the message box. No "<agent-message" or "Another Claude session" text anywhere.' });
+    expect: 'The top of the made-up Claude Code conversation as a group chat: the user\'s blue box, the Agent call\'s row "Agent Count files" and "Started a subagent."; then a round "C" mark with "Count files" and "subagent" in grey after it and a small time, over a grey bubble "Halfway: 9 files so far."; "Waiting for the rest."; another "C" message "17 files in src, 4 of them tests.", and under it, in small grey near the left edge with a short dash in front, the line of the subagent\'s end ("Agent “Count files”" with "Finished" at the right end, no time); "17 files in all."; a round "R" mark with "@Release desk" over "Ship it once the soak is green." and the rows after it, as far as the log shows above the message box. No "<agent-message" or "Another Claude session" text anywhere.' });
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
   await picture('gc2b-group-claude-end', { features: ['group chat', 'background job message'],
     expect: 'The end of the same conversation: "Will do."; a round "N" mark with "Nightly soak" and "background job" in grey after it over a grey bubble "All 40 runs passed; the slowest took 12 minutes."; then, centred across the log in small grey words with no dot, "Agent Tower notice: \\"Deploy check\\" (e5f6a7b8) is waiting for an answer: a permission for Bash"; the last reply "The soak passed; the deploy check waits for a permission.".' });

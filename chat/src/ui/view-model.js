@@ -175,6 +175,9 @@ const MAX_SHOWN = 20000;
 const OUTPUT_CUT = '[output truncated]\n';
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
+/* The calls that start a subagent and name its task in their `description`: Claude Code's Agent (Task before it),
+   OpenCode's task. */
+const SUBAGENT_NAMED = new Set(['Agent', 'Task', 'task']);
 /* How a command that ran in the background ended, as a `background` event with status 'done' may say (`outcome`). */
 const BACKGROUND_OUTCOMES = new Set(['completed', 'failed', 'stopped']);
 const CHILD_ENTRIES = 60;
@@ -731,6 +734,9 @@ function summarizeInput(name, input) {
   if (!input || typeof input !== 'object') return '';
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
+  /* A call that starts a subagent is named by its task's description, as the Claude Code panel names it, whatever the
+     order of its fields. */
+  if (SUBAGENT_NAMED.has(String(name || '')) && typeof input.description === 'string' && input.description.trim()) return oneLine(input.description);
   if (typeof input.command === 'string') return oneLine(input.command);
   if (Array.isArray(input.questions)) {
     const asked = input.questions.map((q) => q && (q.question || q.header)).filter((q) => typeof q === 'string' && q);

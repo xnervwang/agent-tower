@@ -1,0 +1,267 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A background command's row, a subagent's call row and the line that tells a background task ended, on a Claude Code
+   page, as the Claude Code panel's new look draws them (claude-running-rows.js), after chat.css, claude-row-look.css and
+   claude-look.css, whose rules for these rows it replaces and whose inks it uses.
+
+   --cc-working-mark   the mark of work that goes on: Claude's orange, mixed with the page's lift where it has one
+                       (none in the themes the panel ships), its clay in a light theme; the orange in a dark high
+                       contrast theme and the clay in a light one, as the panel's spinner is there
+   --cc-row-small      the size of the words at a row's right and of a task's end: twelve thirteenths of the chat's */
+body[data-agent="Claude Code"] {
+  --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #d97757), var(--cc-lift, transparent)) r g b / 1);
+  --cc-row-small: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] {
+  --cc-working-mark: #d97757;
+}
+body.vscode-high-contrast-light[data-agent="Claude Code"] {
+  --cc-working-mark: #c6613f;
+}
+
+/* ---------- a background command ---------- */
+
+/* Its ring is the mark of work in a high contrast theme too (chat.css draws the ring, 2px wide there). */
+body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--cc-working-mark);
+}
+/* Running at the row's right while the command runs: the pill the panel marks an ended call's outcome with, the
+   reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half its size wide, its
+   weight 500; in a high contrast theme the theme's contrast border instead of the fill. It comes after the row's
+   state, which claude-row-look.css puts at the row's right, and keeps 10px from the title, which wraps before it. */
+body[data-agent="Claude Code"] .tool-head > .bg-word {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+  display: block;
+  flex: none;
+  order: 5;
+  margin-left: 4px;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-ink-read) 17%, transparent);
+  color: var(--cc-ink-read);
+  font-size: var(--cc-row-small);
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+}
+/* Copy command, which shows at the row's end while the row is pointed at, comes before the pill
+   (claude-row-look.css places it before the anchor --row-end). */
+@supports (anchor-scope: all) {
+  body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+    anchor-name: --row-end;
+  }
+  body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .chev {
+    anchor-name: none;
+  }
+}
+/* The line in the OUT box has no room above and below it of its own, as the panel's notice has none. */
+body[data-agent="Claude Code"] .tool.cc-shell .tool-out.started-line pre {
+  padding-block: 0;
+}
+body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+  background: color-mix(in srgb, var(--cc-ink-strong) 15%, transparent);
+  color: var(--cc-ink-strong);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+
+/* ---------- a subagent's call ---------- */
+
+/* Agent and the title are words of one line that wraps, under Agent too, the line's right keeping seven of its small
+   letters and the icon's room, as the panel's does; what the subagent is at fills what they leave of the first line,
+   cut with an ellipsis. */
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead {
+  display: block;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--cc-row-small) * 7 - 28px);
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead > .tool-name {
+  margin-right: 7px;
+}
+/* The title is the row's button, as the panel's (claude-running-rows.js): 3px of room at its sides and 4.2px above and
+   below it for the keyboard's ring, which take no room in the line. */
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary {
+  display: inline;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  margin-inline: -3px;
+  padding: 4.2px 3px;
+  border-radius: 4px;
+  outline-offset: -2px;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--cc-row-small);
+  line-height: 18px;
+  color: var(--cc-quiet);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end[hidden] {
+  display: none;
+}
+/* Needs input, Working, Failed and Stopped are the outcome pill, a failure's in the error ink. */
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-ink-read) 17%, transparent);
+  color: var(--cc-ink-read);
+  font-weight: 500;
+}
+body.vscode-light[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+  background: color-mix(in srgb, var(--cc-ink-strong) 15%, transparent);
+  color: var(--cc-ink-strong);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill.failed > .agent-end-words {
+  background: color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 17%, transparent);
+  color: var(--cc-error-text, var(--vscode-errorForeground));
+}
+/* The icon that opens the subagent's details on the agent map: 24px square, 20px from the row's right edge and 2px
+   after the words, centred on the title's first line, in the quiet ink, the primary ink under the pointer. */
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2.25px -4px -2.25px 2px;
+  border-radius: 6px;
+  color: var(--cc-quiet);
+  outline-offset: -2px;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report[hidden] {
+  display: none;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report:hover,
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report:focus-visible {
+  color: var(--cc-primary);
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report:focus-visible {
+  outline: var(--at-focus-outline);
+}
+body[data-agent="Claude Code"] .agent-report-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The start and end times under the line, small and grey in the editor's font, as the row's time line writes them. */
+body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--faint);
+}
+body[data-agent="Claude Code"] .tool.agent-row > .agent-times[hidden] {
+  display: none;
+}
+/* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. */
+body[data-agent="Claude Code"] .tool.agent-row:not(.open) > .child {
+  display: none;
+}
+/* The arrow after the title shows only while the row is pointed at or the title has the keyboard's focus, whose ring
+   is the page's, 2px inside the title's room, round the title and its arrow; the head's own arrow gives way to it. */
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .chev {
+  display: none;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary:focus-visible {
+  outline: var(--at-focus-outline);
+}
+body[data-agent="Claude Code"] .tool.agent-row .agent-caret {
+  visibility: hidden;
+}
+body[data-agent="Claude Code"] .tool.agent-row .agent-caret::before {
+  content: '\eab6';
+  font: normal normal normal 12px/1 codicon;
+}
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head:hover .agent-caret,
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary:focus-visible .agent-caret {
+  visibility: visible;
+}
+body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret::before {
+  content: '\eab4';
+}
+/* While the subagent works its dot is a ring 1.5px wide in the mark of work, as the panel draws it. */
+body[data-agent="Claude Code"] #log .tool.tl.agent-runs:not(.waiting, .asking)::before {
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--cc-working-mark);
+  animation: none;
+}
+
+/* ---------- a background task's end ---------- */
+
+/* Left in the column, 20px in, a short line in front where a row's dot is: what ended (Command, Agent) at weight 500 in
+   the quiet ink, its name quoted in the primary ink, how it ended at the line's right, without the time, as the panel
+   writes it. */
+body[data-agent="Claude Code"] #log .notice.sys-line:has(> .sys-fold > .sys-words > .task-line) {
+  position: relative;
+  max-width: none;
+  margin: 0;
+  padding: 3px 0 10px 20px;
+  text-align: left;
+  font-size: var(--cc-row-small);
+  line-height: 18px;
+  color: var(--cc-quiet);
+}
+body[data-agent="Claude Code"] #log .notice.sys-line:has(> .sys-fold > .sys-words > .task-line)::before {
+  display: block;
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 11.25px;
+  width: 7px;
+  height: 0;
+  border-top: 1px solid var(--cc-quiet);
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words:has(> .task-line) > :is(.time, .elapsed) {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-kind {
+  margin-right: 2px;
+  color: var(--cc-quiet);
+  font-weight: 500;
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-kind::after {
+  content: ' ';
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-name {
+  color: var(--cc-primary);
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-end {
+  float: right;
+  margin-left: 3px;
+  color: var(--cc-quiet);
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-end.failed {
+  color: var(--cc-error-text, var(--vscode-errorForeground));
+}

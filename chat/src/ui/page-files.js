@@ -325,6 +325,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
+     chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
+  ['media', 'claude-running-rows.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -482,6 +485,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-word-breaks.js'],
   /* A call's file name as a link of its own in the tab order, which chat.js reads as window.ClaudeNameLink. */
   ['media', 'claude-name-link.js'],
+  /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
+  ['media', 'claude-running-rows.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

@@ -49,15 +49,16 @@
     return said ? `${SHOW}: ${cut(said, LABEL_MOST)}` : '';
   }
 
-  /* The parts of the line `began` says ({ taskId, note }), in their order: [kind, text]. */
+  /* The parts of the line `began` says ({ taskId, note, words }), in their order: [kind, text]. `words` stands in for
+     "Started in the background" where the line says something else (a command moved to the background). */
   function parts(began) {
-    const out = [['words', WORDS]];
+    const out = [['words', began.words || WORDS]];
     if (began.note) out.push(['note', ` · ${began.note}`]);
     if (began.taskId) out.push(['id', began.taskId]);
     return out;
   }
 
-  const keyOf = (began) => `${began.taskId}\n${began.note}`;
+  const keyOf = (began) => `${began.taskId}\n${began.note}\n${began.words || ''}`;
 
   function build(pre, began, st) {
     const doc = pre.ownerDocument;
