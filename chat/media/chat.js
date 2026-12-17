@@ -7340,13 +7340,14 @@
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         /* Nor does an MCP call's row with nothing under it yet; once its input is under Request, the row opens only its
            result (paintRequest). */
+        if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
+        else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         /* Nor does the row of an MCP call, the editor's problems among them, while the call waits on its request, nor once
            it was declined or stopped with no words said: the Claude Code panel's new look draws nothing under such a row,
            not even an empty box (claude-row-waits.css mcp-blank). */
         const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !declined.reason));
         entry.el.classList.toggle('mcp-blank', blank);
-        if (entry.el.classList.contains('mcp-bare') || blank) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
-        else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
+        if (blank) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         /* Nor does a change's row while its own request waits with its card open (HR.holds; that card, once drawn,
            draws this row again as it folds, unfolds or is answered). */
         if (HR) HR.paint(entry, HR.holds(item, card), freed);

@@ -105,5 +105,5 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
   assert.match(PAGE, /const waiting = item\.state === 'running' && !!item\.permissionItem;/);
   assert.match(PAGE, /const blank = entry\.el\.classList\.contains\('mcp-call'\) && \(waiting \|\| \(!!declined && !declined\.reason\)\);\s*entry\.el\.classList\.toggle\('mcp-blank', blank\);/);
   /* Such a row opens nothing, so it says nothing of opening. */
-  assert.match(PAGE, /if \(entry\.el\.classList\.contains\('mcp-bare'\) \|\| blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-blank', blank\);\s*if \(blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
 });
