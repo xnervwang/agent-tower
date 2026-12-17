@@ -1103,7 +1103,9 @@ const minutes = (ms) => (Number.isFinite(ms) ? `${Math.round(ms / 60000)} minute
  * where conversation `id` is open, by pid, when the processes run copies in different folders (copiesOf). `here`, when
  * a process of this window has the conversation open, is that process: { pids, cwd }, its record found among the
  * sessions folder's by its pids (the process started here and those it started); the old one among the others is said
- * of each of them.
+ * of each of them. The Map's `copy` is another Map, of each pid of `places` and 'here' to 'stale' for a process on the
+ * old copy and 'current' for one on another, for the supervisors' rows (processRow); it is empty when there are no
+ * copies.
  */
 function copyNotes(id, places, here = null, { env = process.env, platform = process.platform, own = descendsFrom } = {}) {
   const out = new Map();
@@ -1123,6 +1125,7 @@ function copyNotes(id, places, here = null, { env = process.env, platform = proc
     }
   }
   const copies = copiesOf(id, [...others.map((p) => ({ key: p.pid, cwd: p.cwd, startedAt: p.startedAt })), ...(self ? [self] : [])], { env, platform });
+  out.copy = new Map([...copies].map(([k, c]) => [k, c.stale ? 'stale' : 'current']));
   if (!copies.size) return out;
   const mine = copies.get('here');
   for (const p of others) {
@@ -1356,13 +1359,16 @@ const HERE = Object.freeze({ kind: 'here', label: 'Agent Tower' });
  * the engine's own process) at place `e` (placeOf(), or HERE): { pid, startedAt, kind, label, host?, idle? }.
  * `startedAt` is when the process started, 0 where that is not known; `host` names the extension host that drives the
  * engine's own process or a process another window of this extension drives, as `hostOf(pid)` gives it, so that the
- * window can be found from it; `idle` is there, true, when `idle` says the process is idle (index.js idleProcess).
+ * window can be found from it; `idle` is there, true, when `idle` says the process is idle (index.js idleProcess);
+ * `copy` is there, 'stale' or 'current', when the processes of the conversation run copies of its transcript in
+ * different folders and `copy` says which this one runs (copyNotes).
  */
-function processRow(p, e, { hostOf = () => 0, idle = false } = {}) {
+function processRow(p, e, { hostOf = () => 0, idle = false, copy = '' } = {}) {
   const at = Number(p && p.startedAt);
   const row = { pid: p.pid, startedAt: Number.isFinite(at) && at > 0 ? at : 0, kind: String((e && e.kind) || 'other'), label: String((e && e.label) || '') };
   if (row.kind === 'here' || row.kind === 'vscode') { const h = Number(hostOf(p.pid)) || 0; if (h > 0) row.host = h; }
   if (idle === true) row.idle = true;
+  if (copy === 'stale' || copy === 'current') row.copy = copy;
   return row;
 }
 /* A row's processes, oldest first by start, those whose start is not known last. */
