@@ -943,7 +943,13 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   line-height: 19.5px;
 }
 .tl.state-done::before, .tl.decision-allowOnce::before, .tl.decision-allowSession::before, .tl.decision-answered::before {
-  background: var(--ok);
+  background: var(--done-dot, var(--ok));
+}
+/* On a Claude Code page that green is Claude's, as the Claude Code panel's new look draws the dot of a call that went
+   well (--cc-success-mark, claude-look.css). Only the colour is set here, so the rules that draw such a row's dot
+   otherwise (a background command's ring, its outcome) keep their place. */
+body[data-agent="Claude Code"] .tl::before {
+  --done-dot: var(--cc-success-mark);
 }
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
   background: var(--fail);
