@@ -2625,8 +2625,12 @@ function reduce(s, ev, now) {
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
            newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
            it on the newest row alone. */
+        const replayed = ev.replayed === true && s.engine === 'claude';
+        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone, as Claude Code Plus
+           writes only the delay and the model over the rows of a reopened conversation. */
+        if (replayed) s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
         const since = s.turn.sinceUsage || [];
-        const calls = since.length ? since : cost != null ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
+        const calls = since.length ? since : cost != null && !replayed ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
         if (calls.length) {
           const figures = callFigures(s);
           for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));

@@ -55,3 +55,29 @@ test("a call's time line on a Claude Code page breaks only after a \"·\", so th
     'the dot after the delay keeps to the delay, the break after it');
   assert.ok(css.indexOf(`\n${page} .meta > .call-figures {`) > css.indexOf('\n.meta > .call-figures {'), 'after the rule every page shares');
 });
+
+const rowsOf = (s) => s.items.filter((it) => ['tool', 'text', 'figures'].includes(it.kind))
+  .map((it) => (it.kind === 'tool' ? ['tool', it.callFigures] : it.kind === 'text' ? ['text', it.rowModel] : ['reply', it.text]));
+const reopened = (engine) => [
+  { type: 'ui.agent', engine },
+  { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' },
+  { type: 'text', delta: 'Step one.', at: 1100 },
+  { type: 'toolCall', id: 'r1', name: 'Read', input: { file_path: 'a.txt' }, at: 1200 },
+  { type: 'toolResult', id: 'r1', content: 'ok', at: 1300 },
+  { type: 'text', delta: 'Done.', at: 1400 },
+  { type: 'usage', input: 10, output: 5, contextUsed: 20000, contextWindow: 1000000, costUsd: 0.133, model: 'claude-opus-5-5', replayed: true },
+  { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 },
+];
+
+test("a reopened conversation's rows show the model alone, the context and cost only on the reply that kept them", () => {
+  const s = vm.reduceAll(reopened('claude'), vm.initialState(), 4000);
+  const rows = rowsOf(s);
+  for (const [kind, figures] of rows.filter(([k]) => k !== 'reply')) assert.doesNotMatch(String(figures), /ctx|cost/, `the ${kind} row has neither`);
+  assert.match(rows.find(([k]) => k === 'reply')[1], /ctx 2% · cost \$0\.133/, 'the reply keeps its figures');
+});
+
+test("a live turn's usage still gives its rows their figures", () => {
+  const live = reopened('claude').map((e) => (e.type === 'usage' ? { ...e, replayed: undefined } : e));
+  const rows = rowsOf(vm.reduceAll(live, vm.initialState(), 4000));
+  assert.match(rows.find(([k]) => k === 'tool')[1], /ctx 2%/);
+});
