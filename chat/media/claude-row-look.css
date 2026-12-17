@@ -331,6 +331,12 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-row {
   padding: 6px;
 }
+/* The line between a command and what it printed is drawn, the box's divider, as the panel parts a Bash row's box
+   under a command longer than one row: chat.css takes the line away on every page outside a high contrast theme, as a
+   Codex page keeps it; a command of one row still has none (the one-row rule above, the more specific). */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-row + .tool-row {
+  border-top: 1px solid var(--cc-box-divider);
+}
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-row pre {
   padding: 0 4px;
 }

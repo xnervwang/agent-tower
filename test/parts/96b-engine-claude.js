@@ -871,8 +871,8 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const small = await S.historyOf(path.join(dir, `${G}.jsonl`));
     fs.writeFileSync(path.join(dir, `${G}.jsonl`), [...turn(0, huge), ...many].join('\n') + '\n');
     const large = await S.historyOf(path.join(dir, `${G}.jsonl`));
-    eq([small[0].type, asked(small).length, large[0].type, asked(large).length, asked(large)[0]], ['turnStart', H.TURNS + 1, 'earlierHistory', H.TURNS, 'Q2'],
-      'a transcript of up to WHOLE_MAX bytes is given whole, and of a longer one its last TURNS turns');
+    eq([small[0].type, asked(small).length, large[0].type, asked(large).length, asked(large)[0]], ['turnStart', H.TURNS + 1, 'turnStart', H.TURNS + 2, 'Q0'],
+      'a transcript of up to WHOLE_MAX bytes is given whole, and so is a longer one with no compaction');
     fs.unlinkSync(path.join(dir, `${G}.jsonl`));
   }
 

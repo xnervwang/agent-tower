@@ -86,7 +86,7 @@ function readFrame() {
     return {
       command: (rows[0] && rows[0].querySelector('pre') || {}).textContent || '', h: r2(b.height), fill: rgba(c.backgroundColor),
       edge: ['Top', 'Right', 'Left'].map((s) => edgeOf(c, s)), bottom: edgeOf(c, 'Bottom'), bottomRadius: [c.borderBottomLeftRadius, c.borderBottomRightRadius], marginBottom: parseFloat(c.marginBottom),
-      rows: rows.map((r) => ({ top: r2(r.getBoundingClientRect().top - b.top), h: r2(r.getBoundingClientRect().height), padding: getComputedStyle(r).padding })),
+      rows: rows.map((r) => ({ top: r2(r.getBoundingClientRect().top - b.top), h: r2(r.getBoundingClientRect().height), padding: getComputedStyle(r).padding, line: edgeOf(getComputedStyle(r), 'Top') })),
       line: rows[1] ? parseFloat(getComputedStyle(rows[1].querySelector('pre') || rows[1]).lineHeight) : parseFloat(getComputedStyle(rows[0].querySelector('pre')).lineHeight),
       prePadding: rows[0] ? getComputedStyle(rows[0].querySelector('pre')).padding : '',
       lastLine: last ? r2(last.bottom - b.top) : null, lines: lines.length,
@@ -213,6 +213,7 @@ async function run(t) {
       const parted = v.boxes.find((b) => b.command === FRAME.parted.command);
       if (check(!!parted && parted.rows.length === 2, `${name}: the box of the 41-character command has its output's row`, parted)) {
         check(near(parted.rows[1].top, 1 + parted.line + 12), `${name}: the line over its output is as far under the box's top as the command's row is high`, { line: parted.rows[1].top, row: parted.rows[0].h });
+        check(parted.rows[1].line.width === 1 && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, 1px in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
       }
       const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name} with four Bash boxes: "ls src" with five lines of output and under them, a little apart, "7 more lines" with an arrow at the left and Open in editor at the right; the 41-character "ls -la src && echo ..." with a line between it and its output; "sleep 30" and the "for" loop each with their ticks. Each command 6px under its box's top. Not: a count of more lines pressed against the last line of output, a box with a live part under it.` };

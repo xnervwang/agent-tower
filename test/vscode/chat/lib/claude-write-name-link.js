@@ -49,6 +49,10 @@ function readName([tool, name]) {
     path: s.dataset.path || '', ink: rgba(c.color), link, weight: c.fontWeight, underline: c.textDecorationLine, cursor: c.cursor, theme: document.body.className };
 }
 
+/* Whether paths `a` and `b` name the same file: the program names it from the folder it runs in, whose drive letter
+   VS Code writes in lower case on Windows, where a file's path is not case-sensitive. */
+const samePath = (a, b) => (process.platform === 'win32' ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase() : a === b);
+
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -105,7 +109,7 @@ async function run(t) {
       const x = await inTheme(idOf, kind, before);
       if (!check(!!x, `the page takes ${idOf}`, idOf)) continue;
       before = x.link;
-      check(x.waiting && x.linked && x.path === made && same(x.ink, x.link) && x.weight === '500' && x.cursor === 'pointer',
+      check(x.waiting && x.linked && samePath(x.path, made) && same(x.ink, x.link) && x.weight === '500' && x.cursor === 'pointer',
         `a Write that waits (${name}): ${madeName} is a link to the file, in weight 500 and the colour the theme's links resolve to, before the file is there`, x);
       check(x.underline === (kind === 'vscode-high-contrast' ? 'underline' : 'none'), `(${name}) ${kind === 'vscode-high-contrast' ? 'underlined at rest, as the panel draws a link in a high contrast theme' : 'not underlined at rest'}`, x.underline);
       if (name === 'dark') {
@@ -140,7 +144,7 @@ async function run(t) {
     check(!!await answer('allowOnce'), 'Yes answers the Write');
     check(!!await until(() => fs.existsSync(made) || null, 15000, 200), `${NAMED.made} is written once the Write is allowed`, made);
     const done = await nameOf('Write', madeName, (x) => !x.waiting && x.state === 'state-done');
-    check(!!done && done.linked && done.path === made && same(done.ink, done.link), `the Write done: ${madeName} still a link in the colour of links`, done);
+    check(!!done && done.linked && samePath(done.path, made) && same(done.ink, done.link), `the Write done: ${madeName} still a link in the colour of links`, done);
     await f.locator('#log .tool[data-tool="Write"] .tool-head .tool-summary', { hasText: madeName }).last().click();
     const opened = await until(async () => (await tabLabels()).includes(madeName) || null, 10000, 200);
     check(!!opened, `a click on ${madeName} now opens the file in an editor`, await tabLabels());
@@ -148,12 +152,12 @@ async function run(t) {
 
     // WN4. An Edit of that file, while it waits: its name a link in the same colour.
     const e = await nameOf('Edit', madeName, (x) => x.waiting);
-    check(!!e && e.linked && e.path === made && same(e.ink, e.link), `an Edit that waits: ${madeName} a link in the colour of links`, e);
+    check(!!e && e.linked && samePath(e.path, made) && same(e.ink, e.link), `an Edit that waits: ${madeName} a link in the colour of links`, e);
     check(!!await answer('allowOnce'), 'Yes answers the Edit');
 
     // WN5. A Write declined: its name a link while it waits, and once declined.
     const d = await nameOf('Write', declinedName, (x) => x.waiting);
-    check(!!d && d.linked && d.path === declined && same(d.ink, d.link), `a second Write that waits: ${declinedName} a link before the file is there`, d);
+    check(!!d && d.linked && samePath(d.path, declined) && same(d.ink, d.link), `a second Write that waits: ${declinedName} a link before the file is there`, d);
     check(!!await answer('deny'), 'No answers it');
     const gone = await nameOf('Write', declinedName, (x) => !x.waiting && x.state !== 'state-running');
     check(!!gone && gone.linked && same(gone.ink, gone.link) && !fs.existsSync(declined), `declined: ${declinedName} stays a link, and the file is not written`, gone);

@@ -37,3 +37,9 @@ body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state
 body:not([data-agent="Codex"]) .tool.waits-folded.open > .tool-head:has(> .tool-state.write-lines) > .chev::before {
   content: '\eab4';
 }
+/* Open diff, or Open in editor, in the head of such a row on a Claude Code page (claude-row-waits.js opensDiff) ends
+   6px before a write's count of its lines, as it does before a change's counts (claude-open-diff.css): 2px before the
+   box the panel gives the count, which starts 4px before it. */
+body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .tool-act.tool-open-diff:not([hidden]) {
+  margin-right: 6px;
+}

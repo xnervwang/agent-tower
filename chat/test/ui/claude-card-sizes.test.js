@@ -306,9 +306,9 @@ test('its round button is 16px at the usual size, beside its name, the number an
 
 test('the main button is 28px high in a medium weight; held, a faint fill with no edge, and dashed in a high contrast theme', () => {
   const b = declOf(`${TABS} .perm-actions button.q-submit`);
-  const border = 1; /* .perm-actions button's own border */
-  assert.match(CSS, /\.perm-actions button, \.q-option \{[^}]*border: 1px solid var\(--rule\);/);
-  const height = border + px(b['padding-top']) + px(b['line-height']) + px(b['padding-bottom']) + border;
+  /* No border of its own: its edge is a ring inside it, as the panel's new look draws it. */
+  assert.equal(b['border-width'], '0');
+  const height = px(b['padding-top']) + px(b['line-height']) + px(b['padding-bottom']);
   assert.equal(height, 28);
   assert.equal(b['font-weight'], '500');
   const held = declOf(`${TABS} .perm-actions button.q-submit:disabled`);
