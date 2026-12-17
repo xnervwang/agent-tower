@@ -19,6 +19,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { TIPS } = require('../helper/stand-in-turns/claude-file-name-tip');
+const { samePath, unquoted, opensPath } = require('./file-path-match');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-file-name-tip] Look at the notes, change them and plan the rest.';
@@ -78,7 +79,7 @@ async function run(t) {
       await theme(idOf);
       const x = await until(async () => { const y = await f.evaluate(readRows); return y.theme.split(/\s+/).includes(kind) ? y : null; }, 15000, 200);
       if (!check(!!x, `the page takes ${idOf}`, idOf)) continue;
-      const row = (tool, p) => x.rows.find((r) => r.tool === tool && r.path === p);
+      const row = (tool, p) => x.rows.find((r) => r.tool === tool && samePath(r.path, p));
       const outside = x.rows.find((r) => r.tool === 'Read' && r.words === path.basename(TIPS.outside));
 
       // FT1. A Read, an Edit and a Write of a file in a folder: no hover on the name, the folder after it with its own.
@@ -111,9 +112,9 @@ async function run(t) {
         else {
           const trees = [];
           for (let i = 0; i < await heads.count(); i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));
-          check(trees.some((s) => s.includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
-          check(trees.some((s) => outside && s.includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
-          check(trees.every((s) => !/Open \//.test(s)), 'with no "Open <path>" in any of them', trees);
+          check(trees.some((s) => unquoted(s).includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
+          check(trees.some((s) => outside && unquoted(s).includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
+          check(trees.every((s) => !opensPath(s)), 'with no "Open <path>" in any of them', trees);
         }
       }
       await f.locator('#log .tool[data-tool="Read"] .tool-head .tool-summary', { hasText: path.basename(TIPS.read) }).first().hover();

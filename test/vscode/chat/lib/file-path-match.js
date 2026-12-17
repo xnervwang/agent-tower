@@ -1,0 +1,32 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Matching a path a page row carries against one a window test builds, and reading what a screen reader hears from
+ * Playwright's accessibility tree, the same way on every system (test/parts/96zzz-file-path-match.js checks them).
+ */
+const path = require('path');
+
+/* Whether `a` and `b` name the same file under path module `p` (path.win32 or path.posix; the running system's by
+   default). On Windows the case of the letters and the kind of slash do not count: VS Code gives a folder's drive in
+   lower case ("c:\..."), while Node and the test write it in upper case ("C:\..."). */
+function samePath(a, b, p = path) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  if (p.sep !== '\\') return a === b;
+  return p.normalize(a).toLowerCase() === p.normalize(b).toLowerCase();
+}
+
+/* The words of an accessibility tree as Playwright writes it (ariaSnapshot), with the quoting of its "..." names
+   undone, so that a Windows path in a name reads "C:\w\a" rather than "C:\\w\\a". */
+function unquoted(tree) {
+  return String(tree).replace(/\\(["\\])/g, '$1');
+}
+
+/* Whether what a screen reader hears, `heard`, offers to open a file by its path: "Open /..." or "Open C:\...". */
+function opensPath(heard) {
+  return /Open (?:\/|[A-Za-z]:[\\/]|\\\\)/.test(unquoted(heard));
+}
+
+module.exports = { samePath, unquoted, opensPath };
