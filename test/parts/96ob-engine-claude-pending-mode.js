@@ -7,8 +7,9 @@
  * A new Claude Code conversation's mode option before its program has said which mode it runs in
  * (src/engines/claude/conversation.js options(), index.js startInAuto): `pending` while nothing names the mode, and
  * while the engine is still to decide whether the program goes on in auto mode as the default, so that the page names no
- * mode the conversation may not run in; not pending for a mode picked, one the window's settings or Claude Code's
- * settings name, or the one the program says. The program is a stand-in in this process (scripted() below), answering
+ * mode the conversation may not run in; not pending for a mode picked, one the window's settings name, or the one the
+ * program says. A mode Claude Code's settings name is the option's value, still pending, as Claude Code's panel shows
+ * "Mode" then too. The program is a stand-in in this process (scripted() below), answering
  * as Claude Code 2.1.346 does, with made-up ids.
  */
 const fs = require('fs');
@@ -131,7 +132,7 @@ module.exports = async ({ eq, tmp }) => {
     const { engine } = engineOf('pending-default-mode', AUTO_MODELS, { initialPermissionMode: '' }, config);
     try {
       const c = await engine.createSession(tmp('pending-default-mode-work'), {});
-      eq(modeOf(c), { value: 'plan', pending: false }, 'the mode Claude Code\'s user settings name (permissions.defaultMode) is not pending');
+      eq(modeOf(c), { value: 'plan', pending: true }, 'the mode Claude Code\'s user settings name (permissions.defaultMode) is the value, still pending until the program says');
     } finally { await engine.dispose(); }
   }
 

@@ -12271,7 +12271,8 @@
     const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
     const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
     /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
-    const unset = !loading && !current && !models.error && MN && SP ? SP.unsetName(models.list, models.selection, { pill: MN.pillName, listed: listedName }) : null;
+    const unset = !loading && !current && !models.error && MN && SP
+      ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: listedName, unlisted: P.modelLabel }) : null;
     const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');

@@ -2093,8 +2093,8 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const named = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here()));
-    const shown = named || 'default';
+    const named = mode || initMode;
+    const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
        `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it. */
@@ -2102,9 +2102,9 @@ function createConversation(opts) {
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
     const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
-    /* `pending` while nothing names the mode (no pick, no program that said, no settings file) and while the engine
-       is still to decide it (holdMode()): the program may yet run in another, so the page shows none, as Claude Code's
-       panel shows "Mode" until its program has said. */
+    /* `pending` until a mode is picked (the window's initial mode among them) or the program says, and while the engine
+       is still to decide it (holdMode()), as Claude Code's panel shows "Mode" until then: a settings file's mode is
+       the value meanwhile, but the program may run in another (auto mode where the model cannot run it). */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
       ...(named && !modeHeld ? {} : { pending: true }),
       ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}) });

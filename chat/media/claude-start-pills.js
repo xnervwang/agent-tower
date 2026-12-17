@@ -11,9 +11,10 @@
  *   unsetName(list, selection, names)
  *                     the model button's name while the conversation runs no model yet: the row of `list` (the page's
  *                     model list) that `selection` (the conversation's pick, 'claude/default' while none) names, named
- *                     as the button names it once it runs (`names`: { pill(row), listed(row) }, chat.js's pillName and
- *                     listedName). A Default the list cannot resolve to a model (a list the program has not given yet)
- *                     is not named: { name: 'Model', unknown: true }, as Claude Code's panel's button reads before it
+ *                     as the button names it once it runs (`names`: { pill(row), listed(row), unlisted(id) }, chat.js's
+ *                     pillName, listedName and modelLabel), a model the list has no row of, as one the settings name,
+ *                     by its id. A Default the list cannot resolve to a model (a list the program has not given yet) is
+ *                     not named: { name: 'Model', unknown: true }, as Claude Code's panel's button reads before it
  *                     knows a model. null without a selection.
  *   PENDING_MODE      the word the mode button shows while the mode is pending (the engine's `pending` mode option)
  *   PENDING_TIP       its tooltip then
@@ -40,7 +41,11 @@
     const bare = id.replace(/\[1m\]$/i, '');
     const row = rows.find((m) => m.id === id) || rows.find((m) => m.id === bare);
     const value = id.replace(/^claude\//, '');
-    if (!row) return value === 'default' ? { name: UNKNOWN, unknown: true } : null;
+    if (!row) {
+      if (value === 'default') return { name: UNKNOWN, unknown: true };
+      const unlisted = typeof names.unlisted === 'function' ? String(names.unlisted(id) || '') : '';
+      return unlisted ? { name: unlisted, unknown: false } : null;
+    }
     const pill = typeof names.pill === 'function' ? String(names.pill(row) || '') : '';
     if (pill) return { name: pill, unknown: false };
     /* The Default names no model until the program resolves it. */
