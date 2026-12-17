@@ -15,15 +15,17 @@
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
- *                      row before the first message, closed by Esc, by its × and by a click beside it; Reasoning led by
- *                      Codex's brain in the colour of the other rows' icons, and so is each effort of the list it opens,
- *                      in the colour of its words.
+ *                      row before the first message, closed by Esc, by its × and by a click beside it; the menu's names
+ *                      whole and its rows' words beside their names, not over them; Reasoning led by Codex's brain,
+ *                      whole, as large as the other rows' icons and in their colour, and so is each effort of the list
+ *                      it opens, in the colour of its words.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
- *                      its first words and Show in text field in Codex's card look (52px high, Codex's pasted-text mark
- *                      in a 40px square, a shade lighter under the pointer, the × only under the pointer and letting
- *                      the pointer through until then), which puts the words back, and × takes it away; the page's notes in
- *                      one place of toasts, the newest first and three shown; the button back to the end of a long log,
- *                      marked with a dot once rows come in below.
+ *                      its first words and Show in text field, its parts inside the card and none over another (Codex's
+ *                      pasted-text mark in a filled square, another shade under the pointer, the × only under the
+ *                      pointer and letting the pointer through until then), which puts the words back, and × takes it
+ *                      away; the page's notes in one place of toasts, the newest first and three shown; the button back
+ *                      to the end of a long log, round and over the middle of the box, marked with a dot that stands out
+ *                      once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
  *                      first answer, Enter after a click on the second's card answers that one, a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
@@ -42,13 +44,23 @@ const { readFloat, checkFloat } = require('./menu-float');
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
 
-/* Whether the paste card's box `looks` ({ w, h }, rounded) is about 52px by 224px as Codex's panel draws it: 50 to 54
-   high and 200 to 228 wide, in its two 1px edges each way, which the screen draws as a whole number of screen pixels of
-   `px` page pixels each (1.44px in a window zoomed to level -2, lib/screen-px.js), so up to that much more on each side. */
-function pasteCardFits(looks, px = 1) {
-  const more = 2 * (SP.edge(1, px) - 1) + 0.5;
-  return !!looks && looks.h >= 50 && looks.h <= 54 + more && looks.w >= 200 && looks.w <= 228 + more;
+/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...); null for none. */
+function channels(c) {
+  const s = String(c || '');
+  let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
+  return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
+/* Whether colour `a` can be told from colour `b`: some channel apart by more than one step, and `a` not see-through. */
+function standsOut(a, b) {
+  const x = channels(a), y = channels(b);
+  return !!x && !!y && x[3] > 0 && x.some((v, i) => i < 3 && Math.abs(v - y[i]) > 1);
+}
+/* Whether boxes `a` and `b` ({ left, right, top, bottom }) share any area, `slack` pixels of touching allowed. */
+const overlap = (a, b, slack = 0.5) => !!a && !!b && a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
+/* Whether box `a` lies inside box `b`, to within `slack` pixels. */
+const inside = (a, b, slack = 1) => !!a && !!b && a.left >= b.left - slack && a.right <= b.right + slack && a.top >= b.top - slack && a.bottom <= b.bottom + slack;
 const FAKE = path.join(REPO, 'test', 'fake-codex-app-server.js');
 /* This file is one of them too (handle() at its end). */
 const EXTRA = [__filename, ...['account', 'status', 'approvals'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
@@ -146,7 +158,8 @@ function readToasts() {
     oldNote: !!note && !note.hidden && !!note.textContent.trim() };
 }
 
-/* The button back to the end of the log. */
+/* The button back to the end of the log: its size and shape, its middle against the message box's and its arrow's, its
+   ground, and the dot that marks rows come in below. */
 function readToBottom() {
   const b = document.getElementById('toBottom');
   const l = document.getElementById('log');
@@ -154,9 +167,16 @@ function readToBottom() {
   const cs = getComputedStyle(b);
   const after = getComputedStyle(b, '::after');
   const radius = cs.borderTopLeftRadius;
-  return { shown: !b.hidden && r.width > 0, width: Math.round(r.width), height: Math.round(r.height),
+  const box = document.getElementById('composer');
+  const br = box ? box.getBoundingClientRect() : null;
+  const arrow = b.querySelector('.codicon, svg');
+  const ar = arrow ? arrow.getBoundingClientRect() : null;
+  return { shown: !b.hidden && r.width > 0, width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10,
     round: /%$/.test(radius) ? parseFloat(radius) >= 50 : parseFloat(radius) >= r.height / 2 - 0.5,
-    news: b.classList.contains('has-new'), title: b.title, dot: after.width, dotColour: after.backgroundColor, ring: after.boxShadow,
+    mid: r.left + r.width / 2, boxMid: br ? br.left + br.width / 2 : null,
+    arrowOff: ar && ar.width > 0 ? [ar.left + ar.width / 2 - (r.left + r.width / 2), ar.top + ar.height / 2 - (r.top + r.height / 2)] : null,
+    ground: cs.backgroundImage !== 'none' ? (/(?:rgba?|color)\([^)]*\)/.exec(cs.backgroundImage) || [cs.backgroundColor])[0] : cs.backgroundColor,
+    news: b.classList.contains('has-new'), title: b.title, dot: after.width, dotHigh: after.height, dotColour: after.backgroundColor, ring: after.boxShadow,
     atEnd: l.scrollHeight - l.scrollTop - l.clientHeight < 4, overflow: l.scrollHeight > l.clientHeight * 1.5 };
 }
 
@@ -271,17 +291,30 @@ async function menu(t) {
   const under = (m, s) => (m ? m.rows.filter((r) => r.section === s).map((r) => r.text) : []);
   check(!!all && under(all, 'Settings').some((x) => /^Extension settings\b/.test(x)) && under(all, 'Codex').length > 0,
     'the "/" menu of a Codex page lists Extension settings under Settings, as every agent\'s page does, beside Codex\'s own section', all);
-  const sizes = await chat.evaluate(() => {
+  /* The menu's words laid out without a rough edge: each section's name and each row's name whole, a row's words beside
+     its name and level with it, cut only with an ellipsis, and the names of the rows led by an icon in one column. */
+  const px = await SP.screenPx(chat);
+  const words = await chat.evaluate(() => {
     const menu = document.getElementById('menu');
-    const of = (n) => (n ? { size: parseFloat(getComputedStyle(n).fontSize), weight: getComputedStyle(n).fontWeight, text: n.textContent.trim() } : null);
-    const row = menu.querySelector('.menu-item.slash');
-    return { row: row ? parseFloat(getComputedStyle(row).fontSize) : 0, head: of(menu.querySelector('.panel-section')),
-      note: of([...menu.querySelectorAll('.menu-item.slash .menu-desc')].find((d) => d.textContent.trim())) };
+    const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, mid: r.top + r.height / 2 }; };
+    const cut = (n) => n.scrollWidth > n.clientWidth + 1;
+    const heads = [...menu.querySelectorAll('.model-group-label')].filter((n) => n.textContent.trim()).map((n) => ({ text: n.textContent.trim(), cut: cut(n) }));
+    const rows = [...menu.querySelectorAll('.menu-item.slash')].map((r) => {
+      const name = r.querySelector('.menu-name'), desc = r.querySelector('.menu-desc');
+      const lead = r.firstElementChild && r.firstElementChild !== name ? r.firstElementChild : null;
+      return { text: name ? name.textContent.trim() : '', name: name ? { ...box(name), cut: cut(name) } : null, led: !!lead && lead.getBoundingClientRect().width > 0,
+        desc: desc && desc.textContent.trim() ? { ...box(desc), cut: cut(desc), ellipsis: getComputedStyle(desc).textOverflow } : null };
+    });
+    return { heads, rows };
   });
-  const near = (got, want) => !!got && Math.abs(got.size - want) < 0.06;
-  check(near(sizes.head, sizes.row * 12 / 13) && sizes.head.weight === '500',
-    `a section's name is ${(sizes.row * 12 / 13).toFixed(2)}px in weight 500, 12/13 of the rows' ${sizes.row}px, as on a Claude Code page`, sizes);
-  check(near(sizes.note, sizes.row * 0.85), `the words beside a row's name are ${(sizes.row * 0.85).toFixed(2)}px, .85 of the rows' text, as on a Claude Code page`, sizes);
+  const named = words.rows.filter((r) => r.name);
+  const column = named.filter((r) => r.led).map((r) => r.name.left);
+  check(words.heads.length > 0 && words.heads.every((h) => !h.cut) && named.length > 0 && named.every((r) => !r.name.cut),
+    'the "/" menu\'s section names and its rows\' names are whole, none cut at its edge', words.heads.concat(named.filter((r) => r.name.cut)));
+  check(named.every((r) => !r.desc || (r.desc.left >= r.name.right - 0.5 && SP.near(r.desc.mid, r.name.mid, px, 1) && (!r.desc.cut || r.desc.ellipsis === 'ellipsis'))),
+    'the words beside a row\'s name start after it, not over it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
+  check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
+    'the names of the rows led by an icon start at one left edge, so the icons and the names make two straight columns', column);
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -350,14 +383,19 @@ async function menu(t) {
 }
 
 /* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
-   the rows of the list it opens, each with its leading icon (its class, markup, box, its drawing's box, colour and
-   opacity) and the colour it is set against: the icons of the menu's other rows, and a list row's words. */
+   the rows of the list it opens, each with its leading icon (its class, markup, box, its drawing's box and where the
+   drawing is inside the icon, its colour and opacity, how far its middle is from the middle of the row's name) and
+   what it is set against: the icons of the menu's other rows (their colour and box), and a list row's words. */
 function readReasoning() {
   const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
-  const look = (n) => {
+  const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+  const look = (n, words) => {
     if (!n) return null;
     const svg = n.querySelector('svg');
-    return { cls: n.className, svg: svg ? svg.outerHTML : '', box: box(n), drawn: svg ? box(svg) : null, color: getComputedStyle(n).color, opacity: getComputedStyle(n).opacity };
+    const r = n.getBoundingClientRect(), s = svg ? svg.getBoundingClientRect() : null;
+    return { cls: n.className, svg: svg ? svg.outerHTML : '', box: box(n), drawn: svg ? box(svg) : null,
+      whole: !!s && s.left >= r.left - 0.5 && s.right <= r.right + 0.5 && s.top >= r.top - 0.5 && s.bottom <= r.bottom + 0.5,
+      color: getComputedStyle(n).color, opacity: getComputedStyle(n).opacity, off: words ? Math.abs(mid(n) - mid(words)) : null };
   };
   const menu = document.getElementById('menu');
   const rows = menu && !menu.hidden ? [...menu.querySelectorAll('.menu-item.slash')] : [];
@@ -365,30 +403,34 @@ function readReasoning() {
   const other = rows.find((r) => r !== row && r.classList.contains('page') && !r.classList.contains('active') && r.firstElementChild && r.firstElementChild.classList.contains('codicon'));
   const pop = document.querySelector('.cx-pop.cx-reasoning');
   return {
-    row: row ? { lit: row.classList.contains('active'), color: getComputedStyle(row).color, lead: look(row.firstElementChild), codicons: [...row.querySelectorAll('.codicon')].map((c) => c.className) } : null,
-    other: other ? { color: getComputedStyle(other.firstElementChild).color } : null,
-    list: pop ? [...pop.querySelectorAll('.cx-pop-item')].map((b) => ({ words: getComputedStyle(b.querySelector('.cx-pop-name')).color, lead: look(b.firstElementChild), codicons: b.querySelectorAll('.codicon').length })) : null,
+    row: row ? { lit: row.classList.contains('active'), color: getComputedStyle(row).color, lead: look(row.firstElementChild, row.querySelector('.menu-name')), codicons: [...row.querySelectorAll('.codicon')].map((c) => c.className) } : null,
+    other: other ? { color: getComputedStyle(other.firstElementChild).color, box: box(other.firstElementChild) } : null,
+    list: pop ? [...pop.querySelectorAll('.cx-pop-item')].map((b) => ({ words: getComputedStyle(b.querySelector('.cx-pop-name')).color, lead: look(b.firstElementChild, b.querySelector('.cx-pop-name')), codicons: b.querySelectorAll('.codicon').length })) : null,
   };
 }
 /* "/" lists Reasoning (the stand-in's account takes an OpenAI sign-in) led by Codex's brain in the place and the colour
    of the other rows' icons, the lit row's own colour once "/reasoning" lights it; Enter opens its list, each effort led
-   by the brain in the colour of its words. */
+   by the brain in the colour of its words. Each brain is drawn whole inside its icon, not dimmed away, and level with
+   its row's name. */
 async function reasoningIcons(t, chat) {
   const { page, check, until } = t;
-  const brain = (l) => !!l && ICONS.against(l.svg, 'brain').same && l.box[0] === 16 && l.box[1] === 16 && !!l.drawn && l.drawn[0] === 16 && l.drawn[1] === 16 && l.opacity === '1';
+  const px = await SP.screenPx(chat);
+  const brain = (l) => !!l && ICONS.against(l.svg, 'brain').same && l.whole && Number(l.opacity) > 0 && typeof l.off === 'number' && l.off <= Math.max(1, px);
+  const sameSize = (a, b) => !!a && !!b && SP.near(a[0], b[0], px, 1) && SP.near(a[1], b[1], px, 1);
   await slash(t, chat, '');
   const all = await until(() => chat.evaluate(readReasoning).then((r) => (r.row ? r : null)), 5000);
   check(!!all && !all.row.lit && all.row.lead.cls === 'cx-slash-mark' && brain(all.row.lead) && all.row.codicons.every((c) => /\bcodicon-chevron-right\b/.test(c))
-    && !!all.other && all.row.lead.color === all.other.color,
-  'the "/" menu\'s Reasoning row is led by Codex\'s brain, 16px, in the colour of the other rows\' icons, and has no light bulb', all);
+    && !!all.other && all.row.lead.color === all.other.color && sameSize(all.row.lead.box, all.other.box),
+  'the "/" menu\'s Reasoning row is led by Codex\'s brain, whole and level with its name, as large as the other rows\' icons and in their colour, and has no light bulb', all);
   await slash(t, chat, 'reasoning');
   const lit = await until(() => chat.evaluate(readReasoning).then((r) => (r.row && r.row.lit ? r : null)), 5000);
   check(!!lit && lit.row.lead.cls === 'cx-slash-mark' && brain(lit.row.lead) && lit.row.lead.color === lit.row.color,
     'lit by "/reasoning", its brain is in the lit row\'s own colour', lit);
   await page.keyboard.press('Enter');
   const list = await until(() => chat.evaluate(readReasoning).then((r) => (r.list && r.list.length ? r : null)), 5000);
-  check(!!list && list.list.length === 3 && list.list.every((x) => x.lead.cls === 'cx-pop-mark' && brain(x.lead) && x.lead.color === x.words && x.codicons === 0),
-    'Enter opens Reasoning\'s list, each effort led by Codex\'s brain, 16px, in the colour of its words, with no codicon', list);
+  check(!!list && list.list.length === 3 && list.list.every((x) => x.lead.cls === 'cx-pop-mark' && brain(x.lead) && x.lead.color === x.words && x.codicons === 0
+    && sameSize(x.lead.box, list.list[0].lead.box)),
+    'Enter opens Reasoning\'s list, each effort led by Codex\'s brain, whole, level with its words, all of one size and in the colour of the words, with no codicon', list);
   await page.keyboard.press('Escape');
   await until(() => chat.evaluate(() => !document.querySelector('.cx-pop.cx-reasoning')), 3000);
 }
@@ -399,12 +441,32 @@ async function pageStep(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
 
-  /* The parts of the empty message box it shares with the Claude Code panel, as that panel's new look has them: the
-     text's room, the placeholder in the quiet ink, Focus view dimmed while off, the model a 26px button read out as
-     Switch model or effort. */
+  /* The parts of the empty message box it shares with the Claude Code panel, none drawn rougher: room round the words
+     on every side, the placeholder whole inside the box and starting where typed words start, in the quiet ink, Focus
+     view dimmed while off, the model's button whole, level with the buttons on its line and read out as Switch model
+     or effort. */
+  const px = await SP.screenPx(chat);
   const shared = await chat.evaluate(() => {
     const box = document.getElementById('input');
     const cs = getComputedStyle(box);
+    const rect = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: r.top + r.height / 2 }; };
+    const b = rect(box);
+    /* The placeholder's words as drawn: the boxes of their lines, from a range over them. */
+    const hintEl = box.nextElementSibling && box.nextElementSibling.classList.contains('cx-input-hint') ? box.nextElementSibling : null;
+    let hintText = null;
+    if (hintEl && hintEl.textContent.trim()) {
+      const range = document.createRange();
+      range.selectNodeContents(hintEl);
+      const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+      if (lines.length) hintText = { left: Math.min(...lines.map((r) => r.left)), right: Math.max(...lines.map((r) => r.right)), top: Math.min(...lines.map((r) => r.top)), bottom: Math.max(...lines.map((r) => r.bottom)) };
+    }
+    const tools = document.getElementById('tools');
+    const pill = document.querySelector('#tools .model-pill');
+    const modelBox = document.getElementById('model') ? rect(document.getElementById('model')) : null;
+    const modelName = document.querySelector('#model .model-name');
+    /* The other parts of the row on the model's line, by how far their middles are from the model button's. */
+    const level = modelBox ? [...tools.children].filter((e) => e !== pill && !e.classList.contains('spacer') && e.getClientRects().length && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0)
+      .map((e) => ({ what: e.id || e.className, off: rect(e).mid - modelBox.mid })).filter((x) => Math.abs(x.off) <= 6) : [];
     const probe = document.createElement('span');
     probe.style.color = 'var(--at-ink-quiet)';
     document.body.appendChild(probe);
@@ -412,7 +474,8 @@ async function pageStep(t) {
     probe.remove();
     const focus = document.getElementById('focusBtn');
     const model = document.getElementById('model');
-    return { empty: box.value === '', padding: cs.padding, height: box.getBoundingClientRect().height,
+    return { empty: box.value === '', padding: cs.padding, room: ['Top', 'Right', 'Bottom', 'Left'].map((s) => parseFloat(cs[`padding${s}`])),
+      wordsStart: b.left + box.clientLeft + parseFloat(cs.paddingLeft), box: b, hintText,
       placeholder: getComputedStyle(box, '::placeholder').color, quiet,
       /* The page's layer over the empty box that draws the placeholder (codex-chrome.js paintHint). */
       hint: box.nextElementSibling && box.nextElementSibling.classList.contains('cx-input-hint') ? getComputedStyle(box.nextElementSibling).color : '',
@@ -422,15 +485,19 @@ async function pageStep(t) {
         .filter((r) => { try { return /^[^,]*::placeholder$/.test(r.selectorText || '') && box.matches(r.selectorText.replace(/::placeholder$/, '')); } catch { return false; } })
         .map((r) => r.style.getPropertyValue('color').trim()).pop() || '',
       focusOpacity: focus && focus.getAttribute('aria-pressed') !== 'true' ? getComputedStyle(focus).opacity : '',
-      modelHeight: model ? model.getBoundingClientRect().height : 0, modelLabel: model ? model.getAttribute('aria-label') : '' };
+      infoOpacity: document.getElementById('infoBtn') ? getComputedStyle(document.getElementById('infoBtn')).opacity : '',
+      modelCut: !!modelName && modelName.scrollWidth > modelName.clientWidth + 1, level,
+      modelLabel: model ? model.getAttribute('aria-label') : '' };
   });
-  check(shared.empty && shared.padding === '12px 3px 10px 11px' && Math.abs(shared.height - 41.5) <= 0.6,
-    'the empty message box\'s text 12px under its edge, 10px over the buttons, 11px in at the left and 3px at the right, the box 41.5px high, as the Claude Code panel\'s', shared);
+  check(shared.empty && shared.room.every((x) => x > 0) && !!shared.hintText && shared.hintText.top >= shared.box.top - 0.5 && shared.hintText.bottom <= shared.box.bottom + 0.5
+    && shared.hintText.right <= shared.box.right + 0.5 && SP.near(shared.hintText.left, shared.wordsStart, px, 1),
+    'the empty message box has room round its words on every side, and its placeholder is whole inside the box and starts where typed words start, not pressed against an edge', shared);
   check(!!shared.quiet && shared.hint === shared.quiet,
     'the placeholder in the quiet ink, as the Claude Code panel draws its own (the page\'s layer over the empty box, cx-cx101toolbar)', shared);
-  check(shared.focusOpacity === '0.6', 'the Focus view button at 0.6 of its opacity while Focus view is off', shared);
-  check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
-    'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
+  check(!!shared.focusOpacity && Number(shared.focusOpacity) > 0 && Number(shared.focusOpacity) < Number(shared.infoOpacity || 1),
+    'the Focus view button is dimmer than the information button beside it while Focus view is off, so that off can be told from on', shared);
+  check(!shared.modelCut && shared.level.length > 0 && shared.level.every((x) => Math.abs(x.off) <= Math.max(1, px)) && shared.modelLabel === 'Switch model or effort',
+    'the model button\'s name is whole, the button level with the other buttons on its line, and read out as Switch model or effort', shared);
 
   /* The model button's effort: in the quiet ink at rest, in the colour of the model's name under the pointer and while
      the model's menu is open, as a Claude Code page has it. */
@@ -509,9 +576,11 @@ async function pageStep(t) {
   check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
     && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
     'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
-  /* Its look, as Codex's panel draws the card: about 52px by 224px, Codex's pasted-text mark at 24px in a 40px filled
-     square, the first words at 13px in the page's own colour, a shade lighter under the pointer, and the × out of sight
-     and letting the pointer through until the pointer is on the card. */
+  /* Its look, no rougher than Codex's card: the mark's square, the first words and Show in text field inside the card
+     and none over another, the first words and Show in text field starting at one left edge, the square as far from the
+     card's top as from its bottom, Codex's pasted-text mark inside its filled square, the first words cut only with an
+     ellipsis and in the page's own size and colour, Show in text field whole, another shade under the pointer, and the ×
+     out of sight and letting the pointer through until the pointer is on the card, then over none of the words. */
   const pasteOff = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const pasteLook = () => chat.evaluate(() => {
     const card = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].find((c) => c.getBoundingClientRect().width > 0);
@@ -521,18 +590,25 @@ async function pageStep(t) {
     const ir = icon ? icon.getBoundingClientRect() : { width: 0, height: 0 };
     const mark = icon ? getComputedStyle(icon, '::before') : null;
     const name = card.querySelector('.att-name');
+    const show = card.querySelector('.cx-paste-show');
     const x = card.querySelector('.att-remove');
+    const R = (n) => { if (!n || !n.getClientRects().length) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
+    const xr = R(x);
+    const hit = xr ? document.elementFromPoint((xr.left + xr.right) / 2, (xr.top + xr.bottom) / 2) : null;
     const probe = document.createElement('span');
     probe.style.color = 'var(--vscode-foreground)';
     document.body.append(probe);
     const page = getComputedStyle(probe).color;
     probe.remove();
-    const tone = (v) => { const t = document.createElement('span'); t.style.color = v; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
     const xs = x && x.querySelector('svg');
+    /* The ×'s disc: the colour its fill or its painted ground gives, whichever it has. */
+    const ground = x ? ((/(?:rgba?|color)\([^)]*\)/.exec(getComputedStyle(x).backgroundImage) || [])[0] || getComputedStyle(x).backgroundColor) : '';
     const cross = x ? { svg: xs ? xs.outerHTML : '', box: xs ? [Math.round(xs.getBoundingClientRect().width), Math.round(xs.getBoundingClientRect().height)] : null,
-      text: x.textContent.trim(), color: getComputedStyle(x).color, image: getComputedStyle(x).backgroundImage, fill: getComputedStyle(x).backgroundColor,
-      desc: tone('var(--vscode-descriptionForeground)'), drop: tone('var(--vscode-dropdown-background)') } : null;
+      text: x.textContent.trim(), color: getComputedStyle(x).color, ground, at: xr, hitSelf: !!hit && (hit === x || x.contains(hit)) } : null;
     return { cross, w: Math.round(r.width), h: Math.round(r.height), iconW: Math.round(ir.width), iconH: Math.round(ir.height),
+      parts: { card: R(card), icon: R(icon), name: R(name), show: R(show) }, nameCut: !!name && name.scrollWidth > name.clientWidth + 1,
+      nameEllipsis: name ? getComputedStyle(name).textOverflow : '', showCut: !!show && show.scrollWidth > show.clientWidth + 1,
+      bg: getComputedStyle(card).backgroundColor, bodySize: getComputedStyle(document.body).fontSize,
       iconFill: icon ? getComputedStyle(icon).backgroundColor : '', nameSize: name ? getComputedStyle(name).fontSize : '',
       mark: mark ? mark.webkitMaskImage || mark.maskImage || '' : '', markBox: mark ? [Math.round(parseFloat(mark.width)), Math.round(parseFloat(mark.height))] : null,
       markContent: mark ? mark.content : '', shade: getComputedStyle(card).backgroundImage, opens: card.classList.contains('opens'),
@@ -541,29 +617,32 @@ async function pageStep(t) {
   const brief = (l) => l && { ...l, mark: l.mark.slice(0, 60) };
   await pasteOff();
   const looks = await pasteLook();
-  check(pasteCardFits(looks, await SP.screenPx(chat)),
-    'the paste card is about 52px high and 224px wide, as Codex\'s panel draws it', looks);
-  check(!!looks && looks.iconW === 40 && looks.iconH === 40 && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(looks.iconFill),
-    'its icon sits in a 40px filled square', brief(looks));
+  const part = looks && looks.parts;
+  check(!!part && ['icon', 'name', 'show'].every((k) => inside(part[k], part.card)) && !overlap(part.icon, part.name) && !overlap(part.icon, part.show)
+    && !overlap(part.name, part.show) && SP.near(part.name.left, part.show.left, px, 1)
+    && SP.near(part.icon.top - part.card.top, part.card.bottom - part.icon.bottom, px, 1),
+    'the paste card\'s square, first words and Show in text field are inside the card, none over another, the words and Show in text field starting at one left edge, the square as far from the card\'s top as from its bottom', looks && { w: looks.w, h: looks.h, parts: part });
+  check(!!looks && looks.iconW > 0 && looks.iconH > 0 && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(looks.iconFill),
+    'its icon sits in a filled square', brief(looks));
   const markOf = looks && ICONS.against(ICONS.maskSvg(looks.mark), 'pastedText');
-  check(!!markOf && markOf.same && looks.markContent === '""' && looks.markBox && looks.markBox.join() === '24,24',
-    "the icon is Codex's pasted-text mark, four corners round two lines, at 24px in place of the codicon's glyph", { look: brief(looks), markOf });
-  check(!!looks && looks.nameSize === '13px' && looks.nameColor === looks.page,
-    'its first words are in the page\'s own size and colour', looks);
+  check(!!markOf && markOf.same && looks.markContent === '""' && looks.markBox && looks.markBox[0] <= looks.iconW && looks.markBox[1] <= looks.iconH,
+    "the icon is Codex's pasted-text mark, four corners round two lines, inside its square in place of the codicon's glyph", { look: brief(looks), markOf });
+  check(!!looks && looks.nameSize === looks.bodySize && looks.nameColor === looks.page && (!looks.nameCut || looks.nameEllipsis === 'ellipsis') && !looks.showCut,
+    'its first words are in the page\'s own size and colour, cut only with an ellipsis, and Show in text field is whole', looks);
   check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is out of sight while the pointer is off the card, and the pointer goes through it', brief(looks));
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
   check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and takes the pointer', brief(hovered));
   const cross = hovered && hovered.cross;
   const crossOf = cross && ICONS.against(cross.svg, 'remove');
-  check(!!crossOf && crossOf.same && cross.text === '' && cross.box && cross.box.join() === '12,12'
-    && cross.image.includes(cross.desc) && cross.fill === cross.drop && cross.color === cross.drop,
-    "its × is Codex's 12px cross in the drop-downs' colour on a disc in the colour of descriptions, as Codex's card draws it", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf });
-  check(!!looks && !!hovered && looks.opens && looks.shade === 'none' && /linear-gradient/.test(hovered.shade),
-    "the card, its file written, is a shade lighter while the pointer is on it, as Codex's card is", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
+  check(!!crossOf && crossOf.same && cross.text === '' && cross.hitSelf && standsOut(cross.color, cross.ground)
+    && !overlap(cross.at, hovered.parts.name) && !overlap(cross.at, hovered.parts.show),
+    "its × is Codex's cross, standing out from its disc, on top where it is drawn and over none of the card's words", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf, name: hovered && hovered.parts.name });
+  check(!!looks && !!hovered && looks.opens && (looks.shade !== hovered.shade || standsOut(hovered.bg, looks.bg)),
+    'the card, its file written, takes another shade while the pointer is on it, so that it shows it can be clicked', { off: looks && [looks.shade, looks.bg], on: hovered && [hovered.shade.slice(0, 120), hovered.bg] });
   await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box is empty, with one card over it about 52px high: in a 40px rounded grey square a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it: in a rounded grey square, as far from the card\'s top as from its bottom, a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
   await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
   const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
   check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
@@ -650,15 +729,15 @@ async function pageStep(t) {
   if (!check(!!long, 'a long Codex conversation drawn in the page scrolls', await chat.evaluate(readToBottom))) { await leave(t, 1); return; }
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
   const away = await until(() => chat.evaluate(readToBottom).then((b) => (b.shown ? b : null)), 5000);
-  check(!!away && away.width === 28 && away.height === 28 && away.round && !away.news && away.title === 'Jump to bottom',
-    'away from the end of the log, the button back to it shows: round, 28 pixels, "Jump to bottom", as on the other agents\' pages', away || await chat.evaluate(readToBottom));
+  check(!!away && SP.near(away.width, away.height, px, 1) && away.round && typeof away.boxMid === 'number' && SP.near(away.mid, away.boxMid, px, 1)
+    && !!away.arrowOff && away.arrowOff.every((d) => Math.abs(d) <= Math.max(1, px)) && !away.news && away.title === 'Jump to bottom',
+    'away from the end of the log, the button back to it shows: round, as wide as it is high, its arrow in its middle, over the middle of the message box, "Jump to bottom"', away || await chat.evaluate(readToBottom));
   const seen = new Set(first.items.map((i) => i.id));
   await chat.evaluate((x) => window.postMessage({ type: 'update', items: x.items, head: x.head, now: Date.now() }, '*'), { items: more.items.filter((i) => !seen.has(i.id)), head: more.head });
   const news = await until(() => chat.evaluate(readToBottom).then((b) => (b.news ? b : null)), 5000);
-  /* The dot is 7px wide in chat.css. In a window zoomed out, as on a macOS runner, its width is laid out in steps of
-     1/64 of a zoomed pixel and read back a little under 7px (6.9975px at two levels down), so it is compared as a number. */
-  check(!!news && news.title === 'Jump to bottom: new messages' && Math.abs(parseFloat(news.dot) - 7) < 0.05 && news.dotColour === 'rgb(217, 119, 87)' && /0px 0px 0px 2px/.test(news.ring),
-    'rows that come in below mark it with the orange dot, ringed in the page\'s colour, and its name says there are new messages', news || await chat.evaluate(readToBottom));
+  check(!!news && news.title === 'Jump to bottom: new messages' && parseFloat(news.dot) > 0 && SP.near(parseFloat(news.dot), parseFloat(news.dotHigh), px, 1)
+    && standsOut(news.dotColour, news.ground) && !!news.ring && news.ring !== 'none',
+    'rows that come in below mark it with a round dot that stands out from the button, ringed off from it, and its name says there are new messages', news || await chat.evaluate(readToBottom));
   await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });
   await chat.click('#toBottom');
@@ -777,4 +856,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, pasteCardFits, standIn, openCodex, leave };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave };

@@ -128,14 +128,14 @@ test('the window step composer-sides expects of a Codex page the sides its style
   const left = px(edge[1]) + px(pad[4]);
   const right = px(edge[1]) + px(pad[2]) + px(bar[1]);
   assert.deepEqual([left, right], [12, 12], 'the Claude Code panel\'s 12px a side');
-  /* The step's check for a Codex page: the branch after the Claude Code and OpenCode pages' own sides. */
+  /* The step's check for a Codex page: the branch after the Claude Code and OpenCode pages' own sides, which judges where
+     the words start against where they end and the @ marks against the words, with no length of its own. */
   const at = SIDES_STEP.indexOf('if (ownSides) {');
   assert.ok(at >= 0);
   const codex = SIDES_STEP.slice(SIDES_STEP.indexOf('} else {', at), SIDES_STEP.indexOf('/* The picture:', at));
-  const start = /SP\.near\(v\.textStart, (\d+(?:\.\d+)?), dot\)/.exec(codex);
-  const end = /SP\.near\(v\.textEnd, (\d+(?:\.\d+)?), dot\)/.exec(codex);
-  assert.ok(start && end, 'the Codex page\'s check reads where the words start and end');
-  assert.deepEqual([Number(start[1]), Number(end[1])], [left, right], 'what the step expects is what the page lays out');
-  assert.match(codex, new RegExp(`SP\\.near\\(v\\.gutter, ${bar[1]}, dot, 0\\) && v\\.gutterRule === 'stable'`), 'and the scroll bar\'s room');
+  assert.match(codex, /SP\.near\(v\.textStart, v\.textEnd, dot, 1\)/, 'the Codex page\'s check reads where the words start against where they end');
+  assert.match(codex, /SP\.near\(v\.marks\.start, v\.textStart, dot, 1\) && SP\.near\(v\.marks\.end, v\.textEnd, dot, 1\)/, 'and the marks against the words');
+  assert.match(codex, /v\.gutter > 0 && v\.gutterRule === 'stable'/, 'and the scroll bar\'s room');
+  assert.doesNotMatch(codex, /SP\.near\(v\.[\w.]+, \d/, 'with no length of its own');
   assert.doesNotMatch(SIDES_STEP, /15px/, 'no 15px a side left in the step');
 });

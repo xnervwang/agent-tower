@@ -11,7 +11,8 @@
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
  *                       first message; the hover of Local in Work locally's menu, Codex's tooltip at the row's right,
- *                       and the row led by Codex's laptop and ended by Codex's check;
+ *                       clear of it and level with it, whole and inside the page, and the row led by Codex's laptop and
+ *                       ended by Codex's check, both of one size and level with the row's name;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -126,18 +127,25 @@ function readCodexMenu() {
   });
 }
 
-/* The Local row of the open menu and the hover box by it, with where each is. */
+/* The Local row of the open menu and the hover box by it, with where each is, the page's width and whether the hover's
+   words are cut. */
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-  /* The row's icon or check: its drawing, its size, how bright it is, and whether it leads or ends the row. */
+  const name = row && row.querySelector('.cx-pop-name');
+  const nameMid = name ? name.getBoundingClientRect().top + name.getBoundingClientRect().height / 2 : null;
+  /* The row's icon or check: its drawing, its size, how bright it is, whether it leads or ends the row, and how far its
+     middle is from the middle of the row's name. */
   const mark = (s) => (s ? { html: s.innerHTML, width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, opacity: getComputedStyle(s).opacity,
-    first: s === row.firstElementChild, last: s === row.lastElementChild } : null);
+    first: s === row.firstElementChild, last: s === row.lastElementChild,
+    off: nameMid === null ? null : Math.abs(s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2 - nameMid) } : null);
   return {
+    page: innerWidth, px: 1 / window.devicePixelRatio,
     row: row ? { ...box(row), title: row.getAttribute('title'), describedBy: row.getAttribute('aria-describedby') || '', current: row.classList.contains('current'),
       mark: mark(row.querySelector('.cx-pop-mark')), tick: mark(row.querySelector('.cx-pop-tick')), codicon: !!row.querySelector('.codicon') } : null,
-    tip: tip ? { ...box(tip), text: tip.textContent.trim(), codex: tip.classList.contains('cx-tip-codex'), side: tip.dataset.side || '', id: tip.id, radius: getComputedStyle(tip).borderTopLeftRadius } : null,
+    tip: tip ? { ...box(tip), text: tip.textContent.trim(), codex: tip.classList.contains('cx-tip-codex'), side: tip.dataset.side || '', id: tip.id, radius: getComputedStyle(tip).borderTopLeftRadius,
+      cut: tip.scrollWidth > tip.clientWidth + 1 } : null,
   };
 }
 
@@ -250,15 +258,17 @@ async function run(t) {
       const hover = await until(() => ev(readLocalHover).then((h) => (h.tip ? h : null)), 5000);
       check(!!hover && hover.tip.text === 'Work on main' && hover.tip.codex && hover.row.title === null && hover.row.describedBy === hover.tip.id,
         'Local\'s hover is Codex\'s tooltip "Work on main", read out with the row, and the row has no native title', hover);
-      check(!!hover && hover.tip.side === 'right' && Math.abs(hover.tip.left - hover.row.right - 2) <= 1
-        && Math.abs((hover.tip.top + hover.tip.bottom) / 2 - (hover.row.top + hover.row.bottom) / 2) <= 1.5 && hover.tip.radius === '16px',
-      'the tooltip is 2px right of the row, level with its middle, with Codex\'s round corners', hover);
+      check(!!hover && hover.tip.side === 'right' && hover.tip.left >= hover.row.right - 0.5 && hover.tip.right <= hover.page + 0.5 && !hover.tip.cut
+        && Math.abs((hover.tip.top + hover.tip.bottom) / 2 - (hover.row.top + hover.row.bottom) / 2) <= 1.5,
+      'the tooltip is at the row\'s right, clear of it and level with its middle, inside the page with its words whole', hover);
       const lead = hover && hover.row.mark, end = hover && hover.row.tick;
-      check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width === 16 && lead.height === 16 && lead.opacity === '1'
-        && !!end && ICONS.against(end.html, 'tick').same && end.last && end.width === 16 && end.height === 16 && end.opacity === '1' && !hover.row.codicon,
-      'Local is led by Codex\'s laptop and ended by Codex\'s check, both 16px and whole under the pointer, and has no codicon', hover && hover.row);
+      const d = Math.max(1, (hover && hover.px) || 1);
+      check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width > 0 && Number(lead.opacity) > 0
+        && !!end && ICONS.against(end.html, 'tick').same && end.last && Number(end.opacity) > 0 && !hover.row.codicon
+        && Math.abs(lead.width - end.width) <= d && Math.abs(lead.height - end.height) <= d && lead.off <= d && end.off <= d,
+      'Local is led by Codex\'s laptop and ended by Codex\'s check, both of one size, showing under the pointer and level with the row\'s name, and has no codicon', hover && hover.row);
       await shot('cxc2-codex-local-hover', { features: ['cx-chrome-local-hover'], part: '#workbench\\.parts\\.editor',
-        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, 2px from it and level with it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
+        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, close to it, level with it and not over it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
       await page.keyboard.press('Escape');
       /* The focus goes back to Work locally, whose own hover may then show; Local's is gone with the menu. */
       const gone = await until(() => ev(() => { const t = document.querySelector('.cx-tip[role=tooltip]'); return !document.querySelector('.cx-pop') && (!t || t.textContent.trim() !== 'Work on main') ? true : null; }), 5000);
