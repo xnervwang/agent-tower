@@ -119,7 +119,6 @@ test('the rest of claude-call-marks.css reaches a Codex page, the exit code\'s p
   const css = read('claude-call-marks.css');
   for (const s of ['body[data-agent] .tool-out .fail-line', 'body[data-agent] .tool-out .fail-line.fail-last',
     'body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])',
-    'body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])',
     'body.vscode-dark[data-agent] .tool-head .tool-summary.file-link',
     'body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)',
     'body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before',

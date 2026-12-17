@@ -126,7 +126,7 @@ test('the count of more lines has no fill under the pointer and its focus ring i
   assert.equal(of(ROW, 'body[data-agent] .tool.cc-shell .out-more:focus-visible')['outline-offset'], '-2px');
 });
 
-test('an MCP row\'s Request is pressed in a block of the row\'s height, its words lit under the pointer and in the focus', () => {
+test('an MCP row\'s Request is pressed in a block of the row\'s height, its words lit under the pointer, quiet and underlined in the focus', () => {
   const r = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request');
   assert.equal(r.display, 'inline-flex');
   assert.equal(r['align-items'], 'center');
@@ -137,8 +137,9 @@ test('an MCP row\'s Request is pressed in a block of the row\'s height, its word
   assert.equal(r['border-radius'], '6px');
   assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:hover').color, 'var(--vscode-foreground)');
   const f = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible');
-  assert.equal(f.color, 'var(--vscode-foreground)');
+  assert.equal(f.color, undefined, 'in the focus its words keep their quiet ink');
   assert.equal(f['outline-offset'], '-1px');
+  assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible > .tool-request-words')['text-decoration'], 'underline', 'and are underlined');
 });
 
 /* ---------- a search row's words (media/claude-search-row.js, claude-row-look.css) ---------- */

@@ -33,9 +33,43 @@ body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* What chat.css gives these parts as children of the time line, given them in the box. */
+/* A reply's box is 0.7 of its type clear of the words by the time line's own margin (claude-reply-tail.css), the room
+   Claude Code Plus leaves after its stamp, not by that and its own besides. */
+body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp {
+  margin-inline-end: 0;
+}
+/* A reply's time line is a part of the first line of its first block, as Claude Code Plus's stamp is a part of that
+   line: the block's second line starts at the column's edge again, under it, however far the time line is let down to
+   its baseline. So the time line keeps the lines beside it no further down than a pixel short of the foot of that
+   first line (--meta-line, the line of a paragraph or of a heading of each level, claude-reply-prose.css), wrapping or
+   not; the pixel keeps a line's rounding from putting the next line beside it too. The box is as high as the stamp's
+   lines, no line of the box's own text standing out of them (line-height 0), so that how far it goes is known. */
+body[data-agent="Claude Code"] .msg.reply.tl > .meta:is(:not(.with-figures), .with-figures) {
+  margin-bottom: min(0px, calc(var(--meta-line, 19.5px) - 1px - var(--meta-drop, 0px) - (19.5px - var(--at-stamp-size) * 1.5) / 2 - var(--at-stamp-size) * 1.5));
+  line-height: 0;
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h1:first-child) {
+  --meta-line: calc(1.38em * 1.35);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h2:first-child) {
+  --meta-line: calc(1.21em * 1.35);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h3:first-child) {
+  --meta-line: calc(1.08em * 1.35);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h4:first-child) {
+  --meta-line: 1.35em;
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h5, h6):first-child) {
+  --meta-line: calc(.92em * 1.35);
+}
+/* What chat.css gives these parts as children of the time line, given them in the box: the reading ink, and before a
+   heading the heading's ink, as Claude Code Plus's stamp takes the colour of the block it starts. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elapsed, .call-figures, .figures) {
   color: var(--at-ink-read);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h1, h2, h3, h4, h5, h6):first-child) > .meta > .stamp > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--cc-ink-strong, var(--at-ink-strong));
 }
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;

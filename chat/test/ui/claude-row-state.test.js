@@ -31,7 +31,8 @@ const PAGE = read('chat.js');
 const PG = 'body:not([data-agent="Codex"])';
 const STATE = `${PG} .tool-head > .tool-state`;
 const OPENS = ':is(.fetched-open, [data-opens])';
-const LINK_POINTED = `${PG} .tool-head > .tool-state${OPENS}:is(:hover, :focus-visible)`;
+const LINK_POINTED = `${PG} .tool-head > .tool-state${OPENS}:hover`;
+const LINK_FOCUS = `${PG} .tool-head > .tool-state${OPENS}:not(.ended-fold):focus-visible`;
 const LINK_HC = `${PG}.vscode-high-contrast .tool-head > .tool-state${OPENS}`;
 const ENDED = (theme = '') => [
   `${PG}${theme} .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty)`,
@@ -53,13 +54,22 @@ test("a row's words at its end are at the panel's secondary size, with figures o
   assert.equal(of(DIFF, `${PG} .tool-state > .n-add`).color, 'var(--cc-added-text)', 'while the counts keep their green and red');
 });
 
-test('the words that open something are in the text colour under the pointer or the focus, and always in a high contrast theme', () => {
+test('the words that open something are in the text colour under the pointer, and always in a high contrast theme; in the focus they keep their ink, ringed', () => {
   for (const s of [LINK_POINTED, LINK_HC]) {
     assert.equal(of(SHEET, s).color, 'var(--cc-primary, var(--vscode-foreground))', s);
     assert.ok(beats(s, STATE), `${s} over the quiet ink`);
   }
-  for (const theirs of ['.tool-head .tool-state.fetched-open:hover', '.tool-head .tool-state[data-opens]:hover', '.tool-head .tool-state[data-opens]:focus-visible'])
+  for (const theirs of ['.tool-head .tool-state.fetched-open:hover', '.tool-head .tool-state[data-opens]:hover'])
     assert.ok(beats(LINK_POINTED, theirs), `${LINK_POINTED} over ${theirs}`);
+  const kept = `${PG}:not(.vscode-high-contrast) .tool-head > .tool-state${OPENS}:not(.ended-fold):focus-visible:not(:hover)`;
+  assert.equal(of(SHEET, kept).color, 'var(--cc-quiet, var(--at-ink-quiet))', 'in the focus, not pointed at, they keep the quiet ink');
+  assert.ok(beats(kept, '.tool-head .tool-state[data-opens]:focus-visible'), "over chat.css's light of them in the focus");
+  assert.ok(kept.includes(':not(.vscode-high-contrast)'), 'a high contrast theme keeps them in the text colour');
+  assert.equal(of(SHEET, LINK_FOCUS).outline, 'none', "the browser's own ring is gone");
+  const ring = of(SHEET, `${LINK_FOCUS}::after`);
+  assert.deepEqual([ring.content, ring.left, ring.right, ring.height, ring['border-radius'], ring.outline, ring['outline-offset']],
+    ["''", '-4px', '-4px', 'max(24px, 1lh + 4px)', '6px', 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', '-1px'],
+    "the page's ring 4px past the words at either side, at least 24px high, with the panel's 6px corners");
   assert.equal(of(CHAT, '.tool-head .tool-state.fetched-open')['text-decoration'], 'underline', 'and stay underlined, as there');
 });
 

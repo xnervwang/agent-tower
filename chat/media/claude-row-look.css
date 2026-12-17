@@ -188,15 +188,45 @@ body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-state > :is(.
 
 /* The words at the end of a row (No output, Fetched, Entered, a change's counts, Command while the request waits) at
    the panel's secondary size, 12/13 of the chat's text, with figures of one width, in its quiet ink. Those that open
-   something are in the text colour while pointed at or holding the focus, and always in a high contrast theme. */
+   something are in the text colour while pointed at, and always in a high contrast theme. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   font-variant-numeric: tabular-nums;
   color: var(--cc-quiet, var(--at-ink-quiet));
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):is(:hover, :focus-visible),
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):hover,
 body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   color: var(--cc-primary, var(--vscode-foreground));
+}
+/* Held by the keyboard, those words keep their ink and have the page's focus ring (--at-focus-outline, chat.css: the
+   panel's accent) with the panel's medium corners, 4px past the words at either side and at least 24px high, as the
+   panel rings its row's secondary line and as a fold's button here is ringed (claude-ended-fold.css), rather than the
+   browser's own ring. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible {
+  outline: none;
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible:not(:hover) {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  left: -4px;
+  height: max(24px, 1lh + 4px);
+  translate: 0 -50%;
+  border-radius: 6px;
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+  pointer-events: none;
+}
+/* A row's head, which takes the keyboard's focus as a button does (chat.js), has that ring with those corners too,
+   1px outside it as on the page's buttons, rather than the browser's own. */
+body:not([data-agent="Codex"]) .tool-head:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+  border-radius: 6px;
 }
 /* How a call ended, where it did not end done (Declined, Stopped, Interrupted, Stayed in plan mode), is a pill, as the
    panel marks it: the reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half its
@@ -276,7 +306,10 @@ body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-
 body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]):is(:hover, :focus-visible) {
   color: var(--cc-primary, var(--vscode-foreground));
 }
-body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
+/* It shows while the row's head is pointed at, and while the keyboard's focus is on the head or on the button itself;
+   not while it is on the words at the row's end (a change's count that folds its box, say), as the panel shows that
+   button only under the pointer. */
+body:not([data-agent="Codex"]) .tool-head:not(:hover, :focus-visible):where(:not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):focus-visible))) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
   opacity: 0;
   pointer-events: none;
 }
@@ -482,8 +515,9 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
 }
 /* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
    more, and 4px past its words either side, its words and caret in the middle of it, as the panel's new look makes it;
-   the row is laid out as with its words alone. Under the pointer and in the focus its words take the text's colour,
-   the focus ring 1px inside the block with the panel's round corners. */
+   the row is laid out as with its words alone. Under the pointer its words take the text's colour; in the focus they
+   keep their quiet ink and are underlined, as under the pointer, the focus ring 1px inside the block with the panel's
+   round corners. */
 body:not([data-agent="Codex"]) .tool-head > .tool-request {
   display: inline-flex;
   align-items: center;
@@ -493,12 +527,14 @@ body:not([data-agent="Codex"]) .tool-head > .tool-request {
   padding: 0 4px;
   border-radius: 6px;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-request:hover,
-body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
+body:not([data-agent="Codex"]) .tool-head > .tool-request:hover {
   color: var(--vscode-foreground);
 }
 body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
   outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible > .tool-request-words {
+  text-decoration: underline;
 }
 
 /* A question cancelled, or left without an answer by a stopped turn (chat.js marks its row `q-declined`), as the panel's

@@ -46,12 +46,13 @@ test('the page loads the rule before chat.js, and a row it names links its file 
     'a click on it asks the extension to open the file');
 });
 
-test('pointed at, the link keeps the colour of links and is underlined; in a high contrast theme it is underlined at rest; not on Codex\'s page', () => {
+test('pointed at, the link keeps the colour of links and is underlined; in a high contrast theme it is underlined at rest; held by the keyboard it reaches 2px past its words; not on Codex\'s page', () => {
   const sheet = fs.readFileSync(path.join(ROOT, 'media', 'claude-file-name-link.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), decls: m[2].trim().replace(/\s+/g, ' ') }));
   assert.deepEqual(rules, [
     { sel: 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover', decls: 'color: var(--vscode-textLink-foreground);' },
     { sel: 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.file-link', decls: 'text-decoration: underline;' },
+    { sel: 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:focus-visible', decls: 'padding-inline: 2px; margin-inline: -2px;' },
   ]);
   assert.ok(order.at('claude-file-name-link.css') > order.at('chat.css'), 'after chat.css, whose rules for the link it replaces');
   const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');

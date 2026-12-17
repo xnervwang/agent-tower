@@ -6,8 +6,8 @@
 /*
  * Open diff on an edit's or a write's row of a Claude Code or OpenCode page as the Claude Code panel's new look draws it
  * (chat.js P.opensDiff, media/claude-open-diff.css): none while the call's permission request waits, and then no arrow
- * on the row either; once answered, a rounded square with a plus over a minus in it, drawn in lines the panel's icon
- * size, stroked 1.25 of its 16 units with round ends, in the quiet ink, its right edge 6px before the counts (2px before
+ * on the row either; once answered, the panel's own ChangesPlusMinus icon, a rounded square with a plus over a minus in
+ * it, drawn in lines the panel's icon size, stroked 1.25 of its 16 units with round ends, in the quiet ink, its right edge 6px before the counts (2px before
  * the box the panel gives them, which reaches 4px before them); none while the row's change is folded away.
  */
 const test = require('node:test');
@@ -130,25 +130,13 @@ test('the mark is drawn in lines on 16 units, stroked 1.25 with round ends and j
   assert.ok(m, 'an SVG data URL');
   const svg = decodeURIComponent(m[1]);
   assert.match(svg, /^<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1\.25' stroke-linecap='round' stroke-linejoin='round'>/);
-  /* A rounded square with arcs for corners, as wide as the panel's measured 11.75 of its 16 units to half a unit, centred. */
-  const rect = /<rect x='([\d.]+)' y='([\d.]+)' width='([\d.]+)' height='([\d.]+)' rx='([\d.]+)'\/>/.exec(svg);
-  assert.ok(rect, 'a rounded square');
-  const [x, y, w, h, rx] = rect.slice(1).map(Number);
-  assert.ok(Math.abs(w - 11.75) <= 0.5 && w === h && Math.abs(x + w / 2 - 8) < 1e-9 && Math.abs(y + h / 2 - 8) < 1e-9, JSON.stringify({ x, y, w, h }));
-  assert.ok(rx >= 2 && rx <= 3, `corners of radius ${rx}`);
-  /* A plus over a minus, each 2.8 units wide about the middle: the plus's middle at 6.6 and its upright from 5.2 to 8,
-     the minus at 10.4, as the panel's lines measure (6.625, 5.25 to 8, 10.375). */
-  const p = /<path d='([^']+)'\/>/.exec(svg);
-  assert.ok(p, 'the plus and the minus');
-  const lines = [...p[1].matchAll(/M([\d.]+) ([\d.]+)([HV])([\d.]+)/g)].map((l) => ({ x: Number(l[1]), y: Number(l[2]), dir: l[3], to: Number(l[4]) }));
-  assert.equal(lines.length, 3);
-  const across = lines.filter((l) => l.dir === 'H').sort((a, b) => a.y - b.y);
-  const up = lines.find((l) => l.dir === 'V');
-  assert.equal(across.length, 2);
-  for (const l of across) assert.ok(Math.abs((l.x + l.to) / 2 - 8) < 1e-9 && Math.abs(l.to - l.x - 2.75) <= 0.1, JSON.stringify(l));
-  assert.ok(Math.abs(across[0].y - 6.625) <= 0.1 && Math.abs(across[1].y - 10.375) <= 0.1, JSON.stringify(across));
-  assert.ok(up && up.x === 8 && Math.abs(up.y - 5.25) <= 0.1 && Math.abs(up.to - 8) <= 0.1, JSON.stringify(up));
-  assert.ok(!/<path d='[^']*[CcSsQqTt]/.test(svg), 'drawn in straight lines and the square\'s arcs, no curves');
+  /* The panel's own ChangesPlusMinus icon at 16 units, its paths unchanged: a rounded square, and a plus over a minus,
+     each 2.75 units wide about the middle (6.625, 5.25 to 8, 10.375). */
+  const paths = [...svg.matchAll(/<path d='([^']+)'\/>/g)].map((x) => x[1]);
+  assert.deepEqual(paths, [
+    'M11.475 2.125L4.525 2.125C3.685 2.125 3.265 2.125 2.944 2.288C2.662 2.432 2.432 2.662 2.288 2.944C2.125 3.265 2.125 3.685 2.125 4.525L2.125 11.475C2.125 12.315 2.125 12.735 2.288 13.056C2.432 13.338 2.662 13.568 2.944 13.712C3.265 13.875 3.685 13.875 4.525 13.875L11.475 13.875C12.315 13.875 12.735 13.875 13.056 13.712C13.338 13.568 13.568 13.338 13.712 13.056C13.875 12.735 13.875 12.315 13.875 11.475L13.875 4.525C13.875 3.685 13.875 3.265 13.712 2.944C13.568 2.662 13.338 2.432 13.056 2.288C12.735 2.125 12.315 2.125 11.475 2.125Z',
+    'M6.625 6.625L9.375 6.625M8 5.25L8 8M6.625 10.375L9.375 10.375',
+  ], "the panel's square and its plus over its minus");
 });
 
 test('the mark replaces the icon font\'s glyph, the icon size in the quiet ink, in the text\'s colour in forced colours', () => {

@@ -61,12 +61,9 @@ body[data-agent] .tool-out .fail-line.fail-last {
 }
 
 /* The words at the end of a row that open something are underlined in their own colour at 75%, as the panel underlines
-   them; in a high contrast theme in their own colour. */
+   them, in a high contrast theme too. */
 body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
-}
-body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
-  text-decoration-color: currentColor;
 }
 
 /* In a dark theme the file a row names keeps the page's link colour under the pointer too: on a Claude Code or

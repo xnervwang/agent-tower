@@ -7,7 +7,8 @@
 
    - Open diff at the end of an edit's or a write's row shows while the pointer is anywhere on the row, the change's box
      under it and the blank after the row's words among them, as the panel shows it; an OpenCode page shows it while the
-     pointer is on the row's head or the focus is in it (claude-row-look.css). After claude-open-diff.css.
+     pointer is on the row's head or the focus is on the head or on the button (claude-row-look.css). After
+     claude-open-diff.css.
    - The edge of a call's box is the panel's edge of a well (claude-row-look.css --cc-well-border) on every call's box,
      as it is on a shell call's: in a dark theme the page's background at a lightness of .32, shown only while the page
      is darker than .2; in a light theme the page's hairline, the text colour at 11%. A high contrast theme keeps the
@@ -58,7 +59,7 @@ body[data-agent="Claude Code"] .tool .tool-out.started-line pre {
   padding-block: 2px;
   font-family: var(--at-page-font);
 }
-body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden]) {
+body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover) > .tool-act.tool-open-diff:not([hidden]) {
   opacity: 1;
   pointer-events: auto;
 }
