@@ -26,6 +26,7 @@
  */
 const common = require('./t3-replies-common');
 const kit = require('./t7-bg-kit');
+const SP = require('./screen-px');
 const { RUN } = require('../helper/stand-in-turns/claude-map-run');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']];
@@ -111,6 +112,8 @@ function readRun() {
    t: { page, call, check, shot, until, sleep, folder, root }; `theme(name)` sets the theme. */
 async function whileRuns(t, theme) {
   const { page, check, shot, until } = t;
+  /* One screen pixel in page pixels: the dialog's 1px edge is drawn on whole screen pixels where the window is zoomed out (screen-px.js). */
+  const PX = await SP.screenPx(page);
   const c = await kit.conversation(t, 'map-run');
   if (!c) return;
   const read = () => c.f.evaluate(readRun);
@@ -138,7 +141,7 @@ async function whileRuns(t, theme) {
       const m = await when((r) => r.open && r.theme === tag && !r.back && !!r.main && !!r.sub && r.sub.step.includes(RUN.step.description) && /\d/.test(r.sub.numsText));
       const s = m || await read();
       if (!check(!!m, `${tag}: /tasks opens the map with this conversation's row and the subagent's, which runs ${RUN.step.description}`, s)) continue;
-      check(s.dialog.fill === s.want.raised && s.dialog.edge === s.want.edge && s.dialog.edgeWidth === '1px' && (hc ? s.dialog.shadow === 'none' : s.dialog.shadow !== 'none'),
+      check(s.dialog.fill === s.want.raised && s.dialog.edge === s.want.edge && SP.isEdge(s.dialog.edgeWidth, 1, PX) && (hc ? s.dialog.shadow === 'none' : s.dialog.shadow !== 'none'),
         `${tag}: the dialog is on the raised surface of a dialog inside its edge, ${hc ? 'with no shadow in high contrast' : 'with its shadow'}`, { dialog: s.dialog, want: s.want });
       check(s.titleInk === s.want.strong && s.main.ink === s.want.strong && s.sub.ink === s.want.read,
         `${tag}: the title and this conversation's title in the strong ink, the subagent's in the read ink`, { title: s.titleInk, main: s.main.ink, sub: s.sub.ink, want: s.want });
