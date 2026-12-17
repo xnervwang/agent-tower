@@ -100,7 +100,9 @@ test("the new look's plan tab: the column, the banner a strip with a hairline, h
   const mine = css.slice(css.indexOf('/* ---------- the tab of a Claude Code or OpenCode page'));
   const rules = rulesOf(mine);
   assert.ok(rules.length > 10 && rules.every((r) => r.selector.startsWith('body.plan-preview[data-look]')), 'every rule only on a marked tab');
-  assert.deepEqual(of(rules, 'body.plan-preview[data-look]'), { 'box-sizing': 'border-box', 'max-width': '54em', 'margin-inline': 'auto',
+  const { '--at-page-font': font, ...column } = of(rules, 'body.plan-preview[data-look]');
+  assert.ok(font, 'the font is checked on its own (below)');
+  assert.deepEqual(column, { 'box-sizing': 'border-box', 'max-width': '54em', 'margin-inline': 'auto',
     padding: '0 clamp(16px, 4%, 28px) 72px', color: 'var(--at-ink-read)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) + 1px)',
     'line-height': '1.6', 'overflow-wrap': 'anywhere' });
   const banner = of(rules, 'body.plan-preview[data-look] #banner');
@@ -170,4 +172,12 @@ test('Interrupted is at 12/13 of the chat\'s size on an OpenCode page too, as on
   assert.deepEqual(sels, ['body:not([data-agent="Codex"]) .interrupted-row', 'body:not([data-agent="Codex"]) .interrupted-row::before',
     'body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after']);
   assert.doesNotMatch(sheet, /data-agent="Claude Code"/, 'no rule for a Claude Code page alone');
+});
+
+test("the new look's plan tab is in VS Code's markdown font, not the chat's", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  const font = rules.find((r) => r.selector === 'body.plan-preview[data-look]' && r.decl['--at-page-font']);
+  assert.equal(font && font.decl['--at-page-font'], 'var(--vscode-markdown-font-family, var(--vscode-font-family))');
+  assert.equal(of(rulesOf(read('chat.css')), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
+  assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "over the chat's font a non-Codex page takes");
 });

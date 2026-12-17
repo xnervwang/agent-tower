@@ -6,8 +6,9 @@
 /*
  * A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview, for test/vscode/chat/run.js
  * on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js, media/plan-preview.css): the
- * tab's body marked for the new look, the plan 1px over the chat's size on lines 1.6 high in a column 4% of the tab in
- * from each side (16px to 28px) with 72px under it; "Ready for review" a strip at the top with only a hairline under
+ * tab's body marked for the new look, the plan in VS Code's markdown font 1px over the chat's size on lines 1.6 high
+ * in a column 4% of the tab in from each side (16px to 28px) with 72px under it; "Ready for review" a strip at the top
+ * with only a hairline under
  * it, its hint on the same line in the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6
  * and the second 1.3 of the plan's size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px
  * corners on the control fill, a high contrast theme keeping its own pair of colours; and the whole of a plan taller
@@ -19,7 +20,17 @@
 const { open } = require('./t6-asks-claude');
 
 const STEPS = Array.from({ length: 14 }, (_, i) => `${i + 1}. Step ${i + 1} of the plan, which reads \`expenses/cli.py\` and writes a test for it.`).join('\n');
-const PLAN = `# Add a version flag\n\n## Context\n\nThe \`expenses\` tool keeps its version in \`pyproject.toml\` and has no way to print it.\n\n## Steps\n\n${STEPS}\n`;
+const PLAN = [
+  '# Add a version flag', '', '## Context', '',
+  'The `expenses` tool keeps its version in `pyproject.toml` and has no way to print it; the format is described on [the project page](https://example.com/expenses).', '',
+  '> Keep the CSV columns as they are: other tools read them.', '',
+  '## Steps', '',
+  '1. Read the report code.', '   - Find where rows are sorted.', '   - Note the date format.', '2. Change the sort.', '',
+  '- First loose item', '- Second loose item', '',
+  '```python', 'def sort_rows(rows):', '    return sorted(rows, key=lambda r: r.date)', '```', '',
+  '| Column | Type | Note |', '|---|---|---|', '| date | text | ISO 8601 |', '| amount | number | cents |', '',
+  STEPS, '',
+].join('\n');
 const LAST = 'Step 14 of the plan';
 const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'deny', label: 'No, keep planning' }];
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -47,7 +58,9 @@ function readTab(last) {
   const code = content.querySelector('p > code'), cs = getComputedStyle(code);
   const lastLi = [...content.querySelectorAll('li')].find((li) => li.textContent.includes(last));
   const fs = parseFloat(bs.fontSize);
+  const fontOf = (value) => { const p = document.createElement('span'); p.style.fontFamily = value; body.append(p); const f = getComputedStyle(p).fontFamily; p.remove(); return f; };
   return {
+    font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
     pad: [parseFloat(bs.paddingLeft), parseFloat(bs.paddingRight), parseFloat(bs.paddingBottom)],
@@ -98,6 +111,7 @@ async function run(t) {
       const x = await f.evaluate(readTab, LAST);
       const hc = name === 'high contrast';
       check(x.look === 'new', `the tab of a Claude Code page is marked for the new look (${name})`, x.look);
+      check(!!x.font && x.font === x.wantFont, `the plan is in VS Code's markdown font, not the chat's (${name})`, { font: x.font, want: x.wantFont });
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });

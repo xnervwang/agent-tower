@@ -176,6 +176,11 @@ body.plan-preview[data-look] {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+/* In VS Code's markdown font, as the panel's preview has it, rather than the chat's that the tab's fonts give the chat
+   page (src/ui/chat-fonts.js). */
+body.plan-preview[data-look] {
+  --at-page-font: var(--vscode-markdown-font-family, var(--vscode-font-family));
+}
 body.plan-preview[data-look] #holder {
   max-width: none;
 }
