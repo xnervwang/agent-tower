@@ -7,7 +7,9 @@
  * The ends waiting to be told to their conversations (src/engines/codex/background.js): a detached command that is no
  * longer running, a `claude --bg` session that finished or waits for an answer. Every window of the machine sees the
  * same end, and the conversation may not be open in any of them when it happens, so each end is written down once, as
- * its own file in a folder the windows share, <folder>/<key>.json, made with O_EXCL; a window that has the conversation
+ * its own file in a folder the windows share, <folder>/<key>.json: written whole under a name of its own first and
+ * then linked in place, so that it is there at most once and a window listing the folder never finds it still empty; a
+ * window that has the conversation
  * open claims the files by renaming them, tells it, and leaves a `.done` file for each, so that no window writes the
  * end down again, and a `<thread>.sent` file, so that the conversation hears at most once every BATCH_MS. An end, a
  * `.done` and a `.sent` file are kept KEEP_MS; a claim left by a window that went away mid-send is given back after
@@ -25,6 +27,7 @@ const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function readJson(file) {
   try { const v = JSON.parse(fs.readFileSync(file, 'utf8')); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
 }
+const ageOf = (file, now) => { try { return now - fs.statSync(file).mtimeMs; } catch (_) { return Infinity; } };
 const unlink = (file) => { try { fs.unlinkSync(file); } catch (_) { /* gone */ } };
 /* A key as a file name: what is not a letter, a digit, a dot or a dash becomes a dash. */
 const safe = (k) => String(k).replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 160);
@@ -43,6 +46,7 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
   const mem = { ends: new Map(), done: new Map(), sent: new Map() };
   /* The claim files this process holds until it has told their ends or given them back. */
   const mine = new Set();
+  let parts = 0;
   const dir = () => { try { return folder() || ''; } catch (_) { return ''; } };
   const ensure = (d) => { try { fs.mkdirSync(d, { recursive: true }); return true; } catch (_) { return false; } };
 
@@ -61,7 +65,19 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
     const d = dir();
     if (!d) { mem.ends.set(k, { ...e, state: 'waiting' }); return true; }
     if (!ensure(d)) return false;
-    try { fs.writeFileSync(path.join(d, `${k}.json`), JSON.stringify(e), { flag: 'wx' }); return true; } catch (_) { return false; }
+    const file = path.join(d, `${k}.json`);
+    const part = path.join(d, `${k}.json.${process.pid}.${++parts}.part`);
+    try { fs.writeFileSync(part, JSON.stringify(e), { flag: 'wx' }); } catch (_) { return false; }
+    try {
+      fs.linkSync(part, file);
+      return true;
+    } catch (err) {
+      if (err && err.code === 'EEXIST') return false;
+      /* A file system without hard links: made with O_EXCL and then written. */
+      try { fs.writeFileSync(file, JSON.stringify(e), { flag: 'wx' }); return true; } catch (_) { return false; }
+    } finally {
+      unlink(part);
+    }
   }
 
   function waiting() {
@@ -91,10 +107,14 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
         if (now() - (+(readJson(file) || {}).at || 0) > KEEP_MS) unlink(file);
         continue;
       }
+      /* A part a writer left when it went away before linking it. */
+      if (n.endsWith('.part')) { if (ageOf(file, now()) > CLAIM_STALE_MS) unlink(file); continue; }
       if (!n.endsWith('.json')) continue;
       /* One told already, given back by a window that took the claim for stale: told once. */
       if (fs.existsSync(path.join(d, `${n.slice(0, -5)}.done`))) { unlink(file); continue; }
       const e = readJson(file);
+      /* One an older writer has made and not filled yet is left until it has stayed broken. */
+      if (!e && ageOf(file, now()) <= CLAIM_STALE_MS) continue;
       if (!e || !THREAD_ID.test(String(e.thread)) || !(now() - (+e.at || 0) <= KEEP_MS)) { unlink(file); continue; }
       add(String(e.thread).toLowerCase(), { ...e, key: n.slice(0, -5) });
     }
