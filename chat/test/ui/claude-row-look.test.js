@@ -174,8 +174,8 @@ test('Open diff and Copy command take no room: placed over the row, 2px before t
   assert.ok(!SHEET_RULES.some((r) => r.decls.display && r.selectors.some((x) => /tool-(open-diff|copy)/.test(x) && !x.includes(':not([hidden])'))));
 });
 
-test('they show only while their row is pointed at or holds the focus, and then no other arrow is drawn there', () => {
-  assert.deepEqual(decls(`${PAGE} .tool-head:not(:hover):not(:focus-within) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])`), { opacity: '0', 'pointer-events': 'none' });
+test('they show only while their row is pointed at or the focus is on the head or on them, and then no other arrow is drawn there', () => {
+  assert.deepEqual(decls(`${PAGE} .tool-head:not(:hover, :focus-visible):where(:not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):focus-visible))) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])`), { opacity: '0', 'pointer-events': 'none' });
   const none = decls(`${PAGE} .tool:not(.shut-row:not(.open)) > .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])):not(:has(> .tool-state > :is(.n-add, .n-del))) > .chev::before`);
   assert.equal(none.content, 'none');
   const loose = SHEET_RULES.filter((r) => r.selectors.some((x) => x.endsWith('> .tool-state:not(:empty)::before')));

@@ -65,7 +65,7 @@ test('an edit the user declined has Open diff on a Claude Code page, as the pane
 });
 
 test('Open diff shows while the pointer is anywhere on a Claude Code row, and every call\'s box has the well\'s edge', () => {
-  const hover = rule('body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden])');
+  const hover = rule('body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover) > .tool-act.tool-open-diff:not([hidden])');
   assert.match(hover, /opacity: 1;/);
   assert.match(hover, /pointer-events: auto;/);
   assert.ok(at('claude-call-parts.css') > at('claude-open-diff.css') && at('claude-open-diff.css') >= 0, 'after the sheet that places it');

@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Where the dot of a Claude Code or OpenCode page's call and answered question sits (media/chat.css): level with the
- * row's name, as the Claude Code panel's new look puts a row's dot on the middle of the row's first line, so under the
- * line of the row's time and figures written over the name, however high that line is, and on the row's first line
- * where the settings leave that line nothing to show. The row's name is the anchor of the dot and of the line down
- * the rows, which stays 7px clear of the dot's middle on either side. A Codex page, a subagent's row and the other rows
- * keep their dot where it was.
+ * Where the dot of a Claude Code or OpenCode page's call and answered question sits (media/chat.css). On a Claude Code
+ * page on the middle of the row's first line, as the Claude Code panel's new look puts a row's dot half the line's
+ * height down (.5lh): the line of the row's time and figures written over the name, or the name's where the settings
+ * leave that line nothing to show; the line down the rows 7px clear of that middle on either side (--dot-mid). On an
+ * OpenCode page level with the row's name, the name being the anchor of the dot and of the line down the rows. A Codex
+ * page, a subagent's row and the other rows keep their dot where it was.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,9 +34,12 @@ const SCOPED = rulesOf((() => {
   return out;
 })());
 
-/* A Claude Code or an OpenCode page; not a Codex page, whose timeline is Codex's own. */
-const CC = 'body:not([data-agent="Codex"])';
+/* An OpenCode page; not a Codex page, whose timeline is Codex's own, nor a Claude Code page, whose dot is on the row's
+   first line. */
+const CC = 'body:not([data-agent="Codex"], [data-agent="Claude Code"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
+/* A Claude Code page's call and answered question. */
+const CLAUDE = 'body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl';
 /* The call's name and the answered question's label, in one rule. */
 const NAMES = [`${CC} :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label)`];
 const ANCHOR = '--cc-row-name';
@@ -46,7 +49,18 @@ const MID = `anchor(${ANCHOR} center, 14.5px)`;
 const setting = (rules, prop, word) => rules.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
-test('a Claude Code or OpenCode call\'s and answered question\'s dot is placed by the row\'s own name', () => {
+test('a Claude Code call\'s and answered question\'s dot is on the middle of the row\'s first line, and the line down the rows 7px clear of it', () => {
+  assert.equal(of(RULES, `${CLAUDE}::before`).top, 'calc(5px + .5lh - 3.5px)', 'half the line\'s height under the row\'s top padding, less half the dot');
+  assert.equal(px(of(RULES, 'body .tl').padding.split(' ')[0]), 5, 'which is the row\'s top padding');
+  assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line goes from that middle, by the rules every page\'s line has');
+  assert.ok(compare(specificity(`${CLAUDE}::before`), specificity('body .tl::before')) > 0, 'and wins over every page\'s dot');
+  assert.ok(compare(specificity(`${CLAUDE}::after`), specificity('body .tl::after')) > 0, 'and over every page\'s line');
+  for (const sel of [...setting([...RULES, ...SCOPED], 'anchor-scope', ANCHOR), ...setting([...RULES, ...SCOPED], 'top', ANCHOR)]) {
+    assert.ok(!sel.startsWith('body[data-agent="Claude Code"]') && sel.startsWith(CC), `${sel} is not on a Claude Code page`);
+  }
+});
+
+test('an OpenCode call\'s and answered question\'s dot is placed by the row\'s own name', () => {
   assert.equal(of(SCOPED, ROW)['anchor-scope'], ANCHOR, 'each row keeps the name to itself');
   for (const sel of NAMES) assert.equal(of(SCOPED, sel)['anchor-name'], ANCHOR, sel);
   assert.deepEqual(setting(SCOPED, 'anchor-name', ANCHOR), NAMES, 'nothing else is that name');
@@ -85,10 +99,10 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   }
 });
 
-test('a Claude Code or OpenCode page places the dot so, not a Codex page, and no other rule moves a call\'s dot', () => {
+test('an OpenCode page places the dot so, not a Codex page, and no other rule moves a call\'s dot', () => {
   const all = [...RULES, ...SCOPED];
   for (const sel of [...setting(all, 'anchor-scope', ANCHOR), ...setting(all, 'anchor-name', ANCHOR), ...setting(all, 'top', ANCHOR), ...setting(all, 'bottom', ANCHOR)]) {
-    assert.ok(sel.startsWith(`${CC} `), `${sel} is on a Claude Code or OpenCode page, not a Codex page`);
+    assert.ok(sel.startsWith(`${CC} `), `${sel} is on an OpenCode page, not a Codex or Claude Code page`);
   }
   /* Every page's rules keep the dot and the line where they were. */
   assert.equal(of(RULES, 'body .tl::before').top, '11px');
@@ -96,5 +110,5 @@ test('a Claude Code or OpenCode page places the dot so, not a Codex page, and no
   /* A subagent's row has no name over its box: it keeps its dot. */
   assert.ok(ROW.includes('.tool:not(.subagent)') && NAMES[0].includes('.tool.tl:not(.subagent)'), 'a subagent\'s row is left out');
   const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-agent="Codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
-  assert.deepEqual(moves, [`${ROW}::before`], 'one rule places a call\'s dot');
+  assert.deepEqual(moves, [`${CLAUDE}::before`, `${ROW}::before`], 'one rule places a call\'s dot on each of those pages');
 });

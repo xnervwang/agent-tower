@@ -198,6 +198,9 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(
 body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible {
   outline: none;
 }
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible:not(:hover) {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
 body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible::after {
   content: '';
   position: absolute;

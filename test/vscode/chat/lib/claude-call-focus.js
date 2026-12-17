@@ -21,6 +21,7 @@
  * Lengths are allowed half a pixel. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 const { FOCUS } = require('../helper/stand-in-turns/claude-call-focus');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
@@ -97,7 +98,7 @@ async function run(t) {
       await setting('workbench.colorTheme', name);
       await c.again();
       await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x || null, tag), 20000, 200);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
 
       /* An MCP row's head, a stop of the keyboard's (a Read row's is not: its file name is). */
       const head = await read(PARTS.head(FOCUS.mcp));

@@ -108,11 +108,11 @@ test("chat.js draws only a failed command's unfolded output a line at a time, on
     'where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
 
-test('the words that open something are underlined at 75% of their colour, in their colour in a high contrast theme', () => {
+test('the words that open something are underlined at 75% of their colour, in a high contrast theme too', () => {
   assert.equal(decl('body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
     'color-mix(in srgb, currentColor 75%, transparent)');
-  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
-    'currentColor');
+  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens])'), null,
+    'no rule of a high contrast theme takes that back');
 });
 
 test("a row's file link in a dark theme is the link colour mixed half with the page's lift", () => {
