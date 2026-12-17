@@ -3160,12 +3160,28 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   margin-right: 6px;
   color: var(--vscode-textLink-foreground);
 }
+/* After its words, a comment's number in a pill of the link colour, as the Claude Code panel's new look draws it
+   (media/plan-notes.js paintMarks): inline, so that it stays on the line of the last word; in a high contrast theme in
+   the main button's colours with its edge. */
 .plan-note-mark {
-  margin-left: 2px;
-  font-size: 0.85em;
-  line-height: 0;
-  color: var(--vscode-textLink-foreground);
+  display: inline;
+  margin: 0 2px 0 4px;
+  padding: 0.1em 0.42em;
+  border-radius: 0.75em;
+  background: var(--vscode-textLink-foreground);
+  color: var(--vscode-editor-background);
+  font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--vscode-font-family);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+  cursor: default;
   user-select: none;
+}
+body.vscode-high-contrast .plan-note-mark {
+  background: var(--at-main-button-fill);
+  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
+  color: var(--at-main-button-text);
 }
 ::highlight(plan-notes) {
   background-color: var(--vscode-editor-findMatchHighlightBackground, rgb(234 92 0 / 0.33));
@@ -3178,6 +3194,106 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   background: none;
   border: none;
   cursor: pointer;
+}
+/* The comments on a plan request's card in the new look (media/plan-notes.js cardList), as the Claude Code panel
+   lists them: no title shown, each comment its number in a pill of the link colour before its words, the quote in the
+   quiet ink at .95em, what it says in the reading ink, and an X that removes it, filled under the pointer and with
+   the focus. */
+.plan-notes.numbered {
+  margin: 4px 0 8px;
+}
+.plan-notes.numbered .plan-note {
+  gap: 4px;
+  margin-bottom: 10px;
+  padding-left: 0;
+  border-left: none;
+}
+.plan-notes.numbered .plan-note:last-child {
+  margin-bottom: 0;
+}
+.plan-notes.numbered .plan-note-body {
+  position: relative;
+  padding-left: 2em;
+  color: var(--at-ink-read);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.plan-notes.numbered .plan-note-n {
+  position: absolute;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 1.5em;
+  margin: 0;
+  padding-inline: 0.3em;
+  border-radius: 0.75em;
+  background: var(--vscode-textLink-foreground);
+  color: var(--page-bg);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+body.vscode-high-contrast .plan-notes.numbered .plan-note-n {
+  outline: 1px solid var(--vscode-contrastBorder);
+  outline-offset: -1px;
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.plan-notes.numbered .plan-note-quote {
+  color: var(--at-ink-quiet);
+  white-space: normal;
+  opacity: 1;
+  font-size: 0.95em;
+  font-style: normal;
+}
+.plan-notes.numbered .plan-note-remove {
+  display: flex;
+  margin-block: calc(0.69 * var(--vscode-chat-font-size, 13px) - 12px) -3px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--at-ink-quiet);
+}
+.plan-notes.numbered .plan-note-remove:hover,
+.plan-notes.numbered .plan-note-remove:focus-visible {
+  background-color: var(--at-fill-hover);
+  color: var(--vscode-foreground);
+}
+.plan-notes.numbered .plan-note-remove:focus-visible {
+  outline-offset: -2px;
+}
+body.vscode-high-contrast .plan-notes.numbered .plan-note-remove:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+/* The button by the text selected in a plan, as the Claude Code panel's new look draws it: the main button's colours
+   with its edge, 4px 12px, the text's size at 600, and a menu's shadow, none in a high contrast theme, whose edge is
+   the focus colour under the pointer. Not on a Codex page, which keeps its own. */
+body:not([data-agent="Codex"]) .plan-note-btn {
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--vscode-font-family);
+  white-space: nowrap;
+  user-select: none;
+  box-shadow: 0 1px 3px #0003, 0 8px 24px #00000052;
+  cursor: pointer;
+}
+body.vscode-light:not([data-agent="Codex"]) .plan-note-btn {
+  box-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
+}
+body:not([data-agent="Codex"]) .plan-note-btn:hover {
+  background: var(--at-main-button-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn {
+  border-color: var(--vscode-contrastBorder);
+  box-shadow: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn:hover {
+  border-color: var(--at-accent);
 }
 /* A turn's changes (chat.js createChanges), as Codex's own page closes a turn: a card with an icon, what was edited and
    the lines added and removed, a row per file, and View changes. */

@@ -87,6 +87,7 @@ class PlanPreview {
     const title = cut(titleOf(state.text, untitled || DEFAULT_TITLE));
     if (this.panel) {
       this.panel.title = title;
+      this.panel.iconPath = this.iconFor(untitled);
       if (focus) this.panel.reveal(this.panel.viewColumn, false);
       else if (!this.panel.visible) this.panel.reveal(undefined, true);
       this.post(this.state);
@@ -98,6 +99,7 @@ class PlanPreview {
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: roots });
     this.panel = panel;
     this.ready = false;
+    panel.iconPath = this.iconFor(untitled);
     panel.webview.html = this.html(panel.webview);
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg.type !== 'string') return;
@@ -105,6 +107,14 @@ class PlanPreview {
       if (FROM_PAGE.includes(msg.type)) this.onMessage({ ...msg, requestId: this.requestId });
     });
     panel.onDidDispose(() => { if (this.panel === panel) { this.panel = null; this.ready = false; } });
+  }
+
+  /* The tab's icon: Claude Code's orange plan icon (images/tabs/claude-plan.svg, the panel's own), for a plan the tab
+     names as Claude Code's does; none for one another agent's page names (`untitled`), which keeps VS Code's. */
+  iconFor(untitled) {
+    const { Uri } = this.vscode || {};
+    if (untitled || !Uri || typeof Uri.joinPath !== 'function' || !this.extensionUri) return undefined;
+    return Uri.joinPath(this.extensionUri, 'images', 'tabs', 'claude-plan.svg');
   }
 
   /* The comments on request `requestId` after a change, for the tab that shows its plan. */

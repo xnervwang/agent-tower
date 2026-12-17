@@ -12,31 +12,42 @@ body.plan-preview {
   padding: 0 24px 48px;
   overflow: auto;
 }
-/* The banner in the colours of VS Code's widgets, as the Claude Code panel's preview has it. */
+/* The banner as a head line over the plan, as the Claude Code panel's new look has it: no box, a hairline under it,
+   the chat text's size, its hint in the quiet ink at the secondary size. */
 #banner {
   max-width: 860px;
-  margin: 16px auto;
-  padding: 8px 12px;
-  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
-  border-radius: 4px;
-  background: var(--vscode-editorWidget-background);
-  color: var(--vscode-editor-foreground);
+  margin: 0 auto 16px;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--at-hairline);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+#banner strong {
+  margin-right: 4px;
 }
 /* Comments off in place: the banner keeps its room. */
 #banner.kept {
   visibility: hidden;
 }
 #banner .banner-hint {
-  margin-top: 2px;
-  font-size: var(--small);
-  opacity: 0.8;
+  display: inline-block;
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  opacity: 1;
 }
 #holder {
   position: relative;
   max-width: 860px;
   margin: 0 auto;
 }
+/* The plan's words 1px over the chat text, 14px at the setting's default, as the Claude Code panel's preview draws
+   them. */
 #content {
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
   line-height: 1.5;
 }
 /* A link of the plan, its address kept in data-href (media/plan-preview.js draw), in the colour of a link. */
