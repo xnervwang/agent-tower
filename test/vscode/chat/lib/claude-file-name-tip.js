@@ -112,21 +112,26 @@ async function run(t) {
         check(!!r && !!r.plan && r.plan.role === 'link' && r.plan.tab === '0' && r.plan.line === 'underline' && r.plan.style === 'dotted' && r.plan.offset === '3px',
           `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan" is a link of its own in the tab order, dotted 3px under its words at rest`, r && r.plan);
       }
-      // FT3c. The keys reach "plan" on its own, from its row's head, and show its tip, the plan file's path, as the panel
-      //       shows a tip the keys reach; a key on it does not open or shut its row.
+      // FT3c. The keys reach "plan" on its own, from the element before it that Tab reaches (its row's head is none where
+      //       the row's count is its button, as the panel's), and show its tip, the plan file's path, as the panel shows a
+      //       tip the keys reach; a key on it does not open or shut its row.
       if (name === 'dark') {
         const at = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); if (!s) return null;
-          const h = s.closest('.tool-head'); h.focus(); return { open: h.getAttribute('aria-expanded'), path: s.getAttribute('title') }; });
+          const before = [...document.querySelectorAll('a[href], button, input, textarea, select, summary, [tabindex]')]
+            .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0 && e !== s && !s.contains(e) && (e.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
+          if (!before) return null;
+          before.focus();
+          return { open: s.closest('.tool').classList.contains('open'), path: s.getAttribute('title'), from: document.activeElement === before ? before.className : null }; });
         await page.keyboard.press('Tab');
         const tip = await until(() => f.evaluate(() => { const a = document.activeElement; const b = document.querySelector('.plan-link-tip');
           return a && a.hasAttribute('data-plan-link') && b && !b.hidden && b.textContent ? { words: b.textContent, focusVisible: a.matches(':focus-visible'),
             outline: getComputedStyle(a).outlineStyle, line: getComputedStyle(a).textDecorationStyle, gap: b.getBoundingClientRect().top - a.getBoundingClientRect().bottom,
             above: a.getBoundingClientRect().top - b.getBoundingClientRect().bottom } : null; }), 5000, 100);
         check(!!at && !!tip && tip.words === at.path && tip.focusVisible && tip.outline === 'solid' && tip.line === 'solid' && (Math.abs(tip.gap - 6) <= 0.5 || Math.abs(tip.above - 6) <= 0.5),
-          'Tab from the Edit plan row\'s head puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows 6px from it', { at, tip });
+          'Tab from the element before it puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows 6px from it', { at, tip });
         await page.keyboard.press(' ');
         const still = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); const b = document.querySelector('.plan-link-tip');
-          return { open: s.closest('.tool-head').getAttribute('aria-expanded'), tipHidden: !b || b.hidden }; });
+          return { open: s.closest('.tool').classList.contains('open'), tipHidden: !b || b.hidden }; });
         check(!!at && still.open === at.open && still.tipHidden, 'a key on "plan" leaves its row as it was and puts the tip away', { at, still });
         await f.evaluate(() => document.activeElement && document.activeElement.blur());
       }
