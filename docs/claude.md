@@ -16,9 +16,9 @@ Agent Tower does not install Claude Code. If it cannot find `claude`, you see an
 
 ### Version check
 
-Click the information button under the message box to see the conversation details. Under `Program`, the `Version` line compares your version with Claude Code 2.1.346, the release used to check Agent Tower's support for Claude Code.
+Run **Agent Tower: Show Status**. Its Claude Code line tells you where Agent Tower found the program and compares your version with Claude Code 2.1.346, the release used to check Agent Tower's support for Claude Code.
 
-If you have a newer version, the line says Agent Tower's support for that version has not been checked yet. If your version is older, it asks you to update Claude Code because parts of the chat page may not work with it. **Agent Tower: Show Status** writes the same line and tells you where Agent Tower found the program.
+If you have a newer version, the line says Agent Tower's support for that version has not been checked yet. If your version is older, it asks you to update Claude Code because parts of the chat page may not work with it.
 
 If an older `claude` exits before it answers, the error says your version is older than 2.1.346 and may not recognize the options the chat page uses to start it. It asks you to update with `claude update` or the method you used to install it. To use a newer `claude`, set `program` for your channel in `agentTower.chat.claude.channels` to its path.
 
