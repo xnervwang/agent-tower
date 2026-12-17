@@ -8,8 +8,9 @@
    to run, with Bash, one after another and each once the one before is answered, the commands the message's words name:
    `long`, `echo` and a long run of letters, then a grep whose hyphenated words end the command (END.long); `notes`, 30
    make lines and three comments (END.notes); `steps=<n> pad=<k> wide=<w>`, a chain of n steps of 20 + w characters each
-   and k short lines under it (END.steps). An allowed command gives no output, a denied one the refusal; then the turn
-   ends. */
+   and k short lines under it (END.steps). A command of CHAIN commands or more is asked for with no
+   permission_suggestions, as the program asks for one, its card having no second answer; a shorter one with the
+   stand-in program's own. An allowed command gives no output, a denied one the refusal; then the turn ends. */
 const END = Object.freeze({
   letters: 'abcdefghij',
   file: 'notes/end-check.txt',
@@ -26,6 +27,11 @@ const steps = (n, pad, wide = 0) => {
   return [[`mkdir -p ${name(0)}`, ...Array.from({ length: n - 1 }, (_, i) => `&& touch ${name(i + 1)}`)].join(' '),
     ...Array.from({ length: pad }, (_, i) => `touch notes/q/b${two(i)}`)].join('\n');
 };
+/* The fewest commands of a command the program asks for with no permission_suggestions (2.1.348: five steps of a chain
+   come with a rule each, six or more with none). */
+const CHAIN = 6;
+/* The commands in `command`: its parts between &&, ||, ;, | and line ends, but for comment lines. */
+const commandsIn = (command) => String(command || '').split(/&&|\|\||;|\||\n/).map((c) => c.trim()).filter((c) => c && !c.startsWith('#')).length;
 /* The number the words give `key` (`key=<n>`), at most 99; null when they do not name it. */
 const count = (words, key) => {
   const m = new RegExp(`\\b${key}=(\\d+)`).exec(String(words || ''));
@@ -48,7 +54,8 @@ async function play(ctx, words) {
     const toolId = ctx.id('toolu');
     const input = { command, description };
     ctx.answer([{ type: 'tool_use', id: toolId, name: 'Bash', input }], 'tool_use');
-    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description });
+    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description,
+      ...(commandsIn(command) >= CHAIN ? { permission_suggestions: null } : {}) });
     if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
     else {
       ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
@@ -59,4 +66,4 @@ async function play(ctx, words) {
   ctx.end(END.done);
 }
 
-module.exports = { play, asked, END: Object.freeze({ ...END, long: LONG, notes: NOTES, steps }) };
+module.exports = { play, asked, commandsIn, CHAIN, END: Object.freeze({ ...END, long: LONG, notes: NOTES, steps }) };

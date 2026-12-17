@@ -21,6 +21,7 @@ const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const C = require('./claude-scrollbar-colors');
+const { pointerAway } = require('./pointer-away');
 
 const ZOOM = '#scrollbar-shape-zoom';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -113,7 +114,7 @@ async function run(t) {
       // The log's bar.
       const long = await f.evaluate(C.longLog, true);
       const atTop = long && !!(await until(async () => (await f.evaluate(logTo, false)) || null, 15000, 100));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const l = await f.evaluate(lane);
       check(l.lane === PANEL.log.lane && l.sb === `${PANEL.log.lane}px`, `(${name}) the log's lane is ${PANEL.log.lane}px, as the panel's, and the room the rail and an open request allow for (--sb) is the same`, l);
       const top = atTop ? await thumbOf(LOG) : null;

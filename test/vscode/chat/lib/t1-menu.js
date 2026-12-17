@@ -29,8 +29,8 @@
  *
  * Its words at the sizes of the panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words
  * beside a row's name at .85 of it, Switch model's model at 12/13 of it. Scrolled down, closed with Esc and opened
- * again, the menu starts at its top; Up with no row lit shows the last row, the list scrolled just far enough to show
- * it as the panel scrolls its own, so the version row under it stays out of view; Down from it shows the first, at the top.
+ * again, the menu starts at its top; Up with no row lit shows the last row with the list at its end, the program's version
+ * under it in view, as the panel's new look keeps room under its last row, and Down from it the first, at the top.
  *
  * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
  * and the tab are put back as they were.
@@ -147,11 +147,14 @@ function kit(t) {
     trust: (folder) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted, key: t.key, file: t.file };`, folder),
+    /* Claude Code's record is started empty when the run's home has none yet: no earlier step has trusted a folder. */
     untrust: (folder) => call(`const fs = require("fs");
       const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const trust = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
       const t = trust.folderTrust(arg);
-      const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
+      let data = {};
+      try { data = JSON.parse(fs.readFileSync(t.file, "utf8")); } catch (err) { if (!err || err.code !== "ENOENT") throw err; }
+      fs.mkdirSync(require("path").dirname(t.file), { recursive: true });
       const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
       projects[t.key] = { ...(projects[t.key] || {}), [trust.KEY]: false };
       fs.writeFileSync(t.file, JSON.stringify({ ...data, projects }, null, 2) + "\\n");
@@ -379,16 +382,18 @@ async function run(t) {
         const mb = m.getBoundingClientRect();
         const lb = lit ? lit.getBoundingClientRect() : null;
         const head = lit && lit.previousElementSibling && lit.previousElementSibling.classList.contains('model-group-label') ? lit.previousElementSibling.getBoundingClientRect() : null;
-        /* What the list holds under the lit row (rows, the version row, its padding) and the version row's height. */
-        const under = lb ? m.scrollHeight - (lb.bottom - mb.top - m.clientTop + m.scrollTop) : 0;
         const version = m.querySelector('.menu-version');
+        const vb = version ? version.getBoundingClientRect() : null;
         return { top: m.scrollTop, end: m.scrollHeight - m.clientHeight, inView: !!lb && lb.top >= mb.top - 1 && lb.bottom <= mb.bottom + 1, headInView: !head || head.top >= mb.top - 1,
-          lit: lit ? lit.textContent.trim() : '', under: Math.round(under), version: version ? Math.round(version.getBoundingClientRect().height) : 0 };
+          lit: lit ? lit.textContent.trim() : '', last: !!lit && [...m.querySelectorAll('.menu-item')].pop() === lit,
+          version: vb ? { text: version.textContent.trim(), inView: vb.top >= mb.top - 1 && vb.bottom <= mb.bottom + 1 } : null };
       });
       await f.press('#input', 'ArrowUp');
       const up = await view();
-      check(up.inView && up.top > 0 && Math.abs(up.end - up.top - up.under) <= 1 && up.under <= up.version + 6,
-        'Up with no row lit lights the last row, the list scrolled down just far enough to show it, as the Claude Code panel scrolls its list, only the version row and the list\'s padding left under it', up);
+      check(up.inView && up.last && up.top > 0 && up.end - up.top <= 1 && !!up.version && up.version.inView && /^v\d/.test(up.version.text),
+        'Up with no row lit lights the last row, the list scrolled to its end, the row of the program\'s version under it in view', up);
+      await shot('t1-menu-06-last-row', { features: ['claude-menu-reopen'], part: EDITOR,
+        expect: `A Claude Code chat tab with the command menu open over the message box, which holds "/". The menu is scrolled to its end: its last row, "${up.lit}", lit, and under it, inside the menu's foot, a row with the small grey version "${up.version ? up.version.text : 'v…'}" at its right. Not: the menu stopped with the last row at its very bottom edge and no version row showing.` });
       await f.press('#input', 'ArrowDown');
       const down = await view();
       check(down.inView && down.headInView && down.top === 0, 'Down from the last row lights the first, the list back at its top with the first section\'s name in view', down);

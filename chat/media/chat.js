@@ -13057,7 +13057,8 @@
     if (anew) menuEl.scrollTop = 0;
     /* The lit row comes into view the least way, a section's first row with the section's name over it, as the panel
        keeps room for the name and Codex's composer keeps its names in view, and the list's first row with the list at
-       its top. Only the list scrolls: scrollIntoView would move the page too. */
+       its top; on a Claude Code or OpenCode page the command menu's last row with the list at its end (VR.toEnd). Only
+       the list scrolls: scrollIntoView would move the page too. */
     const active = menuEl.querySelector('.menu-item.active');
     if (active) {
       const from = menuEl.getBoundingClientRect().top + (menuEl.clientTop || 0) - menuEl.scrollTop;
@@ -13067,6 +13068,7 @@
       const bottom = active.getBoundingClientRect().bottom - from;
       if (top < menuEl.scrollTop) menuEl.scrollTop = Math.max(0, top);
       else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight;
+      if (menu.kind === 'slash' && VR && VR.toEnd(menuEl, active)) menuEl.scrollTop = menuEl.scrollHeight - menuEl.clientHeight;
     }
   }
 

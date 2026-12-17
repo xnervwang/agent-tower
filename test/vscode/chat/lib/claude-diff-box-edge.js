@@ -31,6 +31,7 @@ const pixels = require('../../lib/pixels');
 const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lines');
 const FAIL = require('../helper/stand-in-turns/claude-edit-failure');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { pointerAway } = require('./pointer-away');
 
 const WIDE = 393;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -225,7 +226,7 @@ async function claudeCode(t, theme) {
         : !isInk(px[0], e && e.accentRgb) && isInk(px[1], e && e.accentRgb) && !isInk(px[2], e && e.accentRgb);
       check(!!e && ringRight, tag === 'high-contrast' ? `${tag}: in the picture the 2px ring covers the box's edge` : `${tag}: in the picture the ring is the pixel right inside the box's edge, the edge not in the accent`,
         { pixels: px, accent: e && e.accentRgb });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const look = { features: ['claude-diff-box-edge'], part: common.EDITOR };
       if (tag === 'dark') await shot('claude-diff-box-edge-01-focus-dark', { ...look, expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its lines in red and green bands in a box with a faint grey edge; a thin blue ring right inside that edge, following its rounded corners. Not: a dark line between the grey edge and the blue ring, or the ring with square corners inside rounded ones.' });
       if (tag === 'light') await shot('claude-diff-box-edge-02-focus-light', { ...look, expect: 'The same conversation in a light theme. The Edit\'s box has a light grey edge and a thin blue ring right inside it, round at the corners. Not: a white line between the edge and the ring, or the ring with square corners.' });
@@ -301,7 +302,7 @@ async function openCode(t) {
     check(!!x && x.agent === 'OpenCode', 'the OpenCode page draws the edit\'s row', x && { agent: x.agent });
     check(edgeOnBox(x, x && x.ink.edge), 'OpenCode, dark: the edit\'s row body draws no edge; its box a 1px solid one on each side in the body\'s colour, its corners the body\'s',
       x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     await shot('claude-diff-box-edge-04-opencode-dark', { features: ['claude-diff-box-edge'], part: common.EDITOR,
       expect: 'An OpenCode conversation in a dark theme. The row of the edit of limits.js open, its two lines in red and green bands in a box with a faint grey edge and rounded corners, then the reply "The limit is 12.". Not: a box without an edge, or two edges one inside the other.' });
   } finally {
