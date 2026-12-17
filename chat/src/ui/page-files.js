@@ -277,6 +277,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
+     as it draws the card. */
+  ['media', 'claude-live-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],

@@ -73,6 +73,7 @@
  *                                         says that its engine leaves its program running for the next host
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
+ *   commandOutput { key, toolId }         what a call running in the foreground has printed so far, or null
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   sideQuestion { key, question, history }  what the conversation's sideQuestion() resolves to; one asked at a time for
  *                                         each conversation, which cancelSideQuestion { key } withdraws
@@ -1029,6 +1030,10 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.runInBackground === 'function' ? rec.conv.runInBackground(String(p.toolId || '')) : 'notFound';
     },
+    async commandOutput(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.commandOutput === 'function' ? rec.conv.commandOutput(String(p.toolId || '')) : null;
+    },
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
@@ -1206,7 +1211,7 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'commandOutput', 'stopBackground',
     'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {
