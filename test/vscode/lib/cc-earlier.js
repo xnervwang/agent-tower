@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * The stand-in data of ui.js's step cc-earlier-lists: five Claude Code conversations of a project folder of their own,
+ * The stand-in data of ui.js's step cc-earlier-lists: seven Claude Code conversations of a project folder of their own,
  * their transcripts in the window's Claude Code folder (<home>/.claude), and what an earlier session list kept for them
  * where it keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global storage folder
- * (session-colors.json, session-pins.json), and Claude Code's archive and the project's groups in its global state in
- * the default profile's state database (src/engines/claude/earlier-lists.js). The ids are made up.
+ * (session-colors.json, session-pins.json), and Claude Code's archive, the project's groups, one of them folded, and its
+ * unread marks in its global state in the default profile's state database (src/engines/claude/earlier-lists.js). The
+ * ids are made up.
  *
- *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, by, files }, `by` naming
+ *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, folded, by, files }, `by` naming
  *                                  what wrote the state database ('' when nothing here could), `files` the sha256 of
  *                                  each of Claude Code Plus's files, for unchanged()
  *   unchanged(files)               the files of `files` whose bytes are no longer those written
@@ -25,12 +26,14 @@ const sessions = require(path.join(REPO, 'src', 'engines', 'claude', 'sessions.j
 const { scopeOf } = require(path.join(REPO, 'src', 'engines', 'claude', 'earlier-lists.js'));
 
 const ID = (n) => `cceaf00${n}-0000-4000-8000-00000000000${n}`;
-const IDS = Object.freeze({ coloured: ID(1), pinned: ID(2), grouped: ID(3), archived: ID(4), renamed: ID(5) });
+const IDS = Object.freeze({ coloured: ID(1), pinned: ID(2), grouped: ID(3), archived: ID(4), renamed: ID(5), unread: ID(6), folded: ID(7) });
 const TITLES = Object.freeze({
   coloured: 'Coloured red in Claude Code Plus', pinned: 'Pinned in Claude Code Plus', grouped: 'Grouped in Claude Code',
-  archived: 'Archived in Claude Code', renamed: 'Renamed in Claude Code Plus',
+  archived: 'Archived in Claude Code', renamed: 'Renamed in Claude Code Plus', unread: 'Unread in Claude Code',
+  folded: 'In a group folded in Claude Code',
 });
 const GROUP = 'Release work';
+const FOLDED = 'Folded in Claude Code';
 const TABLE = 'CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)';
 
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -78,11 +81,14 @@ function seed({ home, user, folder }) {
   const colours = path.join(plus, 'session-colors.json'), pins = path.join(plus, 'session-pins.json');
   put(colours, JSON.stringify({ colors: { [IDS.coloured]: 'red', [IDS.renamed]: 'not-a-colour' } }, null, 1) + '\n');
   put(pins, JSON.stringify({ pinned: [IDS.pinned], times: {} }, null, 1) + '\n');
-  const state = { hiddenSessionIds: [IDS.archived], [`sessionGroups:${scopeOf(folder)}`]: [{ id: 'g-1', name: GROUP, collapsed: false, sessionIds: [IDS.grouped] }] };
+  /* Claude Code keeps unread marks as session keys: a conversation's id, or remote: and the id for a cloud one. */
+  const state = { hiddenSessionIds: [IDS.archived],
+    [`sessionGroups:${scopeOf(folder)}`]: [{ id: 'g-1', name: GROUP, collapsed: false, sessionIds: [IDS.grouped] }, { id: 'g-2', name: FOLDED, collapsed: true, sessionIds: [IDS.folded] }],
+    [`sessionUnread:${scopeOf(folder)}`]: [`remote:${IDS.coloured}`, IDS.unread] };
   const by = writeState(path.join(user, 'User', 'globalStorage', 'state.vscdb'), 'anthropic.claude-code', JSON.stringify(state));
-  return { ids: IDS, titles: TITLES, group: GROUP, by, files: { [colours]: sha(colours), [pins]: sha(pins) } };
+  return { ids: IDS, titles: TITLES, group: GROUP, folded: FOLDED, by, files: { [colours]: sha(colours), [pins]: sha(pins) } };
 }
 
 const unchanged = (files) => Object.entries(files).filter(([f, h]) => { try { return sha(f) !== h; } catch (_) { return true; } }).map(([f]) => f);
 
-module.exports = { seed, unchanged, IDS, TITLES, GROUP };
+module.exports = { seed, unchanged, IDS, TITLES, GROUP, FOLDED };
