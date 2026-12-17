@@ -5171,6 +5171,10 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* Open config.toml in the Codex Settings tab of a conversation whose group is locked: config.toml opens as one more
+       tab of that group, as Codex's settings page opens it in its own group, with no new group beside it
+       (lib/cx-configopen.js). */
+    if (!real && step('cx-configopen')) await require('./lib/cx-configopen').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
