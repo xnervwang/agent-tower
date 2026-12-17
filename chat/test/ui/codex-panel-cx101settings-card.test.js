@@ -165,3 +165,42 @@ test("under a waiting settings card stay the information and sound buttons and t
   /* No rule takes the whole box out any more. */
   assert.ok(!selectorsWith(TL, 'display: none').some((s) => s === pre));
 });
+
+test("chat.js leaves the settings card in the log; it goes to the message box's place itself while it waits and back once answered", () => {
+  /* The page as chat.js leaves an MCP server's form: its card in the log, the dock with Work locally and the box. */
+  const log = el('main');
+  log.id = 'log';
+  const dock = el('div');
+  dock.id = 'dock';
+  dock.insertBefore = (k, ref) => { if (k.parent) k.remove(); k.parent = dock; dock.children.splice(dock.children.indexOf(ref), 0, k); };
+  const where = el('div', 'cx-where');
+  const box = el('form');
+  box.id = 'composer';
+  dock.append(where, box);
+  const item = itemOf([SETTINGS_ASK]);
+  const entry = { el: parentOf(el('div', 'question')), heading: el('div', 'perm-title'), form: el('form', 'q-form'), actions: el('div', 'perm-actions'),
+    submit: el('button', 'q-submit'), cancel: el('button', 'q-cancel'), item };
+  entry.el.append(entry.heading, entry.form, entry.actions);
+  const before = el('div', 'row');
+  const after = el('div', 'row');
+  log.append(before, entry.el, after);
+  const pg = CT.create({ el, icon, entries: () => [entry], head: () => null, now: () => 0, api: { postMessage() {} }, dock: () => dock });
+  pg.paintRequest(entry, item);
+  assert.deepEqual(dock.children, [where, entry.el, box], 'under Work locally, right over the message box');
+  assert.ok(entry.el.classList.contains('docked'), 'marked as chat.js marks a card it docks, for the log drawn anew');
+  assert.equal(log.children.length, 3);
+  const slot = log.children[1];
+  assert.ok(slot.classList.contains('q-slot') && !slot.hidden, 'its place in the log kept and shown');
+  assert.equal(label(findIn(slot, /\bcx-form-wait\b/)), 'codex_settings requests information');
+  pg.paintRequest(entry, item);
+  assert.deepEqual(dock.children, [where, entry.el, box], 'drawn again, it stays');
+  assert.equal(log.children.length, 3, 'one place kept');
+  /* Answered: back in its place in the log, its row alone. */
+  const answered = itemOf([SETTINGS_ASK, { type: 'questionSettled', requestId: 'q1', action: 'decline' }]);
+  entry.item = answered;
+  pg.paintRequest(entry, answered);
+  assert.deepEqual(log.children, [before, entry.el, after], 'back where it was asked, the kept place gone');
+  assert.deepEqual(dock.children, [where, box]);
+  assert.ok(!entry.el.classList.contains('docked'));
+  assert.equal(label(findIn(findIn(entry.el, /\bcx-form-line\b/), /\bcx-line-label\b/)), 'codex_settings requested information');
+});

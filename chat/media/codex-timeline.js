@@ -1906,7 +1906,7 @@
       if (!entry.cancel || !entry.actions) return;
       const settings = open ? settingsRequest(item) : null;
       if (settings) { paintSettings(entry, item, settings); return; }
-      if (entry.cxSettings) { entry.cxSettings.hidden = true; entry.el.classList.remove('cx-settings'); }
+      if (entry.cxSettings) { entry.cxSettings.hidden = true; entry.el.classList.remove('cx-settings'); undockSettings(entry); }
       const form = mcpForm(item);
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
@@ -1923,9 +1923,10 @@
       return { line: `${form.name} requested information`, result };
     }
     /* An MCP server's form's line in the log, as Codex's page draws it for each form, its suggestion of settings too:
-       while the form waits over the message box, a grey line where it was asked (chat.js's place for it in the log,
-       its q-slot), "<name> requests information"; once answered the form is one row of its own, "<name> requested
-       information", folded, which opens to the form's words in grey and how it was answered. */
+       while the form waits over the message box, a grey line where it was asked (its place kept in the log, chat.js's
+       askSlot or paintSettings' cxSlot), "<name> requests information", and over the form itself while that is in
+       the log; once answered the form is one row of its own, "<name> requested information", folded, which opens to
+       the form's words in grey and how it was answered. */
     function paintFormLine(entry, item, form) {
       if (!form) return;
       const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
@@ -1936,8 +1937,8 @@
         entry.cxFormWait.append(entry.cxFormWaitLabel);
       }
       put(entry.cxFormWaitLabel, words.line);
-      const slot = entry.askSlot;
-      const docked = !!(entry.el.parentElement && entry.el.parentElement.id === 'dock' && slot && slot.parentNode);
+      const slot = entry.askSlot && entry.askSlot.parentNode ? entry.askSlot : entry.cxSlot;
+      const docked = !!(entry.el.parentNode && entry.el.parentNode.id === 'dock' && slot && slot.parentNode);
       if (!done && docked) {
         if (entry.cxFormWait.parentNode !== slot) slot.replaceChildren(entry.cxFormWait);
         slot.hidden = false;
@@ -2060,11 +2061,37 @@
       for (const b of [c.cancel, c.update, c.close]) b.disabled = !!entry.sent;
       if (c.update) c.update.disabled = !!entry.sent || low;
       /* While it waits it stands in the message box's place, as Codex's page puts it: under Work locally, right over
-         the box, which codex-timeline.css takes out of the page meanwhile. Answered, chat.js puts it back in the log. */
-      const dock = entry.el.parentElement;
-      const box = dock && dock.id === 'dock' ? [...dock.children].find((c) => c.id === 'composer') : null;
-      if (box && entry.el.nextElementSibling !== box) dock.insertBefore(entry.el, box);
+         the box, which codex-timeline.css takes out of the page but for its line of buttons. chat.js leaves an MCP
+         server's form in the log, so the card goes to the dock itself, its place in the log kept (cxSlot) for its line
+         there, and goes back to that place once it no longer waits (undockSettings). It is marked docked, as chat.js
+         marks the cards it docks, so that the log drawn anew takes it out of the dock. */
+      const at = entry.el.parentNode;
+      let dock = at && at.id === 'dock' ? at : null;
+      if (!dock && at && !entry.sent) {
+        const d = dockEl();
+        if (d) {
+          if (!entry.cxSlot) { entry.cxSlot = el('div', 'q-slot cx-settings-slot'); entry.cxSlot.hidden = true; }
+          entry.el.before(entry.cxSlot);
+          dock = d;
+        }
+      }
+      const box = dock ? [...dock.children].find((c) => c.id === 'composer') : null;
+      if (box) {
+        entry.el.classList.add('docked');
+        if (entry.el.nextElementSibling !== box) dock.insertBefore(entry.el, box);
+      }
       paintFormLine(entry, item, mcpForm(item));
+    }
+    /* The page's dock, where the message box is (deps.dock for a test), or null. */
+    const dockEl = () => (typeof deps.dock === 'function' ? deps.dock() : typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('dock') : null);
+    /* A suggestion of settings this page put in the dock (paintSettings) back in its place in the log, once it no
+       longer waits. */
+    function undockSettings(entry) {
+      const slot = entry.cxSlot;
+      if (!slot || !slot.parentNode || !entry.el.parentNode || entry.el.parentNode.id !== 'dock') return;
+      slot.before(entry.el);
+      slot.remove();
+      entry.el.classList.remove('docked');
     }
     /* Answers the suggestion: Update with the settings chosen; Cancel, and the ×, with no change: a decline, or for
        the suggestion of where to keep them alone, its own answer "no", as Codex's page answers. */
