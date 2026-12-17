@@ -339,8 +339,8 @@ async function run(t) {
           `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
         check(b.bgColor === b.page && b.ink === b.wantInk,
           `${tag}: the card is on the page's own ground (${b.bgColor}), its words three parts quiet ink to one strong (${b.ink})`, b);
-        check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 6),
-          `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, 5px in from the card's inner edge (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
+        check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 11),
+          `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, its right edge 11px in from the card's, as the panel's (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
