@@ -166,7 +166,10 @@ test('the request card\'s cut words have the row\'s look, in a sheet after the r
 test('the page draws a box it does not fold with those cuts, and a row it folds with them first', () => {
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   assert.ok(page.includes("const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;"));
-  assert.ok(page.includes('if (capped) { painter = DF.cutWordsOf(capped, DF.painterOf(capped, painter, change.rows)); change = capped.change; }'));
+  assert.ok(page.includes('if (capped) { painter = DF.painterOf(capped, painter, change.rows); change = capped.change; }'));
+  /* A request card's lines get the cut's words with their long words' breaks (cardDressOf, which dresses them bare too);
+     any other box it does not fold the cut's words alone. */
+  assert.ok(page.includes("painter = DF.cardDressOf(box, change, painter, box.classList.contains('not-applied'), !!whole);\n    else if (capped) painter = DF.cutWordsOf(capped, painter);"));
   const fold = fs.readFileSync(path.join(MEDIA, 'claude-diff-fold.js'), 'utf8');
   assert.ok(fold.includes('const base = LC ? LC.capped(given).rows : given;'));
 });

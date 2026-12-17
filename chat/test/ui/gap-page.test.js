@@ -704,7 +704,7 @@ test("on every agent's page an answered question's row has a time line, Answered
   assert.match(PAGE, /entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'Show all options in the box, outside the inert form');
   assert.match(PAGE, /entry\.askState\.append\(el\('span', null, 'Answered'\), el\('span', 'chev'\)\);/);
   assert.match(PAGE, /from, \.\.\.\(entry\.askState \? \[entry\.askState\] : \[\]\)\);/, 'kept at the end of the heading when it is drawn');
-  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) callFiguresInto\(asked, item\);/, "the question call's figures on its time line");
+  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) \{ asked\.figuresFrom = item; callFiguresInto\(asked, item\); \}/, "the question call's figures on its time line");
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-shut', decided && !!entry\.askShut\);/, 'redrawing the card keeps it folded');
   assert.match(CSS, /\nbody \.question\.settled\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\nbody \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);
