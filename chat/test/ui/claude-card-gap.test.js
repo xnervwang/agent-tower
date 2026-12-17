@@ -54,9 +54,9 @@ test('the card reaches into the bar\'s strip by its sticky inset, its margin a p
   assert.equal(chat.bottom, '0');
   assert.match(chat.margin, /^auto \S.* 0 0$/, 'chat.css stands the card at the log\'s end: no bottom margin');
   const card = of(RULES, CARD);
-  assert.equal(card.bottom, 'calc(var(--cc-card-gap) - var(--fade))');
+  assert.equal(card.bottom, 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px))');
   /* A pixel further in the flow, so that the inset always holds it: sticky lifts a box, it never lowers one. */
-  assert.equal(card['margin-bottom'], 'calc(var(--cc-card-gap) - var(--fade) - 1px)');
+  assert.equal(card['margin-bottom'], 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) - 1px)');
   assert.deepEqual(Object.keys(card).sort(), ['bottom', 'box-shadow', 'margin-bottom'], 'and nothing else of its place');
   assert.ok(compare(specificity(CARD), specificity(base)) > 0, 'outweighs chat.css\'s rule');
   /* The log's bottom padding, which the card stands on, is the bar's height; the bar's top padding is the strip. */
@@ -116,7 +116,7 @@ test('the ground covers the gap under the card\'s rounded corners, out to the ca
 test('the button to the latest message stands 8px over the held card, as over the bar without one', () => {
   const base = of(CHAT, 'body #toBottom');
   assert.equal(base.bottom, 'calc(var(--float-h, var(--fade)) - var(--fade) + 8px)');
-  assert.equal(of(RULES, JUMP).bottom, 'calc(var(--float-h, var(--fade)) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px)');
+  assert.equal(of(RULES, JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px)');
   assert.ok(compare(specificity(JUMP), specificity('body #toBottom')) > 0);
   assert.equal(G.HEIGHT, '--cc-held-card');
   assert.equal(G.HOLDS, 'cc-holds-card');
@@ -210,7 +210,7 @@ test('follow marks the bar while a request card waits in the log and gives the b
   assert.equal(p.bar.set.has(G.HOLDS), true, 'the card waits: the bar is marked');
   assert.equal(g.card(), card);
   assert.deepEqual(p.watched[1], { target: card, opts: { attributes: true, attributeFilter: ['class', 'hidden'] }, by: p.watched[0].by }, 'the card watched for its classes and hidden');
-  assert.deepEqual(p.sized, [card], 'and for its size');
+  assert.deepEqual(p.sized, [p.bar, card], 'and for its size, with the bar');
   p.resize(card, 268.13);
   assert.equal(p.jump.props.get(G.HEIGHT), '268.13px');
   card.set.add('folded');
@@ -227,7 +227,7 @@ test('follow marks the bar while a request card waits in the log and gives the b
   p.change(card);
   assert.equal(p.bar.set.has(G.HOLDS), false, 'answered: the mark goes');
   assert.equal(p.jump.props.has(G.HEIGHT), false, 'and the button\'s height');
-  assert.deepEqual(p.sized, [], 'its size no longer followed');
+  assert.deepEqual(p.sized, [p.bar], 'its size no longer followed, the bar\'s still');
   p.resize(card, 50);
   assert.equal(p.jump.props.has(G.HEIGHT), false, 'a late resize of a card no longer held changes nothing');
 });
