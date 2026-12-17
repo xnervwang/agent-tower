@@ -164,7 +164,10 @@
   }
   /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
      which is cut short down to its least width there, and the last of them, with its margin, ending inside the row's
-     padding, by its real edge rather than a whole pixel of slack. */
+     padding, by its real edge rather than a whole pixel of slack. The page is laid out in 64ths of a device pixel and
+     the row's padding is read as it is set, so the edge is allowed two of them: in a window zoomed out, as on a macOS
+     runner, 5px of padding is laid out as 4.995px, and a send button flush with it would read 0.005px past it. */
+  const GRAIN = 2 / 64;
   function lineFits(stage) {
     const s = getComputedStyle(tools);
     const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
@@ -177,7 +180,7 @@
       if (!(stage === 1 && e === pill) && cutBy(e) > 0) return false;
       end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
     }
-    return end <= edge;
+    return end <= edge + GRAIN / (window.devicePixelRatio || 1);
   }
   const warmClock = () => shown(tools.querySelector('.cl-cache[data-cache-window="warm"]'));
 

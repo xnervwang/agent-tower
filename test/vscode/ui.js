@@ -763,11 +763,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    /* The entry and the badge are painted with the notifications, once a second (src/views.js paintConversations), so
-       they can still count the conversations of the step before when the rows are drawn: they are read until they count
-       one, or as they stand after a few seconds. */
-    let tab = '', st = null;
-    await until(async () => { st = await entry('conversations'); tab = await badge(); return !!st && /1 conversation needs you/.test(st.text) && tab === '1'; }, 5000, 250);
+    /* The status bar entry and the tab's badge are read once they have taken in this list, as the other steps read the
+       count: the conversations of the steps before may still be counted there a moment after the rows have changed. */
+    const counted = await until(async () => { const s = await entry('conversations'); const b = await badge(); return s && /1 conversation needs you/.test(s.text) && b === '1' ? { s, b } : null; }, 10000, 300);
+    const tab = counted ? counted.b : await badge();
+    const st = counted ? counted.s : await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);

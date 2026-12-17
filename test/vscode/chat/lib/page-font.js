@@ -53,9 +53,13 @@ function viewFor(engine) {
 }
 
 /* In the page: the computed font of its body, its message box, the reply's words, its code and the code's language,
-   and the font variables of its root, the values VS Code put in the root's style attribute apart. */
-function fontsOf(reply) {
+   and the font variables of its root, the values VS Code put in the root's style attribute apart. `drawn` has each of
+   the lists in `lists`, and the workbench's and the editor's, as this page computes it: Chromium on macOS computes
+   BlinkMacSystemFont, a name for the system's own font, as "system-ui", so a list is compared with the page's fonts as
+   the page computes the one and the other. */
+function fontsOf({ reply, lists }) {
   const of = (e) => { if (!e) return null; const s = getComputedStyle(e); return { family: s.fontFamily, size: s.fontSize }; };
+  const computed = (list) => { const d = document.createElement('div'); d.style.fontFamily = list; document.body.appendChild(d); const f = getComputedStyle(d).fontFamily; d.remove(); return f; };
   const root = getComputedStyle(document.documentElement);
   const v = (n) => root.getPropertyValue(n).trim();
   const inl = (n) => document.documentElement.style.getPropertyValue(n).trim();
@@ -65,7 +69,8 @@ function fontsOf(reply) {
     code: of(document.querySelector('#log .code pre code') || document.querySelector('#log .code pre')), lang: of(document.querySelector('#log .code > .code-lang')),
     vars: { chatFamily: v('--vscode-chat-font-family'), chatSize: v('--vscode-chat-font-size'), editorFamily: v('--vscode-editor-font-family'),
       editorSize: v('--vscode-editor-font-size'), mono: getComputedStyle(document.body).getPropertyValue('--mono').trim() },
-    vscode: { family: inl('--vscode-font-family'), size: inl('--vscode-font-size'), editorFamily: inl('--vscode-editor-font-family'), editorSize: inl('--vscode-editor-font-size') } };
+    vscode: { family: inl('--vscode-font-family'), size: inl('--vscode-font-size'), editorFamily: inl('--vscode-editor-font-family'), editorSize: inl('--vscode-editor-font-size') },
+    drawn: Object.fromEntries([...lists, inl('--vscode-font-family'), inl('--vscode-editor-font-family')].filter(Boolean).map((l) => [l, computed(l)])) };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -143,14 +148,16 @@ async function run(t) {
       const chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
       if (!check(!!chat, `page font: the ${p.agent} page is found beside the editor`)) { await closeFile(); await opened.done(); continue; }
       await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
-      const read = () => chat.evaluate(fontsOf, REPLY).catch(() => null);
+      const read = () => chat.evaluate(fontsOf, { reply: REPLY, lists: [PANEL_FAMILY, SET['chat.fontFamily'], SET['chat.editor.fontFamily']] }).catch(() => null);
+      /* A list of fonts as the page computes it (fontsOf). */
+      const as = (f, list) => (f && f.drawn && f.drawn[list]) || list;
       const own = p.engine !== 'codex';
       /* What the page's text, box, reply and code are in: on a Claude Code or OpenCode page `text` and `size` are what
          the chat settings make of them and `code` the code's font; on a Codex page they are the workbench's and the
          editor's, which VS Code put on the root. */
       const want = (f, text, size, code) => !!f && !!f.body && !!f.input && !!f.reply && !!f.code && !!f.lang
-        && same(f.body.family, text) && f.body.size === size && same(f.input.family, text) && same(f.reply.family, text) && same(f.lang.family, text)
-        && same(f.code.family, code);
+        && same(f.body.family, as(f, text)) && f.body.size === size && same(f.input.family, as(f, text)) && same(f.reply.family, as(f, text))
+        && same(f.lang.family, as(f, text)) && same(f.code.family, as(f, code));
       for (const [i, which] of ['dark', 'light', 'hc'].entries()) {
         await theme(which);
         const f = await until(async () => { const x = await read(); return x && x.reply && x.code && x.theme.includes(BODY[which]) ? x : null; }, 15000, 300) || await read();
@@ -173,7 +180,7 @@ async function run(t) {
       await theme('dark');
       for (const [k, v] of Object.entries(SET)) await setting(k, v);
       /* Each setting is sent to the page as it is written; the last one written is chat.editor.fontSize. */
-      const changed = await until(async () => { const x = await read(); return x && (!own || (x.body && x.body.size === '16px' && same(x.code && x.code.family, SET['chat.editor.fontFamily'])
+      const changed = await until(async () => { const x = await read(); return x && (!own || (x.body && x.body.size === '16px' && same(x.code && x.code.family, as(x, SET['chat.editor.fontFamily']))
         && x.vars.editorSize === `${SET['chat.editor.fontSize']}px`)) ? x : null; }, 15000, 300) || await read();
       seen[`${p.engine}-set`] = changed;
       if (own) {
@@ -192,8 +199,8 @@ async function run(t) {
           ? `The same ${p.agent} conversation in the dark theme with VS Code's chat font set to Georgia at 16 px and its code font to Courier New: the message, the reply, "bash" over the code block and the box's placeholder are now in a serif font and larger than before, and the two lines of code in Courier New; the page is not drawn again or emptied.`
           : 'The same Codex conversation in the dark theme with VS Code\'s chat fonts set: nothing has changed, its words still in the workbench\'s sans-serif font at the same size, its code in the editor\'s font.' });
       await unset();
-      const back = await until(async () => { const x = await read(); return x && x.body && (own ? same(x.body.family, PANEL_FAMILY) && x.body.size === '13px' : true) ? x : null; }, 15000, 300) || await read();
-      check(own ? want(back, PANEL_FAMILY, '13px', back && back.vscode.editorFamily) : !!back && same(back.body.family, back.vscode.family),
+      const back = await until(async () => { const x = await read(); return x && x.body && (own ? same(x.body.family, as(x, PANEL_FAMILY)) && x.body.size === '13px' : true) ? x : null; }, 15000, 300) || await read();
+      check(own ? want(back, PANEL_FAMILY, '13px', back && back.vscode.editorFamily) : !!back && same(back.body.family, as(back, back.vscode.family)),
         `page font: with those settings unset again the ${p.agent} page is in its fonts of before`, back);
       await closeFile();
       await opened.done();
