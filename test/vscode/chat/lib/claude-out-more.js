@@ -11,7 +11,7 @@
  * "7 more lines" and Open in editor; the count under the pointer takes the text colour and no fill, in high contrast a
  * dashed line 1px inside it. A PowerShell listing of twelve lines folds the same way; a PowerShell script of twelve lines
  * folds over its middle with "4 more lines". A copy of the listing's box has its twelve lines; a press of its count shows
- * them all. The theme is put back.
+ * them all, Show less and Open in editor under them. The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-more');
@@ -146,11 +146,11 @@ async function run(t) {
     check(!!rehidden, 'and its seven lines are hidden again after it', rehidden);
     await c.f.evaluate(() => getSelection().removeAllRanges());
 
-    // OM6. A press of the listing's count shows its seven lines left out, three or fewer more than 40 being all of them.
+    // OM6. A press of the listing's count shows its seven lines left out, the twelve taking fewer rows than its cap of 44.
     await c.f.locator('#log .tool .tool-out .out-foot > .out-more:not([hidden])').first().click();
     const opened = await until(async () => { const x = (await c.f.evaluate(readMore, firsts)).out[fList]; return x && x.text.length === 12 ? x : null; }, 5000, 50);
-    check(!!opened && opened.text.join('\n') === call('listing').output && opened.rest.length === 0 && opened.foot && opened.foot.words.join('|') === 'Open in editor',
-      'a press of the listing\'s count shows its twelve lines, Open in editor under them', opened);
+    check(!!opened && opened.text.join('\n') === call('listing').output && opened.rest.length === 0 && opened.foot && opened.foot.words.join('|') === 'Show less|Open in editor',
+      'a press of the listing\'s count shows its twelve lines, Show less and Open in editor under them', opened);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * What a Claude Code page adds as Claude Code's own panel has it (media/claude-extras.js): the session's changes
- * button, the prompt cache's clock and words, the Status, Sandbox, Skills and Plugins dialogs with the changes the last
- * three make and the panel's boxes when one fails, the offer of auto mode as
+ * button, the prompt cache's clock and words, the Status, Sandbox and Plugins dialogs with the changes the last
+ * two make, the words for a skill's state and the panel's boxes when one fails, the offer of auto mode as
  * the default, the Continue / Stop card and the words of a call auto mode refused; the view model's items for the last
  * two; and how chat.js and the panel load the part.
  */
@@ -585,29 +585,6 @@ test('a locked sandbox setting cannot be changed, and says why', () => {
   assert.ok(locked.box().querySelectorAll('.cl-option').every((o) => o.disabled));
   assert.equal(byClass(locked.box(), 'cl-input').disabled, true);
   assert.equal(byClass(locked.box(), 'cl-lock').textContent, 'Sandboxing is not available on this platform.');
-});
-
-test('a skill\'s state is picked from its four, saved through the host, and a failure says the change may not be saved', async () => {
-  const p = openWith('skills', { skills: [{ name: 'demo', displayName: 'demo', description: 'D', source: 'user', tokens: 8, state: 'on' },
-    { name: 'a:x', displayName: 'a:x', description: 'A', source: 'plugin', tokens: 20, state: 'on', lockedBy: 'plugin' }] });
-  assert.equal(p.box().querySelectorAll('button').filter((b) => b.classList.contains('cl-skill-state')).length, 1, 'a locked skill has no button');
-  const b = p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state'));
-  assert.equal(b.textContent, 'On');
-  b.fire('click');
-  assert.deepEqual(texts(p.box(), 'cl-menu-label'), ['On', 'Name only', 'User only', 'Off']);
-  assert.deepEqual(texts(p.box(), 'cl-menu-note')[3], 'Hidden from Claude and from the command list');
-  p.box().querySelectorAll('.cl-menu-item')[3].fire('click');
-  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'skill', name: 'demo', state: 'off' }]);
-  assert.equal(p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).textContent, 'Saving…');
-  p.answer({ ok: true, data: { skills: [{ name: 'demo', displayName: 'demo', description: 'D', source: 'user', tokens: 8, state: 'off' }] } });
-  await settle();
-  assert.equal(p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).textContent, 'Off');
-  assert.equal(byClass(p.box(), 'cl-done').textContent, '/demo: Off');
-  p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).fire('click');
-  p.box().querySelectorAll('.cl-menu-item')[0].fire('click');
-  p.answer({ ok: false, error: { message: 'Claude Code could not save the skill state (exit code 1).', code: 'failed' } });
-  await settle();
-  assert.equal(byClass(p.box(), 'cl-done').textContent, 'The change may not be saved: Claude Code could not save the skill state (exit code 1).');
 });
 
 test('a plugin is switched through the host; a session that cannot load its plugins again gets Reload plugins and the restart line', async () => {

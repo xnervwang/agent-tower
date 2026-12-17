@@ -181,13 +181,13 @@ test("the dialog's table lists the categories in the agent's order with the buff
     'largest first, a file in the folder named from there, one in the home folder with ~');
   assert.deepEqual(v.agents, [{ name: 'reviewer', tokens: '120' }]);
   assert.deepEqual([v.memoryMore, v.agentsMore, v.kinds], [0, 0, []]);
-  /* A model the account names apart from the head's is named as the account names it. */
+  /* A model the account names apart from the head's is named by its id, as the panel names it, the id as its title. */
   const other = U.usageView({ ...h, contextDetail: { ...h.contextDetail, model: 'claude-sonnet-5' } });
-  assert.deepEqual([other.model, other.modelId], ['claude-sonnet-5', '']);
+  assert.deepEqual([other.model, other.modelId], ['Sonnet 5', 'claude-sonnet-5']);
   assert.equal(U.usageView({ ...h, model: { id: 'opus', name: 'Opus 5.5' } }).model, 'Opus 5.5', 'an alias the account\'s id contains');
   const ids = { ...h, model: { id: 'claude/global.anthropic.claude-opus-5-5', name: 'claude/global.anthropic.claude-opus-5-5' },
     contextDetail: { ...h.contextDetail, model: 'global.anthropic.claude-opus-5-5' } };
-  assert.deepEqual([U.usageView(ids).model, U.usageView(ids).modelId], ['global.anthropic.claude-opus-5-5', ''], 'a list that names a model by its id gives way to the account\'s');
+  assert.deepEqual([U.usageView(ids).model, U.usageView(ids).modelId], ['Opus 5.5', 'global.anthropic.claude-opus-5-5'], 'a list that names a model by its id gives way to the name its id reads as');
   const wide = { ...h, model: { id: 'claude/global.anthropic.claude-opus-5-5[1m]', name: 'Opus 5.5 (1M context)' }, contextDetail: { ...h.contextDetail, model: 'global.anthropic.claude-opus-5-5' } };
   assert.deepEqual([U.usageView(wide).model, U.usageView(wide).modelId], ['Opus 5.5', 'global.anthropic.claude-opus-5-5'],
     'the model offered with a larger window is the one the account names, its name without the window, which the head line gives');
@@ -420,7 +420,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(click, /^\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex ring compacts as Codex\'s meter does');
   assert.match(click, /if \(usage\) \{ openUsage\(e\.detail === 0 \|\| ring\.matches\(':focus-visible'\) \? ring : null\); return; \}/);
   assert.doesNotMatch(click, /\/compact|postMessage/, 'the ring does not compact by itself');
-  assert.match(PAGE, /own\(\{ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
+  assert.match(PAGE, /own\(\{ name: 'context', description: 'Show current context usage', icon: 'pie-chart', over: true, run: \(\) => openUsage\(null\) \}\);/);
   assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
   assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(h\);/, 'an open dialog follows each new head');
   assert.match(PAGE, /ctxAsk = m\.state === 'loading'[^\n]*\n\s*if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}\n\s*if \(usage\) usage\.refresh\(\);/, 'and each word of the host on the breakdown');

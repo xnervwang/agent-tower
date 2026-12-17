@@ -18,9 +18,12 @@
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
  *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph.
- * Colours are compared as the page resolves the theme's variables, sizes to 0.5px. The theme is put back.
+ * Colours are compared as the page resolves the theme's variables, sizes to 0.5px; the box's height, which a zoomed-out
+ * window lays on whole screen pixels with its edges, from the edges as drawn and to a screen pixel there
+ * (lib/screen-px.js). The theme is put back.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 const LONG = ['Reply with the single word LONG', ...Array.from({ length: 24 }, (_, i) => `line ${i + 1} of a long message with \`code ${i + 1}\` in it`)].join('\n');
@@ -80,6 +83,7 @@ function readOwn() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  const PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
@@ -106,7 +110,7 @@ async function run(t) {
       // OM1. The box.
       check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 9), `${tag}: the box is 7px above and below its words, 11px after them, 9px after the bar (${s.pad.join('/')})`, s);
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
-      check(near(s.box.height, 1 + 7 + s.line + 7 + 1), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
+      check(SP.near(s.box.height, s.edge[0] + 7 + s.line + 7 + s.edge[2], PX), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);

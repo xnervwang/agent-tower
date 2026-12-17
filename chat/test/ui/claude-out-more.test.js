@@ -167,19 +167,21 @@ test('a Claude Code page draws a PowerShell call\'s output as a command\'s, with
 
 /* ---------- a press of the count ---------- */
 
-test('each press of the count shows 40, then 120, 280 in all of the lines left out, the whole once three or fewer would stay', () => {
+test('each press of a listing\'s count shows 40, then 120, 280 rows in all of the lines left out, a line counted in the rows it wraps onto', () => {
   assert.deepEqual([1, 2, 3].map(L.stepShown), [40, 120, 280]);
-  const many = L.foldOf('sh many.sh', out(1234));
-  assert.equal(L.unfold(many, 0), many, 'not pressed, the fold stays');
-  const one = L.unfold(many, 1);
-  assert.deepEqual([one.head, one.hidden, one.rest, one.tail], [out(43), 1186, out(1186, 44), many.tail], 'once: 40 more over the count of the rest');
-  const two = L.unfold(many, 2);
-  assert.deepEqual([one.head.split('\n').length, two.head.split('\n').length, two.hidden], [43, 123, 1106], 'twice: 120 in all');
+  const rows = (n, len) => Array.from({ length: n }, () => 'x'.repeat(len));
+  assert.equal(L.shownOf(rows(55, 30), 1, 40, 1), 40, 'lines of a row each: 40 of them the first time');
+  assert.equal(L.shownOf(rows(55, 30), 2, 40, 1), 55, 'the second time 120 rows: all of them');
+  assert.equal(L.shownOf(rows(31, 60), 1, 40, 1), 20, 'lines of two rows each: 20, as the panel shows a long ls -la in a narrow box');
+  assert.equal(L.shownOf(rows(43, 30), 1, 40, 1), 43, 'three or fewer left: all of them');
+  assert.equal(L.shownOf(rows(10, 4000), 1, 40, 2), 2, 'a line far longer than the box counts as the share of the rows, two lines sharing');
+  assert.equal(L.columnsOf(280, 11.05), 40, 'the columns of a box 280 pixels wide at the panel\'s 0.6 of the font a character');
+  assert.equal(L.columnsOf(0, 11.05), 40, 'a box not laid out: 40');
+  assert.equal(L.sharersOf([...rows(3, 500), ...rows(2, 10)], 40), 3, 'the lines over ten rows long share');
   const list = L.foldOf('cat a.txt', out(60));
-  assert.deepEqual(L.unfold(list, 1), { head: out(45), hidden: 15, rest: out(15, 46), total: 60 }, 'a listing\'s first five and 40 more over its count');
-  assert.equal(L.unfold(L.foldOf('cat a.txt', out(48)), 1), null, 'three left: the whole output');
-  assert.notEqual(L.unfold(L.foldOf('cat a.txt', out(49)), 1), null, 'four left: still folded');
-  assert.equal(L.unfold(L.foldOf('sh long.sh', out(12)), 1), null, 'a script\'s four lines left out all show');
+  assert.equal(L.unfold(list, 0), list, 'not pressed, the fold stays');
+  assert.equal(L.unfold(list, 1), null, 'pressed: the whole output, which the box draws as far as the presses show');
+  assert.equal(L.unfold(null, 1), null);
 });
 
 test('a Claude Code page counts the presses of a fold\'s count, and a Show more or another page\'s count shows the whole output', () => {
