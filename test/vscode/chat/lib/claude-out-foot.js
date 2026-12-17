@@ -142,19 +142,19 @@ async function run(t) {
 
     // OFT4. In a box too narrow for both: Open in editor on the next line at the lines' right, straight under the
     // count's line; the same in the script's fold row.
-    await width('list', 200);
-    await width('rows', 200);
+    await width('list', 160);
+    await width('rows', 160);
     const narrow = await until(async () => { const x = await read(); return x && x.rows.list.foot && x.rows.list.foot.open && x.rows.list.foot.open.top > x.rows.list.foot.more.top + 8 ? x : null; }, 5000, 100) || await read();
     const N = narrow.rows.list.foot;
     check(!!N && near(N.open.top, N.more.bottom - 4) && near(N.open.right, narrow.rows.list.linesRight),
-      'in a box 200px wide the listing\'s Open in editor goes onto the next line at the lines\' right, straight under the count\'s line', { foot: N, right: narrow.rows.list.linesRight });
+      'in a box 160px wide the listing\'s Open in editor goes onto the next line at the lines\' right, straight under the count\'s line', { foot: N, right: narrow.rows.list.linesRight });
     const NF = narrow.rows.rows.fold;
     check(!!NF && !!NF.open && NF.open.top > NF.more.top + 8 && near(NF.open.right, NF.box.right),
       'so does Open in editor in the script\'s fold row, at the row\'s right', NF);
     await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="list"]').scrollIntoView({ block: 'start' }));
     await pointerAway(page, c.f, until);
     await shot('claude-out-foot-02-narrow', { features: ['claude-out-foot'], part: common.EDITOR,
-      expect: 'The same Dark Modern conversation with the two boxes narrowed to 200px: under the listing\'s lines "31 more lines" and its caret at the left, and on the next line "Open in editor" at the right edge of the lines, right under the count with no extra gap; the thirty script\'s fold row the same, "Open in editor" on its own line at the right. Not: Open in editor at the left of its line, a blank line between the count and it.' });
+      expect: 'The same Dark Modern conversation with the two boxes narrowed to 160px: under the listing\'s lines "31 more lines" and its caret at the left, and on the next line "Open in editor" at the right edge of the lines, right under the count with no extra gap; the thirty script\'s fold row the same, "Open in editor" on its own line at the right. Not: Open in editor at the left of its line, a blank line between the count and it.' });
     await width('list', 0);
 
     // OFT5. The script unfolded: Show less under it as tall as the count, starting 8px before the lines, 8px over

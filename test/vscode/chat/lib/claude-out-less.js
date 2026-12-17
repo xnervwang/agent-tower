@@ -28,8 +28,11 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark', 'dark'], ['
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
 const call = (key) => OUT.calls.find((c) => c.key === key);
-/* The arrow after Show less, as the page's style computes its content: the codicon arrow up, with no words. */
-const UP = '"" / ""';
+/* The arrow after the button, as the page's style computes it: a caret drawn as a shape (claude-out-fold.css), with no
+   glyph and no words for a screen reader, pointing up after Show less and down after a count. */
+const NO_WORDS = '"" / ""';
+const isUp = (m) => !!m && m.after === NO_WORDS && /M4 10l4-4 4 4/.test(m.afterMask);
+const isDown = (m) => !!m && m.after === NO_WORDS && /M4 6l4 4 4-4/.test(m.afterMask);
 
 /* In the page: the box of command `cmd`, its lines, its foot, whether the foot's button has the focus, the colours the
    theme's variables resolve to, and the log's scroll. */
@@ -48,7 +51,7 @@ function readFoot(cmd) {
   return {
     text: pre ? pre.textContent : '', lines: pre ? [...pre.querySelectorAll('.out-line')].map((s) => s.className) : [],
     more: shown(more) ? { text: more.textContent, less: more.classList.contains('out-foot-less'), title: more.getAttribute('title'), r: R(more), color: c.color,
-      deco: c.textDecorationLine, after: getComputedStyle(more, '::after').content, afterColor: getComputedStyle(more, '::after').color,
+      deco: c.textDecorationLine, after: getComputedStyle(more, '::after').content, afterMask: getComputedStyle(more, '::after').maskImage, afterColor: getComputedStyle(more, '::after').backgroundColor,
       words: words ? { text: words.textContent, deco: getComputedStyle(words).textDecorationLine, offset: getComputedStyle(words).textUnderlineOffset } : null } : null,
     open: shown(open) ? { r: R(open), color: getComputedStyle(open).color } : null,
     pre: pre ? R(pre) : null, focus: !!more && document.activeElement === more,
@@ -141,7 +144,7 @@ async function run(t) {
       if (check(lessNow(shown), `${tag}: a click on the count turns it into Show less`, shown && shown.more)) {
         check(/step 01 failed/.test(shown.text) && /step 12 failed/.test(shown.text), `${tag}: the box shows the script's twelve lines`, shown.text);
         check(shown.more.title === null && shown.focus, `${tag}: Show less has no tip and keeps the focus`, { title: shown.more.title, focus: shown.focus });
-        check(shown.more.after === UP, `${tag}: its arrow points up, with no words for a screen reader`, shown.more.after);
+        check(isUp(shown.more), `${tag}: its arrow points up, with no words for a screen reader`, shown.more.after);
         check(near(shown.more.r.left, folded.more.r.left), `${tag}: Show less is where the count was`, { less: shown.more.r, count: folded.more.r });
         check(!!shown.open && near(shown.open.r.right, folded.open.r.right) && shown.open.r.top >= shown.more.r.top - SLACK && shown.open.r.bottom <= shown.more.r.bottom + SLACK,
           `${tag}: Open in editor stays at the right of the foot, on Show less's line`, { open: shown.open, was: folded.open });
@@ -161,7 +164,7 @@ async function run(t) {
       check(await tap('cat'), `${tag}: the listing's Show more is there to click`);
       const cat = await footWhen('cat', (x) => lessNow(x) && x.lines.every((l) => l === 'out-line out-wraps'));
       check(lessNow(cat) && cat.lines.length === 3 && cat.lines.every((l) => l === 'out-line out-wraps') && !!cat.open && cat.focus
-        && cat.more.color === cat.want.quiet && cat.more.after === UP && cat.more.deco === 'none',
+        && cat.more.color === cat.want.quiet && isUp(cat.more) && cat.more.deco === 'none',
       `${tag}: Show more under the listing shows its three lines whole, then Show less with the focus and Open in editor`, cat);
       await pointerAway(page, c.f, until);
       const look = { features: ['claude-out-less'], part: common.EDITOR,
@@ -184,7 +187,7 @@ async function run(t) {
         `${tag}: Show less folds the output to its first lines and its count, Open in editor beside it, the focus on the count`, back);
       check(!!before && !!back && near(back.more.r.top, before.more.r.top), `${tag}: the button stays where it was in the view, within half a pixel`,
         { before: before && before.more.r.top, after: back && back.more.r.top, scroll: [before && before.log.top, back && back.log.top] });
-      check(!!back && back.more.title === 'Show the whole output' && back.more.after !== UP, `${tag}: the count is as it was, its tip and its arrow down`, back && back.more);
+      check(!!back && back.more.title === 'Show the whole output' && isDown(back.more), `${tag}: the count is as it was, its tip and its arrow down`, back && back.more);
 
       // FO5. Show less under the listing: Show more back at once, while a line of it is cut again.
       const at = await c.f.evaluate((cmd) => {

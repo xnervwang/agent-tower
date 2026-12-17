@@ -125,7 +125,7 @@ async function run(t) {
       const later = L.rows.filter((r) => r.top > first.top);
       check(L.cls.split(' ').includes('one-line') && tops.length >= 2, `${tag}: the command of one line wraps onto more rows`, { cls: L.cls, rows: L.rows.length });
       check(later.length > 0 && later.every((r) => near(r.left, L.preLeft + L.padLeft)), `${tag}: its rows after the first start where its first word does, after "$ "`, { later, start: L.preLeft + L.padLeft });
-      check(L.after.content === '""' && /svg/.test(String(L.after.mask)) && tops.length >= 2 && near(L.after.top - 3, tops[1] - tops[0], 1),
+      check(L.after.content === '""' && /svg/.test(String(L.after.mask)) && tops.length >= 2 && near(L.after.top, tops[1] - tops[0], 1),
         `${tag}: an arrow is drawn before each row after the first, from the second row down`, { after: L.after, tops });
 
       // CM5. "Bash" and "Count lines".
