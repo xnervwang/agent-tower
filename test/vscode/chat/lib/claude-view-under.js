@@ -69,7 +69,9 @@ function readWrite() {
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
     over: [card, diff].some((e) => e.scrollHeight - e.clientHeight > 1),
-    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
+    /* The last block is the change, or the row under it once it scrolls, the change then joined to the row. */
+    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'),
+    diffBottom: px(getComputedStyle(card.querySelector(':scope > .box-row[data-last-block]') || diff).marginBottom) };
 }
 
 /* The least height kept for the editor group under the chat's: VS Code's least height of a group, 70px, and a margin. */
