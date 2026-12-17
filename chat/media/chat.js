@@ -4169,7 +4169,9 @@
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
        button and after the whole output once it shows. */
-    const shell = P.isShell(it.name);
+    /* A PowerShell call's output on a Claude Code page is a command's, as the panel draws it (ClaudeOutLines). */
+    const ps = AGENT === 'Claude Code' && it.name === 'PowerShell';
+    const shell = P.isShell(it.name) || ps;
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
@@ -4178,7 +4180,7 @@
     const CF = OL && AGENT === 'Claude Code' ? OL : null;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
-    const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
+    const foldOf = (text) => (CF ? CF.foldOf(command, text, ps) : P.headFold(text));
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
@@ -4195,7 +4197,7 @@
     }
     if (OL) {
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
-        CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest } : undefined);
+        CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ps: ps ? CF.linesOf(result) : undefined } : undefined);
     }
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",

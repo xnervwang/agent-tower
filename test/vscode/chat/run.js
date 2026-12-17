@@ -4701,6 +4701,10 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A command output's foot on a Claude Code page, 3px under its lines and a row and a half high, its count under the
+       pointer only taking the text colour, a copy of a listing taking the lines left out, and PowerShell output folded
+       as a command's; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-out-more.js). */
+    if (!real && step('claude-out-more')) await require('./lib/claude-out-more').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

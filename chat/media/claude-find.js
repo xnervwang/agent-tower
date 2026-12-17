@@ -358,7 +358,9 @@
       const foot = el.parentElement;
       if (has(foot, 'out-fold')) return [String(foot.outRest || '')];
       const pre = foot && foot.previousElementSibling;
-      return [restOf(it, pre ? pre.textContent : '')];
+      /* A listing's box holds the lines it leaves out hidden after those it shows, for a copy; they are not shown. */
+      const drawn = pre ? [...pre.childNodes].filter((c) => !has(c, 'out-rest')).map((c) => c.textContent).join('').replace(/\n$/, '') : '';
+      return [restOf(it, drawn)];
     }
     const env = { kind: partKind, shown, undrawn };
     const read = (row) => {
