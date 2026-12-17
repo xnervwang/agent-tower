@@ -162,6 +162,12 @@ test('the painter takes the indent once from the lines a row shows, and dresses 
   const edit = span(file[1].t);
   L.painterOf(doc, file, null)(file)(1, edit);
   assert.deepEqual([edit.children[0].textContent, edit.className], [sp(4), 'diff-text'], 'an edit\'s is not');
+  const reader = { ...doc, body: new El('body') };
+  reader.body.className = 'vscode-dark vscode-using-screen-reader';
+  const spoken = span(file[1].t);
+  L.painterOf(reader, file, null, true)(file)(1, spoken);
+  assert.deepEqual([spoken.children[0].textContent, spoken.className, spoken.vars['--hang']], [sp(4), 'diff-text', '4'], 'laid out for a screen reader: the shared indent taken off, none drawn as room');
+  assert.equal(L.indentOf({ k: '+', t: `${sp(8)}x = aVeryLongIdentifierNameOfTheModule` }, sp(4), { spoken: true }).padded, false);
 });
 
 test('the lines the row shows give the indent: those shown before the rest, all of them once all show', () => {

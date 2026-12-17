@@ -19,7 +19,8 @@
  *   and the rows it wraps onto start 2 columns past it, counted to HANG columns at most, a tab as two (indentOf, as
  *   `--hang`). A line whose own indent is HANG columns or less, all spaces or all tabs, with no changed word in it,
  *   that holds a word of LONG_WORD characters or more in its first WORD_REACH, has that indent drawn as room instead
- *   (.diff-padded), so that the long word starts its first row; an unchanged line of an edit never does.
+ *   (.diff-padded), so that the long word starts its first row; an unchanged line of an edit never does, nor does any
+ *   line while the page is laid out for a screen reader.
  *
  * claude-diff-fold.js cuts a row's change with cut before it counts the lines it takes; media/chat.js drawChange draws
  * each line of what is shown and dress then cuts the text it was painted with, takes off the indent and adds the
@@ -159,14 +160,15 @@
   /*
    * How line `row` of lines that share indent `shared` is drawn: { skip, hang, padded }, `skip` its first characters
    * that take no room, `hang` its `--hang`, `padded` whether its own indent is drawn as room. `whole`: the line is one of
-   * a whole file; `changedAt`: where its first changed word starts, as drawn.
+   * a whole file; `changedAt`: where its first changed word starts, as drawn; `spoken`: the page is laid out for a
+   * screen reader, where no indent is drawn as room.
    */
-  function indentOf(row, shared = '', { whole = false, changedAt = Infinity } = {}) {
+  function indentOf(row, shared = '', { whole = false, changedAt = Infinity, spoken = false } = {}) {
     const text = textOf(row);
     const fromStart = !!(row && row.cut && row.cut[0] > 0);
     const s = fromStart || BLANK.test(text) ? 0 : String(shared || '').length;
     const own = leadOf(text).slice(s);
-    const padded = !(row && row.k === ' ' && !whole) && !fromStart && colsOf(own) <= HANG && /^(?: *|\t*)$/.test(own)
+    const padded = !spoken && !(row && row.k === ' ' && !whole) && !fromStart && colsOf(own) <= HANG && /^(?: *|\t*)$/.test(own)
       && LONG_RUN.test(text.slice(0, WORD_REACH)) && !(changedAt < s + own.length);
     return { skip: s + (padded ? own.length : 0), hang: hangOfLead(own), padded };
   }
@@ -214,9 +216,9 @@
    * Dresses `span`, the text of line `row` of what a row shows (cut's), with document `doc`, the lines shown sharing
    * indent `shared` (sharedIndent), `whole` whether they are a whole file's: for a line cut, its text, which may have
    * been painted from the whole line, cut to what is left; its `--hang`; the characters of its indent that take no room
-   * in span.diff-indent before the rest, and .diff-padded where its own indent is drawn as room (indentOf); for a line
-   * cut, "… " before it for what was cut off its start (span.diff-cut) and the end words after it
-   * (span.diff-cut.diff-cut-end).
+   * in span.diff-indent before the rest, and .diff-padded where its own indent is drawn as room (indentOf, none while
+   * the page's body says it is laid out for a screen reader); for a line cut, "… " before it for what was cut off its
+   * start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end).
    */
   function dress(doc, span, row, shared = '', whole = false) {
     if (!span || !row) return;
@@ -229,7 +231,8 @@
       e.textContent = words;
       return e;
     };
-    const { skip, hang, padded } = indentOf(row, shared, { whole, changedAt: changedAtOf(span) });
+    const spoken = !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
+    const { skip, hang, padded } = indentOf(row, shared, { whole, changedAt: changedAtOf(span), spoken });
     span.style.setProperty('--hang', String(hang));
     if (skip > 0) {
       clip(span, skip, text.length);
