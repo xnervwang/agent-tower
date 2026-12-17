@@ -1201,8 +1201,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (report) done.summary = report;
             out.push(done);
             endsOf.set(id, done);
-            /* One that finished: the line of its end in the conversation, as a live one has it (agentEndNotice()). */
-            if (status === 'done') out.push(agentEndNotice(id, agentId, c.title, at));
+            /* One that finished, as the record's account of the call says (status 'completed'): the line of its end in
+               the conversation, as a live one has it (agentEndNotice()). */
+            if (status === 'done' && single && r.toolUseResult && typeof r.toolUseResult === 'object' && r.toolUseResult.status === 'completed') out.push(agentEndNotice(id, agentId, c.title, at));
           }
         }
       }

@@ -1414,8 +1414,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           if (report) done.summary = report;
           out.push(done);
           forget(id, status, done);
-          /* One that finished: the line of its end in the conversation (agentEndNotice()), once. */
-          if (status === 'done') {
+          /* One that finished, as the program's account of the call says (status 'completed'): the line of its end in
+             the conversation (agentEndNotice()), once. */
+          if (status === 'done' && !!meta && meta.status === 'completed') {
             const task = meta && typeof meta.agentId === 'string' && meta.agentId ? meta.agentId : ([...taskCalls].find(([, call]) => call === id) || [''])[0];
             if (!task || !told.has(task)) out.push(agentEndNotice(id, task, done.title, at));
             tell(task);
