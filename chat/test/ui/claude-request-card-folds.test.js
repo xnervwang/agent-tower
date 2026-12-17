@@ -108,17 +108,21 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
   assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-blank', blank\);\s*if \(blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
 });
 
-test('an MCP call\'s row wraps its server\'s name and its words where the row runs out, the words moving whole', () => {
+test('an MCP call\'s row wraps its words whole to the next line where the row runs out, 6px apart on one line', () => {
   const ROW = rulesOf(read('tool-file-row.css'));
   const FILE = ROW;
   const LEAD = 'body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead';
-  assert.deepEqual(of(ROW, LEAD), { display: 'block', flex: '1 1 auto', 'min-width': '0', 'text-wrap': 'balance' });
+  assert.deepEqual(of(ROW, LEAD), { display: 'flex', flex: '1 1 auto', 'flex-wrap': 'wrap', 'align-items': 'baseline', 'column-gap': '6px', 'row-gap': '0', 'min-width': '0' });
+  /* 6px apart on a line, as the head's own parts are. */
+  assert.equal(of(CHAT, '.tool-head').gap, '6px');
   /* Every other row's lead is no box of its own; this outweighs that. */
   assert.equal(of(FILE, 'body:not([data-agent="Codex"]) .tool-lead').display, 'contents');
   assert.ok(compare(specificity(LEAD), specificity('body:not([data-agent="Codex"]) .tool-lead')) > 0);
-  assert.deepEqual(of(ROW, `${LEAD} > .tool-name`), { 'white-space': 'normal' });
+  assert.deepEqual(of(ROW, `${LEAD} > .tool-name`), { flex: '0 1 auto', 'min-width': '0', 'white-space': 'normal' });
   assert.equal(of(CHAT, '.tool-name')['white-space'], 'nowrap');
-  assert.deepEqual(of(ROW, `${LEAD} > .tool-summary`), { display: 'inline-block', 'max-width': '100%', 'vertical-align': 'top' });
+  assert.deepEqual(of(ROW, `${LEAD} > .tool-summary`), { 'max-width': '100%' });
+  /* The words stay one line cut with an ellipsis only where they alone are wider than the row. */
+  assert.deepEqual([of(CHAT, '.tool-summary')['white-space'], of(CHAT, '.tool-summary')['text-overflow']], ['nowrap', 'ellipsis']);
   assert.deepEqual(of(ROW, `${LEAD} > .tool-summary::before`), { 'font-weight': '400' });
   /* The lead holds the name and the words on any page but Codex's. */
   assert.match(PAGE, /if \(FR\) FR\.lead\(entry\.name, entry\.summary, document\);/);
