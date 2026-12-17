@@ -31,6 +31,7 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -212,16 +213,12 @@ async function run(t) {
       if (!check(said === NAMES[agent], `composer sides: its page is a ${NAMES[agent]} conversation's`, said)) { await closeTab(id); continue; }
       /* The chat's group `px` wide: the share of the editor area for it, set again from the width it took. */
       const size = async (px) => {
-        let vw = 0;
-        for (let tries = 0, left = await share(px); tries < 4; tries++) {
-          await layout(left);
-          await sleep(400);
-          f = await until(() => k.pageOf(id), 30000);
-          vw = f ? await until(() => f.evaluate(() => document.documentElement.clientWidth).catch(() => 0), 5000) || 0 : 0;
-          if (!vw || Math.abs(vw - px) <= SLACK) break;
-          left = Math.min(0.85, Math.max(0.08, left * px / vw));
-        }
-        return vw;
+        /* Read once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
+           it again meanwhile. */
+        const live = async () => (f && !f.isDetached() ? f : (f = (await until(() => k.pageOf(id), 30000)) || f));
+        await widthTo(t, live, px, { most: 0.85, least: 0.08, start: await share(px), layout });
+        await live();
+        return f ? await until(() => f.evaluate(() => document.documentElement.clientWidth).catch(() => 0), 5000) || 0 : 0;
       };
       const ownSides = agent !== 'codex';
       for (const which of ['dark', 'light', 'hc']) {

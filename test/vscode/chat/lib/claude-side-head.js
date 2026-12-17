@@ -18,11 +18,13 @@
  * the box renames it too. Then the same header in Light 2026. Colours are compared as the page resolves the panel's
  * tokens, lengths within half a pixel. The engine for new conversations, the theme and the channel setting are put
  * back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { rgba } = require('./claude-diff-sides');
 const { pointerAway } = require('./pointer-away');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -192,4 +194,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readSide };
+module.exports = { run: sideLeftAsFound(run), readSide };

@@ -425,6 +425,7 @@ const NEEDS = {
   'opencode-edit-search': [],
   'opencode-row-figures': [],
   'opencode-folded-open-diff': [],
+  'claude-side-left-as-found': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

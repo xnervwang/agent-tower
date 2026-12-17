@@ -1,0 +1,166 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The window steps of test/vscode/chat/run.js share one window, so what a step leaves beside the editor area is the room
+ * the next one has. Here, on a stand-in of the window: sideLeftAsFound() (test/vscode/chat/lib/editor-room.js) leaves
+ * the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did; widthTo()
+ * follows a page that is built again while it lays it out, starts from a share it is given, lays out with a step's own
+ * layout and gives back the share that left the width; laidOut() reads the width a step's own layout leaves only once
+ * it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*, Codex Plus's steps): every one that
+ * opens a conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout
+ * as soon as it differs from the width before, as soon as it is near the share the group was given, or after a sleep.
+ */
+const fs = require('fs');
+const path = require('path');
+
+/* A window whose editor area is `area` pixels wide: a layout gives the chat's group its share at once, and the webview's
+   frame follows after `lag` reads, the page one read after that by way of a width halfway. `frames` is how many times
+   the page is built again; a page built again replaces the one before after the first read of a layout. */
+function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild = false } = {}) {
+  const w = { area, group: start + 1, frame: start, page: start, pending: null, side, layouts: [], commands: [], built: 1, painted: 0 };
+  const main = { parentFrame: () => null };
+  const step = () => {
+    const p = w.pending;
+    if (!p) return;
+    p.reads++;
+    if (rebuild && p.reads === 1) { w.built++; current = frameOf(w.built); }
+    if (p.reads <= lag) return;
+    if (w.frame !== w.group - 1) { w.frame = w.group - 1; return; }
+    if (!p.passed) { p.passed = true; w.page = Math.round((w.page + w.frame) / 2); return; }
+    w.page = w.frame;
+    w.pending = null;
+  };
+  const frameOf = (n) => {
+    const outer = { parentFrame: () => main, frameElement: async () => ({ boundingBox: async () => { step(); return { x: 400, y: 80, width: w.frame, height: 700 }; } }) };
+    return {
+      n, parentFrame: () => outer, isDetached: () => n !== w.built,
+      evaluate: async (fn) => {
+        if (n !== w.built) throw new Error('Frame was detached');
+        if (/requestAnimationFrame/.test(String(fn))) { w.painted++; return true; }
+        return w.page;
+      },
+    };
+  };
+  let current = frameOf(1);
+  const page = {
+    evaluate: async (fn, arg) => {
+      if (typeof arg === 'string' && arg.includes('auxiliarybar')) return w.side;
+      if (typeof arg === 'string') return w.area;
+      return w.group;
+    },
+  };
+  const lay = (share) => {
+    w.layouts.push(share);
+    const g = Math.min(Math.round(share * w.area), w.area - 220);
+    if (g !== w.group) { w.group = g; w.pending = { reads: 0, passed: false }; }
+  };
+  const call = async (body, arg) => {
+    w.commands.push(body.match(/executeCommand\("([^"]+)"/)[1]);
+    if (/setEditorLayout/.test(body)) lay(arg);
+    else if (/closeAuxiliaryBar/.test(body)) w.side = false;
+    else if (/toggleAuxiliaryBar/.test(body)) w.side = !w.side;
+    return true;
+  };
+  /* until() of the window steps without the clock: a test tried again at once, up to a number of times. */
+  const until = async (test) => { for (let i = 0; i < 200; i++) { const v = await test(); if (v) return v; } return null; };
+  const checks = [];
+  const check = (cond, what, data) => { checks.push({ cond: !!cond, what, data }); return !!cond; };
+  return { w, lay, frame: () => current, t: { page, call, until, check }, checks };
+}
+
+/* The step files of the chat window test but Codex's, with their text. */
+function stepFiles(root) {
+  const lib = path.join(root, 'test', 'vscode', 'chat', 'lib');
+  return fs.readdirSync(lib).filter((n) => n.endsWith('.js') && !n.startsWith('cx-') && n !== 'editor-room.js')
+    .map((n) => ({ name: n, text: fs.readFileSync(path.join(lib, n), 'utf8') }));
+}
+
+module.exports = async ({ eq, root }) => {
+  const room = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'editor-room.js'));
+
+  // sideLeftAsFound
+  {
+    const { w, t, checks } = fakeWindow({ side: false });
+    const run = room.sideLeftAsFound(async (x) => { await x.call('return vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar");'); return 'ran'; });
+    const got = await run(t);
+    eq([got, w.side, w.commands], ['ran', false, ['workbench.action.toggleAuxiliaryBar', 'workbench.action.closeAuxiliaryBar']],
+      'sideLeftAsFound: a step that found the side bar closed and opened it leaves it closed again');
+    eq(checks.map((c) => [c.cond, c.what]), [[true, 'the secondary side bar is left as the step found it, closed']], 'sideLeftAsFound: and checks that it is');
+  }
+  {
+    const { w, t, checks } = fakeWindow({ side: true });
+    await room.sideLeftAsFound(async (x) => { await x.call('return vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");'); })(t);
+    eq([w.side, w.commands.slice(1), checks.map((c) => c.cond)], [true, ['workbench.action.toggleAuxiliaryBar'], [true]],
+      'sideLeftAsFound: one that found it shown and closed it shows it again');
+  }
+  {
+    const { w, t, checks } = fakeWindow({ side: false });
+    await room.sideLeftAsFound(async () => {})(t);
+    eq([w.side, w.commands, checks.map((c) => c.cond)], [false, [], [true]], 'sideLeftAsFound: one that leaves the side bar alone runs no command');
+  }
+  {
+    const { w, t, checks } = fakeWindow({ side: false });
+    const run = room.sideLeftAsFound(async (x) => { await x.call('return vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar");'); throw new Error('the step failed'); });
+    const err = await run(t).then(() => '', (e) => e.message);
+    eq([err, w.side, checks.map((c) => c.cond)], ['the step failed', false, [true]], 'sideLeftAsFound: a step that fails on the way still leaves the side bar closed, and the failure goes on');
+  }
+  {
+    const { t, checks } = fakeWindow({ side: false });
+    t.call = async () => true;
+    const real = t.page.evaluate;
+    let shown = false;
+    t.page.evaluate = async (fn, arg) => (typeof arg === 'string' && arg.includes('auxiliarybar') ? shown : real(fn, arg));
+    await room.sideLeftAsFound(async () => { shown = true; })(t);
+    eq(checks.map((c) => [c.cond, c.data]), [[false, { found: 'closed', now: 'shown' }]], 'sideLeftAsFound: a side bar that will not close fails the check, saying how it was found and how it is');
+  }
+
+  // widthTo and laidOut
+  {
+    const { w, frame, t } = fakeWindow({ rebuild: true });
+    const got = await room.widthTo(t, () => frame(), 600);
+    eq([got.width, w.built > 1, w.painted], [600, true, 1], 'widthTo: given a function that finds the page again, it lands on the width while the page is built again, then waits for it to draw');
+  }
+  {
+    const { w, frame, t } = fakeWindow({ rebuild: true });
+    const got = await room.widthTo(t, frame(), 600);
+    eq(got.width, 0, 'widthTo: given the page itself, one built again gives no width rather than a wrong one');
+    eq(w.painted, 0, 'widthTo: and nothing is waited for to draw');
+  }
+  {
+    const { w, frame, lay, t } = fakeWindow();
+    const own = [];
+    const got = await room.widthTo(t, frame(), 500, { start: 0.3, least: 0.1, most: 0.6, layout: async (s) => { own.push(s); lay(s); } });
+    eq([got.width, own[0], w.commands], [500, 0.3, []], 'widthTo: it starts from the share given and lays out with the step\'s own layout only');
+    eq(got.share, own[own.length - 1], 'widthTo: and gives back the share that left the page that wide');
+  }
+  {
+    const { frame, lay, t } = fakeWindow({ area: 2000 });
+    const got = await room.widthTo(t, frame(), 100, { least: 0.1, layout: async (s) => lay(s) });
+    eq(got.tried[0].share, 0.1, 'widthTo: the share never under the least given');
+  }
+  {
+    const { w, frame, lay, t } = fakeWindow({ lag: 3 });
+    const got = await room.laidOut(t, frame(), async () => lay(0.5));
+    eq([got, w.page, w.painted], [543, 543, 1], 'laidOut: the width a step\'s own layout leaves, read once the frame has followed the group and the page the frame, not on the way');
+  }
+
+  // The step files.
+  const files = stepFiles(root);
+  /* Opens a conversation in the side bar of the step's window: by the command, or by focusing the chat's side bar view. */
+  const opens = (s) => /newConversationInSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus/.test(s);
+  const ownWindow = (s) => /await t\.open\(\)/.test(s) && !/newConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));
+  const puts = (s) => /sideLeftAsFound|sideKept|sideBarAway|closeAuxiliaryBar/.test(s);
+  eq(files.filter((f) => opens(f.text) && !ownWindow(f.text) && !puts(f.text)).map((f) => f.name), [],
+    'every step file but Codex\'s that opens a conversation in the side bar leaves the side bar as it found it');
+  const weak = [
+    ['reads the width as soon as it differs from the one before', /\b(?:n|fw|x|w|v) !== was\b|\.view !== before\b|width - before\) > 0\.5/],
+    ['reads the width as soon as it is near the share the group was given', /share \* area \* 0\.2|area \* share \* 0\.2|area \* share\) < 30/],
+    ['sleeps after a layout instead of waiting for it to be done', /await layout\([^\n]*\);\n\s*await sleep\(/],
+  ];
+  for (const [what, re] of weak) {
+    eq(files.filter((f) => /setEditorLayout/.test(f.text) && re.test(f.text)).map((f) => f.name), [], `no step file but Codex's that lays out the editor area ${what}`);
+  }
+};

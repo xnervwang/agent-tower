@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { DEEP, LONG, ODD, OUTSIDE, DONE } = require('../helper/stand-in-turns/tool-file-row');
+const { widthTo } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -110,16 +111,8 @@ async function run(t) {
   try {
     /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 3; i++) {
-      await layout(share);
-      await sleep(800);
-      await c.again();
-      const w = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js). */
+    await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), WIDTH, { most: 0.8, layout });
     await c.again();
     await c.send(`[turn:tool-file-row] ${outside}`);
     const ended = await c.ended(DONE);

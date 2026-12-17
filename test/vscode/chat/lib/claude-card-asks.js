@@ -28,6 +28,7 @@ const path = require('path');
 const fs = require('fs');
 const common = require('./t3-replies-common');
 const { STEPS3, STEPS5, LONG_NAME, OUTSIDE, DONE } = require('../helper/stand-in-turns/claude-card-asks');
+const room = require('./editor-room');
 
 const TAG = '[turn:claude-card-asks]';
 const THEMES = Object.freeze({ dark: ['Default Dark Modern', 'vscode-dark'], light: ['Default Light Modern', 'vscode-light'], hc: ['Default High Contrast', 'vscode-high-contrast'] });
@@ -119,7 +120,6 @@ async function run(t) {
   const { page, call, check, shot, until, folder } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const outside = path.join(path.dirname(folder), OUTSIDE);
   fs.mkdirSync(outside, { recursive: true });
   fs.writeFileSync(path.join(outside, 'note.txt'), 'outside\n');
@@ -128,19 +128,8 @@ async function run(t) {
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     /* The chat's group the share of the editor area that leaves its page about `width` pixels wide, an empty group
-       beside it; the page's width once the layout has taken. */
-    const widthTo = async (width) => {
-      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-      let share = area > 0 ? Math.min(0.85, Math.max(0.12, width / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        await layout(share);
-        w = await until(async () => { const x = await c.f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await c.f.evaluate(() => innerWidth);
-        if (Math.abs(w - width) <= 1) break;
-        share = Math.min(0.85, Math.max(0.12, share * width / w));
-      }
-      return w;
-    };
+       beside it; the page's width once the layout under it is done (lib/editor-room.js). */
+    const widthTo = async (width) => (await room.widthTo(t, c.f, width, { most: 0.85, least: 0.12 })).width;
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
     /* The open card once `ok(x)` holds of it (readAsk). */
     const cardWhen = async (ok) => (await until(async () => { const x = await c.f.evaluate(readAsk).catch(() => null); return x && ok(x) ? x : null; }, 20000, 200)) || c.f.evaluate(readAsk).catch(() => null);

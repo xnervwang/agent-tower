@@ -24,6 +24,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -158,14 +159,9 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("vscode.setEditorLayout", arg); return true;', SINGLE);
     await until(async () => (await f.evaluate(() => innerHeight)) > 200 || null, 10000, 200);
     box = await page.evaluate((s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null; }, EDITOR);
-    const area = box ? box.width : 0;
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 4; i++) {
-      await layout(share, 1);
-      const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-      if (Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* The chat's group the share of the editor area's width that leaves its page WIDTH wide, read once the layout under
+       the page is done (lib/editor-room.js). */
+    const { share } = await widthTo(t, f, WIDTH, { most: 0.8, layout: (s) => layout(s, 1) });
     await theme('Default Dark Modern');
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 

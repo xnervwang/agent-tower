@@ -7,18 +7,26 @@
  * A chat page laid out to a width for the window steps of test/vscode/chat/run.js, whatever the steps before it left
  * beside the editor area.
  *
- *   sideBarAway   A step that opened a conversation in the secondary side bar and closed only the conversation leaves
- *                 the side bar shown, a column of its own beside the editor area, about 300px of a window 1440px wide;
- *                 the share of the editor area a step works out for its page then cannot give it the width the step is
- *                 about. It closes the side bar while it is shown, once it is gone from the layout, and returns the
- *                 function that shows it again as it was.
+ *   sideKept      Whether the secondary side bar is shown as a step starts, and the function that leaves it so as the
+ *                 step ends: a step that opens a conversation in the side bar and closes only the conversation leaves
+ *                 the side bar shown, a column of its own beside the editor area, about 300px of a window 1440px wide,
+ *                 and every step after it that lays a page out to a width has that much less room.
+ *   sideLeftAsFound  A step's run() with the side bar left as sideKept() found it, and a check that it is.
+ *   sideBarAway   For a step about the editor area's room, the side bar a step before it left shown, all the same:
+ *                 it closes the side bar while it is shown, once it is gone from the layout, and returns the function
+ *                 that shows it again as it was.
  *   widthTo       The chat's group the share of the editor area that leaves page `f` `px` wide, an empty group beside
  *                 it. First, with the layout as the step found it, it takes how much narrower the page's webview frame
  *                 is than the editor group under it, the same in a window whatever the group's width. After each
  *                 layout it waits for the layout to be done: the frame that much narrower than the group, which VS
  *                 Code lays out as the command runs, and the page as wide as the frame; the share is worked out again
  *                 from those widths only, never from a frame that has not followed its group yet or a width the page
- *                 passes through. Returns the page's width at the end and the widths it was laid out to.
+ *                 passes through. Returns the page's width at the end, the share that left it so and the widths it was
+ *                 laid out to.
+ *   laidOut       Page `f`'s width once a change of the layout a step makes itself is done, read the same way.
+ * Both then wait for the page to draw two frames at that width, for what it lays out from the width itself.
+ *
+ * `f` is the page's frame, or a function that finds it again, for a step whose page can be built again meanwhile.
  */
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -31,17 +39,51 @@ const FRAME_SLACK = 0.5;
 const sideShown = (page) => page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent && a.getBoundingClientRect().width > 0; }, SIDE)
   .catch(() => false);
 
+/* The command that leaves the secondary side bar shown (`on`) or closed, from either. */
+const sideCommand = (on) => `await vscode.commands.executeCommand("${on ? 'workbench.action.toggleAuxiliaryBar' : 'workbench.action.closeAuxiliaryBar'}"); return true;`;
+
+/* t: { page, call, until }. The function resolves to whether the side bar is as the step found it; `was` is how. */
+async function sideKept({ page, call, until }) {
+  const was = await sideShown(page);
+  const put = async () => {
+    if ((await sideShown(page)) !== was) {
+      await call(sideCommand(was)).catch(() => {});
+      await until(async () => ((await sideShown(page)) === was) || null, 10000, 100);
+    }
+    return (await sideShown(page)) === was;
+  };
+  put.was = was;
+  return put;
+}
+
+/* Step `run` (t: { page, call, check, until }) that leaves the secondary side bar as it found it, however it ends. */
+function sideLeftAsFound(run) {
+  return async (t) => {
+    const put = await sideKept(t);
+    try {
+      return await run(t);
+    } finally {
+      const kept = await put();
+      const now = (await sideShown(t.page)) ? 'shown' : 'closed';
+      t.check(kept, `the secondary side bar is left as the step found it, ${put.was ? 'shown' : 'closed'}`, { found: put.was ? 'shown' : 'closed', now });
+    }
+  };
+}
+
 /* t: { page, call, until } */
 async function sideBarAway({ page, call, until }) {
   if (!(await sideShown(page))) return async () => {};
-  await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;');
+  await call(sideCommand(false));
   await until(async () => !(await sideShown(page)) || null, 10000, 100);
   return async () => {
     if (await sideShown(page)) return;
-    await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
+    await call(sideCommand(true)).catch(() => {});
     await until(async () => (await sideShown(page)) || null, 10000, 100);
   };
 }
+
+/* The page's frame now: `f` itself, or what the function `f` finds. */
+const frameNow = async (f) => (typeof f === 'function' ? f() : f);
 
 /* The window's element of the webview frame page `f` is in: the frame under the window's own. */
 async function frameElementOf(f) {
@@ -63,11 +105,13 @@ function groupWidthAt(box) {
 
 /* Page `f`'s webview frame, the editor group under it and the page's own width, read once. */
 async function widthsOf({ page }, f) {
-  const el = await frameElementOf(f).catch(() => null);
+  const fr = await frameNow(f).catch(() => null);
+  if (!fr) return null;
+  const el = await frameElementOf(fr).catch(() => null);
   const box = el ? await el.boundingBox().catch(() => null) : null;
   if (!box || box.width <= 0) return null;
   const group = await page.evaluate(groupWidthAt, box).catch(() => 0);
-  const w = await f.evaluate(() => innerWidth).catch(() => 0);
+  const w = await fr.evaluate(() => innerWidth).catch(() => 0);
   return group > 0 && w > 0 ? { frame: box.width, group, page: w } : null;
 }
 
@@ -87,25 +131,53 @@ async function settledWidth(t, f, inset, ms = 10000) {
   return x ? x.page : 0;
 }
 
-/* t: { page, call, until }; `most` the largest share the chat's group may take. */
-async function widthTo(t, f, px, { most = 0.9, tries = 5 } = {}) {
+/* Two of page `f`'s frames drawn at the width it has now, so that what the page lays out from that width (a
+   ResizeObserver's callback, a requestAnimationFrame) is done before the step reads it; at most a second where the
+   page draws no frame, as one hidden behind another does not. */
+async function painted(f) {
+  const fr = await frameNow(f).catch(() => null);
+  if (!fr) return;
+  await fr.evaluate(() => new Promise((done) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => done(true)));
+    setTimeout(() => done(false), 1000);
+  })).catch(() => {});
+}
+
+/* The chat's group `left` of the editor area, an empty group beside it. */
+const splitAt = (call) => (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+
+/* t: { page, call, until }; `most` and `least` the largest and smallest share the chat's group may take, `start` the
+   share to try first, `layout` what lays the chat's group out to a share where splitAt() is not the step's layout. */
+async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 0, layout = null } = {}) {
   const { page, call } = t;
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const lay = layout || splitAt(call);
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-  const bound = (s) => Math.min(most, Math.max(0.15, s));
-  let share = area > 0 ? bound(px / area) : 0.6;
+  const bound = (s) => Math.min(most, Math.max(least, s));
+  let share = start > 0 ? bound(start) : area > 0 ? bound(px / area) : 0.6;
   let w = 0;
+  let used = share;
   const tried = [];
   const inset = await frameInset(t, f);
-  if (inset === null) return { width: 0, area, tried };
+  if (inset === null) return { width: 0, area, share: used, tried };
   for (let i = 0; i < tries; i++) {
-    await layout(share);
+    used = share;
+    await lay(share);
     w = await settledWidth(t, f, inset);
     tried.push({ share: Math.round(share * 10000) / 10000, page: w });
     if (!w || Math.abs(w - px) < PAGE_SLACK) break;
     share = bound(share + (px - w) / (area || 1));
   }
-  return { width: w, area, inset, tried };
+  if (w) await painted(f);
+  return { width: w, area, inset, share: used, tried };
 }
 
-module.exports = { sideBarAway, sideShown, widthTo, settledWidth };
+/* t: { page, call, until }; `act` the step's change of the layout. Page `f`'s width once it is done, or 0. */
+async function laidOut(t, f, act, ms = 10000) {
+  const inset = await frameInset(t, f);
+  await act();
+  const w = inset === null ? 0 : await settledWidth(t, f, inset, ms);
+  if (w) await painted(f);
+  return w;
+}
+
+module.exports = { sideKept, sideLeftAsFound, sideBarAway, sideShown, widthTo, laidOut, settledWidth };

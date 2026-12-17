@@ -63,6 +63,7 @@ function readArrow() {
 }
 
 const SP = require('./screen-px');
+const { laidOut } = require('./editor-room');
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
@@ -135,9 +136,10 @@ async function run(t) {
     const margin = first.innerWidth - first.card;
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, (WIDTH + margin) / area)) : 0.3;
+    /* Each time read once the layout under the page is done (lib/editor-room.js). */
     for (let i = 0; i < 6; i++) {
-      await layout(share);
-      const got = await until(async () => { const x = await f.evaluate(readArrow); return x && Math.abs(x.innerWidth - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(readArrow);
+      await laidOut(t, f, () => layout(share));
+      const got = await f.evaluate(readArrow);
       if (got && near(got.card, WIDTH)) break;
       share = Math.min(0.85, Math.max(0.1, share + (WIDTH - (got ? got.card : 0)) / area));
     }
