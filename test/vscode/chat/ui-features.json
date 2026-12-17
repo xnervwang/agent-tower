@@ -1215,4 +1215,6 @@
   "steps": ["cx-subrow"], "looks": ["cx-subrow-open"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-card-fold-narrow", "what": "On a Codex page the open request's fold button stays at the right end of the title's first line however narrow the card, as on the Claude Code panel: at 262 and 400 pixels wide it is centred on the first line of \"Allow this command?\" and the title has no line of its own for it.",
   "steps": ["cx-cardfold"], "looks": ["cx-cardfold-01-262"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-review-prompt", "what": "A code review on a Codex page, in a tab and in the side bar, as Codex's own page draws it: the prompt Codex wrote for the review is drawn as a message of yours is, with the box, type, room and colours of your own message and its time on its first line, in place of the review's line across the log; under it one line, Worked, with a chevron, folds the review's work away, a click opening it on that work and a second folding it again, and the review's reply comes after it (held by the unit check chat/test/ui/codex-panel-cxreview.test.js)",
+  "steps": ["cx-cxreview"], "looks": ["cx-cxreview-01-folded", "cx-cxreview-02-side"], "settings": [], "commands": [], "views": [] }
 ]

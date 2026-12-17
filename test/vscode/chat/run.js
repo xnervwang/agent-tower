@@ -4849,6 +4849,9 @@ async function main() {
     /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
        (lib/cx-cardfold.js). */
     if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A code review on a Codex page, in a tab and in the side bar: its prompt drawn as a message of yours, and the review's
+       work folded into Worked under it, on the stand-in app-server (lib/cx-cxreview.js). */
+    if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
