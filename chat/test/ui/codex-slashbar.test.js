@@ -218,7 +218,8 @@ test('Reasoning is listed for a sign-in that takes an OpenAI account, its descri
   assert.ok(row.querySelector('.codicon-chevron-right'), 'a list of its own');
   assert.equal(p.chrome.slashPick({ name: 'reasoning', page: true }), true);
   const items = p.pops()[0].querySelectorAll('.cx-pop-item');
-  assert.deepEqual(items.map((b) => [b.querySelector('.cx-pop-name').textContent, !!b.querySelector('.codicon-check')]), [['Light', false], ['Medium', true], ['High', false]]);
+  assert.deepEqual(items.map((b) => [b.querySelector('.cx-pop-name').textContent, !!b.querySelector('.cx-pop-tick')]), [['Light', false], ['Medium', true], ['High', false]],
+    'the effort in use has Codex\'s check (codex-panel-cx101icons3.test.js)');
   items[2].click();
   assert.deepEqual(p.sent.pop(), { type: 'setOption', id: 'effort', value: 'high' });
 }));

@@ -7,7 +7,8 @@
  * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
  * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-safety, cx-cx101toolbar) and for
  * chat/test/ui/codex-panel-cx101icon.test.js, codex-panel-cx101icon2.test.js, codex-panel-cx101goalbar.test.js,
- * codex-panel-cx101messages.test.js, codex-panel-cx101timeline.test.js and codex-panel-cx101toolbar.test.js: each one's
+ * codex-panel-cx101messages.test.js, codex-panel-cx101timeline.test.js, codex-panel-cx101toolbar.test.js and
+ * codex-panel-cx101icons3.test.js: each one's
  * frame (viewBox),
  * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
  * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
@@ -64,6 +65,10 @@ const OFFICIAL = Object.freeze({
   ideContext: Object.freeze({ viewBox: '0 0 16 16', paths: 5, digest: 'e7f97ae1dd37ca31' }),
   planMode: Object.freeze({ viewBox: '0 0 16 16', paths: 6, digest: '664ab93110bcf5a2' }),
   goalMode: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: 'e8a0a9e99aceba1e' }),
+  /* Work in's Local row: its laptop, 16px (its check is the approval menu's, `tick`). */
+  laptop: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '86bd1ce589c4d599' }),
+  /* Reasoning's list: the check of the effort in use, Codex's medium one, 16px. */
+  reasoningTick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '8302b69d9a7ec991' }),
 });
 /* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
 const GOAL_KEYS = Object.freeze({ clear: 'goalClear', pause: 'goalPause', resume: 'goalResume', edit: 'goalEdit' });
