@@ -4970,6 +4970,9 @@ async function main() {
        actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
        another app (lib/cx-cx101shared.js). */
     if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex page's approval mode menu with Codex's rings, shadow and blur, Full access asked in the page with Codex's
+       dialog, and Codex's hover the other way round in a light theme (lib/cx-cx101menu.js). */
+    if (!real && step('cx-cx101menu')) await require('./lib/cx-cx101menu').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
