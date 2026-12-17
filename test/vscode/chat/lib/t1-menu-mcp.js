@@ -154,6 +154,7 @@ function readCustomize() {
     firstHead: firstHead ? getComputedStyle(firstHead).marginTop : null,
     rules,
     add: add ? { ...at(add), padding: getComputedStyle(add).padding } : null,
+    groups: box.querySelectorAll('.cl-hook-group').length,
     tabs: tabs ? { position: getComputedStyle(tabs).position, width: tabs.getBoundingClientRect().width, inner: c.clientWidth - parseFloat(ccs.paddingLeft) - parseFloat(ccs.paddingRight) } : null,
     text: box.innerText.slice(0, 300),
   };
@@ -273,7 +274,8 @@ async function run(t) {
     for (const [cmd, kind] of [['/permissions', 'permissions'], ['/memory', 'memory'], ['/hooks', 'hooks'], ['/plugin', 'plugins']]) {
       await f.fill('#input', cmd);
       await f.press('#input', 'Enter');
-      const ready = (x) => x.open && x.drawn && x.kind === kind && (kind !== 'plugins' || !/Loading/.test(x.text));
+      /* Each once what fills it has come: Hooks with the stand-in's hook listed (its Add hook then in the title bar). */
+      const ready = (x) => x.open && x.drawn && x.kind === kind && (kind !== 'plugins' || !/Loading/.test(x.text)) && (kind !== 'hooks' || !!x.add || x.groups > 0);
       const x = await until(async () => { const y = await f.evaluate(readCustomize); return ready(y) ? y : null; }, 20000, 300);
       if (!check(!!x, `${cmd} opens its dialog`, x || await f.evaluate(readCustomize))) continue;
       check(nearPx(x.inner.left, 16) && nearPx(x.inner.right, 16), `${cmd}: the words of what the dialog holds are 16px inside its border at either side, as the panel's`, x.inner);
