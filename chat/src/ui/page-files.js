@@ -222,6 +222,8 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The name of a slash command you sent in the command font (chat.js userWords). */
+  ['media', 'claude-sent-command.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

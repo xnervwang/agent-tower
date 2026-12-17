@@ -8089,7 +8089,17 @@
     }
     const out = [];
     let at = 0;
+    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it
+       (page-extras.js sentCommandName, claude-sent-command.css). */
+    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands]) : '';
+    if (cmd) {
+      const name = el('span', 'sent-cmd', cmd);
+      name.dataset.commandName = cmd.slice(1);
+      out.push(name);
+      at = cmd.length;
+    }
     for (const m of marks) {
+      if (m.start < at) continue;
       if (m.start > at) out.push(document.createTextNode(s.slice(at, m.start)));
       out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
       at = m.end;

@@ -103,5 +103,17 @@
     return !!it && it.page === true && it.name === 'fork' && typeof it.run === 'function' && agent !== 'Codex';
   }
 
-  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked };
+  /* The "/name" a message of yours starts with when `name` is one of the commands in `lists` (the agent's and the
+     page's, each [{ name }]) and a space or the end follows it, as Claude Code's panel draws that name of a sent slash
+     command in its command font; '' for any other message. */
+  function sentCommandName(text, lists) {
+    const m = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/.exec(String(text == null ? '' : text));
+    if (!m) return '';
+    const name = m[1].toLowerCase();
+    const known = (Array.isArray(lists) ? lists : []).some((list) => (Array.isArray(list) ? list : [])
+      .some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === name));
+    return known ? m[0] : '';
+  }
+
+  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName };
 }));
