@@ -8568,6 +8568,12 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
+/* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
+   (chat.js thoughtModelInto), break after the "·" that follows each part too. */
+details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
+  content: '\200b';
+  white-space: normal;
+}
 /* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
    (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
    dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
