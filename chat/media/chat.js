@@ -13670,12 +13670,12 @@
   function closeMenu() {
     const was = menu;
     menu = null;
-    slashAsked = false;
     clearTimeout(fileTimer);
     /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
     if (was && was.filter) was.filter.closed();
     menuEl.hidden = true;
     menuEl.replaceChildren();
+    slashAsked = false;
     delete menuEl.dataset.kind;
     delete menuEl.dataset.words;
   }
