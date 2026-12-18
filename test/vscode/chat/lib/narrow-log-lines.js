@@ -109,6 +109,10 @@ function narrowLog() {
     const caret = sm.querySelector('.thought-caret');
     const time = sm.querySelector(':scope > .time');
     const mid = (n) => { const b = [...n.getClientRects()].pop(); return b ? b.top + b.height / 2 : 0; };
+    /* The room between the time and the words where the two are on one line, none where they are not. */
+    const tb = time && shown(time) ? [...time.getClientRects()].pop() : null;
+    const lb = label ? [...label.getClientRects()][0] : null;
+    const timeGap = tb && lb && Math.abs((tb.top + tb.height / 2) - (lb.top + lb.height / 2)) < 6 ? Math.round((lb.left - tb.right) * 10) / 10 : null;
     /* Where the row's parts start: its content box's left edge, and the left of each line its parts are on. */
     const sc = getComputedStyle(sm);
     const edge = sm.getBoundingClientRect().left + parseFloat(sc.borderLeftWidth) + parseFloat(sc.paddingLeft);
@@ -116,7 +120,7 @@ function narrowLog() {
     for (const x of rects(parts)) { const k = Math.round(x.top + x.height / 2); starts.set(k, Math.min(starts.has(k) ? starts.get(k) : Infinity, x.left)); }
     return { ...reach(rects(parts)), lines: lines(rects(parts)), label: label ? label.textContent : '', elapsed: shown(sm.querySelector('.elapsed')),
       model: (sm.querySelector('.call-figures') || {}).textContent || '', modelShown: shown(sm.querySelector('.call-figures')), together: !caret || Math.abs(mid(caret) - mid(label)) < 6,
-      time: time && time.textContent ? time.textContent : '', timeShown: shown(time), edge: Math.round(edge * 10) / 10,
+      time: time && time.textContent ? time.textContent : '', timeShown: shown(time), timeGap, edge: Math.round(edge * 10) / 10,
       starts: [...starts.entries()].sort((a, b) => a[0] - b[0]).map((e) => Math.round(e[1] * 10) / 10) };
   });
   /* Each call's time line: how far its parts reach, on how many lines, and whether each part of its figures is on one. */
@@ -170,7 +174,7 @@ async function run(t) {
         const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
         return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
       },
-      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row on one line: its grey time, then Thought for 3s and its arrow, with no delay, no model and no "·" after the time, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time and no model, Thought for 2s with its arrow starting at the row\'s left edge with no gap before it, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row on one line: its grey time, a space, then Thought for 3s and its arrow, the time not touching the words, with no delay, no model and no "·" after the time, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time and no model, Thought for 2s with its arrow starting at the row\'s left edge with no gap before it, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
     { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
       open: async () => {
         const c = await t3.open(t, 'narrow-log');
@@ -219,8 +223,8 @@ async function run(t) {
         : `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
     /* A Codex page's row leaves out its model in so narrow a log, as the time line under its reply does: no "·" is left to
        end a line, and the row keeps to one line. */
-    if (p.engine === 'codex') check(!!row && row.lines === 1 && !row.modelShown && row.timeShown && row.together && /^Thought for 3s$/.test(row.label),
-      'on the Codex page the thinking row leaves out its model, as the time line under the reply does, and keeps to one line: its time, then Thought for 3s with its arrow', row);
+    if (p.engine === 'codex') check(!!row && row.lines === 1 && !row.modelShown && row.timeShown && row.timeGap !== null && row.timeGap >= 4 && row.together && /^Thought for 3s$/.test(row.label),
+      'on the Codex page the thinking row leaves out its model, as the time line under the reply does, and keeps to one line: its time, room, then Thought for 3s with its arrow', row);
     else check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
     /* The row with no time: its first part is its model, at the row's left edge, where the words of a row that wraps
        start; with room kept for a time, the model would start that room in and its words under it at the edge. */
