@@ -802,8 +802,11 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again. A live one carries
- *                    the time it came as `at` (see `at`).
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode, which
+ *                    does not say how long the model thought, gives a live thought's `durationMs` the same way, on a
+ *                    reasoning event without words before the event that ends it, and a replayed one's on the event
+ *                    itself, from the times of its reasoning part in OpenCode's export. A live one carries the time it
+ *                    came as `at` (see `at`).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for

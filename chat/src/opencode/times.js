@@ -13,7 +13,9 @@
  * 1.x exports { info, messages: [{ info: { id, role, time }, parts: [{ id, type, callID?, time?, state: { time } }] }] }.
  * An assistant message carries `cost` (USD) and `tokens` { input, output, reasoning, cache: { read, write } } in both.
  * Replayed chunks name the message they belong to (2.x `msg_X`, `msg_X:reasoning:0`; 1.x a message or a part id) and
- * tool calls their call id, which is what the lookup is keyed by.
+ * tool calls their call id, which is what the lookup is keyed by. A reasoning part has its own `time` { created,
+ * completed } (start and end on 1.x), how long the model thought; 2.x numbers a message's reasoning parts among
+ * themselves, from 0, in the `:reasoning:<n>` of their chunks.
  *
  * The model an assistant message came from is 2.x's `model` { id, providerID, variant } and 1.x's `providerID`,
  * `modelID` and `variant`, the variant being the effort chosen ('default' for none). How a turn ended is 2.x's `idle`
@@ -60,10 +62,12 @@ function usedOf(tokens) {
 /*
  * { messages: Map<id, { created, done }>, calls: Map<call id, { created, done }>, users: [{ id, text, at }],
  *   assistants: Map<id, { id, order, cost, tokens, model, effort, error }>, owners: Map<part id, message id>,
- *   callOwners: Map<call id, message id>, after: Map<user id, [assistant id]>, ends: Map<user id, { outcome, error }> }
- * from an export, or null when it is not one. `after` lists the assistant messages between a user message and the
- * next, `ends` the last idle message between them (2.x), and an assistant's `error` is errorOf() its error, null when
- * it has none.
+ *   callOwners: Map<call id, message id>, thoughts: Map<chunk id, { created, done }>, after: Map<user id,
+ *   [assistant id]>, ends: Map<user id, { outcome, error }> } from an export, or null when it is not one. `thoughts`
+ * holds the reasoning parts that say when they started and ended, under the id their chunks name (2.x
+ * `<message>:reasoning:<n>`, or the part's own id). `after` lists the assistant messages between a user message and
+ * the next, `ends` the last idle message between them (2.x), and an assistant's `error` is errorOf() its error, null
+ * when it has none.
  */
 function lookupOf(exported) {
   const list = exported && Array.isArray(exported.messages) ? exported.messages : null;
@@ -74,6 +78,7 @@ function lookupOf(exported) {
   const assistants = new Map();
   const owners = new Map();
   const callOwners = new Map();
+  const thoughts = new Map();
   const after = new Map();
   const ends = new Map();
   let lastUser = '';
@@ -87,9 +92,17 @@ function lookupOf(exported) {
     const own = span(info.time);
     if (id) messages.set(id, own);
     const parts = Array.isArray(m.parts) ? m.parts : Array.isArray(m.content) ? m.content : [];
+    let reasoning = 0;
     for (const p of parts) {
       if (!p || typeof p !== 'object') continue;
       const t = span(p.time || (p.state && p.state.time));
+      if (p.type === 'reasoning') {
+        const n = reasoning++;
+        if (t.created && t.done >= t.created) {
+          if (id) thoughts.set(`${id}:reasoning:${n}`, t);
+          if (typeof p.id === 'string' && p.id) thoughts.set(p.id, t);
+        }
+      }
       const at = { created: t.created || own.created, done: t.done || own.done };
       if (typeof p.id === 'string' && p.id && p.type !== 'tool') messages.set(p.id, at);
       if (typeof p.id === 'string' && p.id && id) owners.set(p.id, id);
@@ -114,7 +127,7 @@ function lookupOf(exported) {
       users.push({ id, text, at: own.created });
     }
   }
-  return { messages, calls, users, assistants, owners, callOwners, after, ends };
+  return { messages, calls, users, assistants, owners, callOwners, thoughts, after, ends };
 }
 
 /*
@@ -187,7 +200,11 @@ function fillTurns(events, metas, lookup) {
  * { mid, call }. A user message names its own id (messageId); a turn starts when its user message was written and ends
  * when the last reply it holds was completed; text and reasoning take their message's time, tool calls their own, and
  * no event is dated earlier than the one before it.
- * Events that cannot be placed keep the time of the one before (src/host/history.js). Returns a new array.
+ * Events that cannot be placed keep the time of the one before (src/host/history.js). A reasoning event whose part
+ * says when it started and ended gets `durationMs`, how long the model thought, as a live one's thought is timed
+ * (mapper.js): from the start of the first part of the thinking row it is part of (the reasoning events right before
+ * it of the same reply) to the end of its own, so that the row says "Thought for Ns" as it did live. Returns a new
+ * array.
  */
 function fillTimes(events, metas, lookup) {
   if (!lookup || !Array.isArray(events)) return Array.isArray(events) ? events.slice() : [];
@@ -201,9 +218,20 @@ function fillTimes(events, metas, lookup) {
   const place = (ev, at) => {
     if (at) { ev.at = Math.max(at, cur); cur = ev.at; } else if (cur && 'at' in ev) ev.at = cur;
   };
+  const thoughts = lookup.thoughts || new Map();
+  /* When the thinking row the reasoning events so far belong to began, and the reply it is of; null for none. */
+  let row = null;
   for (let i = 0; i < out.length; i++) {
     const ev = out[i];
     const meta = (metas && metas[i]) || {};
+    if (ev.type === 'reasoning' && ev.delta) {
+      const reply = typeof ev.replyId === 'string' ? ev.replyId : '';
+      const prev = out[i - 1];
+      const same = !!row && !!prev && prev.type === 'reasoning' && (!reply || !row.reply || reply === row.reply);
+      const part = typeof meta.mid === 'string' ? thoughts.get(meta.mid) : null;
+      if (!same) row = part ? { from: part.created, reply } : null;
+      if (row && part) ev.durationMs = Math.max(0, Math.round(part.done - row.from));
+    } else row = null;
     if (ev.type === 'turnStart') { start = i; lastDone = 0; place(ev, 0); continue; }
     if (ev.type === 'userMessage') {
       const t = msg(ev.messageId);
