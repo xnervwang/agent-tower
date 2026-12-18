@@ -768,18 +768,24 @@
      above where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from
      another conversation, whose sender's name is over its box, or else its box's `top`), or for the last message,
      `below` above the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects`
-     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. */
+     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message.
+     A box at most PIN_SNAP taller than the pin is as tall as it: in a zoomed window the box's edges and the pin's land
+     on screen pixels apart, which can leave the box a screen pixel taller than the pin showing the same words, and a
+     screen pixel is up to 2 CSS pixels (a zoom of 0.5). */
+  const PIN_SNAP = 2;
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
-    /* A box less than half a pixel past the pin is not past it: with half-pixel line heights, a scroll to put a box
-       where the pin stands, as a jump to it does, can leave it half a pixel over. */
-    const past = top - 0.5;
+    /* A box past the pin by no more than the rounding of its place is not past it. A jump to your message leaves its box
+       no higher than where the pin stands (landClear), so a box past it by any more has been scrolled past it: in a
+       zoomed window, where the log scrolls by whole screen pixels, a scroll of a CSS pixel can leave it only a fraction
+       of a pixel past. */
+    const past = top - 0.05;
     const out = pinPast(list, n, (r) => r.top < past);
     if (!out) return null;
     const [at, box] = out;
     const room = typeof height === 'function' ? height(at) : height;
-    if (box.bottom >= past + room) return null;
+    if (box.bottom >= past + room + PIN_SNAP) return null;
     const next = pinShown(list, at + 1, 1, n - 1);
     const end = next ? undefined : list.end(at);
     if (!next && typeof end !== 'number') return { index: at, up: 0 };
@@ -2782,16 +2788,44 @@
     const m = ERROR_HEAD.exec(s);
     return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
   }
+  /* `text` as its runs of words and its web addresses, each { text } or { text, href }, as Codex's own page links an
+     address in a turn's error: an http or https address up to the next space, quote or angle bracket, the stops that
+     end a sentence and a closing bracket it does not open left after it. */
+  const WEB_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+  function webRuns(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    let at = 0;
+    for (const m of s.matchAll(WEB_IN_TEXT)) {
+      let url = m[0];
+      for (;;) {
+        const cut = url.replace(/[.,;:!?]+$/, '');
+        const last = cut.slice(-1);
+        const open = { ')': '(', ']': '[', '}': '{' }[last];
+        const kept = open && cut.split(open).length <= cut.split(last).length - 1 ? cut.slice(0, -1) : cut;
+        if (kept === url) break;
+        url = kept;
+      }
+      if (!webAddress(url)) continue;
+      if (m.index > at) out.push({ text: s.slice(at, m.index) });
+      out.push({ text: url, href: url });
+      at = m.index + url.length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at) });
+    return out;
+  }
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
-     answering). None for an error the user has to change something else for. */
+     answering). None for an error the user has to change something else for. A Codex turn's error has no `cause`: the
+     Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js paintRetry), and no second
+     button for the same thing here. */
   const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
   function errorWays(item) {
     const it = item && typeof item === 'object' ? item : {};
     const words = String(it.text || '');
     if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
-    if (it.cause === 'unavailable' || it.errorKind === 'serverBusy') return ['again'];
+    if (it.cause === 'unavailable') return ['again'];
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
@@ -2817,7 +2851,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -3316,8 +3350,8 @@
      one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
      childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
      until then the page starts from what an older saved state held (C.savedSubagentView). */
-  /* A page that opens in place of another page of its conversation (a new conversation's tab opened again under its title
-     after a reload, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
+  /* A page that opens in place of another page of its conversation (a tab opened again under its conversation's title
+     before VS Code 1.106, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
      extension gives it (data-views, src/ui/views-carry.js). The page tells the extension what it keeps ('viewsKept'),
      now and with each change (keep). */
   const kept = (() => {
@@ -3566,6 +3600,9 @@
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
+  /* What the page clears at the message box once it is sent its whole view again: the cards docked over the box, the
+     states of the request cards, and the rail (reset-dock.js). */
+  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
@@ -5902,6 +5939,44 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
+  /* A folded message's words never scroll inside its fold. The wheel cannot scroll them, but the focus moving into them
+     or a script bringing them into view can, which would leave the message's first line cut at the top of its box and
+     its start and time out of sight. Such a scroll opens the message instead, as the page's own find opens one for a
+     match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by what opening
+     it moved them as far as the message's top stays in sight below the log's scroll padding (the pinned message's
+     room); when the words the fold showed are then not all in sight, in the opened box (which scrolls when it is
+     taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where they were.
+     The scroll comes as a scroll event of the fold, before the frame is drawn, so the fold is never drawn scrolled. */
+  function openScrolledFold(clip) {
+    const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
+    const by = clip.scrollTop;
+    if (!entry || entry.clip !== clip || by <= 0) return;
+    const was = clip.getBoundingClientRect().top - by;
+    const shown = clip.clientHeight;
+    entry.unfolded = true;
+    paintFold(entry);
+    let off = clip.getBoundingClientRect().top - was;
+    const box = entry.box;
+    if (box && off > 0) {
+      const l = log.getBoundingClientRect();
+      const room = box.getBoundingClientRect().top - l.top - (parseFloat(log.style.scrollPaddingTop) || 0);
+      const lift = Math.min(off, Math.max(0, Math.floor(room)));
+      if (lift > 0) { const from = log.scrollTop; log.scrollTop = from + lift; off -= log.scrollTop - from; }
+      const b = box.getBoundingClientRect(), c = clip.getBoundingClientRect();
+      const foot = Math.min(b.bottom, l.bottom - (parseFloat(log.style.scrollPaddingBottom) || 0));
+      if (c.top + by + shown <= foot + 0.5) off = 0;
+    }
+    if (box && off > 0 && box.scrollHeight > box.clientHeight + 1) {
+      const from = box.scrollTop;
+      box.scrollTop = from + off;
+      off -= box.scrollTop - from;
+    }
+    if (Math.abs(off) >= 0.5) log.scrollTop += off;
+  }
+  log.addEventListener('scroll', (e) => {
+    const clip = e.target;
+    if (clip !== log && clip.classList && clip.classList.contains('fold-clip') && clip.classList.contains('folded')) openScrolledFold(clip);
+  }, true);
   /* Show more or Show less, its words and the Claude Code panel's caret in lines (thoughtCaret), turned up on Show less
      (claude-own-message.css), on every page. */
   function foldButton(entry, cls, text) {
@@ -5948,6 +6023,9 @@
     const full = height + hidden * line;
     const long = P.folds(full, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
+    /* Opened, a fold drops what it was scrolled by first: the browser keeps it while the fold is open and gives it back
+       when it folds again, where the message would then open again by itself (openScrolledFold). */
+    if (!folded && entry.clip.classList.contains('folded') && entry.clip.scrollTop) entry.clip.scrollTop = 0;
     entry.clip.classList.toggle('folded', folded);
     entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
     const max = folded ? `${foldAt * line}px` : '';
@@ -6852,8 +6930,8 @@
     entry.el.classList.add('turn-error', 'tl', 'state-error');
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
-    put(entry.fail.lead, said.head);
-    put(entry.fail.rest, said.rest);
+    linksIn(entry.fail.lead, said.head);
+    linksIn(entry.fail.rest, said.rest);
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
@@ -6862,6 +6940,17 @@
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
+  /* Sets `node` to `text` with each web address in it a link (P.webRuns), which opens as the log's links do, when the
+     text differs from what it holds. */
+  function linksIn(node, text) {
+    if (node.textContent === text) return;
+    node.replaceChildren(...P.webRuns(text).map((r) => {
+      if (!r.href) return document.createTextNode(r.text);
+      const a = el('a', 'error-link', r.text);
+      a.href = r.href;
+      return a;
+    }));
+  }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
      while the conversation is idle, and Show Logs. */
   function errorActions(item) {
@@ -9594,7 +9683,7 @@
     }
     if (item.hidden === true) entry.el.hidden = true;
     if (CT) CT.paintItem(entry, item);
-    else if (RO && (item.kind === 'permission' || item.kind === 'question')) RO.request(entry);
+    else if (RO && (item.kind === 'permission' || item.kind === 'question' || item.kind === 'dialog')) RO.request(entry);
     const share = C.subagentShare(item);
     const side = P.sideChanged(prev, item, entry.share, share);
     entry.share = share;
@@ -10080,10 +10169,11 @@
     }
   }
   /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
-     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. There a message you
-     typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
-     every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
-     screen reader is in use, as the panel reads it out as typed then. */
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. A message you typed
+     (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block, every
+     character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css), on every page: Codex's
+     own page draws a message's markdown too; not while a screen reader is in use, as the panel reads it out as typed
+     then. */
   /* Your messages drawn before the page knew the agent's commands, as in a conversation opened again in a new tab: each
      whose words start with one of them now has its name in the command font, as one drawn after they came has. */
   function nameSentCommands() {
@@ -10104,7 +10194,7 @@
        program recorded as a command (`recorded`) before the page knows its commands too (page-extras.js
        sentCommandName, claude-sent-command.css). */
     const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands], recorded) : '';
-    const shapes = UM && shaped && !cmd && AGENT !== 'Codex' && !document.body.classList.contains('vscode-using-screen-reader')
+    const shapes = UM && shaped && !cmd && !document.body.classList.contains('vscode-using-screen-reader')
       ? UM.shapes(s, X.panelKnows) : [];
     const inBlock = (m) => shapes.some((b) => b.shape === 'block' && m.start < b.end && b.start < m.end);
     const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true })).filter((m) => !inBlock(m));
@@ -11109,13 +11199,15 @@
     };
     let place = null;
     let pinTop = 0;
+    let below = 0;
     if (codex) {
       const i = P.pinIndex(rects, height);
       if (i >= 0) place = { index: i, up: 0 };
     } else {
       const css = getComputedStyle(pinEl);
       pinTop = parseFloat(css.top) || 0;
-      place = P.pinPlace(rects, height, pinTop, parseFloat(css.getPropertyValue('--pin-below')) || 0);
+      below = parseFloat(css.getPropertyValue('--pin-below')) || 0;
+      place = P.pinPlace(rects, height, pinTop, below);
     }
     if (!place) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
     const e = users[place.index];
@@ -11124,6 +11216,13 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* On a Claude Code or OpenCode page, what the browser brings into view in the log (the focus moving, a script's
+       scrollIntoView) lands under the room of the pin last shown, as it lands above the bottom bar (floatH), so that
+       the pin covers none of it. */
+    if (!codex) {
+      const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
+      if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
+    }
     /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
     const up = Math.round(place.up * 100) / 100;
     const shift = up > 0 ? `translateY(${-up}px)` : '';
@@ -11158,12 +11257,36 @@
       showStaged(undefined, row);
     }
     /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
-       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself. */
-    const at = AGENT !== 'Codex' && entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : 8;
+       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; another row, a
+       call's card or a reply, lands clear of the message pinned over its turn (clearOfPin). */
+    const at = AGENT === 'Codex' ? 8 : entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
-    holdAt(entry.el, at);
+    const own = AGENT !== 'Codex' && !!entry.item && entry.item.kind === 'user';
+    if (own) landClear(entry, at);
+    holdAt(entry.el, at, own ? () => landClear(entry, at) : null);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  }
+  /* How far below the log's top a row other than your message lands on a Claude Code or OpenCode page, so that the
+     message pinned once the row is 8px below the top covers none of the row's head: the pin's foot and the room it keeps
+     under it (--pin-below, claude-pin-place.css), or 8px when no message is pinned there. The log is left with the row
+     8px below its top. */
+  function clearOfPin(row) {
+    scrollLogTo(row, false, 8);
+    updatePin();
+    if (pinEl.hidden) return 8;
+    const below = parseFloat(getComputedStyle(pinEl).getPropertyValue('--pin-below')) || 0;
+    return Math.max(8, pinEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top + below);
+  }
+  /* Your message jumped to on a Claude Code or OpenCode page has its box no higher than `at`, where the pin stands, so
+     that it is not pinned over itself (pinPlace): a zoomed window scrolls by whole screen pixels, which can leave the
+     box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
+     more where that is not enough. */
+  function landClear(entry, at) {
+    const box = entry.box || entry.el;
+    const over = () => at - (box.getBoundingClientRect().top - log.getBoundingClientRect().top);
+    const q = 1 / (window.devicePixelRatio || 1);
+    for (let i = 0; i < 3 && over() > 0.05; i++) log.scrollTop -= over() + i * q;
   }
   /* A jump keeps its row where it put it for about a second: rows put
      back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
@@ -11172,7 +11295,7 @@
      the keys from the next tick on, since a jump made with a key starts while that key's event is still going. */
   const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;
   let landing = null;
-  function holdAt(el, at) {
+  function holdAt(el, at, after = null) {
     if (landing) landing();
     const placeOf = () => el.getBoundingClientRect().top - log.getBoundingClientRect().top;
     const want = placeOf();
@@ -11186,7 +11309,7 @@
     const tick = () => {
       if (landing !== stop) return;
       if (!el.isConnected || ++tries > LAND_TRIES) { stop(); return; }
-      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false, at); }
+      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false, at); if (after) after(); }
       timer = setTimeout(tick, LAND_MS);
     };
     landing = stop;
@@ -11999,6 +12122,17 @@
   const SUBS_NOTE = AGENT === 'Codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
+  /* The envelope after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
+     rather than as the emoji, which a machine without a colour emoji font shows as a box. */
+  function mapEnvelope() {
+    const box = el('span', 'map-env');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    box.append(svg);
+    return box;
+  }
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
   /* A Codex conversation's in words of its own, but for the background terminals, which have their own section. */
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
@@ -12346,7 +12480,7 @@
     const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
     const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
     if (e.source) c.type = 'button';
-    if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
+    if (e.unseen) c.querySelector('.map-line').append(mapEnvelope());
     if (e.source) {
       c.dataset.source = e.source;
       c.dataset.session = e.id;
@@ -13774,8 +13908,13 @@
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
-    statusEl.hidden = head.status === 'waiting' && !r;
+    /* On a Codex page a compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's
+       own page shows that row alone: no working line under it saying the same. */
+    const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
+    statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
+    /* Hidden, it keeps its marks until it shows again: the end of this function sets them then. */
+    if (compactRow) return;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
@@ -16912,9 +17051,9 @@
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   /* A row opened or closed moves the log away from its end, or back to it, with no scroll: a details row's toggle, a
-     call's row opened by a click. */
-  log.addEventListener('toggle', () => paintToBottom(), true);
-  log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
+     call's row opened by a click. It moves the rows under the pinned message too, which is placed again. */
+  log.addEventListener('toggle', () => { paintToBottom(); schedulePin(); }, true);
+  log.addEventListener('click', () => requestAnimationFrame(() => { paintToBottom(); schedulePin(); }));
   /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
      after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
      grew; the log comes back to its end with the next update, as when it grows by itself. */
@@ -17054,6 +17193,17 @@
      and the observer above reports nothing while the page is hidden. So a log that followed its end goes back to it
      as soon as the frame is resized, and the scroll event that comes after finds it at endTop and keeps following. */
   window.addEventListener('resize', () => { if (stick) scrollEnd(); });
+  /* A change of theme or of the page's fonts (VS Code's theme on the body, its variables on the page's root) lays the
+     rows out again with no scroll and no change of the log's size: a log at its end stays there, and the pinned message
+     is placed again, as after a resize, so that it is not left showing a message whose turn is no longer the one under
+     it. The page's own classes on the body are left out: what toggles them (Focus view, the subagent filter) keeps the
+     log's place itself. An image that comes in lays the rows out again too. */
+  if (typeof MutationObserver === 'function') {
+    const looks = new MutationObserver(() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); }));
+    looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    looks.observe(document.body, { attributes: true, attributeFilter: ['data-vscode-theme-id', 'data-vscode-theme-kind'] });
+  }
+  log.addEventListener('load', schedulePin, true);
 
   /* ---------- the plan bar ---------- */
 
@@ -17359,6 +17509,8 @@
       }
       heard = null;
       foldWatch.disconnect();
+      /* What the view before it put at the message box goes, before its rows are forgotten (reset-dock.js). */
+      if (resetDock) resetDock.before(m.items);
       nodes.clear();
       ordered.length = 0;
       userEntries.length = 0;
@@ -17368,7 +17520,6 @@
       toRender.clear();
       pace.clear();
       plainOpen.clear();
-      for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       staged.replaceChildren();
       focusLineOf.clear();
       scheduleSide();
@@ -17380,6 +17531,8 @@
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
+        /* The rail measured in the next frame, once the view is drawn where it is shown (reset-dock.js). */
+        if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
@@ -17544,6 +17697,8 @@
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
       input.value = text;
+      /* Pasted text cards a restored tab's draft held, given to the page of the tab put in its place. */
+      if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();
       paintSend();
       input.focus();

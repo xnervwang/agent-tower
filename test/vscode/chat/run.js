@@ -84,7 +84,12 @@
  * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
- * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
+ * A new conversation's page keeps what it kept for it across the first reload, its tab put under its title before its page is made (lib/views-first-reload.js).
+ * An OpenCode, a Claude Code and a Codex conversation's tabs, in front of two groups and behind, are put under their
+ * titles before their pages are made on the first reload, each page made once, never two tabs of a title, each group
+ * as it was; on the second the titles show from the first read (lib/reload-page-once.js).
+ * A conversation picked in the Recent sessions of a new conversation's page opens in that tab, on each agent's page
+ * (lib/recent-in-tab.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -4052,6 +4057,8 @@ async function main() {
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('reload-page-once')) await require('./lib/reload-page-once').run({ page, call, callNext: w.callNext, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, user: p.user, out: OUT });
+    if (!real && step('recent-in-tab')) await require('./lib/recent-in-tab').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5267,6 +5274,9 @@ async function main() {
        failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
        transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
+    /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
+       (lib/error-links.js). */
+    if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
@@ -5292,6 +5302,10 @@ async function main() {
     /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
        Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex page:
+       the pin placed again when a theme lays the rows out again, what is brought into view landing clear of it, nothing
+       showing past its round corners, and words past a fold brought into view opening the message (lib/pin-and-fold.js). */
+    if (!real && step('pin-and-fold')) await require('./lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5531,6 +5545,9 @@ async function main() {
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
+       while Codex has not answered the reads of the folder's settings (lib/cx-modelstart.js). */
+    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
        whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
@@ -5943,6 +5960,10 @@ async function main() {
        the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
        rail clear of the scrollbar and of the card (lib/rail-clear.js). */
     if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its
+       whole view again: a request answered, gone, still waiting or another conversation's, and the page reloaded while
+       the stand-in claude program's requests wait (lib/dock-reset.js). */
+    if (!real && step('dock-reset')) await require('./lib/dock-reset').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
        stand-in claude program (lib/claude-command-lifted.js). */
@@ -6002,6 +6023,9 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
+    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+       (lib/cc-probe.js). */
+    if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

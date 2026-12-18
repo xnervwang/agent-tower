@@ -84,7 +84,7 @@ test('the header shows the conversation\'s title, and Bookmarks opens the Bookma
   assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
     'a click on it is a click elsewhere that closes the list');
   assert.doesNotMatch(PAGE, /headHistory|headNew/, 'no Session history or New session in the header to wire');
-  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list leaves the closing to it');
+  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list is left to the button');
   assert.match(HISTORY, /box\.style\.top = top > 0 && \(recent \|\| where !== 'bottom'\) \? `\$\{top\}px` : '';/);
   assert.match(HISTORY, /where !== 'bottom' \? edgeAt : 0;/);
 });
@@ -118,7 +118,7 @@ test('the button back to the end shows once the log leaves its end, round over t
   assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
   assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
   assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
-  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => paintToBottom\(\), true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(paintToBottom\)\);/,
+  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/,
     'and again when a row opened or closed moves the log off its end with no scroll');
 });
 

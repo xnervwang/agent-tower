@@ -32,8 +32,10 @@
  *   OG9  the sound button of one OpenCode page turns agentTower.chat.chime, and with it the sound button of another
  *        OpenCode page and of a Claude Code page
  *   OG10 the page reloaded (Developer: Reload Webviews): the words left in its box are there from the first frame it is
- *        seen once it has painted, the box as tall on every such frame; a Pasted text and a picture in the box but not sent are gone, and the file
- *        open beside the conversation, which the pill's × left out of the message, goes with it again
+ *        seen once it has painted, the box as tall on every such frame; of a Pasted text and a picture in the box but
+ *        not sent, the Pasted text comes back as its card and the picture does not, as the draft keeps its Pasted text
+ *        cards and nothing else (media/chat.js restorePastes, as Claude Code's panel keeps a draft's long pastes); and
+ *        the file open beside the conversation, which the pill's × left out of the message, goes with it again
  *   OG11 the sidebar: a conversation opened from its home page, then another picked from its history list, each read
  *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js (the ones of what
  *        stays in place from its first paint on), and its log, once it has rows, keeping their place
@@ -178,6 +180,7 @@ function draftNow() {
   const att = document.getElementById('attachments');
   return { t: performance.now(), seen: !!body && getComputedStyle(body).visibility !== 'hidden', value: i ? i.value : null,
     input: vis(i) ? Math.round(i.getBoundingClientRect().height * 10) / 10 : null, chips: att ? [...att.children].filter(vis).length : 0,
+    pasted: att ? [...att.querySelectorAll('.att-pasted')].filter(vis).length : 0, images: att ? [...att.querySelectorAll('.att-image')].filter(vis).length : 0,
     pill: vis(pill) ? `${pill.className} ${pill.title}` : '', rows: log ? [...log.children].filter((n) => n.id !== 'status' && n.id !== 'queued' && vis(n)).length : -1,
     status: body ? body.dataset.status || '' : '' };
 }
@@ -317,20 +320,31 @@ async function run(t) {
      script reaches it until `shown(last)` has held for `after` ms, or `ms` went by: { f, samples, paint, opened }. The
      pages from before are marked, so that only a new one is read. */
   const recordNew = async (test, arg, go, src, readArg, shown, { ms = 60000, after = 1500 } = {}) => {
-    for (const f of page.frames()) await f.evaluate(() => { window.__gapsBefore = true; }).catch(() => {});
+    const before = new Set(page.frames());
+    for (const f of before) await f.evaluate(() => { window.__gapsBefore = true; }).catch(() => {});
     const t0 = Date.now();
     let found = null;
+    /* A frame that came or loaded a document since is tried at once and then on every turn; each of the window's other
+       frames, which a page built again in place may be, on every tenth: a turn over every frame of the window takes
+       long enough on a slower machine for the new page to have drawn its messages before it is reached. */
+    const fresh = new Set();
+    const tryFrame = async (f) => {
+      if (found) return;
+      try { if (await f.evaluate(test, arg)) found = found || f; } catch (_) { /* not ready, or gone */ }
+    };
+    const came = (f) => { fresh.add(f); tryFrame(f); };
+    page.on('frameattached', came);
+    page.on('framenavigated', came);
     const finder = (async () => {
-      while (!found && Date.now() - t0 < ms) {
-        for (const f of page.frames()) {
-          if (found) break;
-          try { if (await f.evaluate(test, arg)) found = f; } catch (_) { /* not ready, or gone */ }
-        }
+      for (let turn = 0; !found && Date.now() - t0 < ms; turn++) {
+        const all = page.frames();
+        const these = turn % 10 === 0 ? all : all.filter((f) => fresh.has(f) || !before.has(f));
+        for (const f of these) { if (found) break; await tryFrame(f); }
         if (!found) await sleep(5);
       }
     })();
     const opened = Promise.resolve().then(go).catch((e) => ({ error: String((e && e.message) || e) }));
-    await finder;
+    try { await finder; } finally { page.off('frameattached', came); page.off('framenavigated', came); }
     if (found) await found.evaluate(startWatch, [src, readArg, false]).catch(() => {});
     let at = 0;
     while (found && Date.now() - t0 < ms) {
@@ -763,7 +777,9 @@ async function run(t) {
       if (rec.f) a.f = rec.f;
       const pillBack = await until(async () => { const p = await pill(); return /ctx-file/.test(p) && p.includes(BESIDE) && !/\bdropped\b/.test(p) ? p : null; }, 10000);
       const last = lastOf(seen);
-      check(!!carded && !!imaged && before.chips >= 2 && !!last && last.chips === 0, 'a Pasted text and a picture in the box but not sent are gone once the page reloads', { before: before.chips, after: last && last.chips });
+      check(!!carded && !!imaged && before.pasted === 1 && before.images === 1 && !!last && last.pasted === 1 && last.images === 0 && last.chips === 1,
+        'of a Pasted text and a picture in the box but not sent, the Pasted text comes back as its card once the page reloads and the picture does not',
+        { before: before && { chips: before.chips, pasted: before.pasted, images: before.images }, after: last && { chips: last.chips, pasted: last.pasted, images: last.images } });
       check(!!dropped && !!pillBack, "the file open beside the conversation, which the pill's × left out of the message, goes with it again once the page reloads", { filePill, dropped, after: pillBack || await pill() });
       await a.f.fill('#input', '').catch(() => {});
       await call(`const u = vscode.Uri.file(arg).toString();

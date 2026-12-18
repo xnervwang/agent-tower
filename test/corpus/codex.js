@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The Codex part of the test corpus (test/corpus/generate.js): the conversations of plan.js written as Codex writes them
+ * The Codex part of the test corpus (test/corpus/generate.js): the conversations of plan.js as the files Codex keeps
  * under CODEX_HOME (<home>/.codex), which its app-server reads for thread/list, thread/read and thread/turns/list (the
  * calls src/engines/codex/session-list.js and history-read.js make). Checked against `codex app-server` 0.179: it
  * lists these threads from the rollouts alone, building its state database from them as it starts.
@@ -15,13 +15,13 @@
  *
  * A rollout is JSON lines { timestamp, type, payload }: session_meta first (id, cwd, originator, cli_version, source:
  * 'vscode' or 'cli' for a person's, 'exec' for `codex exec`, { subagent: { thread_spawn: { parent_thread_id, depth,
- * agent_nickname, agent_role } } } for a sub-agent), then for each turn turn_context, the task_started event, the user's
- * message as a response item and a user_message event, the model's reasoning, messages and calls (function_call and
- * function_call_output for shell, custom_tool_call for apply_patch), a token_count event and task_complete.
- * A compaction is a compacted item with its summary and the context_compacted event before the turn after it. A message
- * the user typed while a turn ran is a user message within that turn; what a Stop hook said after the reply is a
- * hook_prompt user message within the turn, followed by a short reply. A conversation never sent a message (shape
- * empty) is one Codex wrote when it was named before its first turn: its session_meta and its name.
+ * agent_nickname, agent_role } } } for a sub-agent), then for each turn turn_context, the task_started event, the
+ * user's message as a response item and a user_message event, the model's reasoning, messages and calls (function_call
+ * and function_call_output for shell, custom_tool_call for apply_patch), a token_count event and task_complete. A
+ * compaction is a compacted item with its summary and a context_compacted event, both just before the next turn. A
+ * message typed during a turn is a user message within that turn; what a Stop hook said after the reply is a
+ * hook_prompt user message within the turn, followed by a short reply. An empty conversation (shape empty), one named
+ * before its first turn, has only its session_meta and its name.
  */
 const fs = require('fs');
 const path = require('path');

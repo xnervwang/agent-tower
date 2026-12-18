@@ -164,9 +164,9 @@ module.exports = async ({ eq, tmp, root }) => {
       user(9001, SUMMARY, { isCompactSummary: true, isVisibleInTranscriptOnly: true }),
       user(9100, '<local-command-stdout>Compacted </local-command-stdout>', {}),
     ].join('\n') + '\n');
-    /* A short transcript opens whole, its compaction in it, as Claude Code's panel opens one. */
+    /* A short transcript is opened whole, compaction included, as Claude Code's panel does. */
     const evs = await H.historyOf(path.join(proj, `${R}.jsonl`));
-    eq(evs.some((e) => e.type === 'earlierHistory'), false, 'replayed, the short conversation opens whole');
+    eq(evs.some((e) => e.type === 'earlierHistory'), false, 'replayed, the short conversation comes with no earlierHistory event');
     const res = evs.filter((e) => e.type === 'toolResult');
     eq(res.map((e) => [e.id, e.display ? e.display.patch.rows.length : 0]), [['ed1', 8], ['me1', 8], ['ed2', 0], ['ag1', 0], ['ed3', 0]],
       'replayed, an Edit\'s and a MultiEdit\'s results carry display.patch; a declined edit and a result with no structuredPatch carry none');

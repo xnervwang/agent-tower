@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A subagent's card and details in the agent map: a running
- * one's card keeps Working for a screen reader while its step shows, and says Needs input with a red dot while a
- * request of its own waits (view-model childAsking, composer.js runningSubagentMeta, chat.js subItem); one that ended
- * keeps its prompt and tool calls in its details, found through the call that started it (chat.js rowOf).
+ * A subagent's card and details in the agent map (view-model childAsking, composer.js runningSubagentMeta, chat.js
+ * subItem and rowOf): a running one's card keeps Working for a screen reader while its step shows, and says Needs input
+ * with a red dot while a request of its own waits; one that ended keeps its prompt and tool calls in its details, found
+ * through the call that started it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

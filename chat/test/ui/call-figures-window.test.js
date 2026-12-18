@@ -6,8 +6,7 @@
 /*
  * The context over a Claude Code call's row is a share of the window, as under its reply. A conversation's first turn
  * learns its model's window only from the program's result at the turn's end: until then a call shows no share, and
- * once the
- * window is known each call of the turn shows its share of the context as it stood at that call (view-model
+ * once the window is known each call in the turn shows its share of the context at the time of that call (view-model
  * callFigures, the 'usage' reducer).
  */
 const test = require('node:test');

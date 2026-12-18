@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The chat tab icons of Claude Code's, Codex's and OpenCode's conversations: their official logos, packed with Agent
- * Tower (images/logos/), plain once stopped and with a dot for each other state cut into them (Claude Code's tabs use
+ * The icons on Claude Code, Codex and OpenCode chat tabs: the agents' official logos, packed with Agent Tower
+ * (images/logos/), plain once stopped and with a dot for each other state cut into them (Claude Code's tabs use
  * the Claude Code panel's own badges); the same whether or not
  * Claude Code's and Codex's official extensions are installed, which Agent Tower does not look for (src/host/logo.js
  * tabIcons, tabIconSets, index.js iconFor).

@@ -390,12 +390,11 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
-    assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
-    /* The first ask is while the page is built, before this test gives the conversation its id. */
+    assert.deepEqual(set, [[true, conversation.id, true]], 'set for this page\'s conversation, by this page');
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
-  /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has
-     it on, as it does when the setting is on (data-opening 'view'). */
+  /* With the setting off and the conversation's own Focus view on, a page opening on it holds its log back until Focus
+     view is on, as it does when the setting is on (data-opening 'view'). */
   const opened = (on) => {
     const conv = createFakeConversation({ turns: [] });
     conv.id = 'ses_focusview00000000000002';
@@ -413,7 +412,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   } finally { bare.panel.dispose(); }
 });
 
-test('Focus view keeps your messages, every text and what waits for you; it hides the rest', () => {
+test('Focus view shows your messages, every text and anything waiting for you, and hides the rest', () => {
   const items = [
     { id: 'i1', kind: 'user', turn: 't1' }, { id: 'i2', kind: 'reasoning', turn: 't1' }, { id: 'i3', kind: 'text', turn: 't1' },
     { id: 'i4', kind: 'tool', turn: 't1' }, { id: 'i5', kind: 'permission', turn: 't1', decision: 'allowOnce' }, { id: 'i6', kind: 'text', turn: 't1' },
@@ -488,7 +487,9 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
      box, 36px. */
   const at = (rects, h = 36) => P.pinPlace(rects, h, 10, 14);
   assert.equal(at([{ top: 10, bottom: 46 }, { top: 300, bottom: 336 }]), null, 'a box right where the pin would stand is not pinned');
-  assert.equal(at([{ top: 9.5, bottom: 45.5 }, { top: 300, bottom: 336 }]), null, 'nor one half a pixel over, where a jump to it can leave it');
+  assert.equal(at([{ top: 9.97, bottom: 45.97 }, { top: 300, bottom: 336 }]), null, 'nor one past it by no more than the rounding of its place');
+  assert.deepEqual(at([{ top: 9.9, bottom: 45.9 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
+    'a tenth of a pixel past it is past it, as a scroll of a CSS pixel in a zoomed window can leave it');
   assert.deepEqual(at([{ top: 9.25, bottom: 45.25 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 });
   assert.deepEqual(at([{ top: 9, bottom: 45 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
     'once its top is past where the pin stands, the message is pinned, though most of its box is still in sight');
@@ -514,6 +515,23 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
   assert.deepEqual(at([{ top: -100, bottom: -64, end: 30 }]), { index: 0, up: 30 }, 'the end of the last turn coming up pushes the pin up');
   assert.equal(at([{ top: -100, bottom: -64, end: 0 }]), null, 'the whole last turn scrolled out');
   assert.deepEqual(at([{ top: -100, bottom: -64 }]), { index: 0, up: 0 }, 'the last message with nothing of its turn shown yet');
+  /* In a window zoomed by a factor that is not a whole number, a message scrolled a CSS pixel past the pin's place is
+     pinned at once: the box lands within a screen pixel of the place asked for, and its edges and the pin's land on
+     screen pixels apart, so the box can be up to a screen pixel taller than the pin showing the same words. */
+  for (const zoom of [0.5, 0.694, 0.8, 1, 1.25, 1.5, 2]) {
+    const px = 1 / zoom;
+    const snap = (y) => Math.round(y / px) * px;
+    for (const asked of [9, 8.5]) {
+      const top = snap(asked) + (asked === 9 ? 0 : px / 2 - 0.01);
+      for (const taller of [0, px / 2, px]) {
+        const box = { top, bottom: top + 36 + taller };
+        const got = P.pinPlace([box, { top: 400, bottom: 436 }], 36, 10, 14);
+        assert.deepEqual(got, top < 9.95 ? { index: 0, up: 0 } : null,
+          `at a zoom of ${zoom}, a box ${Math.round(taller * 100) / 100}px taller than the pin, its top at ${Math.round(top * 1000) / 1000}px: pinned once past the pin's place`);
+      }
+    }
+  }
+  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin is a taller box, pinned only once no more of it is in sight than the pin covers');
   /* The height is that of the pin showing the message it would pin, asked for that message alone. */
   const asked = [];
   assert.deepEqual(P.pinPlace([{ top: -100, bottom: -64 }, { top: 300, bottom: 336 }], (i) => { asked.push(i); return 55; }, 10, 14), { index: 0, up: 0 });
@@ -538,8 +556,8 @@ test('the pin of a Claude Code or OpenCode page reads only the boxes it needs, s
   /* Against a plain walk down the boxes, over boxes of random heights and gaps, some hidden. */
   const oneByOne = (rects, room) => {
     let at = -1;
-    for (let i = 0; i < rects.length && rects[i].top < 9.5; i++) at = i;
-    if (at < 0 || rects[at].bottom >= 9.5 + room) return null;
+    for (let i = 0; i < rects.length && rects[i].top < 9.95; i++) at = i;
+    if (at < 0 || rects[at].bottom >= 9.95 + room + 2) return null;
     const next = rects[at + 1];
     const { end } = rects[at];
     if (!next && typeof end !== 'number') return { index: at, up: 0 };
@@ -568,9 +586,51 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   const { at } = require('./page-order');
   assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
-  assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0\);/);
-  assert.match(PAGE, /const at = AGENT !== 'Codex' && entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : 8;\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself');
+  assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
+  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
+    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself, and one to another row clear of the pin');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
+    'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
+  const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'back by what it is over, and a screen pixel more where that is not enough');
+  assert.match(PAGE, /else \{ still = 0; scrollLogTo\(el, false, at\); if \(after\) after\(\); \}/);
+  const clear = /function clearOfPin\(row\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(clear, /scrollLogTo\(row, false, 8\);\s*updatePin\(\);\s*if \(pinEl\.hidden\) return 8;/, 'the pin is placed for the row 8px below the top first; with none there the row stays there');
+  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "else it lands under the pin's foot and the room kept under it");
+  const pin = /function updatePin\(\) \{([\s\S]*?)\n  \}\n  log\.addEventListener\('scroll', schedulePin/.exec(PAGE)[1];
+  assert.match(pin, /if \(!codex\) \{\s*const room = `\$\{Math\.ceil\(pinTop \+ pinEl\.getBoundingClientRect\(\)\.height \+ below\)\}px`;\s*if \(log\.style\.scrollPaddingTop !== room\) log\.style\.scrollPaddingTop = room;\s*\}/,
+    "what the browser brings into view lands under the room of the pin last shown, written only when it changes");
+});
+
+test('the pin of a Claude Code or OpenCode page is placed again when its rows are laid out again with no scroll', () => {
+  /* A theme or a font of VS Code's changes the rows' heights with no scroll and no change of the log's size: the pin
+     would go on showing the message it showed, whose turn is no longer the one under it. */
+  const looks = /if \(typeof MutationObserver === 'function'\) \{\n\s*const looks = new MutationObserver\(([^\n]*)\);\n([^\n]*)\n([^\n]*)\n\s*\}/.exec(PAGE);
+  assert.ok(looks, 'an observer of the theme and fonts');
+  assert.equal(looks[1], '() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); })', 'a log at its end stays there and the pin is placed again, once laid out');
+  assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style'\] \}\);/);
+  assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/,
+    "VS Code's theme on the body, not the page's own classes, whose toggles keep the log's place themselves");
+  assert.match(PAGE, /log\.addEventListener\('load', schedulePin, true\);/, 'an image that comes in');
+  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);/, 'a row opened or closed');
+  assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
+});
+
+test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in sight", () => {
+  const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
+  assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
+  assert.match(guard[1], /if \(clip !== log && clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
+  const body = /function openScrolledFold\(clip\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(body, /if \(!entry \|\| entry\.clip !== clip \|\| by <= 0\) return;/, 'only a fold that is scrolled');
+  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*const shown = clip\.clientHeight;\s*entry\.unfolded = true;\s*paintFold\(entry\);/, 'opened as Show more opens it');
+  assert.match(body, /if \(c\.top \+ by \+ shown <= foot \+ 0\.5\) off = 0;/, 'the box left at its top when the words the fold showed are all in sight');
+  assert.match(PAGE, /if \(!folded && entry\.clip\.classList\.contains\('folded'\) && entry\.clip\.scrollTop\) entry\.clip\.scrollTop = 0;\n\s*entry\.clip\.classList\.toggle\('folded', folded\);/,
+    'a fold that opens drops its scroll first, which the browser would give back to it when it folds again');
+  assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
+  assert.match(body, /const lift = Math\.min\(off, Math\.max\(0, Math\.floor\(room\)\)\);/, 'the log moves first, as far as the message\'s top stays in sight');
+  assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'then the opened box, when it scrolls');
+  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log by the rest');
+  assert.match(CSS, /\.msg\.user \.fold-clip\.folded \{\s*overflow: hidden;/, 'the fold stays a box that clips its words and measures them whole (measureFold reads its scrollHeight)');
 });
 
 test('a long message of yours or a supervisor\'s folds at agentTower.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
@@ -685,8 +745,10 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
     'your pinned message keeps its frame, as your messages in the log keep theirs');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 5px var\(--page-bg\);/,
-    'no row scrolling under the pinned message shows past its round corners');
+  assert.match(CSS, /\nbody #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 6px var\(--page-bg\);/,
+    'no row scrolling under the pinned message shows past its round corners, on every agent\'s page');
+  assert.match(CSS, /body:not\(\.vscode-high-contrast\)\[data-agent="Codex"\] #pinned::before \{\s*top: -9px;\s*height: 9px;\s*\}/,
+    "on a Codex page the strip over it reaches the log's top past the pin's 1px top edge");
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);
@@ -851,11 +913,11 @@ test("a permission request carries the change its card can show: the whole file'
   assert.equal('change' in shell.perm, false);
 });
 
-test('a jump keeps its row where it put it for about a second, until the user scrolls', () => {
+test('after a jump, the row stays where the jump put it for about a second, until the user scrolls', () => {
   const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
-  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at) {')) + 4;
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at, after = null) {')) + 4;
   assert.ok(from > 0 && to > from, 'the page has the hold');
-  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s+holdAt\(entry\.el, at\);/, 'jumpTo holds the row it jumped to');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n[^\n]*\n[^\n]*\n\s+holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/, 'jumpTo holds the row it jumped to');
   const make = () => {
     let now = 0; const timers = [];
     const setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms, id: timers.length + 1 }); return timers.length; };

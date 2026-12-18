@@ -8,7 +8,8 @@
    Opus 5.5's inference profile, Sonnet and Opus named by their family alone, and Opus 4.8 and Sonnet 4.6 by family and
    version, each listed by its own profile. It moves between them on set_model and says on get_settings the model it
    then applies, the resolved one of the model picked, at Medium. CLAUDE_SERVED_LABEL_LOG, when set, names a file it
-   appends a JSON line to for each set_model ({ subtype, model }). */
+   appends a JSON line to for each set_model ({ subtype, model }). With CLAUDE_SERVED_LABEL_HAIKU set it lists Haiku 5.5
+   after them, so that its list is not the one a program of the profile listed before. */
 const fs = require('fs');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
@@ -20,20 +21,24 @@ const MODELS = Object.freeze([
   row('us.anthropic.claude-opus-5-5', 'Opus', 'Opus 5.5 · Most capable for complex work'),
   row('us.anthropic.claude-opus-4-8', 'Opus 4.8', 'Opus 4.8 · Previous Opus'),
 ]);
+const HAIKU = row('us.anthropic.claude-haiku-5-5', 'Haiku', 'Haiku 5.5 · Fastest for quick answers');
 const EFFORT = 'medium';
 
 /* The model set_model last moved to, 'default' until then. */
 let picked = 'default';
-const applied = () => (MODELS.find((m) => m.value === picked) || MODELS[0]).resolvedModel;
+const applied = () => ([...MODELS, HAIKU].find((m) => m.value === picked) || MODELS[0]).resolvedModel;
 
 function control(request, defaults) {
-  if (request.subtype === 'initialize') return { ...defaults(request), models: MODELS.map((m) => ({ ...m, supportedEffortLevels: m.supportedEffortLevels.slice() })) };
+  if (request.subtype === 'initialize') {
+    const listed = process.env.CLAUDE_SERVED_LABEL_HAIKU ? [...MODELS, HAIKU] : MODELS;
+    return { ...defaults(request), models: listed.map((m) => ({ ...m, supportedEffortLevels: m.supportedEffortLevels.slice() })) };
+  }
   if (request.subtype === 'get_settings') {
     const d = defaults(request);
     return { ...d, applied: { ...d.applied, model: applied(), effort: EFFORT } };
   }
   if (request.subtype === 'set_model') {
-    picked = MODELS.some((m) => m.value === request.model) ? request.model : 'default';
+    picked = [...MODELS, HAIKU].some((m) => m.value === request.model) ? request.model : 'default';
     if (process.env.CLAUDE_SERVED_LABEL_LOG) {
       try { fs.appendFileSync(process.env.CLAUDE_SERVED_LABEL_LOG, `${JSON.stringify({ subtype: request.subtype, model: request.model })}\n`); } catch (_) { /* no log */ }
     }

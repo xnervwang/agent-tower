@@ -5,13 +5,13 @@
 'use strict';
 /*
  * Recently closed across windows and reloads (src/closed-history.js, src/session-list.js): a closing goes into the
- * machine's history in the shared folder, a window opened again after a reload still lists it, and another window of
- * another project whose list has the conversation lists it too, unless a VS Code window shows it. Reopen Closed
+ * machine's history in the shared folder, a window opened again after a reload still lists it, and a window of another
+ * project lists it too if that conversation is in its list, unless a VS Code window shows it. Reopen Closed
  * Conversation takes this project's closing first. What a window kept in its workspace state before the history moves
- * there once. The closings the extensions Agent Tower replaces kept in the workspace come over once, from VS Code's
- * workspace state database (src/earlier-closed.js), also where the list imported the project before; a database that
- * cannot be read is tried again at the next start. Two windows here are two lists of the same process on two folders,
- * with a stand-in source of their own each that lists the same conversations, as two worktrees of one repository do.
+ * there once. The extensions Agent Tower replaces kept their closings in the workspace; those are brought over once
+ * from VS Code's workspace state database (src/earlier-closed.js), even where the list imported the project before; a
+ * database that cannot be read is tried again at the next start. Two windows here are two lists of the same process on
+ * two folders, each with its own stand-in source listing the same conversations, as two worktrees of one repository do.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -33,7 +33,7 @@ const PYTHON = 'import json,sqlite3,sys\n'
   + '    c.execute("insert into ItemTable values (?,?)", (k, v))\n'
   + 'c.commit()\n';
 const quote = (v) => `'${String(v).replace(/'/g, "''")}'`;
-/* A stand-in VS Code state database with `rows`, [[key, value text]]; whether it could be written. */
+/* Writes a stand-in VS Code state database with `rows`, [[key, value text]], and returns whether it could. */
 function writeState(file, rows) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (const py of process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python']) {
@@ -56,7 +56,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const conv = (id, title) => ({ sessionId: id, title, cwd: '/w', running: false, activity: 'stopped', createdAt: now0 - 30 * DAY, lastActiveAt: now0 - DAY, lastReplyAt: now0 - DAY });
   const LISTED = [conv(X, 'Shared'), conv(Y, 'Other'), conv(Z, 'Third')];
 
-  /* A window on folder `folder`, sharing the folder `shared` with the others, with a stand-in for Claude Code. */
+  /* A window on `folder` with a stand-in for Claude Code; every window shares the folder `shared`. */
   function windowOn(folder, shared, { trusted = true, memento = fake.memento(), storageDir = '', list = LISTED } = {}) {
     const { vscode, control } = fake.create({ trusted });
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(folder) }];
@@ -87,7 +87,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const readHistory = (shared) => { try { return JSON.parse(fs.readFileSync(fileOf(shared), 'utf8')); } catch (_) { return null; } };
   const key = (id, s = 'claude-code') => JSON.stringify([s, id]);
 
-  /* ── Recorded for the machine, kept over a reload, listed by another window ── */
+  /* ── A closing across reloads and windows ── */
   {
     clock = now0;
     const shared = tmp('closed-shared');
@@ -97,18 +97,18 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     a.tabs([X]);
     await a.sl.refresh();
     await b.sl.refresh();
-    eq([closedTitles(a), stripe(a, 'Shared'), closedTitles(b)], [[], 'here', []], 'a conversation open in a tab of one window is in no Recently closed');
+    eq([closedTitles(a), stripe(a, 'Shared'), closedTitles(b)], [[], 'here', []], 'a conversation open in a tab of one window is not in any window\'s Recently closed');
     clock = now0 + MIN;
     a.tabs([]);
     await a.sl.refresh();
     const kept = readHistory(shared);
     eq([kept && kept.format, kept && kept.closed], [1, [{ k: key(X), at: now0 + MIN, where: 'tab', p: a.project.key }]],
-      'closing its tab writes it to the machine\'s history in the shared folder, with when, where it was shown and the project of the window');
+      'closing its tab writes it to the machine\'s history in the shared folder, with the time it closed, where it was shown and the window\'s project');
     eq([closedTitles(a), stripe(a, 'Shared'), a.memento.get(L.CLOSED_KEY)], [['Shared'], 'closed', undefined],
       'that window lists it in Recently closed with the grey stripe on its row, and keeps nothing of it in its workspace state');
     await b.sl.refresh();
     eq([closedTitles(b), stripe(b, 'Shared'), section(b, 'closed')[0] && section(b, 'closed')[0].time], [['Shared'], 'closed', 'closed now'],
-      'a window of another project whose list has the conversation lists it in Recently closed too, closed when the other window closed it');
+      'a window of another project that has the conversation in its list shows it in Recently closed too, with the time the other window closed it');
 
     /* The window is reloaded: a new list, and a new workspace state as well, which the history does not need. */
     a.sl.dispose();
@@ -116,15 +116,15 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     const a2 = windowOn(folderA, shared);
     await a2.sl.refresh();
     eq([closedTitles(a2), section(a2, 'closed')[0] && section(a2, 'closed')[0].time, stripe(a2, 'Shared')], [['Shared'], 'closed 5m', 'closed'],
-      'after a reload the window lists it in Recently closed still, with the time of its closing');
+      'after a reload the window still lists it in Recently closed, with the time it was closed');
 
-    /* Another VS Code window shows it: it is not closed while that window has it. */
+    /* Another VS Code window shows it, so it does not count as closed. */
     a2.src.planDirPath = b.src.planDirPath = tmp('closed-plans');
     const wdir = path.join(a2.src.planDirPath, 'windows');
     fs.mkdirSync(wdir, { recursive: true });
     fs.writeFileSync(path.join(wdir, `${process.ppid}.json`), JSON.stringify({ at: clock, pid: process.ppid, name: 'proj-c', sessions: [X] }));
     await b.sl.refresh({ relist: true });
-    eq([closedTitles(b), stripe(b, 'Shared')], [[], 'elsewhere'], 'while another VS Code window shows it, it is in no Recently closed and has the stripe of one open elsewhere');
+    eq([closedTitles(b), stripe(b, 'Shared')], [[], 'elsewhere'], 'while another VS Code window shows it, it is not in Recently closed and has the stripe of one open elsewhere');
     fs.unlinkSync(path.join(wdir, `${process.ppid}.json`));
     await b.sl.refresh({ relist: true });
     eq(closedTitles(b), ['Shared'], 'and once that window lets it go it is back, at its closing time');
@@ -140,7 +140,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await a2.sl.reopenLast();
     await b.sl.reopenLast();
     eq([a2.src.calls.pop(), b.src.calls.pop()], [['open', [X], { where: 'tab' }], ['open', [Y], { where: 'tab' }]],
-      'Reopen Closed Conversation opens the conversation closed last in a window of its own project, though another window closed one later');
+      'Reopen Closed Conversation opens the conversation this project closed last, even though another window closed one later');
     const c = windowOn(tmp('closed-ws-c'), shared);
     await c.sl.refresh();
     await c.sl.reopenLast();
@@ -148,7 +148,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     for (const w of [a2, b, c]) w.sl.dispose();
   }
 
-  /* ── The newest 50 a window lists, of a history kept for the machine ── */
+  /* ── A window lists the newest 50 closings of the machine's history ── */
   {
     clock = now0;
     const shared = tmp('closed-many');
@@ -162,7 +162,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await w.sl.refresh();
     const grey = section(w, 'ungrouped').filter((r) => r.stripe === 'closed').map((r) => r.title);
     eq([closedTitles(w).length, closedTitles(w)[0], closedTitles(w)[49], grey.length, grey.includes('C9'), grey.includes('C10')], [50, 'C59', 'C10', 50, false, true],
-      'of the conversations it lists, the newest 50 closings count as closed lately: in Recently closed, and grey in their sections');
+      'of the conversations it lists, the 50 closed most recently are in Recently closed and shown grey in their sections');
     w.sl.dispose();
   }
 
@@ -186,7 +186,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     const got = readHistory(shared);
     eq([got && got.closed.map((x) => [x.k, x.where, x.p === w.project.key]), memento.get(L.CLOSED_KEY), closedTitles(w)],
       [[[key(Y), 'tab', true], [key(Z), 'sidebar', true]], undefined, ['Other', 'Third']],
-      'once trusted, the closing made meanwhile and what the window kept before go to the machine\'s history, and its workspace state is emptied');
+      'once the workspace is trusted, the closing made in the meantime and the closings the window kept earlier go to the machine\'s history, and its workspace state is emptied');
     w.sl.dispose();
   }
 
@@ -205,17 +205,17 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     const cdx = { 'codexPlus.recentlyClosed': [{ thread: W, title: 'Codex one', at: now0 - 4 * DAY }] };
     if (!writeState(db, [['xnervwang.agent-plus', JSON.stringify(plus)], ['xnervwang.claude-code-plus', JSON.stringify(ccp)], ['xnervwang.codex-plus', JSON.stringify(cdx)],
       ['anthropic.claude-code', JSON.stringify({ hiddenSessionIds: [Z] })]])) {
-      note('neither python3 nor sqlite3 could write a stand-in VS Code state database here, so the carry of the earlier extensions\' closings is not checked');
+      note('neither python3 nor sqlite3 could write a stand-in VS Code state database here, so bringing over the earlier extensions\' closings is not checked');
     } else {
       const got = await E.read(storageDir);
-      if (!got) note('no way of reading a VS Code state database here (node:sqlite, sqlite3 or python3), so the carry of the earlier extensions\' closings is not checked');
+      if (!got) note('no way of reading a VS Code state database here (node:sqlite, sqlite3 or python3), so bringing over the earlier extensions\' closings is not checked');
       else {
         eq([got.db, got.entries.map((x) => [x.k, x.at, x.where])],
           [db, [[key(Y), now0 - DAY, ''], [key(X), now0 - 2 * DAY, 'sidebar'], [JSON.stringify([require(path.join(root, 'src', 'source-ids.js')).opencodeId(), 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa']), now0 - 3 * DAY, 'tab'],
             [key(W, 'codex'), now0 - 4 * DAY, 'tab']]],
-          'the workspace state database beside the storage folder gives Agent Plus\'s, Claude Code Plus\'s and Codex Plus\'s closings, newest first, OpenCode under the id in use');
+          'the workspace state database beside the storage folder gives Agent Plus\'s, Claude Code Plus\'s and Codex Plus\'s closings, newest first, with OpenCode\'s under the source id in use now');
         const before = sha(db);
-        /* A machine that switched over before: the project was imported, and a closing was made in Agent Tower since. */
+        /* A machine that switched over earlier: the project was imported, and Agent Tower has recorded a closing since. */
         const { createStore } = require(path.join(root, 'src', 'session-store.js'));
         const folder = tmp('closed-earlier-ws');
         const project = projectOf([folder], null);
@@ -242,10 +242,10 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         await w2.sl.refresh();
         await wait(300);
         await w2.sl.refresh();
-        eq(closedTitles(w2), ['Shared', 'Other'], 'a window opened again does not carry them a second time');
+        eq(closedTitles(w2), ['Shared', 'Other'], 'a window opened again does not bring them over a second time');
         w2.sl.dispose();
       }
-      /* A database that is there and cannot be read. */
+      /* A database that exists but cannot be read. */
       const bad = path.join(tmp('closed-earlier-bad'), 'f00d', 'xnervwang.agent-tower');
       fs.mkdirSync(bad, { recursive: true });
       fs.writeFileSync(path.join(path.dirname(bad), 'state.vscdb'), 'not a database');
@@ -253,14 +253,14 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       await w3.sl.refresh();
       for (let i = 0; i < 100 && !w3.said.some((l) => /could not be read/.test(l)); i++) await wait(50);
       eq([w3.said.some((l) => /the closings the earlier extensions kept in this workspace could not be read/.test(l)), w3.memento.get(L.CARRIED_KEY)], [true, undefined],
-        'a database that cannot be read is said in the output channel and tried again at the next start');
+        'a database that cannot be read is reported in the output channel and tried again at the next start');
       w3.sl.dispose();
     }
     const none = windowOn(tmp('closed-earlier-none-ws'), tmp('closed-earlier-none-shared'), { storageDir: path.join(tmp('closed-earlier-none'), 'aa', 'xnervwang.agent-tower') });
     await none.sl.refresh();
     for (let i = 0; i < 100 && !none.memento.get(L.CARRIED_KEY); i++) await wait(50);
     eq([!!none.memento.get(L.CARRIED_KEY), readHistory(path.dirname(path.dirname(none.host.shared('session-list'))))], [true, null],
-      'with no database beside the storage folder, as in a remote window, nothing comes over and it is not looked for again');
+      'with no database beside the storage folder, as in a remote window, nothing is brought over and the database is not looked for again');
     none.sl.dispose();
   }
 };

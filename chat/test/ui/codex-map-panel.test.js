@@ -87,19 +87,20 @@ test('the goal and the wake-ups go into the map, which is sent again each time e
   assert.equal(x.listeners.size, 0, 'the panel stops listening when it closes');
 });
 
-test("a sub-agent with a reply nobody has read brings the theme's envelope into the map, as the tabs draw it", async () => {
+test('a sub-agent with a reply nobody has read is marked unseen in the map, whose envelope the page draws itself', async () => {
   const x = extras({ subagents: () => x.subsNow, subsNow: [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0, unseen: true }] });
   const { vscode, panel, chat } = panelFor(conversation(), { snapshot: () => snap(), mapExtras: x });
   vscode.window.activeColorTheme = { kind: 1 };
   panel.fromPage({ type: 'ready' });
   await settle();
   let m = posted(panel, 'agentMap').pop();
-  assert.deepEqual([m.subagents[0].unseen, m.envelope], [true, TEXT], "a light theme's is the plain envelope's text form");
-  assert.notEqual(TEXT, COLOUR);
+  /* The page draws an SVG envelope (chat.js mapEnvelope), so no emoji or text form of one is sent for a theme. */
+  assert.deepEqual([m.subagents[0].unseen, 'envelope' in m, JSON.stringify(m).includes(TEXT) || JSON.stringify(m).includes(COLOUR)], [true, false, false],
+    'unseen, with no envelope character in the map');
   x.subsNow = [{ ...x.subsNow[0], unseen: false }];
   x.change();
   m = posted(panel, 'agentMap').pop();
-  assert.equal('envelope' in m, false, 'none unread, none sent');
+  assert.equal(m.subagents[0].unseen, false, 'once read, no longer unseen');
   chat.dispose();
 });
 

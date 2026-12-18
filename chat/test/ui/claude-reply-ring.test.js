@@ -44,9 +44,9 @@ test('every rule leaves a Codex page alone', () => {
   for (const s of sels) assert.match(s, /:not\(\[data-agent="Codex"\]\)/, s.trim());
 });
 
-test('the pinned message casts no shadow and keeps the page background above and beside it only', () => {
+test('the pinned message casts no shadow and keeps the page background above and beside it, and over its round corners', () => {
   const r = rule('body:not([data-agent="Codex"]) #pinned');
-  assert.deepStrictEqual(r, { 'box-shadow': '0 -5px 0 5px var(--page-bg)' });
+  assert.deepStrictEqual(r, { 'box-shadow': '0 -5px 0 5px var(--page-bg), 0 0 0 5px var(--page-bg)' });
 });
 
 test('under the pinned message: 4px of the page\'s background, then a 14px fade, and none in high contrast', () => {

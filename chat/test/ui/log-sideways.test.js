@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The log of a Claude Code or OpenCode page never scrolls sideways, as the Claude Code panel's message list does not,
- * so no scrollbar under it takes its height; and a row's time line, written with the figures of
+ * The log of a Claude Code or OpenCode page never scrolls sideways, matching the Claude Code panel's message list,
+ * so no horizontal scrollbar takes up height under it; and a row's time line, written with the figures of
  * each call, wraps between its parts in a narrow log on every agent's page rather than run past the column.
  */
 const test = require('node:test');

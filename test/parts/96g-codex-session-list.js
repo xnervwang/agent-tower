@@ -295,7 +295,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
       const sizes = byFolder.map((q) => [].concat(q.params.cwd).length);
       eq([subs.every((n) => listed.has(n)), sizes.length > 3, Math.max(...sizes) <= 25],
         [true, true, true],
-        `the conversations of sixty sub-folders are all listed, the folders asked for 25 to a request at most (${sizes.join(', ')})`);
+        `the conversations of sixty sub-folders are all listed, with at most 25 folders in each request (${sizes.join(', ')})`);
       save(JSON.parse(kept));
       if (dbKept) fs.writeFileSync(dbFile, dbKept);
     });

@@ -23,7 +23,7 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
   ];
   assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
   assert.equal(evs[0].modelId, 'amazon-bedrock/us.xai.grok-4.7');
-  assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'how long it thought, when the call that ends the thought shows');
+  assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'the thought\'s length, measured to the call that ends it');
   assert.deepEqual(evs[4], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[4].at });
   assert.equal(evs[5].content, 'total 0');
   assert.equal(evs[5].isError, false);
@@ -303,7 +303,7 @@ test('a replayed question tool call that failed for another reason, or asked not
   assert.equal(evs.filter((e) => e.type === 'toolResult').length, 3);
 });
 
-test("a shell command OpenCode reports completed with a non-zero exit in its metadata is a failed call naming the code", () => {
+test("a shell command that OpenCode reports as completed but whose metadata has a non-zero exit code is a failed call that names the code", () => {
   const m = createMapper({ now: clock() });
   const run = (id, name, kind, exit) => [
     ...m.update({ sessionUpdate: 'tool_call', toolCallId: id, name, kind, status: 'pending', rawInput: {} }),
@@ -328,23 +328,23 @@ test("a shell command OpenCode reports completed with a non-zero exit in its met
   assert.equal('exitCode' in other.display, false);
 });
 
-test('a retry names why as the Claude Code panel does, a rate limit or a server\'s failure, or else carries the error\'s words', () => {
+test('a retry gives the reason as the Claude Code panel does, a rate limit or a server failure, or else carries the error\'s text', () => {
   const r = (error) => retryEvent({ attempt: 2, nextRetryAt: '1970-01-01T00:00:05.000Z', error }, 1000);
   const why = (error) => { const ev = r(error); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
   assert.equal(r({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }).waitMs, 4000);
   assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }), ['reason', 'overloaded']);
-  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit by its words, with no status');
+  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit recognised from the message, with no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded'], 'the status the panel names overloaded');
   assert.deepEqual(why({ type: 'provider.internal', message: 'The fake upstream is overloaded, try again', status: 503 }), ['reason', 'serverError'], 'as recorded on 2.4.1');
   assert.deepEqual(why({ type: 'provider.internal', message: 'Bad request to the upstream', status: 500 }), ['reason', 'serverError'], 'a status of 500 or above, whatever the words');
-  assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error of no particular kind and no status');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error with no particular kind and no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Provider returned an unexpected answer', status: 404 }), ['cause', 'Provider returned an unexpected answer'],
-    'one with a status under 500 is no server\'s failure');
+    'an error with a status under 500 is not a server failure');
   assert.deepEqual(why({ type: 'provider.transport', message: 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com' }),
-    ['cause', 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com'], 'a provider OpenCode could not reach is no server\'s error');
+    ['cause', 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com'], 'a provider OpenCode could not reach is not a server error');
   assert.deepEqual(why({ type: 'provider.auth', message: 'The security token included in the request is expired', status: 403 }),
     ['cause', 'The security token included in the request is expired']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'The provided model identifier is invalid.', status: 400 }), ['cause', 'The provided model identifier is invalid.']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'prompt is too long: 210000 tokens > 200000 maximum', status: 400 }), ['cause', 'prompt is too long: 210000 tokens > 200000 maximum']);
-  assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'the attempt starting names nothing');
+  assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'with no error, the retry event has no reason, only its time');
 });
