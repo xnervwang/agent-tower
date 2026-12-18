@@ -384,7 +384,7 @@ To move a running command to the background, click **Run in background** under t
 
 The right end of the working line shows which call is running and when it started.
 
-In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
+In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. As in the Claude Code panel, a call written in the same message of the transcript as the model's words stays in view with them, card and all, and so do a file Claude sends you, a chart it draws and findings it reports; Claude Code writes each part of a reply as a message of its own, so other calls fold. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 
