@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The line over a Claude Code page's log while the subagent filter shows one subagent that has nothing of its own in
- * the log. A subagent keeps its own transcript, which is not read again when the
- * conversation is opened from the list, so the filter can name a subagent whose call is in the log with none of its
- * steps; the log then shows that call alone, and this line says why.
+ * the log. A subagent keeps its own transcript, which is not read again when the conversation is opened from the list,
+ * so the filter can name a subagent whose call is in the log with none of its steps; the log then shows that call
+ * alone, and this line says why.
  *
  * The page loads this file as window.SubagentUnread before chat.js. chat.js calls paint() each time it paints the
  * filter, and saw() for each row it draws while the line shows: steps that reach the call later change no filter, and

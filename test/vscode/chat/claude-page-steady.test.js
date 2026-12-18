@@ -8,7 +8,9 @@
  *   the stand-in's turn   helper/stand-in-turns/claude-page-steady.js waits for the step's lines: it streams an answer
  *                         word by word, announces a retry as the program does, and ends with the last answer's words
  *   the judging           a turn whose edges stay within a pixel and whose page never scrolls passes; one whose box's
- *                         left edge moves or whose page scrolls sideways fails, and says by how much
+ *                         left edge moves or whose page scrolls sideways fails, and says by how much; a turn whose log's
+ *                         last row moves against the bar under it and comes back within 800ms fails, one that moves it
+ *                         once as the turn starts and once as it ends passes
  *   the page's own room   chat.css, which every agent's page loads, hides the root's overflow and clips the body's, so
  *                         that nothing past the page's frame gives the page room to scroll, by hand or by a script
  */
@@ -81,6 +83,33 @@ test('a box whose left edge moves, or a page that scrolls sideways, fails and sa
   PS.judge((ok, what) => { again.push([ok, what]); return ok; }, 'page', scrolled);
   assert.deepEqual(again.map(([ok]) => ok), [false, false]);
   assert.match(again[1][1], /it scrolled 6px sideways, 0px down/);
+});
+
+/* What lib/jump-watch.js keeps of a turn whose log's last row is `gaps[i]` pixels over the bar on frame i + 1, 16ms
+   apart, each frame in phase `phases[i]`. */
+const watched = (gaps, phases) => {
+  const moves = [];
+  gaps.forEach((v, i) => { if (!i || v !== gaps[i - 1]) moves.push({ f: i + 1, k: 'log.lastGap', v }); });
+  const marks = [];
+  phases.forEach((p, i) => { if (!i || p !== phases[i - 1]) marks.push({ f: i + 1, name: p }); });
+  return { frames: gaps.map((_, i) => i * 16), moves, changes: gaps.map((_, i) => ({ f: i + 1, kinds: ['log'], status: 'working' })), marks, sizes: [], t0: 0, px: 1 };
+};
+
+test('a turn whose log\'s last row moves against the bar under it and comes back fails; one that moves it as the turn starts and ends passes', () => {
+  const phases = [...Array(10).fill('rest'), ...Array(10).fill('sending'), ...Array(100).fill('running'), ...Array(10).fill('ending'), ...Array(10).fill('after')];
+  const once = [...Array(10).fill(16), ...Array(120).fill(0.4), ...Array(10).fill(16)];
+  const said = [];
+  PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', watched(once, phases));
+  assert.deepEqual(said.map(([ok]) => ok), [true], 'the row moves once as the message comes and once as the turn ends');
+  /* The message drawn at rest for a frame, its row's room under it, before the working line comes under it. */
+  const late = [...Array(11).fill(0.4), 8.4, ...Array(128).fill(0.4)];
+  const again = [];
+  PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', watched(late, phases));
+  assert.deepEqual(again.map(([ok]) => ok), [false]);
+  const none = [];
+  PS.lastRowStill((ok, what) => { none.push([ok, what]); return ok; }, 'page', null);
+  assert.deepEqual(none.map(([ok]) => ok), [false], 'a page not read fails');
+  assert.deepEqual(PS.TURN_PHASES, ['sending', 'running', 'streaming', 'status', 'ending', 'after']);
 });
 
 test('the page hides the root\'s overflow and clips the body\'s, so nothing past its frame lets it scroll', () => {

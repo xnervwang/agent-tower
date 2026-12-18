@@ -20,8 +20,8 @@
  * that ended last ended, when it answered with quiet replies only (chat/src/host/quiet-turn.js); `lastReplyAt` then
  * leaves that reply out. `standby` is true, and only then given, for one made for a page that waits for its first
  * message, with no thread (host.js standsBy): no conversation yet, which the windows' lists leave out (alive.js).
- * `empty` is true, and only then given, for any other that has had no message yet (host.js unspoken): the windows'
- * lists leave it out while no window shows it (`attached` 0), and name it a new conversation while one does.
+ * `empty`, given only when true, marks any other conversation that has had no message yet (host.js unspoken): the
+ * windows' lists leave it out while no window shows it (`attached` 0), and name it a new conversation while one does.
  * `endedWork`, given only when there is some, is the background work the conversation started that ended without
  * finishing, [{ key, running: false, why }] (src/supervisors/turn-ends.js), for the supervisors' notices of a window.
  */
