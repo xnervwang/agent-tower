@@ -121,7 +121,7 @@ Use the subagent filter under the message box to see all rows, only the main age
 
 ### Copy and export
 
-Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. The copy and bookmark buttons stay visible under the last reply. Hover over an earlier reply to see them there.
+Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. Each block of a reply has the copy and bookmark buttons, at the right end of the line with its time; in a very narrow conversation they sit on a row of their own under that line. They stay visible under the last reply once its turn ends. Hover over any other block to see them there.
 
 Type `/copy` to copy the latest reply or `/copy 2` for the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
 

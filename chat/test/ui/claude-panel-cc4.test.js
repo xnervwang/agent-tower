@@ -241,11 +241,12 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   assert.match(PAGE, /act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/, 'two seconds');
 });
 
-test('on a Claude Code or OpenCode page Copy and Bookmark show under the last reply while no turn follows it, and under another only on pointing, focus or a bookmark', () => {
+test('on a Claude Code or OpenCode page Copy and Bookmark show under the last reply once it ends its turn and no turn follows it, and under another only on pointing, focus or a bookmark', () => {
   const at = CSS.indexOf('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'), 'under the last reply, not counting a queued message (sibling-rules.test.js)');
+  assert.ok(shown.includes('body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'),
+    'under the last reply, not counting a queued message (sibling-rules.test.js), once it ends its turn (chat.js replyActions)');
   assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'under a reply that is pointed at or has the focus');
   assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'under a bookmarked reply');
   assert.ok(!/body\[data-agent="(OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'an OpenCode page as a Claude Code one');

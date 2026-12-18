@@ -251,6 +251,8 @@ test('a page marks those replies the same way as the lines, and shows their Copy
   assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
   assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: said\(c\), ends: ends\(c, n\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
-  assert.ok(CSS.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.ok(!/last-reply/.test(CSS.replace(/body\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
+  const SHOWN = ['body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,',
+    'body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'];
+  assert.ok(SHOWN.every((x) => CSS.includes(x)));
+  assert.ok(!/last-reply/.test(SHOWN.reduce((t, x) => t.split(x).join(''), CSS).replace(/\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
 });

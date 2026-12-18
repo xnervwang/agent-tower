@@ -348,6 +348,7 @@ const NEEDS = {
   'claude-shell-box-gap': [],
   'claude-shared-indent': [],
   'claude-reply-room': [],
+  'reply-row-marks': [],
   'claude-card-folder-names': [],
   'claude-shell-box': [],
   'claude-cut-colors': [],
