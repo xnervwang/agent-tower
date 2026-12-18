@@ -307,6 +307,17 @@ function wordmarkOf(engine, agent) {
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+/* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
+   notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
+   drawing's on the page. */
+function towerMarkOf() {
+  let svg = '';
+  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'images', 'icon.svg'), 'utf8'); } catch (_) { svg = ''; }
+  if (!/^<svg\b/.test(svg.trim())) return '';
+  return svg.trim().replace(/\bid="(g|m)"/g, 'id="tower-mark-$1"').replace(/url\(#(g|m)\)/g, 'url(#tower-mark-$1)')
+    .replace(/^<svg\b([^>]*?)\swidth="\d+"\sheight="\d+"/, '<svg$1 width="22" height="22" aria-hidden="true" focusable="false"');
+}
+const TOWER_MARK = towerMarkOf();
 /* The Claude Code panel's welcome art (images/), shown over a Claude Code page's sign-in page, a file for dark themes
    and one for light ones; the page names both (template#welcomeArt) and media/claude-signin.js shows the theme's once
    its sign-in page shows. */
@@ -1128,9 +1139,11 @@ class ChatPanel {
     /* The message box is named for a screen reader as the Claude Code panel names its own, Message input, on every page
        but a Codex one, which keeps its box as Codex's own has it. */
     /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
-       the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
-       (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
-       approval mode's button where the mode is (codex-chrome.js). */
+       the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), then at the
+       right the subagent filter's pill, ℹ and ♪ (chat.js puts Focus view between them), then the mode and the send
+       button. The filter's pill comes first of the right-hand buttons, right after the spacer, so that its words, which
+       change with what it shows, take room from the spacer and move no other button. A Codex page puts its approval
+       mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
@@ -1162,7 +1175,8 @@ class ChatPanel {
        empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
        Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
     let focusOn = false;
-    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus() === true; } catch (_) { focusOn = false; }
+    const focusOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(focusOf) === true; } catch (_) { focusOn = false; }
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
@@ -1226,8 +1240,8 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
-        <span class="spacer"></span>${infoSound}
-        <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        ${infoSound}
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
         <button id="send" class="send-btn empty" type="submit" title="Send message" aria-label="Send message">${icon('arrow-up')}</button></span>
@@ -1238,6 +1252,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 ${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
+${TOWER_MARK ? `<template id="towerMark">${TOWER_MARK}</template>` : ''}
 ${files.scripts}
 </body>
 </html>`;
@@ -2021,9 +2036,14 @@ ${files.scripts}
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
   }
 
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). */
+  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+     page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
+     after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
+     later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). */
   sendReset(shift = 0) {
     this.posted = this.state;
+    this.mapKey = '';
+    this.postMap();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
@@ -2041,8 +2061,6 @@ ${files.scripts}
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
-    this.mapKey = '';
-    this.postMap();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
     this.postKeptMarks();

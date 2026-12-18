@@ -177,13 +177,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       ['userMessage', 'question ask:turn-q:ask1', 'text', 'question ask:turn-q:ask2', 'question ask:turn-q:ask3', 'question ask:turn-q:ask4'],
       'a conversation opened again has each of the model\'s questions where it came, as Codex\'s panel keeps it');
     const qs = evs.filter((e) => e.type === 'question');
-    eq(qs.map((e) => [e.settled, e.answer]), [['accept', { color: 'Blue' }], ['accept', {}], ['accept', { color: 'Teal', title: 'Totals, Short one' }], ['accept', {}]],
-      'settled with the answers Codex gave the model, several joined with commas as Codex\'s panel writes them; a question with none has no answer, which Codex\'s panel shows as No answer provided');
+    eq(qs.map((e) => [e.settled, e.answer]), [['accept', { color: 'Blue' }], ['cancel', {}], ['accept', { color_custom: 'Teal', title: 'Totals, Short one' }], ['accept', {}]],
+      'settled with the answers Codex gave the model, several joined with commas as Codex\'s panel writes them, words that are none of the options in the box for the user\'s own; questions given an empty answer are let go (cancel), and one given nothing stays as asked');
+    eq(qs.map((e) => e.blocking === false), [false, true, false, false], 'and those let go were not blocking, so the page says Codex went on without the answer');
     eq(qs[0] ? [Object.keys(qs[0].schema.properties), qs[0].message] : null, [['color', 'title', 'color_custom'], 'Which color should the chart use?\nWhat title should it have?'],
       'in the form the live question had: an answer of the user\'s own unless the model said none');
     const page = vm.reduceAll(evs, vm.initialState(), 20).items.filter((it) => it.kind === 'question').map((it) => [it.decision, it.answer || null]);
-    eq(page, [['answered', { color: 'Blue' }], ['answered', {}], ['answered', { color: 'Teal', title: 'Totals, Short one' }], ['answered', {}]],
-      'and the page has them answered, with their answers');
+    eq(page, [['answered', { color: 'Blue' }], ['dismissed', {}], ['answered', { color_custom: 'Teal', title: 'Totals, Short one' }], ['answered', {}]],
+      'and the page has them answered, with their answers, or let go');
   }
 
   /* Answered live, the answer goes with the question's settling, which a tab opened again in the same window draws from. */

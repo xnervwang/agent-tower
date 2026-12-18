@@ -27,6 +27,10 @@
  *
  * `schedule(fn, ms)`, in place of setTimeout, returns a function that calls the wait off; `now()` gives each event's
  * time. `interval`, `lateInterval`, `slowInterval`, `shown`, `lateMax` and `max` are there for checks.
+ *
+ * A page draws a command's output as text, so a terminal's colour and cursor codes in it (ESC [ ... letter, ESC ] ...
+ * BEL or ESC \, ESC ( B) would be boxes and bracket codes between the words: plainOutput(text) leaves them out, and an event
+ * leaves them out too, holding back a code its wait got only the start of until the rest of it comes.
  */
 const INTERVAL_MS = 50;
 const LATE_INTERVAL_MS = 1000;
@@ -34,6 +38,11 @@ const SLOW_INTERVAL_MS = 5000;
 const SHOWN = 20000;
 const LATE_MAX = 1000000;
 const MAX = 4000000;
+
+const TERMINAL_CODES = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[ -\/]*[0-~]/g;
+/* The start of a code at the end of a piece, the rest of which is still to come. */
+const CODE_BEGUN = /\u001b(?:\[[0-9;?]*[ -\/]*|\][^\u0007\u001b]*\u001b?|[ -\/]+)?$/;
+const plainOutput = (text) => String(text).replace(TERMINAL_CODES, '');
 
 /* The end of `text` in at most `room` code units, not cut between the two halves of a character. */
 function tail(text, room) {
@@ -60,10 +69,14 @@ function createLiveOutput({ emit, now = Date.now, schedule = null, interval = IN
     if (!c) return;
     c.cancel = null;
     if (!c.held) return;
-    const delta = c.held;
+    const begun = CODE_BEGUN.exec(c.held);
+    const rest = begun ? begun[0] : '';
+    const delta = plainOutput(rest ? c.held.slice(0, -rest.length) : c.held);
     const skipped = c.skipped;
-    c.held = '';
+    c.held = rest;
     c.skipped = 0;
+    if (rest) c.cancel = later(() => pass(id), waitFor(c.given));
+    if (!delta) return;
     c.given += delta.length;
     emit({ type: 'toolOutput', id, delta, ...(skipped > 0 ? { skipped } : {}), at: now() });
   }
@@ -92,4 +105,4 @@ function createLiveOutput({ emit, now = Date.now, schedule = null, interval = IN
   };
 }
 
-module.exports = { createLiveOutput, INTERVAL_MS, LATE_INTERVAL_MS, SLOW_INTERVAL_MS, SHOWN, LATE_MAX, MAX };
+module.exports = { createLiveOutput, plainOutput, INTERVAL_MS, LATE_INTERVAL_MS, SLOW_INTERVAL_MS, SHOWN, LATE_MAX, MAX };

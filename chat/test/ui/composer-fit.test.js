@@ -314,8 +314,9 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /body\[data-agent\] #tools\[data-lowered\] \{\n\s*flex-wrap: wrap-reverse;\n\s*\}/, 'what has no room goes on a line over the model\'s');
   assert.match(block, /#tools\[data-lowered\]::before \{\n\s*order: 1;/);
   assert.match(block, /#tools\[data-lowered\] \.model-pill \{\n\s*order: 2;\n\s*\}/, 'the name in its own width, giving way only where it is alone on its line');
-  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\) \{\n\s*order: 3;/);
+  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
+  assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill, which comes before it in the page');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
   assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');
@@ -338,5 +339,5 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   assert.match(SCRIPT, /const narrow = \(\) => getComputedStyle\(tools, '::before'\)\.content !== 'none';/, 'only where the narrow box\'s break is drawn');
   /* A wider box takes none of the steps, unless its row goes to the narrow box's lines (composer-fit-wide.test.js). */
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;/, 'each fit starts from stage 0 with no mark');
-  assert.match(SCRIPT, /if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
+  assert.match(SCRIPT, /if \(narrow\(\)\) \{ held = null; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
 });

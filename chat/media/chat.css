@@ -337,6 +337,15 @@ body[data-agent]:is(.vscode-dark, .vscode-light) {
 html, body {
   height: 100%;
 }
+/* The page itself never scrolls; the log and the lists in it do. A part that reaches past the page's frame for a while
+   would give the page room to scroll: where scroll bars take room the page would grow one and narrow, and where they
+   float over it, as on macOS, a sideways swipe, scrollIntoView() or focus() would shift the whole page a few pixels
+   until that part went away. The root's overflow is hidden, so that the body keeps its own, and the body clips what
+   reaches past it, which leaves nothing for a script to scroll to either: an element that hides its overflow can
+   still be scrolled by a script, one that clips it cannot. */
+html {
+  overflow: hidden;
+}
 
 /* The page's text is in its font (--at-page-font), which a rule takes again inside code. A Codex page's is the
    workbench's font and size, as Codex's own page has. */
@@ -344,6 +353,7 @@ body {
   position: relative;
   margin: 0;
   padding: 0;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   --at-page-font: var(--vscode-font-family);
@@ -966,6 +976,20 @@ body.vscode-high-contrast-light .msg.user.peer, body.vscode-high-contrast-light 
 /* The theme has no chart colours for these two. */
 [data-peer-color="pink"] { --peer-bar: var(--vscode-terminal-ansiBrightMagenta, var(--vscode-descriptionForeground)); }
 [data-peer-color="cyan"] { --peer-bar: var(--vscode-terminal-ansiCyan, var(--vscode-descriptionForeground)); }
+/* The colours another conversation's senders take in turn in a conversation (chat.js slotOf), after the title colours
+   so that they are the ones drawn: each dark enough that the white letter in a sender's round mark is at least 4.5 times
+   as bright as it, in every theme. A supervisor's purple (peer-sup) is none of them. */
+[data-peer-slot="0"] { --peer-bar: #1f5fbf; }
+[data-peer-slot="1"] { --peer-bar: #1d7a3e; }
+[data-peer-slot="2"] { --peer-bar: #b54708; }
+[data-peer-slot="3"] { --peer-bar: #0e7490; }
+[data-peer-slot="4"] { --peer-bar: #b3176b; }
+[data-peer-slot="5"] { --peer-bar: #b42318; }
+[data-peer-slot="6"] { --peer-bar: #8a5a00; }
+[data-peer-slot="7"] { --peer-bar: #475467; }
+#log .msg.user.peer[data-peer-slot] > .peer-mark {
+  color: #fff;
+}
 .msg.user.peer.peer-sup, .chip.chip-peer.peer-sup, #pinned.peer.peer-sup {
   --peer-bar: #c084fc;
 }
@@ -8207,6 +8231,12 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) .ctx-pill.on {
   flex: 0 1 auto;
   min-width: 0;
 }
+/* On a Claude Code or OpenCode page the mode and channel pickers keep, to their left, the room their widest choice
+   takes over the one they show (pick-room.js), so that another choice moves only the picker's own left edge and none
+   of the buttons before it. Not on the narrow box's lines, where composer-fit.js fits the row part by part (below). */
+body:not([data-agent="Codex"]) #tools .mode-pick {
+  margin-left: var(--pick-room, 0px);
+}
 
 .msg.user .user-box {
   padding: 6px 10px 6px 12px;
@@ -8768,6 +8798,170 @@ details.reasoning.aside > summary .label {
   border: 1px solid var(--rule);
   border-radius: 6px;
   white-space: nowrap;
+}
+/* Agent Tower's notice (chat.js paintTowerNotice), drawn as another conversation's message is (.msg.user.peer): its
+   mark, the extension's icon, at its left, over its line the name Agent Tower and the time in the small grey words of a
+   sender's line, and its one line, which conversations and what happened to them, in the same grey bubble, cut at the
+   log's column, with a chevron; opened, the whole notice in that bubble under it. */
+#log details.aside.tower-notice {
+  position: relative;
+  margin: 18px 0 14px;
+  padding: 0 0 0 30px;
+  font-style: normal;
+  color: var(--vscode-foreground);
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light #log details.aside.tower-notice {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast #log details.aside.tower-notice, body.vscode-high-contrast-light #log details.aside.tower-notice {
+  --peer-bg: transparent;
+}
+#log details.aside.tower-notice::before, #log details.aside.tower-notice::after {
+  display: none;
+}
+#log details.aside.tower-notice > summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+#log details.aside.tower-notice > summary::-webkit-details-marker {
+  display: none;
+}
+#log details.aside.tower-notice .tn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+#log details.aside.tower-notice .tn-mark svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#log details.aside.tower-notice .tn-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 3px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice .tn-name {
+  font-weight: 600;
+  color: var(--vscode-textLink-foreground);
+}
+#log details.aside.tower-notice .tn-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+body.vscode-high-contrast #log details.aside.tower-notice .tn-line, body.vscode-high-contrast-light #log details.aside.tower-notice .tn-line,
+body.vscode-high-contrast #log details.aside.tower-notice > .aside-text, body.vscode-high-contrast-light #log details.aside.tower-notice > .aside-text {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log details.aside.tower-notice .tn-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#log details.aside.tower-notice .tn-line .codicon {
+  flex: none;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice[open] .tn-line .codicon {
+  transform: rotate(90deg);
+}
+#log details.aside.tower-notice > .aside-text {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 5px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+/* A message that is not your own words folded to one line (media/line-msg.js), as the Claude Code panel's new look
+   draws a message another conversation or a subagent sent: small words in the description colour in the middle of the
+   log, as the program's lines (.sys-line) are, no box, the icon, the time, who sent it and its first words cut at the
+   column's edge, then a chevron; a click shows the whole message under the line in a light well, as a notice's line
+   opens, with no time or sender line of its own and no Show more. */
+#log .msg.user.line-msg, #log .msg.user.peer.line-msg {
+  margin: 8px 0;
+  padding: 0 12px;
+}
+#log .msg.user.line-msg > .line-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 4px;
+}
+#log .msg.user.line-msg > .line-head:focus-visible {
+  outline: 1px solid var(--at-focus-outline, var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+#log .msg.user.line-msg .line-icon, #log .msg.user.line-msg .line-chev {
+  flex: none;
+  font-size: 12px;
+}
+#log .msg.user.line-msg .line-time {
+  flex: none;
+}
+#log .msg.user.line-msg .line-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#log .msg.user.line-msg.line-open .line-chev {
+  transform: rotate(90deg);
+}
+#log .msg.user.line-msg:not(.line-open) > :not(.line-head) {
+  display: none !important;
+}
+#log .msg.user.line-msg > .peer-mark, #log .msg.user.line-msg > .meta, #log .msg.user.line-msg .user-box .meta,
+#log .msg.user.line-msg .wake-badge, #log .msg.user.line-msg .fold-more, #log .msg.user.line-msg .fold-less {
+  display: none !important;
+}
+#log .msg.user.line-msg .user-box {
+  margin: 4px 0 0;
+  text-align: left;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border: none;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-contrast-light #log .msg.user.line-msg .user-box {
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log .msg.user.line-msg .fold-clip {
+  max-height: none !important;
 }
 /* Review mode under a message at its right, as Codex's page writes it there: small words in the description colour,
    no box, where a goal's Sent as goal is (.sent-goal). */
@@ -9428,6 +9622,18 @@ body #status.working::before {
 }
 #status .st-word {
   font-weight: 500;
+}
+/* On a Claude Code page the word is as wide as Claude Code's widest verb (working-room.js), so that the time after it
+   stays put as the verb changes, and a longer word of the settings' is cut short there; it gives way only in a log too
+   narrow for the line. Not while a retry names its reason in its place, with the time hidden (retry-note.js). */
+body[data-agent="Claude Code"] #status:not([data-retry]) > .st-word {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  width: var(--st-word-room, auto);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 #status .st-time {
   margin-left: 6px;
@@ -10592,12 +10798,21 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     order: 2;
   }
   body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
   body[data-agent] #tools[data-lowered] .ctx-pill {
     order: 4;
     box-sizing: border-box;
+  }
+  /* The subagent filter's pill goes up last, after the selection's pill: its words change with what it shows, and
+     there they move nothing else. */
+  body[data-agent] #tools[data-lowered~="menu"] #subBtn {
+    order: 4;
+  }
+  /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
+  body:not([data-agent="Codex"]) #tools .mode-pick {
+    margin-left: 0;
   }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
     display: none;

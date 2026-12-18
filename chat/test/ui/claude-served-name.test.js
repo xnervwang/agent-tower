@@ -135,12 +135,12 @@ test("a Claude Code page names its model button by the newest reply's model befo
     'a reply a pick left out does not name it');
   assert.match(body, /MN\.servedName\(row, models\.list, served, current\) \|\| MN\.pillName\(row\)/);
   const apply = PAGE.slice(PAGE.indexOf('function applyHead('), PAGE.indexOf('paintQueued(h);', PAGE.indexOf('function applyHead(')));
-  assert.match(apply, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(!lastModels\);/);
+  assert.match(apply, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(modelWaits\(\)\);/);
 });
 
 test('a pick from the model list, of the row in use too, leaves the newest reply out of the name until the next one, as the panel\'s pick does', () => {
   const pick = PAGE.slice(PAGE.indexOf('function activateModelRow('), PAGE.indexOf('function activateModelRow(') + 1600);
-  assert.match(pick, /\n\s*closeModels\(true\);\n[^\n]*\n[^\n]*\n\s*if \(MN && row\.dataset\.modelId\) \{ modelSel\.dataset\.servedOff = MN\.servedKey\(head && head\.served\); paintModelBtn\(!lastModels\); \}\n\s*if \(row\.dataset\.action === 'reload'\) \{/,
+  assert.match(pick, /\n\s*closeModels\(true\);\n[^\n]*\n[^\n]*\n\s*if \(MN && row\.dataset\.modelId\) \{ modelSel\.dataset\.servedOff = MN\.servedKey\(head && head\.served\); paintModelBtn\(modelWaits\(\)\); \}\n\s*if \(row\.dataset\.action === 'reload'\) \{/,
     'before the row is told apart: the row in use too, which is not sent as a pick');
   /* The page's rule, as paintModelBtn applies it: the reply left out until another comes. */
   const row = at('default');

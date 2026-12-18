@@ -3,6 +3,7 @@
 // All rights reserved.
 
 'use strict';
+const { plainOutput } = require('./live-output');
 /*
  * Translates Codex's app-server events and stored turns into the AgentEvents of src/engines/contract.js that the chat
  * page draws.
@@ -447,7 +448,9 @@ function toolCallOf(item) {
     case 'imageView':
       return { id, name: 'read', input: { path: String(item.path || '') } };
     case 'collabAgentToolCall':
-      return { id, name: 'task', input: { description: clip(String(item.prompt || item.tool || ''), 120), prompt: String(item.prompt || ''), ...(item.model ? { model: item.model } : {}) } };
+      /* A call that gives a sub-agent no words of its own (a wait, a close) is named by what it does, not by the
+         protocol's name for its tool. */
+      return { id, name: 'task', input: { description: clip(String(item.prompt || AGENT_TOOL_WORDS[item.tool] || item.tool || ''), 120), prompt: String(item.prompt || ''), ...(item.model ? { model: item.model } : {}) } };
     case 'imageGeneration':
       return { id, name: item.type, input: item.revisedPrompt ? { prompt: String(item.revisedPrompt) } : {} };
     case 'sleep':
@@ -456,6 +459,11 @@ function toolCallOf(item) {
       return null;
   }
 }
+
+/* What each of Codex's sub-agent tools does, for the row of a call that gives no prompt. */
+const AGENT_TOOL_WORDS = Object.freeze({ spawnAgent: 'Start a sub-agent', sendInput: 'Send a sub-agent a message', resumeAgent: 'Resume a sub-agent',
+  wait: 'Wait for sub-agents', closeAgent: 'Close a sub-agent', sendMessage: 'Send a sub-agent a message', followupTask: 'Give a sub-agent a follow-up task',
+  interruptAgent: 'Interrupt a sub-agent', listAgents: 'List the sub-agents' });
 
 /* A sub-agent's state as Codex reports it, and as a subagent event gives it: Codex's page tells one interrupted and one
    it cannot find (notFound) from one that stopped, and so does the event. */
@@ -544,7 +552,7 @@ function toolResultOf(item) {
   switch (item.type) {
     case 'commandExecution': {
       const failed = item.status === 'failed' || item.status === 'declined' || (Number.isInteger(item.exitCode) && item.exitCode !== 0);
-      const out = item.aggregatedOutput == null ? '' : String(item.aggregatedOutput);
+      const out = item.aggregatedOutput == null ? '' : plainOutput(String(item.aggregatedOutput));
       const note = item.status === 'declined' ? 'The command was declined.' : Number.isInteger(item.exitCode) && item.exitCode !== 0 ? `Exit code ${item.exitCode}` : '';
       /* The exit code as Codex gives it, null when it gives none: Codex's own page says a command succeeded only for 0.
          How long it ran and its process, null when Codex gives none: that page says how long one ran, and names one of
@@ -556,7 +564,8 @@ function toolResultOf(item) {
     case 'fileChange': {
       const failed = item.status === 'failed' || item.status === 'declined';
       const paths = (item.changes || []).map((c) => c && c.path).filter(Boolean);
-      return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : paths.join('\n'), isError: failed };
+      /* Codex gives a failed change no words of why: the result says it failed, not the paths as a change written. */
+      return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : item.status === 'failed' ? `The change could not be written:\n${paths.join('\n')}` : paths.join('\n'), isError: failed };
     }
     case 'mcpToolCall': {
       if (item.error) return { id: call.id, content: clip(String(item.error.message || item.error)), isError: true };
@@ -578,8 +587,9 @@ function toolResultOf(item) {
       return { id: call.id, content: clip(contentText(item.contentItems)), isError: item.success === false };
     case 'webSearch':
       return { id: call.id, content: clip(Array.isArray(item.results) ? item.results.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') : ''), isError: false };
+    /* The sub-agents it acted on are drawn by their own rows and reports; their conversations' ids say nothing to read. */
     case 'collabAgentToolCall':
-      return { id: call.id, content: (item.receiverThreadIds || []).join('\n'), isError: item.status === 'failed' };
+      return { id: call.id, content: '', isError: item.status === 'failed' };
     default:
       return { id: call.id, content: '', isError: false };
   }
@@ -958,19 +968,30 @@ function historyEvents(thread) {
 
   /* A plan update as the live mapper gives turn/plan/updated; the model's questions as the live conversation asks them
      (src/engines/codex/conversation.js, item/tool/requestUserInput), settled, each answered with what Codex gave the
-     model (several answers as Codex's panel writes them, joined with commas). */
+     model (several answers as Codex's panel writes them, joined with commas): an answer that is none of a question's
+     options is the user's own words, in the question's box for them, as the live form sent it (conversation.js gives
+     Codex the box's words when no option is picked). Questions Codex was given an empty answer to, as when they were
+     let go unanswered, were not blocking (Codex sends them so), and settle as dismissed: the page says Codex went on
+     without the answer. One Codex was given nothing for (its turn stopped first) stays as it was. */
   const planEvents = (turnId, p) => {
     if (p.questions) {
-      const { questions, schema, message } = native.userInputFormOf(p.questions);
+      const { questions, schema, message, own } = native.userInputFormOf(p.questions);
       const answer = {};
       for (const q of questions) {
         const given = p.answers[q.id] && Array.isArray(p.answers[q.id].answers) ? p.answers[q.id].answers : [];
         const words = given.filter((a) => a != null && String(a).trim()).map(String);
-        if (words.length) answer[q.id] = words.join(', ');
+        const labels = new Set((Array.isArray(q.options) ? q.options : []).map((o) => String((o && o.label) || '')));
+        const box = own.get(q.id);
+        const typed = box ? words.filter((w) => !labels.has(w)) : [];
+        const picked = words.filter((w) => !typed.includes(w));
+        if (picked.length) answer[q.id] = picked.join(', ');
+        if (typed.length) answer[box] = typed.join(', ');
       }
       const requestId = `ask:${turnId}:${p.callId}`;
-      out.push({ type: 'question', requestId, message, schema, settled: 'accept', answer, at: p.at });
-      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: 'accept', answer, at: p.answeredAt });
+      const none = !Object.keys(answer).length && p.answeredAt > 0;
+      const settled = none ? 'cancel' : 'accept';
+      out.push({ type: 'question', requestId, message, schema, settled, answer, at: p.at, ...(none ? { blocking: false } : {}) });
+      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: settled, answer, at: p.answeredAt });
       return;
     }
     const id = `plan:${turnId}:${p.callId}`;

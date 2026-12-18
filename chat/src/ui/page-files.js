@@ -510,6 +510,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
+  /* The one line a message that is not the user's own words folds to (window.LineMsg), before chat.js. */
+  ['media', 'line-msg.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
@@ -651,6 +653,8 @@ const SCRIPTS = Object.freeze([
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
   ['media', 'composer-fit.js'],
+  ['media', 'pick-room.js'],
+  ['media', 'working-room.js'],
 ].map(Object.freeze));
 
 /* The two files the package makes of them, in FOLDERS.bundle. */

@@ -6,12 +6,14 @@
 /*
  * Focus view's folded row of a Claude Code turn, for test/vscode/chat/run.js on the fake backend, with Focus view on
  * (agentTower.chat.focusView). The stand-in claude program's turn t7-bg-focus reads a file and then thinks: the turn's
- * row says "Thinking…" and its one tool call, with the dot of a turn at work. It then runs the tests in the foreground,
- * and the row says "Running a command…" with a Run in background button under it; the button, pressed from the
- * keyboard, moves the tests to the background, the button goes and the keyboard's focus moves on to the turn's row.
- * Once the turn has ended with the tests still running the row says "Read a file, started a command" and its dot is a
- * hollow ring; when they end it says "Read a file, ran a command" with a filled dot. Enter on the row shows the turn's
- * calls and Enter on their Collapse row folds them again, the focus moving from that row to the turn's row. The next
+ * row says "Thinking…" and its one tool call, with the dot of a turn at work. Its thought has words, which Focus view
+ * keeps in view as the Claude Code panel keeps its Thought row, so the calls after it are a run of their own: the tests
+ * run in the foreground, and that run's row says "Running a command…" with a Run in background button under it, the
+ * row of the file read before the thought saying "Read a file"; the button, pressed from the keyboard, moves the tests to
+ * the background, the button goes and the keyboard's focus moves on to the run's row. Once the turn has ended with the
+ * tests still running the row says "Started a command" and its dot is a hollow ring; when they end it says "Ran a
+ * command" with a filled dot. Enter on the first row shows its call and Enter on its Collapse row folds it again, the
+ * focus moving from that row to the run's row. The next
  * turn, t7-bg-lint, lints in the foreground, and Claude Code says it could not move that call: the row gives the reason
  * beside where the button was, the button gone, until the call ends.
  */
@@ -72,46 +74,47 @@ async function run(t) {
     c.open(FOCUS.think);
     const movable = await until(async () => { const v = await read(); const l = last(v); return l && l.button && /^Running a command/.test(l.words) ? v : null; }, 30000, 200);
     const v2 = movable || await read();
-    check(!!movable && last(v2).rest === '2 tool calls' && !last(v2).note,
-      'while the tests run in the foreground the row says "Running a command…" and "2 tool calls", with a Run in background button under it and no reason beside it', v2);
+    check(!!movable && v2.lines.length === 2 && v2.lines[0].words === 'Read a file' && last(v2).rest === '' && !last(v2).note,
+      'while the tests run in the foreground their run\'s row, after the thought, says "Running a command…", with a Run in background button under it and no reason beside it; the row before the thought says "Read a file"', v2);
     await shot('t7-bg-focus-02-run-in-background', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `The same Focus view: the reply "${FOCUS.opening}", then the folded row, which now says "Running a command…" and "2 tool calls"; under it, at the right end, a "Run in background" button with no grey text beside it; under that the working line with "Bash running for" at its right.` });
+      expect: `The same Focus view: the reply "${FOCUS.opening}", then the folded row "Read a file", the thought's row, and under it a second folded row "Running a command…"; under it, at the right end, a "Run in background" button with no grey text beside it; under that the working line with "Bash running for" at its right.` });
     if (!movable) return;
 
     // F3. Run in background from the keyboard: the tests move, the button goes and the focus moves to the turn's row,
     // where it stays once the turn's last reply has come; the row says it started a command, with a hollow ring.
-    await c.f.focus('#log .focus-bg-btn');
-    await c.f.press('#log .focus-bg-btn', 'Enter');
-    const moved = await until(async () => { const v = await read(); const l = last(v); return l && !l.bg && l.words === 'Read a file, started a command' ? v : null; }, 30000, 200);
+    /* The button under the row of the run that holds the tests, the one Run in background shows under. */
+    await c.f.focus('#log .focus-bg:not([hidden]) .focus-bg-btn');
+    await c.f.press('#log .focus-bg:not([hidden]) .focus-bg-btn', 'Enter');
+    const moved = await until(async () => { const v = await read(); const l = last(v); return l && !l.bg && l.words === 'Started a command' ? v : null; }, 30000, 200);
     const vm = moved || await read();
     check(!!moved && (!vm.hasFocus || last(vm).focused), 'once the tests have moved to the background and Run in background has gone, the keyboard\'s focus, on that button as it went, is on the turn\'s row',
       { moved: !!moved, hasFocus: vm.hasFocus, active: vm.active, row: last(vm) });
     c.open(FOCUS.reply);
     const started = await until(async () => {
       const v = await read(); const l = last(v);
-      return v.status === 'idle' && v.log.includes(FOCUS.closing) && l && l.words === 'Read a file, started a command' ? v : null;
+      return v.status === 'idle' && v.log.includes(FOCUS.closing) && l && l.words === 'Started a command' ? v : null;
     }, 30000, 200);
     const v3 = started || await read();
     const l3 = last(v3);
     check(!!started && /\bgoes-on\b/.test(l3.classes) && kit.hollow(l3.dot) && !l3.bg,
-      'with the turn over and the tests running on in the background, the row says "Read a file, started a command", its dot a hollow ring, and Run in background is gone', v3);
+      'with the turn over and the tests running on in the background, their row says "Started a command", its dot a hollow ring, and Run in background is gone', v3);
     check(!v3.hasFocus || l3.focused, 'the keyboard\'s focus stays on the turn\'s row once the turn\'s last reply has come',
       { hasFocus: v3.hasFocus, active: v3.active, rowAfterBefore: last(vm).after, rowAfterNow: l3.after });
     await shot('t7-bg-focus-03-started', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `Focus view: under the message, the folded row "Read a file, started a command" with a chevron, its dot a hollow ring (an orange circle, empty inside), the row holding the keyboard's focus (a focus outline around it); no Run in background button and no grey reason; the reply "${FOCUS.closing}" under the row; the pill "1 task" under the message box.` });
+      expect: `Focus view: under the message, the folded row "Read a file", the thought's row, then the folded row "Started a command" with a chevron, its dot a hollow ring (an orange circle, empty inside), the row holding the keyboard's focus (a focus outline around it); no Run in background button and no grey reason; the reply "${FOCUS.closing}" under the row; the pill "1 task" under the message box.` });
 
     // F4. The tests end: the row says what was done, with a filled dot.
     c.open(FOCUS.end, 'completed');
-    const ran = await until(async () => { const l = last(await read()); return l && l.words === 'Read a file, ran a command' && !/\bgoes-on\b/.test(l.classes) ? l : null; }, 30000, 200);
-    check(!!ran && kit.filled(ran.dot), 'once the tests end the row says "Read a file, ran a command", with a filled dot', ran || last(await read()));
+    const ran = await until(async () => { const l = last(await read()); return l && l.words === 'Ran a command' && !/\bgoes-on\b/.test(l.classes) ? l : null; }, 30000, 200);
+    check(!!ran && kit.filled(ran.dot), 'once the tests end their row says "Ran a command", with a filled dot', ran || last(await read()));
 
     // F5. The turn's calls opened and folded again from the keyboard: Enter on the row shows them, ended by a Collapse
     // row; Enter on that row folds them, the row goes and the keyboard's focus moves on to the turn's row.
     await c.f.press('#log .focus-line', 'Enter');
-    const opened = await until(async () => { const v = await read(); return v.ends === 1 && v.lines.length === 1 && v.lines[0].expanded ? v : null; }, 10000, 200);
-    if (check(!!opened, 'Enter on the turn\'s row shows its calls, ended by a Collapse row', opened || await read())) {
+    const opened = await until(async () => { const v = await read(); return v.ends === 1 && v.lines.length === 2 && v.lines[0].expanded && !v.lines[1].expanded ? v : null; }, 10000, 200);
+    if (check(!!opened, 'Enter on the first row shows its call alone, ended by a Collapse row', opened || await read())) {
       await c.f.press('#log .focus-end', 'Enter');
-      const folded = await until(async () => { const v = await read(); return v.ends === 0 && v.lines.length === 1 && !v.lines[0].expanded ? v : null; }, 10000, 200);
+      const folded = await until(async () => { const v = await read(); return v.ends === 0 && v.lines.length === 2 && !v.lines[0].expanded ? v : null; }, 10000, 200);
       const vf = folded || await read();
       check(!!folded && (!vf.hasFocus || vf.lines[0].focused), 'Enter on the Collapse row folds the calls again, and the keyboard\'s focus, on that row as it went, is on the turn\'s row',
         { folded: !!folded, hasFocus: vf.hasFocus, active: vf.active, row: vf.lines[0] });
@@ -128,7 +131,7 @@ async function run(t) {
     check(!!refused && last(v5).bg && !last(v5).button,
       'when Claude Code did not move the call, the row says why beside where the button was, and the button is gone', v5);
     await shot('t7-bg-focus-04-not-moved', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `Focus view: the first turn's row "Read a file, ran a command" with a filled green dot; then the message "${LINT_ASK}" and its turn's folded row "Running a command…", under it at the right end the grey text "${NOT_FOUND}" and no Run in background button.` });
+      expect: `Focus view: the first turn's rows "Read a file" and "Ran a command" with filled green dots; then the message "${LINT_ASK}" and its turn's folded row "Running a command…", under it at the right end the grey text "${NOT_FOUND}" and no Run in background button.` });
     c.open(LINT.gate);
     const over = await until(async () => { const v = await read(); return v.status === 'idle' && v.log.includes(LINT.closing) && !last(v).bg ? v : null; }, 30000, 200);
     check(!!over, 'once the call ends the reason goes with it', over || await read());
