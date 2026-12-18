@@ -597,14 +597,15 @@
   }
   /* The rows of `items` Focus view keeps besides those focusHidden names, as the Claude Code panel keeps them: what a
      command the program ran itself said (/cost's figures, the model /model set, a note), which is no call of the
-     agent's; and the conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
+     agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; and the
+     conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
      own, not a subagent's), out of its run's line, after it. */
   function focusKept(items) {
     const out = new Set();
     let todos = null;
     for (const it of items || []) {
       if (!it) continue;
-      if (it.kind === 'other' && it.otherKind === 'localCommand') out.add(it.id);
+      if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
       if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
     }
     if (todos != null) out.add(todos);
@@ -5174,8 +5175,8 @@
     if (began && MST) MST.paint(entry.outPre, began, monitorLinks(entry));
     else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* On every page a failed command's output is drawn a line at a time (window.ClaudeShellFailure) where
-       ClaudeFailedOut does not draw it. */
-    if (!OL && !FO && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+       ClaudeFailedOut does not draw it; not why auto mode refused one, which is no failing line (blockedLead). */
+    if (!OL && !FO && shell && it.state === 'error' && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -5336,11 +5337,23 @@
     if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
     /* A wake-up, a scheduled job and a todo list are named in the panel's words, with when the call set it to come, or
        how many todos are done, at the row's right (claude-call-says.js). */
-    const says = CSAY ? CSAY.rowOf(item) : null;
+    const says = CSAY ? CSAY.rowOf(item, { taskTitle }) : null;
     if (says) return { name: says.name, summary: says.summary, says };
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     return CLOUD ? CLOUD.ownRow(item) : null;
+  }
+  /* The words of the call that started background task `id`, which a TaskStop's row names: a command's or a monitor's
+     whose result gave that id; '' for none on the page. */
+  function taskTitle(id) {
+    const name = String(id || '').replace(/[^\w-]/g, '');
+    if (!name) return '';
+    const said = new RegExp(`(?:with ID: |\\(task )${name}(?:[.,)\\s]|$)`);
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (it && it.kind === 'tool' && /^(Bash|PowerShell|Monitor)$/.test(String(it.name || '')) && said.test(String(it.result || ''))) return String(it.summary || '');
+    }
+    return '';
   }
   /* A call of an MCP tool named as the Claude Code panel names its row, "Importer MCP" and "import details" (O.mcpHead),
      marked `mcp`; null for any other call, and for the editor's problems, which have a row of their own
@@ -8507,6 +8520,8 @@
            which is undeclared where a check runs this on its own). */
         const listed = typeof SCT !== 'undefined' && !!SCT && SCT.folds(entry.countEnd);
         entry.el.classList.toggle('search-listed', listed);
+        const bgStopped = AGENT !== 'Codex' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
+        entry.state.classList.toggle('bg-stop-word', bgStopped);
         if (declined) entry.state.textContent = declined.label;
         /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
         else if (blocked) entry.state.textContent = 'Blocked';
@@ -8517,6 +8532,8 @@
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
         else if (own && own.says && own.says.end) entry.state.textContent = own.says.end;
+        /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
+        else if (bgStopped) entry.state.textContent = 'Stopped';
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
         else if ((freed || unasked) && change) changeLabel(entry.state, change);
@@ -8640,8 +8657,8 @@
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
-        const fieldsOut = HD && mcp && CSAY && item.state === 'done' && !declined ? CSAY.jsonFields(result) : '';
-        entry.el.classList.toggle('call-fields', !!fieldsOut || !!(own && own.says && own.says.fields));
+        const fieldsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined ? CSAY.jsonFields(result) : '';
+        entry.el.classList.toggle('call-fields', !!fieldsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).

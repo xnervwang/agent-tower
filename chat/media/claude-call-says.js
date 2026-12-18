@@ -7,15 +7,19 @@
  * What the row of a Claude Code call says for the tools the Claude Code panel's new look names in words of its own, and
  * how an MCP call's result in JSON is listed, for the chat page (media/chat.js ownRow, fill):
  *
- *   rowOf(item)       for a ScheduleWakeup, CronCreate, CronDelete, CronList or TodoWrite call: { name, summary, end,
- *                     fields, opens }, null for any other. `name` is the panel's name of the tool ("Schedule wakeup",
- *                     "Schedule", "Update todos"); `summary` the words after it, a wake-up's reason or a job's prompt;
+ *   rowOf(item, opts) for a ScheduleWakeup, CronCreate, CronDelete, CronList, TaskStop or TodoWrite call: { name,
+ *                     summary, end, fields, opens, listsResult }, null for any other. `name` is the panel's name of the
+ *                     tool ("Schedule wakeup", "Schedule", "Stop task", "Update todos"); `summary` the words after it, a
+ *                     wake-up's reason, a job's prompt, or the task a TaskStop stopped and, in quotes, the words of the
+ *                     call that started it (`opts.taskTitle(id)`, '' where the page has none);
  *                     `end` the words at the row's right once the call is done: when a wake-up comes ("10m · until
  *                     09:13"), when a job runs (the schedule the program wrote for it), how many todos are done ("1 of
  *                     2 done"); `fields` the input's fields its box lists, as JSON of an object, without the one the
  *                     summary shows and those `end` says, '' for none, undefined for a row that lists no fields; and
  *                     `opens` whether the row shows its box from the start: a wake-up whose time the result does not
- *                     give, and a job, show their fields and the result, as the panel shows them under the row.
+ *                     give, a job and a stopped task, show their fields and the result, as the panel shows them under
+ *                     the row; `listsResult` that a result in JSON is listed field by field (jsonFields), as a
+ *                     TaskStop's is.
  *   jsonFields(text)  the result of an MCP call as an object to list field by field, as the panel lists a result that is
  *                     JSON: JSON of the object (that of the one object of a list of one), or '' for a result that is not
  *                     such JSON as the program writes it, with no field, or past RESULT_MAX characters.
@@ -34,7 +38,12 @@
     CronCreate: ['Schedule'],
     CronDelete: ['Cancel schedule', 'id'],
     CronList: ['List schedules'],
+    TaskStop: ['Stop task', 'task_id'],
+    KillShell: ['Stop task', 'shell_id'],
+    KillBash: ['Stop task', 'shell_id'],
   });
+  /* The tools that stop a background task. */
+  const STOPS = new Set(['TaskStop', 'KillShell', 'KillBash']);
   /* The fields the panel looks in, in order, for the words after a tool's name: the first that is one line of up to
      SUMMARY_MAX characters. */
   const SUMMARY_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
@@ -86,7 +95,7 @@
     return m[1] === 'recurring job' ? m[3] : m[4] || '';
   }
 
-  function rowOf(item) {
+  function rowOf(item, opts = {}) {
     const it = item && typeof item === 'object' ? item : null;
     if (!it || it.kind !== 'tool') return null;
     const name = String(it.name || '');
@@ -95,7 +104,7 @@
       const list = Array.isArray(it.todos) ? it.todos : [];
       const n = list.filter((t) => t && t.status === 'completed').length;
       const end = !done ? '' : n > 0 ? `${n} of ${list.length} done` : list.length ? '' : 'Empty list';
-      return { name: 'Update todos', summary: '', end, fields: undefined, opens: false };
+      return { name: 'Update todos', summary: '', end, fields: undefined, opens: false, listsResult: false };
     }
     if (!NAMES[name]) return null;
     const input = inputOf(it) || {};
@@ -103,15 +112,21 @@
     if (name === 'ScheduleWakeup') {
       const reason = typeof input.reason === 'string' ? input.reason : null;
       const end = done ? wakeWords(it.result) : '';
-      return { name: NAMES[name][0], summary: reason ? reason.replace(/\s+/g, ' ').trim() : '', end, fields: fieldsBut(input, reason !== null ? ['reason'] : []), opens: !end };
+      return { name: NAMES[name][0], summary: reason ? reason.replace(/\s+/g, ' ').trim() : '', end, fields: fieldsBut(input, reason !== null ? ['reason'] : []), opens: !end, listsResult: false };
     }
     const key = summaryKey(name, input);
     const summary = key ? input[key].trim() : '';
     if (name === 'CronCreate') {
       const end = done ? jobWords(it.result) : '';
-      return { name: NAMES[name][0], summary, end, fields: fieldsBut(input, end ? [key, ...JOB_FIELDS] : [key]), opens: true };
+      return { name: NAMES[name][0], summary, end, fields: fieldsBut(input, end ? [key, ...JOB_FIELDS] : [key]), opens: true, listsResult: false };
     }
-    return { name: NAMES[name][0], summary, end: '', fields: fieldsBut(input, [key]), opens: false };
+    if (STOPS.has(name)) {
+      const own = NAMES[name][1];
+      const id = typeof input[own] === 'string' ? input[own].trim() : '';
+      const words = id && typeof opts.taskTitle === 'function' ? String(opts.taskTitle(id) || '').trim() : '';
+      return { name: NAMES[name][0], summary: words ? `${id} \u201c${words}\u201d` : id || summary, end: '', fields: fieldsBut(input, id ? [own] : [key]), opens: true, listsResult: true };
+    }
+    return { name: NAMES[name][0], summary, end: '', fields: fieldsBut(input, [key]), opens: false, listsResult: false };
   }
 
   /* JSON as the program writes it, which reads back the same: no spaces but in its strings. */

@@ -56,7 +56,8 @@ function readRows() {
   const notices = [...log.querySelectorAll('.notice, .aside, details')].filter(shown).map((r) => text(r)).filter((x) => /previous session ended/.test(x));
   const folds = [...log.querySelectorAll('.focus-line')].filter(shown).map((r) => text(r.querySelector('.focus-words')));
   const replies = [...log.querySelectorAll('.msg.reply')].filter(shown).map((r) => text(r));
-  return { tools, result, switches, lines, notices, folds, replies, focus: document.body.classList.contains('focus-view') };
+  const hooked = [...log.querySelectorAll('.notice.prompt-blocked')].filter(shown).map((r) => text(r));
+  return { tools, result, switches, lines, notices, folds, replies, hooked, focus: document.body.classList.contains('focus-view') };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root } */
@@ -130,6 +131,15 @@ async function steps(t, reloaded) {
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
       'a command auto mode refused says Blocked at its right and "Auto mode:" before why', blocked || r.tools.filter((x) => x.tool === 'Bash'));
 
+    // TR3b. A TaskStop is "Stop task", the task and the stopped command's words, its result listed; the command says Stopped.
+    const stopRow = tool('TaskStop');
+    check(!!stopRow && stopRow.name === 'Stop task' && stopRow.summary === `${LINES.slowTask} \u201c${LINES.slowTitle}\u201d` && stopRow.open && !stopRow.inShown
+      && JSON.stringify(stopRow.outFields) === JSON.stringify([['message', `Successfully stopped task: ${LINES.slowTask} (${LINES.slowCommand})`], ['task_id', LINES.slowTask], ['task_type', 'local_bash']]),
+      'a TaskStop is "Stop task", the task and the stopped command\'s words in quotes, its result listed field by field', stopRow);
+    const slowRow = r.tools.find((x) => x.tool === 'Bash' && x.summary === LINES.slowTitle);
+    check(!!slowRow && slowRow.state === 'Stopped', 'the command it stopped says Stopped at its right', slowRow);
+    check(r.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the message a hook blocked has its line', r.hooked);
+
     // TR4. The background subagent's Stopped sits at the right of its row; its end line has the time its session ended.
     const agent = tool('Agent');
     check(!!agent && agent.endWords === 'Stopped' && !!agent.endBox && !!agent.head && agent.endBox.right >= agent.head.right - 40 && !agent.gaps.length,
@@ -140,8 +150,14 @@ async function steps(t, reloaded) {
     const saidAt = [...said.matchAll(/\b(\d\d):(\d\d)(?::\d\d)?\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
     check(!!end && (!times.length || !saidAt.length || Math.abs(times[0] - saidAt[0]) <= 1),
       'the line of its end has the time its session ended, not the hour later the program told of it', { end, said });
+    await c.f.evaluate(() => { const b = document.querySelector('#log .command-result'); if (b) b.scrollIntoView({ block: 'start' }); }).catch(() => {});
+    await t.sleep(300);
     await shot('claude-own-rows-01-rows', { features: ['claude-own-row-words'], part: common.EDITOR,
       expect: 'A Claude Code page drawn from its transcript: under "/cost" a box of two lines in the code font, "Total cost:" and "Total duration (API):" with their values lined up; under "/model sonnet" a wavy line across the log "Switched to Sonnet 5.5"; rows "Update todos" with "1 of 2 done" at the right over a list, an MCP row whose box lists "version 3" and "entries 12", "Schedule wakeup waiting for the slow test" with "10m · until 09:13" at the right, a second one open on "delaySeconds 600" and "prompt …" over its result, "Schedule Summarise yesterday\'s notes." with "Every day at 9:00 AM" at the right, a Bash "Deploy" row with an amber dot, a Blocked pill and "Auto mode:" in bold. Not: "TodoWrite", "ScheduleWakeup", "CronCreate", raw JSON braces.' });
+    await c.f.evaluate(() => { const b = document.querySelector('#log .tool.tl[data-tool="TaskStop"]'); if (b) b.scrollIntoView({ block: 'center' }); }).catch(() => {});
+    await t.sleep(300);
+    await shot('claude-own-rows-02-later', { features: ['claude-own-row-words'], part: common.EDITOR,
+      expect: 'Further down the same page: a Bash "Deploy" row with an amber dot, a Blocked pill at its right and under its command "Auto mode:" in bold before the reason in the text colour, not red; a Bash "Run the slow test" row with a Stopped pill at its right; a "Stop task bgslow7 “Run the slow test”" row whose box lists message, task_id and task_type; a line "A hook blocked the prompt" under the blocked message; an "Agent Check save path" row with a Stopped pill at the right of the row, next to the transcript icon, with no grey bar in the row.' });
 
     // TR5. Focus view on: the command's figures, the model line and the todo list stay; the stopped run says what it tried.
     await toggle();
@@ -152,6 +168,8 @@ async function steps(t, reloaded) {
     check(!!fv && fv.folds.some((x) => /^Tried to run a command\s·\sstopped$/.test(x)) && !fv.folds.some((x) => /^1 tool call\b/.test(x)),
       'the line of the stopped command\'s run says what it tried, "Tried to run a command · stopped"', fv && fv.folds);
     check(!!fv && fv.folds.some((x) => /1\sblocked/.test(x)), 'the line of the run with the refused command counts it as blocked', fv && fv.folds);
+    check(!!fv && fv.folds.some((x) => /^Ran a command, used a tool\s·\s1 stopped$/.test(x)), 'the line of the run that stopped its background command counts it as stopped', fv && fv.folds);
+    check(!!fv && fv.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the line that a hook blocked the message stays in view', fv && fv.hooked);
     await toggle();
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);

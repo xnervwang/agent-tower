@@ -159,7 +159,8 @@
     const n = { failed: 0, blocked: 0, declined: 0, stopped: 0 };
     for (const it of calls) {
       if (it.state === 'running') continue;
-      const o = outcome(it, declined, blocked);
+      /* A command that went on in the background until it was stopped ran, and is counted as stopped. */
+      const o = outcome(it, declined, blocked) || (it.backgroundOutcome === 'stopped' ? 'stopped' : '');
       if (o) n[o] += 1;
     }
     return ['failed', 'blocked', 'declined', 'stopped'].filter((w) => n[w] > 0).map((w) => [n[w], w]);

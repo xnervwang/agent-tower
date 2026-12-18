@@ -86,7 +86,7 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
-A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result.
+A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result. A `TaskStop` call is a `Stop task` row with the task and the stopped command's description, and its result listed one field per line; the command it stopped says **Stopped**.
 
 When you type a command such as `/cost` in a message, what it printed appears under it in a box, with its columns lined up. What `/model` set appears as a line across the log, `Switched to` and the model.
 
@@ -370,7 +370,7 @@ To move a running command to the background, click **Run in background** under t
 
 The right end of the working line shows which call is running and when it started.
 
-Focus view also keeps what a command you typed printed, such as the figures of `/cost` and the model `/model` set, and the conversation's latest todo list, after the line of its run. The line counts the calls auto mode blocked. A command stopped while it ran reads `Tried to run a command · stopped`.
+Focus view also keeps what a command you typed printed, such as the figures of `/cost` and the model `/model` set, the line under a message a hook blocked, and the conversation's latest todo list, after the line of its run. The line counts the calls auto mode blocked and the background commands a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 

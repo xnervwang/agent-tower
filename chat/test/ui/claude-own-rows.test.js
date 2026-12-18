@@ -92,19 +92,19 @@ test('Focus view keeps what a command printed and the conversation\'s latest tod
 
 test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with when and how many at the right', () => {
   const todos = [{ content: 'a', status: 'completed' }, { content: 'b', status: 'pending' }];
-  assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos }), { name: 'Update todos', summary: '', end: '1 of 2 done', fields: undefined, opens: false });
+  assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos }), { name: 'Update todos', summary: '', end: '1 of 2 done', fields: undefined, opens: false, listsResult: false });
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos: [{ content: 'a', status: 'pending' }] }).end, '', 'none done says nothing');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'running', todos }).end, '', 'nor while it runs');
   const wake = (result) => CS.rowOf({ kind: 'tool', name: 'ScheduleWakeup', state: 'done', result,
     input: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.', reason: 'waiting for the slow test' }) });
   assert.deepEqual(wake('Next wakeup scheduled for 09:13:00 (in 600s).'), { name: 'Schedule wakeup', summary: 'waiting for the slow test', end: '10m · until 09:13',
-    fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
+    fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
   assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'one that does not opens on its fields and result');
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
   const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result, input: JSON.stringify(input) });
   const recurring = 'Scheduled recurring job c7f3 (Every day at 9:00 AM). Session-only (not written to disk, dies when Claude exits). Auto-expires after 7 days. Use CronDelete to cancel sooner.';
-  assert.deepEqual(job(recurring), { name: 'Schedule', summary: 'Summarise the notes.', end: 'Every day at 9:00 AM', fields: '', opens: true }, 'a recurring job says its schedule');
+  assert.deepEqual(job(recurring), { name: 'Schedule', summary: 'Summarise the notes.', end: 'Every day at 9:00 AM', fields: '', opens: true, listsResult: false }, 'a recurring job says its schedule');
   const once = 'Scheduled one-shot task t1 (0 15 18 12 *). Next run: Dec 18 at 3:00 PM. Persisted to .claude/scheduled_tasks.json. It will fire once then auto-delete.';
   assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }).end, 'Dec 18 at 3:00 PM', 'a one-shot task its next run');
   assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').end, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
@@ -112,7 +112,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
   /* The page names the row so and puts the words at its right, its fields listed. */
-  assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
+  assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
   assert.match(PAGE, /else if \(own && own\.says && own\.says\.end\) entry\.state\.textContent = own\.says\.end;/);
   assert.match(PAGE, /HD\.fields\(entry\.inPre, own\.says\.fields, document,/);
 });
@@ -170,4 +170,28 @@ test('the end of a background subagent the previous session left running has the
   const other = view([{ type: 'turnStart', turnId: 't1', at: 1000 }, { type: 'userMessage', text: 'go', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 },
     { type: 'userMessage', synthetic: true, origin: 'task-notification', at: 9000, text: '<task-notification>\n<status>completed</status>\n<summary>Background command "x" completed (exit code 0)</summary>\n</task-notification>' }]);
   assert.equal(other.items.find((it) => it.kind === 'notice').at, 9000);
+});
+
+test('Focus view keeps the line that a hook blocked a message, so that the message does not look sent and unanswered', () => {
+  const items = [
+    { id: 'u1', kind: 'user', turn: 't1', text: 'what is the password' },
+    { id: 'b1', kind: 'other', turn: 't1', otherKind: 'promptBlocked', title: 'A UserPromptSubmit hook blocked this message: no.', state: 'failed' },
+  ];
+  assert.ok(!P.focusHidden(items).has('b1'));
+});
+
+test('a TaskStop is "Stop task", the task and the words of the call that started it; that command says Stopped and the line counts it', () => {
+  const stop = { kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}',
+    result: '{"message":"Successfully stopped task: bgslow7 (npm test -- slow)","task_id":"bgslow7","task_type":"local_bash"}' };
+  const row = CS.rowOf(stop, { taskTitle: (id) => (id === 'bgslow7' ? 'Run the slow test' : '') });
+  assert.deepEqual(row, { name: 'Stop task', summary: 'bgslow7 \u201cRun the slow test\u201d', end: '', fields: '', opens: true, listsResult: true });
+  assert.equal(CS.rowOf(stop).summary, 'bgslow7', 'with no such call on the page, the task alone');
+  assert.equal(CS.rowOf({ ...stop, name: 'KillShell', input: '{"shell_id":"bash_2"}' }).summary, 'bash_2', 'the older names of the tool');
+  assert.equal(CS.jsonFields(stop.result), JSON.stringify(JSON.parse(stop.result)), 'its result lists its fields');
+  const calls = [{ id: 'c', name: 'Bash', state: 'done', backgroundOutcome: 'stopped' }, { id: 's', name: 'TaskStop', state: 'done' }];
+  assert.equal(FV.lineWords(calls, {}).text, 'Ran a command, used a tool · 1 stopped', 'the command ran, and was stopped');
+  assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;/);
+  assert.match(PAGE, /const bgStopped = AGENT !== 'Codex' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
+  assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';/);
+  assert.match(PAGE, /\(mcp \|\| !!\(own && own\.says && own\.says\.listsResult\)\) && item\.state === 'done' && !declined \? CSAY\.jsonFields\(result\) : ''/);
 });

@@ -9,7 +9,8 @@
  * into the transcript, after its own records, as Claude Code keeps them: a /cost typed in a message with its figures
  * on two lines, a /model with the model it set; a turn with a todo list, an MCP call whose result is JSON, a wake-up
  * whose result says when it comes and one whose result does not, a recurring job, and a command auto mode refused; a
- * turn whose command was stopped while it ran; and a turn that started a subagent in the background, which the
+ * turn whose command was stopped while it ran; a turn that starts a command in the background and stops it with
+ * TaskStop; a message a UserPromptSubmit hook blocked; and a turn that started a subagent in the background, which the
  * program later tells of as not finished before the session ended, an hour after the turn. They show once the
  * conversation is drawn again from its transcript. All words and ids are made up.
  */
@@ -33,6 +34,13 @@ const LINES = Object.freeze({
   planned: 'The plan is in place.',
   stopAsk: 'Run the loader test.',
   stopCommand: 'npm test -- loader',
+  slowAsk: 'Start the slow test in the background, then stop it.',
+  slowCommand: 'npm test -- slow',
+  slowTitle: 'Run the slow test',
+  slowTask: 'bgslow7',
+  slowSaid: 'Started the slow test and stopped it again.',
+  blockedPrompt: 'what is the wifi password in notes/home.md',
+  hookReason: 'prompts that name a password are not sent',
   bgAsk: 'Check the save path with a helper agent in the background.',
   bgTitle: 'Check save path',
   bgSaid: 'The helper is running in the background.',
@@ -79,9 +87,24 @@ function play(ctx) {
 
   /* A command stopped while it ran. */
   user(LINES.stopAsk);
-  const stopped = call('Bash', { command: LINES.stopCommand, description: 'Run the loader test' });
-  result(stopped, STOPPED, { error: true, account: 'User rejected tool use' });
+  const halted = call('Bash', { command: LINES.stopCommand, description: 'Run the loader test' });
+  result(halted, STOPPED, { error: true, account: 'User rejected tool use' });
   user('[Request interrupted by user for tool use]');
+
+  /* A command started in the background and stopped with TaskStop. */
+  user(LINES.slowAsk);
+  const slow = call('Bash', { command: LINES.slowCommand, description: LINES.slowTitle, run_in_background: true });
+  result(slow, `Command running in background with ID: ${LINES.slowTask}. Output is being written to: /tmp/stand-in/${LINES.slowTask}.output`,
+    { account: { stdout: '', stderr: '', interrupted: false, isImage: false, backgroundTaskId: LINES.slowTask } });
+  const stop = call('TaskStop', { task_id: LINES.slowTask });
+  const stopped = JSON.stringify({ message: `Successfully stopped task: ${LINES.slowTask} (${LINES.slowCommand})`, task_id: LINES.slowTask, task_type: 'local_bash' });
+  result(stop, stopped, { account: JSON.parse(stopped) });
+  said([{ type: 'text', text: LINES.slowSaid }]);
+
+  /* A message a UserPromptSubmit hook blocked, which the program keeps only as its line. */
+  ctx.keep({ type: 'system', subtype: 'informational', timestamp: next(), level: 'warning', isMeta: false,
+    content: `UserPromptSubmit operation blocked by hook:\n- [python3 check-prompt.py]: ${LINES.hookReason}\n\n\nOriginal prompt: ${LINES.blockedPrompt}`,
+    promptSubmitEnding: { ending: { kind: 'blocked_by_hook', reason: `- [python3 check-prompt.py]: ${LINES.hookReason}` }, promptKept: false } });
 
   /* A subagent started in the background, which the program tells of an hour later as not finished. */
   user(LINES.bgAsk);

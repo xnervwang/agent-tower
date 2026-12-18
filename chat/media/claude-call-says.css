@@ -39,3 +39,24 @@ body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out .auto
 body[data-agent="Claude Code"] .focus-state.blocked {
   color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
 }
+/* A command that ran on in the background until a TaskStop stopped it (`bg-stop-word`, chat.js fill) says Stopped at
+   the right of its row in the pill of a call that ended so (claude-row-look.css), as the panel marks it. */
+body[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-ink-read, var(--at-ink-read)) 17%, transparent);
+  color: var(--cc-ink-read, var(--at-ink-read));
+  font-weight: 500;
+  line-height: normal;
+}
+body.vscode-light[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  background: color-mix(in srgb, var(--cc-ink-strong, var(--at-ink-strong)) 15%, transparent);
+  color: var(--cc-ink-strong, var(--at-ink-strong));
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
