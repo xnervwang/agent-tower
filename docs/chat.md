@@ -111,7 +111,7 @@ Use these commands from the message box:
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
 | `/export <file name>` | In OpenCode and Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
-| `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches Focus view, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
+| `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches Focus view in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
 
@@ -295,6 +295,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more**. A folded message hides its blank lines until it is opened |
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
+| `agentTower.chat.transcriptWidth` | `wide` | How wide messages and the message box can get: up to 768 pixels with `narrow`, 960 with `medium`, 1280 with `wide` |
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
@@ -365,7 +366,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front and their state: Codex's or Claude Code's, otherwise the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the conversation host and the agents' programs logged, their error output included |
-| **Toggle Focus View** | Turns `agentTower.chat.focusView` on or off |
+| **Toggle Focus View** | Turns Focus view on or off in the conversation in front; other conversations keep theirs |
 | **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat tab you used last. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When a tab of Claude Code's own panel was in front more recently than any chat tab, the key is left to Claude Code's panel |
 | **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Go to your next or previous message. After your last message, **Go to Next Prompt** scrolls to the end |
 | **Focus Last Message** | Puts the keyboard focus on the last message of the chat tab in front, for a screen reader to read |

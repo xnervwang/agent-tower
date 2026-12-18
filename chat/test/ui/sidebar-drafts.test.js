@@ -23,7 +23,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
 test('the page saves its draft with its conversation and takes back only a draft saved for it', () => {
   const save = PAGE.slice(PAGE.indexOf('function saveDraft()'), PAGE.indexOf('function saveDraftSoon()'));
-  assert.match(save, /api\.setState\(\{ \.\.\.\(api\.getState\(\) \|\| \{\}\), draft: input\.value, heldLine, draftOf: document\.body\.dataset\.conversation \|\| '' \}\);/);
+  assert.match(save, /api\.setState\(\{ \.\.\.\(api\.getState\(\) \|\| \{\}\), draft: input\.value, heldLine, draftOf: document\.body\.dataset\.conversation \|\| '',\n\s*pastes: /);
   assert.match(PAGE, /const saved = api\.getState\(\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(saved && typeof saved\.draft === 'string' && \(!saved\.draftOf \|\| saved\.draftOf === \(document\.body\.dataset\.conversation \|\| ''\)\)\) \{/,
     'a state saved before drafts named their conversation is still taken');
 });

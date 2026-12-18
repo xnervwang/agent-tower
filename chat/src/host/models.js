@@ -81,8 +81,10 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(m);
     }
+    /* Claude Code's groups first, then Codex's, then OpenCode's; within each, in the order the models were listed. */
+    const rank = (models) => { const i = ['claude', 'codex', 'opencode'].indexOf(engineOfModel(models[0])); return i < 0 ? 3 : i; };
     const items = [];
-    for (const [g, models] of groups) {
+    for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
       if (vscode.QuickPickItemKind) items.push({ label: g, kind: vscode.QuickPickItemKind.Separator });
       for (const m of models) {
         items.push({ label: m.name || m.id, description: fullId(m),
