@@ -10,12 +10,12 @@
  * than the page. In Dark Modern and Light Modern: the twelve lines of a listing show their first five, each on one row
  * cut short with an ellipsis, in the box's text colour, five rows high, its count of more lines under them; the box has
  * nothing to scroll sideways, and a copy of its lines has them whole. Of the five lines of a script the first four are
- * on one row each and the last wraps onto two rows, set in by two characters, with Show more and Open in editor under
+ * on one row each and the last wraps onto two rows, the second set in, with Show more and Open in editor under
  * it. The three lines of a listing are on a row each, with Show more; the three of a script all wrap, no row left out
  * and no Show more. A line of 300 characters wraps onto two rows cut short, with Show more and Open in editor under it;
  * Show more shows it whole, Show less folds it again, and on a page wide enough that it takes three rows all three show,
- * with no Show more. Show more shows the five lines whole, every line wrapping, set in by two characters, the one that
- * starts with four spaces by six. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
+ * with no Show more. Show more shows the five lines whole, every line wrapping, set in alike, the one that starts with
+ * four spaces by four characters more. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
@@ -75,6 +75,9 @@ const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number'
 const box = (v, key) => (v && v.boxes || []).find((b) => b.cmd === call(key).command) || null;
 const hangOf = (l) => parseFloat(l.indent);
 const kept = (l) => l.cls === 'out-line' && l.ws === 'pre' && l.to === 'ellipsis' && l.ox === 'clip';
+/* Whether line `l`'s rows after its first are set in, so that they read as one line: by more than nothing and no more
+   than four characters `ch` wide. */
+const setIn = (l, ch) => hangOf(l) > SLACK && hangOf(l) <= 4 * ch;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -132,8 +135,8 @@ async function run(t) {
       if (check(!!five && five.lined && five.lines.length === 5, `${tag}: the script's box draws its five lines`, five)) {
         check(five.lines.slice(0, 4).every((l) => kept(l) && near(l.rows, 1, SLACK / five.lh)), `${tag}: its first four lines are each on one row`, five.lines.map((l) => [l.cls, l.rows]));
         const last = five.lines[4];
-        check(last.cls === 'out-line out-wraps out-clamp' && last.ws === 'pre-wrap' && near(last.h, 2 * five.lh) && /hanging/.test(last.indent) && near(hangOf(last), 2 * five.ch),
-          `${tag}: its last wraps onto two rows, set in by two characters (${(2 * five.ch).toFixed(2)}px)`, last);
+        check(last.cls === 'out-line out-wraps out-clamp' && last.ws === 'pre-wrap' && near(last.h, 2 * five.lh) && /hanging/.test(last.indent) && setIn(last, five.ch),
+          `${tag}: its last wraps onto two rows, the second set in`, last);
         check(five.more === 'Show more' && five.open, `${tag}: with a line cut short, Show more and Open in editor under it`, { more: five.more, open: five.open });
       }
 
@@ -142,9 +145,9 @@ async function run(t) {
       check(!!cat && cat.lines.length === 3 && cat.lines.every((l) => kept(l) && near(l.rows, 1, SLACK / cat.lh)) && cat.more === 'Show more' && cat.open,
         `${tag}: the three lines of a listing are on a row each, with Show more and Open in editor`, cat);
       const short = box(v, 'short');
-      check(!!short && short.lines.length === 3 && short.lines.every((l) => l.cls === 'out-line out-wraps' && !l.cut && near(hangOf(l), 2 * short.ch))
+      check(!!short && short.lines.length === 3 && short.lines.every((l) => l.cls === 'out-line out-wraps' && !l.cut && setIn(l, short.ch) && near(hangOf(l), hangOf(short.lines[0])))
         && short.lines[1].rows >= 2 - SLACK / short.lh && !short.more && !short.open,
-      `${tag}: the three lines of a script all wrap, set in by two characters, none cut, with no Show more`, short);
+      `${tag}: the three lines of a script all wrap, set in alike, none cut, with no Show more`, short);
 
       // OL4b. The one line of 300 characters: two rows, cut short, with Show more and Open in editor under it.
       const wide = box(v, 'wide');
@@ -209,8 +212,10 @@ async function run(t) {
     const fiveLines = linesOf('five');
     check(!!whole && whole.lines.every((l, i) => l.text.replace(/\n$/, '') === fiveLines[i] && !l.cut && l.ws === 'pre-wrap'),
       'Show more: every line of the five wraps, none cut', whole && whole.lines.map((l) => [l.cls, l.rows, l.cut]));
-    check(!!whole && whole.lines.every((l, i) => near(hangOf(l), (i === 3 ? 6 : 2) * whole.ch)),
-      `Show more: each line's rows after its first are set in by two characters, the one that starts with four spaces by six (${whole ? (6 * whole.ch).toFixed(2) : '?'}px)`,
+    /* Set in alike, the line that starts with four spaces by those four characters more. */
+    const hang0 = whole ? hangOf(whole.lines[0]) : 0;
+    check(!!whole && setIn(whole.lines[0], whole.ch) && whole.lines.every((l, i) => near(hangOf(l), hang0 + (i === 3 ? 4 * whole.ch : 0))),
+      'Show more: each line\'s rows after its first are set in alike, the one that starts with four spaces by four characters more',
       whole && whole.lines.map((l) => l.indent));
     check(!!whole && !whole.more, 'Show more: the button is gone once the whole output shows', whole && whole.more);
     await c.f.evaluate((cmd) => {

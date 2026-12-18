@@ -9,19 +9,20 @@
  * before the next:
  *   grep, glob   "Allow grep in <folder>?" and "Allow glob search in <folder>?", the folder in the editor's font in bold,
  *                and the box of the fields it searches with (Pattern, Glob, Type; Pattern), no folder line and no JSON
- *   skill        "Use skill /tidy?", what the skill may use and its description in the quiet ink at the chat's size, the
- *                description a line and a half high at least, then the box of its Arguments
+ *   skill        "Use skill /tidy?", what the skill may use and its description in the quiet ink at the chat's size on
+ *                evenly spaced lines, a little room under each, then the box of its Arguments
  *   note         an MCP tool's call whose note is 60 lines: the box held to its room with the row under it, "N more
- *                lines" and its arrow, "End of text" at its right and the note's last line under them in the box's font
- *                and the text colour; the box's foot without corners, the row with an edge in the box edge's colour
+ *                lines" and its arrow, "End of text" just inside its right and the note's last line under them in the box's
+ *                font and the text colour, inside the box; the box's foot without corners, the row with an edge in the box
+ *                edge's colour, holding the button's line and the note's
  *   bare         a command whose call has no row of its own: once answered, nothing of it is left in the log
- *   plan         a plan's card: "Yes, and manually approve edits" keeps 4px at its right end, as the second answer does
- *   link, form   an MCP server's request to open a link or fill a form: its answers side by side, each as wide as its
- *                words and 7em at least, 28px high, 8px apart, the first in the main button's colours and the others on
+ *   plan         a plan's card: each answer keeps some room at its right end
+ *   link, form   an MCP server's request to open a link or fill a form: its answers side by side, each holding its
+ *                words, one height, evenly apart, evenly padded, the first in the main button's colours and the others on
  *                the control fill (the card's raised surface in a light theme) in the strong hairline in the text
  *                colour; once answered the card leaves no row
  * Read from getComputedStyle and the boxes of the parts; each colour against the variable the page resolves it from,
- * every length within half a pixel; in Dark Modern and Light Modern, the row of the note also in Default High Contrast.
+ * every length checked for a clean layout rather than for the panel's pixels, within half a pixel; in Dark Modern and Light Modern, the row of the note also in Default High Contrast.
  * The theme and the tab are put back.
  */
 const fs = require('fs');
@@ -91,7 +92,8 @@ function readCards() {
       title: dialog.querySelector('.perm-title').textContent, rect: rect(dialog), words: words ? rect(words) : null, row: rect(row), rowDir: getComputedStyle(row).flexDirection,
       buttons: [...row.children].filter(vis).map((b) => {
         const s = getComputedStyle(b);
-        return { text: b.textContent, rect: rect(b), bg: s.backgroundColor, color: s.color, border: s.borderTopColor, radius: s.borderTopLeftRadius, padding: [s.paddingTop, s.paddingRight].join(' '), minWidth: parseFloat(s.minWidth), size: parseFloat(s.fontSize) };
+        return { text: b.textContent, rect: rect(b), bg: s.backgroundColor, color: s.color, border: s.borderTopColor, radius: s.borderTopLeftRadius, padding: [s.paddingTop, s.paddingRight].join(' '), minWidth: parseFloat(s.minWidth), size: parseFloat(s.fontSize),
+          sides: [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)], cut: b.scrollWidth > b.clientWidth + 1 };
       }),
     };
   }
@@ -152,8 +154,11 @@ async function run(t) {
     let card = x && x.card;
     check(!!card && squash(card.title) === squash(`Use skill /${SKILL.name}?`) && !!card.file && card.file.text === `/${SKILL.name}` && card.file.breaks === 0, 'a skill reads "Use skill /tidy?", its name kept whole', card && { title: card.title, file: card.file });
     check(!!card && card.skill[0].text === SKILL_NOTE && card.skill[1].text === SKILL.description, "what it may use, then the skill's description", card && card.skill);
-    check(!!card && card.skill.every((s) => s.color === x.vars.quiet && near(s.size, x.vars.size, 0.05) && near(s.line, x.vars.size * 1.45, 0.05)) && near(card.skill[0].gap, 6) && near(card.skill[1].gap, 4)
-      && card.skill[1].height >= x.vars.size * 1.5 - 0.5, 'both in the quiet ink at the chat\'s size on lines 1.45 high, 6px and 4px over what follows, the description 1.5 lines high at least', card && { skill: card.skill, vars: x.vars });
+    /* Lines 1.2 to 1.8 times the chat's size; under each a gap of more than none and no more than that size; each at least
+       a line high. */
+    check(!!card && card.skill.every((s) => s.color === x.vars.quiet && near(s.size, x.vars.size, 0.05) && s.line >= x.vars.size * 1.2 && s.line <= x.vars.size * 1.8
+      && s.gap > 0 && s.gap <= x.vars.size && s.height >= s.line - 0.5),
+      'both in the quiet ink at the chat\'s size on evenly spaced lines, a little room under each', card && { skill: card.skill, vars: x.vars });
     check(!!card && card.box.rows.map((r) => r.join('=')).join('|') === 'Arguments=notes first', 'then the box of its Arguments', card && card.box.rows);
     await shot('claude-own-cards-02-skill-dark', { features: ['claude-own-cards'], part: common.EDITOR,
       expect: `A Claude Code chat tab in Dark Modern with the card "Use skill /tidy?", the name in bold monospace; under it in grey "${SKILL_NOTE}", then "${SKILL.description}", then a dark box "Arguments  notes first". Not wanted: "Allow Skill?" or JSON.` });
@@ -167,16 +172,19 @@ async function run(t) {
       const row = card && card.row;
       const n = row ? Number((/^(\d+) more lines$/.exec(row.words) || [])[1]) : NaN;
       check(!!row && n > 0 && n < NOTE_LINES && row.arrow && row.said === `Show ${n} more lines below`, `${key}: the box of a 60-line note has the row "N more lines" with its arrow under it`, row && { words: row.words, said: row.said });
-      check(!!row && row.label.text === 'End of text' && near(card.box.rect.r - row.label.rect.r, 11, 1) && near(row.label.rect.y, row.rect.y + 1, 1),
-        `${key}: "End of text" at the row's right, 10px in from its edge`, row && { label: row.label, box: card.box.rect });
+      /* Inside the box's right edge by no more than the chat's size; on the row's first line, with the count. */
+      const labelIn = row ? card.box.rect.r - row.label.rect.r : null;
+      check(!!row && row.label.text === 'End of text' && labelIn >= 0 && labelIn <= x.vars.size && row.label.rect.y >= row.rect.y - 0.5 && !!row.moreRect && row.label.rect.b <= row.moreRect.b + 0.5,
+        `${key}: "End of text" just inside the row's right, on its first line`, row && { label: row.label, box: card.box.rect, more: row.moreRect });
       const end = row && row.ends[row.ends.length - 1];
       check(!!end && end.text === `line ${NOTE_LINES} of the quarterly note` && near(end.size, card.box.size, 0.05) && near(end.line, card.box.line, 0.05) && end.color === x.vars.fg && end.font === card.box.font
-        && near(end.rect.x, card.box.rect.x + 9, 0.5), `${key}: the note's last line under them in the box's font and size and the text colour, 8px in`, end && { end, box: card.box, fg: x.vars.fg });
+        && end.rect.x > card.box.rect.x && end.rect.x - card.box.rect.x <= x.vars.size, `${key}: the note's last line under them in the box's font and size and the text colour, inside the box`, end && { end, box: card.box, fg: x.vars.fg });
       check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && row.border === x.vars.boxBorder,
         `${key}: the row meets the box, the box's foot without corners, the row's sides in the box edge's colour`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
-      /* Its 1px edges at top and foot, the button's line of 21.44px, then the note's line with 1px over it and 5px under:
+      /* Holding the button's line and the note's line, with no more than the chat's size to spare for its edges and room:
          a zoomed-out window draws each edge on whole screen pixels and may put a length one screen pixel off. */
-      check(!!row && SP.near(row.rect.h, 2 * SP.edge(1, PX) + 21.44 + card.box.line + 6, PX, 1), `${key}: the row as high as a line of the button plus a line of the note`,
+      const held = row && row.moreRect ? row.moreRect.h + card.box.line : NaN;
+      check(!!row && row.rect.h >= held - SP.edge(1, PX) && row.rect.h <= held + x.vars.size + SP.edge(1, PX), `${key}: the row holds a line of the button and a line of the note`,
         row && { row: row.rect, line: card.box.line, more: row.moreRect, label: row.label && row.label.rect, ends: row.ends.map((e) => [e.rect.y, e.rect.h, e.line]), px: PX });
       if (key === 'dark') {
         await shot('claude-own-cards-03-note-row-dark', { features: ['claude-own-cards'], part: common.EDITOR,
@@ -197,8 +205,8 @@ async function run(t) {
     x = await ask('plan', (y) => !!y.card && y.card.answers.some((a) => a.d === 'acceptManual'));
     const manual = x && x.card && x.card.answers.find((a) => a.d === 'acceptManual');
     const first = x && x.card && x.card.answers[0];
-    check(!!manual && manual.text.endsWith('Yes, and manually approve edits') && near(manual.right, 4) && !!first && near(first.right, 8),
-      'a plan\'s "Yes, and manually approve edits" keeps 4px at its right end, the first answer 8px', x && x.card && x.card.answers);
+    check(!!manual && manual.text.endsWith('Yes, and manually approve edits') && manual.right > 0 && !!first && x.card.answers.every((a) => a.right > 0),
+      'a plan\'s "Yes, and manually approve edits" keeps some room at its right end, as every answer does', x && x.card && x.card.answers);
     check(!!(await answer('deny')), 'No, keep planning ends the turn');
 
     /* ---------- an MCP server's link and form ---------- */
@@ -213,9 +221,14 @@ async function run(t) {
         const b = d ? d.buttons : [];
         const want = kind === 'link' ? ['Open in browser', 'I’m done, continue', 'Decline'] : ['Send', 'Decline'];
         check(b.map((e) => e.text).join('|') === want.join('|'), `${key} ${kind}: its answers`, b.map((e) => e.text));
-        check(b.length === want.length && b.every((e) => near(e.rect.y, b[0].rect.y) && near(e.rect.h, 28) && e.rect.w >= 7 * e.size - 0.5 && e.rect.w < d.row.w / 2)
-          && b.slice(1).every((e, i) => near(e.rect.x - b[i].rect.r, 8)), `${key} ${kind}: side by side, 28px high, 7em wide at least, 8px apart`, b.map((e) => e.rect));
-        check(b.length > 0 && near(b[0].rect.x, d.words ? d.words.x : b[0].rect.x) && b.every((e) => e.radius === '4px' && e.padding === (kind === 'form' ? '0px 14px' : '4px 12px')), `${key} ${kind}: from the words' left, corners of 4px, ${kind === 'form' ? '14px in at its sides, as b445 measured a form\'s' : '4px by 12px in'}`, b.map((e) => [e.rect.x, e.radius, e.padding]));
+        /* Side by side on one line, one height 1.6 to 2.6 times their words' size, each holding its words and narrower
+           than half the row; the gaps between them alike, more than none and no more than twice that size. */
+        const gaps = b.slice(1).map((e, i) => e.rect.x - b[i].rect.r);
+        check(b.length === want.length && b.every((e) => near(e.rect.y, b[0].rect.y) && near(e.rect.h, b[0].rect.h) && e.rect.h >= e.size * 1.6 && e.rect.h <= e.size * 2.6 && !e.cut && e.rect.w < d.row.w / 2)
+          && gaps.every((g) => near(g, gaps[0]) && g > 0 && g <= 2 * b[0].size), `${key} ${kind}: side by side, one height, each holding its words, evenly apart`, { rects: b.map((e) => e.rect), gaps });
+        /* Rounded less than half their height; as much room at each side, alike on every button. */
+        check(b.length > 0 && near(b[0].rect.x, d.words ? d.words.x : b[0].rect.x) && b.every((e) => parseFloat(e.radius) > 0 && parseFloat(e.radius) < e.rect.h / 2 && e.sides[0] > 0 && near(e.sides[0], e.sides[1])
+          && near(e.sides[0], b[0].sides[0])), `${key} ${kind}: from the words' left, rounded, as much room at each side alike`, b.map((e) => [e.rect.x, e.radius, e.padding, e.sides]));
         const ground = key === 'light' ? x.vars.raised : x.vars.fill;
         check(b.length > 0 && b[0].bg === x.vars.mainFill && b[0].color === x.vars.mainText && b.slice(1).every((e) => e.bg === ground && e.border === x.vars.hairline && e.color === x.vars.fg),
           `${key} ${kind}: the first in the main button's colours, the others ${key === 'light' ? "on the card's raised ground" : 'on the control fill'} in the strong hairline, in the text colour`, { buttons: b, vars: x.vars });

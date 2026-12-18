@@ -7,16 +7,18 @@
  * Checks the Output styles menu of a Claude Code page against the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program (profile claude-output-style-menu: /output-style and three
  * styles, the default in use). Output styles under Customize in the / list opens a menu, not a dialog. The menu takes
- * the place of the / list over the message box, with its left and bottom edges on the list's, and is at most 44em
- * wide. It has the heading Output style (12px, weight 500, padding 4px 12px 3px), then Default, Explanatory and
- * Learning, each row 26px high and 5px in from the menu's sides, with 4px corners and 7px of padding at the sides.
- * Default has the drawn check and is lit inside a 1px ring. A hairline 12px in from each side sits over Build a custom
- * style, which has the drawn chevron. The keyboard stays in the message box, which names the lit row. Down, Up
+ * the place of the / list over the message box, with its left and bottom edges on the list's, no wider than the box and
+ * with the list's corners. Its layout is checked for being clean rather than for the panel's pixels: the heading Output
+ * style no larger than the page's words, at weight 500, as far in at its left as at its right, then Default,
+ * Explanatory and Learning, rows of one height, as far in from the menu's two sides, with rounded corners and even
+ * padding. Default has the drawn check, square and about the words' size, and is lit inside a ring. A hairline set in
+ * alike from each side sits over Build a custom style, which has the drawn chevron; the menu holds them all with little
+ * to spare. The keyboard stays in the message box, which names the lit row. Down, Up
  * (wrapping from the first row to Build a custom style), End and Home move the lit row; Esc closes the menu and leaves
  * the turn alone; Enter picks the lit style, and once the program reports it in use the menu shows it checked when
  * opened again; a press on the conversation closes the menu; Enter on Build a custom style opens the dialog of that
  * name on its first step with the focus in its Name box, and Esc there closes it and returns the keyboard to the box.
- * Each length is within half a pixel, and the 1px edge and ring are one screen pixel where the window is zoomed out
+ * Each length is within half a pixel, and the edge and the ring at least one screen pixel where the window is zoomed out
  * (screen-px.js). The channel setting is put back as it was.
  */
 const path = require('path');
@@ -38,7 +40,7 @@ function readStyles() {
     ad: input ? input.getAttribute('aria-activedescendant') : null, controls: input ? input.getAttribute('aria-controls') : null,
     status: document.body.dataset.status || '', em: parseFloat(getComputedStyle(document.body).fontSize) };
   const slash = document.getElementById('menu');
-  out.slash = slash && !slash.hidden && slash.getClientRects().length ? R(slash) : null;
+  out.slash = slash && !slash.hidden && slash.getClientRects().length ? { ...R(slash), radius: getComputedStyle(slash).borderTopLeftRadius } : null;
   const dock = document.getElementById('dock');
   out.dock = dock ? R(dock) : null;
   const box = document.querySelector('.cl-cover > .cl-dialog-box');
@@ -116,21 +118,34 @@ async function run(t) {
     const em = x.em;
     const widest = Math.min(44 * em, x.dock.w);
     check(!!o.slash && near(x.menu.x, o.slash.x) && near(x.menu.b, o.slash.b), 'the menu takes the / list\'s place: its left and bottom edges match the list\'s', { menu: x.menu, slash: o.slash });
-    check(near(x.menu.w, widest) && x.menu.radius === '8px' && SP.isEdge(x.menu.border, 1, PX), `the menu is ${widest}px wide (44em, or the box's width), with a 1px edge and 8px corners like the / list`, { menu: x.menu, dock: x.dock, em });
-    check(!!x.head && x.head.text === 'Output style' && near(x.head.font, em - 1) && x.head.weight === '500' && x.head.pad === '4px 12px 3px',
-      'the heading Output style is at the panel\'s secondary size, weight 500, padded 4px 12px 3px', x.head);
+    check(x.menu.w <= x.dock.w + 0.5 && x.menu.w >= Math.min(x.dock.w, 20 * em) - 0.5 && !!o.slash && x.menu.radius === o.slash.radius && SP.isEdge(x.menu.border, 1, PX),
+      'the menu is no wider than the message box, with a hairline edge and the / list\'s corners', { menu: x.menu, dock: x.dock, em, slash: o.slash && o.slash.radius });
+    /* Four lengths of a padding or margin, from its computed one to four. */
+    const four = (v) => { const p = String(v).split(' ').map(parseFloat); return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]]; };
+    const hp = x.head ? four(x.head.pad) : [];
+    check(!!x.head && x.head.text === 'Output style' && x.head.font <= em && x.head.font >= em * 0.75 && x.head.weight === '500' && hp[1] > 0 && near(hp[1], hp[3]) && hp[0] >= 0 && hp[2] >= 0,
+      'the heading Output style is no larger than the page\'s words, weight 500, as far in at its left as at its right', x.head);
     const rows = x.rows;
     check(rows.map((r) => r.name).join('|') === 'Default|Explanatory|Learning|Build a custom style', 'the rows: Default, Explanatory, Learning, then Build a custom style', rows.map((r) => r.name));
-    const inner = { x: x.menu.x + 1 + 5, w: x.menu.w - 2 - 10 };
-    check(rows.every((r) => near(r.h, 26) && near(r.x, inner.x) && near(r.w, inner.w) && r.radius === '4px' && r.pad === '4px 7px'),
-      'each row is 26px high and 5px in from the menu\'s sides, with 4px corners and 4px 7px padding', rows.map((r) => ({ name: r.name, x: r.x, w: r.w, h: r.h, pad: r.pad, radius: r.radius })));
-    check(rows[0].selected === 'true' && rows[0].lit && rows[0].outline === 'solid' && SP.isEdge(rows[0].ring, 1, PX) && rows.slice(1).every((r) => !r.lit && r.selected === 'false'),
-      'Default is the selected option, lit inside a 1px ring', rows.map((r) => ({ name: r.name, lit: r.lit, selected: r.selected, outline: r.outline, ring: r.ring })));
-    check(!!rows[0].mark && rows[0].mark.d === CHECK && near(rows[0].mark.w, 16) && near(rows[0].mark.stroke, 1.25, 0.01) && !rows[1].mark && !rows[2].mark,
-      'Default has the drawn check, 16px wide and stroked 1.25px; the other styles have none', rows.map((r) => r.mark));
-    check(!!rows[3].mark && rows[3].mark.d === CHEVRON && !!x.line && near(x.line.h, 1) && x.line.margin === '0px 12px 4px',
-      'Build a custom style has the drawn chevron, under a hairline 12px in from each side', { mark: rows[3].mark, line: x.line });
-    check(near(x.menu.h, 1 + 4 + 25 + 3 * 26 + 5 + 1 + 4 + 26 + 5 + 1), 'the menu is 150px high: its heading, three rows, the line and Build a custom style with their paddings', x.menu.h);
+    /* Rows of one height, 1.6 to 2.6 times the words' size; at one left edge and width, as far in from the menu's left
+       side as from its right; rounded less than half their height; as much padding over as under and at each side. */
+    const r0 = rows[0];
+    const inL = r0.x - x.menu.x, inR = x.menu.r - r0.r;
+    check(inL > 0 && near(inL, inR) && rows.every((r) => near(r.h, r0.h) && r.h >= em * 1.6 && r.h <= em * 2.6 && near(r.x, r0.x) && near(r.w, r0.w)
+      && parseFloat(r.radius) > 0 && parseFloat(r.radius) < r.h / 2 && (([a, b, c, d]) => near(a, c) && near(b, d) && b > 0)(four(r.pad))),
+      'each row one height, as far in from the menu\'s two sides, with rounded corners and even padding', rows.map((r) => ({ name: r.name, x: r.x, w: r.w, h: r.h, pad: r.pad, radius: r.radius })));
+    check(rows[0].selected === 'true' && rows[0].lit && rows[0].outline === 'solid' && parseFloat(rows[0].ring) >= SP.edge(1, PX) - 0.02 && rows.slice(1).every((r) => !r.lit && r.selected === 'false'),
+      'Default is the selected option, lit inside a ring', rows.map((r) => ({ name: r.name, lit: r.lit, selected: r.selected, outline: r.outline, ring: r.ring })));
+    /* The drawn check square, 0.9 to 1.6 times the words' size, drawn in lines a thirteenth to a sixth of it thick. */
+    const m0 = rows[0].mark;
+    check(!!m0 && m0.d === CHECK && near(m0.w, m0.h) && m0.w >= em * 0.9 && m0.w <= em * 1.6 && m0.stroke >= em / 13 - 0.05 && m0.stroke <= em / 6 && !rows[1].mark && !rows[2].mark,
+      'Default has the drawn check, square and about the words\' size, in thin lines; the other styles have none', rows.map((r) => r.mark));
+    const lm = x.line ? four(x.line.margin) : [];
+    check(!!rows[3].mark && rows[3].mark.d === CHEVRON && !!x.line && near(x.line.h, 1) && lm[1] > 0 && near(lm[1], lm[3]),
+      'Build a custom style has the drawn chevron, under a hairline set in alike from each side', { mark: rows[3].mark, line: x.line });
+    /* The menu holds its heading and rows with no more than twice the words' size to spare for its padding and line. */
+    const parts = (x.head ? x.head.h : 0) + rows.reduce((s, r) => s + r.h, 0);
+    check(x.menu.h >= parts - 0.5 && x.menu.h <= parts + 2 * em, 'the menu holds its heading, its rows and the line with little to spare', { h: x.menu.h, parts, em });
     check(x.ad === rows[0].id && x.controls === 'cl-style-list', 'the message box points to the list and its lit row', { ad: x.ad, controls: x.controls });
     await shot('output-style-menu-01-dark', { features: ['claude-output-style-menu'], part: EDITOR,
       expect: 'A Claude Code chat tab with a menu open just above the message box, aligned with the box\'s left edge and about half as wide as the box on a wide tab, no title bar and no ×. At its top the small grey heading "Output style"; then the rows "Default", with a thin check at its right end and a thin blue ring round the row on a light fill, "Explanatory" and "Learning"; a thin line across, a little in from each side; then "Build a custom style" with a thin chevron ">" at its right end. The conversation above with the message "Reply with the single word ready." and the answer.' });

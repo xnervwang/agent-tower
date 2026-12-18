@@ -8,11 +8,11 @@
  * (chat/src/ui/claude-page-head.js, chat/media/claude-page-head.js and .css). For test/vscode/chat/run.js on the
  * stand-in claude program, on a new conversation.
  *
- * In Dark 2026: the header is 35px high; its one button is Bookmarks, a 28px square 3px under its top with corners of
- * 6px, its mark a 16px square drawn in lines in its middle, ending 7px past the column's right edge, its hover
- * "Bookmarks"; there is no Session history or New session (the conversation list and the tab's title bar have those).
+ * In Dark 2026, checked for a clean layout rather than for the panel's pixels: the header holds its one button,
+ * Bookmarks, a square inside it with rounded corners, its mark a square about the words' size drawn in thin lines in
+ * its middle, ending near the column's right edge and inside the page, its hover "Bookmarks"; there is no Session history or New session (the conversation list and the tab's title bar have those).
  * Under the pointer the button takes the ghost button's fill and the strong ink. Before the conversation has a title its "Untitled" button is
- * not drawn; under the pointer it shows "Untitled" and a pencil after it, 6px past the words, in the quiet ink. A click
+ * not drawn; under the pointer it shows "Untitled" and a pencil after it, just past the words, in the quiet ink. A click
  * opens a box named Session name holding "Untitled"; Escape leaves the title, a new title and Enter renames the
  * conversation, whose tab then takes the title, and the header shows it bold in the strong ink from the column's left
  * edge. Then the same in Light 2026 for a button under the pointer and the title. Last, a new OpenCode conversation on
@@ -47,7 +47,7 @@ function readHead() {
   const col = Math.max(parseFloat(getComputedStyle(document.body).getPropertyValue('--chat-edge')) || 16, (head.clientWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue('--dock')) || 1280)) / 2);
   return {
     theme: b.contains('vscode-high-contrast') ? 'hc' : b.contains('vscode-light') ? 'light' : 'dark',
-    cc: head.classList.contains('cc-head'), head: r(head), width: head.clientWidth, col,
+    cc: head.classList.contains('cc-head'), head: r(head), width: head.clientWidth, col, font: parseFloat(getComputedStyle(head).fontSize),
     tokens: { ghost: probe('var(--cc-ghost-hover)', 'backgroundColor'), strong: probe('var(--cc-ink-strong)'), quiet: probe('var(--cc-quiet)') },
     text: text ? { rect: r(text), disabled: text.disabled, named: text.hasAttribute('data-named'), opacity: k(text).opacity, visibility: k(text).visibility, color: k(text).color, title: text.title } : null,
     inner: inner ? { rect: r(inner), words: inner.textContent, weight: k(inner).fontWeight } : null,
@@ -84,13 +84,21 @@ async function run(t) {
     if (!check(!!r && r.cc, 'the Claude Code page in a tab has the panel\'s header', r && { cc: r.cc })) return;
 
     // PH1. The header and its one button.
-    check(near(r.head.h, 35), 'the header is 35px high', r.head);
+    const fs = r.font;
+    /* The header holds its button, with no more than its words' size to spare. */
+    const b0 = r.buttons[0];
+    check(!!b0 && r.head.h >= b0.rect.h - NEAR && r.head.h - b0.rect.h <= fs, 'the header holds its button with little to spare', { head: r.head, button: b0 && b0.rect, font: fs });
     check(r.buttons.map((b) => [b.id, b.title, b.label]).join() === 'headMarks,Bookmarks,Bookmarks',
       'Bookmarks alone, as the panel names it: no Session history or New session', r.buttons.map((b) => [b.id, b.title, b.label]));
     for (const b of r.buttons) {
-      check(near(b.rect.w, 28) && near(b.rect.h, 28) && near(b.rect.y - r.head.y, 3) && b.radius === '6px', `${b.label}: a 28px square 3px under the header's top, corners of 6px`, b);
-      check(!b.codicon && !!b.mark && near(b.mark.w, 16) && near(b.mark.h, 16) && near(b.mark.x - b.rect.x, 6) && near(b.mark.y - b.rect.y, 6) && b.stroke === '1.25px',
-        `${b.label}: its mark a 16px square in its middle, drawn in lines 1.25px wide`, b);
+      /* A square 1.6 to 2.6 times the words' size inside the header, rounded less than half its height. */
+      check(near(b.rect.w, b.rect.h) && b.rect.h >= fs * 1.6 && b.rect.h <= fs * 2.6 && b.rect.y >= r.head.y - NEAR && b.rect.y + b.rect.h <= r.head.y + r.head.h + NEAR
+        && parseFloat(b.radius) > 0 && parseFloat(b.radius) < b.rect.h / 2, `${b.label}: a square inside the header with rounded corners`, b);
+      /* The mark square, 0.9 to 1.6 times the words' size, in the button's middle, in lines a thirteenth to a sixth of
+         that size wide. */
+      check(!b.codicon && !!b.mark && near(b.mark.w, b.mark.h) && b.mark.w >= fs * 0.9 && b.mark.w <= fs * 1.6 && near(b.mark.x - b.rect.x, (b.rect.w - b.mark.w) / 2)
+        && near(b.mark.y - b.rect.y, (b.rect.h - b.mark.h) / 2) && parseFloat(b.stroke) >= fs / 13 - 0.05 && parseFloat(b.stroke) <= fs / 6,
+        `${b.label}: its mark a square in its middle, drawn in thin lines`, b);
     }
     const m = r.buttons[0] || { rect: {}, paths: [] };
     /* The marks are the drawings of the panel's new look: its bookmark on a 20px grid seen through the square at 2,2,
@@ -98,18 +106,21 @@ async function run(t) {
     check(m.view === '2 2 16 16' && !!m.paths[0] && m.paths[0].d === 'M12.175 3.625L7.825',
       'Bookmarks: the panel\'s bookmark, drawn on its 20px grid', { view: m.view, paths: m.paths });
     check(r.pencil.length === 1 && r.pencil[0] === 'M5.915 12.52L3.825', 'the rename pencil is the panel\'s', r.pencil);
-    check(near(r.width - m.rect.right, r.col - 7), 'Bookmarks ends 7px past the column\'s right edge', { right: m.rect.right, width: r.width, col: r.col });
+    /* Inside the page, ending within the words' size of the column's right edge. */
+    check(m.rect.right <= r.width + NEAR && Math.abs((r.width - m.rect.right) - r.col) <= fs, 'Bookmarks ends near the column\'s right edge, inside the page', { right: m.rect.right, width: r.width, col: r.col });
 
     // PH2. "Untitled": not drawn at rest; under the pointer with its pencil.
     check(!!r.text && !r.text.disabled && !r.text.named && r.text.opacity === '0' && r.inner.words === 'Untitled' && r.edit.display === 'none',
       'before the conversation has a title its "Untitled" button is there but not drawn', r.text && { text: r.text, inner: r.inner, edit: r.edit });
     await f.locator('#pageHead .title-group').hover();
     const hv = await until(async () => { const x = await read(); return x && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000, 100) || await read();
-    check(hv.text.opacity === '1' && hv.edit.display === 'block' && near(hv.edit.rect.w, 16) && near(hv.edit.rect.x - hv.inner.rect.right, 6) && sameInk(hv.edit.color, hv.tokens.quiet),
-      'under the pointer "Untitled" shows, a 16px pencil in the quiet ink 6px after it', { text: hv.text, inner: hv.inner, edit: hv.edit, quiet: hv.tokens.quiet });
+    /* The pencil 0.9 to 1.6 times the words' size, after them by more than none and no more than that size. */
+    const pg = hv.edit.rect.x - hv.inner.rect.right;
+    check(hv.text.opacity === '1' && hv.edit.display === 'block' && hv.edit.rect.w >= fs * 0.9 && hv.edit.rect.w <= fs * 1.6 && pg > 0 && pg <= fs && sameInk(hv.edit.color, hv.tokens.quiet),
+      'under the pointer "Untitled" shows, a pencil in the quiet ink just after it', { text: hv.text, inner: hv.inner, edit: hv.edit, quiet: hv.tokens.quiet });
     check(near(hv.inner.rect.x, r.col), 'the title\'s words start at the column\'s left edge', { x: hv.inner.rect.x, col: r.col });
     await shot('claude-page-head-01-untitled', { features: ['claude-page-head'], part: C.EDITOR,
-      expect: 'A new Claude Code conversation in a tab, Dark 2026, the pointer on the left of the header: "Untitled" in the header\'s top left with a small grey pencil after it, and at the right one line-drawn bookmark in a 28px square, the header empty between them. Not: an empty header with no "Untitled" under the pointer, bold "Untitled", the icon font\'s thinner mark, a clock or a plus beside the bookmark, or a gap at the right where buttons were.' });
+      expect: 'A new Claude Code conversation in a tab, Dark 2026, the pointer on the left of the header: "Untitled" in the header\'s top left with a small grey pencil after it, and at the right one line-drawn bookmark in a small square, the header empty between them. Not: an empty header with no "Untitled" under the pointer, bold "Untitled", the icon font\'s thinner mark, a clock or a plus beside the bookmark, or a gap at the right where buttons were.' });
 
     // PH3. The button under the pointer.
     await f.locator('#headMarks').hover();

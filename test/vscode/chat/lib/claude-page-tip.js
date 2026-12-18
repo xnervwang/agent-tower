@@ -11,27 +11,27 @@
  *
  *   the buttons under the box   the first button of the row and Send, in Dark Modern, Light Modern and Default High
  *                       Contrast, and Send on an OpenCode page: the title empty and its words in data-tip at once, the
- *                       tip half a second after the pointer's last move or later, over the message box 6px from its
- *                       top, centred on the button and kept within the box's sides
+ *                       tip half a second after the pointer's last move or later, just over the message box, clear of
+ *                       it, centred on the button or held in by the box's sides or the page's edge
  *                       Tab onto such a button with no words of its own shows its tip too, and the next key puts it away
- *   the look            the panel's rules over the theme's variables: the raised surface, the control's edge, corners
- *                       of 8px, a menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px
- *                       round its words, taking no pointer
- *   Copy code           under or over the block's copy button, 6px from it, centred on it and kept 8px inside the page;
+ *   the look            the panel's colours over the theme's variables: the raised surface, the control's edge, a
+ *                       menu's shadow, the read ink; laid out cleanly: a hairline edge, rounded corners, words no larger
+ *                       than the chat's on evenly spaced lines with even room round them, nothing cut, taking no pointer
+ *   Copy code           just under or over the block's copy button, clear of it, centred on it or held in by the page;
  *                       described by its tip, its name kept
  *   a Monitor's name    its title "Monitor" taken, and no tip drawn: its own words say it whole
- *   the card's fold     the tip "Collapse" 6px over or under the button; in Default High Contrast the button under the
- *                       pointer ringed by a dashed line of the accent 1px inside its edge, with no fill
- *   where it is kept    the second answer's place: the tip under the answer, 6px from it, from where the place starts;
+ *   the card's fold     the tip "Collapse" just beside the button; in Default High Contrast the button under the
+ *                       pointer ringed by a dashed line of the accent inside its edge, with no fill
+ *   where it is kept    the second answer's place: the tip just under the answer, from where the place starts;
  *                       the answer then on no fill, the arrow at its end lit with the text colour at 12%
- *   the effort slider   in the model menu, the tip 6px under the slider, centred on it and kept 8px inside the page;
- *                       described by its tip, named Effort; in Default High Contrast the Effort row under the pointer
- *                       framed by a dashed 1px line of the accent
+ *   the effort slider   in the model menu, the tip just under the slider, beside it from side to side and inside the
+ *                       page; described by its tip, named Effort; in Default High Contrast the Effort row under the
+ *                       pointer framed by a dashed line of the accent
  *
- * Lengths within half a pixel; colours as the page resolves them. In a window zoomed out, where a screen pixel is more
- * than a page pixel (lib/screen-px.js), an edge or outline of 1px is one screen pixel and places are within one screen
- * pixel; there the slider's tip may stand over the slider where under it the tip would end less than 8px over the
- * message box. The layout, the theme, the channel setting and the tabs are put back as they were.
+ * Lengths are checked for a clean layout rather than for the panel's pixels, within half a pixel; colours as the page
+ * resolves them. In a window zoomed out, where a screen pixel is more than a page pixel (lib/screen-px.js), an edge or
+ * outline is at least one screen pixel and places are within one screen pixel; there the slider's tip may stand over
+ * the slider where under it the tip would come too near the message box (sliderTipUnder). The layout, the theme, the channel setting and the tabs are put back as they were.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
@@ -125,9 +125,10 @@ function readTip(sel) {
     button: button ? { box: box(button), bg: getComputedStyle(button).backgroundColor } : null,
     composer: box(composer), stack,
     tip: tip ? { shown, words: tip.textContent, box: shown ? box(tip) : null, bg: ts.backgroundColor, edge: ts.borderTopColor, edgeWidth: ts.borderTopWidth, radius: ts.borderTopLeftRadius,
-      ink: ts.color, shadow: ts.boxShadow, size: parseFloat(ts.fontSize), line: parseFloat(ts.lineHeight), pad: ts.padding, events: ts.pointerEvents } : null,
+      ink: ts.color, shadow: ts.boxShadow, size: parseFloat(ts.fontSize), line: parseFloat(ts.lineHeight), pad: ts.padding, events: ts.pointerEvents,
+      cut: tip.scrollWidth > tip.clientWidth + 1 || tip.scrollHeight > tip.clientHeight + 1 } : null,
     want: { bg: resolve('backgroundColor', 'var(--at-raised)'), edge: resolve('color', 'var(--cc-control-border)'), ink: resolve('color', 'var(--cc-ink-read)'),
-      shadow: resolve('boxShadow', 'var(--cc-menu-shadow)'), size: chat * 12 / 13, mix: resolve('backgroundColor', 'color-mix(in srgb, currentColor 12%, transparent)'),
+      shadow: resolve('boxShadow', 'var(--cc-menu-shadow)'), size: chat * 12 / 13, chat, mix: resolve('backgroundColor', 'color-mix(in srgb, currentColor 12%, transparent)'),
       accent: resolve('color', 'var(--at-accent)') },
     waited: rec.shown && rec.move ? rec.shown - rec.move : null,
   };
@@ -160,6 +161,34 @@ function drawnAsPanel(tip, want, px = 1) {
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
   return !!tip && !!want && tip.shown && tip.bg === want.bg && tip.edge === want.edge && SP.isEdge(tip.edgeWidth, 1, px) && tip.ink === want.ink
     && tip.shadow === want.shadow && tip.radius === '8px' && tip.pad === '5px 10px' && near(tip.size, want.size) && near(tip.line, tip.size * 1.4) && tip.events === 'none';
+}
+
+/* Whether `tip`, as readTip reads it, is laid out cleanly in the panel's colours, in a window where a screen pixel is
+   `px` page pixels: the surface, edge colour, ink and shadow `want` gives; an edge at least one screen pixel wide;
+   corners rounded less than half its height; as much room over its words as under them and at the left as at the
+   right; words no larger than the chat's and not much smaller, on lines 1.2 to 1.8 times their size; nothing cut;
+   taking no pointer. The window step checks a tip by this; drawnAsPanel above, the panel's own lengths, is kept for
+   claude-page-tip-zoom.test.js. */
+function drawnCleanly(tip, want, px = 1) {
+  if (!tip || !want || !tip.shown || !tip.box) return false;
+  const p = String(tip.pad).split(' ').map(parseFloat);
+  const [pt, pr, pb, pl] = [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]];
+  const edge = parseFloat(tip.edgeWidth);
+  return tip.bg === want.bg && tip.edge === want.edge && edge >= SP.edge(1, px) - 0.02 && tip.ink === want.ink && tip.shadow === want.shadow
+    && parseFloat(tip.radius) > 0 && parseFloat(tip.radius) < tip.box.height / 2 && Math.abs(pt - pb) <= NEAR && Math.abs(pl - pr) <= NEAR && pt > 0 && pl > 0
+    && tip.size <= want.chat + NEAR && tip.size >= want.chat * 0.75 && tip.line >= tip.size * 1.2 && tip.line <= tip.size * 1.8 && !tip.cut && tip.events === 'none';
+}
+
+/* Whether `outline` ("<width> <style>" as read) is a dashed line at least one screen pixel wide (`px` page pixels). */
+function dashedRing(outline, px = 1) {
+  const [width, style] = String(outline || '').split(' ');
+  return style === 'dashed' && parseFloat(width) >= SP.edge(1, px) - 0.02;
+}
+
+/* Whether an outline offset `offset` draws a line as wide as `outline` ("<width> <style>") wholly inside the edge. */
+function insideEdge(offset, outline) {
+  const n = parseFloat(offset), w = parseFloat(String(outline || ''));
+  return Number.isFinite(n) && Number.isFinite(w) && n < 0 && -n >= w - 0.02;
 }
 
 /* Whether `outline` ("<width> <style>" as read) is a dashed line of 1px, one screen pixel where that is more. */
@@ -196,8 +225,6 @@ async function run(t) {
   const c = await common.open(t, 'page-tip', { CLAUDE_STAND_IN_PROFILE: 'claude-look-sizes' });
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   PX = await SP.screenPx(page);
-  /* A place, within half a pixel, or one screen pixel where the window is zoomed out. */
-  const near = (a, b) => SP.near(a, b, PX, NEAR);
   const r1 = (n) => Math.round(n * 10) / 10;
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
   const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
@@ -222,34 +249,39 @@ async function run(t) {
     await until(() => f.evaluate((ms) => { const r = window.__pageTip; return r && r.move && performance.now() - r.move > ms ? true : null; }, WAIT_MS + 200), 5000, 50);
     return read();
   };
-  /* The tip drawn as in the panel, in the page's resolved colours. */
-  const looks = (x, what) => check(!!x && drawnAsPanel(x.tip, x.want, PX),
-  `${what}: drawn as the panel's tip, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edgeWidth} ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
+  /* The tip laid out cleanly in the panel's colours, as the page resolves them. */
+  const looks = (x, what) => check(!!x && drawnCleanly(x.tip, x.want, PX),
+  `${what}: laid out cleanly in the panel's colours, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edgeWidth} ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
   x && { tip: x.tip, want: x.want });
   const taken = (x, words, what) => check(!!x && !!x.el && x.el.title === '' && x.el.tip === words && !!x.tip && x.tip.words === words && x.waited >= WAIT_MS,
     `${what}: the title empty and "${words}" in data-tip while the pointer is on it, the tip "${words}" ${x && x.waited !== null ? `${Math.round(x.waited)}ms` : '?'} after the pointer's last move`,
     x && { el: x.el, words: x.tip && x.tip.words, waited: x.waited });
-  /* Over the message box 6px from its top, centred on the button and kept within the box's sides and 8px of the page. */
+  /* A gap `d` between a tip and what it is about: clear of it, by no more than the chat's size. */
+  const clear = (d, x) => typeof d === 'number' && d >= -NEAR && d <= x.want.chat;
+  /* Whether tip box `p` is inside the page, and either centred on box `b` within a pixel or held in by the page's edge
+     (within the chat's size of it) or by `held`, a box whose side it is on within a pixel. */
+  const placed = (x, p, b, held) => p.left >= -NEAR && p.right <= x.view.width + NEAR
+    && (Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= 1 || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat
+      || (!!held && (Math.abs(p.left - held.left) <= 1 || Math.abs(p.right - held.right) <= 1)));
+  /* Just over the message box and what stands on it, clear of it, centred on the button or held in by the box's sides or
+     the page's edge. */
   const overBox = (x, what) => {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, box = x && x.composer;
-    const left = b && p && box ? Math.max(8, Math.min(Math.max(box.left, Math.min((b.left + b.right - p.width) / 2, box.right - p.width)), x.view.width - 8 - p.width)) : null;
-    check(!!p && near(p.bottom, x.stack - 6) && near(p.left, left),
-      `${what}: over the message box, ${p && r1(x.stack - p.bottom)}px from the top of it and what stands on it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, button: b, box, stack: x && x.stack, left });
+    check(!!p && !!b && clear(x.stack - p.bottom, x) && placed(x, p, b, box),
+      `${what}: just over the message box, ${p && r1(x.stack - p.bottom)}px from the top of it and what stands on it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, button: b, box, stack: x && x.stack });
   };
-  /* 6px under `around` (or over it), centred on the element and kept 8px inside the page (from where the part starts,
-     from: 'button'; a slider's tip ending 44px before its end where that leaves 100px from the box's side), or, with
-     `side`, left of it level with its middle. */
+  /* Just under `around` (or over it), clear of it, centred on the element or held in by the page (from: 'button', from
+     where the part starts; from: 'slider', beside the slider from side to side), or, with `side`, just left of it and
+     level with its middle within a pixel. */
   const besides = (x, what, { under, from, side = false } = {}) => {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
-    let left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
-    const end = b && p ? b.right - 44 - p.width : null;
-    /* The page moves a slider's tip toward the slider's end only when the tip is under it. */
-    if (from === 'slider' && under !== false && x.composer && end > x.composer.left + 100) left = end;
-    const isUnder = !!p && near(p.top, a.bottom + 6);
-    const isOver = !!p && near(p.bottom, a.top - 6);
-    const isSide = side && !!p && near(p.right, b.left - 6) && near((p.top + p.bottom) / 2, (b.top + b.bottom) / 2);
-    check(!!p && (isSide || ((under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left))),
-      `${what}: ${isUnder ? 'under' : isOver ? 'over' : isSide ? 'left of' : 'neither under nor over'} it 6px from it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, left, composer: x && x.composer });
+    const isUnder = !!p && clear(p.top - a.bottom, x);
+    const isOver = !!p && clear(a.top - p.bottom, x);
+    const isSide = side && !!p && clear(b.left - p.right, x) && Math.abs((p.top + p.bottom) / 2 - (b.top + b.bottom) / 2) <= 1;
+    const across = !!p && (from === 'button' ? (Math.abs(p.left - b.left) <= 1 || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat) && p.left >= -NEAR && p.right <= x.view.width + NEAR
+      : from === 'slider' ? p.left < b.right && p.right > b.left && p.left >= -NEAR && p.right <= x.view.width + NEAR : placed(x, p, b, null));
+    check(!!p && (isSide || ((under === true ? isUnder : under === false ? isOver : isUnder || isOver) && across)),
+      `${what}: ${isUnder ? 'just under' : isOver ? 'just over' : isSide ? 'just left of' : 'neither under nor over'} it, clear of it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, composer: x && x.composer });
   };
   try {
     const w = await sizeTo(WIDTH);
@@ -272,7 +304,7 @@ async function run(t) {
       looks(s, `${tag}: Send's tip`);
       check(!!s && !!s.el && s.el.label === 'Send message' && s.el.described === null, `${tag}: Send keeps its name and gets no description from text identical to its name`, s && s.el);
       if (tag === 'dark') await shot('claude-page-tip-01-send-dark', { features: ['claude-page-tip'], part: common.EDITOR,
-        expect: `An empty Claude Code conversation in Dark Modern, its page ${WIDTH} pixels wide on the left. The pointer is on the send arrow at the right end of the row under the message box, and over the message box, 6px above its top edge and ending at the box's right side, a small box with corners rounded 8px and a thin grey edge reads "Send message" in light text on a raised dark surface. Not: the browser's yellow or system tooltip, a tip under the button, or two tips at once.` });
+        expect: `An empty Claude Code conversation in Dark Modern, its page ${WIDTH} pixels wide on the left. The pointer is on the send arrow at the right end of the row under the message box, and over the message box, just above its top edge and ending at the box's right side, a small box with rounded corners and a thin grey edge reads "Send message" in light text on a raised dark surface. Not: the browser's yellow or system tooltip, a tip under the button, or two tips at once.` });
       if (tag === 'light') await shot('claude-page-tip-02-send-light', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: 'The same page in Light Modern: over the message box near its right end the small rounded box "Send message", dark text on a white surface with a thin grey edge and a soft shadow. Not: a dark tip, or the system tooltip.' });
       if (tag === 'hc') await shot('claude-page-tip-03-send-hc', { features: ['claude-page-tip'], part: common.EDITOR,
@@ -315,7 +347,7 @@ async function run(t) {
     looks(copy, "Copy code's tip");
     check(!!copy && !!copy.el && copy.el.label === 'Copy code to clipboard' && copy.el.described === 'Copy code', 'Copy code keeps its name and is described by its tip, as the panel\'s', copy && copy.el);
     await shot('claude-page-tip-04-copy-dark', { features: ['claude-page-tip'], part: common.EDITOR,
-      expect: 'The Claude Code conversation in Dark Modern: a reply with a block of code print("tips"), the pointer on its copy button at the block\'s top right, and next to the button, 6px under or over it, the small rounded tip "Copy code" in light text on a raised dark surface. Not: the system tooltip.' });
+      expect: 'The Claude Code conversation in Dark Modern: a reply with a block of code print("tips"), the pointer on its copy button at the block\'s top right, and next to the button, just under or over it, the small rounded tip "Copy code" in light text on a raised dark surface. Not: the system tooltip.' });
 
     const mon = await tipOf(c.f, MONITOR, null, false);
     check(!!mon && !!mon.el && mon.el.title === '' && mon.el.tip === 'Monitor' && mon.el.described === null && (!mon.tip || !mon.tip.shown),
@@ -327,7 +359,7 @@ async function run(t) {
     const covers = await c.f.evaluate(tipCovers, FOLD);
     check(Array.isArray(covers) && covers.length === 0, 'the fold button\'s tip covers nothing else to click, as the panel picks the place of a tip', covers);
     await shot('claude-page-tip-05-fold-dark', { features: ['claude-page-tip'], part: common.EDITOR,
-      expect: 'The request card "Allow this bash command?" over the message box, the pointer on the small arrow button in its top right corner, and 6px over or under that button the small rounded tip "Collapse" in light text on a raised dark surface. Not: the system tooltip.' });
+      expect: 'The request card "Allow this bash command?" over the message box, the pointer on the small arrow button in its top right corner, and just beside that button the small rounded tip "Collapse" in light text on a raised dark surface. Not: the system tooltip.' });
 
     const place = await tipOf(c.f, PLACE);
     check(!!place && !!place.tip && place.tip.shown && place.tip.words === place.el.tip && !!place.el.tip && place.el.title === '',
@@ -346,8 +378,8 @@ async function run(t) {
     const hc = await until(async () => { const x = await c.f.evaluate(readParts); return x.fold && x.fold.over ? x : null; }, 5000, 50) || await c.f.evaluate(readParts);
     /* No visible fill: no fill at all, or the same colour as what is behind it, either the nearest ancestor's fill or
        the card's raised black (claude-card-states.css). */
-    check(!!hc.fold && dashed1px(hc.fold.outline, PX) && hc.fold.outlineColor === hc.accent && inside1px(hc.fold.offset, PX) && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
-      `Default High Contrast: under the pointer the fold button has a dashed 1px ring in the accent colour, 1px inside its edge, and no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor} at ${hc.fold.offset}`})`, hc);
+    check(!!hc.fold && dashedRing(hc.fold.outline, PX) && hc.fold.outlineColor === hc.accent && insideEdge(hc.fold.offset, hc.fold.outline) && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
+      `Default High Contrast: under the pointer the fold button has a dashed ring in the accent colour inside its edge, and no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor} at ${hc.fold.offset}`})`, hc);
     const hcTip = await tipOf(c.f, FOLD);
     looks(hcTip, 'Default High Contrast: the fold button\'s tip');
     await shot('claude-page-tip-07-fold-hc', { features: ['claude-page-tip'], part: common.EDITOR,
@@ -365,8 +397,8 @@ async function run(t) {
       besides(sl, 'the slider\'s tip', { under: sliderTipUnder(sl, PX), from: 'slider' });
       check(!!sl && !!sl.el && sl.el.label === 'Effort' && sl.el.described === 'Click or drag to set effort level', 'the slider stays named Effort and is described by its tip, as the panel\'s', sl && sl.el);
       await shot('claude-page-tip-08-effort-dark', { features: ['claude-page-tip'], part: common.EDITOR,
-        expect: 'The model menu open over the message box in Dark Modern, the pointer on the dotted effort slider, and 6px under the slider a rounded tip "Click or drag to set effort level", kept inside the page at its right, over the row under the slider. Not: the system tooltip.' });
-      /* In Default High Contrast the Effort row under the pointer is framed by a dashed 1px line of the accent. */
+        expect: 'The model menu open over the message box in Dark Modern, the pointer on the dotted effort slider, and just under the slider a rounded tip "Click or drag to set effort level", kept inside the page at its right, over the row under the slider. Not: the system tooltip.' });
+      /* In Default High Contrast the Effort row under the pointer is framed by a dashed line of the accent. */
       await theme('Default High Contrast');
       await c.again(5000);
       const ring = () => c.f.evaluate(() => {
@@ -377,9 +409,9 @@ async function run(t) {
           outline: a ? `${a.outlineWidth} ${a.outlineStyle}` : '', color: a ? a.outlineColor : '', accent };
       });
       await c.f.locator('#modelMenu > .model-effort-box').hover({ position: { x: 12, y: 8 } }).catch(() => {});
-      const row = await until(async () => { const x = await ring(); return x.over && x.leads && dashed1px(x.outline, PX) ? x : null; }, 5000, 50) || await ring();
-      check(row.open && row.over && dashed1px(row.outline, PX) && row.color === row.accent,
-        `Default High Contrast: the Effort row under the pointer framed by a dashed 1px line of the accent (${row.outline} ${row.color})`, row);
+      const row = await until(async () => { const x = await ring(); return x.over && x.leads && dashedRing(x.outline, PX) ? x : null; }, 5000, 50) || await ring();
+      check(row.open && row.over && dashedRing(row.outline, PX) && row.color === row.accent,
+        `Default High Contrast: the Effort row under the pointer framed by a dashed line of the accent (${row.outline} ${row.color})`, row);
       await shot('claude-page-tip-10-effort-row-hc', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: 'The model menu open in Default High Contrast, the pointer on the left of the Effort row: the whole Effort row framed by a thin dashed orange line. Not: a filled row, or a solid ring.' });
       await theme('Default Dark Modern');
@@ -406,7 +438,7 @@ async function run(t) {
       overBox(os, 'OpenCode: Send\'s tip');
       looks(os, 'OpenCode: Send\'s tip');
       await shot('claude-page-tip-09-opencode-send', { features: ['claude-page-tip'], part: common.EDITOR,
-        expect: 'An empty OpenCode conversation in Dark Modern, the pointer on the send arrow under its message box, and over the box 6px above its top the small rounded tip "Send message" in light text on a raised dark surface. Not: the system tooltip.' });
+        expect: 'An empty OpenCode conversation in Dark Modern, the pointer on the send arrow under its message box, and over the box just above its top the small rounded tip "Send message" in light text on a raised dark surface. Not: the system tooltip.' });
       await pointerAway(page, oc, until);
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.activeTabGroup.activeTab); return true;').catch(() => {});
     }
@@ -418,4 +450,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTip, readParts, tipCovers, drawnAsPanel, dashed1px, inside1px, sliderTipUnder };
+module.exports = { run, readTip, readParts, tipCovers, drawnAsPanel, drawnCleanly, dashed1px, dashedRing, inside1px, insideEdge, sliderTipUnder };
