@@ -3243,6 +3243,9 @@
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
     render: (target, text) => renderMarkdown(target, text), ctrlEnter: () => composerSet.ctrlEnter === true }) : null;
   const asksAside = () => !!SQ && caps.sideQuestion === true;
+  /* Every chat page's card over the message box asking which features may add to the agent's context, which the first
+     message a chat page of the window sends puts up (media/token-ask.js). */
+  const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
   /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). The
@@ -17122,6 +17125,7 @@
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
+    if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */

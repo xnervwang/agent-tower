@@ -63,10 +63,8 @@ async function run(t) {
     /* The user settings.json in an editor tab of its own. */
     await w.call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { preview: false }); return true;', t.settingsFile).catch(() => {});
     await until(() => w.page.evaluate(() => /agentTower\.chat\.useCtrlEnterToSend/.test((document.getElementById('workbench.parts.editor') || {}).innerText || '')).catch(() => false), 15000);
-    /* The first start's own notices would sit over the pictures: the token mode's question comes a few seconds after the
-       start, so it is waited for before they are cleared. */
+    /* The first start's own notices would sit over the pictures, so they are cleared. */
     const quiet = () => w.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    await until(() => w.page.evaluate(() => [...document.querySelectorAll('.notification-toast')].some((n) => /Some features add text/.test(n.innerText))).catch(() => false), 20000);
     await quiet();
     await w.page.mouse.move(2, 450);
     await shot('os1-carried-settings', { on: w.page, part: EDITOR, features: ['replaced extensions\' settings'],

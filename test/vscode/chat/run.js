@@ -601,18 +601,9 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Tower), since the
-     chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
-     pictures, so it is closed with its own button, which leaves the mode at its default. */
-  const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
-  const clearTokenAsk = async () => {
-    const item = page.locator('.notification-list-item').filter({ hasText: ASK_TOKEN }).first();
-    if (!await item.isVisible().catch(() => false)) return;
-    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
-  };
   const agentHostWatch = (async () => {
     while (agentHostWatching) {
-      try { await clearAgentHostNotice(); await clearTokenAsk(); } catch (_) { /* the window is reloading */ }
+      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading */ }
       /* Unreferenced, so that a run that fails before closeWindow() stops this loop still exits. */
       await new Promise((resolve) => setTimeout(resolve, 500).unref());
     }
@@ -4159,6 +4150,9 @@ async function main() {
        message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
        them, on the stand-in app-server (lib/cx-trustask.js). */
     if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The ask for a token mode: nothing asks as the chat pages of each agent open; the first message of one has every page
+       ask over its message box and goes on, and Choose a Mode... or Not now there answers it for good (lib/token-ask.js). */
+    if (!real && step('token-ask')) await require('./lib/token-ask').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {

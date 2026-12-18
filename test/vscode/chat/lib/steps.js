@@ -158,6 +158,7 @@ const NEEDS = {
   'claude-stopped-timers': [],
   'host-autostop': [],
   'cx-trustask': [],
+  'token-ask': [],
   'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'claude-card-diff': [],
