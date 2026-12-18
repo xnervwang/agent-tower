@@ -16237,6 +16237,42 @@
      call's row opened by a click. */
   log.addEventListener('toggle', () => paintToBottom(), true);
   log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
+  /* A Codex page keeps the place its log is read at with the page's saved state for its conversation (view-state.js
+     `reading`), a moment after the log stops moving and as the page is hidden: the row read, how far below the log's
+     top it starts and the start of its words, or null at the log's end. Shown again, as when the sidebar comes back to
+     the conversation, its log starts at that row (savedPlace), unless the row is not there or no longer the same one. */
+  const KEEPS_PLACE = AGENT === 'Codex';
+  const placeWords = (entry) => String((entry && entry.item && (entry.item.text || entry.item.title)) || '').slice(0, 120);
+  let placeTimer = 0;
+  function keepPlace() {
+    clearTimeout(placeTimer);
+    placeTimer = 0;
+    if (!KEEPS_PLACE || !drawnOnce || held) return;
+    const r = stick ? null : readingAt();
+    const entry = r && nodes.get(r.id);
+    keep({ reading: entry ? { id: String(r.id), offset: Math.round(r.offset), words: placeWords(entry) } : null });
+  }
+  if (KEEPS_PLACE) {
+    log.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 400); }, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && placeTimer) keepPlace(); });
+  }
+  /* The place kept for this page's conversation as its rows now stand: { entry, offset }, or null. A row whose id now
+     names other words is looked for by its words, the last row with them, as after earlier turns came in. */
+  function savedPlace() {
+    const k = KEEPS_PLACE && kept.reading && typeof kept.reading === 'object' ? kept.reading : null;
+    if (!k || typeof k.id !== 'string' || typeof k.words !== 'string' || !k.words) return null;
+    let entry = nodes.get(k.id);
+    if (!entry || placeWords(entry) !== k.words) entry = [...ordered].reverse().find((e) => placeWords(e) === k.words) || null;
+    return entry ? { entry, offset: Number.isFinite(k.offset) ? k.offset : 0 } : null;
+  }
+  /* Puts `entry`'s row `offset` below the log's top: through holdRow while it is among the rows still to go in, else
+     at once. */
+  function placeRow(entry, offset) {
+    if (holdRow(entry, offset)) return true;
+    if (!entry.el || !log.contains(entry.el)) return false;
+    log.scrollTop += entry.el.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    return true;
+  }
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
@@ -16601,6 +16637,8 @@
          reader is on stays where it is, and the bookmarks follow their replies. */
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
       const reading = shift && !stick ? readingAt() : null;
+      /* The page's first view of its conversation, which a Codex page shows at the place it was left (savedPlace). */
+      const firstDraw = !drawnOnce;
       if (reading && !OLDER.due && earlierEl.parentNode === log && !earlierEl.hidden) {
         reading.offset += P.olderReveal(earlierEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top, log.clientHeight);
       }
@@ -16641,10 +16679,12 @@
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
         const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+        const back = !at && firstDraw ? savedPlace() : null;
         /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
            later, when nothing would keep the row in place. */
-        if (at) renderSide();
+        if (at || back) renderSide();
         if (at && holdRow(at, reading.offset)) stick = false;
+        else if (back && placeRow(back.entry, back.offset)) stick = false;
         else {
           stick = true;
           showStaged(performance.now() + SLICE_MS);
