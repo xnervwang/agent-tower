@@ -5,13 +5,13 @@
 'use strict';
 /*
  * The row under a narrow message box (400 pixels or less, chat/media/composer-fit.js) is already fitted on the first
- * frame that shows a change, for test/vscode/chat/run.js, on each agent's page, in the Dark 2026 and Light 2026 themes.
- * The page is read on every frame (lib/frame-rows.js) while its tab is made 393, 300, 262, 346 and again 393 pixels
- * wide by sizing its editor group beside an empty one (as dragging the sash between them does), and while a sub-agent's
- * row comes into the log, which adds the sub-agent filter to the row as the page draws in an animation frame. While the
- * page keeps a width and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many,
- * the send button off its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the
- * row in the resize event's frame and in the microtask after its parts change, where it fitted them on the frame after.
+ * frame that shows a change, for test/vscode/chat/run.js, in the Dark 2026 and Light 2026 themes. The page is read on
+ * every frame (lib/frame-rows.js) while its tab is made 393, 300, 262, 346 and again 393 pixels wide by sizing its
+ * editor group beside an empty one (as dragging the sash between them does), and while a sub-agent's row comes into the
+ * log, which adds the sub-agent filter to the row as the page draws in an animation frame. While the page keeps a width
+ * and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many, the send button off
+ * its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the row in the resize
+ * event's frame and in the microtask after its parts change.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -130,7 +130,8 @@ async function open(t, agent, look, setting) {
   return { f, refind: find, close };
 }
 
-/* Reads the page while its tab is set to each width in WIDTHS and a sub-agent's row comes, and checks the row's shape. */
+/* Reads the page while its tab is set to each width in WIDTHS and a sub-agent's row comes, and checks the row's shape.
+   */
 async function watch(t, o) {
   const { call, check, shot, until, sleep } = t;
   const who = `${o.agent}, ${o.theme}`;
@@ -167,7 +168,7 @@ async function watch(t, o) {
     widths.push(w);
     read = read && w > 0 && (await frames(FRAMES));
   }
-  check(read && widths.every((w) => w > 0 && w <= 400), `${who}: the page goes through ${WIDTHS.slice(1).join(', ')} pixels, each a narrow box, read all along`, widths);
+  check(read && widths.every((w) => w > 0 && w <= 400), `${who}: the page goes through ${WIDTHS.slice(1).join(', ')} pixels, all of them 400 or less, and is read on every frame`, widths);
   await f.evaluate(FR.rowsMark, 'sub-agent').catch(() => -1);
   const row = agentRow(o.engine, `nrf-agent-${o.look}`);
   await f.evaluate((item) => window.postMessage({ type: 'update', items: [item], now: Date.now() }, '*'), row).catch(() => {});
@@ -178,7 +179,7 @@ async function watch(t, o) {
   const breaks = FR.shapeBreaks(got);
   const shapes = [...new Set(got.map((s) => `${s.width}px${s.sub ? ' with the filter' : ''}: ${FR.shapeOf(s)}`))];
   console.log(`  note  ${who}: ${got.length} frames; ${shapes.join('; ')}`);
-  check(!breaks.filter((b) => !b.sub).length, `${who}: as the page is made wider and narrower within the narrow box, the row under the box fits each width from its first frame`, breaks.filter((b) => !b.sub).slice(0, 4));
+  check(!breaks.filter((b) => !b.sub).length, `${who}: while the tab is resized between narrow widths, the row under the box fits from the first frame at each width`, breaks.filter((b) => !b.sub).slice(0, 4));
   check(!!sub && !breaks.filter((b) => b.sub).length, `${who}: as the sub-agent filter comes into the row, the row fits with it from its first frame`, breaks.filter((b) => b.sub).slice(0, 4));
   const part = kit.EDITOR;
   if (o.look === 'dark') {

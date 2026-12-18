@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The next conversation host takes on several Claude Code programs an earlier one left running (the engine's adopt(),
- * conversation.js takeOver()), and the reading of their output that it waits for (protocol.js, and the runner's
+ * conversation.js takeOver()), waiting while it reads their output (protocol.js, and the runner's
  * connection, src/agent-host/runners.js connectRunner()).
  *
  * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.

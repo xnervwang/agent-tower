@@ -10,12 +10,13 @@
  * In the page, watch() reads the place and size of each part the page's layout names (LAYOUTS) on every frame, after
  * the frame's layout and before it is painted: a 1px probe off the page changes its width on each animation frame, and
  * its ResizeObserver reads the page then, as lib/cx-composer-steady.js reads it. The parts are the message box, the
- * text area in it, the row of buttons under the text and each button in that row, the room under the buttons' line
- * inside the box and under the box, what sits over the box, the log's sides and width, how far the log is scrolled and
- * from its end, and the bars at the top. Only changes are kept: each value is stored with the frame on which it changed, so that a
- * long watch stays small. It also keeps the frames on which these changed: the log's rows and words, what sits over the
- * box, the row's parts, the text in the box, the page's classes and status, the window's size, and the parts of the
- * bottom bar. The step names what it is doing with mark(); each frame is kept with the name it had.
+ * text area in it, the row of buttons under the text and each button in that row, the space under the buttons' line
+ * inside the box, the space under the box, what sits over the box, the log's sides and width, how far the log is
+ * scrolled and from its end, and the bars at the top. Only changes are kept: each value is stored with the frame on
+ * which it changed, so that a long watch stays small. It also keeps the frames on which these changed: the log's rows
+ * and words, what sits over the box, the row's parts, the text in the box, the page's classes and status, the window's
+ * size, and the parts of the bottom bar. The step names what it is doing with mark(); each frame is kept with the name
+ * it had.
  *
  * In the test, jumps() reads those back as three kinds of jump:
  *   back      a part moves from a value and comes back to it within BACK_MS, as a row of buttons that goes up while a
@@ -69,7 +70,6 @@ function watch(cfg) {
   /* The watch install() adds to the frames a window loads is no longer added after `until`, and each watch stops
      itself `maxMs` after it starts, so that the frames of later steps are not read. */
   if (cfg.until && Date.now() > cfg.until) return false;
-  /* With `layouts`, the layout used is the one whose box is found in the page. */
   let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
   const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], cap: cfg.cap || 200000 };
@@ -262,8 +262,8 @@ function watch(cfg) {
       else if (document.querySelector('[data-composer-surface-variant]')) L = cfg.layouts.official;
     }
     if (document.body && L.find === 'official') officialParts();
-    /* Not before the page's own scripts have run: their observers, which fix things up in the frame where they hear of a
-       change (keeping the log at its end), run before this one's only if they were created first. */
+    /* Not before the page's own scripts have run: their observers, which fix things up in the frame where they hear of
+       a change (keeping the log at its end), run before this one's only if they were created first. */
     if (document.body && document.readyState !== 'loading' && document.querySelector(L.box)) { started = true; start(); return; }
     if (cfg.hook) seeFrames();
     requestAnimationFrame(wait);
@@ -291,7 +291,7 @@ function frames() {
   const st = window.__jw;
   return st && st.on ? st.frame : -1;
 }
-/* Stops the watch and gives what it kept: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
+/* Stops the watch and returns its record: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
    status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), px }. */
 function stop() {
   const st = window.__jw;
@@ -333,7 +333,7 @@ function tracks(got) {
   for (const m of got.moves) (out[m.k] = out[m.k] || []).push([m.f, m.v]);
   return out;
 }
-/* The mark frame `f` had. */
+/* The mark name frame `f` was kept with. */
 function markOf(got, f) {
   let name = '';
   for (const m of got.marks) { if (m.f <= f) name = m.name; else break; }
@@ -461,11 +461,11 @@ function moved(got, names, only, tol = EPS) {
 function turned(got, names, only, eps = EPS) {
   return Object.entries(paths(got, names, { only, eps })).filter(([, p]) => p.turns > 0).map(([key, p]) => ({ key, ...p }));
 }
-/* The parts of a frame that make up its shape (shapes): the box's height, its distance from the page's bottom and the room under its
-   row, the row's height and each part's place in it (its left and width from the row's left, its top from the row's
-   top), the text's height, and the heights of the bottom bar and of what is over the box. All of it is measured from
-   the box or the page's bottom, so that a page made taller or shorter at its top, as VS Code's tab bar takes a second
-   line, changes none of it. */
+/* The parts of a frame that make up its shape (shapes): the box's height, its distance from the page's bottom and the
+   room under its row, the row's height and each part's place in it (its left and width from the row's left, its top
+   from the row's top), the text's height, and the heights of the bottom bar and of what is over the box. All of it is
+   measured from the box or the page's bottom, so that a page made taller or shorter at its top, as VS Code's tab bar
+   takes a second line, changes none of it. */
 const r2n = (v) => Math.round(v * 100) / 100;
 const SHAPE_KEYS = (k) => k === 'box.below' || k === 'box.under' || k === 'row.height' || k === 'text.height' || k === 'foot.height'
   || /^row>.*\.(left|width)$/.test(k) || /^over>.*\.height$/.test(k);
@@ -477,10 +477,10 @@ function shapeOf(cur) {
   return out;
 }
 /*
- * The frames of the marks named (all where `names` is null) whose shape (SHAPE_KEYS) is not the one the page has at
- * the same width on the last of those frames at that width, where the row has been laid out for it: a frame drawn at a
- * new width with the old one's layout, or a part that comes and goes while the width stays. A page made wider and back,
- * or dragged across a width in both directions, has one shape at each width and so none. Gives one entry for each width
+ * The frames of the marks named (all where `names` is null) whose shape (SHAPE_KEYS) differs from the shape of the last
+ * such frame at the same width, by which time the row has been laid out for that width: a frame drawn at a new width
+ * with the old one's layout, or a part that comes and goes while the width stays. A page made wider and back, or
+ * dragged across a width in both directions, has one shape at each width and so none. Gives one entry for each width
  * and part, { w, key, now, settled, frames, f, at, mark }: `frames` how many frames had `now` instead of `settled`, `f`
  * and `at` the first of them.
  */

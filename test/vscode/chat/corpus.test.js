@@ -41,7 +41,7 @@ test('given() takes --corpus out of the arguments before AGENT_TOWER_TEST_CORPUS
   assert.throws(() => corpus.given(['--corpus'], {}), /needs a folder/);
 });
 
-test('install() copies the corpus, leaves its folder as it was, and moves every path to the new home', () => {
+test('install() copies the corpus to the new home, leaves the original folder unchanged and rewrites every path', () => {
   const root = tmp();
   const dir = path.join(root, 'corpus'), home = path.join(root, 'run', 'home');
   const from = '/home/somebody/corpus-home';
@@ -54,7 +54,7 @@ test('install() copies the corpus, leaves its folder as it was, and moves every 
   assert.deepStrictEqual(c.folders[0], moved);
   assert.ok(fs.existsSync(moved));
   const proj = path.join(home, '.claude', 'projects', corpus.projectName(moved));
-  assert.ok(fs.existsSync(path.join(proj, 's1.jsonl')), 'the project folder is named after the moved folder');
+  assert.ok(fs.existsSync(path.join(proj, 's1.jsonl')), 'the project folder\'s name follows the new folder path');
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'projects', corpus.projectName(cwd))));
   const line = JSON.parse(fs.readFileSync(path.join(proj, 's1.jsonl'), 'utf8'));
   assert.strictEqual(line.cwd, moved);

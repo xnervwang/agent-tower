@@ -29,8 +29,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const found = sessions.folderProjects(folder, { env, realpath: () => `/alias${folder}` });
   const below = sessions.folderProjects(folder, { env, realpath: () => `/alias${folder}`, below: true });
   const took = Date.now() - start;
-  eq(found.length, 2, 'a list reads the folder\'s own project and that of the worktree Claude Code made in it, not the 4000 below it nor the one beside it whose name begins the same way');
-  eq(below.length, N + 3, 'the import reads the 4000 below it too, and the worktree\'s, and the one beside it whose name begins the same way');
+  eq(found.length, 2, 'a list reads the folder\'s own project and that of the worktree Claude Code made in it, not the 4000 below it nor a neighbour whose name begins the same way');
+  eq(below.length, N + 3, 'the import also reads the 4000 below it, the worktree\'s and that neighbour');
   eq([new Set(found.map((f) => f.dir)).size === found.length, new Set(below.map((f) => f.dir)).size === below.length], [true, true], 'each once');
   eq(took < 1000, true, `in well under a second (${took} ms)`);
 };

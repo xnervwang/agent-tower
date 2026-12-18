@@ -26,7 +26,7 @@ const oc = require('./opencode-turns');
 
 const LINE = 'Reading the notes file first.';
 const CODE = ['const first = 1;', 'const second = 2;', 'const third = 3;'];
-/* Lines enough to put a log of a tab's height past its end, before the diagram. */
+/* Enough lines before the diagram to make the log taller than the tab. */
 const FILLER = Array.from({ length: 40 }, (_, i) => `- Note ${i + 1} about the diagram below.`).join('\n');
 /* The grey line the host writes for /fork in a conversation with nothing in it yet (chat/index.js forkWhole). */
 const NOTHING_TO_FORK = 'There is nothing to fork yet.';

@@ -5,27 +5,26 @@
 'use strict';
 /*
  * The agents' logos outside the chat tabs, for test/vscode/chat/run.js on the fake backend, in a window of its own on a
- * home of its own with Agent Tower alone (settings() is what its settings file holds): a Claude Code conversation runs
- * on the stand-in claude program (helper/claude-stand-in.js) and a Codex one on the stand-in app-server
- * (test/fake-codex-app-server.js), each its agent's only channel, beside an OpenCode conversation on the fake backend.
- * In a light and a dark theme: the session list's rows and its New bar's agent menu, the Conversations view's rows, the
- * history list of a chat page, the empty pages of a new Claude Code and a new Codex conversation with the folder's
- * latest conversations under the wordmark, and the editor title bar's buttons while the Agent Tower button opens a tab
- * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
- * (chat/src/host/logo.js logoFiles), and a Claude Code page shows Claude Code's official wordmark, packed with them;
- * the title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own icon. The
- * agents go Claude Code, Codex, OpenCode wherever they are named side by side: the New bar's agent menu, the title bar
- * filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's values in the Settings
- * editor, and Show Status's sources and token mode line. Last, each agent's empty page at the width the Claude Code
- * panel's was measured at, in the eight themes it was measured in: the wordmark's name and Recent sessions in the inks,
- * sizes and box the panel's new look gives its own, worked out here from the theme's colours and the colour shown under
- * the page as the panel works them out, the same on the three agents' pages, and the wordmark at the same height as the
- * panel's, which a taller message box does not change; on shorter pages the words giving way as the panel's do, Recent
- * sessions cut away whole once it has no room, and the message box with sixteen lines no taller than the panel's own
- * box can grow; on every agent's page, in the two high contrast themes, a dashed edge on the send button while there is
- * nothing to send, as on the panel; then the same page with its first message answered, in dark, light and high
- * contrast themes: its rows, its header's title and its message box 16px from the page's sides, as the panel keeps its
- * chat at that width.
+ * home of its own with Agent Tower alone: a Claude Code conversation runs on the stand-in claude program
+ * (helper/claude-stand-in.js) and a Codex one on the stand-in app-server (test/fake-codex-app-server.js), each its
+ * agent's only channel, beside an OpenCode conversation on the fake backend. In a light and a dark theme: the session
+ * list's rows and its New bar's agent menu, the Conversations view's rows, the history list of a chat page, the empty
+ * pages of a new Claude Code and a new Codex conversation with the folder's latest conversations under the wordmark,
+ * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
+ * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), and a Claude Code
+ * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
+ * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
+ * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
+ * New Conversations, agentTower.chat.engine's values in the Settings editor, and Show Status's sources and token mode
+ * line. Last, each agent's empty page in the eight themes the Claude Code panel was measured in, at the same width as
+ * the panel: the wordmark's name and Recent sessions in the inks, sizes and box the panel's new look gives its own,
+ * worked out here from the theme's colours and the colour shown under the page as the panel works them out, the same on
+ * the three agents' pages, and the wordmark at the same height as the panel's, even with a taller message box. On
+ * shorter pages the words give way as the panel's do: Recent sessions is cut away whole once there is no room for it,
+ * and the message box with sixteen lines grows no taller than the panel's own box can. On every agent's page, in the
+ * two high contrast themes, the send button has a dashed edge while there is nothing to send, as on the panel. Then the
+ * same page with its first message answered, in dark, light and high contrast themes: its rows, its header's title and
+ * its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');
 const path = require('path');
@@ -396,7 +395,7 @@ async function run(t) {
     const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, folder);
-    check(!!trust && trust.trusted, 'logos: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, "logos: Claude Code's record marks the workspace folder as trusted", trust);
     const officials = await call('return ["anthropic.claude-code", "openai.chatgpt"].filter((id) => !!vscode.extensions.getExtension(id));');
     check(Array.isArray(officials) && !officials.length, 'logos: neither Claude Code\'s nor Codex\'s official extension is installed in this window', officials);
     await clear();

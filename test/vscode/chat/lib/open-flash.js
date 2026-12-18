@@ -13,18 +13,18 @@
  * from the first of its frames a script can reach, is read on every animation frame. On each page:
  *   - the page is read before its messages are drawn, and then shows them;
  *   - on no frame does it show its empty page (#welcome: the agent's wordmark, its hint and the latest conversations),
- *     which a page drawn as a new conversation's shows until its messages come (chat/src/ui/chat-panel.js html, held
- *     until the first reset is drawn, media/chat.js letWelcomeShow);
+ *     which a page shows while it is drawn as a new conversation, until its messages come (chat/src/ui/chat-panel.js
+ *     html, held until the first reset is drawn, media/chat.js letWelcomeShow);
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
  *     on a page whose style sheet has not applied yet;
  *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html), its
  *     header, log and foot keep their place and size, the visible buttons under the message box keep theirs and appear
  *     together, its model's button names the model from the start and never reads Loading models…, and its empty box's
  *     words do not change.
- * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time in
- * ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so that
- * the conversations run in the conversation host, and writes into <out>/open-flash/host/; the setting goes back as it
- * was. The channel settings go back as they were, and the tabs close.
+ * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time
+ * in ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so
+ * that the conversations run in the conversation host, and writes into <out>/open-flash/host/. At the end that setting
+ * and the channel settings go back as they were, and the tabs close.
  */
 const fs = require('fs');
 const path = require('path');
@@ -157,13 +157,12 @@ function summary(kind, tl) {
     + `paint ${JSON.stringify(tl.paint)}, ${tl.frames.length} screen frames`;
 }
 
-/* The checks of one page's timeline. */
 function judge(check, kind, tl) {
   const s = tl.samples;
   const firstRows = s.findIndex((x) => x.rows > 0);
   check(s.length > 0 && firstRows >= 0, `${kind}: the conversation opened from its id shows its messages`, { found: tl.found, opened: tl.opened, last: s[s.length - 1] });
-  check(firstRows > 0, `${kind}: its page is read before its messages are drawn`, { first: s[0] });
-  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: no frame, from the first one on, shows a new conversation's empty page`,
+  check(firstRows > 0, `${kind}: the first frame read has no messages yet`, { first: s[0] });
+  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: no frame shows a new conversation's empty page`,
     { empty: s.filter((x) => x.welcome).slice(0, 3), frames: s.length });
   const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
   const low = s.filter((x) => painted !== undefined && x.t >= painted && x.seen !== false && x.composer && x.view[1] - (x.composer[1] + x.composer[3]) > FOOT_ROOM);
@@ -172,7 +171,8 @@ function judge(check, kind, tl) {
 }
 
 /* The checks that nothing moves on a page once it is seen: its frame (header, log, foot), the row of buttons under its
-   message box, its model's name and its box's words, each from the first frame it is seen to the last read. */
+   message box, the model button's label and the empty box's placeholder, each from the first frame it is seen to the
+   last read. */
 function judgeSteady(check, kind, tl) {
   const seen = tl.samples.filter((x) => x.seen);
   const last = seen[seen.length - 1];

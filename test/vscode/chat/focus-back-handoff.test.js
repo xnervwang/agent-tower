@@ -58,7 +58,7 @@ async function run(scene) {
   }
 }
 
-test('the page has the focus back from the first focus of the editor group: no second one, no note', async () => {
+test('the page gets the focus back from the first focus of the editor group: no second focus and no note', async () => {
   const r = await run(['page']);
   assert.deepEqual(r.got, { left: true, back: true, at: 'message box', hasFocus: true, lit: '' });
   assert.equal(r.groups, 1);

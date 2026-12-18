@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Which parts of Agent Tower's plan bar open a hover list on a chat page, for lib/narrow-menus.js, which runs it on a
- * Claude Code, an OpenCode and a Codex page once each has its chat as wide as the editor. With lib/menu-over-bar.js's
- * summary on the page (four bubbles, "1 to decide" and a lead's label), the list of every open row opens from the list
- * icon and from the word Plan, and from no other place on the bar: not the space between the parts, not the arrow and
- * not the bar's edge above a bubble. When the pointer moves from that list onto the space between the parts, the list
- * goes; when it moves on onto a bubble, that bubble's list shows. A bar narrowed below 400 pixels keeps only the list
- * icon in its Plan part, and the list opens from it. The bar stays the only part that takes the keyboard focus. The
- * bar is removed at the end.
+ * Which parts of Agent Tower's plan bar open a hover list on a chat page. lib/narrow-menus.js runs this on a Claude
+ * Code, an OpenCode and a Codex page once each has its chat as wide as the editor. With lib/menu-over-bar.js's summary
+ * on the page (four bubbles, "1 to decide" and a lead's label), the list of every open row opens from the list icon and
+ * from the word Plan, and from no other place on the bar: not the space between the parts, not the arrow and not the
+ * bar's edge above a bubble. When the pointer moves from that list onto the space between the parts, the list goes;
+ * when it moves on onto a bubble, that bubble's list shows. A bar narrowed below 400 pixels keeps only the list icon in
+ * its Plan part, and the list opens from it. The bar stays the only part that takes the keyboard focus. The bar is
+ * removed at the end.
  */
 const OB = require('./menu-over-bar');
 

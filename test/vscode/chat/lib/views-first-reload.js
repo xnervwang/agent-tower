@@ -6,9 +6,9 @@
 /*
  * What a new Claude Code conversation's page keeps for it across the first reload of the window, for
  * test/vscode/chat/run.js on the fake backend (the stand-in claude program, writing its transcript so that the
- * conversation comes back). A conversation opened in a tab and sent its first message has its tab opened again under
- * its title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step): that
- * page keeps the same state as the page before it: the list of your messages left open, a reply's bookmark and the
+ * conversation comes back). A conversation that was opened in a tab and sent its first message is reopened in a tab
+ * under its title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step):
+ * that page keeps the same state as the page before it: the list of your messages left open, a reply's bookmark and the
  * subagent filter on Main, and they are still there after a second reload.
  */
 const path = require('path');
@@ -72,8 +72,8 @@ async function run(t) {
       await f.evaluate(() => { window.__viewsMark = true; }).catch(() => {});
       await reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* The page VS Code restored with the tab, now shown. The restarted extension keeps the tab reopening off until the
-         step turns it on, which reopens the tab in front under its title once its page is ready. */
+      /* The page VS Code restored with the tab, now shown. The restarted extension keeps the tab reopening off until
+         the step turns it on, which reopens the tab in front under its title once its page is ready. */
       const restored = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.id === id);
         if (x && !x.active) await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);

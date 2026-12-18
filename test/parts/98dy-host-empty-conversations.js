@@ -6,7 +6,7 @@
 /*
  * A conversation that has had no message yet in the conversation host (host.js unspoken), as New Conversation starts
  * one in a window: while a window shows it, the host lists it as a new conversation (module-api.js sessions() and
- * state.json `empty`); once no window shows it, it is in none of the host's lists of the user's conversations, though
+ * state.json `empty`); once no window shows it, it drops out of every host list of the user's conversations, though
  * the host still has it open (alive.js has()); its first message lists it as any other. A conversation with messages
  * is listed with no window, as before. A supervisor's message, carried out or refused, starts no conversation.
  */
@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const listed = alive.list().find((x) => x.sessionId === id);
   eq([!!listed, listed && listed.empty, listed && listed.attached], [true, true, 0], 'alive.js still lists it as empty and shown nowhere, so that the lists leave it out');
 
-  /* ── Its first message lists it, also with no window ── */
+  /* ── Its first message ── */
   const w2 = window();
   const again = await w2.session(id);
   await again.history();

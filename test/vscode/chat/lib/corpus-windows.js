@@ -17,7 +17,7 @@
  * it works in the conversation host with no tab anywhere. The stand-in writes their transcripts where Claude Code does
  * (STAND_IN), as the program does from the first message. Each window has its own handles: { page, call, ext }.
  *
- * Checks: each window is up with Agent Tower's test handle, on the folder asked for; A's session list lists the
+ * Checks: each window is up with Agent Tower's test handle, on the folder asked for; A's session list shows the
  * conversation open in B as open in another window, and the one with no tab as working; pinned from B's list, the
  * conversation has its pin in B and none in A, which is another project.
  *
@@ -46,7 +46,7 @@ async function listRows(t, page, call) {
   return h.rows().catch(() => null);
 }
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, until, sleep, corpus, root } = t;
   if (!corpus) { t.note('corpus-windows: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return null; }
@@ -126,7 +126,7 @@ async function run(t) {
     check(!!inB, 'corpus-windows: pinned from window B\'s session list, the conversation has its pin there within seconds', inB || seen(side.open));
     await sleep(3000);
     const inA = ((await listRows(t, a.page, a.call)) || []).find((x) => x.id === side.open && x.section !== 'closed');
-    check(!!inA && !inA.pinned, 'corpus-windows: window A keeps its own pins, since B opens the folder through its own workspace file as another project: A\'s row of that conversation is not pinned', inA || seen(side.open));
+    check(!!inA && !inA.pinned, 'corpus-windows: window A keeps its own pins: A\'s row of that conversation is not pinned', inA || seen(side.open));
   }
   await t.shot('corpus-windows-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-windows'],
     expect: 'Window A of a user\'s VS Code on the corpus home, its Agent Tower conversation list in the side bar: many conversations, one dimmed as open in another window, one with a working dot. Not: an empty list, an error.' });

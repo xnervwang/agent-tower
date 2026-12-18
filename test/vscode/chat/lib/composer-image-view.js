@@ -7,7 +7,7 @@
  * An image pasted into the message box opens larger from its thumbnail, as an image in the conversation does, on each
  * agent's page, for test/vscode/chat/run.js: a new Claude Code conversation on the stand-in claude program
  * (lib/t3-replies-common.js), an OpenCode one on the fake backend and a Codex one on the stand-in app-server
- * (lib/cx-timeline-rows.js). With the box clicked into and a PNG pasted into it, the thumbnail's card shows that it
+ * (lib/cx-timeline-rows.js). After a click in the box and a PNG pasted into it, the thumbnail's card shows that it
  * opens larger (its zoomable class and the zoom-in pointer, while its × keeps the ordinary button pointer). A click on
  * the thumbnail opens the page's viewer over the whole page, showing that image: the same data: URL, read and drawn.
  * Esc closes it and puts the focus back in the box, with the image still there. Then the card's × takes the image away
@@ -115,7 +115,7 @@ async function run(t) {
       const pasted = await until(async () => { const x = await chat.evaluate(readBox); return x.chips === 1 && x.srcLength > 0 && x.focus === 'box' ? x : null; }, 10000) || await chat.evaluate(readBox);
       if (!check(pasted.chips === 1 && /^data:image\/png;base64,/.test(pasted.src) && pasted.focus === 'box', say('a pasted image shows as a thumbnail in the box, which keeps the focus'), pasted)) continue;
       check(pasted.zoomable && pasted.cursor === 'zoom-in' && pasted.xCursor === 'pointer',
-        say('the thumbnail\'s card is zoomable with a zoom-in pointer, as an image in the conversation is, and its × has a button pointer'), pasted);
+        say('the thumbnail\'s card is zoomable with a zoom-in pointer, and its × has a button pointer'), pasted);
 
       await putAway();
       const clicked = await chat.click(THUMB, { timeout: 8000 }).then(() => true, () => false);

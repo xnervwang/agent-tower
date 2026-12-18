@@ -14,18 +14,18 @@
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
  *     bar as high as before, its bottom 7px above the box and its left end level with the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
- *     why; within it (Fake Large) it becomes a Pasted text card, which opens its words in an editor named Attachment
- *     and goes with the message, whose card opens them too (the fake backend supplies a Pasted text's words, as an
- *     engine that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment
- *     and shows with the pointer away;
+ *     why; within it (Fake Large) it becomes a Pasted text card, which opens its text in an editor named Attachment and
+ *     goes with the message, whose card opens them too (the fake backend supplies a Pasted text's words, as an engine
+ *     that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment and
+ *     shows with the pointer away;
  *   - the drop cover as the Claude Code panel's new look draws it, and a folder dropped from the Explorer as @src/;
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
  *     OpenCode's engine names it (the fake backend names a message's documents through it);
  *   - the page's right-click menu on a file link: Reveal in Explorer View shows the file in the Explorer without an
  *     error, and Quote Reply Text on words selected in a reply quotes them in the box; given the focus back as the
- *     right button opens that menu, the page leaves the focus where the press put it and the words selected;
- *   - a question answered in the page keeps its answer picked when its tab is closed and the conversation opened
- *     again from Agent Tower;
+ *     right button opens that menu, the page keeps the focus where the press put it and keeps the words selected;
+ *   - a question answered in the page keeps its picked answer when its tab is closed and the conversation opened again
+ *     from Agent Tower;
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
  *     unsent with a notice; picked, the model is kept in the setting and the message goes. At agentTower.chat.engine
  *     auto the model picked stays out of the setting, and the next new OpenCode conversation starts with it without
@@ -67,7 +67,7 @@ async function run(t) {
   /* The pointer goes to the activity bar's edge before each picture, so that nothing looks hovered. */
   const shot = async (name, opts) => { await page.mouse.move(2, 450); await t.shot(name, opts); };
   const parts = [];
-  /* Runs `body`, one part of the step; a part that throws fails its own check and the next part still runs. */
+  /* Runs `body` as one part of the step: if it throws, that part fails its own check and the next part still runs. */
   const part = async (what, body) => {
     try { await body(); } catch (e) { check(false, `${what} ran to its end`, (e && e.stack) || String(e)); }
     parts.push(what);
@@ -168,7 +168,8 @@ async function run(t) {
         buttons: acts ? [...acts.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title) : [],
         send: send ? { title: send.title, label: send.getAttribute('aria-label') } : null };
     });
-    /* The width earlier steps left for this one: the header's width depends on whether the primary side bar is shown. */
+    /* The width earlier steps left for this one: the header's width depends on whether the primary side bar is shown.
+       */
     const sideBar = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; }).catch(() => null);
     console.log(`  note  the header is ${head.width}px wide with the primary side bar ${sideBar ? 'shown' : 'closed'}; Bookmarks ends ${head.actsRight}px from its right, the column's side ${head.col}px`);
     check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.wantRight !== null && Math.abs(head.actsRight - head.wantRight) <= 1
@@ -438,7 +439,7 @@ async function run(t) {
     });
     check(!!held.then && held.then.ran > 0 && held.then.at !== 'message box' && held.then.words === 'describes the project'
       && held.at !== 'message box' && held.words === 'describes the project' && onWords.items.includes('Quote Reply Text'),
-    'given the focus back as the right button opens its menu on words selected in a reply, the page leaves the focus where the press put it and the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
+    'given the focus back as the right button opens its menu on words selected in a reply, the page keeps the focus where the press put it and keeps the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
     await shot('pt06b-words-menu', { features: ['menu on selected words'],
       expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (a grey highlight) beside the menu, with the page\'s small Quote button over them. The message box at the bottom is empty, with no caret in it and no focus border. Not: the words no longer highlighted, or a caret or focus border in the message box.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
@@ -514,7 +515,7 @@ async function run(t) {
     const keptWas = await kept();
     try {
       await setting('agentTower.chat.model', undefined);
-      /* A model kept from a pick before this step would be taken without asking. */
+      /* A model stored by an earlier pick would be used without asking. */
       await kept('');
       const { f } = await openNew();
       if (!f) return;

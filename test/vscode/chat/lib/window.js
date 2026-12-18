@@ -12,11 +12,11 @@
  * the window's process tree.
  *
  * openWindow() opens another window in the same VS Code: the same user data and extensions, so the same global state
- * and the same installed Agent Tower, as a user's second window has them. VS Code reloads the window of an extension
+ * and the same installed Agent Tower, as in a user's second window. VS Code reloads the window of an extension
  * development path it already has rather than open another, so each such window loads its own copy of the helper
  * (helper/control.json names that copy's control folder), and through it its own call(). VS Code does not open a folder
- * or workspace that a window has open already, so a window on the first window's folder opens a workspace file of its
- * own with that one folder in it.
+ * or workspace that a window has open already, so a window on the first window's folder opens it through a workspace
+ * file of its own that lists just that folder.
  */
 const fs = require('fs');
 const path = require('path');

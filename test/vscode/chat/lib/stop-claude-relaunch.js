@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * A Claude Code conversation whose channel changes how it starts the program while the conversation has something to
- * do (src/engines/claude/conversation.js launchChanged), for test/vscode/chat/run.js on the stand-in claude program
- * (helper/claude-stand-in.js with helper/stand-in-turns/stop-relaunch.js). The channel's variables change, which is a
- * change of how it starts the program as much as another program path is:
+ * A Claude Code conversation whose channel changes how it starts the program while the conversation has something to do
+ * (src/engines/claude/conversation.js launchChanged), for test/vscode/chat/run.js on the stand-in claude program
+ * (helper/claude-stand-in.js with helper/stand-in-turns/stop-relaunch.js). The channel's variables change, which counts
+ * as a change of how it starts the program, just as another program path would:
  *   a turn running a long command   the command runs to its end in the program that started it, the turn ends with its
  *                                   last reply, and the page shows no "Claude Code stopped unexpectedly"; the next
- *                                   message goes to a program started anew
+ *                                   message starts a new program
  *   a question waiting for you      the program goes on with the question shown; once answered, the turn ends in that
- *                                   program, and the next message goes to a program started anew
+ *                                   program, and the next message starts a new program
  *   nothing to do                   the program stops at once, and the next message starts it anew
  * The channel setting and the tab are put back as they were.
  */
@@ -44,7 +44,6 @@ async function run(t) {
   fs.mkdirSync(work, { recursive: true });
   const log = path.join(work, 'stand-in.jsonl');
   let mark = 0;
-  /* The one channel. */
   const change = () => k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_STAND_IN_LOG: log, STOP_MARK: String(++mark) } }]);
   /* The pid of the stand-in that read message `words` last, and of the newest start. */
@@ -82,7 +81,8 @@ async function run(t) {
     check(!alive(longPid) && readerOf(next1) > 0 && readerOf(next1) !== longPid, 'once the turn has ended its program exits, and the next message is sent to a program started with the new channel settings',
       { before: longPid, after: readerOf(next1) });
 
-    // SR2. A question waiting for the answer: the channel changes, the program goes on; answered, the turn ends there.
+    // SR2. A question waiting for the answer: the channel changes and the program goes on; once the question is
+    // answered, the turn ends in that program.
     const askWords = '[turn:stop-relaunch] ask';
     await k.send(f, log, askWords);
     const asking = await until(async () => { const r = await f.evaluate(readPage); return r.asking ? r : null; }, 30000);

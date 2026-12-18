@@ -11,18 +11,18 @@
  * user's own conversation).
  *
  *   entries(at)   every kind of entry that a transcript can hold and the log draws: messages with an image, a
- *                 file and a selection, a slash command, markdown with headings, lists, a table, code and a long line,
- *                 thinking, tool calls that succeed, fail or are refused, a subagent, a command in the background,
- *                 a todo list, an MCP tool, a plan, an interruption and an error (no compaction: a page shows a
- *                 compacted conversation from its last compaction on)
+ *                 file and a selection, a slash command, a reply in markdown, thinking, tool calls that succeed, fail
+ *                 or are refused, a subagent, a command in the background, a todo list, an MCP tool, a plan, an
+ *                 interruption and an error (no compaction: a page shows a compacted conversation from its last
+ *                 compaction on)
  *   tools(at)     for each tool a successful, a failed and a refused call, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
  *
- * write(home, cwd, id, records) writes one, dated by its records; copyAs(home, cwd, from, to) copies conversation
- * `from` (and its folder of subagent transcripts) as `to`, every id in it changed; towerId(id) is the id of Agent Tower's
- * copy of a conversation, so that the two pages never open the same one;
- * officialSideId(id) the copy Claude Code's side bar opens.
+ * write(home, cwd, id, records) puts a transcript in place, dated by its records; copyAs(home, cwd, from, to) makes
+ * `to` from conversation `from` (and its folder of subagent transcripts), every id in it changed; towerId(id) is the id
+ * of Agent Tower's copy of a conversation, so that the two pages never open the same one; officialSideId(id) the copy
+ * Claude Code's side bar opens.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,8 +35,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEklEQVR4nGNgYPiPhBg
 const projectDir = (home, cwd) => path.join(home, '.claude', 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
 
 /* The ids of a compared conversation's copies, its last group's first two digits made these: Agent Tower's, and the one
-   Claude Code's side bar opens (once its side bar has shown a conversation, Claude Code's panel shows it there wherever
-   it is opened, so the side bar has a copy of its own). */
+   Claude Code's side bar opens. Once that side bar has shown a conversation, opening the conversation anywhere shows it
+   there, so the side bar has a copy of its own. */
 const COPIES = Object.freeze({ tower: 'ee', officialSide: 'ed' });
 const isCopy = (id) => Object.values(COPIES).includes(String(id).split('-')[4] ? String(id).split('-')[4].slice(0, 2).toLowerCase() : '');
 function copyId(id, prefix) {
@@ -81,7 +81,6 @@ const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js
   ['agent', 'Find other slow readers'], ['background', 'Benchmark the parser'], ['mcp', 'Looking up the issue in the tracker.'], ['notebook', 'Plotting the times in the notebook.'],
   ['plan', 'This is what I will do next.'], ['error', 'Internal server error']]);
 
-/* Every kind of entry, in a conversation of about twenty turns in folder `cwd`. */
 function entries(id, cwd, at) {
   const f = (name) => path.join(cwd, name);
   const items = [
@@ -207,7 +206,8 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
-/* Writes `records` as conversation `id` of `cwd` under `home` and dates the file by its last record. Returns the path. */
+/* Writes `records` as conversation `id` of `cwd` under `home` and dates the file by its last record. Returns the path.
+   */
 function write(home, cwd, id, records) {
   const dir = projectDir(home, cwd);
   fs.mkdirSync(dir, { recursive: true });

@@ -7,14 +7,15 @@
  * A supervisor's message, delivered through the source's deliverAnswer(). It goes into the conversation without the
  * message box, whose draft stays as it was; during a turn it waits in the queue under the line naming the supervisor
  * and comes once the turn is over. It is the user's message: the page draws it in the user's own box, with a purple bar
- * down its left edge in place of the blue one, which stays with agentTower.chat.userMessageEdge off, small grey words
+ * down its left edge in place of the blue one (which stays with agentTower.chat.userMessageEdge off), small grey words
  * under it, "Sent by <supervisor>", whose name opens the supervisor's conversation, and, on a purple patch, the
  * sentences the supervisor added itself. Those words follow VS Code's display language unless the setting names one.
  * The light theme is checked too, then a high contrast theme, where the text keeps the theme's own colour and the
  * supervisor's sentences their purple fill, and a narrow log, where the words wrap. The supervisor here is another of
  * this extension's conversations, so that its link can be followed in this window. A message of the user's own sent
  * during a turn is held at the end of the conversation the same way, with Remove from queue, Edit and Send now on hover
- * as on Claude Code's panel; each is pressed, and Esc drops one with its words back in the box.
+ * as on Claude Code's panel; each button is pressed in turn, and Esc removes a queued message and puts its words back
+ * in the box.
  */
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -103,8 +104,8 @@ async function run(t) {
     /* What a 3px bar computes to on this page: zoomed out, as on a macOS runner, a border is drawn in whole device
        pixels, 3px at level -2 coming to 2.88px. */
     const bar3 = (() => { const d = document.createElement('div'); d.style.cssText = 'border-left: 3px solid; position: absolute;'; log.append(d); const w = getComputedStyle(d).borderLeftWidth; d.remove(); return w; })();
-    /* The page's colours as the page resolves them: the icon's colour that tints your message (`blue`, an OpenCode
-       page's) and the page's mark of its bar (`focus`), the page background and the input background. */
+    /* The colours the page resolves: the icon's colour that tints your message (`blue`, an OpenCode page's) and the
+       page's mark of its bar (`focus`), the page background and the input background. */
     const probe = document.createElement('div');
     probe.style.cssText = 'color: var(--at-page-logo); background: var(--page-bg); position: absolute; width: 0; height: 0;';
     const probe2 = document.createElement('div');
@@ -127,8 +128,8 @@ async function run(t) {
     const queuedAfter = () => { const out = []; for (let e = document.getElementById('queued').nextElementSibling; e; e = e.nextElementSibling) out.push(e.id || e.className); return out; };
     return {
       sups, own, replies, blue, pageBg, focus, inputBg, panelFill, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
-      /* The queue: the log's last row apart from the working line, which an OpenCode page draws below a queue that holds a
-         message; each message in it is drawn as your message's box, with a dashed edge and Queued. */
+      /* The queue: the log's last row apart from the working line, which an OpenCode page draws below a queue that
+         holds a message; each message in it is drawn as your message's box, with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
         edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
         barWidth: getComputedStyle(c.querySelector('.user-box')).borderLeftWidth, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),

@@ -47,7 +47,7 @@ async function look(t, w) {
   return { rows: rows ? rows.length : null, warnings, counts };
 }
 
-/* t: run.js's corpus steps' fields, with `side` from lib/corpus-windows.js. */
+/* t: the fields run.js gives its corpus steps, with `side` from lib/corpus-windows.js. */
 async function run(t) {
   const { check, sleep, corpus, side } = t;
   if (!corpus) { t.note('corpus-list-time: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
@@ -56,11 +56,10 @@ async function run(t) {
   const t0 = Date.now();
   await Promise.all(wins.map(([, w]) => w.reload().catch(() => null)));
   const seen = Object.fromEntries(wins.map(([k]) => [k, { first: null, warnings: [], last: null, reads: [] }]));
-  /* The fake backend stands in for OpenCode and does not read the corpus's opencode.db. */
   const fake = !t.real;
   const counted = (v) => (v && fake ? Object.fromEntries(Object.entries(v).filter(([a]) => a !== 'opencode')) : v);
   const want = Object.fromEntries(wins.map(([k, w]) => [k, counted(listedIn(corpus, w.folder || t.folder))]));
-  if (fake) t.note('corpus-list-time: OpenCode is the fake backend in this run, which does not read the corpus: its rows are not counted');
+  if (fake) t.note('corpus-list-time: OpenCode\'s rows are not counted: the fake backend stands in for it and does not read the corpus\'s opencode.db');
   while (Date.now() - t0 < LIST_WAIT_MS) {
     for (const [k, w] of wins) {
       const s = seen[k];
@@ -69,7 +68,8 @@ async function run(t) {
       s.reads.push({ at: Date.now() - t0, ...got });
       for (const x of got.warnings) if (IN_TIME.test(x) && !s.warnings.includes(x)) { s.warnings.push(x); if (s.first === null) s.first = Date.now() - t0; }
     }
-    /* The whole wait is watched, because the warning returns whenever a list is read again late, not only the first time. */
+    /* The whole wait is watched, because the warning returns whenever a list is read again late, not only the first
+       time. */
     await sleep(2000);
   }
   fs.writeFileSync(path.join(t.out, 'corpus-list-time.json'), JSON.stringify({ waitMs: LIST_WAIT_MS, fakeOpenCode: fake, want, seen }, null, 2));

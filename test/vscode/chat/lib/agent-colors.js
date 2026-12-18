@@ -51,7 +51,6 @@ const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-cont
 const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
 const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
 const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
-/* The fill of a main button with words on it. */
 const WORDS = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#2a78cc', light: '#2a78cc' } };
 /* Light themes, high contrast light included, take the deeper mark. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
@@ -114,7 +113,7 @@ function readColors(want) {
     const q = add(queued, '<div class="msg user queued-msg"><div class="user-box"><div class="bubble">Queued words</div></div></div>');
     put('queuedFill', over(cs(q.querySelector('.user-box')).backgroundColor), hc ? undefined : over(resolve(q, `color-mix(in srgb, ${want.logo} ${light ? 12 : 18}%, var(--page-bg))`)));
   }
-  /* The message box at rest and with the focus in it, as its mode's colour gives it, over the box's raised surface. */
+  /* The message box at rest and with the focus in it, in its mode's colour over the box's raised surface. */
   const composer = document.getElementById('composer');
   const raised = paint(cs(composer).backgroundColor, ground);
   put('boxRest', want.rest ? paint(want.rest, raised) : 'not read', hc ? undefined : paint(resolve(composer, `color-mix(in srgb, ${want.mark} 30%, var(--box-raised))`), raised));
@@ -141,8 +140,8 @@ function readColors(want) {
     ring.classList.toggle('low', wasLow);
   }
   if (hc) { made.forEach((e) => e.remove()); return out; }
-  /* Rows of the log, put in: a running call, one waiting for you, a command left running, Compacting, a todo in progress,
-     an edited message's box and a flashed one. */
+  /* Log rows added for the measurement: a running call, one waiting for you, a command left running, Compacting, a todo
+     in progress, an edited message's box and a flashed one. */
   const running = add(log, '<div class="tool tl state-running"><div class="tool-head"><span class="tool-name">Bash</span></div></div>');
   put('runningDot', over(cs(running, '::before').backgroundColor), want.mark);
   const waiting = add(log, '<div class="tool tl state-running waiting"><div class="tool-head"><span class="tool-name">Bash</span></div></div>');
@@ -316,7 +315,7 @@ async function run(t) {
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await k.setting('agentTower.chat.userMessageEdge', true);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, 'agent colours: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, "agent colours: Claude Code's record marks the workspace folder as trusted", trust);
     await clear();
     for (const agent of AGENTS) {
       const known = ((await tabs()) || []).map((x) => x.id);
@@ -336,7 +335,8 @@ async function run(t) {
         await theme(which);
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[which]).catch(() => false), 15000);
         const where = `${THEMES[which]}, a ${NAMES[agent]} page`;
-        /* The box's edge at rest is read with the focus outside the page; the other colours with the focus in the box. */
+        /* The box's edge at rest is read with the focus outside the page; the other colours with the focus in the box.
+           */
         await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
         await sleep(300);
         const rest = await f.evaluate(() => getComputedStyle(document.getElementById('composer')).borderTopColor).catch(() => '');

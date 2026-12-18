@@ -169,7 +169,7 @@ async function run(t) {
     await setting('agentTower.chat.claude.channels', [{ name: CHANNEL, program, args: [], env: { ...NO_SIGN_IN, CLAUDE_STAND_IN_LOG: path.join(root, 'claude-signin-look.jsonl') } }]);
     const trusted = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder);
-    if (!check(!!trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trusted)) return;
+    if (!check(!!trusted, "Claude Code's record marks the workspace folder as trusted", trusted)) return;
     const known = ((await tabs()) || []).map((x) => x.id);
     await exec('agentTower.chat.newClaudeConversation');
     id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
@@ -254,7 +254,7 @@ async function run(t) {
     const blurs = await f.evaluate(() => window.signInLookBlurs);
     console.log(`  note  just after the pick the page's focus was on ${picked.on}${picked.onLogo ? ' (the heading)' : ''}; with the terminal open it is on ${signing.on}${signing.onLogo ? ' (the heading)' : ''}, the page ${signing.hasFocus ? 'with' : 'without'} the keyboard; the heading lost the focus ${blurs.length} time(s): ${JSON.stringify(blurs)}`);
     check(picked.onLogo, 'picking a way in puts the page\'s focus on the heading of "Signing in…"', picked);
-    check(signing.sameLogo && /\bpending\b/.test(signing.view), 'once the terminal is open, "Signing in…" is drawn again under the same heading, not a new one', signing);
+    check(signing.sameLogo && /\bpending\b/.test(signing.view), 'once the terminal is open, "Signing in…" is drawn again under the same heading', signing);
 
     // L4. A click on an empty part of the page leaves nothing focused; Esc then is Back.
     await f.locator('#clSignIn').first().click({ position: { x: 3, y: 3 } });

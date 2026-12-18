@@ -36,7 +36,7 @@ async function run(t) {
     const got = await until(async () => { const v = await read(); return v['agentTower.chat.useCtrlEnterToSend'] !== undefined && v['agentTower.chat.foldedMessageLines'] !== undefined ? v : null; }, 30000)
       || await read();
     check(got['agentTower.chat.useCtrlEnterToSend'] === true, "on its first start Agent Tower takes OpenCode Agent Plus's useCtrlEnterToSend as its own agentTower.chat.useCtrlEnterToSend", got);
-    check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines, which both Codex Plus and OpenCode Agent Plus had, is taken from Codex Plus, which is read first', got);
+    check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines is taken from Codex Plus', got);
     check(got['agentTower.messages.maxInARow'] === 3, "Agent Plus's messages.maxInARow becomes agentTower.messages.maxInARow", got);
     check(Object.entries(OLD).every(([k, v]) => got[k] === v), "the old extensions' own settings stay as they were, loadRestoredTabs among them", got);
     /* The workspace's values, carried into the folder's settings file. */
@@ -54,12 +54,12 @@ async function run(t) {
     let was = null;
     try { was = JSON.parse(fs.readFileSync(copy, 'utf8')); } catch (_) { was = null; }
     check(copies.length === 1 && !!was && JSON.stringify(was) === JSON.stringify(WORKSPACE), 'a backup of the original file is in the home\'s .agent-tower-migration', { copies, was });
-    /* What the window told the user (the chat pages' test handle keeps the notices' words). */
+    /* The notices the window showed, as the chat pages' test handle recorded them. */
     const toasts = () => w.ext('return api.test.told();').catch(() => []);
     const told = await until(async () => { const all = await toasts(); return all.some((x) => x.includes("this workspace's settings")) && all.some((x) => x.includes('different values')) ? all : null; }, 20000) || await toasts();
     check(told.some((x) => x.includes("this workspace's settings") && x.includes('settings.json')), "a notice names the folder's settings file it wrote", told);
     check(told.some((x) => /different values/.test(x) && x.includes('agentTower.chat.foldedMessageLines') && x.includes('Codex Plus') && x.includes('OpenCode Agent Plus had 9')),
-      "a notice names foldedMessageLines, which Codex Plus and OpenCode Agent Plus set differently, and says Codex Plus's value was kept", told);
+      "a notice names foldedMessageLines and says Codex Plus's value was kept", told);
     /* The user settings.json in an editor tab of its own. */
     await w.call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { preview: false }); return true;', t.settingsFile).catch(() => {});
     await until(() => w.page.evaluate(() => /agentTower\.chat\.useCtrlEnterToSend/.test((document.getElementById('workbench.parts.editor') || {}).innerText || '')).catch(() => false), 15000);

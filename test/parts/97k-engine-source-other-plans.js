@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The plans of Claude Code and Codex conversations while another extension's copy of the work plan plugin keeps them
- * in Agent Tower's place, as when the other copy is loaded and this one is not: the window's pass finds the other copy
+ * in Agent Tower's place, as when the other copy is loaded and this one is not: the window's pass finds it
  * (chat/src/host/claude-work-plan.js and codex-work-plan.js plansFrom), the chat pages' sources point planPath() into its data folder and name it in planReadDirs()
  * (chat/src/host/engine-source.js), and the core draws the plan from there in the plan summary, the Work plan view and
  * the questions, watching that folder. Nothing is written in that folder, a plan there this build cannot read gives no

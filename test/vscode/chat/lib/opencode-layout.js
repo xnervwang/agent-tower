@@ -215,7 +215,8 @@ function flowOf(samples) {
   const cut = (x) => !!x && x.bad.some((b) => /under the foot/.test(b));
   return all.map((x, i) => ({ t: x.t, bad: x.bad.filter((b) => !/under the foot/.test(b) || cut(all[i - 1]) || cut(all[i + 1])) })).filter((x) => x.bad.length);
 }
-/* The runs of frames among `samples` with the log more than NEAR pixels off its end: [time of the first frame, frame count]. */
+/* The runs of frames among `samples` with the log more than NEAR pixels off its end: [time of the first frame, frame
+   count]. */
 function offRuns(samples) {
   const runs = [];
   let at = null;
@@ -235,7 +236,7 @@ async function run(t) {
   fs.mkdirSync(out, { recursive: true });
   const keep = (name, data) => { try { fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(data, null, 1)); } catch (_) { /* the checks say what they saw */ } };
   const away = () => page.mouse.move(2, 450).catch(() => {});
-  /* Runs `body`, one part of the step; a part that throws fails its own check and the next part still runs. */
+  /* Runs `body` as one part of the step: if it throws, that part fails its own check and the next part still runs. */
   const part = async (what, body) => {
     try { await body(); } catch (e) { check(false, `${what} runs to its end`, (e && e.stack) || String(e)); }
   };
@@ -409,14 +410,14 @@ async function run(t) {
       check(!!lastLine && lastLine.reply.acts && !moved.length, "when the turn ends and the reply gets Copy, Bookmark and its usage, the reply's first line does not move",
         { moved: moved.slice(0, 2).map((x) => ({ t: x.t, off: x.reply.off })), last: lastLine && lastLine.reply });
       check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `and the log stays within ${NEAR}px of its end`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
-      check(!flowOf(s).length, 'nothing on the page overlaps or leaves it meanwhile', flowOf(s).slice(0, 3));
+      check(!flowOf(s).length, 'nothing on the page overlaps or leaves it on any frame', flowOf(s).slice(0, 3));
       check(!s.some((x) => x.implement), 'Implement this plan? never shows on an OpenCode page', s.filter((x) => x.implement).length);
       await away();
       await shot('lay-01-streamed-end', { features: ['layout while a turn comes in'], part: EDITOR,
         expect: 'An OpenCode conversation scrolled to its end: "Stream a reply." then a reply "Here is how the run went:" with a two-item list, a paragraph with bold words, code and a link, a small table of two steps and "Streamed to its end.", then Copy and Bookmark under it, its time and usage on that line; the message box at the bottom, nothing cut off between the reply and the box.' });
     });
 
-    // LA3. A turn while the log is scrolled up: the row read keeps its place.
+    // LA3. A turn while the log is scrolled up: the row being read keeps its place.
     await part('LA3', async () => {
       await c.f.evaluate(() => {
         const l = document.getElementById('log');
@@ -468,7 +469,7 @@ async function run(t) {
         settled.map(([what, x]) => [what, x && { plan: x.plan, note: x.note, end: x.end }]));
       check(!seenOff(s).length, 'the log is never off its end for two frames in a row while the bar and the note change', offRuns(s).slice(0, 5));
       const heights = [...new Set(s.filter((x) => x.plan).map((x) => x.plan[3]))];
-      check(heights.length === 1, 'the plan bar is one line high, and stays so as what it says changes', heights);
+      check(heights.length === 1, 'the plan bar is one line high and keeps that height as its text changes', heights);
       check(!flowOf(s).length, 'neither overlaps the log or the message box, nor leaves the page', flowOf(s).slice(0, 3));
     });
 
@@ -678,7 +679,7 @@ async function run(t) {
       const s = seenLog(rec.samples);
       const last = lastOf(s);
       const heights = [...new Set(s.filter((x) => x.user !== null).map((x) => x.user))];
-      check(!!last && last.user !== null && heights.length === 1, 'a conversation opened again draws your long message folded from the first frame its log is seen', { heights, frames: s.length });
+      check(!!last && last.user !== null && heights.length === 1, 'a reopened conversation has your long message folded from the first visible frame of its log', { heights, frames: s.length });
       const calls = [...new Set(s.map((x) => x.calls))];
       check(!!last && calls.length === 1 && calls[0] === 0, 'and with Focus view on, its calls hidden from that frame', { calls, frames: s.length });
       check(!flowOf(s).length, 'nothing on it overlaps or leaves the page', flowOf(s).slice(0, 3));

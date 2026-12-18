@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A reply's time line under its words, on the row of its Copy and Bookmark, for test/vscode/chat/run.js, on a Codex page
- * (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of
- * lib/t3-replies-common.js) and an OpenCode page alike. Each page is given a turn as the view model builds it: your
+ * A reply's time line sits under its words, on the row of its Copy and Bookmark, on a Codex page (the stand-in
+ * app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of lib/t3-replies-common.js) and an
+ * OpenCode page alike, for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
  * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
  * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the

@@ -59,7 +59,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const subs = new Set();
       w.on = (fn) => { subs.add(fn); const off = conv.on(fn); return () => { subs.delete(fn); off(); }; };
       const emit = (ev) => { for (const fn of [...subs]) fn(ev); };
-      /* A message held back behind the turn, as an engine reports it (userMessage `held`), and the same message taken up. */
+      /* A message held behind the turn, as an engine reports it (userMessage `held`), and the same message taken up. */
       w.holdBack = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, held: true, at: Date.now() });
       w.takeUp = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, at: Date.now() });
       w.send = (text, extra) => {
@@ -208,7 +208,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.holdBack('m-held-1');
       const listed = async () => ((await remote.askHost('conversations', { d: k.d })) || []).find((x) => x.id === c.id) || {};
       eq([(await listed()).keeps, await k.askOver()], [false, { yielding: false }],
-        'with a message held back behind the turn, the restart command\'s list says the conversation is not kept, and a newer build\'s request has the host wait');
+        'with a message held behind the turn, the restart command\'s list says the conversation is not kept, and a newer build\'s request has the host wait');
       conv.takeUp('m-held-1');
       await until(() => h1.exited, 5000);
       eq([h1.exited === true, k.counts.suspended], [true, 1], 'once the message has gone to the program, the host hands over, its engine suspended');

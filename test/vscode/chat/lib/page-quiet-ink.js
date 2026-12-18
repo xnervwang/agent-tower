@@ -16,8 +16,9 @@
  *                         ground, held to a lightness of .72, in a dark theme; .49 to .51 light in a light one; the
  *                         theme's description colour in a high contrast one; and the page's formula on the colour the
  *                         page is drawn on (a Codex page's is set on its body) gives the same ink, a channel off by one
- *   the log's grey parts  the file name in the file-read row is in the quiet ink, and every part of the log drawn in it is
- *                         listed, as is every part drawn in the theme's description colour or the page's fainter grey
+ *   the log's grey parts  the file name in the file-read row is in the quiet ink, and every part of the log drawn in it
+ *                         is listed, as is every part drawn in the theme's description colour or the page's fainter
+ *                         grey
  *   the boxes' grey words the problem's place "1:7" and its source "ts 2322" in the getDiagnostics box, and the count
  *                         and Open in editor under the folded output, in the quiet ink; Open in editor in the theme's
  *                         text colour in a high contrast theme, as the panel's new look draws them
@@ -162,8 +163,8 @@ function readQuiet() {
   log.append(sizer);
   const stampSize = parseFloat(getComputedStyle(sizer).fontSize);
   sizer.remove();
-  /* Each time: its colour, opacity and size as drawn, the ink the panel uses for that row's words, and how it shows. Its
-     opacity is the effective one: its own times that of each box around it up to its row: a reply's time line fades
+  /* Each time: its colour, opacity and size as drawn, the ink the panel uses for that row's words, and how it shows.
+     Its opacity is the effective one: its own times that of each box around it up to its row: a reply's time line fades
      as a whole, so that its ellipsis fades with it. */
   const faded = (e) => { let o = 1; for (let n = e; n && !n.matches('.tl, .msg, #log'); n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
   const stamp = (time, want) => {

@@ -7,10 +7,10 @@
  * The agent map's pill when a turn ends while a command it started is still running, for test/vscode/chat/run.js, on
  * each agent's page, in the Dark 2026 and Light 2026 themes. The page is read on every frame (lib/frame-rows.js) from
  * the moment the pill shows the command until a second after the turn has ended, and the pill keeps its words all
- * along: on no frame does it drop the command or disappear. As the turn ends, the page's head stops counting the turn's
- * own commands and the agent map lists the command left running; the host sends the two in one message
- * (chat/src/ui/chat-panel.js flush), which the page draws together (chat/media/chat.js), where two messages left a
- * frame between them with neither. Then the command ends and the pill goes.
+ * along. As the turn ends, the page's head stops counting the turn's own commands and the agent map lists the command
+ * left running; the host sends the two in one message (chat/src/ui/chat-panel.js flush), which the page draws together
+ * (chat/media/chat.js), where two messages left a frame between them with neither. Then the command ends and the pill
+ * goes.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js): a
  *              turn starts a command through unified exec that runs on after the turn's end (its `keep`), which the
@@ -126,7 +126,7 @@ async function codex(t, theme, look, setting) {
     /* The first message of a new conversation starts its thread and loads the page again. */
     if (!check(await send(`${WORD}, first`), `${who}: a first message starts a turn the step drives`)) return;
     say('end');
-    if (!check(await idle(), `${who}: and that turn ends when the step tells it to`)) return;
+    if (!check(await idle(), `${who}: that turn ends when the step tells it to`)) return;
     const pillIs = (re) => until(() => f.evaluate((src) => { const b = document.getElementById('background'); return b && !b.hidden && new RegExp(src).test(b.innerText.trim()) ? true : null; }, re.source).catch(() => null), 20000);
     /* A turn leaves a command running, with nothing else on the map: the pill counts it as the turn's own while the
        turn runs, and as the host's after. */
@@ -138,7 +138,7 @@ async function codex(t, theme, look, setting) {
        the turn ends, which the head alone would leave one short for a frame. */
     if (!check(await send(`${WORD}, leave another command running`), `${who}: a third message starts a turn`)) return;
     say('keep tep2');
-    if (!check(!!(await pillIs(/^2 terminals$/)), `${who}: the pill counts the first command and the running turn's together`)) return;
+    if (!check(!!(await pillIs(/^2 terminals$/)), `${who}: the pill counts the first command and the running turn's command together`)) return;
     judge(t, `${who}, beside one left running before`, await readEnd(t, f, async () => say('end'), idle), /^2 terminals$/);
     if (look === 'dark') await shot('turn-end-pill-01-codex-dark', { features: ['turn-end-pill'], part: EDITOR,
       expect: 'A Codex chat tab as wide as the editor area, in a dark theme: the conversation has three short turns, two of them with a command that still runs ("npm run serve tep1", "npm run serve tep2"). Under the message box, in the row of buttons, the agent map\'s pill reads "2 terminals" whole beside the other buttons, none of them overlapping.' });

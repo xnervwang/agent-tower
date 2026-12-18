@@ -59,7 +59,7 @@ const rowsOf = (sl) => sl.evaluate(() => [...document.querySelectorAll('.sl-row'
     time: (r.querySelector('.sl-time') || {}).textContent || '' };
 }));
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, until, sleep, corpus, root } = t;
   if (!corpus) { t.note('corpus-cx-list: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return null; }
@@ -254,7 +254,7 @@ async function run(t) {
     seen.askedHere = { a: inA && byId(inA).get(target), b: bRows && byId(bRows).get(target) };
     check(!!inA && byId(inA).get(target).dim, 'corpus-cx-list: with one terminal holding it again, the first window shows it dimmed with no process count', seen.askedHere.a);
     check(!!bRows && !byId(bRows).get(target).procs,
-      'corpus-cx-list: the second window, whose Agent Tower page waits for the terminal to let it go, counts no second process either', seen.askedHere.b);
+      'corpus-cx-list: the second window counts no second process either, while its Agent Tower page waits for the terminal to release the conversation', seen.askedHere.b);
     await t.shot('corpus-cx-list-03-asked-here', { on: b.page, features: ['corpus-cx-list'],
       expect: 'The second window: an Agent Tower Codex page in the editor saying the conversation is open in a terminal, and the conversation list in the side bar with that conversation\'s row. Not: "2 processes" on that row.' });
   } finally {

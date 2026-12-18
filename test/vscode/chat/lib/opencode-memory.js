@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Where an OpenCode page keeps what is changed on it and in its settings, and for which conversations, pages and agents
- * that holds, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
- * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the
- * tab is shown again, after its page or the window reloads, or after the tab is closed and the conversation opened again:
+ * Where an OpenCode page keeps a change made on it or in its settings, and which conversations, pages and agents it
+ * applies to, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
+ * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
+ * is shown again, after its page or the window reloads, or after the tab is closed and the conversation opened again:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
  *        auto leaves it out; the menu has no list of models used recently, as Codex's page has; a model picked in one
  *        conversation applies to it only, and agentTower.chat.model and another conversation's model are unchanged
@@ -16,8 +16,9 @@
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
  *        Bedrock key, which the secret storage keeps (Set Amazon Bedrock API Key)
  *   LM4  the time zone a page reports is written for the work plan plugin
- *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three agents'
- *        pages): on, a message goes with the file open beside the conversation and with its selection; off, without
+ *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three
+ *        agents' pages): with them on, a message goes with the file open beside the conversation and with its
+ *        selection; with them off, it goes without them
  *   LM6  the commands of the / list are kept in the workspace's state, in a record that belongs to OpenCode alone
  *   LM7  agentTower.sentOnce in the pages' local storage: set by a message sent from an OpenCode page, read by other
  *        OpenCode pages and by a Claude Code page, and the box's hint then names the key that focuses it
@@ -32,9 +33,9 @@
  *        it: chat/src/host/bookmark-store.js), and after a reload of the window
  *   LM12 after a reload of the window a chat tab behind another has no page until it is shown, as there is no setting to
  *        load such tabs at once
- *   LM13 /new sent twice from the page before the first new conversation has started starts one conversation (the
- *        page's header has no New session of its own any more); New Conversation run once
- *        starts one, run twice two
+ *   LM13 /new sent twice from the page, the second time before the first new conversation is up, starts only one
+ *        conversation (the page's header has no New session of its own); New Conversation run once starts one, run
+ *        twice two
  * The settings changed and the tabs opened are put back as they were.
  */
 const fs = require('fs');

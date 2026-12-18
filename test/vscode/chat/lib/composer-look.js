@@ -15,7 +15,7 @@
  *                   40% into it in a light one, the page's own in high contrast
  *   the edge        1px of the page's mark 30% into the ground, the contrast border in high contrast; while the
  *                   focus is in the box, the mode's colour: Claude's orange on a Claude Code page
- *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme),
+ *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (deeper in a light theme),
  *                   the green of the extension icon on a Codex page (its deep green in a light theme), the theme's
  *                   accent in high contrast, which also rings the focused box 2px
  *   the modes       on a Claude Code page: the text colour with edits accepted, the accent in plan mode with 30% of it
@@ -294,7 +294,7 @@ async function run(t) {
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, 'composer look: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, "composer look: Claude Code's record marks the workspace folder as trusted", trust);
     await clear();
 
     for (const agent of ['claude', 'codex', 'opencode']) {

@@ -5,11 +5,11 @@
 'use strict';
 /*
  * An upgrade from Agent Tower 1.1.0, installed beside full releases of two of the extensions it replaces with Keep Them
- * for Now picked, to this build with those two updated to their last releases, which depend on Agent Tower alone and
- * contribute only their settings (src/old-extensions.js): this build warns about them once (1.1.0 had stayed silent
- * about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next window
- * quiet. In a separate VS Code with its own home folder (run.js instance()), with no Marketplace, so that nothing puts a
- * release from there in place of the stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
+ * for Now picked, to this build. The upgrade also updates those two to their last releases, which depend on Agent Tower
+ * alone and contribute only their settings (src/old-extensions.js). This build warns about them once (1.1.0 had stayed
+ * silent about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next
+ * window quiet. In a separate VS Code with its own home folder (run.js instance()), with no Marketplace, so that
+ * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
  *
  * Then, on another home, 1.1.0 beside the full releases records in the workspace that it asked about the official
  * panels' tabs (it does so with none open), and the full releases are uninstalled before this build first starts: this
@@ -45,7 +45,7 @@ async function press(page, match, label) {
   await item.locator('.monaco-button', { hasText: label }).first().click().catch(() => {});
 }
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, until, sleep, root } = t;
   const dir = path.join(root, 'shells-upgrade');
@@ -102,7 +102,7 @@ async function run(t) {
     check(said.length === 1 && !all.some((x) => ASK.test(x.text)),
       'shells-upgrade: one warning about the two old extensions, and no second question about what was carried over', all);
     check(said.length === 1 && !/second conversation list/.test(said[0].text) && said[0].buttons.join('|') === 'Uninstall Them|Don\'t Show Again',
-      'shells-upgrade: the warning names them, with Uninstall Them and Don\'t Show Again, and no second conversation list appears (their last releases draw none)', said);
+      'shells-upgrade: the warning names them, with Uninstall Them and Don\'t Show Again, and no second conversation list appears', said);
     await t.shot('shells-upgrade-01-warned', { on: a.page, features: ['shells-upgrade'],
       expect: 'A warning at the bottom right that Claude Code Plus and Agent Plus are installed beside Agent Tower, which replaces them, with Uninstall Them and Don\'t Show Again. No second conversation list in the activity bar; no other notice about what came over.' });
     if (said.length) await press(a.page, WARN, 'Don\'t Show Again');
@@ -144,7 +144,7 @@ async function run(t) {
     const said = await until(() => { logs.length = 0; walk(path.join(b.profile.user, 'logs')); return logs.some((f) => /asked by an earlier release while the extensions Agent Tower replaces were on this machine/.test(fs.readFileSync(f, 'utf8'))) || null; }, 60000, 1000);
     keep('tabs', { state: st, said: !!said, logs, gathers: gathers() });
     check(!!st && st.asked && !st.oldSeen && !!said,
-      'shells-upgrade: this build, first started after the full releases went, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
+      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
   } finally { await b.close().catch(() => {}); }
 }
 

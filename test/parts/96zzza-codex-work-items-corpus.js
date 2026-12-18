@@ -36,7 +36,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   let numbered = true;
   for (const c of a) for (const r of c.rollouts) if (r.lines.some((l, i) => l.ordinal !== i)) numbered = false;
   eq(numbered, true, 'every line\'s ordinal is its place in the rollout, which Codex needs to resume a paginated thread');
-  eq(a.every((c) => c.rollouts.every((r) => r.lines[0].type === 'session_meta' && r.lines[0].payload.history_mode === 'paginated')), true, 'each rollout is of the paginated history mode');
+  eq(a.every((c) => c.rollouts.every((r) => r.lines[0].type === 'session_meta' && r.lines[0].payload.history_mode === 'paginated')), true, 'every rollout uses the paginated history mode');
 
   const write = (c) => {
     const file = path.join(tmp(`work-items-${c.name}`), 'rollout.jsonl');
@@ -79,7 +79,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   waits.shift()();
   live.add('x1', '1mtwo\u001b[0m\n');
   while (waits.length) waits.shift()();
-  eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, also a code split between two pieces');
+  eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, even one split between two pieces');
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const big = Array.from({ length: 400 }, (_, i) => `export const value${i} = ${i};`).join('\n') + '\n';
   const patch = mapper.toolCallOf({ type: 'fileChange', id: 'f2', status: 'completed', changes: [{ path: '/w/src/generated.js', kind: { type: 'add' }, diff: big }, { path: '/w/b.txt', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-a\n+b\n' }] });

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The extensions Agent Tower replaces, as their users have them, for the switch paths of the chat window test
+ * The extensions Agent Tower replaces, installed as a user has them, for the switch paths of the chat window test
  * (lib/corpus-switch.js).
  *
  * full() gives the last full release of each (FULL): the ones with their own conversation list and data. Every release
@@ -87,7 +87,6 @@ function given(env) {
   return { versions, markets: {}, from: 'AGENT_TOWER_OLD_VERSIONS' };
 }
 
-/* FULL, or the versions the environment gives, in the form latest() returns. */
 function full(env = process.env) {
   return given(env) || { versions: { ...FULL }, markets: {}, from: 'the last full releases' };
 }

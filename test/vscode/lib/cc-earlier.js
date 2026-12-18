@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Stand-in data for the cc-earlier-lists step of ui.js: seven Claude Code conversations in a project folder of their own,
- * their transcripts in the window's Claude Code folder (<home>/.claude), and what each earlier session list kept for
- * them, where that list keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global
- * storage folder (session-colors.json, session-pins.json), and, in Claude Code's global state in the default profile's
- * state database, its archive, the project's groups (one of them folded) and its unread marks
+ * Stand-in data for the cc-earlier-lists step of ui.js: seven Claude Code conversations in a project folder of their
+ * own, their transcripts in the window's Claude Code folder (<home>/.claude), and what each earlier session list kept
+ * for them, where that list keeps it in the window's User folder: Claude Code Plus's title colours and pins in its
+ * global storage folder (session-colors.json, session-pins.json), and, in Claude Code's global state in the default
+ * profile's state database, its archive, the project's groups (one of them folded) and its unread marks
  * (src/engines/claude/earlier-lists.js); and in the workspace state of the project folder, the conversations Agent
  * Plus's list and Claude Code Plus's listed as recently closed there (src/earlier-closed.js). The ids are made up.
  *

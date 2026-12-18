@@ -87,7 +87,7 @@ async function conversation(t, name, env = {}) {
   const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
     return { trusted: t.trusted };`, folder);
-  if (!check(!!trust && trust.trusted, `${name}: the workspace folder is trusted for Claude Code, as Claude Code records it`, trust)) { await close(); return null; }
+  if (!check(!!trust && trust.trusted, `${name}: Claude Code's record marks the workspace folder as trusted`, trust)) { await close(); return null; }
   const known = ((await tabs()) || []).map((x) => x.id);
   await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");');
   id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);

@@ -39,14 +39,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([ctx.withEnv(a, () => c.claude.claudeSettings().windowName), ctx.withEnv(b, () => c.claude.claudeSettings().windowName)], ['A', 'B'],
       "each window's conversation reads that window's Claude Code settings");
     eq([ctx.withEnv(a, () => c.claude.claudeSettings().promptSuggestions), ctx.withEnv(b, () => c.claude.claudeSettings().promptSuggestions)], [true, false],
-      'so a setting one workspace turned off stays off only there');
+      'a setting one workspace turned off stays off only in that workspace');
     eq([ctx.withEnv(a, () => c.codex.codexSettings().followUpQueueMode), ctx.withEnv(b, () => c.codex.codexSettings().followUpQueueMode)], ['queue', 'steer'],
       "each window's conversation reads that window's Codex settings");
     eq(c.claude.claudeSettings().windowName, 'B', 'outside any conversation the window that configured last gives them');
     const later = ctx.withEnv(a, async () => { await wait(20); return c.claude.claudeSettings().windowName; });
     configure('A2', a);
     eq(await later, 'A2', "work started before its window configures again reads the window's newer settings");
-    eq(ctx.withEnv(b, () => c.claude.claudeSettings().windowName), 'B', 'and the other window keeps its own');
+    eq(ctx.withEnv(b, () => c.claude.claudeSettings().windowName), 'B', 'the other window keeps its own settings');
   }
 
   /* ── In a host, two windows ── */
@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await ca.send('one');
     await cb.send('two');
     await ca.send('three');
-    eq(seen, ['one:A', 'two:B', 'three:A'], "a message in each window's conversation reads that window's settings, after the other window configured too");
+    eq(seen, ['one:A', 'two:B', 'three:A'], "each window's conversation uses that window's settings, even after the other window configured again");
     A.change('A2');
     await until(() => contexts.withEnv(contexts.lastEnv(), () => contexts.contexts().claude.claudeSettings().windowName) === 'A2');
     await ca.send('four');

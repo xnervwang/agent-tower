@@ -16,11 +16,10 @@
  * the row gets no envelope, the tab's title gets none, and the engine's row keeps the time of the reply with words,
  * while its time of last activity moves on. The page shows neither quiet reply.
  *
- * Each turn is let past its gate only once the list draws the row with the dot of a turn running, and each check of
- * the row is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the
- * conversation's unread-reply record (its snapshot's `unseen`), so the row read is the one the list drew for the turn's
- * end, not one it has yet to redraw. A failed check gives each change of the row, that record,
- * the tab and the window's focus since the turn ended.
+ * Each turn is let past its gate only once the list shows the row with a running turn's dot, and each check of the row
+ * is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the conversation's
+ * unread-reply record, so the row read is the one the list drew for the turn's end, not one it has yet to redraw. A
+ * failed check gives each change of the row, that record, the tab and the window's focus since the turn ended.
  */
 const fs = require('fs');
 const path = require('path');

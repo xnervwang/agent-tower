@@ -6,8 +6,8 @@
 /*
  * The window step new-once, on the fake backend: one click on the session list's New bar starts one conversation of the
  * chat's source. New in tab, double-clicked, still adds only one, not a second that opens over the first and leaves the
- * first empty. Counted from the conversations the backend lists, a moment after the tab opened. The conversations made
- * are deleted at the end.
+ * first empty. The count comes from the backend's list of conversations, a moment after the tab opens. The
+ * conversations made are deleted at the end.
  */
 const sessionList = require('./session-list');
 
@@ -30,8 +30,8 @@ async function run(t) {
     await until(() => h.sl.evaluate((l) => ((b) => (b.getAttribute('aria-label') || b.title).includes(`start in ${l}.`))(document.querySelector('.sl-new-agent')), label), 5000);
     const half = h.sl.locator('.sl-new-half[data-where="tab"]');
 
-    /* Clicks the New in tab half with `act`, waits for a new conversation in front and then a moment for any other
-       the click started; the conversations it added. */
+    /* Clicks the New in tab half with `act`, waits for a new conversation in front and then a moment for any others
+       the click started, and resolves with the conversations it added. */
     const added = async (act) => {
       const before = new Set(await ids());
       const was = await h.frontId();

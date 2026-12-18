@@ -4,38 +4,39 @@
 
 'use strict';
 /*
- * How an OpenCode page draws each kind of item of a conversation, for test/vscode/chat/run.js, on the run's fake backend
- * (lib/opencode-turns.js), in turns of the engine's events this step plays itself. A conversation opened again here is
- * drawn from the events the fake backend kept, not from OpenCode's own history: how OpenCode's history becomes events
- * (chat/src/opencode/mapper.js replay, times.js) is held by chat/test/opencode/*.test.js. Three conversations:
+ * How an OpenCode page draws each kind of item of a conversation, for test/vscode/chat/run.js, on the run's fake
+ * backend (lib/opencode-turns.js), in turns made of engine events that this step plays itself. A conversation opened
+ * again here is drawn from the events the fake backend kept, not from OpenCode's own history: how OpenCode's history
+ * becomes events (chat/src/opencode/mapper.js replay, times.js) is held by chat/test/opencode/*.test.js. Three
+ * conversations:
  *   your messages  a picture sent with a message is drawn as its thumbnail card, a selection as its file and lines, a
  *                  slash command the page knows starts with its name in the command font and one it does not know does
- *                  not; words a plugin gave only to the model (a <system-update> note, text for the assistant only) draw
- *                  nothing; what OpenCode gives back for a /review (the command's prompt) is a plain message, and for a
- *                  /compact only the compaction's line; a turn that failed is its error row; a call still running when
- *                  you stop the turn says Stopped and the turn ends with Interrupted; a command left in the background
- *                  keeps its ring; updates the engine does not map (a plan, a mode change, a patch, a step) draw
- *                  nothing, nor is there a line for OpenCode's own turn in a reply given back as part of the turn
- *                  before it; when a webview reload draws the page again, the slash command keeps its font, and
- *                  when the conversation is opened again, each of these is drawn as it was;
- *   calls          a call of a tool the page has no row of its own for (list, webfetch, websearch, skill, todoread, an
- *                  MCP tool named server_tool, a tool it never heard of) is a row of the tool's name and what its input
- *                  is about, opening to its input and output, a long output opening in an editor; a finished call says
- *                  no count of its lines, only a name its result gives itself; a result whose call never came is a row
- *                  named tool; a command that printed nothing shows No output and no box; a failed edit or write shows
- *                  Failed with its error over its change; a search names its pattern in the editor's font; a
+ *                  not; words a plugin gave only to the model (a <system-update> note, text for the assistant only)
+ *                  draw nothing; what OpenCode gives back for a /review (the command's prompt) is a plain message, and
+ *                  for a /compact only the compaction's line; a turn that failed is its error row; a call still running
+ *                  when you stop the turn says Stopped and the turn ends with Interrupted; a command left in the
+ *                  background keeps its ring; updates the engine does not map (a plan, a mode change, a patch, a step)
+ *                  draw nothing, nor is there a line for OpenCode's own turn in a reply given back as part of the turn
+ *                  before it; when a webview reload draws the page again, the slash command keeps its font, and when
+ *                  the conversation is opened again, each of these is drawn as it was;
+ *   calls          a call of a tool that has no row of its own on the page (list, webfetch, websearch, skill, todoread,
+ *                  an MCP tool named server_tool, a tool it never heard of) is a row of the tool's name and what its
+ *                  input is about, opening to its input and output, a long output opening in an editor; a finished call
+ *                  says no count of its lines, only the summary its result carries; a result whose call never came is a
+ *                  row named tool; a command that printed nothing shows No output and no box; a failed edit or write
+ *                  shows Failed with its error over its change; a search names its pattern in the editor's font; a
  *                  subagent's call keeps running past its parent's turn while a call of the turn's own is Stopped; a
  *                  subagent of more than 60 steps says older steps are not shown, and one no call started is a card of
  *                  its own;
  *   requests       a request to read outside the folder or to use another tool asks "Allow <tool>?" with what it is
  *                  about; one still unanswered when the turn ended says so if it has no call of its own, and leaves its
- *                  call's row Stopped if it has one; a question you cancel says Dismissed; a message no OpenCode took
- *                  is taken out of the log and put back in the message box, its error unlabelled, as is the words of a
- *                  turn the extension ended for OpenCode; an error that comes with no turn is a plain notice; a quiet
- *                  reply hides with its calls and figures, and so do the figures of a turn that only compacted; a
- *                  compaction that failed or was cancelled says so; a model picked from the list draws no line in the
- *                  log, its name in the next turn's figures, which name a Bedrock model without its region and claude-
- *                  and keep its whole id in their hover.
+ *                  call's row Stopped if it has one; a question you cancel says Dismissed; a message OpenCode never
+ *                  accepted is taken out of the log and put back in the message box, its error unlabelled, as are the
+ *                  words of a turn the extension ended for OpenCode; an error that comes with no turn is a plain
+ *                  notice; a quiet reply hides with its calls and figures, and so do the figures of a turn that only
+ *                  compacted; a compaction that failed or was cancelled says so; a model picked from the list draws no
+ *                  line in the log, its name in the next turn's figures, which name a Bedrock model without its region
+ *                  and claude- and keep its whole id in their hover.
  * Each conversation's tab is closed at its end.
  */
 const oc = require('./opencode-turns');
@@ -226,7 +227,7 @@ async function run(t) {
       await shot('oi01-your-messages', { features: ['message attachments', 'sent slash command'], part: oc.EDITOR,
         expect: 'An OpenCode conversation: your message "What colour is this picture?" with a small square card above its words holding a blue picture and the word Image; "What colour of the day does the attached selection name?" with a card "colors.js" and "2"; "Explain these lines." with a card "sum.js" and "2-4"; "/review the working tree" whose "/review" is in a bold monospaced font; "/nosuch is not one of the commands" all in the message\'s own font. Each message has its short reply under it.' });
 
-      // What a plugin gives the model alone is not drawn; what OpenCode gives back for /review and /compact.
+      // Words a plugin gives only to the model draw nothing; then what OpenCode gives back for /review and /compact.
       const before = (await k.users()).length;
       const asidesBefore = (await k.rest()).asides;
       sent.push(await k.turn([user('Mark row 2 of the plan done.'), user('<system-update>\nRow 2 of the plan is done.\n</system-update>', { synthetic: true }),
@@ -293,7 +294,7 @@ async function run(t) {
       check(!!drawn && !!pictureBack && pictureBack.cards.length === 1 && pictureBack.cards[0].kind === 'att-image' && pictureBack.cards[0].src === card.src && pictureBack.cards[0].zoomable,
         'opened again, the message has the same thumbnail card of its picture', { back: !!back, pictureBack });
       const oneBack = await k.userOf('What colour of the day'), manyBack = await k.userOf('Explain these lines.');
-      check(JSON.stringify([sel(oneBack), sel(manyBack)]) === JSON.stringify([sel(one), sel(many)]), 'and the same cards of its selections', { oneBack, manyBack });
+      check(JSON.stringify([sel(oneBack), sel(manyBack)]) === JSON.stringify([sel(one), sel(many)]), 'opened again, the messages with selections have the same selection cards', { oneBack, manyBack });
       const reviewBack = await k.userStarting('/review');
       check(!!reviewBack && !!reviewBack.cmd && reviewBack.cmd.text === '/review' && reviewBack.cmd.font === reviewBack.cmd.editorFont, 'and the command in the editor font', reviewBack);
       const failedBack = await errorRow();
@@ -303,7 +304,7 @@ async function run(t) {
       const bgBack = await bg();
       check(!!bgBack.watch && bgBack.watch.cls.includes('bg-runs') && !!bgBack.docs && !bgBack.docs.cls.includes('bg-runs'),
         'the command still in the background keeps its ring, and the one that ended keeps its dot', bgBack);
-      check(sent.every(Boolean), 'every turn of the message checks ended', sent);
+      check(sent.every(Boolean), 'the turns used by the message checks all ended', sent);
     } finally {
       await c.close();
     }
@@ -349,7 +350,7 @@ async function run(t) {
         "a call of an unknown tool is a row with the tool's name and a summary of its input; it opens to its input, one field per line, and its output, and a long output cut short in its box opens in an editor on a click", { frob, opens });
       const list = of('list'), code = of('codesearch');
       check(!!list && list.state === '' && !/lines?\b/.test(list.state) && !!code && code.state === '3 matches',
-        'a finished call says no count of its output\'s lines at its end, only a name its result gives itself', { list: list && list.state, code: code && code.state });
+        'a finished call says no count of its output\'s lines at its end, only the summary its result carries', { list: list && list.state, code: code && code.state });
       const lost = of('tool');
       check(!!lost && lost.cls.includes('state-done'), 'a result whose call never came is a row named tool', lost);
 
@@ -399,8 +400,8 @@ async function run(t) {
         say('Both helpers have reported, and a third checks the links.')], 1, 60000));
       const subDone = await k.toolOf('bash', 'Count the lines');
       check(!!subDone && subDone.cls.includes('state-done'), 'once the subagent ends, its call has ended too', subDone);
-      /* Once the subagent has ended, its box shows its times and a closing line with its steps; that line's hover shows its
-         title. */
+      /* Once the subagent has ended, its box shows its times and a closing line with its steps; that line's hover shows
+         its title. */
       await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].find((x) => (x.querySelector('.tool-summary') || {}).textContent === 'Read every note'); const d = r && r.querySelector('.child-steps'); if (d && !d.open) d.open = true; });
       const sixty = await until(async () => { const r = (await k.tools()).find((x) => x.name === 'task' && x.summary === 'Read every note' && x.child); return r && r.child.more ? r : null; }, 5000);
       check(!!sixty && sixty.child.more === 'Older steps are not shown' && sixty.child.listed === 60 && sixty.child.steps === `Its steps (${STEPS})`,
@@ -456,7 +457,7 @@ async function run(t) {
       const dismissed = (await k.rest()).questions.pop() || null;
       check(!!dismissed && dismissed.cls.includes('decision-dismissed') && dismissed.shown && dismissed.result === 'Dismissed', 'a question you cancel says Dismissed', dismissed);
 
-      // A message no OpenCode took, a turn the extension ended for OpenCode, and an error with no turn.
+      // A message OpenCode never accepted, a turn the extension ended for OpenCode, and an error with no turn.
       const UNSENT = 'Is OpenCode up?';
       sent.push(await k.turn([user(UNSENT, { messageId: 'sent:oi:unsent', ownId: true }), { type: 'turnEnd', reason: 'error', error: { kind: 'notStarted', message: NOT_STARTED } },
         { type: 'userMessageWithdrawn', messageId: 'sent:oi:unsent', reason: 'unsent' }]));
@@ -513,7 +514,7 @@ async function run(t) {
       const sonnet = (await k.rest()).figures.pop() || null;
       check(!!sonnet && /(?:^|· )sonnet-4-5$/.test(sonnet.text) && !/\(US\)|claude-/.test(sonnet.text) && sonnet.title.includes(`Model: ${SONNET}`),
         "a turn's figures name a Bedrock model as the Claude Code panel does, without the region or the claude- prefix, and their hover shows the full model id", sonnet);
-      check(sent.every(Boolean), 'every turn of the request and error checks ended', sent);
+      check(sent.every(Boolean), 'the turns used by the request and error checks all ended', sent);
     } finally {
       await c.close();
     }

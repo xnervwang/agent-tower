@@ -100,7 +100,7 @@ async function run(t) {
     const trust = await w.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, folder);
-    if (!check(!!trust && trust.trusted, 'host-autostop: the workspace folder is trusted for Claude Code, as Claude Code records it', trust)) return;
+    if (!check(!!trust && trust.trusted, "host-autostop: Claude Code's record marks the workspace folder as trusted", trust)) return;
 
     // HA2. Release notes and its lead, Autostop lead, each with a turn of the stand-in in the host.
     const notes = await fresh(w, 'Show me the three calls.');

@@ -9,8 +9,8 @@
  * was, and its source says when it ended in `quietAt`.
  *
  *   - The core keeps a conversation's quietAt (src/sources.js). Each window writes it into its report of a conversation
- *     and reads back the newest value any window has reported (src/attention.js). A stopped conversation with nothing unread that
- *     the window does not show stays out of its report, and the quiet turn is not announced to the user.
+ *     and reads back the newest value any window has reported (src/attention.js). A stopped conversation with nothing
+ *     unread that the window does not show stays out of its report, and the quiet turn is not announced to the user.
  *   - A window's session table takes a turn's end as the later of the reported lastReplyAt and quietAt, and the
  *     conversation host's quietAt for one whose agent goes on there (src/supervisors/window.js, src/agent-host/alive.js).
  *   - So in a window, a quiet turn that the supervisor's message started and that ran between two passes is told to the

@@ -19,9 +19,9 @@ const path = require('path');
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-/* The control folder of this copy of the helper. A copy that lib/window.js made for another window of the same VS Code
-   has a control.json beside it that names the folder (each window loads its own copy and so answers its own requests);
-   otherwise it is the folder AGENT_TOWER_CHAT_UI_CONTROL names. */
+/* The control folder of this copy of the helper. A copy that lib/window.js made has a control.json beside it that names
+   the folder (each window loads its own copy and so answers its own requests); otherwise it is the folder
+   AGENT_TOWER_CHAT_UI_CONTROL names. */
 function controlDir() {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'control.json'), 'utf8'));

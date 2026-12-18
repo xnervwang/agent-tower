@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The guard that every codex a test starts goes through (test/vscode/lib/codex-net-guard.js), on made-up configurations
- * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or the
- * command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
+ * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or
+ * the command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
  * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
  * to this machine. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
  * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
@@ -37,7 +37,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([prof.ok, prof.problems.some((p) => /profiles\.away\.model_provider/.test(p))], [false, true], 'a profile that selects a provider elsewhere is refused though it is not in use');
   const inUse = check(home('guard-profile-use', `profile = "here"\n\n[profiles.here]\nmodel_provider = "openai"\nopenai_base_url = "http://127.0.0.1:5/v1"\n`));
   eq([inUse.ok, inUse.providers[0].where, inUse.providers[0].url], [true, 'profiles.here.model_provider (the profile in use)', 'http://127.0.0.1:5/v1'],
-    'openai with an openai_base_url on this machine is taken, in the profile in use');
+    'openai with an openai_base_url on this machine is accepted, in the profile in use');
   const cli = check(home('guard-cli', local('http://127.0.0.1:9/v1')), { args: ['-c', 'model_provider="openai"', 'app-server'] });
   eq(cli.ok, false, 'a -c on the command line that selects openai is refused');
   eq(check(home('guard-cli-p', local('http://127.0.0.1:9/v1')), { args: ['--profile', 'gone', 'app-server'] }).problems.some((p) => /"gone"/.test(p)), true,
@@ -131,10 +131,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   await until(() => seen.length >= 3);
   const farEvents = guard.events().slice(beforeIt);
   eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /checked before the window started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
-    'refuseIfFar records a refusal for a configuration that reaches beyond this machine, none for one on it, and watch() hands it on');
+    'refuseIfFar records a refusal for a configuration that reaches beyond this machine and none for one that stays on it, and watch() passes the refusal on');
   stopWatch();
 
-  /* On Windows: codex.exe is left as it is, and the codex on PATH is found and left as it is. */
+  /* On Windows: codex.exe and the codex found on PATH are both left as they are. */
   const winExts = tmp('guard-win-exts');
   const winBin = path.join(winExts, 'openai.chatgpt-26.1215.22330-win32-x64', 'bin', 'windows-x86_64');
   fs.mkdirSync(winBin, { recursive: true });

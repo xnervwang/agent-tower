@@ -37,9 +37,9 @@ const EDITOR = '#workbench\\.parts\\.editor';
    leaves it. */
 const PAGE_SLACK = 1;
 const FRAME_SLACK = 0.5;
-/* Whether a page whose width (or height) is `page` fills its frame of size `frame`. In a window zoomed out (`px`, one screen
-   pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page pixels,
-   so the page can fall short of its frame by up to one more screen pixel. In a window drawn at another scale
+/* Whether a page whose width (or height) is `page` fills its frame of size `frame`. In a window zoomed out (`px`, one
+   screen pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page
+   pixels, so the page can fall short of its frame by up to one more screen pixel. In a window drawn at another scale
    (`scaled`, see drawnScaled()) the page's viewport is its frame with both sides moved to the nearest screen pixel,
    which can also leave it wider than the frame by up to a screen pixel. */
 const pageFits = (page, frame, px = 1, scaled = false) => page - frame < PAGE_SLACK + (scaled && px > 1 ? px : 0) && frame - page < PAGE_SLACK + (px > 1 ? px : 0);

@@ -5,13 +5,13 @@
 'use strict';
 /*
  * Two windows on the same home whose conversations run in the background, for test/vscode/chat/run.js on the stand-in
- * claude program (lib/t3-replies-common.js): one window's user settings turn agentTower.chat.promptSuggestions off,
- * the other's say nothing, so it is on. Both connect to the one conversation host of the machine before either starts
- * a conversation. A Claude Code conversation is then started in each window, and its program starts with prompt
- * suggestions as that window has them (the program's initialize asks for them in the window that leaves them on and not in the other),
- * though the host has received both windows' settings: it keeps each window's settings for the conversations of
- * that window (src/agent-host/context.js). The engine's folder for the whole machine is the same in both windows. The
- * two windows are closed afterwards.
+ * claude program (lib/t3-replies-common.js): one window's user settings turn agentTower.chat.promptSuggestions off, the
+ * other's say nothing, so it is on. Both connect to the one conversation host of the machine before either starts a
+ * conversation. A Claude Code conversation is then started in each window, and its program starts with prompt
+ * suggestions as that window has them (the program's initialize asks for them in the window that leaves them on and not
+ * in the other), though the host has received both windows' settings: it keeps each window's settings for the
+ * conversations of that window (src/agent-host/context.js). The engine's folder for the whole machine is the same in
+ * both windows. The two windows are closed afterwards.
  */
 const fs = require('fs');
 const path = require('path');

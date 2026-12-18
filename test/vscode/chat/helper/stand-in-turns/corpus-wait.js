@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The `[turn:corpus-wait]` turn of the stand-in claude program (../claude-stand-in.js), used by the corpus steps of
- * the chat window test (lib/corpus-windows.js): the model says it is at work and calls Bash, whose result comes once the
+ * The `[turn:corpus-wait]` turn of the stand-in claude program (../claude-stand-in.js), used by the corpus steps of the
+ * chat window test (lib/corpus-windows.js): the model says it is at work and calls Bash, whose result comes once the
  * step opens gate WAIT.gate (t7-bg-kit.js gate()); then the turn ends with WAIT.done. So the conversation is still
  * working while the step closes its tab and looks for it in the session list of another window.
  */

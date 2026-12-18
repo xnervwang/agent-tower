@@ -17,7 +17,7 @@
  *
  * The steps, each taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension (OFFICIAL) from the marketplace beside Agent Tower:
- *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide: shows that each state can be made
+ *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide, to check each state can be made
  *   cc-compare-side   every state in each of the four themes, in the secondary side bar about 300px wide
  *   cc-compare-mid    the same in an editor tab about 700px wide
  *   cc-compare-wide   the same in an editor tab as wide as the editor area (the side bars closed): 1200px or more
@@ -30,20 +30,19 @@
  * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
  * mid-turn, compacted and subagent shapes, the one in the window's folder written last; without a corpus the made-up
  * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
- * call succeeds, fails and is refused); long (the corpus's newest long-shaped conversation in the folder; failing
- * that, the newest of its twenty largest transcripts that has 2000 records or more; failing that, a made-up one of 120
- * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval,
- * question, plan, retrying and error (live turns); queued (the running turn with QUEUED sent while it runs); and steer
- * (QUEUED sent during a turn and taken up into it as it goes on).
+ * call succeeds, fails and is refused); long (the corpus's newest long-shaped conversation in the folder, or a made-up
+ * one of 120 turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls,
+ * approval, question, plan, retrying and error (live turns); queued (QUEUED sent during the running state's turn and
+ * left waiting); and steer (QUEUED sent during a turn and taken up into it as it goes on).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
  * The made-up entries and tools conversations are also pictured scrolled to each of their entries, and the long one
  * scrolled to its middle (marksOf()).
  *
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
- * to the editor group (a tab) or the secondary side bar (the side bar) the page is in, each with a .txt of what the
- * page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists every picture, what
- * did not come, the widths measured and how long each state took to make on each page.
+ * to the editor group when the page is in a tab, or to the secondary side bar when it is in the side bar, each with a
+ * .txt of what the page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists
+ * every picture, what did not come, the widths measured and how long each state took to make on each page.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -82,7 +81,6 @@ const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running
 /* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
-/* The message the queued state sends during the running turn. */
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
@@ -96,7 +94,6 @@ const OPEN_MS = 90000;
 const GAP = 8;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The fewest records a corpus transcript needs to stand in for the long state when the corpus has no long shape. */
 const LONG_RECORDS = 2000;
 /* The share of the test corpus's long shape in a corpus the steps make: about 6 of 12000 conversations. */
 const LONG_MIX = 'claude:long=0.0005';
@@ -128,8 +125,9 @@ function makeCorpus(root) {
 
 /*
  * Before the window starts (run.js): the wrapper through which Claude Code's panel starts the stand-in, a folder of
- * gates for each page, the conversations with history, each with Agent Tower's copy, and the user settings Claude
- * Code's panel needs from its start. `corpus` is run.js's (test/vscode/lib/corpus.js install()), or null.
+ * gates for each page, the conversations with history and Agent Tower's copy of each, and the user settings Claude
+ * Code's panel needs from its start. `corpus` is the corpus run.js installed (test/vscode/lib/corpus.js install()), or
+ * null.
  */
 function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const dir = path.join(root, 'cc-compare');
@@ -180,7 +178,8 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
       .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
     longest = (big.find((x) => data.shapeOf(path.join(pd, `${x.id}.jsonl`)).lines >= LONG_RECORDS) || {}).id || '';
   }
-  /* Dated within the last hours too, so that it sorts ahead of the corpus's conversations in Agent Tower's history list. */
+  /* Dated within the last hours too, so that it sorts ahead of the corpus's conversations in Agent Tower's history
+     list. */
   if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, now - 2.5 * 3600000));
   const sources = {
     history: history.history || made.entries, midturn: history.midturn || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
@@ -284,8 +283,8 @@ async function sideWidth(t, width) {
   return b ? Math.round(b.width) : 0;
 }
 
-/* The page frame of side `side` whose webview lies in `region` and is shown: Claude Code's panel (its webview's
-   content frame), or Agent Tower's chat page. */
+/* The shown frame in `region` that holds `side`'s page: Claude Code's panel (its webview's content frame), or Agent
+   Tower's chat page. */
 async function frameIn(t, side, region) {
   const r = region.box;
   if (!r) return null;
@@ -345,8 +344,8 @@ async function open(t, prep, side, place, state) {
       if (id) await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch(() => {});
       else { await exec(t, 'claude-vscode.sidebar.open').catch(() => {}); await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {}); }
     } else {
-      /* Opened as a pinned panel: opened the plain way, a conversation the side bar has shown before goes back to the side
-         bar. */
+      /* Opened as a pinned panel: opened the plain way, a conversation the side bar has shown before goes back to the
+         side bar. */
       await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch(() => {});
     }
   } else if (place.where === 'sidebar') {

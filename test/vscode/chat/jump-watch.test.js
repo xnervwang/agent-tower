@@ -97,7 +97,7 @@ test('a page made shorter from the top keeps its shape as the box moves up with 
   assert.deepStrictEqual(JW.shapes(got), []);
 });
 
-test('a width crossed one way and then the other has one shape at each width', () => {
+test('crossing a width and coming back gives one shape per width', () => {
   const got = { ...watch(12, [[1, 'row.height', 33], [3, 'row.height', 63], [8, 'row.height', 33]], [[3, ['size']], [8, ['size']]]),
     sizes: [{ f: 1, w: 262, h: 800 }, { f: 3, w: 236, h: 800 }, { f: 8, w: 262, h: 800 }] };
   assert.deepStrictEqual(JW.shapes(got), []);

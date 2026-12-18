@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a Codex conversation is told of the `claude --bg` sessions it launched when it is opened again
+ * What a Codex conversation, when opened again, is told about the `claude --bg` sessions it launched
  * (src/engines/codex/background.js observeSessions() and tell(), claude-left.js changedAt()), against a folder standing
  * in for /proc, a Claude Code folder of the check's own and stand-in conversations:
  *   - opening an old conversation tells it nothing of its sessions: one that finished days ago, one whose record still

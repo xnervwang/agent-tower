@@ -104,8 +104,8 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
    * window's: the same user data and extensions, as a user's second window. VS Code reloads the window of an extension
    * development path it has already rather than open another, so the window loads its own copy of the helper
    * (helper/control.json names its control folder) and has its own call(). When another window of the run already has
-   * the folder open, this one opens it through its own workspace file, <control>/../<name>.code-workspace. Resolves with { name, page, call,
-   * hostUp, close, folder, workspace }; close() closes that window alone.
+   * the folder open, this one opens it through its own workspace file, <control>/../<name>.code-workspace. Resolves
+   * with { name, page, call, hostUp, close, folder, workspace }; close() closes that window alone.
    */
   const taken = new Set([path.resolve(profile.folder)]);
   const openWindow = async ({ name, folder = profile.folder, ms = 90000 } = {}) => {

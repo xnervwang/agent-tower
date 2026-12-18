@@ -5,12 +5,12 @@
 'use strict';
 /*
  * The step corpus-history of test/vscode/chat/run.js: on a conversation corpus, the sidebar's Session History
- * (agentTower.chat.showHistory) lists the corpus's renamed Codex conversation that has a sub-agent, in the window's
- * folder, which Codex's own View all lists, and finds it by its name and by its first message.
+ * (agentTower.chat.showHistory) lists the corpus's renamed Codex conversation that has a sub-agent in the window's
+ * folder, as Codex's own View all does, and finds it by its name and by its first message.
  *
- * Such a conversation is the newest one of the corpus's conversations.jsonl with agent `codex`, shape `subagent`, kind
- * `user` and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation
- * of the folder is looked for by its first message too, which the Claude Code engine gives beside its title
+ * The step takes the newest entry of the corpus's conversations.jsonl with agent `codex`, shape `subagent`, kind `user`
+ * and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation of the
+ * folder is looked for by its first message too, which the Claude Code engine gives beside its title
  * (src/engines/contract.js listSessions `prompt`).
  *
  * The step works on its own copy of the corpus, without Agent Tower's record of the folders' session lists
@@ -28,9 +28,8 @@
  *   - the history has the Codex conversation, under its name, archived if it is older than ARCHIVE_DAYS;
  *   - with nothing typed the box lists it, among the rows or, when it is archived, under Archived sessions, folded at
  *     first and shown once the heading is clicked;
- *   - typing its name shows it, and so do the first words of its first message when its row gives that message
- *     (Codex's rows give none until the Codex engine does; until then the step notes this instead of checking it);
- *   - typing the first words of the Claude Code conversation's first message shows that one.
+ *   - typing its name shows it, and so do the first words of its first message when its row gives that message;
+ *   - the Claude Code conversation shows up for the first words of its first message too.
  * What was read is written to <out>/corpus-history.json.
  */
 const fs = require('fs');
@@ -97,7 +96,7 @@ function readBox(frame) {
   }).catch(() => null);
 }
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, until, sleep, corpus, corpusDir } = t;
   if (!corpus) { t.note('corpus-history: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
@@ -144,7 +143,7 @@ async function run(t) {
     out.claudeRow = ccRow;
     check(!!listed && listed.title === cx.title, `corpus-history: the history holds the renamed Codex conversation with a sub-agent, "${cx.title}", under its name`, listed || { id: cx.id });
     if (old !== null) {
-      check(!!listed && !!listed.archived === old, `corpus-history: ${old ? 'among the archived ones, which the list archived by itself' : 'not among the archived ones'} (${(age / 86400e3).toFixed(1)} days since its last message)`, listed || { id: cx.id });
+      check(!!listed && !!listed.archived === old, `corpus-history: ${old ? 'among the archived ones' : 'not among the archived ones'} (${(age / 86400e3).toFixed(1)} days since its last message)`, listed || { id: cx.id });
     } else t.note(`corpus-history: "${cx.title}" is ${(age / 86400e3).toFixed(2)} days old, too near ${ARCHIVE_MS / 86400e3} to say whether the list has archived it`);
     if (!listed) return;
 
@@ -181,7 +180,7 @@ async function run(t) {
     out.unsearched = first;
     if (listed.archived) {
       check(!!first && !!first.head && /^Archived sessions\s*\d+$/.test(first.head.text) && first.head.folded && !seen(first, cx.title),
-        'corpus-history: with nothing typed it is under Archived sessions, which is folded at first, with its count', first);
+        'corpus-history: with nothing typed it is under Archived sessions, folded at first and showing its count', first);
       await putAway();
       await frame.click('.hl-root .hl-arch', { timeout: 10000 }).catch(() => {});
       const open = await until(async () => { const x = await readBox(frame); return x && seen(x, cx.title) ? x : null; }, 5000, 250);
@@ -192,7 +191,6 @@ async function run(t) {
       check(seen(first, cx.title), 'corpus-history: with nothing typed it is among the rows', first);
     }
 
-    /* By its name. */
     const byName = await shows(cx.title, cx.title);
     check(!!byName.b, `corpus-history: typing its name "${cx.title}" shows it`, byName.last);
     await putAway();
