@@ -2718,7 +2718,7 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-from {
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc + .cl-plugin-from {
   margin-top: 4px;
 }
-/* Hooks, Permission rules and Memory as wide as the panel's: what they hold reaches 8px into the dialog's padding at
+/* Hooks, Permission rules and Memory as wide as the panel's: their content reaches 8px into the dialog's padding at
    either side and keeps the 8px at its right for its scroll bar whether or not it shows, so that a row's words end 16px
    from the dialog's edge and its highlight 8px from it, whether or not it scrolls. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box:is(.cl-settings-box, .cl-hooks-box) > .cl-dialog-content {

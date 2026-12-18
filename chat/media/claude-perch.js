@@ -245,10 +245,10 @@
     boxesAgain(doc);
     return s.el;
   }
-  /* The figure that sits on the message box of an empty conversation, as the panel's new look draws it (paintBox,
-     claude-perch.css): 24 by 16 of its own pixels, two to a cell, so 36 by 24 at a scale of 1. Each frame is four paths
-     in its own pixels: body, shade, eyes, and what is drawn around it (the z over its head as it sleeps); the frames
-     are the Claude Code extension's own (ThirdPartyNotices.txt). */
+  /* The figure, as the panel's new look draws it (paintBox, claude-perch.css): 24 by 16 of its own pixels, two to a
+     cell, so 36 by 24 at a scale of 1. Each frame is four paths in its own pixels: body, shade, eyes, and what is drawn
+     around it (the z over its head as it sleeps); the frames are the Claude Code extension's own
+     (ThirdPartyNotices.txt). */
   const BOX_FRAMES = Object.freeze([
     ['M4 0h16v2h-16zM4 2h2v2h-2zM8 2h8v2h-8zM18 2h2v2h-2zM0 4h24v4h-24zM4 8h16v4h-16zM4 12h2v4h-2zM8 12h2v4h-2zM14 12h2v4h-2zM18 12h2v4h-2z', '', 'M6 2h2v2h-2zM16 2h2v2h-2z', ''],
     ['M4 1h16v2h-16zM4 3h20v2h-20zM4 5h2v2h-2zM8 5h16v1h-16zM8 6h7v1h-7zM18 6h6v1h-6zM1 7h19v3h-19zM2 10h18v1h-18zM4 11h16v2h-16zM4 13h2v3h-2zM8 13h2v3h-2zM14 13h2v3h-2zM18 13h2v3h-2z', '', 'M6 5h2v2h-2zM15 6h3v1h-3z', ''],
