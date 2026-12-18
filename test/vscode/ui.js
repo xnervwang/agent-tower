@@ -189,7 +189,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   const frontTab = async () => (await tabs()).find((t) => t.active) || null;
   const frontIs = (label) => until(async () => { const t = await frontTab(); return t && t.label === label && t; }, 15000, 300);
   const focused = () => call('return vscode.window.state.focused === true;');
-  const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
+  const SRC = 'const ext = vscode.extensions.getExtension("standin.window-test-source"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
      OpenCode source's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
@@ -612,6 +612,63 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       'once a page has reported the reader\'s zone, a notification starts with the hour and minute there and names no zone', last);
     await look('notice-time', { toasts: true, expect: 'A notification at the bottom right with the time in square brackets before its text, No conversation needs you now. The time is two-digit hours and minutes, such as [14:05], with nothing else in the brackets, and the text is not cut off.' },
       toastLoc('No conversation needs you now.'));
+    await clearToasts();
+  });
+
+  await step('settings-scope', async () => {
+    /* Every setting of Agent Tower written to this workspace's settings: VS Code takes it there and reads it back for a
+       window setting, and refuses it for an application or a machine setting, as test/vscode/lib/settings-scope.js lists
+       each one's scope. Each value written is the setting's default, so nothing else changes; each is taken out again,
+       and the folder's settings file is put back as it was. */
+    const { SCOPES } = require('./lib/settings-scope');
+    const file = path.join(profile.folder, '.vscode', 'settings.json');
+    const had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    let r = null;
+    try {
+      r = await call(`const ext = vscode.extensions.getExtension('xnervwang.agent-tower');
+        const props = ext.packageJSON.contributes.configuration.properties;
+        const out = { declared: {}, taken: {}, refused: {} };
+        const blank = (s) => (s.default !== undefined ? s.default : s.type === 'boolean' ? false : s.type === 'array' ? [] : s.type === 'object' ? {} : s.type === 'string' ? '' : 0);
+        for (const [k, s] of Object.entries(props)) {
+          out.declared[k] = s.scope || 'window';
+          const value = blank(s);
+          const c = vscode.workspace.getConfiguration();
+          let wrote = false;
+          try { await c.update(k, value, vscode.ConfigurationTarget.Workspace); wrote = true; } catch (e) { out.refused[k] = String((e && e.message) || e).slice(0, 160); }
+          const i = vscode.workspace.getConfiguration().inspect(k);
+          out.taken[k] = wrote && !!i && JSON.stringify(i.workspaceValue) === JSON.stringify(value);
+          if (wrote) { try { await c.update(k, undefined, vscode.ConfigurationTarget.Workspace); } catch (_) { /* taken out with the file below */ } }
+        }
+        return out;`, null, 300000);
+    } finally {
+      if (had === null) { try { fs.rmSync(file, { force: true }); } catch (_) { /* none */ } } else fs.writeFileSync(file, had);
+    }
+    check(!!r, 'every setting is written to the workspace settings and read back', r);
+    if (!r) return;
+    const keys = Object.keys(r.declared).sort();
+    check(JSON.stringify(keys) === JSON.stringify(Object.keys(SCOPES).sort()), 'the list of scopes names every setting of package.json, and no other',
+      { missing: keys.filter((k) => !SCOPES[k]), extra: Object.keys(SCOPES).filter((k) => !r.declared[k]) });
+    const drift = keys.filter((k) => SCOPES[k] && r.declared[k] !== SCOPES[k]);
+    check(!drift.length, 'each setting is declared with the scope the list gives it', drift.map((k) => [k, r.declared[k], SCOPES[k]]));
+    const wrong = keys.filter((k) => SCOPES[k] && (SCOPES[k] === 'window') !== (r.taken[k] === true));
+    check(!wrong.length, 'a window setting is taken from the workspace settings; an application or a machine setting is refused there',
+      wrong.map((k) => [k, SCOPES[k], r.taken[k] ? 'taken' : `refused: ${r.refused[k] || 'not read back'}`]));
+    /* A picture of the folder's settings file holding two window settings, the application one beside them refused. */
+    try {
+      const shown = await call(`const c = vscode.workspace.getConfiguration();
+        await c.update('agentTower.chat.timestamps', false, vscode.ConfigurationTarget.Workspace);
+        await c.update('agentTower.notifications.finished', false, vscode.ConfigurationTarget.Workspace);
+        let refused = false;
+        try { await c.update('agentTower.chat.escapeStops', false, vscode.ConfigurationTarget.Workspace); } catch (_) { refused = true; }
+        const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+        await vscode.window.showTextDocument(d, { preview: false });
+        return refused;`, file);
+      check(shown === true, 'beside the two window settings written there, agentTower.chat.escapeStops is refused in the workspace settings', shown);
+      await look('settings-scope-workspace-file', { expect: 'An editor tab with the folder\'s .vscode/settings.json: it holds "agentTower.chat.timestamps": false and "agentTower.notifications.finished": false, and no "agentTower.chat.escapeStops" line. No error and no notification.' });
+    } finally {
+      await exec('workbench.action.closeActiveEditor').catch(() => {});
+      if (had === null) { try { fs.rmSync(file, { force: true }); } catch (_) { /* none */ } } else fs.writeFileSync(file, had);
+    }
     await clearToasts();
   });
 
@@ -1418,8 +1475,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
         await sleep(500);
         narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-tower-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
-        /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
-        await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover();
+        /* The list icon's part at the bar's start: the word Plan is left out of a narrow bar. */
+        await f.locator('[data-agent-tower-plan-bar] > .apb-plan').first().hover();
         await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
         const c = await barColours(f);
         const icon = (s) => (c.bubbles[s] ? over(c.bubbles[s].icon, c.under) : null);
@@ -1554,9 +1611,35 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'the to do bubble lists 30 of its 33 rows and counts the rest under "and 3 more"', todo && { ...todo, rows: todo.rows.slice(-1) });
       const ask = await listOf('.apb-q', /^1 question for you$/);
       check(!!ask && sameList(ask.rows, ['67 JSON or YAML?']), '"1 to decide" lists the question of row 67, the last row of the plan', ask);
-      const rest = await listOf('> .apb-icon', /^67 rows not done$/);
+      const rest = await listOf('> .apb-plan', /^67 rows not done$/);
       check(!!rest && rest.rows.length === 30 && rest.rows[29] === '30 Write part 30' && rest.more === 'and 37 more open',
-        'and the rest of the bar still lists the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
+        'and the list icon and Plan still list the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
+      /* Nowhere else on the bar opens that list, or any: moved from Plan onto the space between the parts the list goes,
+         and the arrow and the bar's edge above a bubble open none. */
+      const headNow = () => f.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
+      const barAt = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
+      /* The room's own element is empty and has no height, so the pointer goes onto the bar at the room's middle. */
+      const roomAt = await f.evaluate(() => {
+        const b = document.querySelector('[data-agent-tower-plan-bar]'), g = b && b.querySelector('.apb-gap');
+        if (!g) return null;
+        const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect();
+        return gr.width >= 4 ? (gr.left + gr.width / 2 - br.left) / br.width : null;
+      }).catch(() => null);
+      if (barAt && roomAt !== null) await page.mouse.move(barAt.x + roomAt * barAt.width, barAt.y + barAt.height / 2);
+      const quiet = { room: barAt && roomAt !== null, gap: await until(async () => ((await headNow()) === null ? true : null), 3000, 100) };
+      await sleep(800);
+      quiet.gapAfter = await headNow();
+      quiet.hasArrow = (await f.locator('[data-agent-tower-plan-bar] .apb-chev').count().catch(() => 0)) > 0;
+      if (quiet.hasArrow) await f.locator('[data-agent-tower-plan-bar] .apb-chev').first().hover().catch(() => {});
+      await sleep(800);
+      quiet.arrow = await headNow();
+      const bubbleAt = await f.locator('[data-agent-tower-plan-bar] .apb-b[data-state="todo"]').first().boundingBox().catch(() => null);
+      if (barAt && bubbleAt) await page.mouse.move(bubbleAt.x + bubbleAt.width / 2, barAt.y + 2);
+      await sleep(800);
+      quiet.edge = barAt && bubbleAt ? await headNow() : 'no box';
+      quiet.compact = await f.evaluate(() => document.querySelector('[data-agent-tower-plan-bar]').getAttribute('data-compact')).catch(() => null);
+      check(quiet.room && !!quiet.gap && quiet.gapAfter === null && (quiet.hasArrow || quiet.compact === '1') && quiet.arrow === null && quiet.edge === null,
+        'moved off Plan onto the space between the bar\'s parts the list goes, and no list opens there, over the arrow or over the bar\'s edge above a bubble', quiet);
     } finally {
       await page.mouse.move(5, 5);
       await src('return src.close(arg);', 'long');
@@ -2007,7 +2090,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await openConv('waits');
       await frontIs('Ships the release');
       /* The frame that draws the plan bar with `want` in it, and the hover list's waiting words once the pointer is on its
-         icon. The stand-in's page can be drawn again, in a new frame, while the old one is still listed: a frame that goes
+         list icon's part. The stand-in's page can be drawn again, in a new frame, while the old one is still listed: a frame that goes
          while it is hovered or read is looked for again, until the list is read or 20 seconds have passed. */
       const waitsIn = async (lang, want) => {
         check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['waits', lang]), 15000, 500), `the stand-in draws the plan bar in ${lang}`);
@@ -2022,7 +2105,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
           const f = await barFrame();
           if (!f) return null;
           try {
-            await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover({ timeout: 5000 });
+            await f.locator('[data-agent-tower-plan-bar] > .apb-plan').first().hover({ timeout: 5000 });
             await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list] .apb-wait')), 5000, 100);
             const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
             return { f, words };
@@ -4140,9 +4223,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   });
 
   /* A conversation its agent still runs with no tab open (a Session's `live`), as the conversation host keeps one whose
-     tab closed during a turn: not in Recently closed, a stripe of its own halfway between the blue of an open row and the
-     grey of a closed one, the dot of its turn, and its tab opens here again from its row. It ends as it began, open in a
-     tab and in front. */
+     tab closed during a turn: not in Recently closed, a stripe of its own, half as tall as the others in a blue halfway
+     between the blue of an open row and the grey of a closed one, the dot of its turn, and its tab opens here again from
+     its row. It ends as it began, open in a tab and in front. */
   await step('sessions-live', async () => {
     needs('sessions-rows');
     await openConv('sl-quiet');
@@ -4155,22 +4238,32 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const mine = rows && slFind(rows, SLT.quiet, 'ungrouped');
     check(!!mine && mine.dot === 'green' && !mine.dim, 'a conversation its agent still runs is not in Recently closed once its tab closes: its row has the stripe of one running with no tab open, the green dot of its turn, and is not dimmed',
       rows ? rows.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
-    /* The three stripes as drawn over the list: this row's, and probes of the open and the closed one. */
+    /* The three stripes as drawn over the list: this row's, whose bar is its ::before, and probes of the open and the
+       closed one, each in a box as tall as a row. */
     const colours = async () => sl.evaluate((t) => {
       const row = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((r) => r.querySelector('.sl-title').textContent === t);
       const stripe = row && row.querySelector('.sl-stripe');
-      const probe = (cls) => { const s = document.createElement('span'); s.className = `sl-stripe ${cls}`; document.body.appendChild(s); const c = getComputedStyle(s).backgroundColor; s.remove(); return c; };
-      return { live: stripe && getComputedStyle(stripe).backgroundColor, title: stripe && stripe.title, here: probe('s-here'), closed: probe('s-closed'),
-        body: getComputedStyle(document.body).backgroundColor };
+      const bar = stripe && getComputedStyle(stripe, '::before');
+      const probe = (cls) => {
+        const box = document.createElement('div'), s = document.createElement('span');
+        box.style.cssText = 'position: fixed; left: -100px; top: 0; display: flex; align-items: center; height: 28px';
+        s.className = `sl-stripe ${cls}`; box.appendChild(s); document.body.appendChild(box);
+        const c = { colour: getComputedStyle(s).backgroundColor, height: s.getBoundingClientRect().height }; box.remove(); return c;
+      };
+      return { live: bar && bar.backgroundColor, liveBar: bar ? parseFloat(bar.height) : 0, liveBox: stripe ? stripe.getBoundingClientRect().height : 0,
+        title: stripe && stripe.title, here: probe('s-here'), closed: probe('s-closed'), body: getComputedStyle(document.body).backgroundColor };
     }, SLT.quiet);
     const judge = (which, c) => {
       const body = rgbaOf(c.body);
       const over = (css) => { const x = rgbaOf(css); return x && body ? x.slice(0, 3).map((v, i) => v * x[3] + body[i] * (1 - x[3])) : null; };
-      const [live, here, closed] = [over(c.live), over(c.here), over(c.closed)];
+      const [live, here, closed] = [over(c.live), over(c.here.colour), over(c.closed.colour)];
       const far = (a, b) => (a && b ? Math.round(Math.hypot(...a.map((v, i) => v - b[i]))) : 0);
-      const said = { live: rgbOf(live), here: rgbOf(here), closed: rgbOf(closed), fromHere: far(live, here), fromClosed: far(live, closed), contrast: live && body ? contrast(live, body) : null };
+      const said = { live: rgbOf(live), here: rgbOf(here), closed: rgbOf(closed), fromHere: far(live, here), fromClosed: far(live, closed), contrast: live && body ? contrast(live, body) : null,
+        bar: c.liveBar, box: c.liveBox, hereHeight: c.here.height, closedHeight: c.closed.height };
       check(!!live && far(live, here) >= 40 && far(live, closed) >= 40 && live[2] - live[0] >= 30 && said.contrast >= 2,
         `${which}: the stripe is bluer than the grey of a closed row and plainly apart from the solid blue of an open one, and stands out from the list`, said);
+      check(c.here.height >= 14 && c.closed.height === c.here.height && c.liveBox === c.here.height && c.liveBar >= 6 && c.liveBar <= c.here.height * 0.6,
+        `${which}: its bar is about half as tall as the stripes of an open and a closed row, so it is told from the solid blue by its height too, in the middle of a box as tall as theirs, where its hover is`, said);
     };
     let c = await colours();
     check(c.title === 'Running in the background, no tab open', 'its stripe\'s hover says it runs in the background with no tab open', c.title);
@@ -4179,12 +4272,23 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const h = await sl.locator('.sl-section[data-key="ungrouped"] > .sl-head').boundingBox().catch(() => null);
       return h ? { x: h.x, y: h.y - 4, width: h.width, height: h.height + 8 * 29 + 8 } : sidebarBox();
     };
-    await look('sessions-live', { expect: `A close view of the UNGROUPED band and the rows under it, in a dark theme. ${SLT.quiet} is among the first rows, its title not dimmed, with a green dot on its logo and at its start a solid stripe of a muted blue: plainly bluer than grey, and plainly duller than the deep blue stripe of a conversation open in this window where one is in view. It is not outlined like the stripes of Open in another window and OpenCode in a terminal.` },
+    const short = 'a short solid bar about half as tall as the stripes of the other rows, centred where theirs are';
+    await look('sessions-live', { expect: `A close view of the UNGROUPED band and the rows under it, in a dark theme. ${SLT.quiet} is among the first rows, its title not dimmed, with a green dot on its logo and at its start ${short}, of a muted blue: plainly bluer than grey, and plainly duller than the deep blue stripe of a conversation open in this window where one is in view. At a glance it is told from that full-height solid stripe by its height alone. It is not outlined like the stripes of Open in another window and OpenCode in a terminal.` },
       await box());
     await slTheme(THEMES.light);
     c = await colours();
     judge('light', c);
-    await look('sessions-live-light', { expect: `The same close view in a light theme: ${SLT.quiet} has a solid stripe of a muted mid blue, plainly visible on the light background, plainly lighter and greyer than the deep blue stripe of a conversation open in this window where one is in view, and not grey.` },
+    await look('sessions-live-light', { expect: `The same close view in a light theme: ${SLT.quiet} has ${short}, of a muted mid blue, plainly visible on the light background, plainly lighter and greyer than the full-height deep blue stripe of a conversation open in this window where one is in view, and not grey.` },
+      await box());
+    await slTheme(THEMES.hcDark);
+    c = await colours();
+    judge('high contrast', c);
+    await look('sessions-live-hc', { expect: `The same close view in a high contrast theme, on black: ${SLT.quiet} has ${short}, of a muted blue, plainly visible, and told at a glance from the full-height bright blue stripe of a conversation open in this window where one is in view, and from the full-height grey stripes of closed rows.` },
+      await box());
+    await slTheme(THEMES.hcLight);
+    c = await colours();
+    judge('high contrast light', c);
+    await look('sessions-live-hc-light', { expect: `The same close view in a high contrast light theme, on white: ${SLT.quiet} has ${short}, of a muted blue, plainly visible, and told at a glance from the full-height dark blue stripe of a conversation open in this window where one is in view, and from the full-height grey stripes of closed rows.` },
       await box());
     await slTheme(THEMES.dark);
     const before = (await calls('codex')).length;
@@ -4762,9 +4866,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const said = await until(() => {
       const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
-      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from xnervwang\.codex-plus/.test(text) && text;
+      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from standin\.window-test-source/.test(text) && text;
     }, 10000, 300);
-    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: xnervwang\.codex-plus 0\.0\.1 \(protocol 1\)/.test(said)
+    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: standin\.window-test-source 0\.0\.1 \(protocol 1\)/.test(said)
       && /Token mode: All features \(agentTower\.tokenMode\)/.test(said) && said.includes(`plans in ${profile.plans}`),
     'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Tower output', said && said.split('\n').filter((l) => /^(Agent Tower|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
     const shown = await until(() => page.evaluate(() => { const o = document.querySelector('.part.panel .output-view, .part.panel [id="workbench.panel.output"]'); return !!o && !!o.offsetParent; }), 10000, 300);
@@ -5125,13 +5229,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
         'it lists the other two open conversations in their agent\'s group, none ticked', before);
-      /* The conversation in front is a Codex one: the panel is its own list, with no word of choosing it in the box first,
-         as Claude Code Plus's panel has it for a conversation of another agent. */
+      /* The conversation in front is a Codex one: the panel is its own list, with no word of choosing it in the box first. */
       const ownList = await f.evaluate(() => ({ boxes: document.querySelectorAll('li.row input[data-key]').length, text: document.body.innerText }));
       check(ownList.boxes === 2 && !/choose it under Supervisor/i.test(ownList.text),
         'with a Codex conversation in front, the panel gives it its own list to tick, and does not send the user to the Supervisor box first', ownList);
       const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
-      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
+      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it', heads);
       /* The box offers only the conversations counted as open, and the one in front was opened last: it is read once it
          offers all three, or as it stands after a few seconds. */
       const readBox = () => f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
@@ -5164,7 +5267,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
-         or below the mark, as Claude Code Plus's panel shows it; the mark carries no native title, and moving off takes the
+         or below the mark; the mark carries no native title, and moving off takes the
          box away. */
       await f.hover('li.row .role.lead');
       const tip = await until(() => f.evaluate(() => {
@@ -5385,7 +5488,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
       await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
         page.locator('#workbench\\.parts\\.panel'));
-      /* Its agent no longer offers it as a supervisor: the panel says so of it by its title, as Claude Code Plus's does. */
+      /* Its agent no longer offers it as a supervisor: the panel says so of it by its title. */
       await src('return src.configure({ supervise: false });');
       const cannot = await until(async () => { const x = await panelText(); return /cannot be a supervisor/.test(x) && x; }, 15000, 300);
       check(!!cannot && cannot.includes('"Release supervisor" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.'),
@@ -5536,7 +5639,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       pack(CORE, { displayName: 'Earlier Core', contributes: {
         viewsContainers: { activitybar: [{ id: 'earlierCoreSessions', title: 'Earlier Core - Conversations', icon: 'images/sessions.svg' }] },
         views: { earlierCoreSessions: [{ id: 'earlierCore.sessions', name: 'Conversations' }] } } }, { 'images/sessions.svg': OLD_ICON }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* A full release, which contributes more than its settings; the last releases keep only those (src/old-extensions.js). */
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
     ];
     check(files.every((f) => f.endsWith('.vsix') && fs.existsSync(f)), 'two stand-ins are packed, under the id of the core Agent Tower replaces and of a feature extension that depends on it', files);
     if (!files.every((f) => f.endsWith('.vsix'))) return;
@@ -5605,6 +5709,35 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }
   });
 
+  /* A stand-in extension `id` with the manifest fields `pkg` and the files `extra` (path in the extension -> text), packed
+     into <dir>/<id>-1.0.0.vsix. Returns the file, or the packer's exit status and what it said. */
+  const packStandIn = (dir, id, pkg, extra = {}) => {
+    const cp = require('child_process');
+    const makeManifest = require(path.join(__dirname, '..', '..', 'shared', 'build', 'make-manifest.js'));
+    const py = process.platform === 'win32' ? 'python' : 'python3';
+    const [publisher, name] = id.split('.');
+    const stage = path.join(dir, id);
+    fs.mkdirSync(path.join(stage, 'extension'), { recursive: true });
+    const all = { 'package.json': JSON.stringify(Object.assign({ name, publisher, version: '1.0.0', description: 'A stand-in of a window test.',
+      engines: { vscode: '^1.80.0' } }, pkg), null, 2), 'README.md': '# Stand-in\n', 'LICENSE.txt': 'For a window test only.\n', ...extra };
+    for (const [rel, text] of Object.entries(all)) {
+      fs.mkdirSync(path.dirname(path.join(stage, 'extension', rel)), { recursive: true });
+      fs.writeFileSync(path.join(stage, 'extension', rel), text);
+    }
+    makeManifest.write(stage);
+    const file = path.join(dir, `${id}-1.0.0.vsix`);
+    const r = cp.spawnSync(py, ['-I', '-c', [
+      'import os, sys, zipfile',
+      'stage, dst = sys.argv[1:3]',
+      'with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:',
+      '    for top, dirs, names in os.walk(stage):',
+      '        for n in names:',
+      '            p = os.path.join(top, n)',
+      '            z.write(p, os.path.relpath(p, stage).replace(os.sep, "/"))',
+    ].join('\n'), stage, file], { encoding: 'utf8' });
+    return r.status === 0 ? file : `${r.status} ${(r.stderr || '').slice(0, 300)}`;
+  };
+
   /* The switch (src/switchover/): a home folder with the data the replaced extensions keep, two of them installed (the
      same stand-ins as above) and a stand-in for Remote - SSH that declares remote.SSH.defaultExtensions, which the user
      settings list one of them in. The window started before any of it was there, so it is reloaded: Agent Tower then
@@ -5616,32 +5749,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const { IDS } = require(path.join(__dirname, '..', '..', 'src', 'old-extensions.js'));
     const CORE = IDS[IDS.length - 1], FEATURE = IDS[0], SSH = 'switchover-test.remote-ssh-settings';
     const cp = require('child_process');
-    const makeManifest = require(path.join(__dirname, '..', '..', 'shared', 'build', 'make-manifest.js'));
     const dir = path.join(out, 'switchover');
-    const py = process.platform === 'win32' ? 'python' : 'python3';
-    const pack = (id, pkg) => {
-      const [publisher, name] = id.split('.');
-      const stage = path.join(dir, id);
-      fs.mkdirSync(path.join(stage, 'extension'), { recursive: true });
-      const all = { 'package.json': JSON.stringify(Object.assign({ name, publisher, version: '1.0.0', description: 'A stand-in of a window test.',
-        engines: { vscode: '^1.80.0' } }, pkg), null, 2), 'README.md': '# Stand-in\n', 'LICENSE.txt': 'For a window test only.\n' };
-      for (const [rel, text] of Object.entries(all)) fs.writeFileSync(path.join(stage, 'extension', rel), text);
-      makeManifest.write(stage);
-      const file = path.join(dir, `${id}-1.0.0.vsix`);
-      const r = cp.spawnSync(py, ['-I', '-c', [
-        'import os, sys, zipfile',
-        'stage, dst = sys.argv[1:3]',
-        'with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:',
-        '    for top, dirs, names in os.walk(stage):',
-        '        for n in names:',
-        '            p = os.path.join(top, n)',
-        '            z.write(p, os.path.relpath(p, stage).replace(os.sep, "/"))',
-      ].join('\n'), stage, file], { encoding: 'utf8' });
-      return r.status === 0 ? file : `${r.status} ${(r.stderr || '').slice(0, 300)}`;
-    };
+    const pack = (id, pkg) => packStandIn(dir, id, pkg);
     const files = [
-      pack(CORE, { displayName: 'Earlier Core' }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* Full releases, which contribute more than their settings. */
+      pack(CORE, { displayName: 'Earlier Core', contributes: { commands: [{ command: 'earlierCore.open', title: 'Open' }] } }),
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
       pack(SSH, { displayName: 'Remote SSH Settings Stand-in', extensionKind: ['ui'], contributes: { configuration: { properties: {
         'remote.SSH.defaultExtensions': { type: 'array', items: { type: 'string' }, default: [], scope: 'application', description: 'A stand-in of Remote - SSH\'s setting.' } } } } }),
     ];
@@ -5754,6 +5867,265 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       delete s['remote.SSH.defaultExtensions'];
       fs.writeFileSync(settingsFile, JSON.stringify(s, null, 2));
       if (still.length || !reloaded) await reloadHere().catch(() => {});
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* After the switch (src/switchover/official.js): stand-ins for the Claude Code and Codex extensions, with the activity
+     bar container, view and editor title commands the real ones contribute, are installed into the window the switch
+     left. The next window says once how to hide Claude Code's icon and the two buttons, which VS Code lets only the user
+     do. The step does what the notice says, through the menus it names; after a reload they stay hidden and nothing
+     more is said. */
+  await step('switchover-hide-official', async () => {
+    needs('switchover');
+    const cp = require('child_process');
+    const official = require(path.join(__dirname, '..', '..', 'src', 'switchover', 'official.js'));
+    const CLAUDE = official.CLAUDE_ID, CODEX = official.CODEX_ID;
+    const dir = path.join(out, 'switchover-hide');
+    const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#c96442"/></svg>\n';
+    const files = [
+      packStandIn(dir, CLAUDE, { displayName: 'Claude Code', contributes: {
+        viewsContainers: { activitybar: [{ id: 'claude-sessions-sidebar', title: 'Claude Code', icon: 'resources/claude.svg' }] },
+        views: { 'claude-sessions-sidebar': [{ id: 'claudeVSCodeSessionsList', name: 'Sessions' }] },
+        commands: [{ command: 'claude-vscode.editor.openLast', title: 'Claude Code: Open', icon: '$(sparkle)' }],
+        menus: { 'editor/title': [{ command: 'claude-vscode.editor.openLast', group: 'navigation' }] } } }, { 'resources/claude.svg': ICON }),
+      packStandIn(dir, CODEX, { displayName: 'Codex', contributes: {
+        commands: [{ command: 'chatgpt.openSidebar', title: 'Open Codex Sidebar', icon: '$(hubot)' }],
+        menus: { 'editor/title': [{ command: 'chatgpt.openSidebar', group: 'navigation' }] } } }),
+    ];
+    check(files.every((f) => f.endsWith('.vsix') && fs.existsSync(f)), 'the stand-ins of Claude Code and Codex are packed', files);
+    if (!files.every((f) => f.endsWith('.vsix'))) return;
+    const listedIds = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && String(e.identifier.id).toLowerCase()).filter(Boolean); } catch (_) { return []; } };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const MESSAGE = official.wording({ claude: true, codex: true });
+    const HOW = 'you can hide what opens them';
+    const bar = () => page.evaluate(() => [...document.querySelectorAll('.part.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || ''));
+    const buttons = () => page.evaluate(() => {
+      const t = document.querySelector('.editor-group-container.active .title .editor-actions');
+      return t ? [...t.querySelectorAll('.action-item .action-label')].map((a) => a.getAttribute('aria-label') || a.title || '') : [];
+    });
+    const hasIcon = (l) => l.some((x) => /^Claude Code\b/.test(x));
+    const hasClaude = (l) => l.some((x) => /^Claude Code: Open\b/.test(x));
+    const hasCodex = (l) => l.some((x) => /^Open Codex Sidebar\b/.test(x));
+    /* The labels of the right-click menu on screen, and a click on the one that reads `label`. */
+    const menu = () => until(() => page.evaluate(() => {
+      const m = document.querySelector('.context-view .monaco-menu');
+      return m ? [...m.querySelectorAll('.action-item .action-label')].map((a) => (a.textContent || '').trim()).filter(Boolean) : null;
+    }), 5000, 200);
+    /* A right-click menu that stays open covers the window and takes the next click, so a choice waits for it to close. */
+    const closed = async () => {
+      if (await until(() => page.evaluate(() => !document.querySelector('.context-view .monaco-menu')), 5000, 200)) return true;
+      await page.keyboard.press('Escape');
+      return !!await until(() => page.evaluate(() => !document.querySelector('.context-view .monaco-menu')), 3000, 200);
+    };
+    /* A menu just opened takes no click for a moment, so the choice waits half a second, as a person's would. Resolves
+       to whether the item was there and the menu then closed. */
+    const choose = async (label) => {
+      await sleep(500);
+      let found = false;
+      for (const li of await page.$$('.context-view .monaco-menu .action-item')) {
+        const text = await li.evaluate((e) => ((e.querySelector('.action-label') || {}).textContent || '').trim()).catch(() => '');
+        if (text === label) { found = true; await li.click({ timeout: 10000 }); break; }
+      }
+      return (await closed()) && found;
+    };
+    /* Right-clicks the button at the top right of the editor whose name starts with `name`; false when there is none. */
+    const rightClickButton = async (name) => {
+      for (const a of await page.$$('.editor-group-container.active .title .editor-actions .action-item .action-label')) {
+        const label = await a.evaluate((e) => e.getAttribute('aria-label') || e.title || '').catch(() => '');
+        if (label.startsWith(name)) { await a.click({ button: 'right', timeout: 10000 }); return true; }
+      }
+      return false;
+    };
+    await exec('notifications.clearAll');
+    try {
+      const put = [];
+      for (const f of files) put.push(await call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return "";', f, 300000).catch((e) => String(e.message || e)));
+      const there = await until(() => [CLAUDE, CODEX].every((id) => listedIds().includes(id)), 30000, 300);
+      check(put.every((x) => !x) && !!there, 'the two stand-ins are installed from the window', { put, listed: listedIds() });
+      await sleep(1500);
+      await exec('notifications.clearAll');
+      check(!!await reloadHere(), 'the window reloads with them installed');
+      await openNotes();
+      const told = await toastWith(HOW, 60000);
+      check(!!told && told.text.replace(STAMP, '') === MESSAGE && sameList(told.buttons, [official.MORE]) && STAMP.test(told.text),
+        'after the reload one notice, starting with the time, says how to hide Claude Code\'s icon and both buttons, with Learn More', told || await toasts());
+      const shown = await until(async () => { const b = await bar(), t = await buttons(); return hasIcon(b) && hasClaude(t) && hasCodex(t) ? { b, t } : null; }, 20000, 300);
+      check(!!shown, 'Claude Code\'s icon is in the activity bar and both buttons at the top right of the editor', shown || { bar: await bar(), buttons: await buttons() });
+      await look('switchover-hide-official', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MESSAGE}", `
+        + 'with one button, Learn More. In the activity bar on the left, below the other icons, a plain round icon, the Claude Code stand-in\'s; at the top right of notes.txt\'s tab row, '
+        + 'a sparkle and a robot icon before the split editor and "..." buttons. No text cut off.' }, toastLoc(HOW));
+      if (!told || !shown) return;
+      await exec('notifications.clearAll');
+      /* What the notice says, by hand. */
+      await page.locator('.part.activitybar .action-item .action-label[aria-label^="Claude Code"]').first().click({ button: 'right' });
+      const iconMenu = await menu();
+      check(!!iconMenu && iconMenu.includes('Hide \'Claude Code\''), 'right-clicking Claude Code\'s icon gives Hide \'Claude Code\', as the notice says', iconMenu);
+      const iconClosed = iconMenu ? await choose('Hide \'Claude Code\'') : await closed();
+      const iconGone = await until(async () => !hasIcon(await bar()), 5000, 200);
+      check(iconClosed && !!iconGone, 'and choosing it takes the icon out of the activity bar', { closed: iconClosed, bar: await bar() });
+      const hidden = [];
+      for (const name of ['Claude Code: Open', 'Open Codex Sidebar']) {
+        await page.mouse.move(5, 5);
+        const clicked = await rightClickButton(name).catch((e) => String(e.message || e).split('\n')[0]);
+        const m = clicked === true ? await menu() : null;
+        const done = m && m.includes(`Hide '${name}'`) ? await choose(`Hide '${name}'`) : await closed();
+        hidden.push({ name, clicked, menu: m, closed: done });
+      }
+      check(hidden.every((h) => h.clicked === true && !!h.menu && h.menu.includes(`Hide '${h.name}'`) && h.closed), 'right-clicking each button gives a Hide item that names it', hidden);
+      await page.mouse.move(5, 5);
+      const gone = await until(async () => { const b = await bar(), t = await buttons(); return !hasIcon(b) && !hasClaude(t) && !hasCodex(t) ? { b, t } : null; }, 10000, 300);
+      check(!!gone, 'and the icon and both buttons are gone', gone || { bar: await bar(), buttons: await buttons() });
+      await look('switchover-hidden-by-hand', { expect: 'The window without the plain round icon of the Claude Code stand-in in the activity bar, and without the sparkle '
+        + 'and robot buttons at the top right of notes.txt\'s tab row, where Agent Tower\'s own button, the split editor and "..." buttons remain. No notification.' });
+      check(!!await reloadHere(), 'the window reloads');
+      await openNotes();
+      const quiet = await noToast(HOW, 15000);
+      const still = { bar: await bar(), buttons: await buttons() };
+      check(quiet && !hasIcon(still.bar) && !hasClaude(still.buttons) && !hasCodex(still.buttons), 'after the reload they stay hidden and nothing more is said', { quiet, ...still, toasts: await toasts() });
+    } finally {
+      await exec('menu.resetHiddenStates').catch(() => {});
+      const still = [CLAUDE, CODEX].filter((id) => listedIds().includes(id));
+      if (still.length) {
+        const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+        const cliEnv = Object.assign({}, env);
+        delete cliEnv.VSCODE_IPC_HOOK_CLI;
+        const shell = process.platform === 'win32';
+        for (const id of still) {
+          const argv = ['--uninstall-extension', id, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+          cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((a) => `"${a}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        }
+        await reloadHere().catch(() => {});
+      }
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* The old extensions uninstalled before Agent Tower's first gather, with their data left and a key binding of an Agent
+     Plus command in the user's keybindings.json (src/switchover/): after a reload the gather brings the data over and
+     renames the binding to Agent Tower's command, and one notice with no buttons says what came over, that one keyboard
+     shortcut changed and where the backup is; the next reload says nothing. */
+  await step('switchover-gone', async () => {
+    needs('switchover');
+    const H = profile.home;
+    const sid = '00000000-1111-4222-8333-0000000000f1';
+    const record = path.join(H, '.agent-tower', 'switchover.json');
+    const keysFile = path.join(profile.user, 'User', 'keybindings.json');
+    const put = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body)); };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const keysBefore = fs.existsSync(keysFile) ? fs.readFileSync(keysFile, 'utf8') : null;
+    try { fs.unlinkSync(record); } catch (_) { /* not written */ }
+    const ccp = path.join(H, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-plus');
+    put(path.join(ccp, 'data-folder.json'), {});
+    put(path.join(ccp, `${sid}.json`), { rows: [{ id: 'r1', title: 'A plan left behind' }] });
+    put(keysFile, '// mine\n[\n  { "key": "ctrl+alt+shift+f9", "command": "agentPlus.showConversations" }\n]\n');
+    const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 Claude Code conversation. '
+      + 'It also changed 1 keyboard shortcut in keybindings.json from Agent Plus\'s commands to Agent Tower\'s. A backup of everything as it was is in ';
+    await exec('notifications.clearAll');
+    try {
+      check(!!await reloadHere(), 'the window reloads with their data left and none of them installed');
+      const said = await toastWith('Agent Tower has copied over', 90000);
+      check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, []) && STAMP.test(said.text),
+        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with no buttons', said || await toasts());
+      const keys = fs.readFileSync(keysFile, 'utf8');
+      check(/"agentTower\.showConversations"/.test(keys) && !/agentPlus\./.test(keys) && keys.startsWith('// mine'),
+        'the binding names Agent Tower\'s command now, the comment kept', keys);
+      const rec = (() => { try { return JSON.parse(fs.readFileSync(record, 'utf8')); } catch (_) { return null; } })();
+      check(!!rec && !!rec.done && !!rec.told && !!rec.keys && !rec.answer, 'the record is done, notes that it said so and looked at the key bindings, and keeps no answer', rec);
+      await look('switchover-gone-notice', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MOVED}`
+        + '<a folder under .agent-tower-migration>." with no buttons. No text cut off.' }, toastLoc('Agent Tower has copied over'));
+      await exec('notifications.clearAll');
+      check(!!await reloadHere(), 'the window reloads again');
+      check(await noToast('Agent Tower has copied over', 15000), 'and nothing more is said about it', await toasts());
+    } finally {
+      if (keysBefore === null) { try { fs.unlinkSync(keysFile); } catch (_) { /* gone */ } } else put(keysFile, keysBefore);
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* The keys Agent Tower binds as the Claude Code extension does (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), with a
+     stand-in of the Claude Code extension that binds the same key in an editor: which command VS Code runs for the key
+     pressed in an editor, read from VS Code's own keyboard shortcuts troubleshooting log (Developer: Toggle Keyboard
+     Shortcuts Troubleshooting writes each dispatch to the window's log), first with Agent Tower alone and then beside
+     the stand-in. The key is Agent Tower's when the command run is agentTower.chat.focusInput both times. */
+  await step('official-keys', async () => {
+    needs('first-start');
+    const cp = require('child_process');
+    const CLAUDE = 'anthropic.claude-code';
+    const dir = path.join(out, 'official-keys');
+    const file = packStandIn(dir, CLAUDE, { displayName: 'Claude Code', contributes: {
+      commands: [{ command: 'claude-vscode.focus', title: 'Claude Code: Focus' }],
+      keybindings: [{ command: 'claude-vscode.focus', key: 'cmd+escape', mac: 'cmd+escape', win: 'alt+y', linux: 'ctrl+escape', when: '!config.claudeCode.useTerminal && editorTextFocus' }] } });
+    check(file.endsWith('.vsix') && fs.existsSync(file), 'a stand-in of the Claude Code extension with its Ctrl+Esc in an editor is packed', file);
+    if (!file.endsWith('.vsix')) return;
+    const listedIds = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && String(e.identifier.id).toLowerCase()).filter(Boolean); } catch (_) { return []; } };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const KEY = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
+    /* The commands the keyboard shortcuts troubleshooting log says were invoked, in every window log of the profile. */
+    const invoked = () => {
+      const out2 = [];
+      const walk = (d) => { let n = []; try { n = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const e2 of n) { const p = path.join(d, e2.name); if (e2.isDirectory()) walk(p); else if (/^(renderer|window)\d*\.log$/.test(e2.name)) out2.push(p); } };
+      walk(path.join(profile.user, 'logs'));
+      const lines = [];
+      for (const f2 of out2) { let text = ''; try { text = fs.readFileSync(f2, 'utf8'); } catch (_) { continue; } for (const m of text.matchAll(/Invoking command ([\w.-]*[\w-])/g)) lines.push(m[1]); }
+      return lines;
+    };
+    /* Presses the key in notes.txt with the troubleshooting log on; resolves the command it ran ('' for none). */
+    const press = async () => {
+      await exec('workbench.action.closeAllEditors');
+      await openNotes();
+      await sleep(1000);
+      await page.locator('.monaco-editor .view-lines').first().click();
+      await exec('workbench.action.toggleKeybindingsLog');
+      await sleep(500);
+      await page.locator('.monaco-editor .view-lines').first().click();
+      const before = invoked().length;
+      await page.keyboard.press(KEY);
+      const got = await until(() => { const l = invoked(); return l.length > before ? l.slice(before) : null; }, 10000, 300) || [];
+      await exec('workbench.action.toggleKeybindingsLog').catch(() => {});
+      return got.find((c) => c !== 'workbench.action.toggleKeybindingsLog') || '';
+    };
+    await exec('notifications.clearAll');
+    try {
+      const alone = await press();
+      check(alone === 'agentTower.chat.focusInput', `with Agent Tower alone, ${KEY} in an editor runs agentTower.chat.focusInput`, { alone, all: invoked().slice(-5) });
+      const put = await call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return "";', file, 300000).catch((e) => String(e.message || e));
+      const there = await until(() => listedIds().includes(CLAUDE), 30000, 300);
+      check(!put && !!there, 'the stand-in is installed from the window', { put, listed: listedIds() });
+      check(!!await reloadHere(), 'the window reloads with it installed');
+      const beside = await press();
+      check(beside === 'agentTower.chat.focusInput', `beside the stand-in of the Claude Code extension, ${KEY} in an editor is still Agent Tower's: it runs agentTower.chat.focusInput, not claude-vscode.focus`,
+        { beside, all: invoked().slice(-5) });
+      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification.` });
+    } finally {
+      if (listedIds().includes(CLAUDE)) {
+        const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+        const cliEnv = Object.assign({}, env);
+        delete cliEnv.VSCODE_IPC_HOOK_CLI;
+        const shell = process.platform === 'win32';
+        const argv = ['--uninstall-extension', CLAUDE, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+        cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((x) => `"${x}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        await reloadHere().catch(() => {});
+      }
+      await exec('workbench.action.closeAllEditors').catch(() => {});
       await exec('notifications.clearAll').catch(() => {});
     }
   });

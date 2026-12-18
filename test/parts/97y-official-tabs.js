@@ -8,6 +8,9 @@
  * those two have open are counted, with those running a turn, in a question asked once; on yes they are closed and the
  * same conversations open in Agent Tower's chat page in their groups, a Claude Code tab matched to its process by title
  * and then in order, a Codex tab by its resource; a tab no conversation is found for stays. On no nothing moves.
+ * Asked while the extensions Agent Tower replaces were installed, or with no tab to ask about then, it asks once more at
+ * the first start after they have gone, and not after that. The command asks whether asked before or not, and says so
+ * when the window has no tab to move or none it can tell the conversation of.
  */
 const path = require('path');
 
@@ -110,5 +113,106 @@ module.exports = async ({ eq, root }) => {
     eq([await m.moveOne(CX, moveDeps), f.closed.slice(-1), opened.slice(-1)], [true, ['Codex thread'], [`${CX}@2`]], 'a Codex tab the same, with no process to wait for');
     f.vscode.window.tabGroups.all = [];
     eq([await m.moveOne('S-BUILD', moveDeps), opened.slice(-1)], [true, ['S-BUILD@0']], 'with its tab gone by then, the conversation opens all the same');
+  }
+
+  /* Beside the extensions Agent Tower replaces, then after they have gone. */
+  {
+    const f = fake(undefined);
+    let old = true;
+    const start = () => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      oldInstalled: () => old, wait: async () => {} });
+    const modals = () => f.asked.filter((a) => a.opts && a.opts.modal).length;
+    const first = await start();
+    eq([first.asked, modals(), f.store.get(m.ASKED), f.store.get(m.OLD_SEEN)], [true, 1, true, true], 'the first start beside them asks, and records that they were there');
+    const beside = await start();
+    eq([beside.asked, modals()], [false, 1], 'a later start with them still installed does not ask again');
+    old = false;
+    const after = await start();
+    eq([after.asked, modals(), f.store.get(m.ASKED), f.store.get(m.OLD_SEEN)], [true, 2, true, false], 'the first start after they have gone asks once more');
+    const later = await start();
+    eq([later.asked, modals()], [false, 2], 'and the start after that does not');
+  }
+
+  /* A workspace an earlier release (1.1.0) asked in, which kept only ASKED. */
+  {
+    const run = async (f, { before = true, old = false } = {}) => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '',
+      chatTabs: () => [], open: async () => {}, oldInstalled: () => old, oldBefore: () => before, wait: async () => {} });
+    const modals = (f) => f.asked.filter((a) => a.opts && a.opts.modal).length;
+    const f = fake(undefined);
+    await f.state.update(m.ASKED, true);
+    const first = await run(f);
+    eq([first.asked, modals(f), f.store.get(m.OLD_SEEN), f.store.get(m.MARK)], [true, 1, false, m.BUILD_MARK],
+      'on a machine the old extensions were on when Agent Tower came, a workspace an earlier release asked in is asked once more after they have gone');
+    eq([(await run(f)).asked, modals(f)], [false, 1], 'and not again');
+    const fresh = fake(undefined);
+    await fresh.state.update(m.ASKED, true);
+    eq([(await run(fresh, { before: false })).asked, modals(fresh), fresh.store.get(m.MARK)], [false, 0, m.BUILD_MARK],
+      'on a machine they were not on when Agent Tower came, it is not');
+    const marked = fake(undefined);
+    await marked.state.update(m.ASKED, true);
+    await marked.state.update(m.MARK, m.BUILD_MARK);
+    eq([(await run(marked)).asked, modals(marked)], [false, 0], 'nor in a workspace this build has already started in, whose ASKED it set');
+    const beside = fake(undefined);
+    await beside.state.update(m.ASKED, true);
+    eq([(await run(beside, { old: true })).asked, beside.store.get(m.OLD_SEEN)], [false, true], 'with them installed still, it waits for them to go, as for a question this build asked');
+    eq([(await run(beside, { old: false })).asked, modals(beside)], [true, 1], 'and asks once they have');
+  }
+  {
+    const f = fake(undefined);
+    const groups = f.vscode.window.tabGroups.all;
+    f.vscode.window.tabGroups.all = [];
+    let old = true;
+    const start = () => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      oldInstalled: () => old, wait: async () => {} });
+    const none = await start();
+    eq([none.asked, none.none, f.asked.length, f.store.get(m.ASKED), f.store.get(m.OLD_SEEN)], [false, true, 0, true, true],
+      'beside them with no tab yet, nothing is said and the question counts as asked');
+    old = false;
+    f.vscode.window.tabGroups.all = groups;
+    const after = await start();
+    eq([after.asked, f.asked.filter((a) => a.opts && a.opts.modal).length], [true, 1], 'the tabs the window reopens once they have gone are asked about');
+  }
+  {
+    const f = fake(undefined);
+    let old = true;
+    let found = [];
+    const start = () => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => found, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      oldInstalled: () => old, wait: async () => {}, foundWaitMs: 0 });
+    f.vscode.window.tabGroups.all = f.vscode.window.tabGroups.all.map((g) => ({ ...g, tabs: g.tabs.filter((t) => t.input instanceof TabInputWebview && /claudeVSCodePanel$/.test(t.input.viewType)) }));
+    await start();
+    old = false;
+    const unmatched = await start();
+    eq([unmatched.asked, f.asked.length, f.store.get(m.OLD_SEEN)], [false, 0, true], 'after they have gone, with no tab matched yet, nothing is asked and the next start is still to ask');
+    found = procs;
+    const next = await start();
+    eq([next.asked, f.store.get(m.OLD_SEEN)], [true, false], 'which it does once a tab can be matched');
+  }
+
+  /* The command. */
+  {
+    const f = fake(undefined);
+    const run = () => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      force: true, wait: async () => {} });
+    const modals = () => f.asked.filter((a) => a.opts && a.opts.modal).length;
+    eq([(await run()).asked, modals(), f.store.get(m.ASKED)], [true, 1, true], 'the command asks before the start has');
+    eq([(await run()).asked, modals()], [true, 2], 'and again after it has');
+  }
+  {
+    const f = fake(undefined);
+    f.vscode.window.tabGroups.all = [{ viewColumn: 1, tabs: [{ label: 'notes.md', input: { uri: uri('file:///w/notes.md') } }] }];
+    const auto = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {} });
+    eq([auto.none, f.asked.length], [true, 0], 'with no Claude Code or Codex tab the start says nothing');
+    const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {}, force: true });
+    eq([r.asked, r.none, f.asked.length, !!(f.asked[0] && f.asked[0].opts && f.asked[0].opts.modal)], [false, true, 1, false], 'the command says so in a notification');
+    eq(f.asked[0].msg.endsWith(m.NONE), true, 'that there is nothing to move');
+  }
+  {
+    const f = fake(undefined);
+    f.vscode.window.tabGroups.all = [{ viewColumn: 1, tabs: [{ label: 'Build the page', input: new TabInputWebview('mainThreadWebview-claudeVSCodePanel') }] }];
+    let waits = 0;
+    const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {},
+      force: true, wait: async () => { waits++; } });
+    eq([r.asked, r.missed, waits], [false, ['Build the page'], 5], 'the command waits a few seconds for a Claude Code tab\'s process, not the start\'s 45');
+    eq(f.asked.length === 1 && f.asked[0].msg.endsWith(m.missedText(['Build the page'])), true, 'and says which tab it could not tell the conversation of');
   }
 };

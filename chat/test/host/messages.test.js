@@ -256,7 +256,7 @@ test("a message from another conversation stays out of what the user said in the
   assert.equal(body.reply, 'second', 'the reply is the one after the latest message');
 });
 
-test("a prompt a wake-up sent stays out of what the user said in the latest-reply file, as Codex Plus counts it", () => {
+test("a prompt a wake-up sent stays out of what the user said in the latest-reply file", () => {
   const { createReplyState } = require('../../src/host/reply-file');
   const r = createReplyState();
   r.take({ type: 'userMessage', text: 'Mine.', at: 10 });

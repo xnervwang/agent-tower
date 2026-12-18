@@ -42,14 +42,19 @@
  * folder has no such file, so a plan written here is never replaced. Which copies were taken, when and how many files
  * each gave is kept in TAKEN_FILE there, and a copy it names is not read again.
  *
- * Claude Code may load agent-work-plan from another marketplace as well. A copy that an installed extension keeps up to
- * date (others()) is one this copy does not run beside: two copies would put two plans and every note twice in each
- * conversation. A copy no installed extension keeps (strays()) is what an extension's uninstall can leave registered:
- * Claude Code goes on loading it from its cache, and nothing updates it or shows its plans, so it is disabled
- * (dropStrays()) and this copy loaded instead. Which extension keeps a copy is read from the folder Claude Code has its
- * marketplace at: VS Code keeps an extension's files in globalStorage/<extension id>/, and an extension stages its copy
- * there. While this copy stays out for one, the plans are those that copy keeps, in the data folder Claude Code gives
- * it (dataDirOf()); they are read from there and nothing here writes in it.
+ * Claude Code may load agent-work-plan from another marketplace as well. This copy is registered and loaded whatever
+ * others there are. A copy no installed extension keeps (strays()) is what an extension's uninstall can leave
+ * registered: Claude Code goes on loading it from its cache, and nothing updates it or shows its plans, so it is
+ * disabled (dropStrays()). Which extension keeps a copy is read from the folder Claude Code has its marketplace at: VS
+ * Code keeps an extension's files in globalStorage/<extension id>/, and an extension stages its copy there. The
+ * extensions Agent Tower replaces (src/old-extensions.js IDS) keep none, installed or not: their last releases do
+ * nothing but undo what the earlier ones changed, so the copy an earlier release registered is disabled at once rather
+ * than run beside this one. While this copy is not loaded (the token mode's Interface features) and another is, the
+ * plans are those that copy keeps, in the data folder Claude Code gives it (dataDirOf()); they are read from there and
+ * nothing here writes in it.
+ *
+ * An earlier build disabled this copy while another an installed extension kept was loaded, and left YIELDED_MARKER in
+ * the plans folder to say so; follow() loads it again and takes the mark away.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -72,8 +77,11 @@ const REF = `${PLUGIN}@${MARKETPLACE}`;
 const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
-/* The mark that this copy was disabled because Claude Code loads another copy an extension keeps (follow()). */
+/* The mark an earlier build left when it disabled this copy because Claude Code loaded another copy an extension kept;
+   follow() loads this copy again where it finds one. */
 const YIELDED_MARKER = 'yielded-to-another-copy';
+/* The extensions Agent Tower replaces, whose copies of the plugin no extension keeps (kept()). */
+const REPLACED = require('../../../src/old-extensions').IDS;
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
    deletes them with the conversation. */
@@ -436,23 +444,14 @@ const installedHere = (id, home = os.homedir()) => copies.roots(undefined, home)
 
 /*
  * Whether an installed extension keeps the copy `ref` up to date. Its marketplace's folder in an extension's global
- * storage: that extension is installed (`installed(id)`). In a folder of no extension: the folder is there. With no
- * folder on record, nothing tells it apart from a kept one, so it counts as kept.
+ * storage: that extension is installed (`installed(id)`) and is not one Agent Tower replaces. In a folder of no
+ * extension: the folder is there. With no folder on record, nothing tells it apart from a kept one, so it counts as kept.
  */
 function kept(config, ref, installed = installedHere) {
   const dirs = marketFolders(config, ref.slice(ref.indexOf('@') + 1));
   const owners = [...new Set(dirs.map(ownerOf).filter(Boolean))];
-  if (owners.length) return owners.some((id) => { try { return !!installed(id); } catch (_) { return true; } });
+  if (owners.length) return owners.some((id) => { if (REPLACED.includes(id)) return false; try { return !!installed(id); } catch (_) { return true; } });
   return !dirs.length || dirs.some((d) => fs.existsSync(d));
-}
-
-/**
- * The other copies of this plugin Claude Code loads that an installed extension keeps (kept()). While one is loaded,
- * this one is not registered beside it, and is disabled when it is registered already (follow()).
- * `installed(id)` says whether extension `id` is installed: installedHere() by default.
- */
-function others({ config = configDir(), installed } = {}) {
-  return copiesLoaded(config).filter((ref) => kept(config, ref, installed));
 }
 
 /** The other copies of this plugin Claude Code loads that no installed extension keeps. */
@@ -474,24 +473,23 @@ async function dropStrays({ claude, env = process.env, config = configDir(env), 
 }
 
 /**
- * Has Claude Code load this copy, registered already, when nothing keeps it off, and not load it while something
- * does: `unload`, the token mode's Interface features, or `others`, the other copies an extension keeps (others()).
- * Each mark in the plan folder says which of the two disabled it, so a plugin the user disabled is left alone. Resolves
- * to 'unloaded', 'yielded', 'loaded', 'left' or 'failed'.
+ * Has Claude Code load this copy, registered already, unless `unload`, the token mode's Interface features, keeps it
+ * off. The mark in the plan folder says the token mode disabled it, so a plugin the user disabled is left alone; the
+ * mark an earlier build left when it disabled this copy beside another (YIELDED_MARKER) is taken as one too. Resolves
+ * to 'unloaded', 'loaded', 'left' or 'failed'.
  */
-async function follow({ unload, others: other = [], claude, env = process.env, config = configDir(env) }) {
+async function follow({ unload, claude, env = process.env, config = configDir(env) }) {
   const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
   const marked = () => fs.existsSync(marks.unload) || fs.existsSync(marks.other);
   const drop = () => { for (const f of Object.values(marks)) { try { fs.unlinkSync(f); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } } };
-  const why = unload ? 'unload' : other.length ? 'other' : '';
   const on = listed(config, REF) && enabledIn(config, REF);
-  if (why) {
-    if (!on) return marked() ? (unload ? 'unloaded' : 'yielded') : 'left';
+  if (unload) {
+    if (!on) return marked() ? 'unloaded' : 'left';
     if (!claude) return 'failed';
     fs.mkdirSync(planDir(config), { recursive: true });
-    fs.writeFileSync(marks[why], new Date().toISOString() + '\n');
+    fs.writeFileSync(marks.unload, new Date().toISOString() + '\n');
     const r = await run(claude, ['plugin', 'disable', REF], env);
-    return r.ok || ALREADY.test(r.said) ? (why === 'unload' ? 'unloaded' : 'yielded') : 'failed';
+    return r.ok || ALREADY.test(r.said) ? 'unloaded' : 'failed';
   }
   if (!marked()) return 'left';
   if (on || !listed(config, REF)) { drop(); return 'left'; }
@@ -502,8 +500,8 @@ async function follow({ unload, others: other = [], claude, env = process.env, c
   return 'loaded';
 }
 
-/** follow() for the token mode alone. */
-const followTokenMode = (opts) => follow({ ...opts, others: [] });
+/** follow(), under the name the token mode's callers use. */
+const followTokenMode = (opts) => follow(opts);
 
 /** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
     itself and the rows closed from it (sessions.js planFilesOf). */
@@ -727,7 +725,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
-  STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
+  STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
   RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode,

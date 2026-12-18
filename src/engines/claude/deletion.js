@@ -5,8 +5,8 @@
 'use strict';
 /*
  * What deleting a Claude Code conversation touches besides Claude Code's own files for it (sessions.js sessionFilesOf)
- * and the work plan's (sessions.js planFilesOf), for index.js describeDeletion() and deleteSession(), as Claude Code
- * Plus's confirmation words it:
+ * and the work plan's (sessions.js planFilesOf), for index.js describeDeletion() and deleteSession(), as the
+ * confirmation words it:
  *
  *   scratchOf(config, id)        the conversation's scratch session folders, scratch/<project>/<id>/ in the Claude Code
  *                                folder `config`, one for each project folder under scratch/ that has one; a delete

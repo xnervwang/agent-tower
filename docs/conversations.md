@@ -18,7 +18,7 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 ## What the list shows
 
-You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. An extension that adds its own conversations decides which ones to include.
+You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
 
 The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder.
 
@@ -63,7 +63,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations. A tick marks the current agent.
+Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
 Your choice applies in every VS Code window and stays selected after a reload. Until you choose, the bar uses the first agent that can start a conversation, in this order: Claude Code, Codex, OpenCode.
 
@@ -99,7 +99,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. Muted blue, halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the last 50 conversations closed in this window, and not open anywhere now |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A short muted-blue bar, half as tall as the others, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the last 50 conversations closed in this window, and not open anywhere now |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a plan question while a turn or background work still runs. Green: a turn is running. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
@@ -232,7 +232,7 @@ Click the × button (**Clear search**) or press Escape to empty the box. Press E
 
 ### Show only some agents
 
-To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload.
+To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex and OpenCode in that order.
 
 When the search or agent filter leaves no rows, you see `No conversations match`.
 
@@ -274,9 +274,9 @@ By default, the list archives a conversation after 14 days without a message. [A
 
 ## Account & usage
 
-You see one block in `Account & usage` for each agent that reports account and usage information. The section is hidden when no agent reports it.
+You see one block in `Account & usage` for each agent that reports account and usage information, in the order Claude Code, Codex, OpenCode. The section is hidden when no agent reports it.
 
-![The Account & usage section of the Conversations sidebar, with the account details of OpenCode, Claude Code and Codex](../images/shots/account-usage.png)
+![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
 Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%.
 

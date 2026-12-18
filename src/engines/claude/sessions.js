@@ -12,14 +12,17 @@
  * ~/.claude otherwise.
  *
  * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
- * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the transcript is
- * read back from there for one (olderTitles), as Claude Code itself lets no generated title replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
+ * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the record of it
+ * Claude Code keeps beside the transcript (sidecarTitleOf) names it, as Claude Code's own list reads it, and failing
+ * that the transcript is read back from there for one (olderTitles), as Claude Code itself lets no generated title
+ * replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
  * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
  * Its replay is history.js's.
  *
- * The list of a folder is read from the project folders of that folder and of the folders below it (folderProjects),
- * under the name Claude Code gives the folder and under the one it gives the folder's real path, since a process
- * started in a folder reached through a symbolic link names its project folder after the real path.
+ * The list of a folder is read from the project folders of that folder and of the worktrees Claude Code makes in it
+ * (folderProjects), not of the folders below it, under the name Claude Code gives the folder and under the one it gives
+ * the folder's real path, since a process started in a folder reached through a symbolic link names its project folder
+ * after the real path.
  *
  * Claude Code resumes a conversation only from the project folder of the folder its process starts in, so a
  * conversation continued from another folder has a copy of its transcript in each, and the one it left falls behind.
@@ -58,8 +61,9 @@
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
  * that a turn still at work does not count as answered before it ends, in the last turn that did not end with a quiet
- * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only
- * is read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of any kind.
+ * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only,
+ * and one that holds no whole message, are read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of
+ * any kind.
  */
 const fs = require('fs');
 const os = require('os');
@@ -211,12 +215,18 @@ function inside(dir, folder, platform = process.platform) {
 }
 
 /*
- * The project folders that may hold conversations started in `folder` or below it: the one named after it and those
- * whose names start with that name and a dash, for the folder and for its real path. A name says nothing of where a
- * path's separators were, so a folder beside it whose name begins the same way (`app` and `app-old`) comes too; the
- * transcripts' own cwd tells them apart. [{ dir, folder }], `folder` the form of the path its name is from.
+ * The project folders that may hold conversations started in `folder` itself or in one of the worktrees Claude Code
+ * makes in it (<folder>/.claude/worktrees/<name>, worktreeOf): the one named after it and those whose names start with
+ * that name and WORKTREES_NAME, for the folder and for its real path. The folders below it are not looked in: a folder
+ * such as a home folder holds thousands of projects below it, which its window does not open. A name longer than
+ * NAME_MAX is cut there and followed by a hash, which says nothing of what was cut, so for such a folder every project
+ * folder whose name starts with the cut name and a dash comes, and the transcripts' own folder tells them apart
+ * (`cut` true on those entries). With `below`, the project folders of the folders below it come too, by the same
+ * test on a name with a dash after it in place of WORKTREES_NAME. [{ dir, folder, cut? }], `folder` the form of the
+ * path its name is from.
  */
-function folderProjects(folder, { env = process.env, platform = process.platform, realpath } = {}) {
+const WORKTREES_NAME = '--claude-worktrees-';
+function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
   const root = projectsDir(env);
   const r = rootFolders(root);
   if (!r) return [];
@@ -231,8 +241,9 @@ function folderProjects(folder, { env = process.env, platform = process.platform
     for (const e of entries) {
       if (taken.has(e.name)) continue;
       const n = e.key;
-      const match = name.length <= NAME_MAX ? n === name || n.startsWith(name + '-') : n.startsWith(head + '-');
-      if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form }); }
+      const cut = name.length > NAME_MAX;
+      const match = cut ? n.startsWith(head + '-') : n === name || n.startsWith(name + (below ? '-' : WORKTREES_NAME));
+      if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form, ...(cut ? { cut: true } : {}) }); }
     }
   }
   return out;
@@ -571,17 +582,29 @@ function promptOf(rec) {
 const OLDER_SCAN_MAX = 16 * 1024 * 1024;
 const OLDER_CHUNK = 1024 * 1024;
 const olderSeen = new Map();
-/* The last custom-title and ai-title of the bytes from `from` back to `to`, a custom title ending the search. */
+/* The last custom-title and ai-title of the bytes from `from` back to `to`, a custom title ending the search. A piece
+   is split into lines only when its bytes name a title (CUSTOM_MARK, AI_MARK), which most pieces of a long transcript
+   do not. */
+const CUSTOM_MARK = Buffer.from('"type":"custom-title"');
+const AI_MARK = Buffer.from('"type":"ai-title"');
 function titlesBack(fd, from, to) {
   const out = { custom: '', ai: '' };
-  let pos = from, carry = '';
+  let pos = from, carry = Buffer.alloc(0);
   while (pos > to && !out.custom) {
     const len = Math.min(OLDER_CHUNK, pos - to);
     const b = Buffer.alloc(len);
     const n = fs.readSync(fd, b, 0, len, pos - len);
     pos -= len;
-    const lines = (b.toString('utf8', 0, n) + carry).split('\n');
-    carry = pos > to ? lines.shift() : '';
+    let text = Buffer.concat([b.subarray(0, n), carry]);
+    /* The bytes before the first line end finish a line that began in the piece before. */
+    if (pos > to) {
+      const cut = text.indexOf(10);
+      if (cut < 0) { carry = text; continue; }
+      carry = text.subarray(0, cut);
+      text = text.subarray(cut + 1);
+    } else carry = Buffer.alloc(0);
+    if (text.indexOf(CUSTOM_MARK) < 0 && (out.ai || text.indexOf(AI_MARK) < 0)) continue;
+    const lines = text.toString('utf8').split('\n');
     for (let i = lines.length - 1; i >= 0 && !out.custom; i--) {
       const l = lines[i];
       if (!l || l[0] !== '{') continue;
@@ -591,7 +614,55 @@ function titlesBack(fd, from, to) {
   }
   return out;
 }
+/*
+ * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
+ * again reads back only what a transcript gained since, not every long transcript again: the file is read once, at the
+ * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
+ * meanwhile kept. While a file is named, the readings of up to OLDER_KEPT transcripts are kept, else of 500.
+ */
+const OLDER_KEPT = 20000;
+const OLDER_SAVE_MS = 2000;
+const older = { file: '', loaded: false, timer: null };
+const olderEntry = (v) => !!v && typeof v === 'object' && Number.isFinite(v.end) && v.end >= 0 && typeof v.custom === 'string' && typeof v.ai === 'string'
+  && (typeof v.ino === 'number' || typeof v.ino === 'string') && (typeof v.dev === 'number' || typeof v.dev === 'string');
+function readOlderFile(file) {
+  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && d.format === 1 && d.files && typeof d.files === 'object' ? d.files : {}; } catch (_) { return {}; }
+}
+function setOlderFile(file) {
+  if (older.file === String(file || '')) return;
+  older.file = String(file || '');
+  older.loaded = false;
+}
+function loadOlder() {
+  if (older.loaded || !older.file) return;
+  older.loaded = true;
+  for (const [k, v] of Object.entries(readOlderFile(older.file))) if (!olderSeen.has(k) && olderEntry(v)) olderSeen.set(k, v);
+}
+function saveOlder() {
+  if (!older.file) return;
+  const files = { ...readOlderFile(older.file) };
+  for (const [k, v] of olderSeen) files[k] = v;
+  const keys = Object.keys(files);
+  for (const k of keys.slice(0, Math.max(0, keys.length - OLDER_KEPT))) delete files[k];
+  try {
+    fs.mkdirSync(path.dirname(older.file), { recursive: true });
+    require('../../files').writeAtomic(older.file, JSON.stringify({ format: 1, files }));
+  } catch (_) { /* read back again next time */ }
+}
+/* Writes what is kept now when a write is due, as the engine stops. */
+function flushOlder() {
+  if (!older.timer) return;
+  clearTimeout(older.timer);
+  older.timer = null;
+  saveOlder();
+}
+function saveOlderSoon() {
+  if (!older.file || older.timer) return;
+  older.timer = setTimeout(() => { older.timer = null; saveOlder(); }, OLDER_SAVE_MS);
+  if (older.timer && typeof older.timer.unref === 'function') older.timer.unref();
+}
 function olderTitles(fd, file, end, st) {
+  loadOlder();
   const key = String(file);
   const had = olderSeen.get(key);
   let out;
@@ -602,9 +673,21 @@ function olderTitles(fd, file, end, st) {
   } else {
     out = { ino: st.ino, dev: st.dev, end, ...titlesBack(fd, end, Math.max(0, end - OLDER_SCAN_MAX)) };
   }
-  if (!olderSeen.has(key) && olderSeen.size >= 500) olderSeen.delete(olderSeen.keys().next().value);
+  if (!olderSeen.has(key) && olderSeen.size >= (older.file ? OLDER_KEPT : 500)) olderSeen.delete(olderSeen.keys().next().value);
+  const same = had && had.ino === out.ino && had.dev === out.dev && had.end === out.end && had.custom === out.custom && had.ai === out.ai;
   olderSeen.set(key, out);
+  if (!same) saveOlderSoon();
   return out;
+}
+
+/* The rename Claude Code keeps in the folder beside transcript `file`, <id>/custom-title.json, { customTitle }, as its own
+   list reads it when the transcript's tail holds no rename; '' when there is none. */
+function sidecarTitleOf(file) {
+  const id = path.basename(String(file || ''), '.jsonl');
+  if (!SESSION_ID.test(id)) return '';
+  let r = null;
+  try { r = JSON.parse(fs.readFileSync(path.join(path.dirname(String(file)), id, 'custom-title.json'), 'utf8')); } catch (_) { return ''; }
+  return r && typeof r.customTitle === 'string' ? r.customTitle.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
 }
 
 /* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
@@ -624,6 +707,12 @@ function summarize(file) {
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
+    /* The session's kind, from the head read here rather than by a read of its own (kindOf). */
+    if (!kinds.has(file)) {
+      const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
+      const kind = kindOfLines(whole);
+      if (kind !== undefined && kind !== null) kinds.set(file, kind);
+    }
     for (const l of head) {
       const r = l && l[0] === '{' ? parse(l) : null;
       if (!r) continue;
@@ -633,23 +722,33 @@ function summarize(file) {
       if (isTyped(r) && !first) first = promptOf(r);
       if (isUsers(r)) headTyped = timeOf(r) || headTyped;
     }
-    const tailLen = Math.min(size, TAIL_BYTES);
-    const tail = read(size - tailLen, tailLen).split('\n');
-    if (tailLen < size) tail.shift();
-    for (let i = tail.length - 1; i >= 0; i--) {
-      const l = tail[i];
-      if (!l || l[0] !== '{') continue;
-      if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
-      if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
-      const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
-      if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
-        const r = parse(l);
-        if (!isMessage(r)) continue;
-        messages = true;
-        if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
-        if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
-        if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
+    const tailOf = (len) => { const lines = read(size - len, len).split('\n'); if (len < size) lines.shift(); return lines; };
+    const scan = (lines) => {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const l = lines[i];
+        if (!l || l[0] !== '{') continue;
+        if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
+        if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
+        const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
+        if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
+          const r = parse(l);
+          if (!isMessage(r)) continue;
+          messages = true;
+          if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
+          if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
+          if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
+        }
       }
+    };
+    let tailLen = Math.min(size, TAIL_BYTES);
+    let tail = tailOf(tailLen);
+    scan(tail);
+    /* A tail that holds no whole message, as when the last one carries a large image, is read again at LONG_TAIL_BYTES,
+       as Claude Code Plus read it. */
+    if (!out.lastActiveAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
+      tailLen = Math.min(size, LONG_TAIL_BYTES);
+      tail = tailOf(tailLen);
+      scan(tail);
     }
     if (!messages) return null;
     /* The last reply the page shows: a turn that ended quietly is passed over, and a tail of such turns only, which has
@@ -661,7 +760,9 @@ function summarize(file) {
       if (len < size) more.shift();
       out.lastReplyAt = lastShownReplyAt(more);
     }
-    /* No rename in the tail: one before it still names the conversation. */
+    /* No rename in the tail: the record of it Claude Code keeps beside the transcript names the conversation, as its own
+       list reads it (sidecarTitleOf), else one before the tail. */
+    if (!custom) custom = sidecarTitleOf(file);
     if (!custom && tailLen < size) {
       const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
       custom = older.custom;
@@ -1003,7 +1104,7 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
  * What the processes `procs` (openProcesses entries of one conversation) say of its turn, as a list row's status:
  * { status: 'waiting', waitingFor? } when one of them waits for the user, else { status: 'working' } when a turn runs
  * in one, else null. `waitingFor` is { kind } (src/wait-reason.js) for a phrase of WAIT_KINDS, the phrases the record
- * and `claude agents --json` give, grouped as Claude Code Plus groups them; another phrase gives none. A record another
+ * and `claude agents --json` give, grouped by kind; another phrase gives none. A record another
  * machine wrote is left out: whether its process still runs cannot be told here, and a record left behind would mark
  * the row for ever.
  */
@@ -1186,7 +1287,7 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
 }
 /*
  * On Windows no environment of another process can be read, and a terminal is told by the programs above the process
- * instead, by name, as Claude Code Plus tells them (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
+ * instead, by name (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
  * lists every process with its parent, its creation time and its program's name; a process keeps its parent's id after
  * the parent exits and Windows may give that id to a later process, so a parent created after its child is none. The
  * table is kept for WIN_TABLE_MS, and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at
@@ -1297,16 +1398,20 @@ function jobNameOf(root, jobId) {
 /* The words for a process the Agent Tower background process (the conversation host) runs with no window of it
    showing the conversation, for placeOf(). */
 const TOWER_HOST_PLACE = 'the Agent Tower background process';
+/* The words for a process in another VS Code window, and how long a place's label may be (docs/protocol.md, Limits). */
+const OTHER_WINDOW = 'another VS Code window';
+const LABEL_MAX = 80;
 /*
  * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
  * label, detail, running }, `label` a few words that read after "open in". A process the conversation host of this
  * extension runs while no window that uses it shows the conversation (`background(pid)`) is 'other', TOWER_HOST_PLACE,
  * since no window has it to bring forward. `kind` is 'vscode' for a process that another window of this extension
  * drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
- * Claude Code's own panel is 'other', since that window's session list does not show it, with `official: 'claude'`; a
- * panel process under one of `hostPids` (the extension host of the window the list is for: its claude descends from it,
- * `descends(pid, hostPids)`, processes.js descendsFrom) is the panel of this window, and its entry also carries
- * `thisWindow: true` and the process's `pid`, so that the window can offer to move the conversation over. Then
+ * Claude Code's own panel carries `official: 'claude'` and the process's `pid`: a panel process under one of `hostPids`
+ * (the extension host of the window the list is for: its claude descends from it, `descends(pid, hostPids)`,
+ * processes.js descendsFrom) is 'other', the panel of this window, with `thisWindow: true`, so that the window can
+ * offer to move the conversation over; another one is 'vscode', the panel of another window, which the list asks to
+ * bring the conversation forward, named "another VS Code window in <folder>" by the folder its process runs in. Then
  * 'desktop' for Claude Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code
  * folder, has its record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a
  * terminal: named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one,
@@ -1328,7 +1433,12 @@ function placeOf(p, { drivenElsewhere = () => false, background = () => false, t
   if (e === 'claude-vscode') {
     const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
     if (pids.length && descends(p.pid, pids)) return { ...at('other', 'Claude Code\'s panel in this window'), pid: p.pid, official: 'claude', thisWindow: true };
-    return { ...at('other', 'Claude Code\'s panel'), official: 'claude' };
+    /* The panel of another window is that window's, which the session list asks to bring the conversation forward, as
+       for Codex's panel there (src/engines/codex/holders.js placeOf): named by the folder its process runs in. */
+    const named = folder && `${OTHER_WINDOW} in ${folder}`.length <= LABEL_MAX ? `${OTHER_WINDOW} in ${folder}` : OTHER_WINDOW;
+    const place = at('vscode', named);
+    if (named !== OTHER_WINDOW) place.detail = place.detail.filter((d) => d !== `in ${folder}`);
+    return { ...place, pid: p.pid, official: 'claude' };
   }
   if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');
   if (k === 'bg') { const name = jobNameOf(root, p.jobId); return at('exec', name ? `claude --bg job "${name}"` : 'a claude --bg session', [], p.jobId ? [`Job ${p.jobId}`] : []); }
@@ -1405,7 +1515,7 @@ const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
-  summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

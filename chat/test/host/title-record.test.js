@@ -230,7 +230,7 @@ test("a supervisor's rename through the list is refused when too wide, over a us
   assert.deepEqual([wide.outcome, wide.reason], ['refused', WIDE(33)], 'the reason as it is, for the supervisor\'s tool to say nothing was done');
   const mine = await t.rename(B, { title: 'x'.repeat(33), by: 'supervisor', steward: 'cc:ses1' });
   assert.deepEqual([mine.outcome, mine.reason], ['refused', 'the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead'],
-    "the user's title is checked before the width, as plan_common.check_title and Claude Code Plus's title-record.js check them");
+    "the user's title is checked before the width, as plan_common.check_title checks them");
   assert.deepEqual(await t.rename(A, { title: 'Parser rewrite', by: 'supervisor', steward: 'cc:ses1' }), { sessionId: A, outcome: 'done' });
   assert.deepEqual(t.json(A), { format: 1, title: 'Parser rewrite', by: 'supervisor', at: T0, steward: 'cc:ses1' });
   t.clock.at += HOUR;

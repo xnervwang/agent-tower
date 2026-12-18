@@ -318,9 +318,9 @@
     const i = r ? rowsShown().indexOf(r) : -1;
     if (i >= 0 && i !== at) mark(i, false);
   });
-  /* A click outside the box closes it, except on a history button, which opens and closes it itself. */
+  /* A click outside the box closes it, except on the history button, which opens and closes it itself. */
   document.addEventListener('pointerdown', (e) => {
-    if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn, #headHistory'))) return;
+    if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn'))) return;
     close();
   }, true);
   window.addEventListener('resize', () => { if (opened) place(box.classList.contains('hl-bottom') ? 'bottom' : 'top', parseInt(box.style.top, 10) || 0); });

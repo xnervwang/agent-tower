@@ -7,7 +7,7 @@
  * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: a turn's folded row worded
  * as the Claude Code panel words it while a call runs and once none does, for each kind of call and for all three
  * agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
- * button's name in Claude Code Plus's words; and a call's row staying hidden while it runs.
+ * button's name; and a call's row staying hidden while it runs.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -118,7 +118,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([]), '0 tool calls');
 });
 
-test("the working line's right end names the call that runs and since when, else the last one, as Claude Code Plus writes it", () => {
+test("the working line's right end names the call that runs and since when, else the last one", () => {
   const dur = (ms) => `${Math.round(ms / 1000)}s`;
   const clock = (ms) => `t${ms}`;
   assert.deepEqual(FV.clockWords([call('Bash', { state: 'running', at: 4000 })], 1000, 14000, dur, clock), { long: 'Bash running for 10s (since t4000)', short: 'Bash 10s' });
@@ -130,7 +130,7 @@ test("the working line's right end names the call that runs and since when, else
   assert.deepEqual(FV.clockWords([call('shell', { state: 'running', at: 4000 })], 1000, 4000, () => '', clock, () => 'exec'), { long: 'exec running for 0s (since t4000)', short: 'exec 0s' }, "with the page's name for it");
 });
 
-test("the Focus button's name and hover are Claude Code Plus's words", () => {
+test("the Focus button's name and hover", () => {
   assert.equal(FV.buttonLabel(false, false), 'Showing thinking and tool calls - click for Focus view: your messages and every reply, tool calls folded');
   assert.equal(FV.buttonLabel(true, false), 'Focus view is on: your messages and every reply, tool calls folded - click to show thinking and tool calls');
   assert.equal(FV.buttonLabel(true, true), 'Focus view is on, with tool calls you opened - click to fold them again');

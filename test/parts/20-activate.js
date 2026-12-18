@@ -13,7 +13,7 @@ const path = require('path');
 const fake = require('../fake-vscode');
 const { boot, CODEX, CLAUDE } = require('../boot');
 
-const source = (over = {}) => Object.assign({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus' }, over);
+const source = (over = {}) => Object.assign({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'standin.codex-source' }, over);
 
 module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   /* extension.js itself, with a host that throws. */
@@ -89,7 +89,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     undo();
   }
 
-  /* With Codex Plus installed. */
+  /* With an extension that uses it installed. */
   {
     const b = boot(root, tmp, { views: false });
     const api = b.api;
@@ -132,7 +132,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const again = boot(root, tmp, { extensions: [], views: false, memento });
     await wait(20);
     eq(again.control.state.said.length, 0, 'and neither does the next window');
-    /* Codex Plus is installed while the window is open. */
+    /* An extension that uses it is installed while the window is open. */
     again.control.state.extensions.push(CODEX());
     again.control.fireExtensions();
     eq(again.control.state.context['agentTower.alone'], false, 'installing an extension that uses it brings the views back');
@@ -315,7 +315,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const b = boot(root, tmp, { extensions: [CLAUDE({ version: '1.0.30', agentTower: { protocol: 0 } })], views: false,
       fetch: async () => { throw new Error('offline'); } });
     b.control.answer('is too old for Agent Tower', (m, buttons) => buttons[0]);
-    const r = b.api.registerSource(source({ id: 'claude-code', protocol: 0, extensionId: 'xnervwang.claude-code-plus' }));
+    const r = b.api.registerSource(source({ id: 'claude-code', protocol: 0, extensionId: 'standin.claude-source' }));
     eq(r.code, 'shape', 'protocol 0 is not a protocol');
     b.close();
     const accepts = require(path.join(root, 'src', 'sources.js')).ACCEPTS;
@@ -325,12 +325,12 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const { vscode, control } = fake.create();
     control.answer('is too old for Agent Tower', (m, buttons) => buttons[0]);
     const out = await compat.offer({ vscode, memento: fake.memento(), who: 'source',
-      ext: { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus', version: '1.0.30', protocol: 1 },
+      ext: { id: 'standin.claude-source', name: 'Claude Code Plus', version: '1.0.30', protocol: 1 },
       core: { version: '2.0.0', accepts: [2] }, fetch: async () => { throw new Error('offline'); } });
     const msgs = control.state.said.map((s) => s.message);
     if (out === 'page' && /Claude Code Plus 1\.0\.30 is too old for Agent Tower 2\.0\.0/.test(msgs[0]) && /Update Claude Code Plus/.test(JSON.stringify(control.state.said[0].buttons))
       && /could not be reached \(offline\)/.test(msgs[1])
-      && JSON.stringify(control.state.commands) === JSON.stringify([['extension.open', 'xnervwang.claude-code-plus']])) {
+      && JSON.stringify(control.state.commands) === JSON.stringify([['extension.open', 'standin.claude-source']])) {
       ok('a dependent left behind is told to update itself; with the gallery unreachable its page opens with the reason');
     } else bad(`source too old: ${JSON.stringify([out, msgs, control.state.commands])}`);
   }

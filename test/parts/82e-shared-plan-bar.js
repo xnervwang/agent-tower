@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * shared/page/plan-bar.js, the plan bar Claude Code Plus and Codex Plus draw above their agent's input box, run under
+ * shared/page/plan-bar.js, the plan bar the chat pages draw above the input box, run under
  * Node, where it is also a module, against a stand-in document.
  */
 const fs = require('fs');
@@ -147,6 +147,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.fit(wide);
   b.update(busy);
   const bubbles = () => b.el.all((c) => c.className === 'apb-b');
+  const front = () => b.el.find('apb-plan');
   eq([b.el.style.display, !!b.el.find('apb-name'), bubbles().map((x) => x.getAttribute('data-state') + ' ' + x.textContent),
     bubbles()[0].style.background, b.el.find('apb-q').textContent, !!b.el.find('apb-chev'), b.el.getAttribute('aria-label')],
   ['', true, ['doing 2', 'waiting 2', 'discussing 1', 'todo 2'], 'color-mix(in srgb, ' + bar.COLOR.doing + ' var(--apb-tint), transparent)', '3 to decide', true,
@@ -159,9 +160,13 @@ module.exports = async ({ eq, root, wait }) => {
   eq(bubbles().map((x) => x.childNodes[0].style.color),
     [deep(bar.COLOR.doing, 'doing'), bar.COLOR.waiting, deep(bar.COLOR.discussing, 'discussing'), bar.COLOR.todo],
     'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing');
+  eq([b.el.childNodes[0] === front(), front().getAttribute('data-key'), front().childNodes.map((c) => c.className), b.el.getAttribute('tabindex'),
+    front().getAttribute('tabindex'), front().getAttribute('role')], [true, '', ['apb-icon', 'apb-name'], '0', null, null],
+  'the list icon and Plan are one part at the bar\'s start, under the key of the list of open rows; the bar alone takes the keyboard focus');
   b.fit(narrow);
-  eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
-    ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
+  eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev'),
+    front().childNodes.map((c) => c.className)],
+  ['1', false, 4, '3', false, ['apb-icon']], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
   b.fit(bar.COMPACT_BELOW + 4);
   eq(b.el.getAttribute('data-compact'), '1', 'and stays compact just above the threshold');
   b.fit(wide);
@@ -183,20 +188,22 @@ module.exports = async ({ eq, root, wait }) => {
   b.update(busy);
   b.el.fire('click');
   bubbles()[1].fire('click');
+  front().childNodes[0].fire('click');
   b.el.find('apb-q').fire('click');
   b.el.fire('keydown', { key: 'Enter' });
   b.el.find('apb-q').fire('keydown', { key: 'Enter' });
   b.el.fire('keydown', { key: 'a' });
-  eq(clicks, ['open', 'open', 'answer', 'open', 'answer'], 'a click or Enter on the bar or a bubble opens the plan; on "to decide" it answers, and does not also open the plan');
+  eq(clicks, ['open', 'open', 'open', 'answer', 'open', 'answer'],
+    'a click or Enter on the bar, a bubble or the list icon opens the plan; on "to decide" it answers, and does not also open the plan');
 
   const texts = () => (doc.body.childNodes[1] ? doc.body.childNodes[1].childNodes.map((c) => c.textContent) : null);
-  b.el.fire('mouseover');
+  front().childNodes[0].fire('mouseover');
   eq(doc.body.childNodes.length, 1, 'a list waits a moment before it shows');
   await wait(bar.HOVER_MS + 50);
   const list = doc.body.childNodes[1];
   eq([list && list.getAttribute(bar.MARK + '-list'), texts().slice(0, 4), list && list.childNodes[3].style.paddingLeft, list.style.left, list.style.top],
     ['1', ['3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
-    'the drawn list has the current row\'s title, the count of rows not done and the open rows, a child row indented 12 px, and sits just above the bar at its left edge');
+    'hovering the list icon draws the list of the current row\'s title, the count of rows not done and the open rows, a child row indented 12 px, just above the bar at its left edge');
   bubbles()[1].fire('mouseover');
   eq(texts(), ['2 waiting', '5 Report', '6 Fonts'], 'moved onto a bubble while a list shows, the list switches at once to that state\'s rows');
   b.el.find('apb-q').childNodes[1].fire('mouseover');
@@ -205,7 +212,47 @@ module.exports = async ({ eq, root, wait }) => {
     'the question marks in that list have the amber of the discussing icon');
   b.el.fire('mouseleave');
   eq(doc.body.childNodes.length, 1, 'and it goes when the pointer leaves');
-  b.el.fire('mouseover');
+  {
+    const quiet = [];
+    for (const at of [b.el, b.el.find('apb-gap'), b.el.find('apb-chev')]) {
+      at.fire('mouseover');
+      await wait(bar.HOVER_MS + 50);
+      quiet.push(doc.body.childNodes.length);
+      b.el.fire('mouseleave');
+    }
+    eq(quiet, [1, 1, 1], 'the rest of the bar opens no list: its own room, the room between its parts and the arrow');
+    b.el.find('apb-name').fire('mouseover');
+    await wait(bar.HOVER_MS + 50);
+    const onName = texts() && texts()[1];
+    b.el.find('apb-gap').fire('mouseover');
+    const offName = doc.body.childNodes.length;
+    bubbles()[0].fire('mouseover');
+    eq([onName, offName, texts()], ['10 rows not done', 1, ['2 doing', '3 CLI', '3.2 CLI: budget subcommand']],
+      'the word Plan opens the same list; moved off it onto the rest of the bar the list goes at once, and moved on onto a bubble that bubble\'s list shows at once');
+    b.el.fire('mouseleave');
+    bubbles()[0].fire('mouseover');
+    const cold = doc.body.childNodes.length;
+    await wait(bar.HOVER_MS + 50);
+    eq([cold, texts() && texts()[0]], [1, '2 doing'], 'once the pointer has left the bar, a bubble waits again before its list shows');
+    b.el.fire('mouseleave');
+    bubbles()[1].fire('mouseover');
+    b.el.find('apb-gap').fire('mouseover');
+    await wait(bar.HOVER_MS + 50);
+    eq(doc.body.childNodes.length, 1, 'a list about to show does not once the pointer moves off its part');
+    b.el.fire('mouseleave');
+    b.fit(narrow);
+    front().fire('mouseover');
+    await wait(bar.HOVER_MS + 50);
+    const small = [b.el.getAttribute('data-compact'), front().childNodes.map((c) => c.className), texts() && texts()[1]];
+    b.el.fire('mouseleave');
+    b.el.find('apb-gap').fire('mouseover');
+    await wait(bar.HOVER_MS + 50);
+    eq([...small, doc.body.childNodes.length], ['1', ['apb-icon'], '10 rows not done', 1],
+      'on a compact bar the list icon alone opens the list of open rows, and the rest of the bar still none');
+    b.el.fire('mouseleave');
+    b.fit(wide);
+  }
+  front().fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   b.update(null);
   eq([b.el.style.display, doc.body.childNodes.length], ['none', 1], 'a null summary hides the bar and its list');

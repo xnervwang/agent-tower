@@ -6,7 +6,7 @@
 'use strict';
 /*
  * Whether a conversation's folder is in this window's workspace, and which rows of a plan wait on the user. Agent Tower
- * filters Conversations with the first, and Claude Code Plus and Codex Plus each ship a copy.
+ * filters Conversations with the first.
  *
  * Paths are compared after resolving symbolic links, because VS Code can report a workspace folder as /home/<user>/...
  * while an agent records the same folder as /local/home/<user>/..., /home/<user> being a link. Compared as strings,

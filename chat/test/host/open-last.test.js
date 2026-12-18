@@ -22,7 +22,7 @@ test('the editor title bar\'s button is Open, out of the Command Palette, and Ne
   const c = PKG.contributes;
   const cmd = c.commands.find((x) => x.command === 'agentTower.chat.openLastConversation');
   assert.equal(cmd.title, 'Agent Tower: Open');
-  assert.deepEqual(cmd.icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' });
+  assert.deepEqual(cmd.icon, { light: 'chat/images/open-light.svg', dark: 'chat/images/open-dark.svg' });
   assert.ok(c.menus.commandPalette.some((m) => m.command === 'agentTower.chat.openLastConversation' && m.when === 'false'));
   assert.ok(c.menus['editor/title'].some((m) => m.command === 'agentTower.chat.openLastConversation' && m.group === 'navigation@0.5'));
   assert.ok(!c.commands.some((x) => x.command === 'agentTower.chat.newConversationInEditor'), 'the button\'s old command is gone');

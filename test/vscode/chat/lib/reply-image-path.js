@@ -7,7 +7,7 @@
  * A reply's image named by a path relative to the conversation's folder, for test/vscode/chat/run.js, on a page of any
  * agent (chat.js imageLink): a link that opens the file in the editor, as the Claude Code panel opens it. On a Claude
  * Code page it reads "[Image: <its words>]" with no hover, as the panel's new look draws it; on an OpenCode or Codex
- * page its words, its path the hover, as OpenCode Agent Plus has it; on none the hover that web images are not loaded.
+ * page its words, its path the hover; on none the hover that web images are not loaded.
  * An image at a path that is no image file's is on a Claude Code page no link, "[Image: <its words>]" with the hover
  * "Image blocked: <path>", as the panel draws it, and on another page the same link as the image file's. The reply is a
  * made-up turn posted to the page the way the extension posts one, after the page's own checks.

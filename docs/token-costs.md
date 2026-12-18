@@ -36,7 +36,7 @@ A notice appears about 4 seconds after Agent Tower first starts in a trusted win
 - **Choose a Mode...**: Shows the list of modes. Picking **Custom** also opens the per-feature settings.
 - **Learn More**: Opens this chapter on GitHub in your browser.
 
-Closing the notice or leaving the list without choosing a mode keeps **All features** selected. The notice appears only once, in just one window if several start together.
+Closing the notice or leaving the list without choosing a mode keeps **All features** selected. The notice appears only once, in just one window if several start together. It does not appear if your user settings already have `agentTower.tokenMode`, for example after Agent Tower copied `agentPlus.tokenMode` from Agent Plus.
 
 ## Custom: each feature's own setting
 
@@ -69,7 +69,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
 | Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000 for the plan text; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `agentTower.chat.workPlan` |
-| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context. In Codex, only where no chat page has sent your zone in the conversation, as in `codex exec`, the terminal client and sub-agents | 300 | Off | On | On | `agentTower.chat.tellOpenCodeYourTimeZone`, `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone` |
+| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context. In Codex, only where no chat page has sent your zone in the conversation, as in `codex exec`, the terminal client and sub-agents | 300 | Off | On | On | `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone`, `agentTower.chat.tellOpenCodeYourTimeZone` |
 | Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 600 to 1,200 at the end of a turn when an update of the brief is due | Off | Off | On | `agentTower.chat.conversationBrief` |
 | Wake-ups (Codex conversations) | A prompt the model scheduled, sent to its conversation when it is due, while a VS Code window shows the conversation | The prompt, up to 4,000 | Off | Off | On | `agentTower.chat.codex.wakeUps` |
 | Detached-command notices (Codex conversations) | A notice to the conversation that left a command running detached, once the command is no longer running, and when a `claude --bg` session it started ends or waits for an answer | One short notice | Off | Off | On | `agentTower.chat.codex.detachedEndNotices` |
@@ -118,7 +118,7 @@ In OpenCode, `agentTower.chat.todoList` turns its own todo list tool on or off. 
 | Everything the work plan plugin adds | Choose **Interface features** |
 | Work plan | Choose **Custom** and turn off `agentTower.chat.workPlan`; the conversation brief goes with it |
 | Conversation brief | Choose **Custom** and turn off `agentTower.chat.conversationBrief` |
-| Time-zone note | Choose **Custom** and turn off `agentTower.chat.tellOpenCodeYourTimeZone`, `agentTower.chat.tellClaudeYourTimeZone` or `agentTower.chat.tellCodexYourTimeZone` |
+| Time-zone note | Choose **Custom** and turn off `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone` or `agentTower.chat.tellOpenCodeYourTimeZone` |
 | Wake-ups (Codex conversations) | Choose **Custom** and turn off `agentTower.chat.codex.wakeUps` |
 | Detached-command and background-work notices | Choose **Custom** and turn off `agentTower.chat.codex.detachedEndNotices` or `agentTower.chat.claude.detachedEndNotices` |
 | Skill search | Set `agentTower.skillSearch` to `off`, or choose **Interface features** |

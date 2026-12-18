@@ -6,7 +6,7 @@
 /*
  * The figures under a Claude Code conversation's replies: those of each turn run here, kept per conversation
  * (src/engines/claude/reply-figures.js) as the turn ends (conversation.js), and a replay (history.js) that gives
- * figures to the replies kept and to the newest one only, as Claude Code Plus shows them; what the chat page then writes
+ * figures to the replies kept and to the newest one only; what the chat page then writes
  * under each reply (chat/src/ui/view-model.js); and a deleted conversation's file going with it. From transcripts of
  * the check's own and the stand-in program of 96b-engine-claude.js, with made-up ids.
  */

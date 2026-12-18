@@ -8,7 +8,7 @@
  * in the conversation host counts as open though no window shows it (src/host.js openAnywhere; the host's session
  * table and a window's both give it `open`), so a lead whose tab was closed keeps its leads while its agent lives; one
  * that is not open any more gives them up after 10 minutes to a supervisor that is, and one archived gives them up at
- * once, open or not, as in Claude Code Plus.
+ * once, open or not.
  */
 const path = require('path');
 

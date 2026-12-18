@@ -81,7 +81,7 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
 
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
-  /* A Codex conversation supervises while the work plan runs in Codex, as Codex Plus lists 'supervise': the plugin is
+  /* A Codex conversation supervises while the work plan runs in Codex: the plugin is
      installed and the settings a window wrote for its hooks keep the plan on. */
   const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
   const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));

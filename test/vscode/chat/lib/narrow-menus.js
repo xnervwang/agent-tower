@@ -15,12 +15,14 @@
  * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. Then, in Dark Modern, with Agent
  * Tower's plan bar over the message box (lib/menu-over-bar.js): the / list, the model menu and the mode menu (the
  * approval mode menu on a Codex page) each cover the bar's capsules they overlap, the element on top there theirs and
- * their surface hiding the capsule. The theme, the layout, the channels and the tabs are put back as they were.
+ * their surface hiding the capsule. Then, with the chat as wide as the editor again, which parts of the bar open a hover
+ * list (lib/plan-bar-hover.js). The theme, the layout, the channels and the tabs are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { readFloat, checkFloat } = require('./menu-float');
 const OB = require('./menu-over-bar');
+const PH = require('./plan-bar-hover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -195,6 +197,8 @@ async function run(t) {
       check(isWide(width), `the Claude Code page is ${WIDTH}px wide`, width);
       await menus({ key: 'claude', name: 'Claude Code', f: c.f, width, modelGap: 8 });
       await overBar({ key: 'claude', name: 'Claude Code', f: c.f });
+      await single();
+      await PH.run({ page, check, shot, until, sleep, part: EDITOR_GROUP }, { key: 'claude', name: 'Claude Code', f: c.f });
     }
     await single();
     if (c.id) await k.close(c.id);
@@ -214,6 +218,8 @@ async function run(t) {
       check(isWide(width), `the OpenCode page is ${WIDTH}px wide`, width);
       await menus({ key: 'opencode', name: 'OpenCode', f: o, width, modelGap: 8 });
       await overBar({ key: 'opencode', name: 'OpenCode', f: o });
+      await single();
+      await PH.run({ page, check, shot, until, sleep, part: EDITOR_GROUP }, { key: 'opencode', name: 'OpenCode', f: o });
     }
     await single();
     if (oid) await k.close(oid);
@@ -233,6 +239,8 @@ async function run(t) {
       check(isWide(width), `the Codex page is ${WIDTH}px wide`, width);
       await menus({ key: 'codex', name: 'Codex', f: x, width, modelGap: 4 });
       await overBar({ key: 'codex', name: 'Codex', f: x });
+      await single();
+      await PH.run({ page, check, shot, until, sleep, part: EDITOR_GROUP }, { key: 'codex', name: 'Codex', f: x });
     }
     await single();
     if (x) await k.close(CODEX_THREAD);
