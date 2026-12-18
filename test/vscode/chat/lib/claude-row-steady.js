@@ -25,8 +25,8 @@
  *              kind (2 lines to 121 lines, one file's name to the same name again), and its × is either on the pill's
  *              line inside it or wholly under it, where the pill clips it out of sight (as the Claude Code panel's
  *              footer squeezed at its first stage puts it until the pointer is on the pill); never in between. Where the
- *              row has no room for a file's name whole it is fitted again as the pill turns from a name into lines,
- *              which is noted with how far the parts moved
+ *              row has no room for the whole file name, the row is fitted again as the pill turns from a name into
+ *              lines, which is noted with how far the parts moved
  *   line       a held turn whose answer is one short line, and a while after it, in the same answer, a Bash call: read
  *              on every frame, the line's words and the time line under them keep their place as the call comes, and
  *              the line stays a reply, with no dot (chat.js markLines)
@@ -45,7 +45,7 @@ const TURN = require('../helper/stand-in-turns/claude-page-steady');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the modes the picker offers, the one shown, the mode pill's and the send button's boxes. */
+/* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button. */
 function modeState() {
   const sel = document.getElementById('mode');
   const pick = sel && sel.closest('.mode-pick');
@@ -70,7 +70,7 @@ function pickMode(v) {
 async function modes(t, f, what) {
   const { check, until } = t;
   const settle = () => f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  /* The row and the picker once two readings a frame apart agree, with mode `v` shown. */
+  /* Reads the row and the picker once two readings a frame apart agree and mode `v` is shown. */
   const read = (v) => {
     let last = '';
     return until(async () => {
@@ -138,7 +138,7 @@ async function timer(t, c, say) {
   await c.f.evaluate(startStatus);
   await c.send('[turn:claude-page-steady] Hold the working line');
   const busy = await until(() => c.f.evaluate(() => (document.body.dataset.status && document.body.dataset.status !== 'idle' ? true : null)).catch(() => null), 20000);
-  if (!check(!!busy, 'Claude Code: a turn starts and holds')) return;
+  if (!check(!!busy, 'Claude Code: a turn starts and is held')) return;
   await sleep(12500);
   say('end');
   await c.ended('Hold the working line', 20000);
@@ -151,7 +151,7 @@ async function timer(t, c, say) {
   console.log(`  note  Claude Code: the working line read in ${frames.length} frames; its verbs ${JSON.stringify(words)}; the time's left edge ${JSON.stringify(lefts.length ? [Math.min(...lefts), Math.max(...lefts)] : null)}; the verb's width ${JSON.stringify([...new Set(frames.map((x) => x.wordW))])}`);
   const rooms = [...new Set(frames.map((x) => x.room))];
   check(frames.length > 0 && rooms.length === 1 && rooms[0] > 0 && frames.every((x) => Math.abs(x.wordW - x.room) <= 0.5),
-    `Claude Code: on every frame the working line's verb takes the width kept for the widest verb (${rooms.join(', ')}px), whichever verb it shows`, { rooms, widths: [...new Set(frames.map((x) => x.wordW))], words });
+    `Claude Code: on every frame the working line's verb takes the width kept for the widest verb (${rooms.join(', ')}px)`, { rooms, widths: [...new Set(frames.map((x) => x.wordW))], words });
   check(frames.length > 0 && span <= tol, `Claude Code: and the time after it keeps its left edge (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
@@ -183,7 +183,7 @@ async function queueRetry(t, c, say) {
   const { check, until, sleep } = t;
   await c.send('[turn:claude-page-steady] Hold with a message queued');
   const busy = await until(() => c.f.evaluate(() => (document.body.dataset.status && document.body.dataset.status !== 'idle' ? true : null)).catch(() => null), 20000);
-  if (!check(!!busy, 'Claude Code: a turn starts and holds, for a message to queue behind')) return;
+  if (!check(!!busy, 'Claude Code: a turn starts and is held, so that a message can queue behind it')) return;
   await c.send('Reply with the single word QUEUED');
   const queued = await until(() => c.f.evaluate(() => (document.getElementById('queued').childElementCount ? true : null)).catch(() => null), 15000);
   if (!check(!!queued, 'Claude Code: the second message waits in the queue')) { say('end'); return; }
@@ -206,7 +206,7 @@ async function queueRetry(t, c, say) {
   check(frames.length > 0 && span <= tol, `Claude Code: and the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
 }
 
-/* In the page: the selection's pill, its × and how the pill clips what is past it, or null while it does not show. */
+/* In the page: the selection's pill, its × and how the pill clips what is past it, or null while the pill is hidden. */
 function selectionPill() {
   const pill = document.getElementById('ctxPill'), x = document.getElementById('ctxDrop');
   if (!pill || pill.hidden || !pill.getClientRects().length) return null;
@@ -217,7 +217,7 @@ function selectionPill() {
     words: words ? words.textContent.trim() : '', fit: (document.getElementById('tools').dataset.fit || ''), width: innerWidth };
 }
 
-/* The selection's pill on Claude Code page `c` beside an editor of file `file` (130 lines). */
+/* The selection's pill on Claude Code page `c`, with an editor beside it showing `file`, a file of 130 lines. */
 async function selection(t, c, file) {
   const { check, until, call } = t;
   const layout = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
@@ -292,7 +292,7 @@ async function selection(t, c, file) {
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 
-/* In the page: reads, on every frame from now on (window.__lineSteady), the reply whose words are `words`: where its
+/* In the page: from now on reads on every frame (window.__lineSteady) the reply whose words are `words`: where its
    words and its time line are in the log's content, whether it is a remark and draws a dot, and how many calls the log
    has. */
 function startLine(words) {
@@ -324,7 +324,8 @@ function stopLine() {
   return st.frames;
 }
 
-/* A one-line answer and then a call in the same answer, on Claude Code page `c`; `say` adds a line to the turn's file. */
+/* A one-line answer and then a call in the same answer, on Claude Code page `c`; `say` adds a line to the turn's
+   file. */
 async function lineBeforeCall(t, c, say) {
   const { check, until, sleep } = t;
   const calls = () => c.f.evaluate(() => document.querySelectorAll('#log .tool').length).catch(() => 0);
@@ -332,7 +333,7 @@ async function lineBeforeCall(t, c, say) {
   await c.f.evaluate(startLine, TURN.LINE);
   await c.send('[turn:claude-page-steady] A line before a call');
   const busy = await until(() => c.f.evaluate(() => (document.body.dataset.status && document.body.dataset.status !== 'idle' ? true : null)).catch(() => null), 20000);
-  if (!check(!!busy, 'Claude Code: a turn starts and holds, for its one line and then its call')) return;
+  if (!check(!!busy, 'Claude Code: a turn starts and is held for its one line and then its call')) return;
   say('line');
   const shown = await until(() => c.f.evaluate((w) => ([...document.querySelectorAll('#log .msg.reply')].some((n) => n.textContent.includes(w)) ? true : null), TURN.LINE).catch(() => null), 15000);
   await sleep(1200);
@@ -352,7 +353,7 @@ async function lineBeforeCall(t, c, say) {
   const movedMeta = metas.length ? off(metas, 'meta') : [];
   const last = frames[frames.length - 1];
   console.log(`  note  Claude Code: the line read in ${frames.length} frames, ${before.length} drawn before the call came and ${after.length} after; its words at ${JSON.stringify(words[0] && words[0].words)} (moved in ${movedWords.length}), its time line at ${JSON.stringify(metas[0] && metas[0].meta)} from frame ${frames.indexOf(metas[0])} (moved in ${movedMeta.length})`);
-  check(!!shown && !!came && before.length > 0 && after.length > 0, 'Claude Code: the line is drawn, and then its call comes', { before: before.length, after: after.length });
+  check(!!shown && !!came && before.length > 0 && after.length > 0, 'Claude Code: the line is drawn first, then the call comes in the same answer', { before: before.length, after: after.length });
   check(words.length > 0 && !movedWords.length && !movedMeta.length && !!last && !last.remark && last.dot === 'none',
     "Claude Code: as the call comes, the line's words and time line stay where they are, and the line stays a reply with no dot", { first: words[0], movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3), last });
 }

@@ -134,7 +134,6 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
-    /* Whether the page has the focus, focusing the editor group again, twice at most, while it does not. */
     const pageFocused = async () => {
       const has = () => f.evaluate(() => document.hasFocus()).catch(() => false);
       for (let i = 0; i < 3; i++) {

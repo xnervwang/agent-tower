@@ -15,11 +15,11 @@
  *                   one
  *   ring, running   in a high contrast theme the page's mark, #ff8a5b in a dark one and #c35422 in a light one
  *                   (claude-composer-footer.css, claude-running-rows.css)
- *   sign-in         its main button #c35422 made a shade darker, in every theme, its white words at 4.5 to 1 or more; its
- *                   busy mark in a high contrast theme the page's mark (claude-signin.css)
+ *   sign-in         its main button #c35422 made a shade darker, in every theme, its white words at 4.5 to 1 or more;
+ *                   its busy mark in a high contrast theme the page's mark (claude-signin.css)
  *   MCP Send        the main button's colours: #c35422 with white words and edge outside a high contrast theme, the
- *                   theme's button colours in one; its words at 4.5 to 1 or more on its fill, at rest and under the
- *                   pointer (claude-mcp-form-card.css)
+ *                   theme's button colours in one; its text at a contrast of 4.5 to 1 or more against its fill, at
+ *                   rest and under the pointer (claude-mcp-form-card.css)
  *
  * Colours are read as the 8-bit sRGB a canvas paints them in, a channel off by two at most. The theme is put back.
  */
@@ -102,7 +102,7 @@ async function run(t) {
         + `Send ${rgb(r.send.bg)} / ${rgb(r.send.ink)} edge ${rgb(r.send.edge)}; theme active ${rgb(r.theme.active)}, button ${rgb(r.theme.button)} / ${rgb(r.theme.buttonInk)}`);
       // The switch and the slider.
       const fill = hc ? r.theme.active : DEEP;
-      check(same(r.switchOn, fill), `${at}: a switch that is on is ${hc ? "the theme's colour for an active option" : 'the page\'s fill #c35422'} (${rgb(r.switchOn)})`, { got: r.switchOn, want: fill });
+      check(same(r.switchOn, fill), `${at}: a switch that is on shows ${hc ? "the theme's colour for an active option" : 'the page\'s fill #c35422'} (${rgb(r.switchOn)})`, { got: r.switchOn, want: fill });
       check(same(r.slider, fill), `${at}: the effort slider's fill is the same colour (${rgb(r.slider)})`, { got: r.slider, want: fill });
       // The ring and a running row's mark.
       if (hc) {
@@ -114,14 +114,14 @@ async function run(t) {
       const card = DEEP.map((v) => Math.round(v * 0.92));
       const cardRatio = contrast(r.signinMain.ink, r.signinMain.bg);
       check(same(r.signinMain.bg, card) && same(r.signinMain.ink, [255, 255, 255]) && cardRatio >= 4.5,
-        `${at}: the sign-in page's main button is #c35422 made a shade darker, ${rgb(card)}, with white words at ${cardRatio.toFixed(2)} to 1`, r.signinMain);
+        `${at}: the sign-in page's main button is #c35422 made a shade darker, ${rgb(card)}, with white text at a contrast of ${cardRatio.toFixed(2)} to 1`, r.signinMain);
       // An MCP form's Send, at rest.
       const sendFill = hc ? r.theme.button : DEEP;
       const sendInk = hc ? r.theme.buttonInk : [255, 255, 255];
       check(same(r.send.bg, sendFill) && same(r.send.ink, sendInk) && same(r.send.edge, sendFill),
         `${at}: an MCP form's Send is ${hc ? "the theme's button colours" : '#c35422 with white words and edge'} (${rgb(r.send.bg)} / ${rgb(r.send.ink)})`, { send: r.send, fill: sendFill, ink: sendInk });
       const sendRatio = contrast(r.send.ink, under(r.send.bg, r.page));
-      check(sendRatio >= 4.5, `${at}: its words are at ${sendRatio.toFixed(2)} to 1 on its fill`, { send: r.send, page: r.page });
+      check(sendRatio >= 4.5, `${at}: its text has a contrast of ${sendRatio.toFixed(2)} to 1 against its fill`, { send: r.send, page: r.page });
       // Under the pointer.
       await c.f.hover('#cpc-send');
       /* Read until two reads agree, so that the button's change of colour has finished. */
@@ -135,11 +135,11 @@ async function run(t) {
       const hover = await c.f.evaluate((v) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d'); x.fillStyle = v; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; }, h);
       const hoverWant = hc ? r.theme.buttonHover : DEEP.map((v) => Math.round(v * 0.88));
       const hoverRatio = contrast(r.send.ink, under(hover, r.page));
-      check(same(hover, hoverWant) && hoverRatio >= 4.5, `${at}: under the pointer Send is ${hc ? "the theme's button colour for it" : '#c35422 a shade darker'} (${rgb(hover)}), its words at ${hoverRatio.toFixed(2)} to 1`,
+      check(same(hover, hoverWant) && hoverRatio >= 4.5, `${at}: under the pointer Send is ${hc ? "the theme's button hover colour" : '#c35422 a shade darker'} (${rgb(hover)}), its text at a contrast of ${hoverRatio.toFixed(2)} to 1`,
         { hover, want: hoverWant });
       await c.f.hover('#log', { position: { x: 4, y: 24 } }).catch(() => {});
       const look = { features: ['claude page colours'], part: c.EDITOR,
-        expect: `A Claude Code chat tab in ${name} with a strip of parts near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
+        expect: `A Claude Code chat tab in ${name} with a row of controls near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
           + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white words; Send has the theme's button colours."
             : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white words. None of them is blue.') };
       if (kind === 'dark') await shot('claude-page-colors-01-dark', look);

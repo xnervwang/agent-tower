@@ -9,11 +9,11 @@
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. What /cost
  * printed is a box of its lines under the command, its columns lined up, with no line of a reply's time over it; what
  * /model set is the line across the log "Switched to" and the model's name. A todo list's row is "Update todos" with
- * "1 of 2 done" at its right; an MCP call's result in JSON lists its fields, a name and a value a line; a wake-up
+ * "1 of 2 done" at its right; an MCP call's JSON result lists its fields, one name and value per line; a wake-up
  * whose result gives its time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not
  * give it shows its fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its
  * result; a command auto mode refused says Blocked and "Auto mode:" before why. A subagent started in the background
- * says Stopped at the right of its row, after its title, and the line of its end has the time its session ended, not
+ * says Stopped at the right of its row, after its title, and its end line has the time its session ended, not
  * the time the program reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay
  * in view, and the line of the stopped command's run says what it tried. The settings go back as they were.
  */
@@ -56,14 +56,13 @@ function readRows() {
   const folds = [...log.querySelectorAll('.focus-line')].filter(shown).map((r) => text(r.querySelector('.focus-words')));
   const replies = [...log.querySelectorAll('.msg.reply')].filter(shown).map((r) => text(r));
   const hooked = [...log.querySelectorAll('.notice.prompt-blocked')].filter(shown).map((r) => text(r));
-  /* Each table of records with its caption, its columns, the rows it shows and the button under it. */
   const tables = [...log.querySelectorAll('.tool-out pre[data-records]')].filter(shown).map((p) => ({
     caption: text(p.querySelector('caption')), columns: [...p.querySelectorAll('thead th')].map(text),
     rows: [...p.querySelectorAll('tbody tr.rec-row')].filter(shown).map((r) => [...r.querySelectorAll('td')].map(text)),
     more: shown(p.querySelector('.rec-more')) ? text(p.querySelector('.rec-more')) : '', others: [...p.querySelectorAll('.rec-others .field')].filter(shown).map(text) }));
-  /* The task id in a TaskStop row's summary, with its font and the summary's, to tell whether it is in the code font. */
+  /* The task id in a TaskStop row's summary, with its font and the summary's. */
   const code = [...log.querySelectorAll('.tool-summary > .says-code')].filter(shown).map((n) => ({ text: text(n), font: getComputedStyle(n).fontFamily, body: getComputedStyle(n.parentElement).fontFamily }));
-  /* The figures rows that follow a /cost or /model typed as a message, before the next message. */
+  /* The figures rows that follow a /cost or /model typed as a message. */
   const users = [...log.querySelectorAll('.msg.user')].filter(shown);
   const cmdFigures = users.filter((u) => /\/(cost|model)(?![a-z])/.test(text(u)) && !/\[turn:/.test(text(u))).map((u) => {
     let n = u.nextElementSibling; const seen = [];
@@ -144,8 +143,7 @@ async function steps(t, reloaded) {
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
       'a command auto mode refused says Blocked at its right and "Auto mode:" before why', blocked || r.tools.filter((x) => x.tool === 'Bash'));
 
-    // TR3a. A list of records is a table, its first rows and the rest under a button; a stopped task's id is code; a turn
-    // of nothing but a command typed in a message has no figures line.
+    // TR3a. A list of records, a stopped task's id, and the turns of nothing but a typed command.
     const recs = r.tables[0];
     check(!!recs && recs.caption === 'items' && JSON.stringify(recs.columns) === JSON.stringify(['id', 'title', 'state']) && recs.rows.length === 3
       && recs.rows[0].join('|') === '1|Fix the loader|open' && recs.more === '3 more rows' && recs.others.some((x) => /^total\s*6$/.test(x)),
@@ -157,14 +155,14 @@ async function steps(t, reloaded) {
     check(r.cmdFigures.some((x) => /\/cost/.test(x.said)) && r.cmdFigures.some((x) => /\/model/.test(x.said)) && r.cmdFigures.every((x) => !x.figures.length),
       'the turns of nothing but /cost and /model have no figures line', { cmd: r.cmdFigures, users: [...new Set(r.users)] });
 
-    // TR3b. A TaskStop is "Stop task", the task and the stopped command's words, its result listed; the command says Stopped.
+    // TR3b. A TaskStop, and the command it stopped.
     const stopRow = tool('TaskStop');
     check(!!stopRow && stopRow.name === 'Stop task' && stopRow.summary === `${LINES.slowTask} \u201c${LINES.slowTitle}\u201d` && stopRow.open && !stopRow.inShown
       && JSON.stringify(stopRow.outFields) === JSON.stringify([['message', `Successfully stopped task: ${LINES.slowTask} (${LINES.slowCommand})`], ['task_id', LINES.slowTask], ['task_type', 'local_bash']]),
       'a TaskStop is "Stop task", the task and the stopped command\'s words in quotes, its result listed field by field', stopRow);
     const slowRow = r.tools.find((x) => x.tool === 'Bash' && x.summary === LINES.slowTitle);
     check(!!slowRow && slowRow.state === 'Stopped', 'the command it stopped says Stopped at its right', slowRow);
-    check(r.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the message a hook blocked has its line', r.hooked);
+    check(r.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the message a hook blocked has a line saying so', r.hooked);
 
     // TR4. The background subagent's Stopped sits at the right of its row; its end line has the time its session ended.
     const agent = tool('Agent');
@@ -194,15 +192,15 @@ async function steps(t, reloaded) {
     await shot('claude-own-rows-03-subagent', { features: ['claude-own-row-words'], part: common.EDITOR,
       expect: 'The end of the same page: an "Agent Check save path" row with its Stopped pill at its right end, just before the transcript icon, and no grey bar between the title and the pill; under the reply a centred line "Background agent \\"Check save path\\" didn\'t finish before the previous session ended" whose time is that of the reply above it.' });
 
-    // TR5. Focus view on: the figures of /cost, the model line and the todo list stay in view; the stopped command's line
-    // says what it tried.
+    // TR5. Focus view on: the figures of /cost, the model line and the todo list stay in view; the stopped command's
+    // line says what it tried.
     await toggle();
     const fv = await when((x) => x.focus && x.folds.length > 0, 15000);
     check(!!fv && fv.result.some((x) => x.text === LINES.cost) && fv.switches.some((x) => /^Switched to /.test(x)),
-      'with Focus view on what /cost printed and the model line stay in view', fv && { result: fv.result, switches: fv.switches });
+      'with Focus view on, the output of /cost and the model line stay in view', fv && { result: fv.result, switches: fv.switches });
     check(!!fv && fv.tools.some((x) => x.tool === 'TodoWrite' && x.shown), 'and so does the todo list', fv && fv.tools.filter((x) => x.tool === 'TodoWrite'));
     check(!!fv && fv.folds.some((x) => /^Tried to run a command\s·\sstopped$/.test(x)) && !fv.folds.some((x) => /^1 tool call\b/.test(x)),
-      'the line of the stopped command\'s run says what it tried, "Tried to run a command · stopped"', fv && fv.folds);
+      'the stopped command\'s run folds into the line "Tried to run a command · stopped"', fv && fv.folds);
     check(!!fv && fv.folds.some((x) => /1\sblocked/.test(x)), 'the folded line of the run with the refused command counts it as blocked', fv && fv.folds);
     check(!!fv && fv.folds.some((x) => /^Ran a command, used a tool\s·\s1 stopped$/.test(x)), 'the folded line of the run that stopped a background command ends in "1 stopped"', fv && fv.folds);
     check(!!fv && fv.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the line saying a hook blocked the message stays in view', fv && fv.hooked);

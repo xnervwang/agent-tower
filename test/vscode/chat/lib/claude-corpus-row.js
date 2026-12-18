@@ -6,7 +6,8 @@
 /*
  * The row under the message box and the page's frame while a Claude Code conversation from a corpus opens, for
  * test/vscode/chat/run.js run on a corpus (--corpus, test/vscode/lib/corpus.js) with the stand-in claude program. A
- * conversation of the corpus with subagents is opened with its page 393 pixels wide and as wide as the editor area:
+ * conversation of the corpus with subagents is opened twice, with its page 393 pixels wide and as wide as the editor
+ * area:
  *   opening   from the first frame the page draws to 2.5 seconds after it is found, as the page's buffered layout shifts
  *             tell it, neither the message box nor any part of the row moves up or down: a part that comes into the
  *             row comes in on its line (chat/media/composer-fit.js fits the row before the frame is drawn). The one
@@ -16,7 +17,7 @@
  *             conversation's part starts at the page's left edge
  *   places    once it has settled, the agent map's pill is the last of the left-hand parts, next to the spacer, and the
  *             filter's pill the first of the right-hand ones
- *   filter    the filter set on a subagent, its pill showing that subagent's title as the corpus names it, and back to
+ *   filter    the filter set on a subagent, its pill showing the subagent's title from the corpus, and back to
  *             All: no other part of the row moves (within a page pixel)
  * Without a corpus it says so and runs nothing. The tabs are closed and the channel setting put back.
  */
@@ -134,7 +135,7 @@ function watchShown() {
 async function run(t) {
   const { page, call, check, shot, until, sleep, corpus, home, folder } = t;
   if (!corpus) { console.log('  note  claude-corpus-row: no corpus, nothing run'); return; }
-  /* The corpus's Claude Code conversations with subagents, those of the window's folder first. */
+  /* The corpus's Claude Code conversations with subagents, the window's folder's own sorted first. */
   const man = corpus.manifest || {};
   const proj = path.join(home, '.claude', 'projects');
   const here = folder.replace(/[^A-Za-z0-9]/g, '-');
@@ -204,7 +205,7 @@ async function run(t) {
       await sleep(2500);
       const shifts = (await f.evaluate(shiftsOf).catch(() => null)) || [];
       const width = await f.evaluate(() => innerWidth).catch(() => 0);
-      /* The whole page's shift while its styles load (its frame hidden) is left to the frame check. */
+      /* The page's frame is hidden while its styles load; the one whole-page shift then is left to the frame check. */
       const loading = shifts.filter((s) => s.value > 0.5);
       const vertical = shifts.filter((s) => s.value <= 0.5 && (Math.abs(s.from[1] - s.to[1]) > 1 || Math.abs(s.from[3] - s.to[3]) > 1));
       console.log(`  note  ${label} (${width}px): ${shifts.length} shifts in the row or the box; ${loading.length} with the page's styles loading; ${JSON.stringify(shifts.slice(0, 10))}`);
@@ -219,7 +220,7 @@ async function run(t) {
         continue;
       }
       check(seen.length > 0 && !moves.length, `${label}: as it opens no part of the row moves to another line, and once the log holds its rows the message box's top stays put (${moves.join(', ') || 'none'})`, { moves, seen: seen.slice(0, 40) });
-      check(!vertical.length, `${label}: no layout shift in the row or the box goes up or down as it opens (${vertical.map((s) => `${s.node} ${s.from[1]}->${s.to[1]} at ${s.at}`).join(', ') || 'none'})`, vertical);
+      check(!vertical.length, `${label}: no layout shift moves the row or the box up or down as it opens (${vertical.map((s) => `${s.node} ${s.from[1]}->${s.to[1]} at ${s.at}`).join(', ') || 'none'})`, vertical);
       await settled(f);
       const placed = await f.evaluate(() => {
         const tools = document.getElementById('tools');
@@ -229,9 +230,9 @@ async function run(t) {
         return { before: name(kids[i - 1]), after: name(kids[i + 1]), agents: !!document.getElementById('background') && !document.getElementById('background').hidden, filter: !document.getElementById('subBtn').hidden };
       }).catch(() => null);
       if (placed && placed.agents) check(placed.before === 'background', `${label}: the agent map's pill is the last of the left-hand parts, next to the spacer`, placed);
-      if (placed && placed.filter) check(placed.after === 'subBtn', `${label}: the filter's pill is the first of the right-hand ones`, placed);
+      if (placed && placed.filter) check(placed.after === 'subBtn', `${label}: the filter's pill is the first part on the right`, placed);
       if (!o.filter || !placed || !placed.filter) continue;
-      /* The filter on a subagent, as the corpus names it, and back to All. */
+      /* The filter set on a subagent, then back to All. */
       const first = await f.evaluate(readRow).catch(() => null);
       await f.click('#subBtn').catch(() => {});
       await sleep(400);
@@ -256,7 +257,7 @@ async function run(t) {
       const off = picked ? moved(first, picked) : ['not read'];
       check(!off.length, `${label}: with the filter on that subagent (${grow}px wider) no other part of the row moves (${off.join(', ') || 'none'})`, { first: first.parts, now: picked && picked.parts });
       await shot('claude-corpus-row-01', { features: ['claude-corpus-row'], part: EDITOR,
-        expect: 'A Claude Code chat tab as wide as the editor area on a conversation of the test corpus with subagents. In the row under the message box the agent map\'s pill sits just left of the empty space in the middle, and right of that space the filter\'s pill names one subagent, then the other buttons; all on one line inside the box.' });
+        expect: 'A Claude Code chat tab, as wide as the editor area, showing a conversation with subagents from the test corpus. In the row under the message box the agent map\'s pill sits just left of the empty space in the middle, and right of that space the filter\'s pill names one subagent, then the other buttons; all on one line inside the box.' });
       await f.evaluate(() => { const b = document.getElementById('subBtn'); b.click(); }).catch(() => {});
       await sleep(300);
       await f.evaluate(() => { const r = document.querySelector('#subMenu .menu-item.sub-view[data-view="all"]'); if (r) r.click(); }).catch(() => {});

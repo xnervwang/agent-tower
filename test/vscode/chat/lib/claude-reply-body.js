@@ -90,7 +90,7 @@ function readLinks() {
 }
 
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
-   FIRST sits from its paragraph's left edge, and where its time line is under its words and on how many lines. */
+   FIRST sits from its paragraph's left edge, how far under the words its time line is, and how many lines it takes. */
 function readTimeLine([first, width]) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
@@ -199,7 +199,7 @@ async function run(t) {
       }
     }
 
-    // RB3. The time line sits under the words, one line high at every width.
+    // RB3. The time line.
     await wear('Default Dark Modern');
     let cut = null;
     for (const width of [0, 280, 230, 190]) {

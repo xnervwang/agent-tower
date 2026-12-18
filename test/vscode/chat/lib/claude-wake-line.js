@@ -135,7 +135,7 @@ async function steps(t, reloaded) {
       const opened = await when((x) => x.theme === tag && x.lines.some((y) => y.kind === 'wake' && y.open && y.words.includes('keep the report to a few lines')), 10000);
       const o = opened ? opened.lines.find((y) => y.kind === 'wake' && y.open) : null;
       check(!!o && o.expanded === 'true' && o.boxShown && o.selectable && LINES.wake.split('\n\n').every((p) => o.words.replace(/\s+/g, ' ').includes(p.replace(/\s+/g, ' '))),
-        `${tag}: a click on it shows the whole prompt under the line, which can be selected`, o || (await read()));
+        `${tag}: a click on it shows the whole prompt under the line, and the prompt can be selected`, o || (await read()));
       if (tag === 'dark') {
         await shot('claude-wake-line-02-open-dark', { features: ['claude-line-messages'], part: common.EDITOR,
           expect: 'The same page with the long wake-up line opened: its chevron turned down and under it the whole prompt of three paragraphs on a light well, in the text colour, with no blue edge and no Show more.' });
@@ -148,7 +148,7 @@ async function steps(t, reloaded) {
       const backKey = await when((x) => !x.lines.some((y) => y.open), 10000);
       check(!!byKey && !!backKey, `${tag}: Enter on the line opens and folds it too`, await read());
     }
-    // WL4. Focus view on: the wake-up's line stays, the other conversation's message folds away.
+    // WL4. Focus view on.
     await toggle();
     const fv = await when((x) => x.focus && x.lines.some((y) => y.kind === 'wake') && !x.lines.some((y) => y.kind === 'message'), 15000);
     check(!!fv, 'with Focus view on the wake-up\'s line stays and the other conversation\'s message folds away with the work', await read());

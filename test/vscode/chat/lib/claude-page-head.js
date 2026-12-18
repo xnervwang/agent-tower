@@ -87,7 +87,7 @@ async function run(t) {
     // PH1. The header and its one button.
     check(near(r.head.h, 35), 'the header is 35px high', r.head);
     check(r.buttons.map((b) => [b.id, b.title, b.label]).join() === 'headMarks,Bookmarks,Bookmarks',
-      'Bookmarks alone, as the panel names it: no Session history or New session', r.buttons.map((b) => [b.id, b.title, b.label]));
+      'Bookmarks alone, as the panel names it', r.buttons.map((b) => [b.id, b.title, b.label]));
     for (const b of r.buttons) {
       check(near(b.rect.w, 28) && near(b.rect.h, 28) && near(b.rect.y - r.head.y, 3) && b.radius === '6px', `${b.label}: a 28px square 3px under the header's top, corners of 6px`, b);
       check(!b.codicon && !!b.mark && near(b.mark.w, 16) && near(b.mark.h, 16) && near(b.mark.x - b.rect.x, 6) && near(b.mark.y - b.rect.y, 6) && b.stroke === '1.25px',

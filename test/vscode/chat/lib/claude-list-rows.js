@@ -18,12 +18,12 @@
  *                            reads first, has the time of that message, not of its start
  *   claude-list-bg-parent    a `claude --bg` session started by one of the window's conversations is indented below
  *                            that conversation, with background runs shown
- *   claude-list-other-panel  a conversation that Claude Code's panel has open in another window shows as open in another
- *                            VS Code window, named by that window's folder, with the window icon
+ *   claude-list-other-panel  a conversation that Claude Code's panel has open in another window shows as open in
+ *                            another VS Code window, named by that window's folder, with the window icon
  *   claude-list-data-dir     (runDataDir, in a window of its own) what the engine's storage folders of two VS Code
  *                            profiles kept before the engine first started comes into its folder for the machine, both
  *                            profiles' conversations made in Agent Tower listed as the user's; once merged, a storage
- *                            folder is not merged again, and the window reloaded lists the same
+ *                            folder is not merged again, and after a window reload the list is the same
  *
  * The transcripts, records and ids are made up; each step removes what it writes and puts back the settings it
  * changes.
@@ -42,7 +42,6 @@ const EXT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); 
 const STORAGE = path.join('globalStorage', 'xnervwang.agent-tower', 'claude');
 const line = (o) => `${JSON.stringify(o)}\n`;
 const iso = (ms) => new Date(ms).toISOString();
-/* A session id built from a number and four hex digits. */
 const ID = (n, w = 'abcd') => `${String(n).padStart(8, '0')}-${w}-4ccc-8ddd-${String(n).padStart(12, '0')}`;
 
 /* A conversation's transcript of a message and its reply, as Claude Code 2.1.346 writes it: `head` is what its records
@@ -62,14 +61,15 @@ function kit(t) {
   const written = [];
   const kids = [];
   const k = {
-    /* The project folder Claude Code files the conversations of `cwd` under. */
+    /* The project folder where Claude Code keeps the conversations of `cwd`. */
     async projectOf(cwd) {
       const name = await call(`${EXT} return require(P.join(e.extensionPath, "src", "engines", "claude", "sessions.js")).projectName(arg);`, cwd);
       const dir = path.join(claudeDir, 'projects', name);
       fs.mkdirSync(dir, { recursive: true });
       return dir;
     },
-    /* Writes the transcript of session `id` for folder `cwd`, with modification time `o.mtime`, and returns its path. */
+    /* Writes the transcript of session `id` for folder `cwd`, with modification time `o.mtime`, and returns its
+       path. */
     async write(cwd, id, o) {
       const file = path.join(await k.projectOf(cwd), `${id}.jsonl`);
       fs.writeFileSync(file, transcript(id, cwd, o));
@@ -92,7 +92,6 @@ function kit(t) {
       fs.writeFileSync(file, JSON.stringify({ pid: Number(path.basename(file, '.json')), sessionId: ID(99, 'ffff'), kind: 'interactive', entrypoint: 'cli', cwd: t.folder, status: 'idle' }));
       written.push(file);
     },
-    /* Starts a process that only waits; done() stops it. */
     idle() { const c = cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e9);'], { stdio: 'ignore' }); kids.push(c); return c; },
     sl: null,
     async show() {
@@ -112,8 +111,8 @@ function kit(t) {
       return { source: key[0] || '', id: key[1] || '', title: (r.querySelector('.sl-title') || {}).textContent || '', section: s ? s.dataset.key : '', away: r.dataset.away || '',
         depth: r.style.paddingLeft || '', badges: [...r.querySelectorAll('.sl-badge')].map((b) => b.textContent), time: (r.querySelector('.sl-time') || {}).textContent || '' };
     }).filter((x) => x.source === src && x.section !== 'closed'), SOURCE),
-    /* The rows once `fn(rows)` holds, within `ms`, or the rows read last. Meanwhile the list is asked to read again
-       every 12 s, since the engine caches a repository's working trees for 10 s. */
+    /* Waits up to `ms` for `fn(rows)` to hold and returns those rows, or the last rows read. Meanwhile the list is
+       asked to read again every 12 s, since the engine caches a repository's working trees for 10 s. */
     async wait(fn, ms = 70000) {
       let poked = Date.now();
       const got = await until(async () => {
@@ -123,8 +122,7 @@ function kit(t) {
       }, ms, 500);
       return got || await k.rows().catch(() => []);
     },
-    /* The text of row `id`'s hover box: opens the row's section if it is folded, moves the pointer onto the row and,
-       once the box has been read, off the list again. */
+    /* The text of row `id`'s hover box: opens the row's section if it is folded and moves the pointer onto the row. */
     async hover(id) {
       const row = k.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([SOURCE, id])}']`).first();
       const folded = await row.evaluate((r) => { const s = r.closest('.sl-section'); return s && !s.classList.contains('sl-open') ? s.dataset.key : ''; }).catch(() => '');
@@ -145,8 +143,8 @@ function kit(t) {
   return k;
 }
 
-/* A linked working tree of the repository of `folder` at `tree`, beside it, `folder` made a repository with one commit
-   when it is none: a function that undoes what it made. */
+/* Adds a linked working tree at `tree`, beside `folder`, of the repository of `folder`, first making `folder` a
+   repository with one commit if it is not one, and returns a function that undoes all of it. */
 function linkTree(folder, tree) {
   const git = (...args) => cp.execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args],
     { cwd: folder, stdio: 'pipe', encoding: 'utf8' });
@@ -189,13 +187,13 @@ async function run(t, which) {
         `${which}: a conversation from another working tree of the same repository is in the folder's list with the tree's name ${path.basename(tree)}`,
         { row, ids: rows.map((x) => x.id).slice(0, 20) });
       await shot('claude-list-worktree-01', { features: [which], part: SIDEBAR,
-        expect: `Agent Tower's session list with a Claude Code row "Work in the tree beside" carrying the badge "${path.basename(tree)}", the name of the other working tree it was started in. Not: the row missing.` });
+        expect: `Agent Tower's session list with a Claude Code row "Work in the tree beside" carrying the badge "${path.basename(tree)}", the name of the other working tree it was started in.` });
     }
 
     if (which === 'claude-list-sent-old') {
       const dirs = await k.engineDirs();
       const old = ID(2);
-      /* Its transcript as a `claude -p` run writes one, which is how the engine runs the program. */
+      /* Its transcript as a `claude -p` run writes one. */
       await k.write(t.folder, old, { at: now - 3 * 3600e3, text: 'Made in a chat page long ago', head: { entrypoint: 'sdk-cli', turnOrigin: 'sdk' } });
       /* The engine's record of the conversations made here, with that one and 2000 named after it. */
       const before = new Map();
@@ -239,7 +237,7 @@ async function run(t, which) {
       const rows = await k.wait((r) => r.some((x) => x.id === id));
       const row = rows.find((x) => x.id === id);
       check(!!row && !!row.time.trim() && !/\d+d$/.test(row.time.trim()),
-        `${which}: a conversation whose last message carries a large image has that message's time, minutes ago, not its start three days ago`, row);
+        `${which}: a conversation whose last message carries a large image shows the time of that message, minutes ago, rather than its start three days ago`, row);
       await shot('claude-list-long-tail-01', { features: [which], part: SIDEBAR,
         expect: 'Agent Tower\'s session list with a Claude Code row "Started three days ago" whose time at the right is a few minutes ("2m" or "3m"), not "3d".' });
     }
@@ -299,7 +297,7 @@ async function run(t, which) {
       check(!!row && row.away === 'window', `${which}: a conversation open in Claude Code's panel in another window has the window icon at its end`, row);
       const hover = row ? await k.hover(id) : '';
       check(/Open in another VS Code window/.test(hover) && (`another VS Code window in ${t.folder}`.length > 80 || hover.includes(`another VS Code window in ${t.folder}`)),
-        `${which}: its hover says it is open in another VS Code window, named by its folder`, { hover });
+        `${which}: its hover says it is open in another VS Code window and names that window's folder`, { hover });
       await shot('claude-list-other-panel-01', { features: [which], part: SIDEBAR,
         expect: 'Agent Tower\'s session list with the Claude Code row "Open in the other window" dimmed, with a hollow stripe and a window icon at its end. Not: a terminal icon at its end.' });
     }

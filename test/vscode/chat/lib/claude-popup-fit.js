@@ -262,7 +262,7 @@ async function run(t) {
 
   let side = null;
   let putBack = async () => {};
-  /* New Claude Code conversations start in the mode picked last (api.test.claudeLastMode, where the window has it).
+  /* New Claude Code conversations start in the mode picked last (api.test.claudeLastMode).
      The first page below picks Auto, so the mode saved before the step is restored at the end and a later step starts
      as it would have. */
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
@@ -491,7 +491,7 @@ async function run(t) {
     if (typeof lastWas === 'string') {
       await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
       const now = await ext('return api.test.claudeLastMode();').catch(() => null);
-      check(now === lastWas, `the last picked mode is restored to what it was before the step (${lastWas || 'none'})`, now);
+      check(now === lastWas, `the last picked mode is restored (${lastWas || 'none'})`, now);
     }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* gone */ }
     await sleep(500);

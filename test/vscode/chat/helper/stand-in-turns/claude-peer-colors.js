@@ -6,8 +6,8 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-peer-colors]`, used by the window test
  * of the colours of other conversations' senders (lib/claude-peer-colors.js). It answers PEERS.done, then writes into
- * the transcript, after its own records and as Claude Code keeps such turns, messages Agent Tower passed on from three
- * other conversations (two from the first of them) and one message a supervisor sent, each answered with one line.
+ * the transcript messages Agent Tower passed on from three other conversations (two from the first of them) and one
+ * message a supervisor sent, each answered with one line.
  * These turns show up when the conversation is redrawn from its transcript. `[turn:claude-peer-colors] long` writes a
  * long conversation instead: the first two senders, then PEERS.filler short turns from the user, then the third sender
  * and the first one again. On a page that first draws only its latest turns, the last two of these messages show, and

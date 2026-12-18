@@ -105,7 +105,7 @@ async function steps(t, reloaded) {
   return c;
 }
 
-/* In the page: presses Show older messages if there is one, and returns whether there was. */
+/* In the page: presses Show older messages. */
 function older() {
   const b = [...document.querySelectorAll('#log button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /Show older messages/.test(x.textContent || '')));
   if (b) b.click();

@@ -12,9 +12,9 @@
  * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
  * check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read, the
  * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
- * icon table word for word. In Dark 2026, a file written outside VS Code once the @ list has been read is in the list
- * within 10 seconds, and gone from it within 10 seconds once deleted, well before the 30 seconds the extension keeps a
- * list it read (chat/src/host/file-search.js).
+ * icon table word for word. In Dark 2026, a file written outside VS Code after the @ list has been read comes into
+ * the list, and leaves it once deleted, each within 10 seconds, well before the 30 seconds the extension keeps a list
+ * it read (chat/src/host/file-search.js).
  * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
  * step may leave at Auto; with none used last it starts in Auto once its channel's program has listed a model that runs
  * auto mode (src/engines/claude/index.js autoByDefault), which an earlier step's program on the same channel name may
@@ -35,7 +35,6 @@ const NEAR = 0.5;
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
 const FOLDER = 'glyph-folder';
 const FILE = 'glyph-file.txt';
-/* The file written after the @ list has been read. */
 const LATER = 'glyph-later.txt';
 /* The panel's icon table (webview/index.js of Claude Code 2.1.347), the parts each drawing must hold. */
 const OFFICIAL = Object.freeze({
@@ -192,8 +191,8 @@ async function look(t) {
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
       /* The @ list: a folder's row and a file's row. Until VS Code's file watcher reports the folder this step wrote, a
-         moment after the write, the @ list may still show what an earlier step read, so retyped() types "@glyph" again,
-         whether the list is open or closed, empty or not, until the rows show. */
+         moment after the write, the @ list may still show what an earlier step read, so retyped() types "@glyph" again
+         until the rows show. */
       const retyped = (fn, ms) => until(async () => {
         const x = await c.f.evaluate(readFiles);
         if (x.open && fn(x)) return x;

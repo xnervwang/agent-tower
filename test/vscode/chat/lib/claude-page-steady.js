@@ -10,7 +10,7 @@
  * in through the page's own form): the left and right edges of the log (#log) and of the box (#composer), what
  * document.scrollingElement reports (scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight),
  * innerWidth and documentElement.clientWidth, the width the page keeps for the log's scrollbar (--sb), the width of the
- * part the log's layout queries (#middle) and the page's side room (--page-side). Each edge moves by no more than a
+ * part the log's layout queries (#middle) and the page's side margin (--page-side). Each edge moves by no more than a
  * page pixel (in a zoomed-out window, where a screen pixel is larger, by no more than one screen pixel) and both
  * scroll offsets stay 0. On a frame where anything moved or the page could be scrolled, the elements that reach past
  * the page's frame (selector and box) are kept with the reading and printed, which names the cause.
@@ -19,15 +19,16 @@
  * a reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
  * announces, which the working line shows with a note under it until the retry starts; on the others the working line
  * standing while the turn goes on), the turn ending, and the page at rest again. Then, still read on every frame, two
- * elements are put past the page's right and bottom edges, as a part that reaches past the frame for a while makes room
- * to scroll, and scrolled into view with scrollIntoView() and focus(); then they are removed. The page stays put
+ * elements are put past the page's right and bottom edges, which gives the page room to scroll the way any part
+ * sticking out of the frame for a while would, and scrolled into view with scrollIntoView() and focus(); then they
+ * are removed. The page stays put
  * through that too: nothing past its frame makes it narrower or scrolls it. Each page is read at 393 pixels wide and at
  * the editor area's width, in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
  *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn the one
  *                          lib/cx-composer-steady.js drives
- *   opencode-page-steady   an OpenCode page on the fake backend, its turn a played script (lib/opencode-turns.js)
+ *   opencode-page-steady   an OpenCode page on the fake backend, its turn played from a script (lib/opencode-turns.js)
  * The theme, the layout and the channel settings go back as they were, and the tab closes.
  */
 const fs = require('fs');
@@ -54,18 +55,18 @@ const AFTER_MS = 3000;
 const RUNNING_MS = 1200;
 const RETRY_MS = 1000;
 const STATUS_MS = RETRY_MS + 2000 + 800;
-/* The phases while pushPast()'s elements are past the frame and just after they are removed, judged separately. */
+/* The phases while pushPast()'s elements are past the frame and just after they are removed. */
 const PAST = Object.freeze(['past the frame', 'taken away']);
 /* The words of a reply, and how many words each delta of an OpenCode reply brings: four at a time keeps the OpenCode
-   turn's played script, which is sent as the message's words, short. */
+   turn's played script short. */
 const WORDS = 60;
 const OC_WORDS = 4;
 
 /* ---- read in the page ---- */
 
 /*
- * Starts reading the page on every frame: a 1px probe off the page changes its width on each animation frame, and its
- * ResizeObserver, which runs after the frame's layout and before it is painted, reads the page as that frame draws it.
+ * Starts reading the page on every frame. A 1px probe off the page changes its width on each animation frame, and its
+ * ResizeObserver runs after layout and before paint, so each reading sees the frame as it is drawn.
  * The probe is fixed in place, outside the area the page can scroll. Each reading is kept with the phase the step last
  * named (window.__pageSteady.phase). The first reading is the one the others are measured from; where a reading's
  * edges are off it by more than `tol` pixels, or the page scrolls or could scroll, what reaches past the page's frame
@@ -149,7 +150,8 @@ function phaseIs(name) {
   st.phase = name;
   return st.samples.length;
 }
-/* Stops reading and returns the readings, the ones kept with what reached past the frame, and the tolerance. */
+/* Stops reading and returns every reading, the readings kept together with what reached past the frame, and the
+   tolerance. */
 function stopSteady() {
   const st = window.__pageSteady;
   if (!st) return null;
@@ -305,7 +307,7 @@ async function eachPage(t, d, name) {
     await setTheme(theme);
     await d.again();
     const themed = await until(() => d.f().evaluate((c) => (document.body.classList.contains(c) ? true : null), kind).catch(() => null), 15000);
-    if (!check(!!themed, `${name}: the page takes ${theme}`)) continue;
+    if (!check(!!themed, `${name}: the page is in ${theme}`)) continue;
     for (const want of WIDTHS) {
       const w = await widthTo(want);
       await d.again();
@@ -337,7 +339,7 @@ async function eachPage(t, d, name) {
       await d.f().evaluate(takePast).catch(() => {});
       await sleep(500);
       const got = await d.f().evaluate(stopSteady).catch(() => null);
-      check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (at rest, running, a reply streaming, the status line, ended, at rest again)`, phases);
+      check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through all its phases`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
       check(pushed, `${label}: two elements are put past the page's right and bottom edges and brought into view`);
@@ -352,7 +354,7 @@ async function putBack(call, was) {
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 const themeNow = (call) => call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
-/* Waits for page `f()` to show turn status `test` ('busy' or 'idle'); true once it does. */
+/* Waits until page `f()` shows the turn status `test` ('busy' or 'idle'), and returns whether it did. */
 const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) => {
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
@@ -389,7 +391,7 @@ async function run(t) {
         return statusIs(until, () => c.f, 'idle');
       },
       shot: (label) => shot('claude-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `A Claude Code chat tab (${label}) after a turn: your message "Hold steady, turn 1", then the reply's rows of words such as "word0 word1", ending with "done-m1.", and the empty message box under them; the log and the box start at the page's left margin and nothing is cut off at the page's right edge.` }),
+        expect: `A Claude Code chat tab (${label}) after a turn: your message "Hold steady, turn 1", then the reply's lines of text such as "word0 word1", ending with "done-m1.", and the empty message box under them; the log and the box start at the page's left margin and nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'claude-page-steady');
   } finally {
@@ -448,7 +450,7 @@ async function runCodex(t) {
         return statusIs(until, () => f, 'idle');
       },
       shot: (label) => shot('cx-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `A Codex chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
+        expect: `A Codex chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'cx-page-steady');
   } finally {
@@ -485,7 +487,7 @@ async function runOpenCode(t) {
         return statusIs(until, () => c.f, 'idle');
       },
       shot: (label) => shot('opencode-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
+        expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'opencode-page-steady');
   } finally {

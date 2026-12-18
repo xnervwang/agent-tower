@@ -20,9 +20,8 @@
  *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
  * Lengths within half a pixel; colours as the theme's tokens resolve on the card. Each width is laid out once the
- * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js). In a window
- * drawn at another scale the page's width changes a screen pixel at a time, so any width within a screen pixel of the
- * one asked counts as it. The theme, the layout, the side bar and the tabs are put back, and the request is declined.
+ * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js). The theme, the
+ * layout, the side bar and the tabs are put back, and the request is declined.
  */
 const fs = require('fs');
 const path = require('path');

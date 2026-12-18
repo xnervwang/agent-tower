@@ -6,7 +6,7 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-own-rows]`, used by the window test of
  * the rows Claude Code's panel gives its own labels (lib/claude-own-rows.js). It answers LINES.done, then writes into
- * the transcript, after its own records and as Claude Code keeps them:
+ * the transcript:
  *   - a /cost typed in a message, its figures on two lines, and a /model with the model it set;
  *   - a turn with a todo list, an MCP call that returns JSON, two wake-ups (one result gives the time, the other does
  *     not), a recurring job, and a command auto mode refused;
@@ -71,7 +71,7 @@ function play(ctx) {
   const result = (id, content, { error = false, account, more = {} } = {}) => user([{ type: 'tool_result', tool_use_id: id, content, is_error: error }],
     { ...(account !== undefined ? { toolUseResult: account } : {}), ...more });
 
-  /* A /cost and a /model typed as messages, each followed by a record of what the program printed. */
+  /* A /cost and a /model typed as messages. */
   user('<command-name>/cost</command-name>\n            <command-message>cost</command-message>\n            <command-args></command-args>');
   user(`<local-command-stdout>${LINES.cost}</local-command-stdout>`);
   user('<command-name>/model</command-name>\n            <command-message>model</command-message>\n            <command-args>sonnet</command-args>');
@@ -116,7 +116,7 @@ function play(ctx) {
     content: `UserPromptSubmit operation blocked by hook:\n- [python3 check-prompt.py]: ${LINES.hookReason}\n\n\nOriginal prompt: ${LINES.blockedPrompt}`,
     promptSubmitEnding: { ending: { kind: 'blocked_by_hook', reason: `- [python3 check-prompt.py]: ${LINES.hookReason}` }, promptKept: false } });
 
-  /* A subagent started in the background; an hour later the program reports it as not finished. */
+  /* A subagent started in the background. */
   user(LINES.bgAsk);
   const agent = call('Agent', { description: LINES.bgTitle, prompt: 'Read notes/save.js.', subagent_type: 'general-purpose', run_in_background: true });
   result(agent, 'Async agent launched successfully.\nagentId: a9f8e7 (internal ID)', { account: { status: 'async_launched', agentId: 'a9f8e7', isAsync: true, description: LINES.bgTitle } });

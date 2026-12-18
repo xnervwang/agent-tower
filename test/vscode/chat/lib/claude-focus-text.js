@@ -7,14 +7,12 @@
  * Focus view with a long reply between two runs of calls, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js and the turn helper/stand-in-turns/claude-focus-text.js), with the conversation's
  * transcript and agentTower.chat.runInBackground off, so that a reload opens the conversation again from its
- * transcript. The turn makes four calls (two commands, an MCP tool and a write), writes a reply of several
- * paragraphs, runs one more command and ends with a short line. As the Claude Code panel folds each run of calls
- * between two texts into a row of its own, Focus view shows, from the top: your message, a line for the first four
- * calls, the whole reply, a line for the one command after it, and the last line; no line is over your message, and a
- * click on the second line shows that command alone. It is read while the last command runs (the turn waits at a gate,
- * t7-bg-kit.js), once the turn has ended, and after the window reloads. The same holds when a background command's
- * notice comes between the turns, before your message. With Focus view off the log shows every call and no line. The
- * settings go back as they were.
+ * transcript. As the Claude Code panel folds each run of calls between two texts into a row of its own, Focus view
+ * shows, from the top: your message, a line for the first four calls, the whole reply, a line for the one command
+ * after it, and the last line; no line is over your message, and a click on the second line shows that command alone.
+ * It is read while the last command runs (the turn waits at a gate, t7-bg-kit.js), once the turn has ended, and after
+ * the window reloads. The same holds when a background command's notice comes between the turns, before your message.
+ * With Focus view off the log shows every call and no line. The settings go back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +24,7 @@ const ASK_AGAIN = 'Check the retries once more.';
 const PARAGRAPHS = FOCUS.report.split('\n\n');
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
-/* In the page: whether Focus view is on, the page's state and the log's rows that show, in order, each with its kind
+/* In the page: whether Focus view is on, the page's state and the log's visible rows in order, each with its kind
    ('user', 'line' for Focus view's line, 'end' for its Collapse row, 'bg' for Run in background, 'reply', 'tool',
    'notice', 'reasoning' or 'other' with its class names), its words and, for a line, whether it is open; the working
    line and the queued messages at the log's end left out. */
@@ -106,9 +104,9 @@ async function steps(t, reloaded) {
   const toggle = () => call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   const open = (n) => c.f.evaluate(clickLine, n);
 
-  /* The turn of `ask`, gate `gate`: read while its last command runs, at the gate, then once it has ended; whether it
-     ended. It waits on the turn's state as the page reports it, not on the layout, so that a wrong layout is still read
-     and reported. */
+  /* Plays the turn of `ask` with gate `gate`, reads the page while its last command waits at the gate and again once
+     the turn has ended, and returns whether it ended. It waits on the turn's state as the page reports it, not on the
+     layout, so that a wrong layout is still read and reported. */
   const turn = async (tag, ask, gate) => {
     await c.send(`[turn:claude-focus-text] gate=${gate} ${ask}`);
     const atGate = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes(PARAGRAPHS[3].slice(0, 60)) ? s : null; }, 30000, 200);
@@ -122,7 +120,7 @@ async function steps(t, reloaded) {
     const idle = await c.ended(FOCUS.done, 30000);
     check(!!idle, `${tag}: the turn ends with "${FOCUS.done}"`, await c.state().catch(() => null));
     const ended = idle ? await when((r) => laidOut(r, ask, true).ok, 10000) : null;
-    check(!!ended, `${tag}: once the turn ends, the message, a line, the whole reply, a line and the last line "${FOCUS.done}", from the top, with no line above the message`, laidOut(await read(), ask, true));
+    check(!!ended, `${tag}: once the turn ends, Focus view shows from the top the message, a line, the whole reply, a line and the last line "${FOCUS.done}", with no line above the message`, laidOut(await read(), ask, true));
     return !!idle;
   };
 
@@ -164,7 +162,7 @@ async function steps(t, reloaded) {
     await toggle();
     await when((r) => r.focus && laidOut(r, ASK, true).ok, 15000);
 
-    // FT3. A background command's notice comes between the turns, before the next message.
+    // FT3. A background command's notice between the turns.
     await c.send('[turn:claude-focus-text] notice');
     const noticed = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.includes(FOCUS.started) ? s : null; }, 30000, 300);
     check(!!noticed, 'the short turn before the notice ends', await c.state().catch(() => null));

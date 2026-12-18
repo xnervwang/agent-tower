@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Opening an old Claude Code conversation that left work running outside its program, for test/vscode/chat/run.js on
- * the fake backend, on the stand-in claude program (helper/claude-stand-in.js), whose log says each message its program
- * was sent.
+ * the fake backend and the stand-in claude program (helper/claude-stand-in.js), whose log records each message its
+ * program was sent.
  *
  * O1. Old conversations of every kind are written into the window's Claude Code folder as Claude Code 2.1.351 keeps
  *     them: one that started a `claude --bg` session which finished days ago (its record's times as Claude Code writes
@@ -35,10 +35,11 @@ const { ENDS } = require('../helper/stand-in-turns/t7-bg-ends');
 const { TURN } = require('../helper/claude-stand-in');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-/* The first words of every notice the engine sends a conversation (src/engines/claude/notices.js NOTICE_HEAD). */
+/* The first words of every notice the engine sends to a conversation (src/engines/claude/notices.js NOTICE_HEAD). */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const LIVE_ASK = '[turn:t7-bg-ends] Start a worker on the changelog and a background session on the docs.';
-/* Longer than the engine waits before it reports what ended and reads a session's record again (BATCH_QUIET_MS, 15 s). */
+/* Longer than the engine waits before it reports what ended and reads a session's record again
+   (BATCH_QUIET_MS, 15 s). */
 const SETTLE_MS = 40000;
 const DAY = 24 * 3600e3;
 const VERSION = '2.1.351';
@@ -48,7 +49,7 @@ const projectName = (cwd) => String(cwd).replace(/[^a-zA-Z0-9]/g, '-');
 const hex = (n, w) => n.toString(16).padStart(w, '0');
 
 /*
- * The kinds of old conversation, each with what its transcript started and its session's record, `at` being when the
+ * The kinds of old conversation, each with the work its transcript started and its session record; `at` is when the
  * conversation is opened. `live` gives the session a running process on this machine.
  */
 const KINDS = Object.freeze([
@@ -82,7 +83,7 @@ const jobOf = (s, k) => `b1d0${hex(s, 2)}${hex(k, 2)}`;
 const resultOf = (job) => `Background session ${job} checked 42 links and found none broken.`;
 
 /* The transcript of an old conversation of kind `k` started in `cwd`: a prompt, the call it made and its result, and
-   a closing reply, days ago. */
+   a closing reply, all days ago. */
 function transcriptOf(k, { sessionId, job, cwd, at }) {
   let parent = null;
   let n = 0;
@@ -176,13 +177,14 @@ async function run(t) {
     const tab = await until(async () => ((await tabs()) || []).some((x) => x.id === id && x.active) || null, 30000, 200);
     return !!tab && !!(await until(() => pageOf(id), 30000, 300));
   };
-  /* What the page of conversation `id` shows, brought to the front. */
+  /* Brings the page of conversation `id` to the front and reads what it shows. */
   const shown = async (id) => {
     if (!await open(id)) return null;
     const f = await pageOf(id);
     return f ? f.evaluate(readLog).catch(() => null) : null;
   };
-  /* Writes conversation `k` of set `s`: its transcript, its session's record and, for a live one, its process. */
+  /* Writes conversation `k` of set `s`: its transcript and its session record, and for a live one starts its
+     process. */
   const write = (s, ki) => {
     const k = KINDS[ki];
     const sessionId = sessionOf(s, ki), job = jobOf(s, ki), at = Date.now();
@@ -219,7 +221,7 @@ async function run(t) {
       await call('await vscode.workspace.getConfiguration().update("agentTower.tokenMode", arg, vscode.ConfigurationTarget.Global); return true;', 'all');
       await setting('agentTower.chat.claude.detachedEndNotices', true);
       observed.corpus = { picks, opened: [], reopened: [] };
-      check(picks.length === 2, 'old-bg-open corpus: the corpus has two conversations of the bg-job shape in the window\'s folder', picks);
+      check(picks.length === 2, 'old-bg-open corpus: the window\'s folder has two bg-job conversations from the corpus', picks);
       for (const round of ['opened', 'reopened']) {
         if (round === 'reopened') { await closeAll(); await reload(); await until(() => call('return true;').catch(() => null), 60000, 500); }
         for (const c of picks) await open(c.sessionId);
@@ -289,7 +291,7 @@ async function run(t) {
     }
     keep();
 
-    // O3. A session started while the conversation is open ends: one notice, and no second one later.
+    // O3. A session started while the conversation is open ends.
     await closeAll();
     const live = await kit.conversation(t, 'old-bg-live');
     if (!live) return;
@@ -306,7 +308,7 @@ async function run(t) {
         { told: told(), received: live.received() });
       await until(async () => { const s = await live.f.evaluate(readLog).catch(() => null); return s && s.status === 'idle' ? s : null; }, 120000, 500);
       await shot('claude-old-bg-open-02-told-once', { features: ['claude-old-bg-open'], part: kit.EDITOR,
-        expect: `A Claude Code chat tab: the message that started the session and its turn, closing "${ENDS.closing}", then once only the background job's message that says the session failed ("${ENDS.session.error}") and the turn it began. Not: that message twice.` });
+        expect: `A Claude Code chat tab: the message that started the session and its turn, closing "${ENDS.closing}", then once only the background job's message that says the session failed ("${ENDS.session.error}") and the turn it began.` });
       await sleep(SETTLE_MS);
       const later = told().length;
       await reload();
