@@ -129,6 +129,6 @@ test('codex-chrome.js: the row is fitted again from none whenever its width or i
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
   assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
   assert.match(OWN, /new ResizeObserver\(\(\) => \{ if \(row\.clientWidth !== width\) \{ width = row\.clientWidth; later\(\); \} \}\)\.observe\(row\);/);
-  assert.match(OWN, /new MutationObserver\(later\)\.observe\(row, \{ subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: \['hidden', 'class', 'style'\] \}\);/,
-    'not on data-cx-icons, which it sets');
+  assert.match(OWN, /new MutationObserver\(fitWords\)\.observe\(row, \{ subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: \['hidden', 'class', 'style'\] \}\);/,
+    'at once, in the observer\'s microtask; not on data-cx-icons, which it sets');
 });

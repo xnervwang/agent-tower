@@ -198,8 +198,8 @@ test("codex-chrome.js: the row stays on one line only while its groups keep the 
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
   assert.match(OWN, /rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : keep\); \}, has\);/,
     'only the one-line layout keeps the 8px: with the line under it the row is Codex\'s own');
-  assert.match(OWN, /const keep = !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/,
-    'the 8px, but none while the models load, when the loading bar gives up its room instead (codex-model-pill-first-frame.test.js)');
+  assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/,
+    'the 8px, but none while the models load and the name is not known, when the loading bar gives up its room instead (codex-model-pill-first-frame.test.js)');
   /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
      Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), and 410.7px with the
      line under it. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button

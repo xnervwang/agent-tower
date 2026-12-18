@@ -2555,38 +2555,86 @@
       const turnOff = (on) => {
         if (on) { if (row.dataset.turnOff === undefined) row.dataset.turnOff = ''; } else if (row.dataset.turnOff !== undefined) delete row.dataset.turnOff;
       };
+      /* While Codex's models load, the row is laid out for the name the pill shows once they come, where the page knows
+         the conversation's model already (dataset.current, which chat.js sets from the head before the list comes):
+         Codex's composer names a model as its id is written (shortName), with the effort after it. For the layout the
+         loading bar is given that name's width in the page's font (#tools data-cx-guess with the rule of `guessSheet`),
+         and the bar then takes the room the layout leaves it (codex-chrome.css). Laid out for the bar's own width, the
+         row would go on to a second line and back, or on to one line and back to two, as the name came. The width is
+         set in a sheet of the page's own and the row marked by an attribute no observer here hears, so that laying the
+         row out so changes nothing that would lay it out again. */
+      let guessSheet = null;
+      try {
+        if (typeof CSSStyleSheet === 'function' && Array.isArray(document.adoptedStyleSheets)) {
+          guessSheet = new CSSStyleSheet();
+          guessSheet.replaceSync('body.cx-chrome #tools[data-cx-guess] #model .cx-model-shimmer {}');
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, guessSheet];
+        }
+      } catch (_) { guessSheet = null; }
+      let ruler = null;
+      const guessWidth = () => {
+        if (!guessSheet || !model || model.dataset.cxModelState !== 'loading') return 0;
+        const bare = String(model.dataset.current || '').split('/').pop();
+        if (!bare) return 0;
+        const w = modelWords(bare, { name: bare }, typeof deps.effort === 'function' ? deps.effort() : '');
+        const words = w.effort ? `${w.model} ${w.effort}` : w.model;
+        if (!ruler) { const c = document.createElement('canvas'); ruler = c.getContext ? c.getContext('2d') : null; }
+        if (!ruler || !words) return 0;
+        const c = getComputedStyle(model);
+        ruler.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+        return Math.ceil(ruler.measureText(words).width);
+      };
+      const guessAt = (w) => {
+        const rule = guessSheet.cssRules[0];
+        if (w) {
+          rule.style.setProperty('flex', 'none', 'important');
+          rule.style.setProperty('width', `${w}px`, 'important');
+          if (row.dataset.cxGuess === undefined) row.dataset.cxGuess = '';
+        } else {
+          rule.style.removeProperty('flex');
+          rule.style.removeProperty('width');
+          if (row.dataset.cxGuess !== undefined) delete row.dataset.cxGuess;
+        }
+      };
       let queued = false;
       const fitWords = () => {
         queued = false;
         mark([]);
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
-        mapOff(false);
-        turnOff(false);
-        const hold = shownEl(bg) && !bg.classList.contains('solo') && !bg.open && !bg.contains(document.activeElement);
-        const passing = hold && bg.hasAttribute('data-turn-only');
-        const longer = hold && !passing && !!bg.querySelector(':scope > summary > .cx-pill-own');
-        if (passing) mapOff(true);
-        if (longer) turnOff(true);
-        const has = (w) => shownEl(wordsOf[w]());
-        const failed = !!model && model.dataset.cxModelState === 'failed';
-        /* While the models load, the pill's loading bar gives up its room before anything else (codex-chrome.css), and
-           the row keeps no room between its two parts for it: the bar is wider than most models' names, and the row
-           would take a second line for the moment the models load and give it up once the name came. */
-        const keep = !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
-        let fits = () => rowFits(false);
-        if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
-        else {
-          const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : keep); }, has);
-          markLine(got.line);
-          mark(got.off);
-          fits = () => rowFits(true, got.line ? 0 : keep);
+        const guess = guessWidth();
+        if (guess) guessAt(guess);
+        try {
+          mapOff(false);
+          turnOff(false);
+          const hold = shownEl(bg) && !bg.classList.contains('solo') && !bg.open && !bg.contains(document.activeElement);
+          const passing = hold && bg.hasAttribute('data-turn-only');
+          const longer = hold && !passing && !!bg.querySelector(':scope > summary > .cx-pill-own');
+          if (passing) mapOff(true);
+          if (longer) turnOff(true);
+          const has = (w) => shownEl(wordsOf[w]());
+          const failed = !!model && model.dataset.cxModelState === 'failed';
+          /* While the models load and the model's name is not known, the pill's loading bar gives up its room before
+             anything else (codex-chrome.css), and the row keeps no room between its two parts for it: the bar is wider
+             than most models' names, and the row would take a second line for the moment the models load and give it up
+             once the name came. Laid out for the name (`guess`), the row keeps the room it keeps beside the name. */
+          const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
+          let fits = () => rowFits(false);
+          if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
+          else {
+            const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : keep); }, has);
+            markLine(got.line);
+            mark(got.off);
+            fits = () => rowFits(true, got.line ? 0 : keep);
+          }
+          if (!passing && !longer) return;
+          const put = passing ? mapOff : turnOff;
+          const high = row.getBoundingClientRect().height;
+          put(false);
+          if (row.getBoundingClientRect().height > high + 0.5 || !fits()) put(true);
+        } finally {
+          if (guess) guessAt(0);
         }
-        if (!passing && !longer) return;
-        const put = passing ? mapOff : turnOff;
-        const high = row.getBoundingClientRect().height;
-        put(false);
-        if (row.getBoundingClientRect().height > high + 0.5 || !fits()) put(true);
       };
       const later = () => {
         if (queued) return;
@@ -2600,9 +2648,13 @@
          the new width only once the frame has been laid out with the old width's marks, and the row would be drawn so
          for that frame (a part squeezed, or a line too many) before it is laid out again on the next. */
       window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
-      /* Its parts shown or hidden, their words and classes; not data-cx-icons, which this sets. */
+      /* Its parts shown or hidden, their words and classes; not the marks this sets (data-cx-icons, data-cx-line,
+         data-map-off, data-turn-off, data-cx-guess). The row is laid out at once, in the microtask after the change, as
+         composer-fit.js fits the narrow box's row: laid out in an animation frame, it would come a frame late where the
+         change is made while the page draws in one, as chat.js shows the sub-agent filter there, and for that frame a
+         part would be squeezed or the row a line too many. */
       if (typeof MutationObserver === 'function') {
-        new MutationObserver(later).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+        new MutationObserver(fitWords).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
       }
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(later, () => {});
       later();
