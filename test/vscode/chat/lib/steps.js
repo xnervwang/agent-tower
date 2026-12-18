@@ -81,6 +81,7 @@ const NEEDS = {
   't7-bg-map': [],
   't7-bg-ends': [],
   'claude-old-bg-open': [],
+  'claude-long-open': [],
   't7-bg-focus': [],
   'focus-per-conversation': [],
   'claude-focus-kept': [],
