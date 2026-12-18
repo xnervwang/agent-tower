@@ -440,36 +440,53 @@ function createEngine(ctx = {}) {
     /* A part's sessionInfo() may answer with a Promise, for a row whose fields it has to read first: the listing
        waits for those a little (ROW_FIELDS_WAIT_MS) and goes on without the ones that take longer. */
     const later = [];
-    const listed = rows.map(({ info, thread: t }) => {
+    const fieldsOf = (info, t) => {
+      const reads = [];
+      for (const more of each('sessionInfo', info, t)) {
+        if (more && typeof more.then === 'function') reads.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
+        else Object.assign(info, more || {});
+      }
+      return reads;
+    };
+    /* Whether a row belongs to the window whose folders opts.folders are (session-list.js inWindow): the parts read
+       nothing for the rows of other folders, such as the newest conversations of the machine the list asks Codex for,
+       and the listing leaves them out. */
+    const inWindow = typeof part.listing.inWindow === 'function' ? (cwd) => part.listing.inWindow(cwd, opts) : () => true;
+    for (const { info, thread: t } of rows) {
       noteModel(info.id, t && t.model);
       /* One whose listed folder is gone may have gone on in another: its folder now, from the open conversation or
          Codex's thread/read. */
       const from = info.cwd;
+      let reading = null;
       if (folderGone(from)) {
         const live = open.get(info.id);
         const known = folderNow.get(String(info.id));
         if (live && live.cwd) info.cwd = realPath(live.cwd);
         else if (known && known.from === from) { if (known.cwd) info.cwd = known.cwd; }
         else {
-          later.push(s.request('thread/read', { threadId: info.id, includeTurns: false }).then((r) => {
+          reading = s.request('thread/read', { threadId: info.id, includeTurns: false }).then((r) => {
             const cwd = r && r.thread && typeof r.thread.cwd === 'string' && r.thread.cwd ? realPath(r.thread.cwd) : '';
             folderNow.set(String(info.id), { from, cwd });
             if (cwd) info.cwd = cwd;
-          }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); }));
+          }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); });
         }
       }
-      for (const more of each('sessionInfo', info, t)) {
-        if (more && typeof more.then === 'function') later.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
-        else Object.assign(info, more || {});
+      if (inWindow(info.cwd)) {
+        if (reading) later.push(reading);
+        later.push(...fieldsOf(info, t));
+      } else if (reading) {
+        /* Its folder now may be the window's: read for it once that is known. */
+        later.push(reading.then(() => (inWindow(info.cwd) ? Promise.all(fieldsOf(info, t)) : null)));
       }
-      return info;
-    });
+    }
     if (later.length) {
       let timer = null;
       await Promise.race([Promise.all(later), new Promise((r) => { timer = setTimeout(r, Number.isFinite(ctx.rowFieldsWaitMs) ? ctx.rowFieldsWaitMs : ROW_FIELDS_WAIT_MS); })]);
       clearTimeout(timer);
     }
-    return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
+    const given = rows.filter(({ info }) => inWindow(info.cwd));
+    if (typeof part.listing.listed === 'function') part.listing.listed(given);
+    return given.map(({ info }) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
   }
 
   /*
@@ -1577,7 +1594,15 @@ function createEngine(ctx = {}) {
       await Promise.all([...all.map((e) => e.ready.then((h) => h.stop(), () => {})), ...old.map((h) => Promise.resolve(h.stop()).catch(() => {}))]);
     },
   };
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
+  /* The folder conversation `id`, listed in `from`, which is gone, goes on in as the engine knows it now (listWith): the
+     open conversation's, else the one thread/read gave for that listed folder; '' when not known yet. */
+  const folderOf = (id, from) => {
+    const live = open.get(String(id));
+    if (live && live.cwd) return realPath(live.cwd);
+    const known = folderNow.get(String(id));
+    return known && known.from === from && known.cwd ? known.cwd : '';
+  };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

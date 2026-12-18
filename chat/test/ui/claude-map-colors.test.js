@@ -68,12 +68,12 @@ test('a row\'s dot, a title\'s in details and a count\'s, while it runs, is the 
   assert.equal(at(`${NOT_CODEX} .map-dialog`)['--map-working-mark'], 'var(--vscode-progressBar-background)', "an OpenCode page's: a running call's dot");
   assert.equal(at('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog')['--map-working-mark'],
     'rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1)', "a Claude Code page's: its edge mixed with the faint light");
-  assert.equal(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#d97757', 'Claude\'s orange in high contrast');
-  assert.equal(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#c6613f', 'its clay in high contrast light');
+  assert.equal(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#ff8a5b', 'the icon\'s orange in high contrast');
+  assert.equal(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#c35422', 'its deeper orange in high contrast light');
   assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-edge'], of(CHAT, 'body.vscode-light[data-agent="Claude Code"]')['--cc-edge']],
-    ['var(--cc-orange)', 'var(--cc-clay)'], 'the edge: orange, clay in a light theme');
-  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-orange'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']],
-    ['#d97757', '#c6613f']);
+    ['var(--cc-mark)', 'var(--cc-clay)'], "the edge: the icon's orange, its deeper orange in a light theme");
+  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-mark'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']],
+    ['#ff8a5b', '#c35422']);
 });
 
 test("a row's figures end the mark's size and 10px from its edge, its chevron 7px from the edge in the dialog's quiet ink", () => {

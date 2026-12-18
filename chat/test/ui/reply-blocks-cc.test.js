@@ -113,14 +113,14 @@ test("a narrow message box on every agent's page puts the model over its buttons
 });
 
 test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange, an OpenCode page's in OpenCode's blue; high contrast keeps the theme's", () => {
-  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-mark: #ff8a5b;\n\s*--cc-clay: #c35422;\n\s*--cc-ivory: #faf9f5;/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
   assert.match(CSS, /\n#composer \{\n(\s*--[\w-]+: [^\n]+;\n)*\s*--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, 'the focused box\'s edge is the page\'s Claude edge, else the theme\'s accent');
   assert.match(CSS, /\n#composer:focus-within \{\n\s*border-color: var\(--box-mode\);\n\}/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \{\n\s*--oc-blue: #5aa9ff;\n\s*--oc-deep: #3f94ed;\n\s*--cc-edge: var\(--oc-blue\);/,
     'an OpenCode page\'s edge is the blue of Agent Tower\'s mark');
-  assert.match(CSS, /\nbody\.vscode-light\[data-agent="OpenCode"\] \{\n\s*--cc-edge: var\(--oc-deep\);/);
+  assert.match(CSS, /\nbody\.vscode-light\[data-agent="OpenCode"\] \{\n\s*--oc-deep: #2a78cc;\n\s*--cc-edge: var\(--oc-deep\);/, 'a deeper blue in a light theme, which reads on a pale page');
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--oc-deep\);\n\s*color: #ffffff;\n\}/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
   assert.match(CSS, /\nbody\.vscode-high-contrast\[data-agent="OpenCode"\] #stop \{\n\s*--oc-deep: #3f94ed;\n\s*background: var\(--oc-deep\);/);
@@ -155,7 +155,7 @@ test("a running call on every agent's page has no word and Run in background is 
   assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';/);
   assert.doesNotMatch(PAGE, /item\.state === 'running' && AGENT !== 'Codex'/, 'a Codex page\'s too');
   assert.match(CSS, /\nbody \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
-  assert.match(CSS, /\nbody\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #d97757;\n\s*box-shadow: 0 0 0 2\.5px rgb\(217 119 87 \/ 0\.35\);/);
+  assert.match(CSS, /\nbody\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #ff8a5b;\n\s*box-shadow: 0 0 0 2\.5px rgb\(255 138 91 \/ 0\.35\);/);
 });
 
 test("a command's box on every agent's page parts the command from its output with a line, and your next message starts 37px under an open box", () => {

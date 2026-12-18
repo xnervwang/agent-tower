@@ -7008,9 +7008,13 @@
      left; the timer stops once the question is settled. */
   function paintSelfAnswer(entry, item) {
     if (item.blocking !== false) return;
+    /* A row of the question's own, over the form or over the box the card keeps the form in (a Codex question's card
+       does, ccAskCard). */
     if (!entry.selfLine) {
       entry.selfLine = el('div', 'q-self');
-      entry.el.insertBefore(entry.selfLine, entry.form);
+      let at = entry.form;
+      while (at.parentNode && at.parentNode !== entry.el) at = at.parentNode;
+      if (at.parentNode === entry.el) entry.el.insertBefore(entry.selfLine, at); else entry.form.before(entry.selfLine);
     }
     const stop = () => { clearInterval(entry.selfTimer); entry.selfTimer = 0; };
     const paint = () => {

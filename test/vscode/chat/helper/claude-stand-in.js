@@ -106,7 +106,13 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 function main() {
   const args = process.argv.slice(2);
-  const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? String(args[i + 1] || '') : ''; };
+  /* An option's value, given as `--name value` or, as Claude Code's extension gives them, `--name=value`. */
+  const opt = (name) => {
+    const i = args.indexOf(name);
+    if (i >= 0) return String(args[i + 1] || '');
+    const joined = args.find((a) => a.startsWith(`${name}=`));
+    return joined ? joined.slice(name.length + 1) : '';
+  };
   const record = (line) => {
     if (!process.env.CLAUDE_STAND_IN_LOG) return;
     try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, ...line })}\n`); } catch (_) { /* no log */ }
