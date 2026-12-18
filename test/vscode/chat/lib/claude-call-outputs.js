@@ -28,15 +28,19 @@
  *       the lengths from 7 and the names from 13; 140px wide, the lengths left out too and the names from 7, the line
  *       naming the folder on two rows, "src" on the second 11 characters in; its words as PowerShell printed them at
  *       each width.
- * Lengths within half a pixel. The theme and the channel setting are put back.
+ * Lengths within half a pixel, or the margin given; in a window drawn with fewer screen pixels than page pixels (a
+ * zoomed-out macOS window), within one screen pixel where that is more (lib/screen-px.js). The theme and the channel
+ * setting are put back.
  */
 const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { OUTPUTS } = require('../helper/stand-in-turns/claude-call-outputs');
+const SP = require('./screen-px');
 const path = require('path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the turn's four command rows, for each box the lines in sight and how far their tops are from the box's
    top, the line of warnings and the box's foot. Null until the four are drawn and the turn has ended. */
@@ -161,6 +165,7 @@ function statusTab() {
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
+  PX = await SP.screenPx(page);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -222,7 +227,7 @@ async function run(t) {
     check(!!d && d.lines[0].kind === 'about' && d.lines[0].ink === '164,164,164,255' && signed.length === 7 && signed.every((l) => near(l.left, 0) && near(l.right, 0) && near(l.sign.width, 3 * d.ch))
       && !!removed && removed.fill === '255,0,0,23' && removed.sign.ink === '230,153,155,255' && !!added && added.fill === '58,214,123,31' && added.sign.ink === '146,189,157,255'
       && near(d.height, 164) && d.sideways === 0,
-      'its first line in the quiet ink, the hunk\'s lines from edge to edge, the removed and added lines on their fills, their signs in their own colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, ch: d.ch, height: d.height, sideways: d.sideways });
+      'its first line in the quiet ink, the hunk\'s lines from edge to edge, the removed and added lines on their fills, their signs in their own colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, signed: signed.length, ch: d.ch, height: d.height, sideways: d.sideways, px: PX });
     check(!!added && JSON.stringify(added.words) === JSON.stringify([{ text: '.0', fill: '60,215,120,51', ink: '238,238,238,255' }]) && removed.words.length === 0,
       'the ".0" in the line added, the changed word on the fill of an added word, in the strong ink; nothing marked in the line removed', added && { added: added.words, removed: removed.words });
     await pointerAway(page, f, until);
