@@ -108,7 +108,7 @@ test('a replay\'s thoughts are timed from the export\'s reasoning parts, and the
   const again = vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, ...out], null, T0 + 600000);
   assert.deepEqual(thoughtsOf(again), [['Let me look. Still looking.', 12000, 'Thought for 12s']]);
   const bare = times.fillTimes(events, metas, times.lookupOf({ messages: EXPORT.messages.map((x) => ({ ...x, content: (x.content || []).map((p) => ({ ...p, time: undefined })) })) }));
-  assert.deepEqual(bare.filter((e) => e.type === 'reasoning').map((e) => 'durationMs' in e), [false, false], 'parts without their times give none');
+  assert.deepEqual(bare.filter((e) => e.type === 'reasoning').map((e) => 'durationMs' in e), [false, false], 'parts with no times give no durations');
 });
 
 test('1.x: a replayed reasoning part is found by its own id', () => {

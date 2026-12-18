@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Tests for two things a reply's words do on every agent's page (chat.js codeCopyText, imageLink). A code block's copy
- * button puts its text on the clipboard so that a line pasted into a terminal is not run there and then: on a Claude
- * Code or OpenCode page without the line breaks and spaces at its end, as the Claude Code panel copies a block, a diff or
- * a patch, by its language or its first lines, whole; on Codex's page without the one line break that ends it, as
- * Codex's own page takes a block's code. An image a reply names by a relative path, which the page does not read: on a
- * Claude Code page, as the panel's new look draws one, an image file is a link that opens it, "[Image: <alt or file
- * name>]" with no hover, and any other path is no link, "[Image: <alt>]" or "[Image]" with the hover "Image blocked:
- * <path>"; on the other pages a link that opens the file, its words with its path as the hover.
+ * Tests for two things a reply's text does on every agent's page (chat.js codeCopyText, imageLink). A code block's copy
+ * button puts its text on the clipboard so that a line pasted into a terminal does not run at once. On a Claude Code or
+ * OpenCode page the copy drops the line breaks and spaces at the end, as the Claude Code panel does, except that a diff
+ * or a patch, known by its language or its first lines, is copied whole; on Codex's page only the one line break that
+ * ends the block is dropped, as on Codex's own page. An image a reply names by a relative path, which the page does not
+ * read: on a Claude Code page, as the panel's new look draws one, an image file is a link that opens it, "[Image: <alt
+ * or file name>]" with no hover, and any other path is no link, "[Image: <alt>]" or "[Image]" with the hover "Image
+ * blocked: <path>"; on the other pages it is a link that opens the file, with the path as its hover.
  * Only an image at a web address says web images are not loaded here.
  */
 const test = require('node:test');

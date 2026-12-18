@@ -26,7 +26,7 @@ test('a paste that becomes a card, and a card taken off, save the draft', () => 
   assert.match(PAGE, /attachEl\.addEventListener\('click', \(e\) => \{ if \(e\.target && e\.target\.closest && e\.target\.closest\('button\[data-remove\^="doc:"\]'\)\) saveDraftSoon\(\); \}\);/);
 });
 
-test('the page loaded again with its draft gives the Pasted text cards back, as many as were kept', () => {
+test('a page reloaded with its draft restores its Pasted text cards, up to 20 of them', () => {
   assert.match(PAGE, /input\.value = saved\.draft;\n\s*if \(typeof saved\.heldLine === 'string'\) heldLine = saved\.heldLine;\n\s*restorePastes\(saved\.pastes\);/);
   const restore = PAGE.slice(PAGE.indexOf('function restorePastes(list) {'), PAGE.indexOf('/* The base64 of `bytes`'));
   assert.match(restore, /filter\(\(t\) => typeof t === 'string' && t\)\.slice\(0, 20\)/);

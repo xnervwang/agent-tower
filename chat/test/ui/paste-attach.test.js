@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A long paste on a Claude Code or OpenCode page goes with the message as a Pasted text attachment, as on Claude Code's
- * panel: when (media/composer.js pasteAttaches), the limit of a message (pasteTooLarge), the card in the box, which
- * opens the words in an editor tab named Attachment and goes with its ×, what a screen reader hears, and what goes to
- * the agent: a text file named Pasted text, marked pasted (media/chat.js pasteText, ChatPanel extraOf, openPasted).
+ * panel. The tests cover when a paste becomes one (media/composer.js pasteAttaches), the limit of a message
+ * (pasteTooLarge), the card in the box, which opens the text in an editor tab named Attachment and is removed with its
+ * ×, what a screen reader hears, and what goes to the agent: a text file named Pasted text, marked pasted (media/chat.js pasteText, ChatPanel extraOf, openPasted).
  * A Codex page's box takes every paste, as Codex's own does. On every agent's page an image in the box opens in the
- * page's viewer from its card, as an image in the conversation does, and its × takes it away without opening it.
+ * page's viewer from its card, as an image in the conversation does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -187,7 +187,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
 
 test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s, and has the Pasted text card\'s focus ring', () => {
   assert.match(CSS, /\.att-chip\.att-image\.zoomable \{\n {2}cursor: zoom-in;\n\}/);
-  assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × is a button with the pointer of one');
+  assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × has a button\'s pointer cursor');
   assert.match(CSS, /\.att-chip\.att-image:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
   assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
 });

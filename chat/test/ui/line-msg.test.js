@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The one line a message that is not the user's own words folds to (media/line-msg.js), what chat.js does with it, and
+ * How a message that is not the user's own words folds to one line (media/line-msg.js), what chat.js does with it, and
  * the rows the view-model gives a supervisor's notice another conversation passed on and an event from outside the
  * conversation (src/ui/view-model.js).
  */
@@ -59,7 +59,7 @@ test('the line goes in front of the message\'s box and opens and folds it with a
   assert.equal(entry.el.dataset.line, 'wake');
   assert.deepEqual([head.getAttribute('role'), head.tabIndex, head.getAttribute('aria-expanded')], ['button', 0, 'false']);
   assert.equal(head.textContent, '10:42Scheduled wake-up: Look at the deploy again.');
-  assert.match(head.children[1].className, /\btime\b/, 'its time in the type of the program\'s lines\' times');
+  assert.match(head.children[1].className, /\btime\b/, 'its time styled like the times on the program\'s lines');
   fire(head, 'click');
   assert.match(entry.el.className, /\bline-open\b/);
   assert.equal(head.getAttribute('aria-expanded'), 'true');
@@ -72,7 +72,7 @@ test('the line goes in front of the message\'s box and opens and folds it with a
   assert.doesNotMatch(entry.el.className, /line-msg|line-open/);
 });
 
-test('the page paints the line on each fill, unfolded, and its styles: no box, one line cut at the column, the box hidden until opened', () => {
+test('the page paints the line each time the row is filled, and the styles give it no box, one line cut at the column, and the box hidden until opened', () => {
   assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintLineMsg\(entry, item\);/);
   assert.match(PAGE, /if \(LM\.paint\(entry, item, \{ doc: document, zh, time: item\.at \? stamp\(item\.at\) : '' \}\)\) entry\.unfolded = true;/);
   assert.match(CSS, /#log \.msg\.user\.line-msg:not\(\.line-open\) > :not\(\.line-head\) \{\s*display: none !important;/);
@@ -80,7 +80,7 @@ test('the page paints the line on each fill, unfolded, and its styles: no box, o
   assert.match(CSS, /#log \.msg\.user\.line-msg > \.line-head \{[^}]*white-space: nowrap;/);
 });
 
-test("in Focus view another conversation's and a subagent's messages fold away; a wake-up's stays", () => {
+test("in Focus view messages from another conversation or a subagent fold away; a wake-up message stays", () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't', text: 'mine' },
     { id: 'w', kind: 'user', turn: 'w', wakeup: true, text: 'Look again.' },
@@ -120,7 +120,7 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
     '"Docs pass" is waiting for the user · "Plan review" no longer asks the user this question', 'each conversation it tells of, without its id');
   assert.equal(P.towerSummary(`${head}Something else happened. And more.`), 'Conversations you manage changed: Something else happened.', 'else its first sentence');
   assert.ok(P.TOWER_NOTICE.test('Supervisor notice from Agent Tower') && P.TOWER_NOTICE.test('Steward notice from Agent Tower'));
-  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running keeps its line of the program's");
+  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running keeps the program's line style");
   assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_NOTICE\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
   assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);

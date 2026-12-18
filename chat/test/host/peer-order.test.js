@@ -17,7 +17,7 @@ function memo() {
   return { get: (k) => m.get(k), update: (k, v) => { if (v === undefined) m.delete(k); else m.set(k, v); return Promise.resolve(); }, keys: () => [...m.keys()], m };
 }
 
-test('a sender keeps its place once it has one, and one told of later goes after the others', () => {
+test('a sender keeps its place once it has one, and a sender first seen later goes after the others', () => {
   const store = memo();
   const a = createPeerOrder({ memo: store, now: () => 1 });
   assert.deepEqual(a.get('c1'), []);
@@ -29,7 +29,7 @@ test('a sender keeps its place once it has one, and one told of later goes after
   assert.deepEqual(b.get('c2'), [], 'each conversation its own');
 });
 
-test('only the conversations written last are kept, and nothing without a conversation or a state', () => {
+test('only the conversations written last are kept, and nothing is kept with no conversation id or no global state', () => {
   const store = memo();
   let t = 0;
   const p = createPeerOrder({ memo: store, max: 2, now: () => ++t });

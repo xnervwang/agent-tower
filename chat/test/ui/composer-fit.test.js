@@ -316,7 +316,7 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /#tools\[data-lowered\] \.model-pill \{\n\s*order: 2;\n\s*\}/, 'the name in its own width, giving way only where it is alone on its line');
   assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
-  assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill, which comes before it in the page');
+  assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
   assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');

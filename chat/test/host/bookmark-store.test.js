@@ -63,7 +63,7 @@ const turn = (c) => {
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const SAID = keptMarks.digest('What does the importer do?');
 
-test('a panel keeps its page\'s bookmarks with the conversation; a page opened again gets them whole; another page of it hears of a change, a page of another does not', async () => {
+test('a panel saves its page\'s bookmarks with the conversation; a page opened again gets all of them; another page of the same conversation is told of a change, a page of another conversation is not', async () => {
   const store = createBookmarkStore({ dir: path.join(HOME, 'store-b') });
   const chats = new Set();
   const marks = { get: (id) => store.get(id), set: (id, list, from) => { store.set(id, list); for (const c of chats) if (c !== from && c.conversation.id === id) c.postKeptMarks(store.get(id)); return true; } };
@@ -106,7 +106,7 @@ test('a panel keeps its page\'s bookmarks with the conversation; a page opened a
     assert.deepStrictEqual(a1.panel.posted.slice(before).filter((m) => m.type === 'marks').map(({ now, ...m }) => m), [{ type: 'marks', all: [] }]);
     const again = a2.panel.posted.length;
     a2.panel.fromPage({ type: 'bookmarks', ids: [] });
-    assert.strictEqual(a2.panel.posted.length, again, 'the page that changed them is not told back');
+    assert.strictEqual(a2.panel.posted.length, again, 'the page that made the change is sent nothing back');
   } finally { a1.chat.dispose(); a2.chat.dispose(); other.chat.dispose(); }
 });
 
@@ -142,6 +142,6 @@ test('a bookmark whose message has another record now, as when the page is drawn
   assert.deepStrictEqual(keptMarks.place(items, live), { ids: ['i2'], left: [] }, 'by the words of its message');
   const gone = [{ messageId: 'sent-while-it-ran', nth: 0, said: keptMarks.digest('A message no longer here') }];
   assert.deepStrictEqual(keptMarks.place(items, gone), { ids: [], left: gone }, 'kept for a view that shows it');
-  assert.deepStrictEqual(keptMarks.place(items, [{ messageId: 'rec-from-transcript-1', nth: 0 }]), { ids: ['i2'], left: [] }, 'one named as a copy names it, with no words');
+  assert.deepStrictEqual(keptMarks.place(items, [{ messageId: 'rec-from-transcript-1', nth: 0 }]), { ids: ['i2'], left: [] }, 'one saved without its message\'s words is found by the record alone');
   assert.strictEqual(keptMarks.digest('  What does\nthe importer do? '), keptMarks.digest('What does the importer do?'), 'spaces and line breaks aside');
 });

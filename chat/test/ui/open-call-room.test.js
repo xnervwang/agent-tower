@@ -7,7 +7,7 @@
  * The room under an open call's box on a Claude Code or OpenCode page (media/chat.css), and where a folded message's
  * Show more sits (media/claude-own-message.css), as the Claude Code panel's new look draws them: the next call's dot
  * 24px below the box, as a thinking row's is, when nothing is written over the call's name; Show more over the right
- * end of the last faded line, 3px out into the box's room at its right and 4px at its foot. A Codex page keeps its own
+ * end of the last faded line, 3px into the space to the box's right and 4px into the space below it. A Codex page keeps its own
  * room.
  */
 const test = require('node:test');

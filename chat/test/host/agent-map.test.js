@@ -271,7 +271,7 @@ test('a Codex conversation that lists its subagents shows them all, finished one
     'an engine that does not list them leaves the session manager\'s');
 });
 
-test("a Codex sub-agent says whether it has a reply nobody has read, and is Codex's to open in a tab", () => {
+test("a Codex sub-agent says whether it has an unread reply, and Codex opens it in a tab", () => {
   const list = [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0 + 1, unseen: true }, { id: 'thr_b', title: 'Kepler', dot: 'stopped', createdMs: T0 + 2, unseen: 'yes' }];
   const m = mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: list });
   assert.deepEqual(m.subagents.map((x) => [x.id, x.unseen, x.source]), [['thr_a', true, 'codex'], ['thr_b', false, 'codex']], 'only true is unseen');

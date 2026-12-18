@@ -391,7 +391,6 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
     assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
-    /* The first ask is while the page is built, before this test gives the conversation its id. */
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
   /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has

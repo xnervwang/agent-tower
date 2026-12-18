@@ -73,7 +73,7 @@ test('with no page, nothing is kept after the time, nor past the most events kep
   assert.deepStrictEqual([many.takeLate(), many.listeners()], [[], 0], 'past the most it keeps nothing: a page would show a part with a gap');
 });
 
-test('the events kept can be seen before the page takes them, and seeing them keeps them', () => {
+test('seeLate() shows the kept events without taking them, and they stay until takeLate()', () => {
   const conv = conversation();
   keepLate(conv, { setTimer: () => null, now: () => 9 });
   assert.deepStrictEqual(conv.seeLate(), []);

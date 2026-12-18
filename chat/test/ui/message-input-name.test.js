@@ -35,7 +35,7 @@ test('a Claude Code and an OpenCode page name the message box Message input', ()
     assert.match(box, / aria-label="Message input"/, `${engine}: named as the Claude Code panel names its box`);
     /* The words the page writes in the empty, idle box once it runs (media/chat.js placeholder), so that they do not
        change as it starts. */
-    assert.match(box, engine === 'claude' ? / placeholder="Ask Claude"/ : / placeholder="Ask OpenCode"/, `${engine}: the placeholder is the idle box's`);
+    assert.match(box, engine === 'claude' ? / placeholder="Ask Claude"/ : / placeholder="Ask OpenCode"/, `${engine}: the placeholder is the one the idle box shows`);
   }
 });
 

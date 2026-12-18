@@ -39,7 +39,7 @@ function panelFor(conv, extra = {}) {
   return { vscode, panel, chat };
 }
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
-/* The agent maps the page was given: alone, or with the update the map changed with (chat-panel.js flush). */
+/* The agent maps posted to the page, on their own or inside the update that changed them (chat-panel.js flush). */
 const maps = (panel) => panel.posted.flatMap((m) => (m.type === 'agentMap' ? [m] : m.type === 'update' && m.agentMap ? [m.agentMap] : []));
 const tracker = (ctx, current = null) => ({ describe: () => (ctx.selection ? { label: ctx.selection.label } : null), current: () => current, context: () => ctx,
   onDidChange: () => ({ dispose() {} }) });

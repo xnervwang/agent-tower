@@ -7,7 +7,7 @@
  * Where a chat page lists its bookmarks, the same for every agent. A page in a tab lists them in its Bookmarks panel,
  * which Bookmarks in its header opens, so the list of your messages behind the rail's handle has none and lists only
  * your messages; a page in the sidebar has no header and no Bookmarks panel, so it lists them with
- * your messages. The hover of a reply's Bookmark says which.
+ * your messages. A reply's Bookmark button says in its hover where the bookmark is listed.
  *
  * The page's own lines run here on stand-ins: the hover (MARK_TIP and paintMark) and renderSide's call of outlineRows.
  */

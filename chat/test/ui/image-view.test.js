@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for the larger view of a reply's image. On a Codex page, as Codex's own page has it beside what the other
- * pages have: any image opens, also one drawn at its own size; Download image saves it where the user picks; - and +
+ * Tests for the larger view of a reply's image. On a Codex page it does what Codex's own page does, on top of what the
+ * other pages do: any image opens, including one drawn at full size; Download image saves it where the user picks; - and +
  * step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the arrow keys) go
  * through the images of its reply. On a Claude Code or OpenCode page it is simpler: an image drawn smaller
  * than it is opens, alone, on black. Esc or a click anywhere else closes it.

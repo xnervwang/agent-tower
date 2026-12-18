@@ -23,7 +23,7 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
   ];
   assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
   assert.equal(evs[0].modelId, 'amazon-bedrock/us.xai.grok-4.7');
-  assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'how long it thought, when the call that ends the thought shows');
+  assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'the thought\'s length, measured to the call that ends it');
   assert.deepEqual(evs[4], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[4].at });
   assert.equal(evs[5].content, 'total 0');
   assert.equal(evs[5].isError, false);
@@ -303,7 +303,7 @@ test('a replayed question tool call that failed for another reason, or asked not
   assert.equal(evs.filter((e) => e.type === 'toolResult').length, 3);
 });
 
-test("a shell command OpenCode reports completed with a non-zero exit in its metadata is a failed call naming the code", () => {
+test("a shell command that OpenCode reports as completed but whose metadata has a non-zero exit code is a failed call that names the code", () => {
   const m = createMapper({ now: clock() });
   const run = (id, name, kind, exit) => [
     ...m.update({ sessionUpdate: 'tool_call', toolCallId: id, name, kind, status: 'pending', rawInput: {} }),
@@ -346,5 +346,5 @@ test('a retry names why as the Claude Code panel does, a rate limit or a server\
     ['cause', 'The security token included in the request is expired']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'The provided model identifier is invalid.', status: 400 }), ['cause', 'The provided model identifier is invalid.']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'prompt is too long: 210000 tokens > 200000 maximum', status: 400 }), ['cause', 'prompt is too long: 210000 tokens > 200000 maximum']);
-  assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'the attempt starting names nothing');
+  assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'with no error, the retry event has no reason, only its time');
 });

@@ -42,7 +42,7 @@ test('the search keeps the rows whose title and agent hold every word typed, in 
   assert.deepEqual(L.shown(null, ''), []);
 });
 
-test('the search finds a conversation by its first message too, where its source gives one beside a title that is not it', () => {
+test('the search also matches a conversation\'s first message, when its source gives one that differs from the title', () => {
   const named = { rows: [{ key: 'r', s: 'claude-code', title: 'Budget', prompt: 'Check the quarterly budget numbers' }, { key: 's', s: 'codex', title: 'Panel pixel' }],
     archived: [{ key: 'z', s: 'claude-code', title: 'Old', prompt: 'Draft the release notes', archived: true }], sources: [{ id: 'claude-code', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }] };
   assert.deepEqual(L.shown(named, 'quarterly numbers').map((r) => r.key), ['r'], 'words of the first message');
@@ -167,11 +167,11 @@ test('the history button\'s box has the words of the Claude Code panel\'s sessio
   assert.equal(L.emptyWords(null, [], true), 'Loading conversations…', 'Codex\'s Recent chats keeps its own');
 });
 
-test('the archived conversations come after the others under Archived sessions, folded until it is clicked; a search shows those that match', () => {
+test('archived conversations are listed last, under an Archived sessions heading that stays folded until clicked; a search shows the matching ones', () => {
   const arch = { rows: [{ key: 'a', s: 'codex', title: 'Fresh work' }], archived: [{ key: 'z', s: 'codex', title: 'Panel pixel', archived: true }, { key: 'y', s: 'claude-code', title: 'Old notes', archived: true }],
     archivedTotal: 2, sources: [{ id: 'codex', label: 'Codex' }, { id: 'claude-code', label: 'Claude Code' }] };
   const part = (q, folded = true) => L.archivedPart(arch, q, false, folded);
-  assert.deepEqual(L.shown(arch, '').map((r) => r.key), ['a'], 'the rows not archived come first, without the archived ones');
+  assert.deepEqual(L.shown(arch, '').map((r) => r.key), ['a'], 'with the heading folded, only the rows that are not archived show');
   assert.deepEqual([part('').rows, part('').head], [[], { count: 2, folded: true, toggles: true }], 'folded, the heading counts them');
   assert.deepEqual([part('', false).rows.map((r) => r.key), part('', false).head], [['z', 'y'], { count: 2, folded: false, toggles: true }], 'unfolded, they show');
   assert.deepEqual([part('panel').rows.map((r) => r.key), part('panel').head], [['z'], { count: 1, folded: false, toggles: false }],

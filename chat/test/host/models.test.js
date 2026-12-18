@@ -83,7 +83,7 @@ test("the first message's pick, unless agentTower.chat.engine is opencode, is ke
     s.control.state.config['agentTower.chat.engine'] = engine;
     s.control.state.pickAnswer = (list) => list.filter((i) => i.model)[1];
     assert.strictEqual(await s.m.pick(undefined, FIRST), KIMI);
-    assert.deepStrictEqual(modelWrites(s), [], `engine ${engine}: the setting, which would make New Conversation start OpenCode at auto, is not written`);
+    assert.deepStrictEqual(modelWrites(s), [], `engine ${engine}: the model setting is not written (at auto it would make New Conversation start OpenCode)`);
     assert.strictEqual(memo.map.get(KEPT_KEY), 'amazon-bedrock/moonshotai.kimi-k2.5');
     assert.strictEqual(s.m.keptListed(), KIMI, `engine ${engine}: a new OpenCode conversation starts with it, without asking`);
 

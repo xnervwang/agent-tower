@@ -938,5 +938,5 @@ test('a conversation with no message yet that this window shows is listed as a n
   const by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x]));
   assert.deepEqual([by.ses_shown.kind, by.ses_shown.blank, by.ses_shown.title], ['user', true, 'New conversation'],
     'open in this window with no message yet, it is a new conversation of the user\'s, which the list shows');
-  assert.deepEqual([by.ses_gone.kind, by.ses_gone.blank], ['empty', undefined], 'one with no message that no page here shows is still empty, which the list leaves out');
+  assert.deepEqual([by.ses_gone.kind, by.ses_gone.blank], ['empty', undefined], 'one that no page here shows stays empty, and the list leaves it out');
 });

@@ -6,7 +6,7 @@
 /*
  * A restart of OpenCode for new settings (restart()) waits for more than the turns that run: a subagent still working
  * after the turn that started it runs in OpenCode's process and would end with it, so OpenCode starts again only once
- * it has finished. A subagent of a process that went away went with it: its card says it stopped, and it holds back no
+ * it has finished. A subagent of a process that has exited ended with it: its card says it stopped, and it holds back no
  * later restart. The stand-in for `opencode acp` ends each turn at once, and sends a subagent's status when the test
  * says so.
  */
@@ -103,7 +103,7 @@ test('a restart for new settings waits for a subagent still working after its tu
   assert.equal(agents.length, 2, 'the next message starts OpenCode again');
 });
 
-test('a subagent of an OpenCode that went away went with it: its card says stopped, and a later restart does not wait for it', async (t) => {
+test('a subagent of an OpenCode process that exited ended with it: its card says stopped, and a later restart does not wait for it', async (t) => {
   const { oc, agents } = setup(t);
   const s = await oc.createSession('/w');
   const evs = [];

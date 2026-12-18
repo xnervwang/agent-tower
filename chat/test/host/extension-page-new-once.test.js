@@ -41,7 +41,7 @@ const context = {
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const sessions = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')).sessions); } catch (_) { return []; } };
 
-test("a page's New session asked for again while its new conversation starts starts no second one; once started, it starts another", async () => {
+test("a page's New session clicked again while its new conversation is starting does not start a second one; once that one has started, it starts another", async () => {
   control.state.config['agentTower.chat.model'] = 'fake/fake-large';
   extension.activate(context);
   const opened = [];
@@ -65,7 +65,7 @@ test("a page's New session asked for again while its new conversation starts sta
   /* A click once it has started: another. */
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   assert.ok(await until(() => opened.length > 2), 'another opens');
-  assert.deepStrictEqual([opened.length, sessions().length], [3, before + 2], 'and it is a second new conversation');
+  assert.deepStrictEqual([opened.length, sessions().length], [3, before + 2], 'two new conversations in all');
   assert.notStrictEqual(opened[2], opened[1]);
 
   /* The Command Palette's command run twice: two new conversations, each asked for on its own. */

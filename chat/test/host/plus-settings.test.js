@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Claude Code Plus's settings carried over to the chat pages' own (src/host/plus-settings.js): which, from which of its
- * three prefixes, only into settings the user has not set, and each once. Then the same for the Codex extension it
- * replaces, and the skills budget and the skills turned off that extension wrote into config.toml, which the Codex
- * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over. Then OpenCode Agent
- * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's, and its model, which
- * goes to the OpenCode model new OpenCode conversations start with (src/host/models.js KEPT_KEY), not to the model setting.
- * Then Agent Plus's, the notice of the settings the extensions set to different values, and the values a workspace's
- * settings held.
+ * Claude Code Plus's settings carried over to the chat pages' own (src/host/plus-settings.js): which ones, from which of
+ * its three prefixes, that they go only into settings the user has not set, and that each is carried once. The same for
+ * the Codex extension it replaces, including the skills budget and the skills turned off that extension wrote into
+ * config.toml, which the Codex engine's skill settings (src/engines/codex/skill-settings.js) take as their own once
+ * carried over; for OpenCode Agent Plus, in a local window and in a remote one, where its machine settings are the remote
+ * machine's, and its model, which new OpenCode conversations start with (src/host/models.js KEPT_KEY) and which does not
+ * go into the model setting; and for Agent Plus. Also the notice that names the settings the extensions set to different
+ * values, and the values a workspace's settings held.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -353,14 +353,14 @@ test('OpenCode Agent Plus\'s model is carried over only as an OpenCode model: a 
   }
 });
 
-test('OpenCode Agent Plus\'s model goes to the OpenCode model new OpenCode conversations start with, not to the model setting, which picks the agent of New Conversation', async () => {
+test('OpenCode Agent Plus\'s model becomes the one new OpenCode conversations start with; the model setting, which picks the agent of New Conversation, is left alone', async () => {
   const model = 'amazon-bedrock/us.xai.grok-4.7';
   const f = fake({ 'opencodeAgentPlus.model': model, 'agentTower.chat.model': 'claude/sonnet' });
   assert.deepEqual(triples(await takePlusSettings(f)), [['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, model]],
     'with another agent\'s model in the setting, which new OpenCode conversations do not take');
   assert.deepEqual([f.writes, f.user['agentTower.chat.model'], f.memo.get(OPENCODE_MODEL_KEY)], [[], 'claude/sonnet', model]);
   f.memo.delete(OPENCODE_MODEL_KEY);
-  assert.deepEqual(await takePlusSettings(f), [], 'carried once: forgotten afterwards, it is not carried again');
+  assert.deepEqual(await takePlusSettings(f), [], 'forgotten afterwards, it is not carried again');
   assert.equal(f.memo.has(OPENCODE_MODEL_KEY), false);
 
   /* Agent Tower already has an OpenCode model for new OpenCode conversations: one picked, or one in the model setting. */
@@ -499,7 +499,7 @@ test('settings the extensions set to different values: the first one\'s is taken
   assert.equal(told.length, 1);
   assert.match(told[0], /agentTower\.chat\.planBar from Claude Code Plus \(Codex Plus had false\)/);
   assert.doesNotMatch(told[0], /OpenCode Agent Plus/, 'one that had the same value is not named');
-  assert.doesNotMatch(told[0], /timestamps|workPlan/, 'nor a setting they agreed on, or one only one of them set');
+  assert.doesNotMatch(told[0], /timestamps|workPlan/, 'nor a setting they all set the same, or one that only one extension set');
   const again = [];
   await takePlusSettings({ ...f, tell: (t) => again.push(t) });
   assert.deepEqual(again, [], 'and it is said once');
@@ -526,7 +526,7 @@ function fakeWorkspace(user, workspace, folder) {
   return f;
 }
 
-test('a workspace\'s values of the old window settings go into the same file, after a copy of it; once, and only where the workspace did not set its own', async () => {
+test('a workspace\'s values of the old window settings are written into the same file once, after a copy of the file is saved, and only where the workspace has not set its own', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plus-ws-'));
   try {
     const folder = path.join(dir, 'project');

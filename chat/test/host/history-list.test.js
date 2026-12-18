@@ -167,7 +167,7 @@ test('the archived rows go to the page apart from the others; a pick of one open
   w.fromPage({ type: 'historyUnarchive', key: '["codex","old"]' });
   w.fromPage({ type: 'historyUnarchive' });
   await settle();
-  assert.deepStrictEqual(opened, [['old', 'sidebar']], 'an archived row of an agent the chat pages open opens as the chat pages do');
+  assert.deepStrictEqual(opened, [['old', 'sidebar']], 'an archived row is opened in a chat page when its agent has them');
   assert.deepStrictEqual(f.asked, [['open', '["codex","far"]', 'sidebar'], ['unarchive', '["codex","old"]']], 'another\'s through the session list; Unarchive asks the core');
 
   const bare = fakeCore([row({ id: 'a' })]);
@@ -177,7 +177,7 @@ test('the archived rows go to the page apart from the others; a pick of one open
   w2.fromPage({ type: 'historyOpen' });
   await settle();
   const l2 = of(w2, 'historyRows').pop().list;
-  assert.deepStrictEqual([l2.archived, l2.archivedTotal], [[], 0], 'a core that gives no archived rows gives none');
+  assert.deepStrictEqual([l2.archived, l2.archivedTotal], [[], 0], 'with a core that keeps no archived rows, the list has none and a total of 0');
   h.dispose();
   h2.dispose();
 });

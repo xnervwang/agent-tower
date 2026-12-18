@@ -33,7 +33,7 @@ const TURN = [
   { id: 'f1', kind: 'figures', turn: 't1' },
 ];
 
-test('a long reply and a short last line both stay in view, with a line for each of the two runs of calls', () => {
+test('both texts stay in view, and each of the two runs of calls gets its own line', () => {
   assert.ok(LONG.length > 1500);
   const hidden = P.focusHidden(TURN);
   assert.ok(!hidden.has('x1') && !hidden.has('x2'), 'neither text is hidden');
@@ -42,7 +42,7 @@ test('a long reply and a short last line both stay in view, with a line for each
   assert.deepEqual([...lines.keys()], ['c1', 'c5'], 'one line for each run, by its first row');
   const [a, b] = [lines.get('c1'), lines.get('c5')];
   assert.deepEqual([a.before, a.last, a.calls, a.ids], ['c1', 'c4', 4, ['c1', 'c2', 'c3', 'c4']], 'the first line in front of the first call, for the four before the reply');
-  assert.deepEqual([b.before, b.last, b.calls, b.ids], ['c5', 'c5', 1, ['c5']], 'the second in front of the call after it, for that one');
+  assert.deepEqual([b.before, b.last, b.calls, b.ids], ['c5', 'c5', 1, ['c5']], 'the second line in front of c5, for that call alone');
   assert.deepEqual([a.turn, b.turn], ['t1', 't1']);
 });
 
@@ -55,7 +55,7 @@ test('while the call after the reply runs, the second line is the live one and t
   assert.doesNotMatch(words('c1'), /…/);
 });
 
-test('a row hidden before your message is no run of the calls after it, so no line goes over the message', () => {
+test('a hidden row before your message does not join the run of calls after it, so no line goes over the message', () => {
   /* A background task's notice the next turn took up, drawn before the message that started that turn. */
   const items = [
     { id: 'n1', kind: 'notice', level: 'info', turn: 't2', system: true, text: 'Background command "Watch" completed' },
@@ -64,7 +64,7 @@ test('a row hidden before your message is no run of the calls after it, so no li
     { id: 'x3', kind: 'text', turn: 't2', text: 'Done.' },
   ];
   const hidden = P.focusHidden(items);
-  assert.ok(hidden.has('n1'), 'the notice is folded away as before');
+  assert.ok(hidden.has('n1'), 'the notice is folded away');
   const lines = P.focusLines(items, hidden);
   assert.deepEqual([...lines.keys()], ['c6'], 'the notice alone, with no call, gets no line');
   assert.equal(lines.get('c6').before, 'c6', 'the line goes in front of the call, under the message');
@@ -88,7 +88,7 @@ test('a row the page never shows neither splits a run nor ends one; a text, a me
   assert.equal(P.focusLines(items, null).size, 0, 'none with Focus view off');
 });
 
-test("on a Codex page every answer stays; its narration folds into the run, but a turn's last when it has no answer", () => {
+test("on a Codex page every answer stays; its narration folds into the run, except a turn's last narration when the turn has no answer", () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't' },
     { id: 'n1', kind: 'text', turn: 't', phase: 'commentary', text: 'Looking.' },
@@ -156,11 +156,11 @@ test("each run's line goes in front of its own run and opens it alone", () => {
 
 test('the page keeps a run open as it takes in the run next to it, and forgets a run that is gone', () => {
   assert.match(PAGE, /function focusRuns\(lines\) \{[\s\S]*?for \(const \[key, line\] of lines\) \{\n\s*for \(const id of line\.rows\) runOf\.set\(id, key\);\n\s*lastRun\.set\(line\.turn, key\);\n\s*if \(!focusOpen\.has\(key\) && line\.rows\.some\(\(id\) => focusOpen\.has\(id\)\)\) focusOpen\.add\(key\);\n\s*\}\n\s*for \(const key of \[\.\.\.focusOpen\]\) if \(!lines\.has\(key\)\) focusOpen\.delete\(key\);/);
-  assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},/, "the turn in progress thinks on its last run's line");
-  assert.doesNotMatch(PAGE, /focusOpen\.has\(e\.item\.turn\)/, 'nothing opens by turn any more');
+  assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},/, "the turn in progress shows its thinking on its last run's line");
+  assert.doesNotMatch(PAGE, /focusOpen\.has\(e\.item\.turn\)/, 'nothing opens by turn');
 });
 
-test('a thought with words stays in Focus view as its own row; one of a signature alone folds away', () => {
+test('a thought with words stays in Focus view as its own row; an empty one, only a signature, folds away', () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't' },
     { id: 'k1', kind: 'reasoning', turn: 't', text: 'The retry count is read once, so the change needs a restart.' },

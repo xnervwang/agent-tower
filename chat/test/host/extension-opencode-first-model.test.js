@@ -85,7 +85,7 @@ test("the first message's model is kept for later OpenCode conversations, in the
   control.state.config['agentTower.chat.engine'] = 'opencode';
   pickNamed('fake/fake-small');
   const third = await converse('Say: three');
-  assert.strictEqual(asked(), 2, 'a kept model that is not listed is asked for again');
+  assert.strictEqual(asked(), 2, 'the saved model is not listed, so the user is asked again');
   assert.deepStrictEqual(modelWrites(), [['agentTower.chat.model', 'fake/fake-small', vscode.ConfigurationTarget.Global]], 'at engine opencode the setting has it');
   assert.strictEqual(readDb().sessions[third].model, 'fake/fake-small');
 });

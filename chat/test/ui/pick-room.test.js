@@ -6,7 +6,7 @@
 /*
  * The mode and channel pickers keep the room of their widest choice to their left (media/pick-room.js, chat.css), so
  * that another choice moves none of the buttons before them:
- *   the room     the widest choice's width over the width the picker is drawn at, never below 0, none without choices
+ *   the room     how much wider the widest choice is than the picker as drawn, never below 0, and 0 with no choices
  *   the watch    each picker of the row gets --pick-room as its choice changes; a Codex page's are left alone
  *   the sheet    chat.css makes it the picker's left margin on a Claude Code or OpenCode page, outside the narrow box's
  *                lines, and the page loads pick-room.js after chat.js
@@ -20,13 +20,13 @@ const { at: pageAt } = require('./page-order');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 
-test('the room is the widest choice over the width the picker is drawn at', () => {
+test('the room is how much wider the widest choice is than the picker as drawn', () => {
   assert.equal(R.room([30, 52.5, 41], 30), 22.5);
   assert.equal(R.room([30, 52.5, 41], 52.5), 0, 'the widest shown: no room');
   assert.equal(R.room([30, 41], 45), 0, 'drawn wider than any choice (the plan room): none');
   assert.equal(R.room([], 30), 0);
   assert.equal(R.room([30, NaN, 41], 30), 11, 'a choice that could not be measured is left out');
-  assert.equal(R.room([30, 41], 0), 0, 'a picker not drawn keeps none');
+  assert.equal(R.room([30, 41], 0), 0, 'a picker with no width gets none');
 });
 
 /* A row of one picker with `texts` for its choices, `shown` the one shown, each drawn as wide as its text. */
@@ -42,7 +42,7 @@ function row(texts, shown, agent = 'Claude Code') {
   return { doc, sel, room: () => style.get('--pick-room'), change: () => listeners.change() };
 }
 
-test('each picker of the row gets the room of its widest choice as the choice changes', () => {
+test('each picker in the row has its --pick-room set again whenever its choice changes', () => {
   const r = row(['Manual', 'Accept edits', 'Plan'], 0);
   const measure = (text) => text.length * 7;
   try {

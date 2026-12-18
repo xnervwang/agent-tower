@@ -26,7 +26,7 @@ function files(t) {
   return { dir, noise, big, text: path.join(dir, 'notes.txt'), gone: path.join(dir, 'gone.png') };
 }
 
-test("on a Claude Code page three of the reasons use the Claude Code page's words", async (t) => {
+test("on a Claude Code page, three of the reasons have that page's own wording", async (t) => {
   const f = files(t);
   const opts = { engine: 'claude' };
   assert.deepEqual(await loadImage(f.text, opts), { ok: false, reason: 'This is not a PNG, JPEG, GIF, WebP or SVG image file.' });

@@ -134,8 +134,8 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
 
-test('a fitting for the same width and parts keeps the fit of the two that takes more off the row, so that words changing back move nothing', () => {
-  /* Stage 2, the narrow box's lines, takes more than any squeezing; more squeezes more than fewer; stage 1 more than 0. */
+test('for the same width and parts the tighter of two fits is kept, so that text changing back does not move the row', () => {
+  /* Tighter, in order: stage 2 (the narrow box's lines) over any squeezing, more squeezed parts over fewer, stage 1 over 0. */
   assert.equal(F.tighter({ stage: 2, squeeze: [] }, { stage: 1, squeeze: ['clock', 'agents'] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: [] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: [] }, { stage: 0, squeeze: [] }), true);

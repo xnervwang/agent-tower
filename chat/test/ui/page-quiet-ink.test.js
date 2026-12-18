@@ -6,7 +6,7 @@
 /*
  * The grey of a page's quieter words (--at-ink-quiet, media/chat.css): the Claude Code panel's quiet foreground, worked
  * out of the theme's text colour and the page's ground by the formulas of the panel's new look, in a dark, a light
- * and a high contrast theme, on the pages of all three agents, a Codex page's from the colour it is drawn on; the grey
+ * and a high contrast theme, on the pages of all three agents (on a Codex page, from the colour the page is drawn on); the grey
  * words of a getDiagnostics box and of a folded output in it; and the rows' times.
  */
 const test = require('node:test');

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The ℹ and ♪ buttons under the message box and the information box, on every page: the
- * buttons' words and a muted ♪'s look, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy
+ * buttons' hover text and how a muted ♪ looks, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy
  * all, and a value that says "copied" in its place for a moment once a click has copied it.
  *
  * The box's part of the page (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
@@ -27,11 +27,11 @@ const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const INFO_WORDS = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode';
 
-test("the information button's words", () => {
+test("the information button's hover text", () => {
   assert.equal(C.INFO_TITLE, INFO_WORDS);
 });
 
-test("the chime button's words, with the agent's name", () => {
+test("the chime button's hover text names the agent", () => {
   assert.equal(C.chimeTitle(true, 'Claude Code'), 'A chime when a turn finishes, and when Claude is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'Codex'), 'A chime when a turn finishes, and when Codex is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'OpenCode'), 'A chime when a turn finishes, and when OpenCode is waiting for you - click to mute');

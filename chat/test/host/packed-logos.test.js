@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The agents' logos Agent Tower draws outside the chat tabs are their official logos packed with Agent Tower, as the
- * tabs' are, whether or not Claude Code's and Codex's official extensions are installed: beside each conversation in
+ * Outside the chat tabs, as in them, Agent Tower draws each agent with the official logo it packs, whether or not
+ * Claude Code's and Codex's official extensions are installed: beside each conversation in
  * the session list, its New bar and menus, the Conversations view and the chat pages' history list (src/host/logo.js
  * logoFiles, the sources' logo), and in an empty page's wordmark and the rows of its latest conversations
  * (src/ui/chat-panel.js AGENT_MARKS). A Claude Code page's wordmark is Claude Code's official one, packed beside
  * the logos (images/claude-code-wordmark.svg, chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw
- * Codex's logo in one colour of each theme, as the title bar's icons are drawn; its Agent Tower: Open button draws the
+ * Codex's logo in a single colour for each theme, as the title bar's icons are drawn; its Agent Tower: Open button draws the
  * figure in the middle of Agent Tower's Marketplace icon, and Open the Chat Sidebar the views' icon. No drawing of
  * Agent Tower's own for an agent is left in the package.
  */
@@ -166,7 +166,7 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
     'a logo with a file for each theme shows the one of the theme');
 });
 
-test("the editor title bar's Codex buttons draw Codex's packed logo in one colour of each theme", () => {
+test("the editor title bar's Codex buttons draw Codex's packed logo in a single colour for each theme", () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
   for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar']) {
@@ -184,7 +184,7 @@ test("the editor title bar's Codex buttons draw Codex's packed logo in one colou
    centre and every slant is at 45 degrees, so that drawn without smoothing each line covers whole pixels. */
 const OPEN_DRAWING = '<path d="M4.5 1.5H11.5V5.5L9.5 7.5H6.5L4.5 5.5Z M1.5 9.5H4.5L6.5 11.5V14.5H1.5Z M14.5 9.5H11.5L9.5 11.5V14.5H14.5Z M6.5 7.5L4.5 9.5 M9.5 7.5L11.5 9.5 M6.5 12.5H9.5"/>';
 
-test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in one colour of each theme, not the views\' icon', () => {
+test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in a single colour for each theme, not the views\' icon', () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.openLastConversation');
   assert.deepEqual(cmd.icon, { light: 'chat/images/open-light.svg', dark: 'chat/images/open-dark.svg' });
@@ -195,7 +195,7 @@ test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in o
   assert.ok(!pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === cmd.icon.light || c.icon === cmd.icon.dark), 'no view uses the button\'s files');
 });
 
-test('Open the Chat Sidebar draws Agent Tower\'s own icon, the one of its views, in one colour of each theme', () => {
+test('Open the Chat Sidebar draws Agent Tower\'s own icon, the one of its views, in a single colour for each theme', () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
   assert.deepEqual(cmd('agentTower.chat.openSidebar').icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' });

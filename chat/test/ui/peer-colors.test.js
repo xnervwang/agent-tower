@@ -36,13 +36,13 @@ test('the palette has a colour for each slot, each dark enough for the white let
   assert.ok(!p.some((c) => ['#7c3aed', '#c084fc'].includes(c)), "not the supervisor's purple");
 });
 
-test('a sender is told apart by its conversation, else by what it is and its name', () => {
+test('a sender is identified by its conversation, or, without one, by its kind and name', () => {
   assert.equal(P.peerKey({ sourceId: 'claude-code', sessionId: 'ABC' }), 'claude-code:abc');
   assert.equal(P.peerKey({ kind: 'subagent', title: ' Check  path ' }), 'subagent:check path');
   assert.equal(P.peerKey({ title: 'Docs' }), 'peer:docs');
 });
 
-test('the page draws a sender in its place in the order the panel gives, puts a new one after the others and tells the panel; a supervisor has none', () => {
+test('senders keep the order the panel gives; the page puts a new one last and tells the panel; a supervisor gets no place in it', () => {
   assert.match(PAGE, /if \(sup\) delete node\.dataset\.peerSlot; else node\.dataset\.peerSlot = String\(slotOf\(s\)\);/);
   assert.match(PAGE, /let i = peerOrder\.indexOf\(key\);\n\s*if \(i < 0\) \{\n\s*peerOrder\.push\(key\);\n\s*i = peerOrder\.length - 1;\n\s*api\.postMessage\(\{ type: 'peerOrder', keys: \[key\] \}\);\n\s*\}\n\s*return i % P\.PEER_SLOTS;/);
   assert.match(PAGE, /const next = \[\.\.\.kept, \.\.\.\(peerFor === conv \? peerOrder\.filter\(\(k\) => !kept\.includes\(k\)\) : \[\]\)\];/, "the panel's order first, then the senders drawn here it has not had yet");

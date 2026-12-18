@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The panel sends the agent map before a reset of the view (src/ui/chat-panel.js sendReset): the page draws a reset's
- * rows, the subagent filter among them, in the frame it takes the reset in, and each message after it in a task of its
+ * rows, the subagent filter among them, in the same frame as the reset, and each message after it in a task of its
  * own, so the map's pill, which on a narrow box takes the filter up to its line, comes in the same frame as the filter
  * or before it, not frames after.
  */
@@ -48,7 +48,7 @@ test('a reset of the view comes after the agent map it shows, as the page opens 
   assert.ok(mapAt >= 0 && mapAt < resetAt, `the map comes before it (${kinds(first).join(', ')})`);
   assert.equal(first[mapAt].shown, true);
   assert.deepEqual(first[mapAt].subagents.map((x) => x.title), ['Look around']);
-  assert.equal(first.filter((m) => m.type === 'agentMap').length, 1, 'and is not sent again after it');
+  assert.equal(first.filter((m) => m.type === 'agentMap').length, 1, 'the map is not sent again after the reset');
   /* Another page's view of the conversation, with one more subagent. */
   const from = panel.posted.length;
   snap = { ...snap, ended: [...ended, { ...ended[0], id: 'a2', title: 'Check the notes', since: 3000, endedAt: 4000 }] };

@@ -110,7 +110,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([call('Edit', { state: 'error', outcome: 'declined', file: { path: 'a' } })]), 'Tried to edit a file · declined');
   assert.equal(words([call('Edit', { state: 'error', file: { path: 'a' }, result: 'no' })], { declined: () => true }), 'Tried to edit a file · declined', 'as the page reads a decline');
   assert.equal(words([call('ExitPlanMode', { state: 'error', outcome: 'declined' })]), 'Proposed a plan · declined', 'a plan you turned down was proposed');
-  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped is a try');
+  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped reads as tried');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).state, 'error');
   assert.equal(FV.lineWords([call('Edit', { state: 'error', outcome: 'declined' })]).state, 'done', 'a decline is not a failure');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).collapse, 'Collapse ran a command · failed');
@@ -118,7 +118,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([]), '0 tool calls');
 });
 
-test("the working line's right end names the call that runs and since when, else the last one", () => {
+test("the right end of the working line names the running call and when it started, or the last call when none runs", () => {
   const dur = (ms) => `${Math.round(ms / 1000)}s`;
   const clock = (ms) => `t${ms}`;
   assert.deepEqual(FV.clockWords([call('Bash', { state: 'running', at: 4000 })], 1000, 14000, dur, clock), { long: 'Bash running for 10s (since t4000)', short: 'Bash 10s' });
@@ -264,7 +264,7 @@ test("a call's row stays hidden in Focus view when it is drawn again while it ru
   const hidden = P.focusHidden(items);
   assert.ok(hidden.has('k') && hidden.has('c'), 'as Focus view hides every call and thought');
   assert.match(PAGE, /focusOut = out;\n\s*placeFocusLines\(out\);/, 'from the set the rail last worked out');
-  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is worded again");
+  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is repainted");
 });
 
 test('the page loads the words before chat.js and draws them in its log, working line and button', () => {

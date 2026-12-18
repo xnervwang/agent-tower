@@ -131,7 +131,7 @@ test("the knob, the fill and the marks are at the level's share of the knob's tr
   assert.ok(RULES.some((r) => r.selector === `${S} > .effort-step:is(:hover, .current, .filled, :first-child)`), "chat.css's lit and filled steps drawn as any mark");
 });
 
-test("its colours: the fill in the page's fill, the marks in the menu's quiet ink or the button's text colour under the fill, the knob in a ring of the page", () => {
+test("its colours: the fill is the page's fill colour, the marks are the menu's quiet ink or, under the fill, the button's text colour, and the knob has a ring of the page's colour", () => {
   assert.equal(TRACK['--effort-fill'], 'var(--at-page-fill)', "the page's fill (chat.css), as a switch that is on beside it, in a dark and a light theme alike");
   assert.equal(of(`${S} > .effort-fill`).background, 'var(--effort-fill)');
   assert.equal(of(LIGHT)['--effort-fill'], undefined, 'no fill of its own in a light theme');

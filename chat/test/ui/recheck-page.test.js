@@ -75,7 +75,7 @@ test("another conversation's message is not cut to its first line: its lines sho
   assert.doesNotMatch(CSS, /\.peer-rest|\.peer-first/);
 });
 
-test("the fill and words of a supervisor's own sentences in a dark and a light theme", () => {
+test("the background and text colour of a supervisor's own sentences in a dark and a light theme", () => {
   /* Its highlight over its message's purple fill over the page: one fill of the page with this much of the purple. */
   const over = (row, highlight) => Math.round((1 - (1 - row) * (1 - highlight)) * 1000) / 10;
   const dark = rule('.msg.user.supervisor, .chip.chip-sup, #pinned.supervisor');
@@ -107,7 +107,7 @@ test("a Claude Code conversation's map pill says, as the Claude Code panel does,
   assert.equal(C.claudePillTip(map({ background: [task()] })), 'A background task is running · Click to open the agent map');
   assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
     'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
-  assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "detached work keeps the page's words");
+  assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "detached work alone gives no hover of its own, so the page's usual one stays");
   assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| \(MS && dot === 'idle' \? MS\.idleTip\(m\) : PILL_TITLE\[dot\]\) : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
 });
 
@@ -132,7 +132,7 @@ test("a subagent's details are laid out as the Claude Code panel's: its tokens w
   assert.deepEqual([C.tokenText({ tokens: 11900 }), C.tokenText({ tokens: 950 }), C.tokenText({})], ['11.9k tokens', '950 tokens', '']);
 });
 
-test("a reply's figures name the model the reply itself came from, not the alias the user picked", () => {
+test("a reply's figures name the model that produced the reply, not the alias the user picked", () => {
   const vm = require('../../src/ui/view-model');
   const run = (usage) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/sonnet', effort: 'medium' },

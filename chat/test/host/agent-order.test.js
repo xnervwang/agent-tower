@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Where the settings and Choose Model name the three agents, they come as Claude Code, Codex, OpenCode.
+ * The settings and Choose Model list the three agents in the order Claude Code, Codex, OpenCode.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,7 +15,7 @@ const { createModels } = require('../../src/host/models');
 const PKG = require(path.join(__dirname, '..', '..', '..', 'package.json'));
 const props = PKG.contributes.configuration.properties;
 
-test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order, and the settings name them in that order', () => {
+test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order, and so do the descriptions of the settings that name them', () => {
   const engine = props['agentTower.chat.engine'];
   assert.deepStrictEqual(engine.enum, ['auto', 'claude', 'codex', 'opencode']);
   assert.deepStrictEqual(engine.enumDescriptions.slice(1).map((d) => d.split(/[:,]/)[0]), ['Claude Code', 'Codex', 'OpenCode'], 'each description beside its value');

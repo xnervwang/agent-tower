@@ -19,7 +19,7 @@ const A = 'ses_viewrecord0000000000001';
 const B = 'ses_viewrecord0000000000002';
 const C = 'ses_viewrecord0000000000003';
 
-test('a conversation keeps the Focus view set in it, and one never set in has none kept', () => {
+test('a conversation keeps the Focus view set in it; one where it was never set has no record', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.focus(A), undefined);
@@ -34,7 +34,7 @@ test('a conversation keeps the Focus view set in it, and one never set in has no
   assert.strictEqual(createViewRecord({ memo }).focus(B), false, 'read again from the Memento, as after a reload');
 });
 
-test('a conversation keeps its subagent filter beside its Focus view; all is the filter of one with none kept', () => {
+test('a conversation keeps its subagent filter beside its Focus view; with none set, the filter is all', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.sub(A), 'all');
