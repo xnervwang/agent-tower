@@ -6051,9 +6051,9 @@ async function main() {
     /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
        line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
        fake backend (lib/claude-page-steady.js). */
-    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
-    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
