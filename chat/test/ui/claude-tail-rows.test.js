@@ -40,7 +40,7 @@ test("a subagent's row has one caret, in its title", () => {
   const clear = 'body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary > .agent-caret.agent-caret';
   assert.equal(of(RUNNING, clear)['margin-left'], '2px', 'clear of the last letter');
   const prompt = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret';
-  assert.equal(of(SUB, prompt).margin, '0', "claude-sub-rows.css's caret rule, which comes later, sets no room before it");
+  assert.equal(of(SUB, prompt).margin, '0', "the later caret rule in claude-sub-rows.css sets margin 0");
   assert.ok(compare(specificity(clear), specificity(prompt)) > 0, 'so the margin rule is more specific than that one');
   assert.ok(at('claude-sub-rows.css') > at('claude-running-rows.css'));
   assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'visible while the row is open');
@@ -64,7 +64,7 @@ test("a call row's words are never wider than the row", () => {
   assert.equal(gap + parseFloat(state['margin-right']), 0, 'nor an empty state');
 });
 
-test("of the six calls in the window step, only the Web search opens its box once the calls end", () => {
+test("of the six calls in the window step, only the Web search opens its box", () => {
   const tools = (ended) => {
     const t0 = 1700000000000;
     return VM.toView(VM.reduceAll(STEP.callsTurn('/ws', t0, ended), VM.initialState(), t0 + 6000)).items.filter((i) => i.kind === 'tool');

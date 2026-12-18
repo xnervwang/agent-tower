@@ -221,7 +221,7 @@ test('a diff whose group stays the active one as it opens is not opened again', 
     assert.ok(await until(() => c.ui.calls.length === 1 && c.ui.answersShown('k3m7')), 'it opens by itself, its group the active one');
     for (let i = 0; i < 10; i++) await turnOver();
     assert.deepEqual(c.ui.calls.map((x) => x.id), ['_workbench.diff']);
-    /* The watch is still there for a hand back that comes later. */
+    /* ChatPanel still watches for a hand back that comes later. */
     c.ui.takeBack();
     assert.ok(await until(() => c.ui.calls.length === 2 && c.ui.answersShown('k3m7')), 'the diff\'s group is the active one again');
   } finally { c.chat.dispose(); }

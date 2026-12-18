@@ -169,7 +169,7 @@ test('opened again, the row reads the account as the panel\'s history reader kee
   assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { version: '2.1.300', executedInput: { sources: ['settings-hook'] } } })), '2 results',
     'a transcript of an older program keeps no query to compare');
   assert.equal(countOf(await replayed({ text: BARE, extra: NEW })), null, 'the transcript does not rule out a plugin\'s screening, and the text lacks the pages');
-  assert.equal(countOf(await replayed({ text: BARE, extra: { ...NEW, toolResultScreened: false } })), '2 results', 'it says none did');
+  assert.equal(countOf(await replayed({ text: BARE, extra: { ...NEW, toolResultScreened: false } })), '2 results', 'the transcript says no plugin screened it');
 });
 
 test('the query in the first line is the one the account says ran, for the conversation\'s own calls', async () => {

@@ -8,11 +8,11 @@
  *
  *   - a subagent's steps under its Agent call's row, while the turn waiting on the subagent runs
  *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): the subagent's words and calls as rows on
- *     the log's line, none for a subagent in the background or for steps read back from a transcript (history.js marks
- *     them `replayed`, the view model keeps the mark on each step);
+ *     the log's line (the vertical line through the rows' dots), none for a subagent in the background or for steps
+ *     read back from a transcript (history.js marks them `replayed`, the view model keeps the mark on each step);
  *   - the names the panel gives calls it has no dedicated row for, and the row of a call that moves the session into a
- *     worktree or out of it (media/claude-tool-names.js): "Enter worktree" and its words, its box open once the call
- *     ended, without the program's sentence after it moved the session.
+ *     worktree or out of it (media/claude-tool-names.js): "Enter worktree" and the name or action after it, its box
+ *     open once the call ended, without the program's note that it moved the session.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

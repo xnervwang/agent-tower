@@ -125,5 +125,5 @@ test('the stand-in program sends its questions without permission suggestions, a
   assert.equal(M.grantOffer(given), null, 'so that its question card has no second answer');
   const own = STAND_IN.withSuggestions({ ...ask, permission_suggestions: STAND_IN.UNNAMED });
   assert.equal(own.permission_suggestions, STAND_IN.UNNAMED, 'a turn\'s own list is sent as it is');
-  assert.notEqual(M.grantOffer(own), null, 'and its card has the second answer');
+  assert.notEqual(M.grantOffer(own), null, 'its card has the second answer');
 });

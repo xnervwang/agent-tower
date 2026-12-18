@@ -9,7 +9,7 @@
  * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's too), and the arrow
  * that opens a row in the row's flow only after words that fold its box, taking no room and showing only under the
  * pointer or the keyboard's focus on any other row; Open diff and Copy command take no room either and show only then,
- * before the state's words or the row's end. A Codex page keeps chat.css's rules, except for a shell call's box and
+ * before the state text or at the row's end. A Codex page keeps chat.css's rules, except for a shell call's box and
  * for hiding the rail where it has no room over an open request, which apply on every page.
  */
 const test = require('node:test');

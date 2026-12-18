@@ -6,9 +6,9 @@
 /*
  * The second answer of a Claude Code question's card (media/claude-ask-always.js, wired in media/chat.js ccAskCard,
  * fill and answerAsk): a button after Submit answer, shown while the question waits if its request offers a grant,
- * "Yes, and don't ask again" for a grant that names nothing and the words of a request's second answer for one that
- * names rules. Pressing it sends the card's answers as they are, with `always` and the place the grant goes to, without
- * waiting for every question to be answered, as the panel's card does.
+ * "Yes, and don't ask again" for a grant that names nothing and the words of a permission request's second answer for
+ * one that names rules. Pressing it sends the card's answers as they are, with `always` and the settings the grant is
+ * saved to, without waiting for every question to be answered, as the Claude Code panel's card does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -62,7 +62,7 @@ test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel
   AA.paint(b, entry, { grant: {}, decision: null }, o());
   assert.equal(b.hidden, false);
   assert.equal(b.textContent, "Yes, and don't ask again");
-  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, which gives the button a row of its own and takes that row from the questions\' box');
+  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, which gives the button a row of its own and takes that row from the box of questions');
   assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and sends no destination');
 });
 

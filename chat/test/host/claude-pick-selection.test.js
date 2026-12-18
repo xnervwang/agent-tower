@@ -78,5 +78,5 @@ test('a pick that fails has the list check the earlier model again', async () =>
   await drained();
   assert.equal(lists().slice(-1)[0].selection, DEFAULT, 'the list checks Default again');
   chat.postModels();
-  assert.equal(lists().slice(-1)[0].selection, DEFAULT, 'and a list given later does too');
+  assert.equal(lists().slice(-1)[0].selection, DEFAULT, 'a list given later checks Default too');
 });

@@ -169,7 +169,7 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   entry.searchMore.click();
   assert.equal(shown(entry.outPre).length, 4);
   rows[0].querySelector('.search-host').dispatchEvent(doc.event('click', { detail: 1 }));
-  assert.deepEqual(posted.shift(), ['result'], 'a click on the list but on a link opens the whole result');
+  assert.deepEqual(posted.shift(), ['result'], 'a click anywhere on the list except a link opens the whole result');
   title.dispatchEvent(doc.event('click', { detail: 1 }));
   assert.equal(posted.length, 0, 'a click on a page\'s link is left to the link');
   assert.equal(entry.outOpen.hidden, false, 'Open in editor shows under the list');
@@ -205,7 +205,7 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.queryOf('not json'), '');
   const item = { kind: 'tool', name: 'WebSearch', state: 'done', input: JSON.stringify({ query: QUERY }) };
   assert.equal(WS.shownText(item, `Web search results for query: "${QUERY}"\n\n${said}`), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
-  assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text it cannot read is shown as it is');
+  assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text shownText cannot read is shown unchanged');
   assert.equal(WS.shownText({ ...item, state: 'error', failed: true }, `Web search results for query: "${QUERY}"\nWeb search failed`), 'Web search failed',
     'one that failed in the program\'s words too');
   assert.equal(WS.shownText({ ...item, state: 'error' }, `Web search results for query: "${QUERY}"\nWeb search failed`), `Web search results for query: "${QUERY}"\nWeb search failed`,

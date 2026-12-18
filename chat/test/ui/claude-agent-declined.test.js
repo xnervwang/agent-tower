@@ -5,10 +5,9 @@
 'use strict';
 /*
  * The row of a subagent's call on a Claude Code page (media/claude-running-rows.js) when the call itself ended with a
- * word that chat.js takes from P.outcomeOf. A declined call's row says Declined and nothing else at
- * its right, not Declined beside Failed or Stopped; opened, it shows no box for the subagent, which never ran, and no
- * transcript icon. An interrupted or stopped call's row says only its own word and keeps its icon. A call whose
- * subagent failed on its own says Failed.
+ * word that chat.js takes from P.outcomeOf. A declined call's row says Declined and nothing else at its right, not
+ * Declined beside Failed or Stopped; opened, it shows no box for the subagent, which never ran, and no transcript icon.
+ * A call whose subagent failed on its own says Failed.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -91,7 +90,7 @@ test('a call whose subagent failed says Failed, and one that went through shows 
   assert.deepEqual(words(r), ['Failed']);
   CR.paintAgent(r, { name: 'Agent', state: 'done', summary: 'Check the other readers', child: child('done') }, { said: '' });
   assert.deepEqual(words(r), ['4s']);
-  assert.ok(!r.el.classList.contains('agent-declined') && !r.el.classList.contains('agent-said'), 'a row painted again loses the marks');
+  assert.ok(!r.el.classList.contains('agent-declined') && !r.el.classList.contains('agent-said'), 'painting the row again takes both marks off');
 });
 
 test('the sheet hides a declined row\'s subagent box, and chat.js passes the row its state word', () => {

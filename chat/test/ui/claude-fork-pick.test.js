@@ -35,7 +35,7 @@ test('by this rule only /copy, Report a problem and Sandbox run at once; the age
   assert.equal(X.runsWhenPicked({ page: true, name: 'feedback', action: 'report-problem', args: true, run }, 'Claude Code'), true, 'Report a problem opens its box or says reports are off at once');
   assert.equal(X.runsWhenPicked({ page: true, name: 'sandbox', action: 'sandbox', args: true, run }, 'Claude Code'), true,
     'Sandbox opens its dialog at once, though /sandbox exclude <pattern> takes words');
-  assert.equal(X.runsWhenPicked({ page: true, name: 'memory', action: 'memory', args: true, run }, 'Claude Code'), false, 'not every action of the panel by this rule');
+  assert.equal(X.runsWhenPicked({ page: true, name: 'memory', action: 'memory', args: true, run }, 'Claude Code'), false, 'this rule does not run every action of the panel at once');
   assert.equal(X.runsWhenPicked({ page: true, name: 'fork' }, 'Claude Code'), false, 'a row with nothing to run');
   assert.equal(X.runsWhenPicked(null, 'Claude Code'), false);
 });

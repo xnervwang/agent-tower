@@ -50,7 +50,7 @@ test('a message sent with lines of a file or a whole file added shows its words 
   }
 });
 
-test('what the user typed stays in the words: a file they mention with @ gets no card, nor does a fence they typed', () => {
+test('a file the user mentions with @ gets no card, nor does a fence they typed', () => {
   const r = C.contentOf('Look at @lib/x.js', { files: [{ path: '/other/lib/x.js', name: 'x.js' }] }, { cwd: '/w' });
   assert.equal(r.shown, 'Look at @lib/x.js');
   assert.deepEqual(r.attachments, []);

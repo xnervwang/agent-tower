@@ -262,7 +262,7 @@ test('the page loads the sheet after the ones whose rules it replaces and the sc
   assert.ok(at('claude-call-heads.js') >= 0 && at('claude-call-heads.js') < at('chat.js'));
 });
 
-test("a failed command's row keeps Copy command, the arrow and the exit code apart, open or folded", () => {
+test("a failed command's row keeps Copy command, the arrow and the exit code apart", () => {
   const scoped = HEADS.slice(HEADS.indexOf('@supports (anchor-scope: all) {'));
   assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
     'Copy command is placed by the exit code, which comes after the arrow');

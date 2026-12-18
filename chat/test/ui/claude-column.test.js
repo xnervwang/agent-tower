@@ -176,7 +176,7 @@ test('the rail stands at the scrollbar\'s left, so that it covers no part of the
 
 test('the rail\'s place over the topmost open request, and without one', () => {
   const top = declsAll(`${PAGE} #rail`).top;
-  assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail reads where the topmost request starts');
+  assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail\'s top uses where the topmost request starts');
   const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });
   const before = CHAT_CSS.match(/\nbody:not\(\[data-agent="Codex"\]\) #rail \{\n\s*top: ([^;]+);/);
   assert.ok(before, 'chat.css places the rail of a Claude Code or OpenCode page');
@@ -189,7 +189,7 @@ test('the rail\'s place over the topmost open request, and without one', () => {
   }
 });
 
-test('with no room for the rail over it, the rail hides while the request waits, and the request stays as wide as the message box', () => {
+test('with no room for the rail over it, the rail hides while the request waits', () => {
   assert.equal(declsAll('body #rail.rail-by').visibility, 'hidden', 'visibility: hidden, so that rail-over.js can still measure it, by the same rule on every agent\'s page');
   assert.ok(!SHEET_RULES.some((x) => x.selectors.some((sel) => /\.(permission|question)\.rail-by|#bottom\.rail-by/.test(sel))), 'no request or bar of the page leaves the rail\'s column');
   for (const W of [300, 700, 1200]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).card, [16, W - 16], `${W}px: the request as wide as the message box`);

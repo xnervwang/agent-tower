@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Which failed calls' rows say Failed on a Claude Code page, as the panel's new look marks them
+ * Which failed calls' rows say Failed on a Claude Code page, as the Claude Code panel's new look marks them
  * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows have their own
  * word for how they ended, and none that the program refused or stopped. A failed Glob, Grep, Skill, WebFetch or
  * WebSearch row shows the result alone, without the call's input, as the panel's card for such a call does; any other
@@ -51,7 +51,7 @@ test('a call the program refused, withheld or stopped is not Failed', () => {
     'File is covered by a Read deny rule in your permission settings and cannot be written.']) {
     assert.equal(E.failedWord(call('Read', { result: words })), '', words);
   }
-  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'a result that holds that sentence among other words still says Failed');
+  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'with "Glob failed: " before the cancellation sentence it still says Failed');
 });
 
 test('an OpenCode page and a Codex page keep their rows', () => {
@@ -109,7 +109,7 @@ test('a row painted again for a call that went through loses the failure marks',
   const g = row();
   E.paint(g, call('Glob', { state: 'done' }), 'Claude Code');
   assert.equal(g.inBox.hidden, false);
-  /* A row with no input box at all, such as the one a Read's check draws, is painted too. */
+  /* A row with no input box at all is painted too. */
   const bare = row();
   delete bare.inBox;
   E.paint(bare, call('Read'), 'Claude Code');
