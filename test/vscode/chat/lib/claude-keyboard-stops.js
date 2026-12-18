@@ -211,7 +211,7 @@ async function keyLine(t) {
       const less = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' && x.settled ? x : null; }, 5000, 100) || await f.evaluate(readMore);
       check(less.text === 'Show less' && less.expanded === 'true' && less.link, 'a click on Learn more shows the description, the Permission modes link and Show less', less);
       check(less.focused && less.same && !less.inInput, 'the focus stays on that button, now Show less, the same element, not in the message box', less);
-      check(!less.ring, 'with no focus ring, as a click leaves none', less);
+      check(!less.ring, 'with no focus ring after a click', less);
       check(less.edge === less.rest, 'the message box keeps its resting edge colour, not the mode\'s colour, while the focus is in the line', { edge: less.edge, rest: less.rest });
       await shot('claude-keyboard-stops-02-show-less', { features: ['claude-keyboard-stops'], part: C.EDITOR,
         expect: `An empty Claude Code chat tab whose message box has at its top the auto mode line opened: "${less.title}" with the longer description of auto mode, the link "Permission modes" and a small bordered button "Show less". The message box under it has no orange focus edge and no caret in it. Not: the whole box ringed in orange, or a focus ring round Show less.` });
@@ -220,7 +220,7 @@ async function keyLine(t) {
       check(back.expanded === 'false' && !back.link && back.focused && back.same && !back.inInput, 'a click on Show less puts the line back and leaves the focus on the same button, Learn more', back);
       await page.keyboard.press('Enter');
       const keyed = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
-      check(keyed.focused && keyed.same && keyed.expanded === 'true', 'Enter on it opens the line again, the focus still on it', keyed);
+      check(keyed.focused && keyed.same && keyed.expanded === 'true', 'Enter on Learn more opens the line again, the focus still on the button', keyed);
     }
   } finally {
     await putPage(conv.f).catch(() => {});

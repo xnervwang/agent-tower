@@ -9,8 +9,7 @@
  * chat/media/claude-card-diff.js changedIn, claude-line-cut.js cutTo): an Edit adds a comment of 240 letters to the end
  * of a 60-character line. On a page about 262 pixels wide the row shows only the start of the comment, and that part
  * ("# " and the letters) is marked as added; on one about 541 pixels wide it shows more of the comment, the two lines
- * as shown are no longer alike enough, and nothing is marked. The step runs in Dark 2026 and puts the layout and the
- * tab back.
+ * are not alike enough, and nothing is marked. The step runs in Dark 2026 and puts the layout and the tab back.
  */
 const fs = require('fs');
 const path = require('path');

@@ -9,7 +9,7 @@
  * claude-mode-line-kept.js) is emptied and put back, or removed again where there was none, and the pages' storage of
  * them is treated the same way; and where the mode used last is not Auto, a first page switches to Auto and that mode
  * is picked again at the end. Its code for the extension host runs here, on the record's own module, with a chat
- * folder of its own; its code for the page runs on stand-ins of the page's storage and mode picker.
+ * folder of its own; its code for the page on stand-ins of the page's storage and mode picker.
  */
 const test = require('node:test');
 const assert = require('node:assert');
