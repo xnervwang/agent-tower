@@ -15,7 +15,9 @@
  *   failed      a failed search shows its error with no input box
  *   open        a click on "6 results" opens the row on four pages, each title a link in the link colour and its site
  *               after it in the quiet ink, the sites' line gone; "2 more results" shows the rest and turns into Show less
- *   themes      Dark 2026, Default High Contrast (no OUT there either) and Light 2026
+ *   themes      Dark 2026, Default High Contrast and Default High Contrast Light (no OUT there either), Light 2026
+ *   narrow      on a page NARROW wide, as in the side bar, each page's title and its site stay apart and inside the
+ *               box, the title cut where it does not fit, each page one line; folded, the sites stay one line
  * Sizes may be NEAR apart. The channel setting and the theme are put back.
  */
 const fs = require('fs');
@@ -27,6 +29,8 @@ const { LIST, textOf } = require('../helper/stand-in-turns/claude-web-search');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-web-search] Search for the rounding rule, the tide tables and the crane schedule.';
 const NEAR = 0.5;
+/* The width of the page as in a narrow side bar. */
+const NARROW = 300;
 
 /* In the page: the WebSearch rows, with the page's variables as the log resolves them. */
 function readSearches() {
@@ -65,6 +69,23 @@ function readSearches() {
   return { rows, theme: document.body.className, status: document.body.dataset.status || '', quiet: probe('color', 'var(--cc-quiet)'),
     link: probe('color', dark ? 'rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2))' : 'var(--vscode-textLink-foreground)'),
     size: parseFloat(probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)')) };
+}
+
+/* In the page: the first search's list and sites as they are laid out. */
+function readNarrow() {
+  const r = document.querySelector('#log .tool[data-tool="WebSearch"]');
+  const out = r.querySelector(':scope > .tool-body > .tool-out');
+  const hits = [...out.querySelectorAll('.search-hit')].filter((h) => h.offsetHeight > 0).map((h) => {
+    const t = h.querySelector('.search-title');
+    const s = h.querySelector('.search-host');
+    return { titleRight: t.getBoundingClientRect().right, hostLeft: s.getBoundingClientRect().left, hostRight: s.getBoundingClientRect().right,
+      right: h.getBoundingClientRect().right, height: h.getBoundingClientRect().height, cut: t.scrollWidth > t.clientWidth };
+  });
+  const sites = r.querySelector(':scope > .search-sites');
+  const head = r.querySelector(':scope > .tool-head');
+  return { page: document.body.getBoundingClientRect().width, box: out.offsetHeight > 0 ? out.getBoundingClientRect().right : 0, hits,
+    sites: sites && sites.offsetHeight > 0 ? { height: sites.getBoundingClientRect().height, right: sites.getBoundingClientRect().right, line: parseFloat(getComputedStyle(sites).lineHeight) } : null,
+    head: head.getBoundingClientRect().right, open: r.classList.contains('open') };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -157,7 +178,15 @@ async function run(t) {
         expect: 'The same rows in Default High Contrast, the first open on four pages, the titles underlined. Not: an OUT or IN label at the left of any box.' });
     }
 
-    // WS5. The same colours in Light 2026.
+    // WS5. No OUT in Default High Contrast Light either.
+    await theme('Default High Contrast Light');
+    const hcl = await drawn('vscode-high-contrast-light', (x) => x.rows[1].open);
+    if (check(!!hcl, '(Default High Contrast Light) the rows are drawn again', hcl || await read())) {
+      check(!hcl.rows[1].labelShown && !hcl.rows[2].labelShown && !hcl.rows[1].inShown && !hcl.rows[2].inShown && hcl.rows[0].hits.length === 4,
+        '(Default High Contrast Light) no OUT and no input box over either box, the list still four pages', hcl.rows);
+    }
+
+    // WS6. The same colours in Light 2026.
     await theme('Light 2026');
     const light = await drawn('vscode-light', (x) => x.rows[0].open);
     if (check(!!light, '(Light 2026) the rows are drawn again, the first open', light || await read())) {
@@ -165,6 +194,26 @@ async function run(t) {
       check(l.hits.every((h) => h.color === light.link && h.hostColor === light.quiet) && l.limits.color === light.quiet, '(Light 2026) titles in the link colour, sites and limits in the quiet ink', { l, link: light.link, quiet: light.quiet });
       await shot('claude-web-search-04-light', { features: ['claude-web-search'], part: EDITOR,
         expect: 'The same rows in Light 2026: four pages listed under "6 results", titles in the link colour, their sites grey at the right; the second search\'s box with the Links line and its sentence. Not: titles in black, nor an OUT label.' });
+    }
+
+    // WS7. On a page as narrow as a side bar the list keeps each title and its site apart and inside the box, and the
+    // sites of the folded row stay one line.
+    const narrow = (px) => f.evaluate((w) => { document.body.style.width = w ? `${w}px` : ''; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))); }, px);
+    await narrow(NARROW);
+    try {
+      const n = await until(async () => { const x = await f.evaluate(readNarrow); return x.open && x.hits.length === 4 && near(x.page, NARROW) ? x : null; }, 15000, 200);
+      if (check(!!n, `(${NARROW}px) the first search's list is laid out on a page ${NARROW}px wide`, n || await f.evaluate(readNarrow))) {
+        check(n.hits.every((h) => h.titleRight <= h.hostLeft + NEAR && h.hostRight <= h.right + NEAR && h.right <= n.box + NEAR),
+          `(${NARROW}px) each title ends before its site, and both are inside the box`, n);
+        check(n.hits.every((h) => near(h.height, n.hits[0].height)) && n.hits.some((h) => h.cut), `(${NARROW}px) each page one line, a title too long cut`, n.hits);
+        await shot('claude-web-search-05-narrow', { features: ['claude-web-search'], part: EDITOR,
+          expect: 'The same tab in Light 2026 with the chat only about 300 pixels wide: the first search open on four pages, each title on one line cut with an ellipsis where it is long, its site grey at the right of the same line. Not: a title running under its site, a site past the box\'s edge, nor a page on two lines.' });
+        await f.locator('#log .tool[data-tool="WebSearch"] > .tool-head > .tool-state').first().click();
+        const shut = await until(async () => { const x = await f.evaluate(readNarrow); return !x.open && x.sites ? x : null; }, 15000, 200);
+        check(!!shut && shut.sites.height <= shut.sites.line + 1 && shut.sites.right <= shut.head + NEAR, `(${NARROW}px) folded, the sites stay one line inside the row`, shut || await f.evaluate(readNarrow));
+      }
+    } finally {
+      await narrow(0);
     }
   } finally {
     await closeTabs('^WebSearch output');
