@@ -5226,8 +5226,8 @@
     if (entry.askAlways) entry.askAlways.disabled = true;
     const values = accepting ? entry.values() : {};
     if (accepting) entry.answerText = answerText(entry.item, values);
-    const kept = always ? AAL.sent(entry.item, P, keptPlace()) : {};
-    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values, ...kept });
+    if (always) api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'accept', values, ...AAL.sent(entry.item, P, keptPlace()) });
+    else api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values });
     entry.sent = true;
     noteAsks();
   }
@@ -17533,9 +17533,9 @@
       for (const entry of nodes.values()) {
         if (!entry.item || entry.item.kind !== 'question' || entry.item.requestId !== m.requestId) continue;
         entry.errors.textContent = (m.errors || []).join(' ');
+        if (entry.askAlways) entry.askAlways.disabled = false;
         entry.submit.disabled = false;
         entry.cancel.disabled = false;
-        if (entry.askAlways) entry.askAlways.disabled = false;
         entry.sent = false;
       }
       noteAsks();
