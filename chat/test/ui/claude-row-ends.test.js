@@ -181,7 +181,9 @@ function node(tag, cls = '') {
   Object.defineProperty(n, 'textContent', { get: () => kids().map((k) => (k.nodeType === 3 ? k.nodeValue : k.textContent)).join(''),
     set: (t) => { n.children = [{ nodeType: 3, nodeValue: String(t) }]; } });
   n.append = (...xs) => { for (const x of xs) { x.parent = n; kids().push(x); } };
-  n.insertBefore = (x, ref) => { x.parent = n; kids().splice(kids().indexOf(ref), 0, x); };
+  n.insertBefore = (x, ref) => { x.parent = n; const at = ref ? kids().indexOf(ref) : -1; kids().splice(at < 0 ? kids().length : at, 0, x); };
+  Object.defineProperty(n, 'parentNode', { get: () => n.parent });
+  Object.defineProperty(n, 'nextSibling', { get: () => (n.parent ? n.parent.children[n.parent.children.indexOf(n) + 1] || null : null) });
   n.querySelector = (sel) => kids().find((k) => k.nodeType === 1 && k.classList.contains(sel.replace(':scope > .', ''))) || null;
   n.querySelectorAll = (sel) => kids().filter((k) => k.nodeType === 1 && k.classList.contains(sel.replace(':scope > .', '')));
   n.remove = () => { if (n.parent) n.parent.children.splice(n.parent.children.indexOf(n), 1); };
@@ -196,7 +198,10 @@ test('the sentence is drawn with its label in bold; where it folds, a press open
   const DOC = { createElement: (tag) => node(tag) };
   const pre = node('pre');
   const box = node('div', 'tool-row tool-out');
-  box.append(node('div', 'tool-row-label'), pre);
+  const wrap = node('div', 'out-wrap');
+  const more = node('div', 'out-foot');
+  wrap.append(pre, more);
+  box.append(node('div', 'tool-row-label'), wrap);
   const entry = { outBox: box, outPre: pre };
   const item = tool({ turnedDown: true, refusedBy: 'hook', name: 'Read', result: 'PreToolUse:Read hook error: [/p/check.sh]: Not this file.' });
   const r = RW.refusalOf(item, null);
@@ -212,6 +217,7 @@ test('the sentence is drawn with its label in bold; where it folds, a press open
   assert.equal(pre.getAttribute('aria-label'), 'Hook: Not this file. Full text');
   assert.equal(entry.rwSaid.hidden, true);
   assert.equal(entry.rwFoot.textContent, 'PreToolUse \u00b7 /p/check.sh');
+  assert.deepEqual(wrap.children.map((c) => c.className), ['rw-folds', 'rw-foot', 'rw-said', 'out-foot'], 'the line, then the words, right after the sentence');
   assert.equal(box.classList.contains('rw-refusal'), true);
   pre.listeners.click[0]({ type: 'click', preventDefault() {}, stopPropagation() {} });
   assert.equal(fills, 1);

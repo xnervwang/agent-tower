@@ -37,13 +37,16 @@ function read() {
     const state = head && head.querySelector(':scope > .tool-state');
     const exit = head && head.querySelector(':scope > .exit-code');
     const out = row.querySelector('.tool-out');
-    const pre = out && out.querySelector(':scope > pre');
-    const said = out && out.querySelector(':scope > .rw-said');
-    const foot = out && out.querySelector(':scope > .rw-foot');
+    const pre = out && out.querySelector('.out-wrap > pre:not(.rw-said)');
+    const said = out && out.querySelector('.out-wrap > .rw-said');
+    const foot = out && out.querySelector('.out-wrap > .rw-foot');
+    const chev = pre && pre.querySelector(':scope > .rw-chev');
     const lead = pre && pre.querySelector(':scope > .rw-lead');
     return { tool: row.dataset.tool || '', words: text(head && head.querySelector('.tool-summary')), end: state ? text(state) : '', exit: shown(exit) ? text(exit) : '',
       endClasses: state ? [...state.classList] : [], rowClasses: [...row.classList], open: row.classList.contains('open'),
       out: shown(out) ? text(pre) : '', lead: lead ? text(lead) : '', leadWeight: lead ? getComputedStyle(lead).fontWeight : '',
+      font: pre ? getComputedStyle(pre).fontFamily : '', arrow: !!chev && getComputedStyle(chev, '::before').content !== 'none',
+      footBelow: shown(foot) && !!pre && foot.getBoundingClientRect().top >= pre.getBoundingClientRect().bottom - 1,
       folds: !!pre && pre.classList.contains('rw-folds'), expanded: pre ? pre.getAttribute('aria-expanded') : null,
       said: shown(said) ? text(said) : '', foot: shown(foot) ? text(foot) : '', refusal: !!out && out.classList.contains('rw-refusal') };
   });
@@ -85,20 +88,21 @@ async function run(t) {
     const lint = row('lint');
     check(!!lint && lint.exit === 'Exit code 2' && !r.log.includes('run the linter with --fix'), `${tag}: the note written for the model alone is not in a failed command's output`, lint);
     const hook = rowOf(r, ROWS.hook.file_path, 'Read');
-    check(!!hook && hook.end === 'Blocked' && hook.rowClasses.includes('auto-blocked'), `${tag}: a Read a hook refused says Blocked, as a call auto mode refused`, hook);
-    check(!!hook && hook.lead === 'Hook:' && Number(hook.leadWeight) >= 600 && hook.out.startsWith('Hook: Reading the secrets file is not allowed.') && hook.foot === 'PreToolUse \u00b7 /w/hooks/guard.sh' && hook.folds && hook.said === '',
-      `${tag}: its box says "Hook: Reading the secrets file is not allowed.", the label in bold, the hook's event and script under it, the program's words folded`, hook);
     const rule = row('rule');
+    check(!!hook && hook.end === 'Blocked' && hook.rowClasses.includes('auto-blocked'), `${tag}: a Read a hook refused says Blocked, as a call auto mode refused`, hook);
+    check(!!hook && hook.lead === 'Hook:' && Number(hook.leadWeight) >= 600 && hook.out.startsWith('Hook: Reading the secrets file is not allowed.') && hook.foot === 'PreToolUse \u00b7 /w/hooks/guard.sh' && hook.footBelow && hook.folds && hook.arrow && hook.said === '',
+      `${tag}: its box says "Hook: Reading the secrets file is not allowed.", the label in bold, an arrow after it, the hook's event and script under it, the program's words folded`, hook);
+    check(!!hook && !!rule && !/mono/i.test(hook.font) && hook.font === rule.font, `${tag}: the sentence is in the page's font, not the code's`, { hook: hook && hook.font, rule: rule && rule.font });
     check(!!rule && rule.end === 'Blocked' && rule.out.startsWith('Deny rule: Matches this command.'), `${tag}: a command a deny rule refused says Blocked, its box "Deny rule: Matches this command."`, rule);
     const cancel = row('cancel');
     check(!!cancel && cancel.end === 'Stopped', `${tag}: a call cancelled because a call made beside it failed says Stopped`, cancel);
     /* A press on the hook's sentence shows the program's words under it, and a second folds them again. */
     if (hook && !hook.open) await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); if (x) x.querySelector('.tool-summary').click(); }, ROWS.hook.file_path);
-    await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); const p = x && x.querySelector('.tool-out > pre.rw-folds'); if (p) p.click(); }, ROWS.hook.file_path);
+    await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); const p = x && x.querySelector('.tool-out .out-wrap > pre.rw-folds'); if (p) p.click(); }, ROWS.hook.file_path);
     const opened = await when((x) => { const h = rowOf(x, ROWS.hook.file_path, 'Read'); return !!h && h.expanded === 'true' && !!h.said; }, 5000) || await now();
     const h2 = rowOf(opened, ROWS.hook.file_path, 'Read');
     check(!!h2 && h2.said === ROWS.hookOut, `${tag}: pressed, the hook's sentence shows the program's words under it`, h2);
-    await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); const p = x && x.querySelector('.tool-out > pre.rw-folds'); if (p) p.click(); }, ROWS.hook.file_path);
+    await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); const p = x && x.querySelector('.tool-out .out-wrap > pre.rw-folds'); if (p) p.click(); }, ROWS.hook.file_path);
     const folded = await when((x) => { const h = rowOf(x, ROWS.hook.file_path, 'Read'); return !!h && h.expanded === 'false' && !h.said; }, 5000);
     check(!!folded, `${tag}: pressed again, they fold`, folded ? rowOf(folded, ROWS.hook.file_path, 'Read') : await now());
     return true;

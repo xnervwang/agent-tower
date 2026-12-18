@@ -75,7 +75,7 @@ async function play(ctx) {
     { toolDenialKind: 'permission-rule', permissionDecision: { decision: 'reject', source: 'hook', reasonType: 'hook' } });
   give(call('Bash', ROWS.rule), ROWS.ruleOut, true, `Error: ${ROWS.ruleOut}`,
     { non_execution_kind: 'permission-rule', refused_by: 'rule', permission_decision: { decision: 'reject', source: 'config', reason_type: 'subcommandResults' } },
-    { toolDenialKind: 'permission-rule', permissionDecision: { decision: 'reject', source: 'config', reasonType: 'subcommandResults' } });
+    { toolDenialKind: 'permission-rule', permissionDecision: { decision: 'reject', source: 'config', reasonType: 'subcommandResults', ruleSource: 'localSettings' } });
   give(call('Bash', ROWS.cancel), ROWS.cancelOut, true, `Error: ${ROWS.cancelOut}`);
   ctx.answer([{ type: 'text', text: ROWS.done }], 'end_turn');
   ctx.end(ROWS.done);

@@ -182,13 +182,16 @@
       pre.removeAttribute('aria-expanded');
       pre.removeAttribute('aria-label');
     }
-    const box = entry.outBox;
+    /* The line and the program's words go right after the sentence, in what holds it (chat.js out-wrap). */
     if (!entry.rwSaid) {
       entry.rwSaid = doc.createElement('pre');
       entry.rwSaid.className = 'rw-said';
       entry.rwFoot = doc.createElement('div');
       entry.rwFoot.className = 'rw-foot';
-      box.append(entry.rwSaid, entry.rwFoot);
+      const holder = pre.parentNode || entry.outBox;
+      const next = pre.nextSibling || null;
+      holder.insertBefore(entry.rwFoot, next);
+      holder.insertBefore(entry.rwSaid, next);
     }
     entry.rwSaid.hidden = !(r && r.folds && entry.rwOpen);
     if (!entry.rwSaid.hidden && entry.rwSaid.textContent !== r.said) entry.rwSaid.textContent = r.said;
