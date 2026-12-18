@@ -16,9 +16,9 @@
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it; the menu's names
- *                      whole and its rows' words beside their names; Reasoning led by Codex's brain,
- *                      whole, as large as the other rows' icons and in their colour, and so is each effort of the list
- *                      it opens, in the colour of its words.
+ *                      whole and its rows' words beside their names; Reasoning led by Codex's brain, whole, as large as
+ *                      the other rows' icons and in their colour; each effort of the list it opens led by the brain
+ *                      too, in the colour of its words.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
  *                      its first words and Show in text field, its parts inside the card and none over another (Codex's
  *                      pasted-text mark in a filled square, another shade under the pointer, the × only under the
@@ -159,8 +159,8 @@ function readToasts() {
     oldNote: !!note && !note.hidden && !!note.textContent.trim() };
 }
 
-/* The button back to the end of the log: its size and shape, how far its middle is from the middles of the message box
-   and of its arrow, its background, and the dot that marks rows come in below. */
+/* The button back to the end of the log: its size and shape, its background, and the dot that marks rows come in
+   below. */
 function readToBottom() {
   const b = document.getElementById('toBottom');
   const l = document.getElementById('log');
@@ -311,7 +311,7 @@ async function menu(t) {
   check(words.heads.length > 0 && words.heads.every((h) => !h.cut) && named.length > 0 && named.every((r) => !r.name.cut),
     'the "/" menu\'s section names and its rows\' names are whole, none cut at its edge', words.heads.concat(named.filter((r) => r.name.cut)));
   check(named.every((r) => !r.desc || (r.desc.left >= r.name.right - 0.5 && SP.near(r.desc.mid, r.name.mid, px, 1) && (!r.desc.cut || r.desc.ellipsis === 'ellipsis'))),
-    'the words beside a row\'s name start after it, not over it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
+    'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
@@ -382,9 +382,8 @@ async function menu(t) {
 }
 
 /* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
-   the rows of the list it opens, each with its leading icon (its class, markup, box, its drawing's box and where the
-   drawing is inside the icon, its colour and opacity, its vertical offset from the row's name) and
-   what it is set against: the icons of the menu's other rows (their colour and box), and a list row's words. */
+   the rows of the list it opens, each with its leading icon, and what it is set against: the icons of the menu's other
+   rows (their colour and box), and a list row's words. */
 function readReasoning() {
   const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
   const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
@@ -460,7 +459,7 @@ async function pageStep(t) {
     const pill = document.querySelector('#tools .model-pill');
     const modelBox = document.getElementById('model') ? rect(document.getElementById('model')) : null;
     const modelName = document.querySelector('#model .model-name');
-    /* The other parts of the row on the model's line, by how far their middles are from the model button's. */
+    /* The other parts of the row on the model's line, each with its vertical offset from the model button. */
     const level = modelBox ? [...tools.children].filter((e) => e !== pill && !e.classList.contains('spacer') && e.getClientRects().length && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0)
       .map((e) => ({ what: e.id || e.className, off: rect(e).mid - modelBox.mid })).filter((x) => Math.abs(x.off) <= 6) : [];
     const probe = document.createElement('span');
@@ -487,7 +486,7 @@ async function pageStep(t) {
   });
   check(shared.empty && shared.room.every((x) => x > 0) && !!shared.hintText && shared.hintText.top >= shared.box.top - 0.5 && shared.hintText.bottom <= shared.box.bottom + 0.5
     && shared.hintText.right <= shared.box.right + 0.5 && SP.near(shared.hintText.left, shared.wordsStart, px, 1),
-    'the empty message box has room round its words on every side, and its placeholder is whole inside the box and starts where typed words start, not pressed against an edge', shared);
+    'the empty message box has room round its words on every side, and its placeholder fits inside the box and starts where typed words start', shared);
   check(!!shared.quiet && shared.hint === shared.quiet,
     'the placeholder in the quiet ink, as the Claude Code panel draws its own (the page\'s layer over the empty box, cx-cx101toolbar)', shared);
   check(!!shared.focusOpacity && Number(shared.focusOpacity) > 0 && Number(shared.focusOpacity) < Number(shared.infoOpacity || 1),
@@ -570,7 +569,7 @@ async function pageStep(t) {
   check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
     && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
     'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
-  /* Its look, no rougher than Codex's card, read with the pointer off the card and then on it. */
+  /* Its look, read with the pointer off the card and then on it. */
   const pasteOff = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const pasteLook = () => chat.evaluate(() => {
     const card = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].find((c) => c.getBoundingClientRect().width > 0);
@@ -611,7 +610,7 @@ async function pageStep(t) {
   check(!!part && ['icon', 'name', 'show'].every((k) => inside(part[k], part.card)) && !overlap(part.icon, part.name) && !overlap(part.icon, part.show)
     && !overlap(part.name, part.show) && SP.near(part.name.left, part.show.left, px, 1)
     && SP.near(part.icon.top - part.card.top, part.card.bottom - part.icon.bottom, px, 1),
-    'the paste card\'s square, first words and Show in text field are inside the card, none over another, the words and Show in text field starting at one left edge, the square as far from the card\'s top as from its bottom', looks && { w: looks.w, h: looks.h, parts: part });
+    'the paste card\'s square, first words and Show in text field are inside the card without overlapping, the first words and Show in text field start at one left edge, and the square is centred in the card\'s height', looks && { w: looks.w, h: looks.h, parts: part });
   check(!!looks && looks.iconW > 0 && looks.iconH > 0 && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(looks.iconFill),
     'its icon sits in a filled square', brief(looks));
   const markOf = looks && ICONS.against(ICONS.maskSvg(looks.mark), 'pastedText');
@@ -632,7 +631,7 @@ async function pageStep(t) {
     'the card can open its written file and takes another shade while the pointer is on it', { off: looks && [looks.shade, looks.bg], on: hovered && [hovered.shade.slice(0, 120), hovered.bg] });
   await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box is empty, with one card over it: in a rounded grey square, as far from the card\'s top as from its bottom, a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it: in a rounded grey square centred in the card\'s height, a grey mark of four corner brackets round two short lines, the lower one longer, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
   await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
   const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
   check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());
@@ -727,7 +726,7 @@ async function pageStep(t) {
   const news = await until(() => chat.evaluate(readToBottom).then((b) => (b.news ? b : null)), 5000);
   check(!!news && news.title === 'Jump to bottom: new messages' && parseFloat(news.dot) > 0 && SP.near(parseFloat(news.dot), parseFloat(news.dotHigh), px, 1)
     && standsOut(news.dotColour, news.ground) && !!news.ring && news.ring !== 'none',
-    'rows that come in below mark it with a round dot that stands out from the button, ringed off from it, and its name says there are new messages', news || await chat.evaluate(readToBottom));
+    'rows that come in below mark it with a round dot that stands out from the button and has a ring setting it off, and its title says there are new messages', news || await chat.evaluate(readToBottom));
   await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });
   await chat.click('#toBottom');

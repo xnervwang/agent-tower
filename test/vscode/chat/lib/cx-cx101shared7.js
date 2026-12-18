@@ -11,8 +11,7 @@
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
  *                    green and red, clear of the question and of the change; the change in the card's well, inside the
  *                    card and clear of the answers; the words of all its lines, added, removed and unchanged, starting
- *                    in one column clear of each line's start; the card given
- *                    its view as a card without a command is
+ *                    in one column clear of each line's start; the card given its view as a card without a command is
  */
 const fs = require('fs');
 const os = require('os');
@@ -36,7 +35,6 @@ function readFileCard() {
   const ls = line && !line.hidden ? getComputedStyle(line) : null;
   const bs = box && !box.hidden ? getComputedStyle(box) : null;
   const count = (cls) => { const n = line && line.querySelector(`.cc-file-effect .${cls}`); return n ? { text: n.textContent, color: getComputedStyle(n).color } : null; };
-  /* A line of the change: its left border's width, where its words start, and where it starts inside that border. */
   const row = (k) => {
     const r = box && box.querySelector(`.diff-rows > .diff-row.d-${k}`);
     if (!r) return null;
@@ -91,7 +89,7 @@ async function run(t) {
     check(!!r && /Make this edit to/.test(r.title) && /totals\.js/.test(r.title), 'the card asks in Codex\'s words, "Make this edit to totals.js?"', r && r.title);
     const place = r ? r.at : {};
     check(!!r && !!r.line && /report/.test(r.line.folder) && r.line.under && !!place.title && !!place.line && !!place.box && place.title.bottom <= place.line.top + 0.5 && place.line.bottom <= place.box.top + 0.5,
-      'the line under the question names the file\'s folder, under the title and over the change, clear of both', r && { line: r.line, place });
+      'the line under the question names the file\'s folder and sits between the title and the change without touching either', r && { line: r.line, place });
     check(!!r && !!r.add && !!r.del && /^\+\d+$/.test(r.add.text) && /^−\d+$/.test(r.del.text) && r.add.color !== r.del.color && r.add.color !== (r.line || {}).color,
       'at its right the lines added and removed, a minus sign before those removed, in the panel\'s green and red', r && { add: r.add, del: r.del });
     check(!!r && !!r.box && r.box.bg !== r.page && !!place.box && !!place.card && !!place.answers && place.box.left >= place.card.left - 0.5 && place.box.right <= place.card.right + 0.5 && place.box.bottom <= place.answers.top + 0.5,

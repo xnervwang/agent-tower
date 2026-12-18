@@ -87,11 +87,9 @@ async function run(t) {
     check(!where.standby && !where.current, 'cx-standbysign: before the sidebar is opened it holds no conversation', where);
     if (!check(await w.ext('return api.test.usesHost();').catch(() => false), 'cx-standbysign: the window\'s conversations run in the conversation host')) return;
 
-    /* Wait until the host the window started on opening answers, as a host the command stops has done: a host still
-       starting is not listening yet, so the stop would not reach it and it would keep running once it listens. If no
-       host process runs, the window started none. */
+    /* A host still starting is not listening yet, so the stop would not reach it and it would keep running once it
+       listens. If no host process runs, the window started none. */
     const up = await until(async () => (hostProcesses(base).length === 0 || Array.isArray(await askHost('conversations', { d }).catch(() => null)) ? true : null), 30000);
-    /* Stop Background Conversations: the mark, then the host's stop. */
     markStopped(d);
     await askHost('stop', { d }).catch(() => null);
     const none = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);

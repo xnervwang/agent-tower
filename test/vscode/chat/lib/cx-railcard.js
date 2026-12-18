@@ -201,8 +201,8 @@ async function run(t) {
     await sleep(500);
   };
   /* Each request posted to `frame` and read once its card and the rail show, in the window as it is and SHORT high;
-     `where` names the page's place, `width` is the page's width and `asked` the one of TAB_WIDTHS or SIDE_WIDTHS it was
-     brought to, a few pixels off at times. */
+     `where` names the page's place, `asked` is the one of TAB_WIDTHS or SIDE_WIDTHS the page was brought to, and
+     `width` the width it got, a few pixels off at times. */
   const measure = async (frame, where, width, asked) => {
     for (const low of [false, true]) {
       if (low) { sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]); await heightTo(SHORT); }

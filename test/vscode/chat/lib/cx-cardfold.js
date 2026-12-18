@@ -91,9 +91,8 @@ async function run(t) {
       const foldMid = (got.fold.top + got.fold.bottom) / 2;
       /* A button dropped onto a line of its own, or riding high over the card's top, is more than 3px off the first
          line's middle. */
-      check(Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?", its middle within 3px of that line's`,
+      check(Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?"`,
         { foldMid, lineMid, fold: got.fold, card: got.card, label: got.label, line: got.line });
-      /* Fails for a button pushed over the card's 1px edge, onto the question's words, or under something drawn over it. */
       check(got.fold.right <= got.card.right - 1 + 0.5 && got.fold.top >= got.card.top + 1 - 0.5 && got.fold.left >= got.firstRight && got.foldOwn,
         `${at}: the fold button is inside the card's edge, clear of the question's first line, with nothing drawn over its middle`,
         { fold: got.fold, card: got.card, firstRight: got.firstRight, own: got.foldOwn });
