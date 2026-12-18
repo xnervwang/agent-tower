@@ -159,6 +159,11 @@ function toolsOf(cwd) {
   ];
 }
 
+/* What the model says before each tool's calls in tools(), in plain words: a page may break a tool's name into parts
+   (an identifier split where it may wrap, the underscores of an MCP tool's name read as markdown). */
+const TOOL_WORDS = Object.freeze({ Read: 'Reading', Write: 'Writing', Edit: 'Editing', Glob: 'Globbing', Grep: 'Searching', WebFetch: 'Web fetch',
+  WebSearch: 'Web search', Agent: 'Subagent', TodoWrite: 'Todo list', mcp__tracker__get_issue: 'Tracker tool', NotebookEdit: 'Notebook edit', Skill: 'Skill' });
+
 /* Each tool of toolsOf() called three times in folder `cwd`: ending well, failing and refused. */
 function tools(id, cwd, at) {
   const items = [said('Try each tool once on the streaming change, and show me what each gives.')];
@@ -166,9 +171,10 @@ function tools(id, cwd, at) {
   for (const [name, input, ok, failed] of toolsOf(cwd)) {
     const tid = () => `toolu_cc_tools_${++n}`;
     const a = tid(), b = tid(), c = tid();
-    items.push(call(a, name, input, `${name}, ending well.`), done(a, ok, {}));
-    items.push(call(b, name, input, `${name}, failing.`), done(b, failed, `Error: ${failed}`, true));
-    items.push(call(c, name, input, `${name}, refused.`), done(c, REFUSED, {}, true));
+    const w = TOOL_WORDS[name];
+    items.push(call(a, name, input, `${w}: ending well.`), done(a, ok, {}));
+    items.push(call(b, name, input, `${w}: failing.`), done(b, failed, `Error: ${failed}`, true));
+    items.push(call(c, name, input, `${w}: refused.`), done(c, REFUSED, {}, true));
   }
   items.push(reply('That was every tool: each ended well once, failed once and was refused once.'));
   return chain(id, cwd, at, items, 4);
@@ -242,4 +248,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, long, write, copyAs, towerId, shapeOf, projectDir, VERSION };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, shapeOf, projectDir, VERSION };

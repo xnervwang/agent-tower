@@ -448,7 +448,7 @@ async function openSubagent(frame, prep, hist) {
    made-up conversation of every entry, each tool of the one of every tool, the middle of the long one. */
 function marksOf(prep, state) {
   if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words]);
-  if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${name}, ending well.`]);
+  if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${data.TOOL_WORDS[name]}: ending well.`]);
   if (state === 'long') return [['middle', prep.shapes[prep.sources.long].middle]];
   return [];
 }
