@@ -38,10 +38,10 @@ function readMenu() {
   return { rows: [...m.querySelectorAll('.menu-item')].map((n) => ({ text: text(n), lit: n.classList.contains('active') })), input: document.getElementById('input').value };
 }
 
-/* Whether the model pill read by readModel names the model Persistent mode's list offers, GPT Long, at Persistent. The
-   page hears of the two in separate messages: the effort comes with the conversation's options as Codex is put on it,
-   the model's name once the host has that call's answer (onModel, chat/index.js). A pill naming Persistent with the
-   model it had before is read between the two, not where it ends. */
+/* Whether the model pill (readModel) names GPT Long, the model Persistent mode's list offers, at Persistent. The page
+   hears of the two in separate messages: the effort with the conversation's options while the switch is made, the
+   model's name once the host has Codex's answer (onModel, chat/index.js). A pill naming Persistent with the model it
+   had before was read between the two messages. */
 function onPersistent(m) {
   return !!m && m.effort === 'Persistent' && /Long/.test(m.name);
 }
@@ -96,7 +96,7 @@ async function run(t) {
       "picked while the conversation's model does not take the persistent effort, it lists the one model that does, as Codex's composer does", listed || await chat.evaluate(readMenu));
     await page.keyboard.press('Enter');
     const pill = await until(async () => { const m = await chat.evaluate(readModel); return onPersistent(m) ? m : null; }, 10000);
-    check(!!pill, "the model picked is the conversation's model at Persistent, its model pill saying so", pill || await chat.evaluate(readModel));
+    check(!!pill, "the model pill names the model picked, at Persistent", pill || await chat.evaluate(readModel));
     await sleep(1000);
     const sent = asked().slice(before);
     const writes = sent.filter((x) => /^config\/(?:value\/write|batchWrite)$/.test(x.method));

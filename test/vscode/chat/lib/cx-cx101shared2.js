@@ -8,7 +8,7 @@
  * Claude Code page does, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the
  * stand-in app-server (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared2  a stopped turn's Interrupted whole on its line, its ring level with the word; a patch row's
+ *   cx-cx101shared2  a stopped turn's Interrupted fits on its line, its ring level with the word; a patch row's
  *                    change in one column in a box narrower than the side-by-side width, whatever it removes; your
  *                    long message folded with Show more on a row of its own under the faded lines, not over them, its
  *                    words in the strong ink and its time at the start of its first line in a narrow tab; and, for
@@ -28,8 +28,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* The width at which a call row starts drawing its change side by side (chat/media/claude-row-sides.js WIDE). */
 const WIDE = 1200;
 
-/* In the page: the Interrupted row's type, where its word is drawn against the row, and how far the middle of the ring
-   before it is from the word's. */
+/* In the page: the Interrupted row's font size and line height, whether its word lies inside the row, and how far the
+   middle of the ring before it is from the middle of the word. */
 function readStopped() {
   const r = document.querySelector('#log .interrupted-row');
   if (!r) return null;
@@ -151,7 +151,7 @@ async function run(t) {
     const stopped = await until(() => chat.evaluate(readStopped), 8000) || await chat.evaluate(readStopped);
     check(!!stopped && stopped.words === 'Interrupted' && stopped.inside && !(parseFloat(stopped.line) < parseFloat(stopped.size))
       && typeof stopped.ringOff === 'number' && stopped.ringOff <= Math.max(1, stopped.px),
-      'a stopped turn ends with Interrupted whole inside its row, on a line no shorter than its letters are high, the ring before it level with the word', stopped);
+      'a stopped turn ends with Interrupted whole inside its row, its line height no smaller than its font size, and the ring before it level with the word', stopped);
     await cx.pointerAway(chat);
     await shot('cxs2-1-interrupted', { features: ['codex interrupted size'], part: EDITOR,
       expect: 'A Codex conversation: "Count the rows." answered "Counting the rows now.", then a row with a small hollow ring at its left and the word "Interrupted" a little smaller than the reply\'s words.' });
@@ -222,7 +222,7 @@ async function run(t) {
     check(!!card && card.inReply && card.beforeActs && card.acts.top >= card.card.bottom - 0.5,
       "a turn's change card is under the reply's words and the reply's Copy and the buttons after it under the card, as Codex's page closes a turn", card);
     check(!!card && !!card.words && card.box.top >= card.words.bottom + 0.5 && card.dot === 'none',
-      "the card's box is under the reply's words and clear of them, with no dot of its own", card);
+      "the card's box starts below the reply's words, with no dot of its own", card);
     const relReads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
     console.log(`  note  Codex read row of a path from the folder ${JSON.stringify(relReads)}; card ${JSON.stringify(card)}`);
     await shot('cxs2-4-card-under-reply', { features: ['codex change card order'], part: EDITOR,

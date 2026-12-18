@@ -8,7 +8,7 @@
  * for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
  * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared   the header is the new look's, as a Claude Code or OpenCode page's: Codex's More and Settings,
+ *   cx-cx101shared   the header has the new look of a Claude Code or OpenCode page: Codex's More and Settings,
  *                    then Bookmarks, Session history and New session, square buttons all of one size in one row with
  *                    even gaps, the header as far in at the left as at the right; a new conversation's page has no
  *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
@@ -67,7 +67,7 @@ function readWorked() {
     outShown: out.filter((n) => getComputedStyle(n).display !== 'none').length };
 }
 
-/* In the page: each file's row of the open change box, its words and its counts, with where each count is. */
+/* In the page: each file's row in the open change box, with its words, its counts and where each count is. */
 function readFiles() {
   return [...document.querySelectorAll('#log .diff-row.d-file')].filter((r) => r.getClientRects().length > 0).map((r) => {
     const c = r.querySelector('.d-file-count');
@@ -86,8 +86,8 @@ function readMenu() {
   return [...m.querySelectorAll('.menu-item')].map((r) => (r.querySelector('.menu-name') || r).textContent.replace(/\s+/g, ' ').trim());
 }
 
-/* In the page: the notice of a conversation open elsewhere, where it is in the dock, whether its words are cut and
-   where they and Retry are, and what is out of sight meanwhile. */
+/* In the page: the notice of a conversation open elsewhere, where it is in the dock, whether its words are cut, where
+   its words and Retry are, and what is out of sight meanwhile. */
 function readLock() {
   const b = document.getElementById('heldBar');
   const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
@@ -196,7 +196,7 @@ async function run(t) {
     check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
     const counts = files && files[0];
     check(!!counts && !!counts.addAt && !!counts.delAt && counts.delAt.left >= counts.addAt.right + 0.5 && Math.abs(counts.addAt.mid - counts.delAt.mid) <= 1,
-      'the two counts are on one line, apart and not over each other', counts);
+      'the two counts are on one line, the removed count after the added one', counts);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
       expect: `A Codex conversation: "Tidy the notes." and a row for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add ${added}" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.` });
@@ -226,7 +226,7 @@ async function run(t) {
     check(!lock.composer && !lock.where, 'the message box and Work locally are out of sight meanwhile', lock);
     check(lock.text === HELD && lock.retry === 'Retry' && !!lock.sides && lock.sides.every((x) => x >= 0) && Math.abs(lock.sides[0] - lock.sides[1]) <= 1
       && !lock.wordsCut && !!lock.wordsAt && !!lock.retryAt && lock.retryAt.left >= lock.wordsAt.right - 0.5,
-      'a box as far in at the left as at the right, the title over its line, both whole, and Retry after them, clear of them', lock);
+      'a box as far in at the left as at the right, its title and its second line whole, and Retry clear of them at their right', lock);
     await cx.pointerAway(chat);
     await shot('cxs6-lock', { features: ['codex open elsewhere'], part: EDITOR,
       expect: 'A Codex conversation tab: the log of "Tidy the notes." above, and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock, "This is open in another app" in bold over "Close it there to continue here." in a quieter grey, and at its right, after a short vertical line, a plain "Retry". There is no message box, no Work locally row, and nothing over the log.' });

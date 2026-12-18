@@ -6,8 +6,8 @@
 /*
  * Tests for two window steps on Windows. The reply image step (test/vscode/chat/lib/cx-replyimg.js) finds each image's
  * box on a Codex page by the path the page writes for it, which for a Windows drive path is written with forward
- * slashes. The approval menu step (test/vscode/chat/lib/cx-apprmenu.js) judges the menu by its words fitting and its
- * rows lining up, which holds in any window font, rather than by a width the menu's words make in one font.
+ * slashes. The approval menu step (test/vscode/chat/lib/cx-apprmenu.js) judges the menu by whether its words fit and
+ * its rows line up, which holds in any window font; it sets no width, since the words' width changes with the font.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,9 +66,9 @@ test('the reply image step keeps a Linux or macOS path as it is, as the page doe
   assert.equal(replyimg.shownPath(files.noise), shown.noise);
 });
 
-test('the approval menu step judges the menu at 541 by its rows lining up, with no width of its own or of a font\'s', () => {
+test('the approval menu step judges the menu at 541 by its rows lining up, with no fixed width and none measured in one font', () => {
   assert.doesNotMatch(STEP, /Math\.abs\(m\.w - \d/);
   assert.doesNotMatch(STEP, /cx-apprmenu-width|codexMenuWidth|aboutCodexWidth/);
   assert.match(STEP, /check\(rows\.every\(\(r\) => r\.descLines === 1\) && rows\.every\(\(r\) => level\(r\.h, rows\[0\]\.h\)\),/);
-  assert.match(STEP, /const level = \(a, b\) => typeof a === 'number' && typeof b === 'number' && SP\.near\(a, b, px, 1\);/, "judged at the page's screen pixel");
+  assert.match(STEP, /const level = \(a, b\) => typeof a === 'number' && typeof b === 'number' && SP\.near\(a, b, px, 1\);/, "the rows compared to within the page's screen pixel");
 });

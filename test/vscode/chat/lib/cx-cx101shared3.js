@@ -8,12 +8,12 @@
  * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
  * made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared3  your message's box with its bar down its left seen on the box's fill, as much room over its words
- *                    as under them and the words clear of the bar and of the box's right edge; a long one's Show more
- *                    on the message's fill with its arrow; one of exactly as many lines as a message shows folded is
- *                    shown whole; a shell call's box on the page's well, as a Claude Code page's, under its row's head
- *                    and not over it, the words of its command and output clear of its edges, and the programs of a
- *                    command of several parts heavier than the rest of it
+ *   cx-cx101shared3  your message's box with its bar down its left side showing on the box's fill, as much room over
+ *                    its words as under them and the words clear of the bar and of the box's right edge; a long one's
+ *                    Show more on the message's fill with its arrow; a message with exactly as many lines as a folded
+ *                    one shows, shown whole; a shell call's box on the page's well, as on a Claude Code page, below its
+ *                    row's head, the words of its command and output clear of its edges, and, in a command of several
+ *                    parts, the program names bolder than the rest
  */
 const fs = require('fs');
 const os = require('os');
@@ -40,8 +40,8 @@ function readMessage(start) {
   const bs = getComputedStyle(box);
   /* The new look's caret the fold buttons draw (chat.js foldButton). */
   const arrow = more ? more.querySelector(':scope > svg.fold-caret, .codicon') : null;
-  /* The room inside the box's edges round its words: over the words' block and under it, before the first letter of
-     any line and after the last. */
+  /* The room between the box's inner edges and its words: above and below the block of words, before the leftmost
+     letter and after the rightmost. */
   const b = box.getBoundingClientRect();
   const inner = { left: b.left + parseFloat(bs.borderLeftWidth), right: b.right - parseFloat(bs.borderRightWidth),
     top: b.top + parseFloat(bs.borderTopWidth), bottom: b.bottom - parseFloat(bs.borderBottomWidth) };
@@ -72,12 +72,12 @@ function readShellBox() {
   const bs = getComputedStyle(body);
   const programs = [...t.querySelectorAll('.tool-in pre [data-part="program"]')].map((p) => ({ text: p.textContent, weight: getComputedStyle(p).fontWeight }));
   const pre = t.querySelector('.tool-in pre');
-  /* Where the box stands against its row's head, and its words against the inside of its edges. */
+  /* Whether the box is below its row's head, and how far its words are from its inner edges. */
   const head = t.querySelector(':scope > .tool-head');
   const b = body.getBoundingClientRect();
   const inner = { left: b.left + parseFloat(bs.borderLeftWidth), right: b.right - parseFloat(bs.borderRightWidth) };
-  /* The letters of the command's and the output's lines, which a reader sees: not the box's hidden words for a screen
-     reader, laid at its edge. */
+  /* The letters a reader sees in the command and output lines, not the box's hidden words for a screen reader, which
+     lie at its edge. */
   const glyphs = [...body.querySelectorAll('pre')].flatMap((p) => { const range = document.createRange(); range.selectNodeContents(p); return [...range.getClientRects()]; }).filter((r) => r.width > 0);
   return { cls: t.className, bg: bs.backgroundColor, well,
     underHead: !!head && b.top >= head.getBoundingClientRect().bottom - 0.5,
@@ -111,12 +111,12 @@ async function run(t) {
     ], now));
 
     const msg = await until(async () => { const u = await chat.evaluate(readMessage, 'Line 1 '); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readMessage, 'Line 1 ');
-    /* Read on the message shown whole, whose box ends under its words rather than under Show more. Fails for a bar that
+    /* Measured on the message that is not folded, since a folded one's box ends under Show more. Fails for a bar that
        does not show, words pressed to the top or the foot of the box, or words on the bar or the box's right edge. */
     const plain = await chat.evaluate(readMessage, 'Step 1:');
     check(!!plain && !!plain.room && parseFloat(plain.left) >= 1 && plain.bar !== 'rgba(0, 0, 0, 0)' && plain.bar !== plain.boxFill
       && Math.abs(plain.room.top - plain.room.bottom) <= 1 && plain.room.left >= 2 && plain.room.right >= 2,
-      'your message\'s box has its bar down its left, seen on the box\'s fill, as much room over its words as under them, and the words clear of the bar and of the box\'s right edge', plain);
+      'your message\'s box has a bar down its left side that shows on the box\'s fill, as much room over its words as under them, and its words clear of the bar and of the right edge', plain);
     /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
     check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'static',
       'a long one\'s Show more is on a row of its own on the message\'s fill with its arrow, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
@@ -131,9 +131,9 @@ async function run(t) {
     const shell = await until(async () => { const s = await chat.evaluate(readShellBox); return s && s.programs.length ? s : null; }, 8000) || await chat.evaluate(readShellBox);
     /* Fails for a box not set apart from the page, one drawn over its row's head, or words on or past its edges. */
     check(!!shell && shell.bg === shell.well && shell.well !== 'rgba(0, 0, 0, 0)' && shell.underHead && !!shell.words && shell.words.left >= 2 && shell.words.right >= 0,
-      'a shell call\'s box is on the page\'s well, as a Claude Code page\'s, under its row\'s head and not over it, the words of its command and output clear of its edges', shell);
+      'a shell call\'s box is on the page\'s well, as on a Claude Code page, below its row\'s head, and the words of its command and output are clear of its edges', shell);
     check(!!shell && shell.programs.length >= 2 && shell.programs.every((p) => Number(p.weight) > Number(shell.rest)),
-      'the programs of a command of several parts are heavier than the rest of the command, so they stand out', shell && { programs: shell.programs, rest: shell.rest });
+      'in a command of several parts the program names are bolder than the rest', shell && { programs: shell.programs, rest: shell.rest });
     console.log(`  note  Codex shell box ${JSON.stringify(shell)}`);
     await chat.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell'); if (r) r.scrollIntoView({ block: 'center' }); });
     await cx.pointerAway(chat);

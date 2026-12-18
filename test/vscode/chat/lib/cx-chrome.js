@@ -11,8 +11,8 @@
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
  *                       first message; the hover of Local in Work locally's menu, Codex's tooltip at the row's right,
- *                       clear of it and level with it, whole and inside the page, and the row led by Codex's laptop and
- *                       ended by Codex's check, both of one size and level with the row's name;
+ *                       clear of the row and level with it, whole and inside the page, and the row led by Codex's
+ *                       laptop and ended by Codex's check, both of one size and level with the row's name;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -127,16 +127,15 @@ function readCodexMenu() {
   });
 }
 
-/* The Local row of the open menu and the hover box by it, with where each is, the page's width and whether the hover's
-   words are cut. */
+/* The Local row of the open menu and the hover box beside it: where each is, the page's width and whether the
+   hover's words are cut. */
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   const name = row && row.querySelector('.cx-pop-name');
   const nameMid = name ? name.getBoundingClientRect().top + name.getBoundingClientRect().height / 2 : null;
-  /* The row's icon or check: its drawing, its size, how bright it is, whether it leads or ends the row, and how far its
-     middle is from the middle of the row's name. */
+  /* The row's icon or check; `off` is how far its middle is from the name's. */
   const mark = (s) => (s ? { html: s.innerHTML, width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, opacity: getComputedStyle(s).opacity,
     first: s === row.firstElementChild, last: s === row.lastElementChild,
     off: nameMid === null ? null : Math.abs(s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2 - nameMid) } : null);
@@ -268,7 +267,7 @@ async function run(t) {
         && Math.abs(lead.width - end.width) <= d && Math.abs(lead.height - end.height) <= d && lead.off <= d && end.off <= d,
       'Local is led by Codex\'s laptop and ended by Codex\'s check, both of one size, showing under the pointer and level with the row\'s name, and has no codicon', hover && hover.row);
       await shot('cxc2-codex-local-hover', { features: ['cx-chrome-local-hover'], part: '#workbench\\.parts\\.editor',
-        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, close to it, level with it and not over it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
+        expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, close to it and level with it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
       await page.keyboard.press('Escape');
       /* The focus goes back to Work locally, whose own hover may then show; Local's is gone with the menu. */
       const gone = await until(() => ev(() => { const t = document.querySelector('.cx-tip[role=tooltip]'); return !document.querySelector('.cx-pop') && (!t || t.textContent.trim() !== 'Work on main') ? true : null; }), 5000);

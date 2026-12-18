@@ -12,8 +12,8 @@
  * Once a message is sent and answered, Rename Conversation in its tab's menu and Rename in Chat actions each rename it:
  * Codex is asked to keep each name (thread/name/set) without the hourglass, its tab still draws the hourglass before
  * the new title, with the envelope after it while its reply is unread, and Agent Tower's session list still leaves it
- * out. Its tab closed, Delete Now deletes it in Codex (thread/delete) and Agent Tower no longer has it registered as
- * temporary. The channel setting and the New bar's agent go back as they were.
+ * out. Once its tab is closed, Delete Now deletes it in Codex (thread/delete) and Agent Tower no longer has it
+ * registered as temporary. The channel setting and the New bar's agent go back as they were.
  */
 const fs = require('fs');
 const os = require('os');
@@ -31,13 +31,12 @@ const FROM_TAB = 'Named from the tab';
 const FROM_PAGE = 'Named from the header';
 const REFUSAL = 'A temporary Codex conversation cannot be renamed';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The envelope a dark theme draws after the title of a conversation with a reply nobody has read. */
+/* The envelope a dark theme draws after the title of a conversation with an unread reply. */
 const ENVELOPE = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js')).COLOUR;
 
-/* Whether `r`, a tab's label and the conversation's own record of a reply nobody has read (its snapshot's `unseen`),
-   is `title`, with the envelope after it while that reply is unread. A reply that comes while the window has no focus
-   is unread, as in a window beside another on one screen, and the tab keeps the envelope until the conversation is
-   looked at again. */
+/* Whether `r` (a tab's label and its snapshot's `unseen`, the conversation's own record of an unread reply) is `title`,
+   followed by the envelope while that reply is unread. A reply that comes while the window has no focus is unread, and
+   the tab keeps the envelope until the conversation is looked at again. */
 function titledOk(r, title) {
   return !!r && typeof r.unseen === 'boolean' && r.label === (r.unseen ? `${title} ${ENVELOPE}` : title);
 }
@@ -55,7 +54,7 @@ async function run(t) {
     return !!a && typeof a.isTemporary === "function" && a.isTemporary("codex", arg) === true;`, id).catch(() => false);
   const labelOf = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? t.label : null;`, id).catch(() => null);
-  /* Its tab's label, whether a reply of it is unread, and whether the window has the focus. */
+  /* Its tab's label, whether it has an unread reply, and whether the window has the focus. */
   const titleOf = async (id) => {
     const [label, unseen, focused] = await Promise.all([labelOf(id),
       ext('const s = api.test.snapshot(arg); return s ? s.unseen === true : null;', id).catch(() => null),
@@ -195,7 +194,7 @@ async function run(t) {
     await h.away();
     await page.mouse.move(2, 450);
     await shot('cxtr2-renamed', { features: ['codex temporary rename'], part: EDITOR,
-      expect: `A Codex conversation tab titled "${HOURGLASS} ${FROM_PAGE}" in front, perhaps with an envelope after the title (its reply came while the window had no focus), its page showing the message "Say: a question for a moment" and a reply. No notification.` });
+      expect: `A Codex conversation tab titled "${HOURGLASS} ${FROM_PAGE}" in front, with or without an envelope after the title, its page showing the message "Say: a question for a moment" and a reply. No notification.` });
 
     // 6. Its tab closed, then Delete Now.
     await h.close(id);
