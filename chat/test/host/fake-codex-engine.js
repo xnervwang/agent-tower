@@ -6,7 +6,7 @@
 /*
  * Stand-ins for the Codex engine's work plan methods (src/engines/codex/plugin.js create), for the checks of
  * src/host/codex-work-plan.js: `st` is what Codex holds, `others` the copies of the plugin from other marketplaces it
- * loads, and every call is recorded with its argument. `open` counts the sessions, as each would start an app-server.
+ * loads beside this one, which hold nothing back, and every call is recorded with its argument. `open` counts the sessions, as each would start an app-server.
  * Nothing is written to disk.
  */
 const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };
@@ -22,7 +22,6 @@ function fakeEngine(codexHome) {
   /* `home` in place of codexHome once set; `installFails` a reason or an Error to throw, `statusFails` an Error. */
   const st = { others: [], current: false, loaded: false, review: [], installFails: '', statusFails: null, changeOnTrust: null, python: undefined, home: '' };
   const rec = (name, o) => calls.push([name, o === undefined ? {} : o]);
-  const skipped = () => ({ skipped: `Codex loads ${st.others.join(', ')}`, others: st.others.slice() });
   const e = {
     pluginStatus: async (o) => {
       rec('pluginStatus', o);
@@ -33,7 +32,6 @@ function fakeEngine(codexHome) {
     },
     installPlugin: async (o) => {
       rec('installPlugin', o);
-      if (st.others.length) return skipped();
       if (st.installFails) throw (st.installFails instanceof Error ? st.installFails : new Error(st.installFails));
       st.current = true; st.python = o.python; st.loaded = o.load !== false;
       return { version: '1.0.0', stage: '/stage', python: o.python ? 'python3' : 'no python', loaded: st.loaded, home: codexHome };
@@ -48,7 +46,6 @@ function fakeEngine(codexHome) {
     },
     setPluginLoaded: async (o) => {
       rec('setPluginLoaded', o);
-      if (o.enabled && st.others.length) return skipped();
       st.loaded = !!o.enabled;
       return { enabled: !!o.enabled };
     },

@@ -132,7 +132,7 @@ function activate(context) {
     protocol: 1,
     id: 'codex',
     label: 'Codex',
-    extensionId: 'xnervwang.codex-plus',
+    extensionId: 'standin.window-test-source',
     /* configure({ supervise: true }) offers its conversations as supervisors too, for the Supervisor panel's step. */
     get features() {
       return ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',

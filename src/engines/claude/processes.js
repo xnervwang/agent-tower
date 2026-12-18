@@ -203,7 +203,7 @@ function sameStart(now, kept, platform = process.platform) {
 const LAUNCHER_DEPTH = 8;
 
 /*
- * dir: the engine's storage folder; without one nothing is kept. host: this extension host's pid. table: on Windows,
+ * dir: the engine's folder; without one nothing is kept. host: this extension host's pid. table: on Windows,
  * where the command lines come from (winprocs.js; null elsewhere). background: the pids of this machine's conversation
  * host, as a Set or a list (tower-host.js pids()); none by default. The rest are for the checks: `args` replaces the
  * reading of command lines on every system, `domain` the machine's pid domain, `now` the clock, `parent` the reading of
@@ -473,7 +473,21 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
     },
     /* Whether any job is noted. */
     any: () => Object.keys(read()).length > 0,
+    /* Every job noted: [{ jobId, session, sessionId }], `session` the conversation that started it and `sessionId` the
+       session's own id once its process was seen, else ''. */
+    jobs: () => Object.entries(read()).filter(([k, e]) => JOB_ID.test(k) && e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')))
+      .map(([jobId, e]) => ({ jobId, session: String(e.session), sessionId: SESSION_ID.test(String(e.sessionId || '')) ? String(e.sessionId) : '' })),
   };
+}
+
+/* The session id the record of `claude --bg` job `jobId` in the Claude Code folder `config` names
+   (<config>/jobs/<id>/state.json), or ''. */
+function jobSessionOf(config, jobId) {
+  if (!config || !JOB_ID.test(String(jobId || ''))) return '';
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(config, 'jobs', String(jobId), 'state.json'), 'utf8'));
+    return d && SESSION_ID.test(String(d.sessionId || '')) ? String(d.sessionId) : '';
+  } catch (_) { return ''; }
 }
 
 /* { name } of `claude --bg` job `jobId` in the Claude Code folder `config` while its record says its work goes on
@@ -487,5 +501,5 @@ function runningJob(config, jobId) {
   return { name: typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
 }
 
-module.exports = { createProcesses, createLaunches, runningJob, argsOf, startOf, parentOf, descendsFrom, processSnapshot, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
+module.exports = { createProcesses, createLaunches, runningJob, jobSessionOf, argsOf, startOf, parentOf, descendsFrom, processSnapshot, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
   LAUNCH_FILE, LAUNCH_MAX };

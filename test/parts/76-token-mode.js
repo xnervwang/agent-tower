@@ -210,6 +210,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(again.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, 0, 'the next start does not ask again');
     again.close();
   }
+  /* A mode in the user settings before the first start, as one carried over from Agent Plus's agentPlus.tokenMode. */
+  {
+    const a = host({ config: { 'agentTower.tokenMode': 'custom' }, answers: [[choice.ASK_HEAD, 'Learn More']] });
+    await until(logged(a, 'is set already, so nothing is asked'));
+    eq([a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, a.memento.get(choice.START_KEY)], [0, 'asked'],
+      'a first install whose user settings hold a mode already does not ask for one');
+    a.close();
+  }
   {
     const a = host({ answers: [[choice.ASK_HEAD, 'Learn More']] });
     await until(logged(a, ANSWERED));

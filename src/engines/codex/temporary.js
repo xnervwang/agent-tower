@@ -81,6 +81,9 @@ function create(api) {
       const why = refusal(c, 'its sub-agent', s);
       if (why) return result(id, 'refused', why, { children });
     }
+    /* A sub-agent that still runs in this window's own app-server, which holderOf() leaves out, is not deleted under it. */
+    const threads = typeof api.subAgentThreadsOf === 'function' ? await api.subAgentThreadsOf(s, id) : [];
+    if (threads.some((t) => t.running)) return result(id, 'refused', 'Not deleted: its sub-agent is still running.', { children });
     let gone = false;
     for (const x of [...children].reverse().concat(id)) {
       let r;

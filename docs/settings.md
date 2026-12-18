@@ -42,8 +42,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.engine` | `auto` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | User or Remote | [Claude Code](claude.md#choose-how-claude-starts) |
-| `agentTower.chat.rememberModelPerConversation` | `true` | User or Workspace | [Claude Code](claude.md#remembered-model-and-effort) |
-| `agentTower.chat.rememberEffortPerConversation` | `true` | User or Workspace | [Claude Code](claude.md#remembered-model-and-effort) |
+| `agentTower.chat.rememberModelPerConversation` | `true` | User | [Claude Code](claude.md#remembered-model-and-effort) |
+| `agentTower.chat.rememberEffortPerConversation` | `true` | User | [Claude Code](claude.md#remembered-model-and-effort) |
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | User or Workspace | [Claude Code](claude.md#environment-and-lifetime) |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | User or Remote | [Codex](codex.md#channels) |
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |

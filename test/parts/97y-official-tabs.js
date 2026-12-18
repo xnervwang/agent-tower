@@ -132,6 +132,31 @@ module.exports = async ({ eq, root }) => {
     const later = await start();
     eq([later.asked, modals()], [false, 2], 'and the start after that does not');
   }
+
+  /* A workspace an earlier release (1.1.0) asked in, which kept only ASKED. */
+  {
+    const run = async (f, { before = true, old = false } = {}) => m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '',
+      chatTabs: () => [], open: async () => {}, oldInstalled: () => old, oldBefore: () => before, wait: async () => {} });
+    const modals = (f) => f.asked.filter((a) => a.opts && a.opts.modal).length;
+    const f = fake(undefined);
+    await f.state.update(m.ASKED, true);
+    const first = await run(f);
+    eq([first.asked, modals(f), f.store.get(m.OLD_SEEN), f.store.get(m.MARK)], [true, 1, false, m.BUILD_MARK],
+      'on a machine the old extensions were on when Agent Tower came, a workspace an earlier release asked in is asked once more after they have gone');
+    eq([(await run(f)).asked, modals(f)], [false, 1], 'and not again');
+    const fresh = fake(undefined);
+    await fresh.state.update(m.ASKED, true);
+    eq([(await run(fresh, { before: false })).asked, modals(fresh), fresh.store.get(m.MARK)], [false, 0, m.BUILD_MARK],
+      'on a machine they were not on when Agent Tower came, it is not');
+    const marked = fake(undefined);
+    await marked.state.update(m.ASKED, true);
+    await marked.state.update(m.MARK, m.BUILD_MARK);
+    eq([(await run(marked)).asked, modals(marked)], [false, 0], 'nor in a workspace this build has already started in, whose ASKED it set');
+    const beside = fake(undefined);
+    await beside.state.update(m.ASKED, true);
+    eq([(await run(beside, { old: true })).asked, beside.store.get(m.OLD_SEEN)], [false, true], 'with them installed still, it waits for them to go, as for a question this build asked');
+    eq([(await run(beside, { old: false })).asked, modals(beside)], [true, 1], 'and asks once they have');
+  }
   {
     const f = fake(undefined);
     const groups = f.vscode.window.tabGroups.all;

@@ -23,17 +23,21 @@ const nameList = (names) => (names.length < 2 ? names.join('') : `${names.slice(
 
 const field = (o, k) => { try { return o == null ? undefined : o[k]; } catch (_) { return undefined; } };
 
-/** The extensions in `all` whose extensionDependencies name `self`: [{ id, name, version, protocol }]. */
+/** The extensions in `all` whose extensionDependencies name `self`: [{ id, name, version, protocol }]. The extensions
+    this one replaces (src/old-extensions.js IDS) are none of them: their last releases depend on this one only to be
+    installed with it and use nothing of it. */
 function dependentsOf(all, self = SELF) {
   const out = [];
   let list = [];
   try { list = Array.from(all || []); } catch (_) { list = []; }
   const want = self.toLowerCase();
+  /* Required here, as old-extensions.js requires this file. */
+  const replaced = require('./old-extensions').IDS;
   for (const ext of list) {
     const id = field(ext, 'id');
     const pkg = field(ext, 'packageJSON') || {};
     const deps = field(pkg, 'extensionDependencies');
-    if (typeof id !== 'string' || id.toLowerCase() === want || !Array.isArray(deps)) continue;
+    if (typeof id !== 'string' || id.toLowerCase() === want || replaced.includes(id.toLowerCase()) || !Array.isArray(deps)) continue;
     if (!deps.some((d) => typeof d === 'string' && d.toLowerCase() === want)) continue;
     const declared = field(pkg, 'agentTower');
     const protocol = field(declared, 'protocol');

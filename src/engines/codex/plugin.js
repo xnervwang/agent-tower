@@ -16,20 +16,19 @@
  * line (`codex plugin marketplace add`, `codex plugin add`) registers a plugin the same way, but has no way to write the
  * trust in a hook, whether a plugin loads, or to take out a key, and no list of the hooks; the app-server has all of it.
  *
- * The same plugin can be in Codex from another marketplace, agent-work-plan@<marketplace>, with the same hooks. While
- * config.toml has Codex load such a copy (otherCopies), nothing here has Codex load this one beside it: install and
- * setLoaded resolve to { skipped, others } without writing to Codex or staging anything, and the token mode does not
- * load it again. A conversation would otherwise run both copies' hooks, with two plans and two of every reminder. A
- * copy no installed extension keeps any more, which an uninstalled extension left registered, has its registration
- * taken out instead (plugin-strays.js, the engine's dropStrayPlugins). The plans of such a copy move into this copy's
+ * The same plugin can be in Codex from another marketplace, agent-work-plan@<marketplace>, with the same hooks
+ * (otherCopies). This copy is installed and loaded whatever else Codex loads; status() names the others, so that the
+ * window can say a conversation runs both copies' hooks. A copy no installed extension keeps any more, which an
+ * uninstalled extension left registered, has its registration taken out (plugin-strays.js, the engine's
+ * dropStrayPlugins), as has one of an extension Agent Tower replaces, installed or not. The plans of such a copy move into this copy's
  * data directory, then and, for one set not to be loaded, at each install (plugin-strays.js takeOverPlans); the first
  * install keeps this copy from loading when the user had Codex stop loading another copy.
  *
  * Plans can also be left where no registration points to them: an uninstall copies them into
  * <CODEX_HOME>/agent-work-plan-plans-<time>/ before it removes its plugin, this extension's own as well as that of the
  * extension it replaces, and the copy that extension installed under an earlier name can leave its data directory with
- * nothing registering it. Once this copy is installed, or found installed, while Codex loads no other copy, those plans
- * come into its plan directory (takeLeftPlans).
+ * nothing registering it. Once this copy is installed, or found installed, those plans come into its plan directory
+ * (takeLeftPlans).
  *
  * The marketplace is staged in <home>/.agent-tower/marketplace/codex/, one folder for every editor on the machine, since
  * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
@@ -401,8 +400,6 @@ function loadStateOf(config, id = PLUGIN_ID) {
 function otherCopies(config) {
   return Object.keys(config.plugins).filter((id) => names.isOtherCopy(id) && loadStateOf(config, id) === 'loaded').sort();
 }
-const othersWhy = (others) => `Codex loads ${others.join(', ')}, the same work plan plugin from another marketplace, so ${PLUGIN_ID} `
-  + 'is not loaded beside it';
 
 async function writeConfig(server, edits) {
   if (!edits.length) return null;
@@ -476,8 +473,7 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
  * Once it is read back as asked, the plans no registration points to come into its plan directory (takeLeftPlans).
- * Resolves to { version, stage, python, loaded, home }, with takeLeftPlans's keys when it took any, or to { skipped,
- * others } while Codex loads another copy of the plugin (otherCopies), with nothing sent to Codex but config/read.
+ * Resolves to { version, stage, python, loaded, home }, with takeLeftPlans's keys when it took any.
  * `python` in the answer is what the copy was fitted to (fitOf). On Linux and macOS this machine's Python file, named
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
@@ -486,8 +482,6 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
   platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere } = {}) {
   const where = homeOf(server, home);
   const before = await readConfig(server);
-  const others = otherCopies(before);
-  if (others.length) return { skipped: othersWhy(others), others };
   const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
@@ -522,16 +516,10 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
 
 /*
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
- * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }, or, when it is to be loaded while Codex loads
- * another copy of the plugin, to { skipped, others } with nothing written. Not loading it is written whatever other
- * copies Codex loads, and only for this copy: with two copies loaded, this one steps aside without the other being
- * stopped first.
+ * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }. It is written for this copy alone, whatever
+ * other copies Codex loads.
  */
 async function setLoaded({ server, enabled } = {}) {
-  if (enabled) {
-    const others = otherCopies(await readConfig(server));
-    if (others.length) return { skipped: othersWhy(others), others };
-  }
   await writeConfig(server, enabledEdits(enabled));
   return { enabled: !!enabled };
 }
@@ -543,8 +531,7 @@ async function setLoaded({ server, enabled } = {}) {
  * Python installed or removed while the mode had the plugin unloaded is the one its hooks start with) and removes the
  * marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it is. It is written
  * first, so a failed write to Codex leaves a marker
- * rather than a plugin nothing will load. The default `load` does not load it while Codex loads another copy of the
- * plugin, so the marker stays and a later call loads it once that copy is gone.
+ * rather than a plugin nothing will load.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
  */
 async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform,
@@ -560,7 +547,6 @@ async function followTokenMode({ server, home, unload, load, agentTowerHome, sou
   }
   if (!fs.existsSync(marker)) return 'left';
   const loadIt = load || (async () => {
-    if (otherCopies(await readConfig(server)).length) return false;
     let held = false;
     /* Where this extension's plugin tree is not at hand, Codex's copy is loaded as it is. */
     try { held = installedVersions(where).length > 0 && installState(where, { source, python, platform, machine }).current; } catch (_) { held = installedVersions(where).length > 0; }
@@ -710,7 +696,7 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
 /*
  * What the plugin is in `home` now, without changing anything: whether Codex holds this copy (installState, against
  * `python` found on `platform` when given, with this machine named `machine`), whether it loads it, whether the token
- * mode unloaded it, and the other copies of the plugin Codex loads (otherCopies), which keep this one from being loaded.
+ * mode unloaded it, and the other copies of the plugin Codex loads beside it (otherCopies).
  */
 async function status(opts = {}) {
   return (await statusWithConfig(opts)).status;
@@ -768,7 +754,7 @@ function create(api) {
         /* Every time, so that a machine still in use marks its file as rewritten and no other machine takes it for
            one gone a month ago. */
         if (held && held.current && held.record && keepRecord({ home, python: o.python, ...here(o) })) st.installed = { ...held, record: 'written' };
-        if (held && held.current && !st.others.length) Object.assign(st, takeLeftPlans(st.home, config, { installed: o.installed || undefined, platform: here(o).platform }));
+        if (held && held.current) Object.assign(st, takeLeftPlans(st.home, config, { installed: o.installed || undefined, platform: here(o).platform }));
         return st;
       }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),

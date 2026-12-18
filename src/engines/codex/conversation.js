@@ -231,6 +231,11 @@ const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 /* The turns kept as ended, against items that come after their turn/completed, and the commands kept as ended, against
    a list of background terminals Codex wrote before one of them exited. */
 const ENDED_KEPT = 50;
+/* The events after which a conversation waiting to leave its app-server (relaunchNow) looks again whether it can: its
+   turn's end, a background terminal or a sub-agent that ended, a request answered. */
+const RELAUNCH_AFTER = new Set(['turnEnd', 'background', 'subagent', 'permissionSettled', 'questionSettled']);
+/* How often such a conversation reads again what Codex runs of it while that keeps it there (lookAgainSoon). */
+const RELAUNCH_LOOK_MS = 15000;
 const GONE_KEPT = 200;
 /* Pages of thread/backgroundTerminals/list read at most. */
 const TERMINAL_PAGES = 5;
@@ -664,6 +669,8 @@ function createConversation(opts) {
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
+  /* The sub-agents running now, by thread id, with their titles: those whose latest `subagent` event says running. */
+  const childRunning = new Map();
   /* The commands this conversation's sub-agents run, which another part of the engine follows
      (src/engines/codex/subagent-work.js): { list(), owns(id), stop(id), stopAll(), check() }, or null. The methods
      backgroundWork, stopBackground, stopAllBackground and checkBackground take them in; abort() does not. */
@@ -739,9 +746,14 @@ function createConversation(opts) {
        words, as a Claude Code conversation is titled (mapper.js wordsOf). */
     if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = wordsOf(ev.text).trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
+    if (ev.type === 'subagent' && ev.childId && ev.status) {
+      if (ev.status === 'running') childRunning.set(String(ev.childId), children.get(String(ev.childId)) || '');
+      else childRunning.delete(String(ev.childId));
+    }
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
-    /* Its turn over, a conversation marked to leave its app-server leaves it before a turn after it starts. */
-    if (relaunching && ev.type === 'turnEnd') relaunchNow();
+    /* Its turn over, a conversation marked to leave its app-server leaves it before a turn after it starts; and once the
+       work it left running there (worksHere) has ended. */
+    if (relaunching && RELAUNCH_AFTER.has(ev.type)) relaunchNow();
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
      place of setTimeout for its waits. */
@@ -1064,12 +1076,17 @@ function createConversation(opts) {
      request that starts one on its way there (opts.startsOnWay), or messages in Codex's queue, which Codex starts there
      itself as the turn before them ends. */
   const runsHere = () => !!turnId || turnStatus !== 'idle' || (typeof opts.startsOnWay === 'function' && opts.startsOnWay(server) > 0)
-    || ((mine.size > 0 || listed.length > 0) && !queuePaused);
+    || ((mine.size > 0 || listed.length > 0) && !queuePaused) || worksHere();
+  /* Whether work of the conversation goes on in its app-server once its turn is over, which leaving or stopping that
+     app-server would end: commands it left running in Codex's background terminals (`left`), a request waiting for the
+     user (one a sub-agent asks after the turn), and its sub-agents' turns (childRunning). */
+  const worksHere = () => left.size > 0 || pending.size > 0 || childRunning.size > 0;
   /* Leaves an app-server that takes no new turn (relaunching) for the one the conversation's channel starts now
      (opts.relaunch), unless something of its own runs on it (runsHere): requests made meanwhile wait for the move
      (moving), and one that fails is tried again by the next request. The move, or null when it does not start. */
   function relaunchNow() {
-    if (!relaunching || moving || disposed || runsHere() || typeof opts.relaunch !== 'function') return null;
+    if (!relaunching || moving || disposed || typeof opts.relaunch !== 'function') return null;
+    if (runsHere()) { lookAgainSoon(); return null; }
     relaunching = false;
     const from = server;
     const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
@@ -1082,6 +1099,18 @@ function createConversation(opts) {
       .finally(() => { if (moving === move) moving = null; if (moved && relaunching) relaunchNow(); });
     return move;
   }
+  /* While the conversation waits to leave its app-server for work it left running there, what Codex runs of it is read
+     again every RELAUNCH_LOOK_MS (checkBackground()), as no event says that a background terminal has ended. */
+  let lookTimer = null;
+  function lookAgainSoon() {
+    if (lookTimer || disposed || !worksHere()) return;
+    lookTimer = setTimeout(() => {
+      lookTimer = null;
+      if (!relaunching || disposed) return;
+      checkBackground().catch(() => {}).then(() => relaunchNow());
+    }, Number(opts.relaunchLookMs) > 0 ? Number(opts.relaunchLookMs) : RELAUNCH_LOOK_MS);
+    if (lookTimer.unref) lookTimer.unref();
+  }
   async function live() {
     while (moving) await moving.catch(() => {});
     if (relaunching) { const m = relaunchNow(); if (m) await m; }
@@ -1089,6 +1118,7 @@ function createConversation(opts) {
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
     settleLeft();
+    childRunning.clear();
     return server;
   }
 
@@ -2293,6 +2323,8 @@ function createConversation(opts) {
       if (!value || value === channel) return;
       if (typeof opts.moveTo !== 'function') throw new Error('The channel of this conversation cannot be changed');
       if (turnId || starting) throw new Error('Wait for the turn to end before changing the channel.');
+      /* Its app-server stops once no conversation is loaded in it, and what the conversation left running there with it. */
+      if (worksHere()) throw new Error('Wait for the commands and subagents this conversation left running, or a request waiting for your answer, to end before changing the channel; or stop them first.');
       if (moving) throw new Error('This conversation is already changing channel. Wait for that to end.');
       const move = opts.moveTo(String(value), { persisted });
       moving = move;
@@ -2518,6 +2550,7 @@ function createConversation(opts) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (lookTimer) { clearTimeout(lookTimer); lookTimer = null; }
       settleAll('cancel');
       liveOutput.clear();
       /* The messages waiting for their turn, in Codex's queue or this conversation's own, were not taken: each send()
@@ -2531,7 +2564,7 @@ function createConversation(opts) {
     _onNotification: onNotification,
     /* For the engine (index.js): the app-server exited while no turn ran here; the requests a sub-agent left waiting
        past the parent's turn have no one left to take their answers. */
-    _serverGone() { settleAll('cancel'); },
+    _serverGone() { settleAll('cancel'); childRunning.clear(); },
     /* What another part of the engine knows of questions in a reply before the history is read, as a listing that
        found them waiting (src/engines/codex/reply-questions.js); a turn under way keeps its own. */
     _noteAsks: (v) => { if (!turnId && !starting) asksOpen = !!v; },
@@ -2555,6 +2588,10 @@ function createConversation(opts) {
     },
     /* For the engine: whether something of the conversation's own runs on its app-server (runsHere). */
     _runsHere: () => runsHere(),
+    /* For the engine's pending list (pending.js): the sub-agents that run now, as their events said, [{ id, title }]; and
+       one Codex says no longer runs, which its events did not say. */
+    _subagentsRunning: () => [...childRunning].map(([childId, t]) => ({ id: childId, title: t })),
+    _subagentEnded: (childId) => { if (childRunning.delete(String(childId || '')) && relaunching) relaunchNow(); },
     /* The model_context_window given to Codex when it last loaded the thread (0 for none), which the engine sets again
        when it loads it on another app-server. */
     get _windowSent() { return windowSent; },
