@@ -15,7 +15,7 @@
  * - Under it, in small quiet figures lined up with the row's words, "Retrying in 15s · attempt 7 of 15": the time left
  *   while there is any, and "of" the attempts the program allows when it says them and the attempt is not past them.
  *   A retry that names no reason but gives the error's words (`cause`, which OpenCode's engine gives) ends with them,
- *   cut to CAUSE_SHOWN characters, so that the note says why the call is retried.
+ *   cut to CAUSE_SHOWN characters.
  * - 2 seconds after the retry is due, a program that does not say when it sends a request (the retry's `hears`) is
  *   taken to have sent it: the row and the note go back to the turn's usual line. One that does say keeps the reason,
  *   its dots moving again, until the retried call answers.
@@ -35,7 +35,7 @@
   });
   /* How long after a retry is due the row takes it to be under way. */
   const UNDER_WAY_MS = 2000;
-  /* The most characters of an error's words the note shows, an ellipsis after them when there are more. */
+  /* How many characters of the error's words the note shows; past that they are cut and end with an ellipsis. */
   const CAUSE_SHOWN = 80;
 
   /* When retry `r` ({ at, waitMs }) is due. */

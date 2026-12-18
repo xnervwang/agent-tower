@@ -8,14 +8,14 @@
  * link.
  *
  * When Agent Tower offers allConversations (its docs/protocol.md), that list gives the conversations of every agent it
- * reads. Agent Tower lists only the conversations open in some window, running, or keeping a
- * plan, so this extension's saved conversations are added from the backend's session list, and with Agent Tower's
- * sessionHistory (src/host.js) the rows of this window's session list too: every agent's conversations of the project,
- * those whose tab closed among them. A click on another agent's conversation goes to agentTower.openConversation: Agent
- * Tower brings forward the window that shows it, or has its agent open it. One that only the session list has opens as
- * its row's Open in Tab does, at once rather than after Agent Tower has asked the other windows. One of this
- * extension's conversations opens in this window unless another window has it open. Without Agent Tower, only this
- * extension's conversations are linked, and open here.
+ * reads. Agent Tower lists only the conversations open in some window, running, or keeping a plan, so this extension's
+ * saved conversations are added from the backend's session list, and with Agent Tower's sessionHistory (src/host.js)
+ * the rows of this window's session list too: every agent's conversations of the project, those whose tab closed among
+ * them. A click on another agent's conversation goes to agentTower.openConversation: Agent Tower brings forward the
+ * window that shows it, or has its agent open it. One that only the session list has opens as its row's Open in Tab
+ * does, at once rather than after Agent Tower has asked the other windows. One of this extension's conversations opens
+ * in this window unless another window has it open. Without Agent Tower, only this extension's conversations are
+ * linked, and open here.
  *
  * An entry keeps the title colour Agent Tower gives it.
  *
@@ -216,11 +216,11 @@ function createConversationLinks(deps) {
     /*
      * A conversation known only by its id, such as the supervisor named on the first line of a supervisor's message;
      * `from` is this extension's conversation the message went to, and `sourceId`, when given, the agent the line names
-     * it by. It belongs to the agent whose list it is found in.
-     * The lists are tried in order: the links' list; the supervisors that Agent Tower's stewardsOf() names for `from`;
-     * Agent Tower's list of every conversation, waiting up to `waitMs` for it; this extension's own sessions. Resolves
-     * as open() does. With `onlyOpen`, as a supervisor is opened from its label or badge, one that no
-     * window shows and the conversation host does not hold is not opened here: Agent Tower says it is open nowhere.
+     * it by. It belongs to the agent whose list it is found in. The lists are tried in order: the links' list; the
+     * supervisors that Agent Tower's stewardsOf() names for `from`; Agent Tower's list of every conversation, waiting
+     * up to `waitMs` for it; this extension's own sessions. Resolves as open() does. With `onlyOpen`, as a supervisor
+     * is opened from its label or badge, one that no window shows and the conversation host does not hold is not opened
+     * here: Agent Tower says it is open nowhere.
      */
     async openSession(sessionId, { from = '', sourceId = '', waitMs = OPEN_WAIT_MS, onlyOpen = false } = {}) {
       if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 200) return 'nowhere';
