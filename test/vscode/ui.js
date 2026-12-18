@@ -4000,7 +4000,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const gm = await slMenu();
     check(!!gm && ['New Conversation in This Group', 'New Group', 'Rename Group', 'Delete Group'].every((x) => gm.includes(x)), 'a group\'s menu offers a new conversation in it, a new group, renaming and deleting it', gm);
     await slItem('New Conversation in This Group').click();
-    await look('sessions-menu', { pointer: true, expect: 'The PLUGINS group\'s right-click menu with its first item, New Conversation in This Group, opened, and a submenu listing Codex, Claude Code and OpenCode, each with its logo. Where there is room, the submenu is beside the menu, which shows New Group, Rename Group and Delete Group, and does not cover the item it belongs to. In a side bar too narrow for that, the submenu lies over the right part of the menu, with the start of New Conversation in This Group still in view to its left. If even that does not fit, the submenu replaces the menu, under a first line ‹ New Conversation in This Group, with nothing of the menu showing through.' }, sidebarBox());
+    await look('sessions-menu', { pointer: true, expect: 'The PLUGINS group\'s right-click menu with its first item, New Conversation in This Group, opened, and a submenu listing Claude Code, Codex and OpenCode, each with its logo. Where there is room, the submenu is beside the menu, which shows New Group, Rename Group and Delete Group, and does not cover the item it belongs to. In a side bar too narrow for that, the submenu lies over the right part of the menu, with the start of New Conversation in This Group still in view to its left. If even that does not fit, the submenu replaces the menu, under a first line ‹ New Conversation in This Group, with nothing of the menu showing through.' }, sidebarBox());
     const placed = await sl.evaluate(() => {
       const sub = document.querySelector('.sl-ctx-sub'), item = document.querySelector('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-open');
       if (!sub || !item) return null;
@@ -4590,12 +4590,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return { names: b.map((x) => x.querySelector('.sl-acct-name').textContent), lines: b.map((x) => `${st(x).borderTopStyle} ${st(x).borderTopWidth}`),
         subs: [...document.querySelectorAll('.sl-section[data-key="account"] .sl-acct-sub')].map((x) => st(x).borderTopStyle) };
     }), 10000, 300);
-    check(!!blocks && sameList(blocks.names, ['Codex', 'Claude Code', 'OpenCode']) && blocks.lines[0].startsWith('none') && blocks.lines.slice(1).every((l) => l === 'solid 1px')
+    check(!!blocks && sameList(blocks.names, ['Claude Code', 'Codex', 'OpenCode']) && blocks.lines[0].startsWith('none') && blocks.lines.slice(1).every((l) => l === 'solid 1px')
       && blocks.subs.length === 2 && blocks.subs.every((x) => x === 'none'),
     'each agent has a block of its own, with a line between two blocks, none above the first, and none above a block\'s THIS CONVERSATION heading', blocks);
     /* Scrolls to the end of the section: the three blocks are taller than the view. */
     const toEnd = () => sl.evaluate(() => { const b = [...document.querySelectorAll('.sl-section[data-key="account"] .sl-acct')].pop(); if (b) b.scrollIntoView({ block: 'end' }); });
-    const LINES_LOOK = 'the end of the Codex block (THIS CONVERSATION, with no line above that heading, Asked which branch to release and Tokens 412k), then a thin line across, a Claude Code block with its logo, Plan Max and its own THIS CONVERSATION heading, also with no line above it, with A Claude Code conversation and Context 38%, then another thin line, and an OpenCode block with its logo and Provider Bedrock. The top of the section may be scrolled out of view.';
+    const LINES_LOOK = 'the end of the Claude Code block (Plan Max and its THIS CONVERSATION heading, with no line above that heading, with A Claude Code conversation and Context 38%), then a thin line across, a Codex block with its logo, its bars and its own THIS CONVERSATION heading, also with no line above it, with Asked which branch to release and Tokens 412k, then another thin line, and an OpenCode block with its logo and Provider Bedrock. The top of the section may be scrolled out of view.';
     await toEnd();
     await look('sessions-account-lines', { expect: `The ACCOUNT & USAGE section in a dark theme, scrolled to its end: ${LINES_LOOK}` }, sidebarBox());
     await slTheme(THEMES.light);
@@ -4689,10 +4689,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await page.mouse.move(5, 5);
     await sl.locator('.sl-new-agent').click();
     const m = await slMenu();
-    check(!!m && sameList(m, ['Codex', 'Claude Code', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
+    check(!!m && sameList(m, ['Claude Code', 'Codex', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
     const onTick = await sl.evaluate(() => { const f = document.activeElement; return f && f.classList.contains('sl-ctx-item') ? [f.textContent.trim(), !!f.querySelector('.sl-checked')] : null; });
     check(!!onTick && onTick[0] === 'Claude Code' && onTick[1], 'it opens with the ticked agent focused', onTick);
-    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code.' }, sidebarBox());
+    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Claude Code, Codex and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code.' }, sidebarBox());
     await slItem('Claude Code').click();
     await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="sidebar"]').click();
