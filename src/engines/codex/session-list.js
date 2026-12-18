@@ -35,6 +35,8 @@
  * a change in one's status, reads that conversation's again. Up to SYNC_READS conversations are read before the
  * listing answers, newest first, and the list is told to read again once the rest are.
  *
+ * A row whose reading (below) has not come yet has `detail: false`, Codex's updatedAt as lastActiveAt and no lastUserAt.
+ *
  * lastReplyAt is when the last turn that ended and said something did so, read with thread/turns/list for each
  * conversation of the window's folders (not for the approval reviews and other runs Codex starts on its own). A turn
  * whose reply after its last tool call is a dash or [[quiet]] (chat/src/host/quiet-turn.js) leaves nothing to read and
@@ -572,8 +574,17 @@ function create(api) {
     for (const id of listed) listedAt.set(id, listedNow);
     for (const id of [...replies.keys()]) if (!listed.has(id) && !reading.has(id) && !kept(id)) replies.delete(id);
     for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
-    for (const { info } of out) {
+    for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
+      /* One whose reading has not come yet, a reading after the listing (SYNC_READS): `detail: false`, so that the list
+         draws no dot and counts no reply unread until it has (docs/protocol.md detail), its last activity Codex's last
+         write of it, and no time the user last wrote, which the start of its last turn would only guess; the list is told
+         to read again once it has come. */
+      if (!r && wanted(info, t, scope)) {
+        info.detail = false;
+        info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;
+        delete info.lastUserAt;
+      }
       if (r && r.at) info.lastReplyAt = r.at;
       /* A conversation not running: the time its last turn ended (or the user's last message, if later), not Codex's
          recency_at, which Codex dates to when it took in a transcript put in its sessions folder later. One running
