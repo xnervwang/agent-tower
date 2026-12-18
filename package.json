@@ -625,24 +625,6 @@
         "icon": "$(close)"
       },
       {
-        "command": "agentTower.chat.diffYes",
-        "title": "Yes",
-        "category": "Agent Tower",
-        "icon": "$(check)"
-      },
-      {
-        "command": "agentTower.chat.diffYesAlways",
-        "title": "Yes, and Don't Ask Again",
-        "category": "Agent Tower",
-        "icon": "$(check-all)"
-      },
-      {
-        "command": "agentTower.chat.diffNo",
-        "title": "No",
-        "category": "Agent Tower",
-        "icon": "$(close)"
-      },
-      {
         "command": "agentTower.chat.acceptProposedDiff",
         "title": "Accept Proposed Changes",
         "category": "Agent Tower",
@@ -1033,27 +1015,15 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && resourcePath not in agentTower.chat.openCodeDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "false"
         },
         {
-          "command": "agentTower.chat.diffYes",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs && isWorkspaceTrusted"
-        },
-        {
-          "command": "agentTower.chat.diffYesAlways",
-          "when": "false"
-        },
-        {
-          "command": "agentTower.chat.diffNo",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs && isWorkspaceTrusted"
-        },
-        {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && resourcePath not in agentTower.chat.openCodeDiffs && isWorkspaceTrusted"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.acceptProposedDiff",
@@ -1371,32 +1341,17 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && resourcePath not in agentTower.chat.openCodeDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@1"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs && resourcePath not in agentTower.chat.openCodeDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
           "group": "navigation@2"
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && resourcePath not in agentTower.chat.openCodeDiffs",
-          "group": "navigation@3"
-        },
-        {
-          "command": "agentTower.chat.diffYes",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs",
-          "group": "navigation@1"
-        },
-        {
-          "command": "agentTower.chat.diffYesAlways",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs",
-          "group": "navigation@2"
-        },
-        {
-          "command": "agentTower.chat.diffNo",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
           "group": "navigation@3"
         },
         {

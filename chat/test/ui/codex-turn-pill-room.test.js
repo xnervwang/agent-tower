@@ -11,8 +11,8 @@
  * data-map-off) rather than given a line of its own under the buttons. In a wider box the row is laid out without it,
  * and it is put back only if it then fits whole without the row taking another line (media/codex-chrome.js fitWords
  * keeps the same mark). Each file sets and clears the mark only on its own side of the narrow box's width, so the two
- * never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line under the buttons only
- * to a pill in the row.
+ * never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line of its own only to a
+ * pill in the row: a line over the model's, so that the buttons' line stays at the box's foot.
  *
  * A pill the host's map has of its own ("goal paused", "1 terminal"), whose words those commands lengthen ("1 terminal
  * · goal paused", "2 terminals"), carries both versions (chat.js: its summary's .cx-pill-all and .cx-pill-own). The row
@@ -56,13 +56,13 @@ test('the page marks the pill that is there only for the running turn\'s command
   assert.ok(PAGE.indexOf("toggleAttribute('data-turn-only'") < PAGE.indexOf('function paintMap(m, solo) {'), 'in drawMap, before the pill is painted');
 });
 
-test('codex-chrome.css: the mark takes the pill out of the row at any width, and the narrow box\'s line under the buttons is for a pill in the row', () => {
+test('codex-chrome.css: the mark takes the pill out of the row at any width, and the narrow box\'s line of its own is for a pill in the row', () => {
   const off = ruleOf(CHROME, 'body.cx-chrome #tools[data-map-off] > #background');
   assert.equal(decl(off, 'display'), 'none', 'out of the row');
   const top = CHROME.replace(/\n@(?:container|media) [^\n]*\{\n[^]*?\n\}\n/g, '\n');
   assert.equal(decl(ruleOf(top, 'body.cx-chrome #tools[data-map-off] > #background'), 'display'), 'none', 'at the top level, not inside a width\'s rules');
-  assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px',
-    'the line under the buttons only while the pill is in the row');
+  assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px',
+    'the pill\'s line over the model\'s only while the pill is in the row');
   assert.equal(ruleOf(CHROME, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null, 'no rule makes that line for a pill out of the row');
   assert.ok(!/data-map-off|data-turn-only/.test(CSS), 'chat.css, for every page, has no rule for either mark');
 });
@@ -92,8 +92,8 @@ test('codex-chrome.js: in a wider box the row is laid out without a passing pill
   assert.ok(fit.indexOf('if (passing) mapOff(true);') < fit.indexOf('rowLayout('), 'before rowLayout');
   assert.match(fit, /const put = passing \? mapOff : turnOff;\n\s*const high = row\.getBoundingClientRect\(\)\.height;\n\s*put\(false\);\n\s*if \(row\.getBoundingClientRect\(\)\.height > high \+ 0\.5 \|\| !fits\(\)\) put\(true\);/,
     'then in, unless the row grows a line for it or a part no longer fits');
-  assert.match(fit, /fits = \(\) => rowFits\(true, got\.line \? 0 : ROW_KEEP\);/, 'fits() judges the row by the same rule rowLayout used for the layout it picked');
-  const watched = /attributeFilter: \[([^\]]*)\]/.exec(OWN.slice(OWN.indexOf('new MutationObserver(later).observe(row')));
+  assert.match(fit, /fits = \(\) => rowFits\(true, got\.line \? 0 : keep\);/, 'fits() judges the row by the same rule rowLayout used for the layout it picked');
+  const watched = /attributeFilter: \[([^\]]*)\]/.exec(OWN.slice(OWN.indexOf('new MutationObserver(fitWords).observe(row')));
   assert.ok(watched && !/map-off|mapOff|turn-only|turn-off|turnOff/.test(watched[1]), 'no mark fits the row again');
 });
 
