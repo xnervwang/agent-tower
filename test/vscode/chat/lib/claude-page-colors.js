@@ -30,8 +30,9 @@ const THEMES = [['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Defau
 const DEEP = [195, 84, 34];
 const MARK = { dark: [255, 138, 91], light: DEEP, hc: [255, 138, 91], 'hc-light': DEEP };
 
-/* In the page: the parts above as painted, and the theme's colours they fall back to, each [r, g, b, a]. */
-function readColours() {
+/* In the page, once every change of colour under way has finished: the parts above as painted, and the theme's colours
+   they fall back to, each [r, g, b, a]. */
+async function readColours() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const x = cv.getContext('2d', { willReadFrequently: true });
   const paint = (c) => { if (!c) return null; x.clearRect(0, 0, 1, 1); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -48,6 +49,8 @@ function readColours() {
       + '<div class="permission cl-mcp-form-card" style="margin:0"><div class="perm-actions"><button type="button" class="primary" id="cpc-send">Send</button></div></div>';
     document.body.append(box);
   }
+  for (const e of box.querySelectorAll('*')) getComputedStyle(e).backgroundColor;
+  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)));
   const s = (sel) => getComputedStyle(box.querySelector(sel));
   const ring = document.querySelector('#ring circle.fill');
   const send = s('#cpc-send');
@@ -59,7 +62,8 @@ function readColours() {
     slider: paint(s('.model-effort-steps > .effort-fill').backgroundColor),
     ring: ring ? paint(getComputedStyle(ring).stroke) : null,
     running: probe(document.body, 'color', 'var(--cc-working-mark)'),
-    signinMain: { bg: paint(main.backgroundColor), ink: paint(main.color) },
+    /* Its words take the card's strong ink (signin-page.css). */
+    signinMain: { bg: paint(main.backgroundColor), ink: probe(box.querySelector('.signin-method.main'), 'color', 'var(--signin-ink-strong)') },
     signinBusy: probe(box.querySelector('.signin-root'), 'color', 'var(--signin-working-mark)'),
     send: { bg: paint(send.backgroundColor), ink: paint(send.color), edge: paint(send.borderTopColor) },
     theme: { active: probe(document.body, 'color', 'var(--vscode-inputOption-activeBorder)'), button: probe(document.body, 'color', 'var(--vscode-button-background)'),
@@ -85,10 +89,12 @@ async function run(t) {
   try {
     for (const [kind, name, cls] of THEMES) {
       await theme(name);
-      const r = await until(async () => { const v = await c.f.evaluate(readColours).catch(() => null); return v && v.themeId === name && v.classes.includes(cls) ? v : null; }, 20000, 300)
+      /* The page names the theme by its label, which leaves out "Default " for some. */
+      const named = (v) => !!v && (v.themeId === name || v.themeId === name.replace(/^Default /, '')) && v.classes.includes(cls) && (cls !== 'vscode-high-contrast' || !v.classes.includes('vscode-high-contrast-light'));
+      const r = await until(async () => { const v = await c.f.evaluate(readColours).catch(() => null); return named(v) ? v : null; }, 20000, 300)
         || await c.f.evaluate(readColours).catch(() => null);
       const at = `page colours, ${name}`;
-      if (!check(!!r && r.themeId === name, `${at}: the Claude Code page is in the theme`, r && { theme: r.themeId, classes: r.classes })) continue;
+      if (!check(named(r), `${at}: the Claude Code page is in the theme`, r && { theme: r.themeId, classes: r.classes })) continue;
       const hc = kind === 'hc' || kind === 'hc-light';
       console.log(`  note  ${at}: switch ${rgb(r.switchOn)}, slider ${rgb(r.slider)}, ring ${rgb(r.ring)}, running ${rgb(r.running)}, sign-in ${rgb(r.signinMain.bg)} / ${rgb(r.signinMain.ink)} busy ${rgb(r.signinBusy)}, `
         + `Send ${rgb(r.send.bg)} / ${rgb(r.send.ink)} edge ${rgb(r.send.edge)}; theme active ${rgb(r.theme.active)}, button ${rgb(r.theme.button)} / ${rgb(r.theme.buttonInk)}`);
