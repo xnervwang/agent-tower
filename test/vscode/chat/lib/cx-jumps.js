@@ -51,11 +51,10 @@ const AUX = '#workbench\\.parts\\.auxiliarybar';
 const CHANNEL = 'Jump watch stand-in';
 const QUIET = 'agentTower.notifications.waiting';
 const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'loadingbar', 'open'];
-/* The parts that must not move in any case, unless the case itself moves them. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
-/* And the part that a reader sees move in the log: the last row against the bar under it. (How far the log is from
-   its end is read too, but a log scrolled by half pixels, as on a screen with a device pixel ratio of 2, is a pixel or so off
-   its end while its last row stays where it was.) */
+/* The part that a reader sees move in the log: the last row against the bar under it. (How far the log is from its
+   end is read too, but a log scrolled by half pixels, as on a screen with a device pixel ratio of 2, is a pixel or so
+   off its end while its last row stays where it was.) */
 const LOG = ['log.lastGap'];
 
 /* ---- in the page ---- */
@@ -69,8 +68,8 @@ function clickButton(words) {
   b.click();
   return true;
 }
-/* Answers the question on the page: picks its option ISO 8601 (the innermost element shown with those words), then
-   its Submit answer or Send where there is one. */
+/* Answers the question on the page: clicks the innermost shown element with the words ISO 8601, then Submit answer
+   or Send, whichever the page has. */
 function answerAsk() {
   const all = [...document.querySelectorAll('#dock *, #log *')].filter((x) => x.getClientRects().length > 0 && /ISO 8601/.test(x.textContent));
   const opt = all.find((x) => ![...x.children].some((c) => /ISO 8601/.test(c.textContent)));
@@ -81,7 +80,6 @@ function answerAsk() {
   return true;
 }
 const askShown = () => /Which date format should the report use\?/.test(document.getElementById('dock').innerText);
-/* Pastes a one-pixel PNG into the message box. */
 function pasteImage() {
   const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
   const file = new File([bytes], 'shot.png', { type: 'image/png' });
@@ -92,7 +90,7 @@ function pasteImage() {
   input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   return true;
 }
-/* How many attachments the box shows, image chips and file pills alike. */
+/* How many attachments the box shows: image chips and file pills. */
 function attached() {
   const a = document.getElementById('attachments');
   return a ? [...a.children].filter((e) => e.getClientRects().length > 0).length : 0;
@@ -120,7 +118,6 @@ function openModels() {
   m.click();
   return !!menu && !menu.hidden;
 }
-/* Picks the model popup's row named `name`, or else the first row whose text contains it. */
 function pickRow(name) {
   const menu = document.getElementById('modelMenu');
   const rows = menu ? [...menu.querySelectorAll('button, [role="option"]')].filter((x) => x.getClientRects().length > 0) : [];
@@ -191,7 +188,7 @@ async function run(t) {
     if (!check(await sendWait(`${WORD}, first`), 'cx-jumps: the first message starts a turn')) return;
     say('usage 120000');
     say('end');
-    if (!check(await idleWait(), 'cx-jumps: the first turn ends when the step tells it to')) return;
+    if (!check(await idleWait(), 'cx-jumps: the first turn ends')) return;
     const all = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     /* Makes the page `want` pixels wide (0: the editor area's own width) by sizing its editor group beside an empty one. */
     const widthTo = async (want) => {
@@ -217,7 +214,6 @@ async function run(t) {
       if (at < 0) return false;
       return !!(await until(() => f.evaluate(JW.frames).then((c) => (c >= at + n ? c : null)).catch(() => null), Math.max(5000, n * 200)));
     };
-    /* Marks the next phase of the case and lets `n` frames pass in it. */
     const phase = async (name, { shows = '', n = 30, f = chat } = {}) => {
       if ((await f.evaluate(JW.mark, name).catch(() => -1)) < 0) return false;
       const ok = !shows || !!(await until(() => f.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), shows).catch(() => null), 20000));
