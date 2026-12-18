@@ -1308,8 +1308,9 @@ body[data-agent="Claude Code"] .tool-head .tool-name {
 /* Where an inline code of a reply does not break (chat.js keepOptions), as the Claude Code panel keeps it, on every
    agent's page: an option is kept whole, going to the next line as one, and a narrow table grows and scrolls in its box
    instead; the hyphens that start an option in a longer code stay with the word after them, joined to it by a word
-   joiner that a copy and a screen reader leave out, but not in a table, as the panel's table leaves them. */
-.md code[data-whole],
+   joiner that a copy and a screen reader leave out, but not in a table, as the panel's table leaves them. Above the
+   spaces a Claude Code or OpenCode page keeps in inline code (claude-reply-body.css). */
+:root .md code[data-whole],
 .md code [data-hyphens] {
   white-space: nowrap;
 }
