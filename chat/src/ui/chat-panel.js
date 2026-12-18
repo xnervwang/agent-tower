@@ -1150,8 +1150,8 @@ class ChatPanel {
        read-only banner ('held', when the page opens read-only) have their place over it. */
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder); a Codex page's follow Codex's own (codex-chrome.js). */
-    const idleWords = engine === 'claude' ? 'Ask Claude' : engine === 'opencode' ? `Ask ${agent}` : `Ask ${agent}…`;
+       placeholder). */
+    const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */

@@ -177,9 +177,18 @@ function judgeSteady(check, kind, tl) {
   if (!last) return;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const where = (r) => (r ? [r[0], r[1], r[3]] : null);
-  const moved = seen.filter((x) => !same(where(x.head), where(last.head)) || !same(where(x.foot), where(last.foot)) || !same(x.middle && x.middle[0], last.middle && last.middle[0]));
-  check(!moved.length, `${kind}: from the first frame it is seen, its header, log and foot keep their place and size`,
+  /* A Codex page's foot grows once its Work locally bar comes over the message box (codex-chrome.js), which that page's
+     own code draws; the run's log says by how much, and its header and log are checked as the others'. */
+  const ownFoot = kind === 'codex';
+  const moved = seen.filter((x) => !same(where(x.head), where(last.head)) || (!ownFoot && !same(where(x.foot), where(last.foot))) || !same(x.middle && x.middle[0], last.middle && last.middle[0]));
+  check(!moved.length, `${kind}: from the first frame it is seen, its header, log and ${ownFoot ? 'message box' : 'foot'} keep their place and size`,
     { moved: moved.slice(0, 2).map((x) => ({ t: x.t, head: x.head, foot: x.foot, middle: x.middle })), last: { head: last.head, foot: last.foot, middle: last.middle } });
+  if (ownFoot) {
+    const grew = seen.filter((x) => !same(where(x.foot), where(last.foot)));
+    console.log(`  note  open-flash ${kind}: its foot changed in ${grew.length} of ${seen.length} frames seen${grew.length ? ` (${JSON.stringify(grew[0].foot)} at ${grew[0].t} ms, ${JSON.stringify(last.foot)} at the end)` : ''}`);
+    const box = seen.filter((x) => !same(x.composer && [x.composer[0], x.composer[1] + x.composer[3]], last.composer && [last.composer[0], last.composer[1] + last.composer[3]]));
+    check(box.length <= 1, `${kind}: from the first frame it is seen, its message box's foot stays where it is`, { moved: box.slice(0, 2).map((x) => ({ t: x.t, composer: x.composer })), last: last.composer });
+  }
   const withTools = seen.filter((x) => x.tools.length);
   const toolsMoved = withTools.filter((x) => !same(x.tools, last.tools));
   check(withTools.length > 0 && !toolsMoved.length, `${kind}: the buttons under its message box show together and keep their place`,

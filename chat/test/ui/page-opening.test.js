@@ -61,7 +61,7 @@ test("the message box's words are the idle box's from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
   assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
-  assert.equal(words(htmlOf('codex')), 'Ask Codex…', 'a Codex page keeps the words its own script replaces');
+  assert.equal(words(htmlOf('codex')), 'Ask Codex');
 });
 
 /* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves. */
