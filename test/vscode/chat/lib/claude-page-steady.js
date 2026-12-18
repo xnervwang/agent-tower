@@ -21,8 +21,11 @@
  * standing while the turn goes on), the turn ending, and the page at rest again. Then, still read on every frame, two
  * elements are put past the page's right and bottom edges, as a part that reaches past the frame for a while makes room
  * to scroll, and brought into view as scrollIntoView() and focus() bring one; they are taken away again. The page holds
- * still through that too: nothing past its frame makes it narrower or scrolls it. Every page is read 393 pixels wide and
- * as wide as the editor area, in a dark and in a light theme:
+ * still through that too: nothing past its frame makes it narrower or scrolls it. From the message sent to a while
+ * after its turn the log stays at its end, and lib/jump-watch.js reads its last row against the bar under it on the same
+ * frames: the row neither moves and comes back within 800ms nor moves one way and then the other, so that the message
+ * and the turn's working line under it come on one frame and the end of the turn moves the row once. Every page is read
+ * 393 pixels wide and as wide as the editor area, in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
  *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn the one
@@ -37,6 +40,7 @@ const common = require('./t3-replies-common');
 const OC = require('./opencode-turns');
 const { pointerAway } = require('./pointer-away');
 const TURN = require('../helper/stand-in-turns/claude-page-steady');
+const JW = require('./jump-watch');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CX_FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -56,6 +60,8 @@ const RETRY_MS = 1000;
 const STATUS_MS = RETRY_MS + 2000 + 800;
 /* The phases in which pushPast()'s elements are past the frame and just taken away, judged on their own. */
 const PAST = Object.freeze(['past the frame', 'taken away']);
+/* The phases from the message sent to a while after its turn, in which the log's last row keeps its place. */
+const TURN_PHASES = Object.freeze(['sending', 'running', 'streaming', 'status', 'ending', 'after']);
 /* The words of a reply, and how many of them each delta of an OpenCode reply brings, which keeps its played script,
    shown as the message's words, short. */
 const WORDS = 60;
@@ -142,11 +148,13 @@ function startSteady() {
   requestAnimationFrame(tick);
   return true;
 }
-/* Sets the phase the next readings belong to; returns how many readings were kept so far, -1 when none are taken. */
+/* Sets the phase the next readings belong to, and names it to the page's jump watch (lib/jump-watch.js) where there is
+   one; returns how many readings were kept so far, -1 when none are taken. */
 function phaseIs(name) {
   const st = window.__pageSteady;
   if (!st || !st.on) return -1;
   st.phase = name;
+  if (window.__jw && window.__jw.on) window.__jw.markAt(name);
   return st.samples.length;
 }
 /* Stops reading and returns the readings, the ones kept with what reached past the frame, and the tolerance. */
@@ -253,6 +261,14 @@ function judge(check, label, got, keep) {
     { scrolled: sc, past: sm.past, kept: sm.kept.slice(0, 4) });
   return sm;
 }
+/* Checks what the jump watch `jw` read of a turn on page `label`: in the turn's phases the log's last row against the bar
+   under it neither moves and comes back nor one way and then the other within JW.BACK_MS, and prints each such move. */
+function lastRowStill(check, label, jw) {
+  const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES] }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
+  for (const j of js.slice(0, 12)) console.log(`  note  ${label}: ${j.kind} ${JW.say(j)}`);
+  check(!!jw && !js.length, `${label}: the log's last row keeps its place against the bar under it from the message sent to a while after its turn, never moving and coming back, or one way and then the other, within ${JW.BACK_MS}ms`,
+    { read: !!jw, count: js.length, jumps: js.slice(0, 8).map(JW.say) });
+}
 
 /* ---- the steps ---- */
 
@@ -315,6 +331,7 @@ async function eachPage(t, d, name) {
       check(!!(await d.f().evaluate(settled, 20).catch(() => false)), `${label}: the page has settled before the message`);
       k++;
       await d.f().evaluate(startSteady);
+      await JW.begin(d.f(), 'tower', 'rest').catch(() => false);
       const phases = [];
       const phase = async (p, ms = 0, shows = '') => {
         const f = d.f();
@@ -330,6 +347,7 @@ async function eachPage(t, d, name) {
       const played = await d.turn(k, phase);
       await phase('after', AFTER_MS);
       if (!shotTaken && played) { shotTaken = true; await d.shot(label); }
+      const jw = await d.f().evaluate(JW.stop).catch(() => null);
       await d.f().evaluate(phaseIs, PAST[0]);
       const pushed = await d.f().evaluate(pushPast).catch(() => false);
       await sleep(700);
@@ -340,6 +358,7 @@ async function eachPage(t, d, name) {
       check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (at rest, running, a reply streaming, the status line, ended, at rest again)`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
+      lastRowStill(check, label, jw);
       check(pushed, `${label}: two elements are put past the page's right and bottom edges and brought into view`);
       judge(check, `${label}, with an element past the page's right edge and one under its bottom, each brought into view and then taken away`, got, (s) => PAST.includes(s.phase));
     }
@@ -494,4 +513,4 @@ async function runOpenCode(t) {
   }
 }
 
-module.exports = { run, runCodex, runOpenCode, summary, judge, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST };
+module.exports = { run, runCodex, runOpenCode, summary, judge, lastRowStill, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST, TURN_PHASES };
