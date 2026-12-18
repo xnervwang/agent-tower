@@ -54,7 +54,6 @@ async function run(t) {
     return !!a && typeof a.isTemporary === "function" && a.isTemporary("codex", arg) === true;`, id).catch(() => false);
   const labelOf = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? t.label : null;`, id).catch(() => null);
-  /* Its tab's label, whether it has an unread reply, and whether the window has the focus. */
   const titleOf = async (id) => {
     const [label, unseen, focused] = await Promise.all([labelOf(id),
       ext('const s = api.test.snapshot(arg); return s ? s.unseen === true : null;', id).catch(() => null),

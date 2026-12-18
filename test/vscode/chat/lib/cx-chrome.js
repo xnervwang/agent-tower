@@ -127,15 +127,13 @@ function readCodexMenu() {
   });
 }
 
-/* The Local row of the open menu and the hover box beside it: where each is, the page's width and whether the
-   hover's words are cut. */
+/* The Local row of the open menu and the hover box beside it. */
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   const name = row && row.querySelector('.cx-pop-name');
   const nameMid = name ? name.getBoundingClientRect().top + name.getBoundingClientRect().height / 2 : null;
-  /* The row's icon or check; `off` is how far its middle is from the name's. */
   const mark = (s) => (s ? { html: s.innerHTML, width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, opacity: getComputedStyle(s).opacity,
     first: s === row.firstElementChild, last: s === row.lastElementChild,
     off: nameMid === null ? null : Math.abs(s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2 - nameMid) } : null);
@@ -265,7 +263,7 @@ async function run(t) {
       check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width > 0 && Number(lead.opacity) > 0
         && !!end && ICONS.against(end.html, 'tick').same && end.last && Number(end.opacity) > 0 && !hover.row.codicon
         && Math.abs(lead.width - end.width) <= d && Math.abs(lead.height - end.height) <= d && lead.off <= d && end.off <= d,
-      'Local is led by Codex\'s laptop and ended by Codex\'s check, both of one size, showing under the pointer and level with the row\'s name, and has no codicon', hover && hover.row);
+      'Local starts with Codex\'s laptop and ends with Codex\'s check, both of one size, showing under the pointer and level with the row\'s name, and has no codicon', hover && hover.row);
       await shot('cxc2-codex-local-hover', { features: ['cx-chrome-local-hover'], part: '#workbench\\.parts\\.editor',
         expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, close to it and level with it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
       await page.keyboard.press('Escape');

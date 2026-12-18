@@ -297,7 +297,7 @@ async function run(t) {
        high or low of the label's line. */
     check(arrows.every((a) => !!a && a.same && !a.codicon && Math.abs(a.w - a.h) <= 1 && Math.abs(a.w - arrows[0].w) <= 1 && Math.abs(a.left - arrows[0].left) <= 1
       && !!a.label && a.right <= a.label.left + 0.5 && Math.abs(a.mid - a.label.mid) <= 1),
-      "each choice starts with Codex's arrow curving round to the right, no codicon: the three square and alike, in one column, each clear of its label and level with it", arrows);
+      "each choice starts with Codex's arrow curving round to the right, no codicon: the three arrows square and alike, in one column, each clear of its label and level with it", arrows);
     check(shown.rows.join(', ') === 'user, suggestions' && shown.banner === BIO_TITLE, 'the turn still shows only your message and the suggestions, and the biology banner is back', shown);
     await shot('cx-safety-6-recourse', { features: ['codex safety recourse'], part: editor,
       expect: `Under the message "${ask}" a paragraph "${BIO_EXPLAINED}", then a gap and "${INTRO}" in slightly heavier type, and three lines under it, each a right arrow and a label with a dotted underline: "Explain lab biosafety levels", "Summarize the research ethics" (with "research ethics" in bold) and "Point me to safety resources". Nothing else from that turn in the log. Right above the message box the banner "This content can't be shown" with its biology words, Learn more and a close button (×).` });

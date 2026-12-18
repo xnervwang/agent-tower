@@ -89,7 +89,8 @@ function channels(c) {
   m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
   return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Whether colour `a` shows on colour `b`: not see-through, and some channel apart by more than one step. */
+/* Whether colour `a` shows on colour `b`: it is not see-through and differs from `b` by more than one step in some
+   channel. */
 function standsOut(a, b) {
   const x = channels(a), y = channels(b);
   return !!x && !!y && x[3] > 0 && x.some((v, i) => i < 3 && Math.abs(v - y[i]) > 1);
@@ -139,7 +140,7 @@ async function run(t) {
     check(!!d && d.caps.length === 3 && d.caps.map((c) => c.title).join(', ') === 'Files and folders, Terminal commands, Internet and connected apps'
       && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] > 0 && Math.abs(c.iconBox[0] - capOne.iconBox[0]) <= 1 && Math.abs(c.iconBox[1] - capOne.iconBox[1]) <= 1
         && c.iconAt && c.titleAt && Math.abs(c.iconAt.left - capOne.iconAt.left) <= 1 && c.iconAt.right <= c.titleAt.left + 0.5),
-      'it lists Codex\'s three kinds, each after its coloured icon, the icons all of one size in one column and none over its kind\'s name', d && d.caps);
+      'it lists Codex\'s three kinds, each after its coloured icon; the icons are of one size, in one column, and none is over its kind\'s name', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm with its warning mark', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });

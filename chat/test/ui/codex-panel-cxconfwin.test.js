@@ -7,7 +7,7 @@
  * Tests for two window steps on Windows. The reply image step (test/vscode/chat/lib/cx-replyimg.js) finds each image's
  * box on a Codex page by the path the page writes for it, which for a Windows drive path is written with forward
  * slashes. The approval menu step (test/vscode/chat/lib/cx-apprmenu.js) judges the menu by whether its words fit and
- * its rows line up, which holds in any window font; it sets no width, since the words' width changes with the font.
+ * its rows line up, which holds in any window font.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

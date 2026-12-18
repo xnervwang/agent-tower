@@ -131,8 +131,6 @@ test('the window step composer-sides expects the sides a Codex page\'s style she
   const left = px(edge[1]) + px(pad[4]);
   const right = px(edge[1]) + px(pad[2]) + px(bar[1]);
   assert.deepEqual([left, right], [12, 12], 'the Claude Code panel\'s 12px a side');
-  /* The step's check for a Codex page is the else branch after the Claude Code and OpenCode pages' check. It compares
-     the room left of the words with the room right of them and the @ marks with the words, with no fixed length. */
   const at = SIDES_STEP.indexOf('if (ownSides) {');
   assert.ok(at >= 0);
   const codex = SIDES_STEP.slice(SIDES_STEP.indexOf('} else {', at), SIDES_STEP.indexOf('/* The picture:', at));

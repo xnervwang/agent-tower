@@ -116,9 +116,7 @@ function readPage() {
    later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
-/* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, where its words sit in its row,
-   its time, and the Hook feedback link with its icon, its label (where it is and whether it is cut) and the Copy
-   message button beside it. */
+/* How a hook's feedback is drawn (chat/media/codex-timeline.css). */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
   if (!row) return null;

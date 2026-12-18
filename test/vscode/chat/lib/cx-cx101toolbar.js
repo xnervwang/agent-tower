@@ -140,7 +140,7 @@ async function run(t) {
         crossShown: !!x && getComputedStyle(x).display !== 'none', label: offBtn.getAttribute('aria-label') };
     });
     check(plain(goal) && goal.words === 'Goal' && ICONS.against(goal.icon, 'goalMode').same && parts.over && !parts.crossShown && parts.label === 'Clear goal',
-      'Goal is one Clear goal button as Codex\'s: Codex\'s target and "Goal" inside it, whole, level and not over each other, no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
+      'Goal is a single Clear goal button, as on Codex\'s page, with Codex\'s target and "Goal" inside it, whole, level and not over each other, and no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
     await chat.hover('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && hot.ownShown === 'hidden' && hot.background !== goal.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
@@ -200,7 +200,7 @@ async function run(t) {
   check(!!lone && !lone.goal, 'once the goal is cleared, Work locally is alone over the box', lone);
   check(!!lone && lone.inLeft >= 0 && lone.inRight >= 0 && Math.abs(lone.inLeft - lone.inRight) <= Math.max(1, lone.px) && !lone.wordsCut
     && lone.under >= lone.corner - 0.5 && lone.boxOnTop,
-    'Work locally over the box is as far in from the box\'s left side as from its right, its words whole, and runs on under the box\'s round top corners, the box drawn over it, so that no notch shows there', lone);
+    'Work locally over the box is as far in from the box\'s left side as from its right, has its words whole and runs on under the box\'s round top corners, with the box drawn over it', lone);
   await shot('cxtb-where-alone', { part: EDITOR, expect: 'A Codex conversation 541 pixels wide: over the message box, "Work locally" with its icon in a panel a little narrower than the box, as far in at the left as at the right, with no visible edge, only its fill, and round top corners; where it meets the box\'s top corners there is no notch.' });
   if (begun) await begun.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; }).catch(() => {});
 

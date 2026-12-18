@@ -13,8 +13,8 @@
  *                    long message folded with Show more on a row of its own under the faded lines, not over them, its
  *                    words in the strong ink and its time at the start of its first line in a narrow tab; and, for
  *                    the record, a read row's file name, a command row's box and a small table's width; a turn's
- *                    change card right under the reply's words, clear of them, and the reply's Copy and the buttons
- *                    after it under the card, as Codex's page closes a turn
+ *                    change card right under the reply's words, and the reply's Copy and the buttons after it under the
+ *                    card, as Codex's page closes a turn
  */
 const fs = require('fs');
 const os = require('os');
@@ -28,8 +28,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* The width at which a call row starts drawing its change side by side (chat/media/claude-row-sides.js WIDE). */
 const WIDE = 1200;
 
-/* In the page: the Interrupted row's font size and line height, whether its word lies inside the row, and how far the
-   middle of the ring before it is from the middle of the word. */
+/* In the page: the Interrupted row's font size and line height, and whether its word lies inside the row. */
 function readStopped() {
   const r = document.querySelector('#log .interrupted-row');
   if (!r) return null;

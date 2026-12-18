@@ -11,9 +11,9 @@
  *   cx-cx101shared3  your message's box with its bar down its left side showing on the box's fill, as much room over
  *                    its words as under them and the words clear of the bar and of the box's right edge; a long one's
  *                    Show more on the message's fill with its arrow; a message with exactly as many lines as a folded
- *                    one shows, shown whole; a shell call's box on the page's well, as on a Claude Code page, below its
- *                    row's head, the words of its command and output clear of its edges, and, in a command of several
- *                    parts, the program names bolder than the rest
+ *                    one shows, whole; a shell call's box on the page's well, below its row's head, the words of its
+ *                    command and output clear of its edges, and, in a command of several parts, the program names
+ *                    bolder than the rest
  */
 const fs = require('fs');
 const os = require('os');
@@ -72,7 +72,7 @@ function readShellBox() {
   const bs = getComputedStyle(body);
   const programs = [...t.querySelectorAll('.tool-in pre [data-part="program"]')].map((p) => ({ text: p.textContent, weight: getComputedStyle(p).fontWeight }));
   const pre = t.querySelector('.tool-in pre');
-  /* Whether the box is below its row's head, and how far its words are from its inner edges. */
+  /* Whether the box is below its row's head. */
   const head = t.querySelector(':scope > .tool-head');
   const b = body.getBoundingClientRect();
   const inner = { left: b.left + parseFloat(bs.borderLeftWidth), right: b.right - parseFloat(bs.borderRightWidth) };
@@ -112,7 +112,7 @@ async function run(t) {
 
     const msg = await until(async () => { const u = await chat.evaluate(readMessage, 'Line 1 '); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readMessage, 'Line 1 ');
     /* Measured on the message that is not folded, since a folded one's box ends under Show more. Fails for a bar that
-       does not show, words pressed to the top or the foot of the box, or words on the bar or the box's right edge. */
+       does not show, words pressed to the top or the bottom of the box, or words on the bar or the box's right edge. */
     const plain = await chat.evaluate(readMessage, 'Step 1:');
     check(!!plain && !!plain.room && parseFloat(plain.left) >= 1 && plain.bar !== 'rgba(0, 0, 0, 0)' && plain.bar !== plain.boxFill
       && Math.abs(plain.room.top - plain.room.bottom) <= 1 && plain.room.left >= 2 && plain.room.right >= 2,

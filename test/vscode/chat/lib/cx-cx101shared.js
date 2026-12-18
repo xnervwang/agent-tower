@@ -14,10 +14,10 @@
  *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
  *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
  *                    of three files names each file under the folder with its lines added and removed, the two counts
- *                    on one line and apart, a deleted one's with none; "/goo" and "/gooal" title the Goal row Gooal and
- *                    "/go" Goal; and a conversation open in another app has its notice, a box with Retry, in the message
- *                    box's place, as far in at the left as at the right, its words whole and Retry clear of them, the
- *                    box and Work locally out of sight until it opens here
+ *                    on one line and apart, and a deleted file's row with no counts; "/goo" and "/gooal" title the Goal
+ *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with Retry,
+ *                    in the message box's place, as far in at the left as at the right, its words whole and Retry clear
+ *                    of them, the box and Work locally out of sight until it opens here
  */
 const fs = require('fs');
 const os = require('os');
@@ -130,7 +130,7 @@ async function run(t) {
     const gaps = head.buttons.slice(1).map((b, i) => Math.round((b.left - head.buttons[i].right) * 10) / 10);
     check(head.buttons.length > 1 && head.buttons.every((b) => Math.abs(b.w - b.h) <= d && Math.abs(b.w - head.buttons[0].w) <= d && Math.abs(b.mid - head.buttons[0].mid) <= d)
       && gaps.every((g) => g >= 0 && Math.abs(g - gaps[0]) <= d),
-      'the header\'s buttons are squares all of one size, in one row, with even gaps between them', { buttons: head.buttons.map((b) => [b.w, b.h, b.mid]), gaps });
+      'the header\'s buttons are squares of one size in one row, evenly spaced', { buttons: head.buttons.map((b) => [b.w, b.h, b.mid]), gaps });
     check(head.buttons.slice(2).every((b) => b.mark === 'drawn'), 'the shared buttons\' marks drawn in lines', head.buttons.map((b) => b.mark));
     check(head.padLeft > 0 && head.padRight > 0 && Math.abs(head.padLeft - head.padRight) <= d,
       'the header is as far in from the page\'s left side as from its right, neither side pressed against the edge', { padLeft: head.padLeft, padRight: head.padRight });

@@ -40,8 +40,7 @@ function readMenu() {
 
 /* Whether the model pill (readModel) names GPT Long, the model Persistent mode's list offers, at Persistent. The page
    hears of the two in separate messages: the effort with the conversation's options while the switch is made, the
-   model's name once the host has Codex's answer (onModel, chat/index.js). A pill naming Persistent with the model it
-   had before was read between the two messages. */
+   model's name once the host has Codex's answer (onModel, chat/index.js). */
 function onPersistent(m) {
   return !!m && m.effort === 'Persistent' && /Long/.test(m.name);
 }
