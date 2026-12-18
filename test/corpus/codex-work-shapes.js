@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The Codex shape work-items of the test corpus (test/corpus/generate.js): one conversation of each kind of entry
- * Codex itself puts in a conversation (reasoning, replies, plan updates, commands, file changes, MCP calls, web searches
- * and images, sub-agents, questions, the context's use), the conversations the window's comparisons open
- * (test/vscode/chat/compare/work-items.js, cases that need no running turn), written under `home` (CODEX_HOME) with ids
- * of their own, so that a comparison run on the corpus writes its copies beside them. The pictures they name go in
- * `folder`, the window's folder they were started in.
+ * Writes the Codex conversations of the test corpus's work-items shape (test/corpus/generate.js): the ones the
+ * window's comparisons open (test/vscode/chat/compare/work-items.js, the cases that need no running turn), one of each
+ * kind of entry Codex itself puts in a conversation (reasoning, replies, plan updates, commands, file changes, MCP
+ * calls, web searches and images, sub-agents, questions, context usage). They are written under `home` (CODEX_HOME)
+ * with ids of their own, so that a comparison run on the corpus writes its copies beside them. The pictures the
+ * conversations name go in `folder`: the window's folder.
  *
- * write({ home, folder, now }) returns, for each conversation, what generate.js lists of one: { key, shape, kind,
- * parent, folder, title, titleFrom, createdAt, updatedAt, id, file }.
+ * write({ home, folder, now }) returns one entry per conversation: { key, shape, kind, parent, folder, title,
+ * titleFrom, createdAt, updatedAt, id, file }.
  */
 const fs = require('fs');
 const path = require('path');

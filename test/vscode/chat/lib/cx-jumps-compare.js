@@ -4,23 +4,23 @@
 
 'use strict';
 /*
- * cx-jumps-compare: whether the parts of Codex's own page jump where those of Agent Tower's Codex page do, for
- * test/vscode/chat/run.js. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
+ * cx-jumps-compare, for test/vscode/chat/run.js: the jumps of Codex's own page beside those of Agent Tower's Codex
+ * page, in the same cases. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
  * the codex program that extension carries and on one CODEX_HOME, a stand-in for the model), each conversation of
- * test/vscode/chat/compare/jumps.js is opened in each page, which lib/jump-watch.js reads from its first frames, and in
- * the long one each page then goes through what the user does:
+ * test/vscode/chat/compare/jumps.js is opened in each page, and lib/jump-watch.js reads the page from its first frames.
+ * In the long one each page then goes through what the user does:
  *
- *   open       the page's first frames, from the frame VS Code shows on (a short, a long and a compacted conversation)
- *   turn       a message sent, and a turn of the model's: thinking in two parts, a few words, a command that runs two
- *              seconds, four quick ones, then a long reply streamed in
+ *   open       the first frames of the page, from the first one VS Code shows (a short, a long and a compacted one)
+ *   turn       a message sent and the model's turn after it: thinking in two parts, a few words, a command that
+ *              runs two seconds, four quick ones, then a long reply streamed in
  *   typing     six lines typed into the box one at a time (Shift+Enter between them), then all taken out at once
  *   width      the page laid out to 541, 393 and 262 pixels and back to the editor area's width
  *   theme      a light theme and back
  *   tab        a tab of another file shown over the conversation, then the conversation again
- *   queue      a message sent while a turn waits for the model (held), then the model let go
+ *   queue      a message sent while the model holds back its answer to a turn, then the model released
  *   stop       Esc pressed while a turn waits for the model, and again
  *   approval   a turn whose command asks for approval to run outside the sandbox, allowed from its card
- *   model      the model button clicked open, and its popup closed with Esc
+ *   model      the model button clicked to open its popup, then Esc to close it
  *   attach     an image pasted into the box
  *
  * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, a line per
@@ -36,7 +36,6 @@ const compare = require('./cx-compare');
 const STEP = 'cx-jumps-compare';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDES = Object.freeze({ official: 'official', tower: 'tower' });
-/* The words the model's turn ends with, which tell a page has drawn the whole of it. */
 const END = 'done-final.';
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 
@@ -44,8 +43,8 @@ const wanted = (picked) => !!picked && picked.has(STEP);
 
 /* ---- the model's turn ---- */
 
-/* The tool the request offers to run a command, and its arguments for `line`: Codex's unified exec, its shell command,
-   or its older shell. */
+/* Picks the tool the request offers for running a command and builds its arguments for `line`: Codex's unified exec,
+   its shell command, or its older shell. */
 function callFor(body, line) {
   let tools = [];
   try { tools = (JSON.parse(body).tools || []).map((t) => t && (t.name || t.type)).filter(Boolean); } catch (_) { tools = []; }
@@ -53,12 +52,12 @@ function callFor(body, line) {
   if (tools.includes('shell_command')) return { name: 'shell_command', arguments: JSON.stringify({ command: line }) };
   return { name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', line] }) };
 }
-/* The arguments of `call` with Codex's request to run outside the sandbox, which asks the user first. */
+/* `call` with arguments that ask Codex to run the command outside the sandbox. */
 function escalated(call) {
   const args = JSON.parse(call.arguments);
   return { ...call, arguments: JSON.stringify({ ...args, sandbox_permissions: 'require_escalated', justification: 'It writes the report outside the workspace.' }) };
 }
-/* How many outputs of the turn's calls the request carries, after its last message of the user's. */
+/* How many call outputs the request carries after the user's last message. */
 function outputsIn(body) {
   try {
     const input = JSON.parse(body).input || [];
@@ -71,9 +70,9 @@ function outputsIn(body) {
   } catch (_) { return 0; }
 }
 /*
- * The model's answer to each request of one turn, as Codex's Responses stream: the first with thinking in two parts,
- * a few words and a command that runs two seconds; the next four a quick command each; the last a long reply, streamed
- * in sixty pieces 40ms apart, ending in END. Each piece is an event of its own, written as time goes.
+ * The model's answer to each request of one turn, as Codex's Responses stream. The first answer has thinking in two
+ * parts, a few words and a command that runs two seconds; each of the next four is a quick command; the last is a long
+ * reply, streamed in sixty pieces 40ms apart and ending in END. Each piece is its own event.
  */
 function turnReply({ ask = false } = {}) {
   return {
@@ -148,7 +147,7 @@ async function run(t) {
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const tally = [];
   const keepIt = (side, name, got) => { if (got) fs.writeFileSync(path.join(keep, `${side}-${name}.json`), JSON.stringify(got)); };
-  /* Logs the jumps of `got` and adds a line to the tally. */
+  /* Logs up to 40 of the jumps in `got` as notes and adds a line to the tally. */
   const report = (side, name, got) => {
     keepIt(side, name, got);
     if (!got) { tally.push({ side, name, read: false }); return; }
@@ -195,7 +194,7 @@ async function run(t) {
           const seen = f.parentFrame() ? await f.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
           const from = raw ? JW.seenFrom(raw, seen) : 1;
           console.log(`  note  ${STEP} ${side} open ${c.name}: shown from the watch's frame ${from} of ${raw ? raw.frames.length : 0}`);
-          check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the ${c.name} conversation's page is read from its first frames`);
+          check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the watch reads the ${c.name} conversation's page from its first frames`);
           report(side, `open-${c.name}`, raw ? JW.unseenBefore(raw, from) : null);
           if (side === 'official' && c.name === 'long') await shot('cxjc1-official-long', { features: ['codex-jumps-compare'], part: EDITOR,
             expect: `Codex's own page in an editor tab as wide as the editor area, the long made-up conversation open at its end: the last reply's paragraphs, list and code block, and the message box at the bottom with its row of buttons (+, the approval mode, the model and its effort, IDE context, the send button).` });
@@ -208,7 +207,6 @@ async function run(t) {
       const begin = async (first) => { await f.evaluate(JW.stop).catch(() => {}); await JW.begin(f, layoutName, first); return framesMore(f, 20); };
       if (doing('turn')) {
         await begin('idle');
-        /* Every request of the turn is answered by the turn's script, which reads from each where the turn is. */
         const replyWas = prepared.model.state.reply;
         prepared.model.state.reply = () => turnReply();
         await f.evaluate(JW.mark, 'typing');
@@ -217,15 +215,15 @@ async function run(t) {
         await page.keyboard.press('Enter');
         await f.evaluate(JW.mark, 'turn');
         /* Where Codex asks before it runs a command (on Windows, until its sandbox is set up), each is allowed once, so
-           that the turn goes on to its end on both pages. */
+           that the turn finishes on both pages. */
         const done = await until(() => f.evaluate((w) => {
           if (document.body.innerText.includes(w)) return true;
-          /* Codex's own button has its key's mark after the words. */
+          /* Codex's own button has its keyboard shortcut after the words, so only the start is matched. */
           const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && /^Allow once\b/.test(b.innerText.trim()));
           if (allow) allow.click();
           return null;
         }, END).catch(() => null), 90000, 300);
-        check(!!done, `${STEP}: ${side}: the model's turn is drawn to its end`);
+        check(!!done, `${STEP}: ${side}: the page shows the last words of the model's turn`);
         await f.evaluate(JW.mark, 'after');
         await framesMore(f, 120);
         report(side, 'turn', await f.evaluate(JW.stop).catch(() => null));
@@ -282,7 +280,6 @@ async function run(t) {
         report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
         await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); return true;').catch(() => {});
       }
-      /* Sends `words` from the box. */
       const send = async (words) => {
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
         await page.keyboard.type(words, { delay: 2 });
@@ -335,7 +332,7 @@ async function run(t) {
         await f.evaluate(JW.mark, 'asking');
         const allow = /^(Allow once|Yes|Approve|Allow|Run)\b/;
         const asked = await until(() => f.evaluate((re) => [...document.querySelectorAll('button')].some((b) => b.getClientRects().length && new RegExp(re).test(b.innerText.trim())) || null, allow.source).catch(() => null), 30000, 200);
-        check(!!asked, `${STEP}: ${side}: a command that asks to run outside the sandbox brings its approval`);
+        check(!!asked, `${STEP}: ${side}: a command that asks to run outside the sandbox shows the buttons to approve it`);
         await framesMore(f, 60);
         await f.evaluate(JW.mark, 'allowed');
         await f.evaluate((re) => { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && new RegExp(re).test(x.innerText.trim())); if (b) b.click(); return !!b; }, allow.source).catch(() => false);

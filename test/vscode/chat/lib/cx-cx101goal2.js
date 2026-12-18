@@ -204,7 +204,7 @@ async function run(t) {
     await chat.evaluate(widen, 262);
     await page.mouse.move(2, 450);
     await shot('cxg2-1-achieved-262', { features: ['codex goal rail'], part: EDITOR,
-      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is one line with its small grey buttons (copy, bookmark, …) at the left and the time and figures in small grey type after them, and under that line, on a line of its own starting where the buttons start, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right, with no rule before it.' });
+      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is one line with its small grey buttons (copy, bookmark, …) at the left and the time and figures in small grey type after them, and under it, on a line of its own that starts where the buttons do, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right, with no rule before it.' });
 
     /* ── a new goal takes it away ── */
     /* The achieved goal is cleared first, as Codex's panel does, so the new goal does not replace one. */

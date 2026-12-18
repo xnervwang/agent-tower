@@ -8,7 +8,7 @@
  * #background data-turn-only when the host's map has nothing): it comes and goes with each of those commands, so it
  * takes only the room the row under the box already has. In the narrow box it goes up to the model's line where that
  * line has room for it, as any pill does, and is otherwise left out of the row (media/composer-fit.js marks #tools
- * data-map-off) rather than given a line of its own under the buttons. In a wider box the row is laid out without it,
+ * data-map-off) rather than given a line of its own over the model's. In a wider box the row is laid out without it,
  * and it is put back only if it then fits whole without the row taking another line (media/codex-chrome.js fitWords
  * keeps the same mark). Each file sets and clears the mark only on its own side of the narrow box's width, so the two
  * never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line of its own only to a
@@ -56,13 +56,13 @@ test('the page marks the pill that is there only for the running turn\'s command
   assert.ok(PAGE.indexOf("toggleAttribute('data-turn-only'") < PAGE.indexOf('function paintMap(m, solo) {'), 'in drawMap, before the pill is painted');
 });
 
-test('codex-chrome.css: the mark takes the pill out of the row at any width, and the narrow box\'s line of its own is for a pill in the row', () => {
+test('codex-chrome.css: the mark takes the pill out of the row at any width, and in the narrow box only a pill in the row gets a line over the model\'s', () => {
   const off = ruleOf(CHROME, 'body.cx-chrome #tools[data-map-off] > #background');
   assert.equal(decl(off, 'display'), 'none', 'out of the row');
   const top = CHROME.replace(/\n@(?:container|media) [^\n]*\{\n[^]*?\n\}\n/g, '\n');
   assert.equal(decl(ruleOf(top, 'body.cx-chrome #tools[data-map-off] > #background'), 'display'), 'none', 'at the top level, not inside a width\'s rules');
   assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px',
-    'the pill\'s line over the model\'s only while the pill is in the row');
+    'room at the row\'s top for that line, only while the pill is in the row');
   assert.equal(ruleOf(CHROME, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null, 'no rule makes that line for a pill out of the row');
   assert.ok(!/data-map-off|data-turn-only/.test(CSS), 'chat.css, for every page, has no rule for either mark');
 });

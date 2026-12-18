@@ -404,15 +404,15 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     p.chrome.paint();
     assert.equal(btn.parentNode.hidden, false);
   });
-  /* Before the page has its first state it cannot tell whether the conversation has started: the host's word that the
-     folder is outside git does not take the row away yet, so an opened conversation's row does not go for a frame. */
+  /* Before its first state the page cannot tell whether the conversation has started, so it keeps the row when the host
+     says the folder is outside git: hiding it would make an opened conversation's row flicker for a frame. */
   withPage({ head: null }, (p) => {
     const btn = p.doc.body.querySelector('.cx-where-btn');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '' });
     assert.equal(btn.parentNode.hidden, false, 'kept before the first state');
   });
-  /* Where the host says whether the conversation has started, the page need not wait for its first state: an opened
-     one keeps the row, and a new one outside git has it go at once instead of showing it for the frames before. */
+  /* When the host also says whether the conversation has started, the page does not wait for its first state: an opened
+     conversation keeps the row, and a new one outside git hides it at once. */
   withPage({ head: null }, (p) => {
     const btn = p.doc.body.querySelector('.cx-where-btn');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: true });
@@ -421,7 +421,7 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
   withPage({ head: null }, (p) => {
     const btn = p.doc.body.querySelector('.cx-where-btn');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });
-    assert.equal(btn.parentNode.hidden, true, 'a new one outside git has it go before the first state');
+    assert.equal(btn.parentNode.hidden, true, 'a new one outside git hides it before the first state');
   });
 });
 
