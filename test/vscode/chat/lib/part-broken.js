@@ -8,13 +8,14 @@
  * extension posts them, and the page is made to throw while it draws one reply (its innerHTML throws for one word): that
  * reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, a box with
  * Something went wrong, Couldn't show this part., Show logs and the error, with the rows before and after it drawn as
- * usual, and the extension's log has the error, which Show logs opens. The reply is a one-line remark on the call
- * after it, a step of the turn's line, so the card is that step: a red dot, and the line down to the call's dot. The same reply posted again with words that draw
- * is drawn in its place and the card goes. Reloaded, the page shows the conversation as the extension has it.
- * Then, on a new Claude Code conversation's page and a new OpenCode one's, three turns whose remark throws come in
- * the orders a real conversation can bring them, update by update as the extension posts a turn's events: all at once;
- * the remark first, its words drawn and thrown before its call comes; and the call in the same moment as the remark,
- * before its words are drawn. Each card is the remark's step, drawn the same in all three.
+ * usual, and the extension's log has the error, which Show logs opens. The page is an OpenCode one, whose reply's
+ * one-line text before a call stays a reply, so the card is a box at the column's edge, off the line of the calls. The
+ * same reply posted again with words that draw is drawn in its place and the card goes. Reloaded, the page shows the
+ * conversation as the extension has it. Then, on a new Claude Code conversation's page and a new OpenCode one's, three
+ * turns whose remark throws come in the orders a real conversation can bring them, update by update as the extension
+ * posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and the call
+ * in the same moment as the remark, before its words are drawn. On the Claude Code page each card is the remark's step,
+ * on the OpenCode page a box at the column's edge, drawn the same in all three.
  */
 const fs = require('fs');
 const path = require('path');
@@ -89,12 +90,10 @@ async function run(t) {
   check(!!card && !card.mark && card.edge === card.thin && !/rgba\(0, 0, 0, 0\)|transparent/.test(card.fill) && card.headColor !== card.whatColor && card.headWeight === '500'
     && /rgba\(0, 0, 0, 0\)|transparent/.test(card.whyFill),
   "as in a message's row of the new look: a box with an edge and a fill, no error mark, its head in another colour at weight 500, the error with no fill", card);
-  /* The hidden reply was a remark on the call after it, a step of the turn's line: the card is that step, with a red dot
-     and indented as the steps are, and the line runs from it down to the call. */
-  const after = (broken || []).find((x) => x.id === 'pb4');
-  const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
-  check(!!card && card.step && card.steps === 'first' && red(card.dot) && card.indent >= 15 && !!after && after.steps === 'last',
-    "in place of a remark on the call after it the card is a step of the turn's line: a red dot, indented, the line down to the call", { card, after });
+  /* The hidden reply's one line before the call after it stays a reply on an OpenCode page: its card is a box at the
+     column's edge, not a step of the turn's line. */
+  check(!!card && !card.step && !card.steps && card.indent < 15,
+    "in place of an OpenCode reply's one line before a call the card is a box at the column's edge, off the line of the calls", card);
   /* The extension's log, as Show Logs opens it, has the error once. VS Code writes its logs with the system's line
      ends, \r\n on Windows. */
   const chatLog = () => {
@@ -257,9 +256,16 @@ async function arrival(t, agent, take) {
         await sleep(300);
       }
     }
-    const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.step && last.callSteps === 'last' ? last : null; }, 10000, 100);
-    check(!!got && got.steps === 'first' && red(got.dot) && got.line !== 'none' && got.indent >= 15,
-      `${agent}, ${order.name}: the card is the remark's step, a red dot on the line down to the call`, got || (await cards()).slice(before));
+    if (engine === 'claude') {
+      const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.step && last.callSteps === 'last' ? last : null; }, 10000, 100);
+      check(!!got && got.steps === 'first' && red(got.dot) && got.line !== 'none' && got.indent >= 15,
+        `${agent}, ${order.name}: the card is the remark's step, a red dot on the line down to the call`, got || (await cards()).slice(before));
+    } else {
+      /* An OpenCode reply's text stays a reply when its call comes: its card stays the box it was. */
+      const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && /echo after/.test(last.call) ? last : null; }, 10000, 100);
+      check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
+        `${agent}, ${order.name}: the card stays a box at the column's edge once its call comes, off the call's line`, got || (await cards()).slice(before));
+    }
   }
   const all = await cards();
   const same = (c) => JSON.stringify({ ...c, call: undefined });
@@ -271,7 +277,7 @@ async function arrival(t, agent, take) {
   await sleep(500);
   await page.mouse.move(2, 450);
   await take({ features: ['part could not be drawn, in the order a turn comes'], part: '#workbench\\.parts\\.editor',
-    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; the box is indented as the ${engine === 'claude' ? 'Bash' : 'bash'} row's words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the ${engine === 'claude' ? 'Bash' : 'bash'} row "echo after1" (after2, after3) under it, the line ending at that dot. No box sits at the column's edge without a dot, and no ${engine === 'claude' ? 'Bash' : 'bash'} row has its line broken above its dot.${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
+    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; ${engine === 'claude' ? 'the box is indented as the Bash row\'s words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the Bash row "echo after1" (after2, after3) under it, the line ending at that dot. No box sits at the column\'s edge without a dot, and no Bash row has its line broken above its dot.' : 'the box starts at the column\'s left edge, where the replies\' words do, with no dot and no line, and the bash row "echo after1" (after2, after3) under it has its green dot.'}${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 }
 

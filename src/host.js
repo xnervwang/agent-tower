@@ -668,7 +668,8 @@ function start(context, log, opts = {}) {
     },
     /* For Agent Tower's own chat pages too: their history list. snapshot() gives the rows of this window's session list
        (src/session-history.js), or null without the views; onDidChange fires when they may differ; open(key, where) does
-       what the row menu's Open in Sidebar or Open in Tab does, and archive(key) what its Archive does. Neither rejects. */
+       what the row menu's Open in Sidebar or Open in Tab does, archive(key) what its Archive does and unarchive(key) what
+       its Unarchive does. None rejects. */
     sessionHistory: Object.freeze({
       snapshot() {
         if (closing || !views || !views.sessionList) return null;
@@ -682,6 +683,10 @@ function start(context, log, opts = {}) {
       async archive(key) {
         if (closing || !views || !views.sessionList || typeof key !== 'string' || !key) return 'gone';
         try { return await views.sessionList.act('archive', [key]); } catch (e) { say(`history list: archiving: ${(e && e.message) || e}`); return 'failed'; }
+      },
+      async unarchive(key) {
+        if (closing || !views || !views.sessionList || typeof key !== 'string' || !key) return 'gone';
+        try { return await views.sessionList.act('unarchive', [key]); } catch (e) { say(`history list: unarchiving: ${(e && e.message) || e}`); return 'failed'; }
       },
     }),
     /* With 'confirmRequest' (src/confirm-request.js). */

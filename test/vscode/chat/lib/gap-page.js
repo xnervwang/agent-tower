@@ -555,22 +555,22 @@ async function run(t) {
   await setting('agentTower.chat.userMessageColor', undefined);
   check(!!keptOff && !keptOff.on && keptOff.pressed === 'false', 'agentTower.chat.focusView set to true leaves this conversation, whose Focus view was turned here, as it is', keptOff);
 
-  // G8b. With an editor beside it the log is narrow, and the time of each reply takes a line of its own, so that the
-  //      text keeps one left edge; your message's time stays at the start of its first line
-  //      in any width; in a wide log a reply's time comes first on its first line (chat/media/chat.css).
-  const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply .meta'); const u = document.querySelector('#log .msg.user .meta');
-    const l = document.getElementById('log'); return { width: l.clientWidth, reply: r && getComputedStyle(r).float, user: u && getComputedStyle(u).float }; });
+  // G8b. In any width the time of each reply takes a line of its own under its text, so that the text keeps one left
+  //      edge; your message's time stays at the start of its first line (chat/media/chat.css).
+  const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply:not(.remark) .meta'); const u = document.querySelector('#log .msg.user .meta');
+    const md = r && r.parentElement.querySelector(':scope > .md'); const l = document.getElementById('log');
+    return { width: l.clientWidth, reply: r && getComputedStyle(r).float, under: !!(r && md && r.getBoundingClientRect().top >= md.getBoundingClientRect().bottom - 1), user: u && getComputedStyle(u).float }; });
   const wide = await metaOf();
   await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "README.md"));
     await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preview: false }); return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const m = await metaOf(); return m.width <= 600 && m.reply === 'none' ? m : null; }, 10000) : null;
-  check(wide.reply === 'left' && wide.user === 'left' && !!narrow && narrow.user === 'left',
-    "in a wide log your message's time and a reply's sit before their text; with an editor beside the chat the log is narrow, a reply's time takes a line of its own and yours stays before its words", { wide, narrow });
+  check(wide.reply === 'none' && wide.under && wide.user === 'left' && !!narrow && narrow.under && narrow.user === 'left',
+    "in a wide log and with an editor beside the chat, a reply's time takes a line of its own under its text and your message's time stays before its words", { wide, narrow });
   if (chat) {
     await toUser(3);
     await picture('g08-narrow-dark', { features: ['narrow log'], part: EDITOR,
-      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages stands at the start of its first line, its words wrapping under it, as in the pinned copy; the time (and figures) of each reply row sit on a line of their own above the text, so every line of a reply starts at the same left edge; no text squeezed into a narrow column beside a time.' });
+      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages stands at the start of its first line, its words wrapping under it, as in the pinned copy; the time (and figures) of each reply row sit on a line of their own under the text, so every line of a reply starts at the same left edge; no text squeezed into a narrow column beside a time.' });
   }
   await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.endsWith("README.md"));
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});

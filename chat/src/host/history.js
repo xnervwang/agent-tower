@@ -33,6 +33,16 @@ function historyFor(history) {
   return { records, events };
 }
 
+/* The events of a message: the user's, the agent's reply and a call the agent made. */
+const MESSAGE_EVENTS = new Set(['userMessage', 'text', 'toolCall']);
+/* Whether a conversation's history, as historyFor() gives it, holds a message: a session record of one, or an event of
+   one. */
+function hasMessages(saved) {
+  if (!saved || typeof saved !== 'object') return false;
+  if ((Array.isArray(saved.records) ? saved.records : []).some((r) => r && r.kind === 'message')) return true;
+  return (Array.isArray(saved.events) ? saved.events : []).some((e) => !!e && MESSAGE_EVENTS.has(e.type));
+}
+
 /* The `before` of the earlierHistory event that `events` begin with (contract.js: the replay of a long transcript's
    latest turns), or null. */
 function earlierOf(events) {
@@ -75,4 +85,4 @@ function keepEarlier(saved, older, before) {
   return events ? { ...saved, events } : saved;
 }
 
-module.exports = { historyFor, earlierOf, withEarlier, keepEarlier };
+module.exports = { historyFor, hasMessages, earlierOf, withEarlier, keepEarlier };

@@ -52,7 +52,7 @@ test('a panel keeps what its page reports, and the next panel of the conversatio
   const after = open(id);
   try {
     assert.deepEqual(after.chat.givenViews, { outline: true });
-    assert.match(after.panel.webview.html, /data-conversation="ses_viewscarry000000000010" data-views="\{&quot;outline&quot;:true\}">/);
+    assert.match(after.panel.webview.html, /<body [^>]*data-conversation="ses_viewscarry000000000010"[^>]* data-views="\{&quot;outline&quot;:true\}">/);
   } finally { after.chat.dispose(); }
   const plain = open('ses_viewscarry000000000011');
   try { assert.doesNotMatch(plain.panel.webview.html, /data-views=/, 'a page with nothing given has no data-views'); } finally { plain.chat.dispose(); }
