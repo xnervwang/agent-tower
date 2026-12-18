@@ -10189,15 +10189,17 @@ body .notice.level-error.turn-error.tl > .meta {
   background: var(--at-fill-hover);
 }
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look offers them under the latest reply only: under
-   a failed row other than the latest (.last-fail, chat.js markLines) Copy shows while the pointer or the focus is on
-   the row, keeping its place, and the way on not at all. */
+   a failed row other than the latest (.last-fail, chat.js markLines) Copy and Bookmark show while the pointer or the
+   focus is on the row, keeping their place, or at rest once the row is bookmarked, as under a reply; the way on not at
+   all. */
 body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-way {
   display: none;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark) {
   opacity: 0;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark) {
   opacity: 1;
 }
 

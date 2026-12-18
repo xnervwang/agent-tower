@@ -1502,8 +1502,8 @@
   /* Of `rows`, the log's rows in order as { fail, later } (fail: the row of an error a turn ended with; later: a row
      after which an earlier error is not the conversation's latest, a reply, a step of a turn or a message of yours not
      still queued), the index of the failed row no such row follows, under which a Claude Code or OpenCode page keeps
-     Copy and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the latest reply
-     only; -1 for none. */
+     Copy, Bookmark and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the
+     latest reply only; -1 for none. */
   function latestFailure(rows) {
     for (let i = rows.length - 1; i >= 0; i--) {
       if (rows[i].fail) return i;
@@ -4296,7 +4296,8 @@
     })).map((i) => kids[i]));
     for (const n of kids) if (said(n.classList)) n.classList.toggle('last-reply', last.has(n));
     if (AGENT !== 'Codex') {
-      /* And the latest failed row, which alone keeps Copy and the way on at rest (P.latestFailure, chat.css .last-fail). */
+      /* And the latest failed row, which alone keeps Copy, Bookmark and the way on at rest (P.latestFailure, chat.css
+         .last-fail). */
       const latest = P.latestFailure(kids.map((n) => {
         const c = n.classList;
         return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
@@ -6985,10 +6986,11 @@
 
   /* The error a turn ended with, on every agent's page, as the Claude Code panel's new look draws a failed
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
-     the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
-     sends what P.againWords gives while the conversation is idle, where the error calls for one (P.errorWays); under
-     an earlier failed row than the latest, as on the panel, Copy only while the pointer or the focus is on it and no
-     way on (.last-fail, markLines). */
+     the rest in the text's colour; under it Copy, on a Claude Code or OpenCode page Bookmark, which marks the row as a
+     reply's Bookmark marks its reply (toggleMark, the click on the log's reply-act buttons), and Switch model, which
+     opens the model list, or Try again, which sends what P.againWords gives while the conversation is idle, where the
+     error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
+     only while the pointer or the focus is on it or the row is bookmarked, and no way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
     if (!entry.fail) {
@@ -7012,10 +7014,16 @@
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
       const ways = el('div', 'error-ways');
-      ways.append(copy, model, again);
+      ways.append(copy);
+      if (AGENT !== 'Codex') {
+        entry.markBtn = actButton('error-bookmark', 'bookmark', 'Bookmark response');
+        ways.append(entry.markBtn);
+      }
+      ways.append(model, again);
       entry.el.replaceChildren(meta, words, ways);
       entry.fail = { time, lead, rest, model, again };
     }
+    if (entry.markBtn) paintMark(entry, item);
     entry.el.classList.add('turn-error', 'tl', 'state-error');
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
@@ -8296,8 +8304,9 @@
       if (e.branchBtn.title !== title) { e.branchBtn.title = title; e.branchBtn.setAttribute('aria-label', title); }
     }
   }
-  function paintMark(host) {
-    const on = marked.has(host.item.id);
+  /* `item`: the row's, given where the entry does not hold it yet (fillTurnError). */
+  function paintMark(host, item = host.item) {
+    const on = marked.has(item.id);
     host.markBtn.classList.toggle('on', on);
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     host.markBtn.title = on ? (AGENT !== 'Codex' ? 'Remove bookmark' : 'Remove the bookmark') : MARK_TIP;
