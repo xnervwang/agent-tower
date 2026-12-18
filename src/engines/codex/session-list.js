@@ -580,9 +580,9 @@ function create(api) {
     for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
       /* One whose reading has not come yet, a reading after the listing (SYNC_READS): `detail: false`, so that the list
-         draws no dot and counts no reply unread until it has (docs/protocol.md detail), its last activity Codex's last
-         write of it, and no time the user last wrote, which the start of its last turn would only guess; the list is told
-         to read again once it has come. */
+         counts no reply unread until it has (docs/protocol.md detail; one that runs or waits keeps its dot,
+         chat/src/host/engine-source.js toSession), its last activity Codex's last write of it, and no time the user last
+         wrote, which the start of its last turn would only guess; the list is told to read again once it has come. */
       if (!r && wanted(info, t, scope)) {
         info.detail = false;
         info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;

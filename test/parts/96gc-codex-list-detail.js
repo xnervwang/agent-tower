@@ -10,7 +10,7 @@
  * and no time the user last wrote, which the start of its last turn would only guess and which the list's unarchiving
  * reads. Once the rest are read, the list is told, and the next listing gives them read. The shared session source
  * (chat/src/host/engine-source.js toSession) passes `detail: false` to the list unless this window or the conversation
- * host says what the conversation is doing. The app-server is test/fake-codex-app-server.js with
+ * host says what the conversation is doing, or the row itself runs or waits, whose dot the list keeps. The app-server is test/fake-codex-app-server.js with
  * test/fake-codex/session-list.js.
  */
 const fs = require('fs');
@@ -74,5 +74,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([toSession(row, null).detail, toSession(row, here).detail, toSession(row, null, { host: { activity: 'working' } }).detail, toSession({ ...row, detail: undefined }, null).detail],
       [false, undefined, undefined, undefined],
       'the session source passes `detail: false` on, except for a conversation open in this window or one the conversation host says it runs');
+    const waiting = toSession({ ...row, status: 'waiting', waitingFor: { kind: 'question' } }, null);
+    const working = toSession({ ...row, status: 'working' }, null);
+    eq([waiting.detail, waiting.activity, working.detail, working.activity], [undefined, 'waiting', undefined, 'working'],
+      'nor for one Codex\'s own list or its marks say runs or waits: it keeps the dot that shows it');
   } catch (e) { bad(`toSession detail: ${(e && e.stack) || e}`); }
 };
