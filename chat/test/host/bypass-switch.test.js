@@ -55,7 +55,8 @@ test('the answer goes to the conversation and comes back under its number, a fai
 
 test('the mode menu and Shift+Tab ask first while the question is there', () => {
   assert.match(PAGE, /if \(row\.dataset\.mode === 'bypassPermissions' && CL && CL\.askBypassSwitch\(false\)\) return;/);
-  assert.match(PAGE, /if \(next === 'bypassPermissions' && CL && CL\.askBypassSwitch\(true\)\) \{ e\.preventDefault\(\); return; \}/);
+  /* Shift+Tab's move, from the message box and from the mode button with its menu open (stepMode). */
+  assert.match(PAGE, /if \(next === 'bypassPermissions' && CL && CL\.askBypassSwitch\(true\)\) return 'asked';/);
   assert.match(EXTRAS, /el\('h2', 'cl-dialog-title', 'Switch to bypass permissions\?'\)/);
   assert.match(EXTRAS, /In bypass permissions mode, Claude Code will not ask for your approval before running potentially dangerous commands\./);
 });
