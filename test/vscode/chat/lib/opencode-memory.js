@@ -522,8 +522,8 @@ async function run(t) {
 
     // LM13. New session twice, New Conversation once and twice.
     await part('LM13', async () => {
-      await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
       await show(X);
+      await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
       x.f = await pageOf(X);
       const ids = async () => ((await tabs()) || []).map((z) => z.id);
       const before = await ids();
