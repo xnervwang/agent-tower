@@ -6,7 +6,8 @@
 /*
  * The rows of a Claude Code page's command menu for reporting a problem and for Thinking, as Claude Code's panel lists
  * them: Report a problem under Support and /feedback under Slash commands, both opening the same box; /bug, which opens
- * it too, only once words are typed after the slash, the page keeping the host's `filterOnly` for it. Thinking is a
+ * it too, only once words are typed after the slash, the window and the page keeping the host's `filterOnly` for it
+ * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Thinking is a
  * switch of the Model section whenever the conversation offers it; the page's model menu draws it only where the
  * conversation marks it `modelMenu` (src/engines/claude/conversation.js options()). An OpenCode page keeps one row.
  */
@@ -15,8 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
 /* The host's commands for reporting a problem, as src/host/claude-extras.js pageCommands() gives them. */
 const OWN = [
@@ -51,4 +56,19 @@ test("the page keeps the host's filterOnly on a command, and the model menu draw
   assert.match(PAGE, /\.\.\.\(c\.filterOnly === true \? \{ filterOnly: true \} : \{\}\)/, "pageCommands() keeps the host's filterOnly");
   assert.match(PAGE, /switchesNow\(\)\.filter\(\(o\) => MENU_SWITCH_IDS\.includes\(o\.id\) && \(o\.id !== 'thinking' \|\| o\.modelMenu === true\)\)/,
     'renderSwitches() draws Thinking where the option says modelMenu');
+});
+
+test("the window hands the page a command's filterOnly as the host gives it, and nothing else of that name", () => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {},
+    pageCommands: () => [{ ...OWN[1], icon: 'feedback' }, { name: 'usage', description: 'Usage', over: true, filterOnly: 'yes' }] });
+  try {
+    panel.fromPage({ type: 'ready' });
+    const last = panel.posted.filter((m) => m.type === 'commands').pop();
+    assert.deepEqual(last.page, [{ name: 'bug', description: OWN[1].description, icon: 'feedback', args: true, over: true, filterOnly: true },
+      { name: 'usage', description: 'Usage', icon: '', over: true }], 'only `filterOnly: true` is handed on');
+  } finally { chat.dispose(); }
 });
