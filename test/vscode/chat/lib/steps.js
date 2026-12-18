@@ -152,6 +152,7 @@ const NEEDS = {
   'host-autostop-reload': [],
   'claude-card-diff': [],
   'narrow-log-lines': [],
+  'reply-meta-line': [],
   'cx-find': [],
   'host-held': [],
   'host-held-list': [],

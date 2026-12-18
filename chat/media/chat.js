@@ -3965,6 +3965,11 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      /* A remark keeps its time line before its words, as over each row of a turn's work;
+         a reply has it under its words, on the line of its Copy and Bookmark. */
+      const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
+      const stampLine = words && n.querySelector(':scope > .meta');
+      if (stampLine && (stampLine.nextElementSibling === words) !== remark) { if (remark) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -7086,7 +7091,9 @@
         entry.time = time;
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
-        entry.el.append(meta, entry.body);
+        /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
+           line (replyActions, claude-reply-room.css). */
+        entry.el.append(entry.body, meta);
         break;
       }
       case 'reasoning': {
@@ -7504,17 +7511,17 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
+     with no reply. */
   function notesOnly(turn) {
     if (turn == null) return false;
-    let said = false;
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
       if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
-      said = true;
     }
-    return said;
+    return true;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
      look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor

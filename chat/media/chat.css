@@ -8084,17 +8084,17 @@ button.fork.msg-actions.open {
 .md {
   overflow-wrap: break-word;
 }
-/* In a narrow log, as in a side bar, a turn's figures wrap rather than run past the log's edge, under its last reply
-   or on their own row after a turn that ended with something else, a long model name breaking where it must. */
+/* In a narrow log, as in a side bar, a turn's figures on their own row after a turn that ended with something else
+   wrap rather than run past the log's edge, a long model name breaking where it must; under a reply they end in an
+   ellipsis instead (the reply's time line). */
 @container (max-width: 480px) {
-  .tl > .meta.with-figures .figures,
   .figures-row .figures {
     white-space: normal;
     overflow-wrap: anywhere;
   }
   /* Each part ("ctx 15%", "opus-5-5") stays whole, the line wrapping between the parts;
      only one longer than the line breaks. Below the settings that hide a part, which outrank this. */
-  :where(.tl > .meta.with-figures, .figures-row) .figures :is(.fig, .dur) {
+  :where(.figures-row) .figures :is(.fig, .dur) {
     display: inline-block;
     max-width: 100%;
   }
@@ -9426,9 +9426,19 @@ body:not([data-agent="Codex"]) :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc
 body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;
 }
-/* Except over a call: each tool call's times, its delay and the figures are written there. */
+/* Nor over a call, as the Claude Code panel's new look draws a call's row: its name first, no line of times over it.
+   The box stays, no higher than nothing, since a page draws the line down a turn's steps from it; the turn's figures
+   are under its last reply. Nor, under a subagent's Agent row, the line with its start and end times: the row's end
+   has how long it took, once. */
 body .tool.tl:not(.msg.reply) > .meta {
   display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body .tool.tl .child.ended > .child-time {
+  display: none;
 }
 body .msg.user,
 body .msg.user[data-next="reply"],
@@ -9555,9 +9565,8 @@ body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subage
   background: var(--line);
 }
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
-   come first on its first line of words, one line high so that the second line of
-   words starts at the edge again; anything but a paragraph or a heading of words starts under them. Copy and Bookmark
-   go under the turn's last reply. */
+   are a line under its words (chat.js puts them after the words), Copy and Bookmark under the turn's last reply. A
+   remark's time comes first on its first line of words, as over each row of a turn's work. */
 body .msg.reply.tl {
   padding: 10px 0 8px;
 }
@@ -9584,43 +9593,60 @@ body .msg.reply.tl.remark[data-steps="first"]::after {
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
 }
-body .msg.reply.tl > .meta {
+/* The time line is one line 20px high, 3px under the words, at any width: where the column is too narrow for it, it
+   ends in an ellipsis rather than wrap, so that its height never changes as its figures come in. The stamp's type,
+   ink and fading are on the line itself, so that the ellipsis has them too; its parts keep their own ink and size. */
+body .msg.reply.tl:not(.remark) > .meta {
+  float: none;
+  display: block;
+  box-sizing: border-box;
+  height: 20px;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 20px;
+  color: var(--at-ink-read);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body .msg.reply.tl:not(.remark) > .meta :is(.stamp, .time, .elapsed, .figures, .call-figures, .fig, .dur, .fig-sep, .dur-sep) {
+  opacity: 1;
+  white-space: nowrap;
+}
+body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
+body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
+  white-space: nowrap;
+}
+/* A remark's time line, one line high so that the second line of its words starts at the edge again; anything but a
+   paragraph or a heading of words starts under it. In a narrow log it takes a line of its own, as the times of the
+   other rows do, its lines as far apart as a call's on a Claude Code or OpenCode page. */
+body .msg.reply.tl.remark > .meta {
   float: left;
   display: block;
   height: 19.5px;
-  margin: var(--meta-drop, 0px) 6px 0 0;
+  margin: 0 6px 0 0;
   line-height: 19.5px;
 }
-/* Beside a heading they come down onto the heading's baseline, by its larger type and line. */
-body .msg.reply.tl:has(> .md > h1:first-child) {
-  --meta-drop: 0.54em;
-}
-body .msg.reply.tl:has(> .md > h2:first-child) {
-  --meta-drop: 0.46em;
-}
-body .msg.reply.tl:has(> .md > h3:first-child) {
-  --meta-drop: 0.1em;
-}
-body .msg.reply.tl > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
-body .msg.reply.tl > .md > p:first-child:has(> img, > .image-missing) {
+body .msg.reply.tl.remark > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
+body .msg.reply.tl.remark > .md > p:first-child:has(> img, > .image-missing) {
   clear: left;
 }
-body .msg.reply.tl > .reply-acts {
-  clear: left;
-  margin-top: 4px;
-}
-/* In a narrow log they take a line of their own, as the times of the other rows do. */
 @container (max-width: 600px) {
-  body .msg.reply.tl > .meta {
+  body .msg.reply.tl.remark > .meta {
     float: none;
     height: auto;
     margin: 0;
   }
-  /* On a Claude Code or OpenCode page a row of words' line has the context share and the cost before the model
+  /* On a Claude Code or OpenCode page a remark's line has the context share and the cost before the model
      (view-model rowFigures) and may wrap there: its lines are as far apart as a call's. */
-  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl > .meta:not(.with-figures) {
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl.remark > .meta {
     line-height: 16px;
   }
+}
+body .msg.reply.tl > .reply-acts {
+  margin-top: 4px;
 }
 /* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
    dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and
