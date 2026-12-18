@@ -12,6 +12,7 @@
  *               of the chat's size, and "Not on spam.example", the site it kept off
  *   text        a search whose account lists no page shows from the start what it gave the model, without its first
  *               line or its reminder, in a box with no OUT and no input box; a click on the box opens the whole text
+ *               in a tab labelled "Web search output"
  *   failed      a failed search shows its error with no input box
  *   open        a click on "6 results" opens the row on four pages, each title a link in the link colour and its site
  *               after it in the quiet ink, the sites' line gone; "2 more results" shows the rest and turns into Show less
@@ -160,12 +161,14 @@ async function run(t) {
     const back = await drawn('vscode-dark', (x) => x.rows[0].hits.length === 4);
     check(!!back && back.rows[0].more.text === '2 more results', 'Show less folds the rest again', back ? back.rows[0] : (await read()).rows[0]);
 
-    // WS3. A click on the second search's box opens what it gave the model, whole, in an editor.
+    // WS3. A click on the second search's box opens what it gave the model, whole, in an editor, in a tab labelled
+    // "Web search output" alone, as the Claude Code panel's new look labels a WebSearch's output (its label ends in a
+    // space there too, which keeps VS Code from taking the label for a file name; src/host/open-content.js partTitle).
     await f.locator('#log .tool[data-tool="WebSearch"] > .tool-body > .tool-out pre').nth(1).click();
     const whole = textOf(LIST.text.query, LIST.text.links, LIST.text.said);
-    const opensText = await until(async () => ((await tabs()) || []).some((l) => l.trim().startsWith('WebSearch output')) && ((await editorText()) || []).includes(whole) || null, 15000, 200);
-    check(!!opensText, 'a click on the box opens a tab labelled "WebSearch output" holding the search\'s whole text', { tabs: await tabs(), texts: await editorText() });
-    await closeTabs('^WebSearch output');
+    const opensText = await until(async () => ((await tabs()) || []).some((l) => l.trimEnd() === 'Web search output') && ((await editorText()) || []).includes(whole) || null, 15000, 200);
+    check(!!opensText, 'a click on the box opens a tab labelled "Web search output" holding the search\'s whole text', { tabs: await tabs(), texts: await editorText() });
+    await closeTabs('^Web search output');
     await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
 
     // WS4. No OUT in a high contrast theme either.
@@ -216,7 +219,7 @@ async function run(t) {
       await narrow(0);
     }
   } finally {
-    await closeTabs('^WebSearch output');
+    await closeTabs('^Web search output');
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
