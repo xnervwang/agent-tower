@@ -50,7 +50,9 @@
  *                         pinned, grouped, colored and archived (from the list state), and `listed` the rows of each
  *                         agent the session list shows for the folder at least once it has listed it all (conversations
  *                         a person started and sent a message, not archived by the agent or the list, active in the last
- *                         ARCHIVE_DAYS days, which the list does not archive on its own; OpenCode's in the folder itself).
+ *                         ARCHIVE_DAYS days, which the list does not archive on its own; Claude Code's in the folder
+ *                         itself or a worktree Claude Code made in it, Codex's in the folder or below it, OpenCode's in
+ *                         the folder itself).
  *                         Then this generator's own: { now, nowIso, args, others, env, userDataDir, agents: { claude,
  *                         codex, opencode: { conversations, children, files, bytes, seconds, shapes: { <shape>: { count,
  *                         keys, ids, sample } } } }, lists }; `env` the variables to give a window, relative to the
@@ -280,12 +282,20 @@ function main(argv) {
   }
   for (const shape of Object.keys(byShape)) for (const a of Object.keys(byShape[shape])) byShape[shape][a] = [...new Set(byShape[shape][a])];
   const inside = (f, folder) => f === folder || f.startsWith(folder + path.sep);
+  /* Which conversations each agent's list of a folder has: Claude Code's those of the folder itself and of the worktrees
+     Claude Code makes in it (src/engines/claude/sessions.js folderProjects), Codex's those of the folder and the folders
+     below it, OpenCode's those of the folder itself (OpenCode's session/list takes a folder exactly). */
+  const listsIn = {
+    claude: (f, folder) => f === folder || inside(f, path.join(folder, '.claude', 'worktrees')),
+    codex: inside,
+    opencode: (f, folder) => f === folder,
+  };
   const listed = {};
   for (const folder of folders) {
     listed[folder] = {};
     for (const a of AGENTS) {
       listed[folder][a] = rows.filter((r) => r.agent === a && r.kind === 'user' && r.shape !== 'empty' && !r.archived && !marked.has(r.key)
-        && now - r.updatedAt < ARCHIVE_DAYS * 86400e3 && (a === 'opencode' ? r.folder === folder : inside(r.folder, folder))).length;
+        && now - r.updatedAt < ARCHIVE_DAYS * 86400e3 && listsIn[a](r.folder, folder)).length;
     }
   }
   const manifest = {
