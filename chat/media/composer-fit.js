@@ -140,6 +140,16 @@
   }
 
   /*
+   * Whether wide() fit `a` takes more off the row than fit `b`: stage 2, the narrow box's lines, more than any
+   * squeezing; stage 1 with more squeezes more than with fewer (they are taken in one order); stage 1 more than stage 0.
+   * A row that fits one way fits every way that takes more off it.
+   */
+  const rank = (f) => (!f ? -1 : f.stage === 2 ? Infinity : f.stage === 1 ? 1 + f.squeeze.length : 0);
+  function tighter(a, b) {
+    return rank(a) > rank(b);
+  }
+
+  /*
    * Whether a Codex page's agent map pill goes up to the model's line: `need` the room it takes there (its width, its
    * margins and the gap before it, as the ring's is counted), `free` what that line has left past its last part once
    * the steps are taken, none of the selection pill's own room counted.
@@ -148,7 +158,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, SQUEEZES, next, lower, wide, mapFits };
+  return { STEPS, SQUEEZES, next, lower, wide, tighter, mapFits };
 }));
 
 (function () {
@@ -356,14 +366,27 @@
   }
 
   let queued = false;
+  /* The wide box's fit last taken, with what it was taken for: the box's width and the parts the row shows (rowKey). A
+     fitting for the same width and parts, which changed only in their words, as the selection's pill going from a
+     file's name to "N lines selected" and back, keeps the fit that takes more off the row of the two, so that the pill
+     changing its words back does not fit the row the other way again and move its other parts. */
+  let held = null;
+  const rowKey = () => {
+    const parts = [...tools.children].filter(shown).map((e) => e.id || e.classList[0] || e.tagName);
+    const cache = tools.querySelector('.cl-cache');
+    return `${composer.clientWidth}|${parts.join(',')}|${cache ? cache.dataset.cacheWindow || '' : ''}`;
+  };
   function fit() {
     queued = false;
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
-    if (narrow()) { set(F.lower(look)); return; }
+    if (narrow()) { held = null; set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
-    const got = F.wide((stage, squeeze) => { stageAt(stage, squeeze); return lineFits(stage); }, hasSqueeze);
+    let got = F.wide((stage, squeeze) => { stageAt(stage, squeeze); return lineFits(stage); }, hasSqueeze);
+    const key = rowKey();
+    if (held && held.key === key && F.tighter(held.got, got)) got = held.got;
+    held = { key, got };
     stageAt(got.stage, got.squeeze);
     if (got.stage === 2) {
       composer.dataset.fit = 'lines';

@@ -2912,10 +2912,13 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
-     over the queue, where the Claude Code panel's new look has its spinner row. The line says nothing to a screen
+     over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
+     the queue holds a message, under the queue instead, as the panel draws its spinner row under its queued messages,
+     so that what the line grows (a retry's note under it) pushes nothing down. The line says nothing to a screen
      reader as it ticks, as it said nothing in the bottom bar. */
   function keepQueuedLast() {
-    if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);
+    const [a, b] = AGENT !== 'Codex' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
+    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);
   }
   statusEl.setAttribute('aria-live', 'off');
   keepQueuedLast();
@@ -3121,6 +3124,11 @@
   /* Page features the extension turned on (caps). */
   let caps = { images: false, files: false, selection: false, pdf: false, text: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   let lastModels = null;
+  /* Whether the model button says Loading models… as it is painted again: while the extension has sent no list of
+     models, but not on a Claude Code page once its conversation names its model, whose name the button already shows
+     (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
+     words back over that name. */
+  const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
@@ -4038,8 +4046,9 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
-     ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
-     (remarkRows). */
+     ("first", "mid" or "last"; none for a step alone). The panel also makes a reply's text that remarks on the call after
+     it a step (remarkRows); Agent Tower does not, on any agent's page (markLines), so that the call's coming moves none
+     of the words. */
   const NEW_LOOK = !CH;
   /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
   const cardRows = new WeakMap();
@@ -4090,9 +4099,10 @@
       });
       steps = [];
     };
-    /* On an OpenCode page a reply's text stays a reply when a call comes after it, as OpenCode Agent Plus drew it: made a
-       step, its words would move right under the step's dot once the call came, after they had been read. */
-    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' ? new Set() : remarkRows(shown);
+    /* A reply's text stays a reply when a call comes after it, on every agent's page, as Claude Code Plus and OpenCode
+       Agent Plus drew it: made a step, its words would move right under the step's dot once the call came, after they
+       had been read. */
+    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' || AGENT === 'Claude Code' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
@@ -11529,7 +11539,7 @@
     if (caps.queue) {
       const key = JSON.stringify([agentQueueNow, queueEditing]);
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
-      if (agentQueueNow) return;
+      if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedNow = h.queued || [];
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
@@ -11662,7 +11672,7 @@
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
-    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(!lastModels);
+    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(modelWaits());
 
     paintQueued(h);
 
@@ -13555,7 +13565,12 @@
       workingParts = { dots, word: el('span', 'st-word'), time: el('span', 'st-time'), tail: el('span', 'tool-clock') };
     }
     const w = workingParts;
-    if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+    if (w.dots.parentNode !== statusEl) {
+      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+      /* On a Claude Code page the word keeps the room of Claude Code's widest verb, so that the time stays put as the
+         verb changes (media/working-room.js). */
+      if (AGENT === 'Claude Code' && window.WorkingRoom) window.WorkingRoom.keep(w.word, CLAUDE_VERBS.map((v) => `${v}…`));
+    }
     put(w.word, lead);
     put(w.time, time);
     w.time.hidden = !time;
@@ -14133,7 +14148,7 @@
     closeModels(true);
     /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
        the next reply, as the Claude Code panel's pick does (paintModelBtn). */
-    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(!lastModels); }
+    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(modelWaits()); }
     if (row.dataset.action === 'reload') {
       paintModelBtn(true);
       api.postMessage({ type: 'reloadModels' });
@@ -14292,7 +14307,7 @@
     }
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
-    paintModelBtn(!lastModels);
+    paintModelBtn(modelWaits());
     paintRing();
     /* An open list follows the options too: a Codex page's Default is checked by the effort in use. */
     if (!modelMenu.hidden) renderModelMenu();

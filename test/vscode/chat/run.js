@@ -5278,6 +5278,18 @@ async function main() {
     /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
        conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
     if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The subagent filter's pill first of the row's right-hand buttons, before the prompt cache's clock, so that its
+       changing words move no other part of the row, on a Claude Code page on the stand-in claude program and an OpenCode
+       page on the fake backend (lib/claude-subview-first.js). */
+    /* The row under the message box holds still as the mode picker shows another mode, on a Claude Code page on the
+       stand-in claude program and an OpenCode page on the fake backend (lib/claude-row-steady.js). */
+    if (!real && step('claude-row-steady')) await require('./lib/claude-row-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-subview-first')) await require('./lib/claude-subview-first').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* On a corpus, a Claude Code conversation with subagents opened 393 pixels wide and as wide as the editor area: no
+       part of the row under the message box and not the box moves up or down as it opens, the page's frame is shown
+       with its styles in, the agent map's and the filter's pills sit by the spacer, and the filter on a subagent the
+       corpus names moves no other part of the row (lib/claude-corpus-row.js). */
+    if (!real && step('claude-corpus-row')) await require('./lib/claude-corpus-row').run({ page, call, check, shot, until, sleep, corpus, home: p.home, folder: p.folder, root });
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5820,6 +5832,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
+       line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
+       fake backend (lib/claude-page-steady.js). */
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
