@@ -8,16 +8,18 @@
  * the row of an edit or a write that did not end done (media/chat.js, media/claude-ended-fold.css). The tests require
  * this file; the page loads it as window.ClaudeEndedFold before chat.js.
  *
- * - Such a row's words at its end are a pill (Declined, Stopped, Interrupted: claude-row-look.css; Failed, for an edit
- *   or a write that failed of its own: claude-edit-failure.css). Where the row's box is the lines of its change, the
- *   pill and an arrow after it are one button that folds that box: named by the words and "diff" ("Declined, diff",
- *   "Failed, diff"), expanded while the box shows, reached with Tab, Enter or Space folding the box as a click on the
- *   row does. The arrow is the new look's caret, pointing right, down while the box shows.
- * - A change's count at a row's end ("+1 −1"), and a write's count of its lines while the write runs with no request
- *   waiting or while its request waits with its card folded ("2 lines"), are the same button with the same caret after
- *   them, as the panel draws its count: named by what a screen reader says for the count and "diff" ("1 line added, 1
- *   removed, diff"), the count no image of its own then (counts). Pointed at, its words and its caret are in the text's
- *   colour, its words underlined (claude-ended-fold.css).
+ * - Such a row's words at its end are a pill (Declined, Stopped, Interrupted: claude-row-look.css; Failed, for an edit,
+ *   a write or a notebook cell's edit that failed of its own: claude-edit-failure.css). Where the row's box is the lines
+ *   of its change, the pill and an arrow after it are one button that folds that box: named by the words and "diff"
+ *   ("Declined, diff", "Failed, diff"), expanded while the box shows, reached with Tab, Enter or Space folding the box
+ *   as a click on the row does. The arrow is the new look's caret, pointing right, down while the box shows.
+ * - A change's count at a row's end ("+1 −1"), a whole text's count of its lines where it has no figures (a notebook
+ *   cell's source, "1 line", or a write's whole file, "3 lines": claude-count-lead.js), and a write's count of its lines
+ *   while the write runs with no request waiting or while its request waits with its card folded ("2 lines"), are the
+ *   same button with the same caret after them, as the panel draws its count: named by what a screen reader says for
+ *   the count and "diff" ("1 line added, 1 removed, diff", "1 line, diff"), the count no image of its own then
+ *   (counts). Pointed at, its words and its caret are in the text's colour, its words underlined
+ *   (claude-ended-fold.css).
  * - Command at the end of a shell command's row while its permission request waits is the same button too, named
  *   Command and expanded while the row shows the command, as the panel draws its button that shows the command
  *   (commands).
@@ -62,15 +64,18 @@
     if (!o.words) return false;
     const change = o.change && typeof o.change === 'object' ? o.change : null;
     if (!change || !Array.isArray(change.rows) || change.rows.length === 0) return false;
-    /* A failed edit whose change adds and removes no line shows no lines (claude-edit-failure.js), so nothing folds. */
-    const failed = !!o.failed && it.state === 'error' && change.rows.some((r) => r && (r.k === '+' || r.k === '-'));
+    /* A failed row shows its change's lines where they add or remove one, or are a whole text shown as it is, such as a
+       notebook cell's source; a failed edit whose change adds and removes no line shows none, so nothing folds then
+       (claude-edit-failure.js paint). */
+    const shown = change.rows.some((r) => r && (r.k === '+' || r.k === '-')) || change.whole === true;
+    const failed = !!o.failed && it.state === 'error' && shown;
     return (!!o.declined && it.state !== 'done') || it.state === 'aborted' || failed;
   }
 
   /* Whether the row's state is a count that folds the row's change `change`, which has lines to show: the state shows the
-     change's figures (`counted`, chat.js changeLabel), or a write's count of its lines (`lines`, claude-whole-file.js
-     linesWord) while the call's request waits with its card folded (`freed`, claude-row-waits.js), which is when such a
-     row opens on its change. */
+     change's count as chat.js changeLabel writes it (`counted`: its figures, or a whole text's count of its lines alone),
+     or a write's count of its lines (`lines`, claude-whole-file.js linesWord) while the call's request waits with its
+     card folded (`freed`, claude-row-waits.js), which is when such a row opens on its change. */
   function counts(o = {}) {
     const change = o.change && typeof o.change === 'object' ? o.change : null;
     if (!change || !Array.isArray(change.rows) || change.rows.length === 0) return false;
@@ -111,9 +116,10 @@
   }
   /* The caret in `state`, null for none. */
   const caretIn = (state) => [...(state.children || [])].find((c) => c.getAttribute && c.getAttribute('class') === CARET) || null;
-  /* Whether `state` shows a count: a change's figures (chat.js changeLabel) or a write's count of its lines. */
+  /* Whether `state` shows a count: a change's figures or a whole text's count of its lines (chat.js changeLabel, the
+     words before figures or in place of them a span.n-lead), or a write's count of its lines. */
   const isCount = (state) => state.classList.contains('write-lines')
-    || [...(state.children || [])].some((c) => c.classList && (c.classList.contains('n-add') || c.classList.contains('n-del')));
+    || [...(state.children || [])].some((c) => c.classList && ['n-add', 'n-del', 'n-lead'].some((k) => c.classList.contains(k)));
   /* What a screen reader says for the words of `state`: a change's figures by the name chat.js countRole gives them as
      an image each time it writes them; any other words as they read. */
   const spoken = (state) => (state.getAttribute('role') === 'img' && state.getAttribute('aria-label')) || state.textContent;

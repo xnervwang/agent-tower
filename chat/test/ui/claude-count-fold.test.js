@@ -198,7 +198,7 @@ test("the row's arrow after a count or a write's lines, where it is drawn, is in
 
 test('the page paints a count as that button each time it fills a call row, with what decides it known by then', () => {
   const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })\n'
-    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })\n"
+    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del, .n-lead)'), lines: !!lines, freed, waiting, change })\n"
     + '          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })\n'
     + '          || (listed && SCT.foldOf(entry.countEnd)), entry.open);';
   const at = PAGE.indexOf(call);

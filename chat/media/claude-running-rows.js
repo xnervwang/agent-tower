@@ -22,6 +22,9 @@
  *                         look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
  *                         not for a call the user declined, whose subagent never ran; nor has that call's row the icon.
+ *                         Nor does it show where it would say nothing but how the subagent ended (endOnly()), which
+ *                         the line's end says already: the panel's open row of a failed subagent has its prompt and
+ *                         what came back, and no box after them.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
  */
@@ -114,6 +117,20 @@
     if (status === 'failed') return { words: 'Failed', pill: true, failed: true, tip: '' };
     if (status === 'stopped' || status === 'interrupted') return { words: 'Stopped', pill: true, failed: false, tip: '' };
     return null;
+  }
+
+  /* The words chat.js childBox writes for how a subagent ended when it has nothing to add to them (chat.js
+     CHILD_STATE_WORDS), or none, for an end it has no word for. */
+  const END_WORDS = new Set(['', 'Finished', 'Failed', 'Stopped']);
+
+  /* Whether subagent box `c` (chat.js childBox) under the call that started the subagent says nothing but how the
+     subagent ended: the subagent has ended (`ended`), the box has no steps to open and no line of its last step, and its
+     words for the end are one of END_WORDS. The box's line of start and end times is never drawn under a call's row
+     (chat.css .tool.tl .child.ended > .child-time). */
+  function endOnly(c) {
+    if (!c || !c.ended || !c.box || !c.endState) return false;
+    if ((c.details && !c.details.hidden) || (c.last && !c.last.hidden)) return false;
+    return END_WORDS.has(String(c.endState.textContent || '').trim());
   }
 
   /* The pill in which a background command's row shows Running, made once at the head of the row's name and words, so
@@ -223,8 +240,11 @@
     entry.summary.setAttribute('role', 'button');
     entry.summary.setAttribute('tabindex', '0');
     if (entry.summary.getAttribute('aria-expanded') !== open) entry.summary.setAttribute('aria-expanded', open);
+    /* The subagent's box, which chat.js shows each time it fills the row before this, is hidden where it would say
+       nothing but how the subagent ended (endOnly()). */
+    if (entry.childC && entry.childC.box && endOnly(entry.childC)) entry.childC.box.hidden = true;
     return true;
   }
 
-  return { activity, took, agentEnd, kindName, paintBg, paintAgent, ROW, RUNS, DECLINED, SAID, BG_WORD, ACTIVITY_MOST };
+  return { activity, took, agentEnd, kindName, endOnly, paintBg, paintAgent, ROW, RUNS, DECLINED, SAID, BG_WORD, ACTIVITY_MOST, END_WORDS };
 }));
