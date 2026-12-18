@@ -330,7 +330,7 @@ async function run(t) {
     const last = lastOf(drawn);
     const heights = [...new Set(drawn.map((x) => x.diff))];
     check(!!last && heights.length === 1, `${what}: the edit's row keeps its height from the frame it is first drawn`, { heights, frames: drawn.length });
-    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log stays within ${NEAR}px of its end`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
+    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: the log stays within ${NEAR}px of its end`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
     check(!flowOf(s).length, `${what}: nothing overlaps or leaves the page`, flowOf(s).slice(0, 3));
     if (picture) await picture();
   };
@@ -799,7 +799,7 @@ async function run(t) {
       await h.play([{ type: 'text', delta: 'Working in the background.' }, { wait: 80000 }, { type: 'text', delta: 'Done in the background.' }], null, 'Work for a while.');
       await until(() => h.f.evaluate(() => /Working in the background/.test(document.getElementById('log').textContent) || null).catch(() => null), 15000);
       await setting('agentTower.chat.runInBackground', false);
-      /* The tab in front is built again as the window reloads, now knowing that the host has the conversation. */
+      /* As the window reloads, the tab in front is rebuilt, and this time it knows the host has the conversation. */
       const rec = await recordReload(h.id, String(partsNow), {}, (l) => l.midSeen && !l.opening && l.rows > 0);
       check(rec.up === true, 'the window reloads with the setting off', rec.up);
       keep('la14-held', rec.samples);

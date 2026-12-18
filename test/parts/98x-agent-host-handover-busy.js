@@ -211,7 +211,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'with a message held behind the turn, the restart command\'s list says the conversation is not kept, and a newer build\'s request has the host wait');
       conv.takeUp('m-held-1');
       await until(() => h1.exited, 5000);
-      eq([h1.exited === true, k.counts.suspended], [true, 1], 'once the message has gone to the program, the host hands over, its engine suspended');
+      eq([h1.exited === true, k.counts.suspended], [true, 1], 'once the message has gone to the program, the host hands over and suspends its engine');
       await Promise.race([sending, wait(2000)]);
     } catch (e) {
       bad(`a handover with a message held back: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);

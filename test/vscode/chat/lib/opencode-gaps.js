@@ -35,8 +35,8 @@
  *        in the box but not sent are gone, and the file open beside the conversation, which the pill's × left out of
  *        the message, goes with it again
  *   OG11 the sidebar: a conversation opened from its home page, then another picked from its history list, each read
- *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js (the ones of what
- *        stays in place from its first paint on), and its log, once it has rows, keeping their place
+ *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js (the ones of
+ *        what stays in place from its first paint on), and, once its log has rows, those rows keeping their place
  *   OG12 with agentTower.chat.runInBackground on, a conversation whose tab was closed while the conversation host ran its
  *        turn, and whose turn ended while the window reloaded, is opened from its id: the checks of lib/open-flash.js
  *        from the first frame of its page, as for the sidebar's
@@ -447,7 +447,7 @@ async function run(t) {
       console.log(`  note  opencode-gaps: the box ${empty}px empty, ${JSON.stringify(grew)} with 1 to 24 lines, ${most}px at most; six lines typed ${typed}px, pasted ${pasted}px; sent ${sent}px`);
       check(grew[1] > grew[0] + SAME && steps.every((d) => d >= -SAME) && Math.abs(Math.max(...grew) - most) <= 1 && !!full.input && full.input[1] > full.input[2] + 1,
         "the message box grows a line at a time as words are added, up to 36% of the page's height plus its padding; past that the text scrolls", { grew, most, full: full.input });
-      check(Math.abs(pasted - typed) <= SAME && Math.abs(cleared - empty) <= SAME, 'six lines pasted make the box as tall as the same six lines typed, and with its words gone it is one line again', { typed, pasted, empty, cleared });
+      check(Math.abs(pasted - typed) <= SAME && Math.abs(cleared - empty) <= SAME, 'six lines pasted make the box as tall as the same six lines typed, and once its words are cleared it is one line again', { typed, pasted, empty, cleared });
       check(!!ended && Math.abs(sent - empty) <= SAME, 'once the six lines are sent the box is one line again', { empty, sent });
       check(s.length > 0 && !seenOff(s).length, `as the box grows and shrinks, the log stays within ${NEAR}px of its end, never off it for two frames in a row`, offRuns(s).slice(0, 5));
       check(!flowOf(s).length, 'nothing overlaps or leaves the page while the box grows and shrinks', flowOf(s).slice(0, 3));

@@ -131,7 +131,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   await until(() => seen.length >= 3);
   const farEvents = guard.events().slice(beforeIt);
   eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /checked before the window started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
-    'refuseIfFar records a refusal for a configuration that reaches beyond this machine and none for one that stays on it, and watch() passes the refusal on');
+    'refuseIfFar refuses only the configuration that reaches beyond this machine, and watch() passes the refusal on');
   stopWatch();
 
   /* On Windows: codex.exe and the codex found on PATH are both left as they are. */

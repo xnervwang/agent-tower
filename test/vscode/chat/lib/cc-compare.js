@@ -42,7 +42,8 @@
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
  * to the editor group when the page is in a tab, or to the secondary side bar when it is in the side bar, each with a
  * .txt of what the page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists
- * every picture, what did not come, the widths measured and how long each state took to make on each page.
+ * every picture, the ones that could not be made, the widths measured and how long each state took to make on each
+ * page.
  */
 const cp = require('child_process');
 const fs = require('fs');

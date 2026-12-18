@@ -18,8 +18,8 @@
  *   Claude     a new conversation on the stand-in claude program (lib/t7-bg-kit.js)
  *   OpenCode   a new conversation on the fake backend
  *
- * The sub-agent's row is posted to the page as the host posts an update. The layout, the theme and the Codex channels
- * go back as they were, and each tab closes.
+ * The test posts the sub-agent's row to the page the way the host posts an update. The layout, the theme and the Codex
+ * channels go back as they were, and each tab closes.
  */
 const fs = require('fs');
 const os = require('os');

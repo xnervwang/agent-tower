@@ -27,7 +27,7 @@
  * its ring: strokes of 1.75px on a circle 6px across; the track in the text colour at 16% (the contrast border, 0.75px,
  * in high contrast); the used share, 6% of the circle from the top with flat ends, in the panel's working mark. That
  * mark is Claude's orange (its clay in a light theme) mixed half with the white overlay the panel puts on a mid-dark
- * page, or OpenCode's blue (a deeper blue in a light theme) on an OpenCode page, and the plain orange or blue in high
+ * page, or OpenCode's blue (deeper in a light theme) on an OpenCode page, and the plain orange or blue in high
  * contrast. The Codex page's ring is left out: this test sends it no usage.
  */
 const fs = require('fs');

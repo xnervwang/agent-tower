@@ -16,8 +16,8 @@
  *                        answers are listed while their reading is held back: with no dot, already in the place they
  *                        take once read, and with the time Codex last wrote them (within a few minutes of the time they
  *                        get once read); once the reading goes on, the list reads again
- *   other folders        the newest conversations of the machine, other folders', which Codex gives with the
- *                        window's, are read for nothing more: every request about one conversation is about a row the
+ *   other folders        the machine's newest conversations from other folders, which Codex returns along with the
+ *                        window's, are not read any further: every request about one conversation is about a row the
  *                        window lists, and none of them is listed
  *   sub-agents           a sub-agent whose parent conversation is not in the list is listed unindented in its section,
  *                        and one whose parent is listed sits right under it, indented

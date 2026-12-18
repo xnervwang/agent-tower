@@ -11,10 +11,10 @@
  * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
  * A next engine that takes over their programs one at a time and one that takes over as many at once as its default
  * allows give back the same conversations, in the order given and in the state the first engine handed over; the
- * program whose output cannot be asked for is not killed but has its input closed, to finish what it runs by itself,
- * and the others are taken on all the same. With each program's output held until the check lets it go, the order of
- * what the engine does shows that it reads several programs again at once, no more than that number, and starts on the
- * next as one is done. Each turn then ends there under the id the first engine gave it.
+ * program whose output cannot be asked for is not killed; its input is closed so that it finishes what it is running on
+ * its own, and the others are taken on all the same. With each program's output held until the check lets it go, the
+ * order of what the engine does shows that it reads several programs again at once, no more than that number, and
+ * starts on the next as one is done. Each turn then ends there under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
  * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)

@@ -7,7 +7,7 @@
  * Each agent's page in its own colour, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on
  * helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an OpenCode one on the fake backend): Claude
  * Code in Claude's orange, Codex in the green of the extension's icon and OpenCode in its blue. Each page is read with
- * one message of yours answered, in Dark Modern and Light Modern, and (for your message and the context ring only) in
+ * one of your messages answered, in Dark Modern and Light Modern, and (for your message and the context ring only) in
  * Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit sRGB a canvas paints it
  * in, over the page's background wherever the part is see-through, and compared, with each channel off by two at most,
  * against the colour the page's own colour variables give for it:

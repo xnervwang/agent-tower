@@ -42,7 +42,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a setting one workspace turned off stays off only in that workspace');
     eq([ctx.withEnv(a, () => c.codex.codexSettings().followUpQueueMode), ctx.withEnv(b, () => c.codex.codexSettings().followUpQueueMode)], ['queue', 'steer'],
       "each window's conversation reads that window's Codex settings");
-    eq(c.claude.claudeSettings().windowName, 'B', 'outside any conversation the window that configured last gives them');
+    eq(c.claude.claudeSettings().windowName, 'B', 'outside any conversation, the Claude Code settings come from the window that configured last');
     const later = ctx.withEnv(a, async () => { await wait(20); return c.claude.claudeSettings().windowName; });
     configure('A2', a);
     eq(await later, 'A2', "work started before its window configures again reads the window's newer settings");

@@ -19,8 +19,8 @@
  *     its conversations.
  * The counts of every read are written to <out>/corpus-list-time.json, with the time each warning was first seen.
  *
- * A corpus smaller than the one that shows the warning passes the first part on code that has the problem too: the
- * size at which it appears is in the corpus's own report (c1's REPORT.md).
+ * With a corpus smaller than the one that shows the warning, the first part passes even on code that has the problem;
+ * the size at which the warning appears is in the corpus's own report (c1's REPORT.md).
  */
 const fs = require('fs');
 const path = require('path');

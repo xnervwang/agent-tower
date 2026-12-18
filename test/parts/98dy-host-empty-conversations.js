@@ -6,9 +6,10 @@
 /*
  * A conversation that has had no message yet in the conversation host (host.js unspoken), as New Conversation starts
  * one in a window: while a window shows it, the host lists it as a new conversation (module-api.js sessions() and
- * state.json `empty`); once no window shows it, it drops out of every host list of the user's conversations, though
- * the host still has it open (alive.js has()); its first message lists it as any other. A conversation with messages
- * is listed with no window, as before. A supervisor's message, carried out or refused, starts no conversation.
+ * state.json `empty`); once no window shows it, it drops out of every host list of the user's conversations, though the
+ * host still has it open (alive.js has()); after its first message it is listed like any other conversation. A
+ * conversation with messages is listed with no window, as before. A supervisor's message, carried out or refused,
+ * starts no conversation.
  */
 const crypto = require('crypto');
 const fs = require('fs');

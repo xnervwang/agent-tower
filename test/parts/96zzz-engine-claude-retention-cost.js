@@ -160,7 +160,7 @@ async function run({ ok, bad, eq, tmp }) {
       const one = await reads(1), many = await reads(300);
       eq([one.missing, many.missing], [1, 300], 'the engine\'s pass looks for every conversation asked for in its Claude Code folder');
       eq([many.channels <= one.channels + 1, many.settings <= one.settings + 1, one.channels > 0], [true, true, true],
-        `a pass that keeps 300 conversations reads the channels and the Claude Code settings no more often than one that keeps one (${JSON.stringify({ one, many })})`);
+        `a pass that keeps 300 conversations reads the channels and the Claude Code settings no more often than a pass that keeps one conversation (${JSON.stringify({ one, many })})`);
     } finally { await engine.dispose(); }
   }
 }

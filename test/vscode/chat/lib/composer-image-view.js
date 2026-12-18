@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * An image pasted into the message box opens larger from its thumbnail, as an image in the conversation does, on each
- * agent's page, for test/vscode/chat/run.js: a new Claude Code conversation on the stand-in claude program
+ * An image pasted into the message box opens in a larger view from its thumbnail, like an image in the conversation, on
+ * each agent's page, for test/vscode/chat/run.js: a new Claude Code conversation on the stand-in claude program
  * (lib/t3-replies-common.js), an OpenCode one on the fake backend and a Codex one on the stand-in app-server
  * (lib/cx-timeline-rows.js). After a click in the box and a PNG pasted into it, the thumbnail's card shows that it
  * opens larger (its zoomable class and the zoom-in pointer, while its × keeps the ordinary button pointer). A click on

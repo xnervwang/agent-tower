@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a new Claude Code conversation's page keeps for it across the first reload of the window, for
+ * What the page of a new Claude Code conversation still has after the window's first reload, for
  * test/vscode/chat/run.js on the fake backend (the stand-in claude program, writing its transcript so that the
  * conversation comes back). A conversation that was opened in a tab and sent its first message is reopened in a tab
  * under its title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step):

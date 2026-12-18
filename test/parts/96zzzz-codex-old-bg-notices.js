@@ -6,7 +6,7 @@
 /*
  * What a Codex conversation, when opened again, is told about the `claude --bg` sessions it launched
  * (src/engines/codex/background.js observeSessions() and tell(), claude-left.js changedAt()), against a folder standing
- * in for /proc, a Claude Code folder of the check's own and stand-in conversations:
+ * in for /proc, a Claude Code folder made for the check, and stand-in conversations:
  *   - opening an old conversation tells it nothing of its sessions: one that finished days ago, one whose record still
  *     says it works with its process long gone, one that waits for an answer with its process alive, one that finished
  *     half a minute before it was opened;
@@ -110,7 +110,7 @@ module.exports = async ({ eq, tmp, root }) => {
     opened(P);
     await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(P).filter((n) => n.includes('0d1e0007')).length, 1, 'and not again when it is opened again');
+    eq(bgNotices(P).filter((n) => n.includes('0d1e0007')).length, 1, 'and not again when the conversation is reopened');
 
     /* ── one that has failed already when first found ── */
     await scan(bg.BATCH_MS);

@@ -64,7 +64,7 @@ const LAYOUTS = Object.freeze({
 /* ---- in the page ---- */
 
 /* Starts reading the page on every frame, once `layout` (a key of LAYOUTS, given as its value) has its box in the
-   page. Idempotent: a page that has a watch keeps it. */
+   page. Called on a page that already has a watch, it keeps that watch. */
 function watch(cfg) {
   if (typeof window === 'undefined' || location.protocol === 'vscode-file:') return false;
   /* The watch install() adds to the frames a window loads is no longer added after `until`, and each watch stops

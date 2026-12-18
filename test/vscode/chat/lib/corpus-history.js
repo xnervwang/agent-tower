@@ -100,7 +100,6 @@ function readBox(frame) {
 async function run(t) {
   const { check, until, sleep, corpus, corpusDir } = t;
   if (!corpus) { t.note('corpus-history: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
-  /* The step's own copy of the corpus. */
   const home = path.join(t.root, 'home-history');
   const copy = corpusHome.install(corpusDir, home);
   fs.rmSync(path.join(home, '.agent-work-plan', 'session-list'), { recursive: true, force: true });

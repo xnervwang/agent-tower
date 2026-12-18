@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A Claude Code conversation whose channel changes how it starts the program while the conversation has something to do
- * (src/engines/claude/conversation.js launchChanged), for test/vscode/chat/run.js on the stand-in claude program
- * (helper/claude-stand-in.js with helper/stand-in-turns/stop-relaunch.js). The channel's variables change, which counts
- * as a change of how it starts the program, just as another program path would:
+ * A change to how a Claude Code conversation's channel starts the program, made while the conversation has work in
+ * progress (src/engines/claude/conversation.js launchChanged), for test/vscode/chat/run.js on the stand-in claude
+ * program (helper/claude-stand-in.js with helper/stand-in-turns/stop-relaunch.js). The channel's variables change,
+ * which counts as a change of how it starts the program, just as another program path would:
  *   a turn running a long command   the command runs to its end in the program that started it, the turn ends with its
  *                                   last reply, and the page shows no "Claude Code stopped unexpectedly"; the next
  *                                   message starts a new program
@@ -59,7 +59,8 @@ async function run(t) {
     const f = o.f;
     if (!check(!!f, 'New Claude Code Conversation opens a chat page')) return;
 
-    // SR1. A turn running a long command: the channel changes, and the command runs to its end in that program.
+    // SR1. A turn running a long command: the channel changes, and the command still finishes in the program that
+    // started it.
     const longWords = '[turn:stop-relaunch] long 8000';
     await k.send(f, log, longWords);
     const running = await until(async () => { const r = await f.evaluate(readPage); return r.log.includes(LONG.said) ? r : null; }, 30000);

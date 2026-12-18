@@ -28,9 +28,9 @@ module.exports = async ({ eq, tmp, root }) => {
   write(work, 'choices/b.json', 'p1 b', 2000000);
   write(work, 'shared.json', 'p1 shared, newer', 3000000);
   fs.mkdirSync(path.join(user, 'profiles', 'p2'), { recursive: true });
-  eq(profileStorageDirs(own), [own, work], "the default profile's folder and each other profile's that exists");
+  eq(profileStorageDirs(own), [own, work], "the default profile's folder and the folder of each other profile that exists");
   eq(profileStorageDirs(work), [own, work], 'the same from a profile\'s window');
-  eq(profileStorageDirs(path.join(base, 'elsewhere')), [], 'a folder that is not in a storage folder, and does not exist, gives none');
+  eq(profileStorageDirs(path.join(base, 'elsewhere')), [], 'a folder that is not in a storage folder and does not exist gives an empty list');
 
   const to = path.join(base, 'tower', 'engines', 'claude');
   write(to, 'choices/a.json', 'already here');

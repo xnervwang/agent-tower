@@ -35,8 +35,8 @@
  *                  words of a turn the extension ended for OpenCode; an error that comes with no turn is a plain
  *                  notice; a quiet reply hides with its calls and figures, and so do the figures of a turn that only
  *                  compacted; a compaction that failed or was cancelled says so; a model picked from the list draws no
- *                  line in the log, its name in the next turn's figures, which name a Bedrock model without its region
- *                  and claude- and keep its whole id in their hover.
+ *                  line in the log; its name shows in the next turn's figures, which give a Bedrock model's name
+ *                  without its region or claude- prefix and keep its whole id in their hover.
  * Each conversation's tab is closed at its end.
  */
 const oc = require('./opencode-turns');
@@ -214,7 +214,7 @@ async function run(t) {
       const picture = await k.userOf('What colour is this picture?');
       const card = picture && picture.cards[0];
       check(sent.every(Boolean) && !!picture && picture.cards.length === 1 && card.kind === 'att-image' && card.name === 'Image' && card.src.startsWith('data:image/png;base64,iVBOR') && card.zoomable,
-        'a picture sent with a message shows as a thumbnail above its words, drawn from the engine\'s data, and opens large on a click', { sent, picture });
+        'a picture sent with a message shows as a thumbnail above its words, drawn from the engine\'s data, and opens larger on a click', { sent, picture });
       const one = await k.userOf('What colour of the day'), many = await k.userOf('Explain these lines.');
       const sel = (u) => (u && u.cards.length === 1 ? u.cards[0] : null);
       check(!!sel(one) && sel(one).kind === 'att-selection' && sel(one).name === 'colors.js' && sel(one).type === '2' && sel(one).path === '/work/project/colors.js' && sel(one).line === '2' && sel(one).opens
@@ -267,7 +267,7 @@ async function run(t) {
       check(!!failedLive && failedLive.head === 'Conversation too long for this model' && failedLive.rest === `: ${ERROR}`,
         "a failed turn ends with an error row: the error's kind, then OpenCode's message", failedLive);
       check(!!running && !!stopped && stopped.cls.includes('state-aborted') && stopped.state === 'Stopped' && stoppedRest.interrupted >= 1,
-        'a call still running when you stop the turn says Stopped at its end, and the turn ends with its Interrupted row', { running: !!running, stopped, interrupted: stoppedRest.interrupted });
+        'stopping the turn while a call runs leaves that call\'s row reading Stopped, and the turn ends with its Interrupted row', { running: !!running, stopped, interrupted: stoppedRest.interrupted });
       check(!!bgLive.watch && bgLive.watch.cls.includes('bg-runs') && !!bgLive.docs && !bgLive.docs.cls.includes('bg-runs') && bgLive.docs.cls.includes('state-done'),
         'a command left running in the background starts its row with a ring, and one that ended has the dot of a finished call', bgLive);
       const rowsBefore = (await k.tools()).length, noticesBefore = (await k.rest()).notices.length;
@@ -412,7 +412,7 @@ async function run(t) {
       sent.push(await k.turn([user('And the link check?'), { type: 'subagent', childId: 'ses_oi_lone63', status: 'done' }, say('The link check is done.')]));
       const loneDone = (await k.tools()).filter((x) => x.cls.includes('subagent') && x.child && (x.child.title === 'Check the links' || x.child.endTitle === 'Subagent: Check the links')).pop() || null;
       check(!!loneDone && loneDone.cls.includes('state-done') && /Finished/.test(`${loneDone.child.state} ${loneDone.child.end}`), 'and says Finished once it has ended', loneDone);
-      check(sent.every(Boolean), 'every turn of the call row checks ended', sent);
+      check(sent.every(Boolean), 'the turns used by the call row checks all ended', sent);
     } finally {
       await c.close();
     }

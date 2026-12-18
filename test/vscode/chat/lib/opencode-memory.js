@@ -7,7 +7,7 @@
  * Where an OpenCode page keeps a change made on it or in its settings, and which conversations, pages and agents it
  * applies to, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
  * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
- * is shown again, after its page or the window reloads, or after the tab is closed and the conversation opened again:
+ * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
  *        auto leaves it out; the menu has no list of models used recently, as Codex's page has; a model picked in one
  *        conversation applies to it only, and agentTower.chat.model and another conversation's model are unchanged
