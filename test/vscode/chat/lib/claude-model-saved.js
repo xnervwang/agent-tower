@@ -41,16 +41,12 @@ async function run(t) {
   const { page, call, check, shot, until } = t;
   const log = path.join(t.root, 'claude-model-saved-control.jsonl');
   const moved = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).model); } catch (_) { return []; } };
-  /* The model the Claude Code engine keeps for conversation `id` (src/engines/claude/choices.js), in its folder of the
-     window's global storage; undefined while it keeps none. */
+  /* The Claude Code engine's folder for the machine, which it keeps its files in, in a window and in the conversation
+     host alike (src/engines/data-dir.js), as the extension resolves it. */
+  const engineDir = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); return require(require("path").join(e.extensionPath, "src", "engines", "data-dir.js")).dataDirOf("claude");');
+  /* The model the engine keeps for conversation `id` (src/engines/claude/choices.js); undefined while it keeps none. */
   const keptFor = (id) => {
-    const store = path.join(t.user, 'User', 'globalStorage');
-    let dirs = [];
-    try { dirs = fs.readdirSync(store); } catch (_) { dirs = []; }
-    for (const d of dirs) {
-      try { const k = JSON.parse(fs.readFileSync(path.join(store, d, 'claude', 'claude-choices.json'), 'utf8'))[id]; if (k) return k.model; } catch (_) { /* not this one */ }
-    }
-    return undefined;
+    try { const k = JSON.parse(fs.readFileSync(path.join(engineDir, 'claude-choices.json'), 'utf8'))[id]; return k ? k.model : undefined; } catch (_) { return undefined; }
   };
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   /* Once the window reads `key` as `value`, its listeners, the one that tells the Claude Code engine among them, have had
@@ -138,7 +134,7 @@ async function run(t) {
     const before = saved();
     const onSonnet = await pick(c, SONNET, 'Sonnet 5.5');
     const keptSonnet = await until(() => (keptFor(c.id) === bare(SONNET) ? true : null), 15000, 200);
-    check(!!keptSonnet, 'the engine keeps Sonnet 5.5 for the conversation', keptFor(c.id));
+    check(!!keptSonnet, 'the engine keeps Sonnet 5.5 for the conversation', { kept: keptFor(c.id), folder: engineDir });
     const afterKept = saved();
     check(!!onSonnet && afterKept.text === before.text && afterKept.model === bare(HAIKU) && afterKept.link && afterKept.mode === '600',
       `with rememberModelPerConversation on, Sonnet picked moves the conversation to Sonnet 5.5 and stays with it: the user settings still name Haiku 5.5, not a word of them changed, and ${kind}`,

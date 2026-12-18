@@ -49,7 +49,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return out;
   }
   const userTexts = (api, id) => (api.events(`opencode:${id}`, 0) || { events: [] }).events.filter((e) => e.type === 'userMessage').map((e) => e.text);
-  /* Conversations made for a check are given a first message: one that has had none, with no window, is no conversation
+  /* Conversations made for a check are given a first message: a conversation with no message and no window is not one
      of the user's and is not in the host's session table (module-api.js sessions()). */
   const spoken = async (h, ...ids) => { for (const id of ids) await h.api.send(`opencode:${id}`, 'hello'); };
   const relayCall = (to, text, action = 'send') => `call ${JSON.stringify({ name: 'supervise_relay', input: { to, text, action, asked: false } })}`;

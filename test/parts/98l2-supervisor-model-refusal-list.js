@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * A supervisor's model change refused for a model the conversation's agent does not offer names the first 40 models
- * it can switch to and how many more there are, whole on its way to the
- * supervisor: the chat page's setModel (chat/src/host/set-model.js), the answer the chat sources give Agent Tower
- * (sourceAnswer), the core's result (src/set-model.js resultOf) and the conversation host's own change of a
- * conversation no window shows (src/agent-host/module-api.js). A listing too long for the reason stops at a whole
- * model and counts the rest.
+ * When a supervisor's model change is refused because the conversation's agent does not offer that model, the refusal
+ * names the first 40 models it can switch to and how many more there are, whole on its way to the supervisor: the chat
+ * page's setModel (chat/src/host/set-model.js), the answer the chat sources give Agent Tower (sourceAnswer), the core's
+ * result (src/set-model.js resultOf) and the conversation host's own change of a conversation no window shows
+ * (src/agent-host/module-api.js). A listing too long for the reason stops at a whole model and counts the rest.
  */
 const path = require('path');
 

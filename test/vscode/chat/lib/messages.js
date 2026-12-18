@@ -15,9 +15,9 @@
  * Parser fix sends Fix CI a message with the plugin's message_conversation tool: the fake backend plays the call and
  * runs the plugin's own message-tool.py, and Agent Tower confirms the call with this extension before it delivers. Then
  * each stand-in sends Fix CI one by writing a request into Agent Tower's request folder, the way the shared messaging.py
- * does. Fix CI's page draws each as a message from its sender, not the user's, as another member's in a group chat: a
- * round mark with the first letter of the sender's name in the palette's next colour (purple for its supervisor),
- * over the words the sender's name, which opens its conversation, and the time, and the words in a grey bubble. The
+ * does. Fix CI's page draws each as its sender's message, like another member's in a group chat, not as the user's: a
+ * round mark with the first letter of the sender's name in the palette's next colour (purple for its supervisor); above
+ * the words, the sender's name, which opens its conversation, and the time; and the words in a grey bubble. The
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
  * the user's, and lastUserAt stays at the user's own last message. With agentTower.chat.opencode.askPermissions off,
  * tools run without asking, so the next message only goes into the message box. One that comes during a turn waits in
@@ -177,7 +177,7 @@ async function run(t) {
     && r1.body === 'Please rebase onto main before the review.' && !l.line && r1.above && r1.nameFirst && r1.timeShown && r1.tag === '',
   "Fix CI shows Parser fix's message as another member's, without the first line: its name, a link, and the time over the words", l);
   check(!!r1 && r1.mark === 'P' && r1.round && r1.markLeft && r1.bar === FIRST_THREE[0] && r1.fill === 'rgba(128, 128, 128, 0.12)' && r1.fits && !r1.sup,
-    "its round mark at the left is in the palette's first colour, Parser fix being the first to write, and the words are in a grey bubble as wide as they need", r1);
+    "its round mark at the left is in the palette's first colour (Parser fix wrote first), and the words are in a grey bubble as wide as they need", r1);
   const afterOne = await listed(Y);
   check(!!afterOne && afterOne.lastTurnByUser === false && afterOne.lastUserAt === userAt,
     "the turn the message started is not the user's, and lastUserAt is still the user's own message", { afterOne, userAt });
@@ -191,7 +191,7 @@ async function run(t) {
   l = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.status === 'idle' && x.rows[1].bar === FIRST_THREE[1] && x.rows[3].sup ? x : null; }, 30000) || await look(yf);
   const [, rc, rx, rl] = l.rows;
   check(!!rc && rc.name === 'Release work' && rc.mark === 'R' && rc.source === 'claude-code' && rc.session === CC && rc.bar === FIRST_THREE[1],
-    "Release work's message has its name and a round mark in the palette's second colour, the second to write, not its red title colour from Agent Tower's session list", rc && { name: rc.name, bar: rc.bar, red: l.red });
+    "Release work's message has its name and a round mark in the palette's second colour, as the second sender, and not in the red of its title in Agent Tower's session list", rc && { name: rc.name, bar: rc.bar, red: l.red });
   check(!!rx && rx.name === 'Docs pass' && rx.mark === 'D' && rx.source === 'codex' && rx.session === CX && rx.bar === FIRST_THREE[2],
     "Docs pass's message, from Codex, has its name and a mark in the palette's third colour", rx && { name: rx.name, bar: rx.bar });
   check(!!rl && rl.sup && rl.name === 'Fleet lead' && rl.tag === 'supervisor · not from you' && rl.bar === 'rgb(192, 132, 252)',
@@ -200,7 +200,7 @@ async function run(t) {
   check(!!afterAll && afterAll.lastTurnByUser === false && afterAll.lastUserAt === userAt, 'none of them counts as the user\'s', { afterAll, userAt });
   await yf.evaluate(() => { const l2 = document.getElementById('log'); l2.scrollTop = l2.scrollHeight; });
   await picture('mc1-messages-english-dark', { features: ['messages between conversations', 'message from another conversation'],
-    expect: 'The Fix CI chat tab, like a group chat, scrolled to its end. Above, possibly scrolled out of view, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Then come four messages from other conversations, each as another member\'s: a small round mark at its left with a capital letter, over the words the sender\'s name in bold link colour and the time in small grey, and the words in a faint grey bubble with rounded corners, only as wide as its words, the reply "Noted; on it." after each. First a blue "P", "Parser fix" and "Please rebase onto main before the review."; then a green "R", "Release work" and "The release notes are ready for review."; then an orange "D", "Docs pass" and "The docs build passes with the new flag."; last a purple "F", "Fleet lead" with "supervisor · not from you" in grey beside it, and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
+    expect: 'The Fix CI chat tab, like a group chat, scrolled to its end. Above, possibly scrolled out of view, the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready". Then come four messages from other conversations, each as another member\'s: a small round mark at its left with a capital letter; above the words, the sender\'s name in bold link colour and the time in small grey; and the words in a faint grey bubble with rounded corners, only as wide as its words, the reply "Noted; on it." after each. First a blue "P", "Parser fix" and "Please rebase onto main before the review."; then a green "R", "Release work" and "The release notes are ready for review."; then an orange "D", "Docs pass" and "The docs build passes with the new flag."; last a purple "F", "Fleet lead" with "supervisor · not from you" in grey beside it, and "Hold the merge until the nightly run is green.". No line starting "Message from \\"" with a key in brackets shows anywhere.' });
 
   // M5. The labels in Chinese, then the light theme.
   await setting('agentTower.chat.supervisorBadgeLanguage', 'chinese');
@@ -266,8 +266,8 @@ async function run(t) {
   await yf.press('#input', 'Enter');
   const working = await until(() => yf.evaluate(() => document.body.dataset.status === 'working' || null), 20000);
   const queuedAnswer = request('codex', CX, 'Check the docs once this turn is over.');
-  /* The queue, the log's last row but for the working line, which an OpenCode page draws under a queue that holds a
-     message: the message drawn as Docs pass's messages are, with a dashed edge and Queued. */
+  /* The queue: the log's last row apart from the working line, which an OpenCode page draws below a queue that holds a
+     message; the message drawn like Docs pass's other messages, with a dashed edge and Queued. */
   const chips = () => yf.evaluate(() => [...document.querySelectorAll('#queued .queued-msg')].map((c) => {
     const from = c.querySelector('.queued-from'), box = c.querySelector('.user-box'), mark = c.querySelector('.peer-mark');
     const after = [];
@@ -281,7 +281,7 @@ async function run(t) {
     && chip.mark === 'D' && chip.fill === 'rgba(128, 128, 128, 0.12)' && chip.edge === 'dashed' && chip.state === 'Queued' && chip.last,
   "during a turn Docs pass's message waits at the end of the conversation, drawn as its messages are, with its name, a dashed edge and Queued", { working: !!working, chip });
   await picture('mc5-message-queued', { features: ['message from another conversation', 'queue'],
-    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. At the end of the conversation, after its last row, one queued message drawn as Docs pass\'s messages are: a round mark with "D", "Docs pass" in grey above a faint grey box with a dashed edge holding "Check the docs once this turn is over.", and "Queued" in small grey words at the box\'s top right; under it, the line that shows the turn working. Nothing of it shows over the message box, which is empty.' });
+    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. After the conversation\'s last row, one queued message drawn like Docs pass\'s other messages: a round mark with "D", "Docs pass" in grey above a faint grey box with a dashed edge holding "Check the docs once this turn is over.", and "Queued" in small grey words at the box\'s top right; under it, the line that shows the turn working. Nothing of it shows over the message box, which is empty.' });
   const fromQueue = await queuedAnswer;
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];

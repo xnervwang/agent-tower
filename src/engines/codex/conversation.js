@@ -99,11 +99,13 @@
  * with the command's item started and not completed, and its item/completed comes when the process exits, with the
  * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
  * 'done' once it exits; its late end is the toolResult of the call already drawn, never a new call, which would start a
- * turn on the page that no turnEnd closes. Codex lists these commands with thread/backgroundTerminals/list, stops one
- * with thread/backgroundTerminals/terminate and all of them with thread/backgroundTerminals/clean (backgroundWork(),
- * checkBackground(), stopBackground(), stopAllBackground()). They run inside the app-server, so one that exits takes
- * them with it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops
- * them all.
+ * turn on the page that no turnEnd closes. A command of another source still open at its turn's end is not one: its
+ * row ends with the turn, and its late item/completed gives that row its result. Codex lists the commands it runs on
+ * with thread/backgroundTerminals/list, read as a turn that left any command open ends (which would name such a command
+ * too, were Codex to run it on), stops one with thread/backgroundTerminals/terminate and all of them with
+ * thread/backgroundTerminals/clean (backgroundWork(), checkBackground(), stopBackground(), stopAllBackground()). They
+ * run inside the app-server, so one that exits takes them with it. abort() stops the turn and leaves them running, as
+ * Codex's panel does; with no turn running it stops them all.
  *
  * While the turn runs, a `runningInTurn` event counts its unified exec commands (items of source unifiedExecStartup)
  * started and not completed, each time that number changes, and gives 0 just before its turnEnd: no row is drawn for
@@ -851,13 +853,17 @@ function createConversation(opts) {
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
          unless the app-server has exited. */
       settleAll('cancel', server.exited ? null : (p) => !!p.from);
-      /* A command whose item is still open is one Codex runs on after the turn, and what it prints goes on to its row,
-         unless the app-server has exited, which stops them all. */
+      /* A command of Codex's unified exec whose item is still open is one Codex runs on after the turn, and what it
+         prints goes on to its row, unless the app-server has exited, which stops them all. Any other command still open
+         is not taken for one: Codex keeps only the processes of its unified exec past their turn, and the list read
+         below (checkBackground) names any it runs all the same. Were it taken for one until that list answers, the
+         background pill would count it as a terminal for that time, though it was none in its turn. */
       const still = [...commands.values()];
       commands.clear();
       noteInTurn();
-      if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
-      if (server.exited) for (const c of still) liveOutput.end(c.id);
+      const runOn = server.exited ? [] : still.filter((c) => c.runsOn);
+      for (const c of runOn) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
+      for (const c of still) if (!runOn.includes(c)) liveOutput.end(c.id);
       emit(ev);
       noteCommands();
       const done = waiters;
@@ -984,8 +990,11 @@ function createConversation(opts) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method === 'item/completed') { commands.delete(key); liveOutput.end(key); noteGone(key); noteInTurn(); return; }
+    /* `runsOn`: whether it may outlive its turn, as a command of Codex's unified exec does; an item that names no source
+       may be one. */
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
-      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup' });
+      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup',
+      runsOn: item.source === 'unifiedExecStartup' || item.source === undefined || item.source === null });
     noteInTurn();
   }
 

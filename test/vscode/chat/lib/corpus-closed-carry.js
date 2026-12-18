@@ -10,25 +10,24 @@
  * Passes when, in window S-A after the old extensions were uninstalled and the window reloaded:
  *   - Agent Tower's session list draws a Recently closed section (data-key "closed");
  *   - each conversation Agent Plus listed there before Agent Tower was installed is a row of it; and
- *   - the group Agent Plus's store took is a group of Agent Tower's list (the two keep groups, pins and colours in the
- *     same shared file).
- * The list is judged once it has every one of those conversations, or once each agent they are of has listed its rows
- * there (some rows of it, and no line over the list saying it did not list its conversations in time) and some are
- * still missing; an agent that did not answer in time is read again RELIST_MS later (src/session-list.js), and the wait
- * leaves room for that reading. What was compared is written to <out>/corpus-closed-carry.json, with the list's lines. Run with `step` 'corpus-switch-shells' after that
- * path of lib/corpus-switch.js, its checks are named after that step, its file is <out>/corpus-switch-shells-carry.json
- * and it takes no picture (the step takes its own).
+ *   - the group saved in Agent Plus's store is a group in Agent Tower's list (the two keep groups, pins and colours in
+ *     the same shared file).
+ * The list is judged once it has every one of those conversations, or once the agent of each has listed its rows there
+ * (some of its rows shown, and no "did not list its conversations in time" line over the list) and some are still
+ * missing; an agent that did not answer in time is read again RELIST_MS later (src/session-list.js), and the wait
+ * leaves room for that reading. What was compared is written to <out>/corpus-closed-carry.json, with the list's lines.
+ * Run with `step` 'corpus-switch-shells' after that path of lib/corpus-switch.js, its checks are named after that step,
+ * its file is <out>/corpus-switch-shells-carry.json and it takes no picture (the step takes its own).
  */
 const fs = require('fs');
 const path = require('path');
 
 const TOWER = 'xnervwang.agent-tower';
 const { RELIST_MS, PAGE_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'src', 'session-list.js'));
-/* Room for an agent's list that did not answer in time to be read again and answer. */
 const WAIT_MS = RELIST_MS + PAGE_MS + 15000;
 const IN_TIME = /did not list its conversations in time/;
 
-/* t: run.js's corpus steps' fields, with `switched` from lib/corpus-switch.js. */
+/* t: the fields run.js gives its corpus steps, with `switched` from lib/corpus-switch.js. */
 async function run(t) {
   const { until, switched } = t;
   const STEP = t.step || 'corpus-closed-carry';
@@ -53,7 +52,7 @@ async function run(t) {
   check(!!list && Object.prototype.hasOwnProperty.call(list.sections, 'closed'), 'corpus-closed-carry: Agent Tower\'s session list draws a Recently closed section after the switch', list && list.labels);
   check(had.length > 0 && !missing.length, 'corpus-closed-carry: every conversation Agent Plus had under Recently closed is under Recently closed in Agent Tower\'s list',
     { had, towerClosed: closed, missing, warnings: list && list.warnings });
-  check(!!group && towerGroups.includes(group), 'corpus-closed-carry: the group Agent Plus\'s store took is a group of Agent Tower\'s list', { group, towerGroups });
+  check(!!group && towerGroups.includes(group), 'corpus-closed-carry: the group saved in Agent Plus\'s store is a group in Agent Tower\'s list', { group, towerGroups });
   if (!t.step) await t.shot('corpus-closed-carry-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-closed-carry'],
     expect: 'Agent Tower\'s conversation list in window S-A after the switch, with a Recently closed section at the top holding the conversations closed in the official panels before the switch. Not: no Recently closed section, an empty one.' });
 }

@@ -15,7 +15,7 @@
  * command" with a filled dot. Enter on the first row shows its call and Enter on its Collapse row folds it again, the
  * focus moving from that row to the run's row. The next
  * turn, t7-bg-lint, lints in the foreground, and Claude Code says it could not move that call: the row gives the reason
- * beside where the button was, the button gone, until the call ends.
+ * in the button's place until the call ends.
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');
@@ -82,7 +82,6 @@ async function run(t) {
 
     // F3. Run in background from the keyboard: the tests move, the button goes and the focus moves to the turn's row,
     // where it stays once the turn's last reply has come; the row says it started a command, with a hollow ring.
-    /* The button under the row of the run that holds the tests, the one Run in background shows under. */
     await c.f.focus('#log .focus-bg:not([hidden]) .focus-bg-btn');
     await c.f.press('#log .focus-bg:not([hidden]) .focus-bg-btn', 'Enter');
     const moved = await until(async () => { const v = await read(); const l = last(v); return l && !l.bg && l.words === 'Started a command' ? v : null; }, 30000, 200);
@@ -101,7 +100,7 @@ async function run(t) {
     check(!v3.hasFocus || l3.focused, 'the keyboard\'s focus stays on the turn\'s row once the turn\'s last reply has come',
       { hasFocus: v3.hasFocus, active: v3.active, rowAfterBefore: last(vm).after, rowAfterNow: l3.after });
     await shot('t7-bg-focus-03-started', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `Focus view: under the message, the folded row "Read a file", the thought's row, then the folded row "Started a command" with a chevron, its dot a hollow ring (an orange circle, empty inside), the row holding the keyboard's focus (a focus outline around it); no Run in background button and no grey reason; the reply "${FOCUS.closing}" under the row; the pill "1 task" under the message box.` });
+      expect: `Focus view: under the message, the folded row "Read a file", the thought's row, then the folded row "Started a command" with a chevron, its dot a hollow orange ring, the row holding the keyboard's focus (a focus outline around it); no Run in background button and no grey reason; the reply "${FOCUS.closing}" under the row; the pill "1 task" under the message box.` });
 
     // F4. The tests end: the row says what was done, with a filled dot.
     c.open(FOCUS.end, 'completed');

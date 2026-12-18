@@ -1812,6 +1812,30 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
 }
+/* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
+   with them (src/ui/chat-panel.js data-opening "rows", media/chat.js opened): Codex's mark in its middle meanwhile, as
+   Codex's page opens one, and then the whole page at once. Kept from sight, not from layout or the focus. */
+#cxOpening {
+  display: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vscode-foreground);
+  opacity: 0.5;
+  pointer-events: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening svg {
+  width: 40px;
+  height: 40px;
+}
+body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening) {
+  opacity: 0;
+}
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
 }
