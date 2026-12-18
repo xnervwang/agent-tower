@@ -578,7 +578,11 @@
   const TOWER_NOTICE = /^(?:Supervisor|Steward) notice from /;
   /* The one line of Agent Tower's notice `text` (its words as the page draws them, media/../src/notices.js noticeParts):
      for each conversation it tells of, its name and what happened, its turn ended, it waits for the user, it has a
-     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence. */
+     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence,
+     with each conversation in it named as the notice names it but without its id ("you now lead "Docs pass", as ...",
+     src/supervisors/service.js tellLead), and one the notice names by its id alone called "a conversation". */
+  const KEY_AFTER_NAME = /\s*\([a-z][a-z-]*:[^)\s]+\)/g;
+  const BARE_KEY = /\b[a-z][a-z-]*:(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\b/g;
   function towerSummary(text) {
     const lines = String(text || '').split('\n').map((l) => l.trim().replace(/^- /, '')).filter(Boolean);
     const told = [];
@@ -587,7 +591,7 @@
       if (m && m[2].trim()) told.push(`${m[1]} ${m[2].trim()}`);
     }
     if (told.length) return told.join(' · ');
-    const first = lines.join(' ');
+    const first = lines.join(' ').replace(KEY_AFTER_NAME, '').replace(BARE_KEY, 'a conversation');
     const end = first.search(/[.!?](\s|$)/);
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
