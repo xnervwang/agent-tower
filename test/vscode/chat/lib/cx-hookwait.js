@@ -13,11 +13,12 @@
  * plan hooks" and leaves the card; Not now puts it away, nothing trusted, Review hooks still counting the hooks; and a
  * third message goes with nothing asked. The window's first pass, which a message also waits for and the page names
  * while it runs, is not made here: the unit check chat/test/ui/codex-panel-hookwait.test.js holds it. The channel goes
- * back to its default.
+ * back to its default. On a machine with no Python 3 nothing waits for trust, and the step says so and stops
+ * (cx-trustask.js installAsk).
  */
 const fs = require('fs');
 const path = require('path');
-const { readPage, dialogOf, press, askedOutside, pluginTable, countIn, QUESTION } = require('./cx-trustask');
+const { readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION } = require('./cx-trustask');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -67,9 +68,10 @@ async function run(t) {
     const id = await chat.evaluate(() => document.body.dataset.conversation || '');
 
     await call(`vscode.commands.executeCommand(${JSON.stringify(INSTALL)}); return true;`);
-    const first = await until(async () => { const d = await dialogOf(page); return d && d.includes(QUESTION) ? d : null; }, 30000);
+    const first = await installAsk(page, until, call);
+    if (first && first.noPython) { noPythonNote('cx-hookwait'); return; }
     if (!check(!!first && pluginTable(config).length > 0, 'the Install command installs the plugin into the stand-in Codex and asks about its hooks in its own dialog',
-      { dialog: first || await dialogOf(page), table: pluginTable(config) })) return;
+      { dialog: (first && first.dialog) || await dialogOf(page), table: pluginTable(config) })) return;
     await press(page, 'Cancel');
     check(await until(async () => !(await dialogOf(page)), 10000), 'that dialog closes unanswered');
     const early = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.shield || null; }, 15000);

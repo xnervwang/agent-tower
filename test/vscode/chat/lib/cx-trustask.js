@@ -14,7 +14,9 @@
  * to the conversation as the window sends one (api.test.send) goes in and is answered at once, while over the message
  * box the page asks "Trust the work plan hooks in Codex?" with how many hooks wait, Show the hooks, Not now and Trust
  * them, taking no focus. Trust them puts the card away and trusts the hooks, and Review hooks goes. The channel and the
- * token mode go back to their defaults afterwards.
+ * token mode go back to their defaults afterwards. On a machine with no Python 3 the Install command first asks to
+ * download one, and without it the plugin goes into Codex with no hooks, so nothing waits for trust: the step says so
+ * and stops there (installAsk).
  */
 const fs = require('fs');
 const path = require('path');
@@ -83,6 +85,22 @@ const pluginTable = (file) => {
   const m = /\[plugins\."agent-work-plan@agent-tower"\]\n([^[]*)/.exec(text);
   return m ? m[1] : '';
 };
+/* What the Install command asks first: its dialog about the hooks ({ dialog }), or, with no Python 3 on the machine,
+   its notification offering to download one ({ noPython }, which is closed unanswered); null when nothing came. */
+const NO_PYTHON = 'Work plans need Python 3, and none was found.';
+async function installAsk(page, until, call) {
+  const r = await until(async () => {
+    const d = await dialogOf(page);
+    if (d && d.includes(QUESTION)) return { dialog: d };
+    const n = (await notices(page)).find((x) => x.includes(NO_PYTHON));
+    return n ? { noPython: n } : null;
+  }, 30000);
+  if (r && r.noPython) await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  return r || null;
+}
+/* Says on the run's log that the rest of `step` cannot run on this machine. */
+const noPythonNote = (step) => console.log(`  note  ${step}: this machine has no Python 3, so the work plan plugin goes into Codex without its hooks and none `
+  + 'waits for trust; the rest of the step is not run here');
 /* How many hooks the card's words say wait for trust, or 0. */
 const countIn = (words) => { const m = /\b(\d+|One) work plan hooks? needs? your trust/.exec(words || ''); return !m ? 0 : m[1] === 'One' ? 1 : Number(m[1]); };
 
@@ -116,9 +134,10 @@ async function run(t) {
 
     /* The command's own dialog, which the user asked for by running it: closed unanswered. */
     await call(`vscode.commands.executeCommand(${JSON.stringify(INSTALL)}); return true;`);
-    const first = await until(async () => { const d = await dialogOf(page); return d && d.includes(QUESTION) ? d : null; }, 30000);
+    const first = await installAsk(page, until, call);
+    if (first && first.noPython) { noPythonNote('cx-trustask'); return; }
     if (!check(!!first && pluginTable(config).length > 0, 'the Install command installs the plugin into the stand-in Codex and asks about its hooks in its own dialog',
-      { dialog: first || await dialogOf(page), table: pluginTable(config) })) return;
+      { dialog: (first && first.dialog) || await dialogOf(page), table: pluginTable(config) })) return;
     await press(page, 'Cancel');
     check(await until(async () => !(await dialogOf(page)), 10000), 'that dialog closes unanswered');
 
@@ -202,4 +221,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPage, dialogOf, press, askedOutside, pluginTable, countIn, QUESTION };
+module.exports = { run, readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION };
