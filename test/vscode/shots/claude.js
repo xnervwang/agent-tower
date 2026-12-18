@@ -112,7 +112,12 @@ const shots = [
       });
       const el = await f.frameElement();
       const fb = el && await el.boundingBox();
-      return box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      const b = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      if (!b) return null;
+      /* Edges that would cut the line over the table or under it in half go in, clear of it. */
+      const top = Math.min(fb.y + box.y, await t.edgeClear(f, b.y, 'down'));
+      const bottom = Math.max(fb.y + box.y + box.height, await t.edgeClear(f, b.y + b.height, 'up'));
+      return { ...b, y: top, height: bottom - top };
     },
     async restore(t) {
       const f = await t.open('claude');
@@ -126,14 +131,19 @@ const shots = [
       const f = await t.open('claude');
       const btn = f && f.locator('.cl-review').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(3000); await t.quiet(); await t.sleep(500); } else t.log('claude-session-changes: no +N -M on the page');
+      /* The conversation's page, narrower beside the diff, with nothing half under its pinned copy. */
+      await t.unpin(await t.chat(t.demo.claude[0]), true, { past: 40, into: 30 });
     },
     area: (t) => t.editor(),
-    restore: closeTab,
+    async restore(t) { await t.unpin(await t.chat(t.demo.claude[0]), false); await closeTab(t); },
   },
   {
-    /* Focus view on the demo conversation: each turn's calls folded into one line. */
+    /* Focus view on the demo conversation: each turn's calls folded into one line. The status bar, which the picture
+       leaves out, is hidden, so that the page is taller by as much and the folded conversation shows from the day line
+       over its first message. */
     name: 'claude-focus-view',
     async arrange(t) {
+      await t.statusBar(false);
       const f = await t.open('claude');
       const btn = f && f.locator('#focusBtn').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(1200); } else t.log('claude-focus-view: no Focus button');
@@ -143,6 +153,7 @@ const shots = [
       const f = await t.open('claude');
       const btn = f && f.locator('#focusBtn[aria-pressed="true"]').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(600); }
+      await t.statusBar(true);
     },
   },
   {
@@ -157,7 +168,11 @@ const shots = [
       const f = await t.open('claude');
       const menu = f && await t.box(f, '.mode-menu');
       const pill = f && await t.box(f, '.mode-pick:has(#mode)');
-      return menu ? t.around(t.union(menu, pill), 12) : null;
+      if (!menu) return null;
+      const box = t.around(t.union(menu, pill), 12);
+      /* The top edge clear of a line of the page over the menu that it would cut in half. */
+      const top = Math.min(menu.y - 2, await t.edgeClear(f, box.y, 'down'));
+      return { ...box, y: top, height: box.y + box.height - top };
     },
   },
   {

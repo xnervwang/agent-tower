@@ -100,7 +100,7 @@ A Codex conversation uses the chat page all three agents share. Agent Tower adds
 
 ![The same Codex conversation in the Agent Tower Chat sidebar, with Codex's header row above the log.](../images/shots/codex-sidebar.png)
 
-![A banner above a Codex conversation: This is open in another app, Close it there to continue here, with a Retry button.](../images/shots/codex-open-elsewhere.png)
+![A banner in place of a Codex conversation's message box: This is open in another app, Close it there to continue here, with a Retry button.](../images/shots/codex-open-elsewhere.png)
 
 Codex lets one program at a time continue a conversation. If the conversation is open on Codex's own page, in `codex` in a terminal or in another program such as `codex exec`, a notice in place of the message box says `This is open in another app` and `Close it there to continue here.` You can still read the history. To continue on the chat page, close the conversation in the other program, then click **Retry**.
 
@@ -146,7 +146,7 @@ The menu skips command descriptions and takes your spelling as typed, so `/cmpac
 
 Hover over the context ring under the message box to see how much of the model's context window your conversation uses. A bar spans the window and marks the point where Codex compacts the conversation. You can see the conversation's token count and how many tokens the [work plan](#the-work-plan-in-codex) has added since the last compaction. The hover also shows where the window size comes from: `agentTower.chat.codex.contextWindow` (see [Context window](#context-window)), `model_context_window` in a `config.toml` file, or Codex's default.
 
-![The box over the context ring: the model, tokens in context out of the window, where Codex compacts, and this conversation's token counts.](../images/shots/codex-context-ring.png)
+![The box over the context ring: the model, tokens in context out of the window, where Codex compacts, this conversation's token counts and the work plan's share of the context.](../images/shots/codex-context-ring.png)
 
 Click the ring to compact the conversation. During a turn, clicking it only shows `Compact is disabled while a chat is in progress`. The ring shows while `agentTower.chat.contextMeter` is on ([Chat pages](chat.md#settings)).
 

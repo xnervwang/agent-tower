@@ -13,6 +13,7 @@
  * first starts and asks whether to uninstall the extension (migrate-notice), and the copied plans are those the
  * OpenCode pages show.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -93,6 +94,10 @@ const pastFirstSection = (f) => f.evaluate(() => {
   m.scrollTop += second.getBoundingClientRect().top + line - (m.getBoundingClientRect().top + m.clientTop);
   return true;
 });
+/* How far t.unpin may take a chat page's log in the pictures of a page at its end whose last reply leaves little room
+   under it: 40 px past its end, or 30 px into the fade over the message box, which then covers only the buttons under
+   that reply. */
+const LOOSE = { past: 40, into: 30 };
 /* Waits until the frame `f` of a chat page shows no turn at work. */
 const idle = (t, f) => t.until(() => f.evaluate(() => { const s = document.getElementById('stop'); return !s || s.hidden; }), 30000);
 
@@ -147,6 +152,67 @@ async function walkBack(t) {
   await t.sleep(800);
 }
 
+/*
+ * The batch of conversations the README's first picture shows a supervisor looking after, besides the pack's own:
+ * made-up ones that another VS Code window on the machine shows, written as that window's attention file
+ * (src/attention.js), as a window tells the others what its conversations are doing; the Supervisor panel lists every
+ * conversation such a file names as shown. Each is [agent, title, activity, unseen, minutes since it was last active].
+ * No source lists them, so the Conversations side bar does not have them, and the picture leaves the side bar out.
+ */
+const BATCH = [
+  ['claude', 'Add a --columns option to export', 'working', false, 0],
+  ['claude', 'Fix rounding in the monthly totals', 'working', false, 1],
+  ['claude', 'Speed up report on large files', 'waiting', false, 3],
+  ['claude', 'Write tests for budgets.py', 'stopped', true, 6],
+  ['codex', 'Move the store to SQLite', 'working', false, 0],
+  ['codex', 'Add a --since filter to report', 'working', false, 2],
+  ['codex', 'Package the CLI for pipx', 'background', false, 4],
+  ['codex', "Review the importer's error messages", 'stopped', false, 18],
+  ['opencode', 'Document the rules.json format', 'working', false, 1],
+  ['opencode', 'Check the sample data for duplicates', 'waiting', false, 5],
+  ['opencode', 'Clean up the CLI help text', 'stopped', true, 9],
+];
+/* The attention file of that window: named as src/attention.js names a window's (WINDOW). */
+const BATCH_FILE = 'shots-0b5e7a11.json';
+const BATCH_LABEL = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+/* The state an older window would write beside each activity (src/sources.js STATES). */
+const BATCH_STATE = { working: 'working', background: 'working', waiting: 'prompt', stopped: 'idle' };
+/* A made-up conversation's id, from its title: a UUID for Claude Code and Codex, ses_... for OpenCode. */
+function batchId(kind, title) {
+  const h = crypto.createHash('sha1').update(`agent-tower-shots:${kind}:${title}`).digest('hex');
+  return kind === 'opencode' ? `ses_${h.slice(0, 26)}` : `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+const attentionDir = (t) => path.join(t.demo.home, '.agent-work-plan', 'attention');
+/* The source id the window's OpenCode pages registered, as its own attention file has it for the pack's conversations. */
+function openCodeSource(t) {
+  try {
+    for (const n of fs.readdirSync(attentionDir(t))) {
+      if (n === BATCH_FILE) continue;
+      const d = JSON.parse(fs.readFileSync(path.join(attentionDir(t), n), 'utf8'));
+      const it = (d.items || []).find((x) => x && t.demo.opencode.includes(x.sessionId));
+      if (it) return it.sourceId;
+    }
+  } catch (_) { /* none written yet */ }
+  return 'opencode';
+}
+/* Writes the batch's attention file as a live window does, `at` now (a file a minute old is a window gone), each
+   conversation noted as told to the user, so that no window announces its wait; with `on` false, removes it. */
+function writeBatch(t, on) {
+  const file = path.join(attentionDir(t), BATCH_FILE);
+  if (!on) { fs.rmSync(file, { force: true }); return; }
+  const now = Date.now();
+  const source = { claude: 'claude-code', codex: 'codex', opencode: t.batchOpenCode || 'opencode' };
+  const items = BATCH.map(([kind, title, activity, unseen, ago]) => {
+    const at = now - ago * 60000 - (ago ? 20000 : 0);
+    return { sourceId: source[kind], source: BATCH_LABEL[kind], sessionId: batchId(kind, title), state: unseen ? 'unread' : BATCH_STATE[activity], activity, unseen,
+      steward: false, lastActiveAt: at, lastUserAt: at - 90000, title, cwd: t.demo.folder, waitingFor: null, here: true };
+  });
+  fs.mkdirSync(attentionDir(t), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ format: 1, at: now, items, front: [], settled: items.map((i) => [i.sourceId, i.sessionId, now]),
+    project: path.basename(t.demo.folder), needs: [], quiet: [] }));
+}
+const BOXES = 'input[type="checkbox"][data-key]';
+
 const shots = [
   {
     /* The notice Agent Tower gives once it has copied the old extensions' data, at the window's first start. */
@@ -164,20 +230,59 @@ const shots = [
     },
   },
   {
-    /* The list with the three kinds of conversation, a Claude Code conversation's tab with its plan bar beside it, and
-       the Conversations panel answering that conversation's newest question. */
+    /* The README's first picture: a supervisor looking after a batch of conversations. The demo Claude Code
+       conversation, in front, manages the made-up batch (BATCH), some of it working and some waiting for you; the
+       Supervisor panel under its page lists them all, as tall as its list. The side bar is closed, as no source lists
+       the batch. Taken before the other pictures change the pack's conversations (a question left open, a turn left
+       running), and put back so that the pictures after it start as from the one this used to be: the Claude Code
+       conversation open in a tab, its newest question opened in the Answer view once, no supervisor. */
     name: 'overview',
     async arrange(t) {
+      await t.exec('workbench.action.closeSidebar').catch(() => {});
       await t.open('claude');
-      await t.exec('agentTower.answerQuestionOf', t.ask);
+      t.batchOpenCode = openCodeSource(t);
+      writeBatch(t, true);
+      t.batchBeat = setInterval(() => { try { writeBatch(t, true); } catch (_) { /* the next beat */ } }, 15000);
+      await t.exec('agentTower.supervisor.focus');
       await t.sleep(2500);
-      await t.list();
-      await t.sleep(1000);
+      const f = await t.frame(`document.querySelectorAll('${BOXES}').length >= ${BATCH.length}`, 30000);
+      if (!f) { t.log('overview: the Supervisor panel does not list the batch'); return; }
+      const boxes = f.locator(`${BOXES}:not([disabled]):not(:checked)`);
+      for (let i = await boxes.count(); i > 0; i--) { await boxes.first().click(); await t.sleep(500); }
+      await t.sleep(1500);
+      const ticked = await f.locator(`${BOXES}:checked`).count();
+      if (ticked < BATCH.length) t.log(`overview: ${ticked} conversations ticked, not ${BATCH.length}`);
+      /* The panel at its top, as tall as its list, the page over it keeping 300 px. */
+      const top = () => f.evaluate(() => {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        for (const e of [document.scrollingElement, ...document.querySelectorAll('*')]) if (e && e.scrollTop) e.scrollTop = 0;
+      });
+      await top();
+      const fb = await t.box(f, 'body'), pb = await t.panel(), b = await t.body();
+      const end = await f.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.head, .group')].map((e) => e.getBoundingClientRect().bottom)));
+      if (fb && pb && b && end) await t.panelTo(Math.min(b.height - 300, Math.ceil(fb.y - pb.y + end + 14)));
+      await t.sleep(1500);
+      await top();
       await t.quiet();
       await t.away();
+      await t.sleep(500);
     },
-    area: (t) => t.body(),
-    restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
+    area: async (t) => { await t.quiet(); return t.body(); },
+    async restore(t) {
+      clearInterval(t.batchBeat);
+      const f = await t.frame(`!!document.querySelector('${BOXES}')`, 5000);
+      for (const [kind, title] of f ? BATCH : []) {
+        const box = f.locator(`${BOXES}[data-key$="${batchId(kind, title)}"]:checked`);
+        if (await box.count()) { await box.first().click(); await t.sleep(400); }
+      }
+      writeBatch(t, false);
+      await t.exec('agentTower.answerQuestionOf', t.ask);
+      await t.sleep(2500);
+      await t.exec('workbench.action.closePanel').catch(() => {});
+      await t.list();
+      await t.sideTo(460);
+      await t.sleep(800);
+    },
   },
   {
     name: 'conversations',
@@ -248,7 +353,9 @@ const shots = [
       const menu = await t.box(sl, '.sl-ctx');
       const bar = await t.box(sl, '.sl-new');
       const bottom = Math.max(menu ? menu.y + menu.height : 0, bar ? bar.y + bar.height : 0);
-      return sb && bottom ? { x: sb.x, y: sb.y, width: sb.width, height: bottom - sb.y + 16 } : null;
+      /* Clear of the row under the menu that the edge would cut in half. */
+      const edge = bottom ? Math.max(bottom + 4, await t.edgeClear(sl, bottom + 16, 'up')) : 0;
+      return sb && bottom ? { x: sb.x, y: sb.y, width: sb.width, height: edge - sb.y } : null;
     },
     async restore(t) {
       const sl = await t.list();
@@ -261,7 +368,7 @@ const shots = [
        that the page is taller by as much and what comes under the copy is the start of the reply, with room below it
        for t.unpin to take it under the copy. */
     name: 'chat-tab',
-    async arrange(t) { await t.statusBar(false); const f = await openCode(t); await t.sleep(1500); await t.unpin(f); await t.away(); },
+    async arrange(t) { await t.statusBar(false); const f = await openCode(t); await t.sleep(1500); await t.unpin(f, true, LOOSE); await t.away(); },
     area: (t) => t.editor(),
     async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); await t.statusBar(true); },
   },
@@ -272,7 +379,7 @@ const shots = [
     async arrange(t) {
       await t.statusBar(false);
       const f = await openCode(t);
-      await t.unpin(f);
+      await t.unpin(f, true, LOOSE);
       await f.click('#input');
       await f.fill('#input', '/');
       await t.until(() => f.evaluate(() => { const m = document.getElementById('menu'); return !!m && !!m.offsetHeight; }), 10000);
@@ -293,9 +400,10 @@ const shots = [
       await t.sleep(800);
       await t.page.keyboard.type('refund', { delay: 60 });
       await t.sleep(1200);
+      await t.unpin(f, true, LOOSE);
     },
     area: (t) => t.editor(),
-    async restore(t) { await t.page.keyboard.press('Escape'); },
+    async restore(t) { await t.page.keyboard.press('Escape'); await t.unpin(await t.chat(t.demo.opencode[0]), false); },
   },
   {
     /* The same kind of page in the Agent Tower Chat view, opened from the list's Open in Sidebar. */
@@ -307,10 +415,14 @@ const shots = [
       if (await item.count()) await item.click(); else t.log('chat-sidebar: the row has no Open in Sidebar');
       await t.until(async () => !!(await t.chat(t.demo.opencode[1])), 30000);
       await t.sleep(2500);
+      /* Both pages, the one in the sidebar and the tab beside it, with nothing half under their pinned copies. */
+      await t.unpin(await t.chat(t.demo.opencode[1]), true, LOOSE);
+      await t.unpin(await t.chat(t.demo.opencode[0]), true, LOOSE);
       await t.away();
     },
     area: (t) => t.body(),
     async restore(t) {
+      await t.unpin(await t.chat(t.demo.opencode[0]), false);
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
       await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     },
@@ -364,8 +476,10 @@ const shots = [
       const ed = await t.editor();
       if (!bar || !ed) return null;
       const list = await t.box(f, '[data-agent-tower-plan-bar-list]');
-      const top = Math.min(bar.y, list ? list.y : bar.y) - 16;
-      return { x: ed.x, y: Math.max(ed.y, top), width: ed.width, height: ed.y + ed.height - Math.max(ed.y, top) };
+      const first = Math.min(bar.y, list ? list.y : bar.y);
+      /* Clear of a line of the page over the list that the edge would cut in half. */
+      const top = Math.max(ed.y, Math.min(first - 4, await t.edgeClear(f, first - 16, 'down')));
+      return { x: ed.x, y: top, width: ed.width, height: ed.y + ed.height - top };
     },
     async restore(t) {
       const f = await t.chat(t.demo.claude[0]);
@@ -448,7 +562,7 @@ const shots = [
       if (!got) t.log(`messages: ${from} sent nothing that came`);
       await idle(t, g);
       await t.sleep(1000);
-      await t.unpin(g);
+      await t.unpin(g, true, LOOSE);
       await t.away();
     },
     area: (t) => t.editor(),
