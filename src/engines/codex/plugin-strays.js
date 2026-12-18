@@ -55,7 +55,9 @@
  *                    <home>/plugins/cache/<marketplace>, once no codex program can still run their hooks: their last
  *                    releases take the registration out of config.toml and leave the cache, since a conversation that a
  *                    codex program started before that still runs its hooks from there. While config.toml `config`
- *                    names neither the marketplace nor a plugin of it, the first time that is seen is written beside
+ *                    names neither the marketplace nor a plugin of it (with `config` null, while the text of
+ *                    <home>/config.toml does not hold the marketplace's name at all, so that a window can look without
+ *                    starting Codex), the first time that is seen is written beside
  *                    the plans (cacheLeftFile); at a later call, once every codex program of the user then running
  *                    started after that time (`starts()`, codex-starts.js), none of them loaded that copy, and the
  *                    folder goes. When the starts cannot be told, it stays. While config.toml names it again, the
@@ -207,14 +209,23 @@ const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
 /* Beside the plans, one for each of REPLACED_MARKETS whose cache config.toml no longer names: { at }. */
 const cacheLeftFile = (market) => `cache-left-${market}.json`;
 
+/* Whether config.toml names marketplace `market` or a plugin of it: from `config` (plugin.js readConfig), or with none
+   from the text of <home>/config.toml, any mention of the name counting; a file that cannot be read counts as one. */
+function namedIn(config, home, market) {
+  if (config) {
+    return (config.marketplaces[market] !== undefined && config.marketplaces[market] !== null)
+      || Object.keys(config.plugins).some((id) => registered(config, id) && marketOf(id) === market);
+  }
+  try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8').includes(market); } catch (e) { return !(e && e.code === 'ENOENT'); }
+}
+
 async function dropOldCaches(home, config, { now = Date.now(), starts = codexStarts } = {}) {
   const gone = [];
   const mine = names.planDir(home);
   for (const market of REPLACED_MARKETS) {
     const dir = path.join(home, 'plugins', 'cache', market);
     const record = path.join(mine, cacheLeftFile(market));
-    const named = config.marketplaces[market] !== undefined && config.marketplaces[market] !== null
-      || Object.keys(config.plugins).some((id) => registered(config, id) && marketOf(id) === market);
+    const named = namedIn(config, home, market);
     let st = null;
     try { st = fs.lstatSync(dir); } catch (_) { st = null; }
     if (named || !st || !st.isDirectory()) {

@@ -243,6 +243,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, download, env, home   for tests: in place of localOpener's, python-runtime's findPython and
  *                        download, the environment, and <home>/.agent-tower
+ *   cacheStarts          for tests: in place of codex-starts.js codexStarts, for the look at Codex's cache
  *   wanted()             optional: whether the window has started or opened a Codex conversation; until it says so,
  *                        no hook is offered for trust
  *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
@@ -252,7 +253,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        one this extension carries
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, source } = {}) {
+  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, source, cacheStarts } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -557,6 +558,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     await locate();
     if (disposed) return;
     const before = factsNow();
+    /* Codex's cache of the copies the extensions Agent Tower replaces installed, looked at from config.toml's text, so
+       that it goes once nothing runs it even while nothing here starts Codex (plugin-strays.js dropOldCaches). */
+    if (before && before.home) require('../../../src/engines/codex/plugin-strays').dropOldCaches(before.home, null, { starts: cacheStarts }).catch(() => { /* again on the next pass */ });
     if (before) {
       const kept = store.find(before.facts);
       if (kept.found && takeUp(kept.found)) {

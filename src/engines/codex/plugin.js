@@ -468,7 +468,8 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
  * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), the links
  * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the copies the extensions Agent Tower
- * replaces installed goes once no codex program can run them (dropOldCaches, not waited for).
+ * replaces installed goes once no codex program can run them (dropOldCaches, not waited for; a window's pass looks too,
+ * chat/src/host/codex-work-plan.js, since it may not start Codex at all).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
  * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and

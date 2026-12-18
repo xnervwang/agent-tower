@@ -57,6 +57,23 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([await strays.dropOldCaches(lhome, none, { now: 2, starts: starts([]) }), fs.existsSync(linked)], [[], true], 'a cache folder that is a link is left alone');
   }
 
+  /* Without config.toml read through Codex, as a window looks: its text, where any mention of the marketplace counts. */
+  const thome = tmp('codex-old-caches-text');
+  const tcache = path.join(thome, 'plugins', 'cache', 'codex-plus');
+  const trecord = path.join(names.planDir(thome), strays.cacheLeftFile('codex-plus'));
+  write(path.join(tcache, 'agent-work-plan', '1.0.0', 'x'), 'x');
+  write(path.join(thome, 'config.toml'), '[marketplaces.codex-plus]\nsource = "/x"\n');
+  await strays.dropOldCaches(thome, null, { now: 10, starts: starts([]) });
+  eq(fs.existsSync(trecord), false, 'read from config.toml\'s text, a mention of the marketplace keeps the cache and writes nothing');
+  write(path.join(thome, 'config.toml'), '[plugins."agent-work-plan@agent-tower"]\nenabled = true\n');
+  await strays.dropOldCaches(thome, null, { now: 10, starts: starts([]) });
+  eq([await strays.dropOldCaches(thome, null, { now: 20, starts: starts([11]) }), fs.existsSync(tcache)], [['codex-plus'], false],
+    'with none, the time is written, and the cache goes at a later look once every codex program started after it');
+  const nhome = tmp('codex-old-caches-noconfig');
+  write(path.join(nhome, 'plugins', 'cache', 'codex-plus', 'x'), 'x');
+  await strays.dropOldCaches(nhome, null, { now: 10, starts: starts([]) });
+  eq(fs.existsSync(path.join(names.planDir(nhome), strays.cacheLeftFile('codex-plus'))), true, 'a CODEX_HOME with no config.toml names nothing');
+
   /* The starts. */
   const proc = tmp('codex-old-caches-proc');
   write(path.join(proc, 'stat'), 'cpu 1 2 3\nbtime 1700000000\n');
