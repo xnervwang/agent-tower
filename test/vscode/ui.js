@@ -2763,22 +2763,26 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     .filter({ has: sl.locator('.sl-title', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
   const slHead = (label) => sl.locator('.sl-head').filter({ has: sl.locator('.sl-head-label', { hasText: new RegExp(`^${escapeRe(label)}$`, 'i') }) }).first();
   const slOpen = async (label) => { const h = slHead(label); if (!await h.evaluate((e) => e.parentElement.classList.contains('sl-open'))) await h.click(); };
-  /* A hover box of the list's page stays up when the pointer leaves the page by a jump, as look() moves it off. Before a
-     picture of the list the pointer rests on the band of a section wholly in view, which puts none up and takes down any
-     that is up, so that it leaves from there. Not the empty part under the rows: a full list has none, and the pointer
-     would rest on its last row. True when it found such a band. */
+  /* A hover box of the list's page, and the :hover look of what is under the pointer, stay when the pointer leaves the
+     page by a jump, as look() moves it off. Before a picture of the list the pointer rests where neither shows and any
+     hover box up is taken down, so that it leaves from there: the corner of the list's top part where slAway() rests,
+     while that is in view, else the list's scroll bar. Not the empty part under the rows: a full list has none, and the
+     pointer would rest on its last row. True when it found such a place. */
   const slRest = async () => {
-    const view = await page.locator('#workbench\\.parts\\.sidebar').boundingBox().catch(() => null);
-    const heads = sl.locator('.sl-section:not(.sl-hidden) > .sl-head');
-    const n = await heads.count().catch(() => 0);
-    for (let i = 0; i < n && view; i++) {
-      const b = await heads.nth(i).boundingBox().catch(() => null);
-      if (!b || b.height < 8 || b.y < view.y || b.y + b.height > view.y + view.height) continue;
-      await page.mouse.move(b.x + Math.min(60, b.width / 2), b.y + b.height / 2, { steps: 4 });
-      await sleep(800);
-      return true;
-    }
-    return false;
+    const at = await sl.evaluate(() => {
+      const root = document.getElementById('root'), top = document.querySelector('.sl-top');
+      if (!root) return null;
+      const r = root.getBoundingClientRect();
+      const t = top && top.getBoundingClientRect();
+      if (t && t.height > 0 && t.top >= r.top && t.top + 4 <= r.bottom) return { x: t.left + 2 - r.left, y: t.top + 2 - r.top };
+      const bar = root.offsetWidth - root.clientWidth;
+      return bar > 2 ? { x: r.width - bar / 2, y: Math.min(r.height, innerHeight) / 2 } : null;
+    }).catch(() => null);
+    const box = at && await sl.locator('#root').boundingBox().catch(() => null);
+    if (!box) return false;
+    await page.mouse.move(box.x + at.x, box.y + at.y, { steps: 4 });
+    await sleep(800);
+    return true;
   };
   /* Which of the section bands named `labels` and the rows titled `titles` are not wholly inside the list's view (a row
      of Recently closed does not count): [] when every one is, so that a picture shows what it is about. */
@@ -5268,17 +5272,17 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     /* Show Status writes each engine's lines after the session list, so the line this picture is about is above the
        panel's last lines: with auto scrolling off, the output is scrolled until that line is in the middle of the view. */
     await exec('workbench.output.action.toggleAutoScroll').catch(() => {});
-    const linesBox = await page.locator('#workbench\\.parts\\.panel .monaco-editor .view-lines').first().boundingBox().catch(() => null);
+    /* The editor's own box is what shows of it; its lines' box is as tall as all the output. */
+    const linesBox = await page.locator('#workbench\\.parts\\.panel .monaco-editor').first().boundingBox().catch(() => null);
     const folderAt = () => page.evaluate(() => {
-      const v = document.querySelector('#workbench\\.parts\\.panel .monaco-editor .view-lines');
-      const l = v && [...v.querySelectorAll('.view-line')].find((x) => /Messages folder:/.test(x.textContent));
-      if (!v || !l) return null;
-      const a = v.parentElement.getBoundingClientRect(), b = l.getBoundingClientRect();
-      return (b.top - a.top) / a.height;
+      const ed = document.querySelector('#workbench\\.parts\\.panel .monaco-editor');
+      const a = ed && ed.getBoundingClientRect();
+      const l = ed && [...ed.querySelectorAll('.view-line')].find((x) => { const b = x.getBoundingClientRect(); return /Messages folder:/.test(x.textContent) && b.top >= a.top && b.bottom <= a.bottom; });
+      return l ? (l.getBoundingClientRect().top - a.top) / a.height : null;
     });
     let folder = null;
     if (linesBox) {
-      await page.mouse.move(linesBox.x + linesBox.width / 2, linesBox.y + Math.min(linesBox.height, 300) / 2);
+      await page.mouse.move(linesBox.x + linesBox.width / 2, linesBox.y + linesBox.height / 2);
       for (let i = 0; i < 80; i++) {
         folder = await folderAt();
         if (folder !== null && folder >= 0.3) break;

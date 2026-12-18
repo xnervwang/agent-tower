@@ -29,7 +29,7 @@ module.exports = ({ eq, root }) => {
   const missing = lookFonts(env, { platform: 'linux', spawnSync: fc({ error: Object.assign(new Error('spawn fc-list ENOENT'), { code: 'ENOENT' }) }) });
   eq([missing.ok, /fc-list could not be run \(ENOENT\)/.test(missing.note)], [true, true], 'where fc-list cannot be run the run goes on, with a note saying nothing was looked for');
   const run = fs.readFileSync(path.join(root, 'test', 'vscode', 'run.js'), 'utf8');
-  eq(/if \(LOOK\) \{\n\s+const fonts = lookFonts\(cleanEnv\(root\)\);\n\s+if \(!fonts\.ok\) throw new Error\(fonts\.note\);/.test(run)
-    && run.indexOf('lookFonts(cleanEnv(root))') < run.indexOf('downloadAndUnzipVSCode'), true,
-  'run.js makes the check in a look run, in the environment VS Code gets, before it fetches VS Code');
+  eq(/if \(LOOK\) \{\n(?:\s+\/\*[^\n]*\*\/\n)?\s+const fonts = lookFonts\(\{ \.\.\.cleanEnv\(root\), XDG_CACHE_HOME: path\.join\(root, 'look-fonts-cache'\) \}\);\n\s+if \(!fonts\.ok\) throw new Error\(fonts\.note\);/.test(run)
+    && run.indexOf('const fonts = lookFonts(') < run.indexOf('downloadAndUnzipVSCode'), true,
+  'run.js makes the check in a look run, in the environment VS Code gets but with fontconfig\'s cache out of the home folder, before it fetches VS Code');
 };

@@ -102,7 +102,8 @@ async function fetchStage() {
   const p = profileOf(root);
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, p.plans, out]) fs.mkdirSync(d, { recursive: true });
   if (LOOK) {
-    const fonts = lookFonts(cleanEnv(root));
+    /* fontconfig's cache goes beside the home folder, which a corpus must find empty. */
+    const fonts = lookFonts({ ...cleanEnv(root), XDG_CACHE_HOME: path.join(root, 'look-fonts-cache') });
     if (!fonts.ok) throw new Error(fonts.note);
     if (fonts.note) console.log(`  note  ${fonts.note}`);
   }
