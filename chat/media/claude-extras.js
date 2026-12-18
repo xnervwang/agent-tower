@@ -128,9 +128,9 @@
     const reason = (end >= 0 ? t.slice(BLOCKED_HEAD.length, end) : t.slice(BLOCKED_HEAD.length)).trim().replace(/([.!?…])\.$/, '$1');
     return reason || 'No reason provided';
   }
-  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries; for a
-     call the engine says auto mode refused (`refusedBy`, as the transcript keeps it) whose result is in other words,
-     those words, as the panel shows them after "Auto mode:". */
+  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries. A
+     call the engine says auto mode refused (`refusedBy`, as the transcript keeps it) can have a result that gives no
+     reason in that form; the row then shows the whole result, as the panel shows it after "Auto mode:". */
   function blockOf(item) {
     if (!item || item.kind !== 'tool' || item.state !== 'error') return null;
     if (typeof item.autoBlock === 'string' && item.autoBlock) return item.autoBlock;
@@ -1655,7 +1655,8 @@
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
 
     /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
-       title; on a page with no header, among the message box's right-hand buttons, after the subagent filter's pill. */
+       title; on a page with no header, it goes among the message box's right-hand buttons, after the subagent filter's
+       pill. */
     const headActs = deps.headActs || (typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('#pageHead .page-acts') : null);
     const reviewBtn = el('button', 'cl-review');
@@ -1679,10 +1680,10 @@
     clock.addEventListener('mouseleave', () => { clockTip.hidden = true; });
     const below = headActs ? [clock] : [reviewBtn, clock];
     if (headActs) headActs.insertBefore(reviewBtn, headActs.childNodes[0] || null);
-    /* What comes and goes or changes its width goes on the outer side of its group, next to the spacer, so that it moves
-       none of the buttons that stay: the agent map's pill last of the left-hand parts, and the channel picker after the
-       subagent filter's pill, which leads the right-hand ones (chat-panel.js); the changes button and the clock after
-       them. Done as the page is built, before it is first drawn. */
+    /* Parts that come and go, or change width, sit at the outer end of their group, next to the spacer, so that they
+       move none of the buttons that stay. The agent map's pill is the last of the left-hand parts. On the right, the
+       channel picker follows the subagent filter's pill (chat-panel.js), and the changes button and the clock follow
+       them. This is done as the page is built, before it is first drawn. */
     const spacer = deps.spacer && deps.spacer.parentNode ? deps.spacer : null;
     const own = (sel) => (spacer ? [...(spacer.parentNode.children || [])].find((e) => typeof e.matches === 'function' && e.matches(sel)) || null : null);
     const mapPill = own('#background');

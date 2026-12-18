@@ -2,16 +2,14 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The time line of a reply's row and of a call's on a Claude Code page: its parts
-   in one box (chat.js metaRow puts them in .stamp) in the stamp's type.
+/* The time line of a reply's row and of a call's on a Claude Code page: its parts in one box (chat.js metaRow puts
+   them in .stamp) in the stamp's type.
    - A reply's: a line under the reply's words, the row Copy and Bookmark share (chat.css, claude-reply-room.css); its
      box is inline there, so that the line can end in an ellipsis where the column is too narrow for it.
-   - A remark's (a reply's words before the call they tell of): first on its first line, wide or narrow, the words after
-     it on that line where they fit and under it where they do not. It floats so that the remark's second line starts at the column's edge again; it is as high as its
-     line, one line high unless it wraps.
-   - A call's: a line of its own over the row's name, which chat.css draws no higher than nothing.
-   The box of a remark's and of a call's is inline, its lines 1.5 of its type apart, on the baseline of a line of the
-   row's own words, which is 1.5 of their type high, and 0.7 of its type clear of whatever follows it on that line.
+   - A remark's (a remark is a reply's words before the call they tell of): first on the remark's first line, wide or
+     narrow, the words after it on that line where they fit and under it where they do not. It floats, one line high
+     unless it wraps.
+   - A call's: a line of its own over the row's name, which chat.css keeps at no height, so that it does not show.
    After chat.css, whose time lines of these rows it replaces: a remark's 19.5px line high, a line of its own in a log
    under 600px wide, 6px clear of the words; a call's 16px line. Where the settings leave such a box nothing to show,
    it goes. */
@@ -53,17 +51,17 @@ body[data-agent="Claude Code"] .msg.reply.tl.remark > .meta::after {
   line-height: 1.5;
   vertical-align: baseline;
 }
-/* These parts get in the box what chat.css gives them as children of the time line: the reading ink. */
+/* In the box, these parts keep the reading ink chat.css gives them as children of the time line. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elapsed, .call-figures, .figures) {
   color: var(--at-ink-read);
 }
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;
 }
-/* A call's and a remark's figures wrap between their parts, each part whole, and each "·" stays with
-   the part before it, so that a wrapped line never begins with one: the figures break only at a break that shows
-   nothing after each "·", their spaces holding, as chat.css has a call's figures that are not in a stamp. A reply's
-   line does not wrap. */
+/* A call's and a remark's figures wrap between their parts, each part whole, and each "·" stays with the part
+   before it, so that a wrapped line never begins with one: they break only at a zero-width space after each "·",
+   their other spaces holding, as chat.css has a call's figures that are not in a stamp. A reply's line does not
+   wrap. */
 body[data-agent="Claude Code"] :is(.reply.remark, .tool.tl).tl > .meta > .stamp > .call-figures {
   white-space: nowrap;
   overflow-wrap: anywhere;

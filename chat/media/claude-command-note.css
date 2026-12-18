@@ -109,12 +109,11 @@ body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"]
   color: var(--at-ink-read);
 }
 
-/* What a command typed in a message printed over more than one line, which the transcript keeps after the command
-   (chat.js createOther 'result'), as the panel's new look draws a command's result under it: a box 20px in, its lines
-   as the command printed them, wrapped only where they do not fit, so that columns of spaces stay lined up, in the
-   code font a size under the chat's and the reading ink, on the page's well inside the edge of a call's box, 6px over
-   and under them and 10px at their sides. One the command wrote as an error has a red dot before the box, level with
-   its first line. */
+/* The output of a command typed in a message, when it runs to more than one line (the transcript keeps it after the
+   command; chat.js createOther 'result'), drawn as the panel's new look draws a command's result under it. It sits in
+   a box 20px in, its lines as the command printed them and wrapped only where they do not fit, so that columns of
+   spaces stay lined up. When the command wrote the output as an error, a red dot sits before the box, level with its
+   first line. */
 .command-result {
   position: relative;
   margin: 0 0 16px;

@@ -4,40 +4,41 @@
 
 'use strict';
 /*
- * What the row of a Claude Code call says for the tools the Claude Code panel's new look names in words of its own, and
- * how an MCP call's result in JSON is listed, for the chat page (media/chat.js ownRow, fill):
+ * The words a Claude Code call's row shows for the tools the Claude Code panel's new look gives names of its own
+ * ("Schedule wakeup" for ScheduleWakeup), and how an MCP call's result in JSON is listed, for the chat page
+ * (media/chat.js ownRow, fill):
  *
- *   rowOf(item, opts) for a ScheduleWakeup, CronCreate, CronDelete, CronList, TaskStop or TodoWrite call: { name,
- *                     summary, end, fields, opens, listsResult }, null for any other. `name` is the panel's name of the
- *                     tool ("Schedule wakeup", "Schedule", "Stop task", "Update todos"); `summary` the words after it, a
- *                     wake-up's reason, a job's prompt, or the task a TaskStop stopped and, in quotes, the words of the
- *                     call that started it (`opts.taskTitle(id)`, '' where the page has none);
- *                     `end` the words at the row's right once the call is done: when a wake-up comes ("10m · until
- *                     09:13"), when a job runs (the schedule the program wrote for it), how many todos are done ("1 of
- *                     2 done"); `fields` the input's fields its box lists, as JSON of an object, without the one the
- *                     summary shows and those `end` says, '' for none, undefined for a row that lists no fields; and
- *                     `opens` whether the row shows its box from the start: a wake-up whose time the result does not
- *                     give, a job and a stopped task, show their fields and the result, as the panel shows them under
- *                     the row; `listsResult` that a result in JSON is listed field by field (jsonFields), as a
- *                     TaskStop's is; `code`, the words the summary starts with that are in the code font (a stopped
- *                     task's id); `delay`, for a wake-up while it runs, how long it waits ("10m"), which follows its
- *                     name.
- *   jsonFields(text)  the result of an MCP call as an object to list field by field, as the panel lists a result that is
- *                     JSON: JSON of the object (that of the one object of a list of one), or '' for a result that is not
- *                     such JSON as the program writes it, with no field, or past RESULT_MAX characters.
- *   records(text)     the result of an MCP call as a table of records, as the panel draws a list of objects (the whole
- *                     result, or the one field of an object that holds most of it): { name, columns, rows, count, first,
- *                     restKeys, others }, `columns` the keys the table shows (all of them while they are few and narrow,
- *                     else the few that tell the records apart), `rows` each drawn record's cells and the fields the
- *                     columns leave out (`rest`), `first` how many rows show before the rest are folded, `restKeys` how
- *                     many keys no column shows, `others` the object's other fields, listed under the table; null for a
- *                     result that is no such list.
+ *   rowOf(item, opts) for a ScheduleWakeup, CronCreate, CronDelete, CronList, TaskStop, KillShell, KillBash or
+ *                     TodoWrite call: { name, summary, end, fields, opens, listsResult }, null for any other. `name` is
+ *                     the panel's name of the tool ("Schedule wakeup", "Schedule", "Stop task", "Update todos").
+ *                     `summary` is the words after it: a wake-up's reason, a job's prompt, or the stopped task's id
+ *                     followed, in quotes, by the words of the call that started it (`opts.taskTitle(id)`, '' where the
+ *                     page has none). `end` is the words at the row's right once the call is done: when a wake-up comes
+ *                     ("10m · until 09:13"), when a job runs (the schedule the program wrote for it), how many todos
+ *                     are done ("1 of 2 done"). `fields` is the input its box lists, as JSON of an object, less the
+ *                     field the summary shows and those `end` covers: '' when none is left, undefined for a row that
+ *                     lists no fields. `opens` is true for a job, a stopped task, and a wake-up whose result gives no
+ *                     time: their rows show the box from the start, as the panel shows those calls' fields and result
+ *                     under the row. `listsResult` is true when a result in JSON is listed field by field (jsonFields),
+ *                     as a TaskStop's is. On a stopped task's row, `code` is the start of the summary that is in the
+ *                     code font (the task's id); on a running wake-up's, `delay` is how long it waits ("10m"), shown
+ *                     after its name.
+ *   jsonFields(text)  an MCP call's result as an object to list field by field, as the panel lists a result in JSON:
+ *                     the object's JSON, or that of the only object in a one-item list. '' when the result is not JSON
+ *                     as the program writes it, has no field, or is longer than RESULT_MAX characters.
+ *   records(text)     an MCP call's result as a table of records, as the panel draws a list of objects (the whole
+ *                     result, or the one field of an object that holds most of it): { name, columns, rows, count,
+ *                     first, restKeys, others }, or null when the result is no such list. `columns` is the keys the
+ *                     table shows: all of them while they are few and narrow, else the few that tell the records apart.
+ *                     `rows` is each drawn record's cells and the fields the columns leave out (`rest`). `first` is how
+ *                     many rows show before the rest are folded, `restKeys` how many keys no column shows, and `others`
+ *                     the object's other fields, listed under the table.
  *   paintRecords(pre, model, d)
- *                     draws records() in `pre` (an MCP call's OUT box): a caption with the list's field name, a head row
- *                     of the columns, a row per record and, while rows or fields are folded, a button that says how many
- *                     ("2 more rows, 1 more field") and shows them, each record's other fields under its row, and then
- *                     reads Show less; the object's other fields under the table (`d.fields(pre, json)`). Marks `pre`
- *                     data-records; draws nothing again for the same model.
+ *                     draws records() in `pre` (an MCP call's OUT box): a caption with the list's field name, a head
+ *                     row of the columns, and a row per record. While rows or fields are folded, a button says how many
+ *                     ("2 more rows, 1 more field"); it shows them, each record's other fields under its row, and then
+ *                     reads Show less. The object's other fields go under the table (`d.fields(pre, json)`). Marks
+ *                     `pre` data-records and does not draw the same model again.
  *
  * The functions read the item alone, so the tests can require this file; the page loads it as window.ClaudeCallSays
  * before chat.js.
@@ -47,7 +48,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeCallSays = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The panel's names of the tools, and the field whose words follow the name when it has one of its own. */
+  /* The panel's name for each tool and, where the summary comes from a field of the tool's own, that field. */
   const NAMES = Object.freeze({
     ScheduleWakeup: ['Schedule wakeup'],
     CronCreate: ['Schedule'],
@@ -63,9 +64,10 @@
      SUMMARY_MAX characters. */
   const SUMMARY_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
   const SUMMARY_MAX = 80;
-  /* A job's fields the words at the row's right say. */
+  /* The fields of a job that the words at the row's right already give. */
   const JOB_FIELDS = Object.freeze(['cron', 'recurring', 'durable']);
-  /* The longest wake-up the panel counts, and the longest result line it reads a wake-up's time from. */
+  /* The panel counts a wake-up's wait up to WAKE_MAX_S, and reads its time only from a result line of up to LINE_MAX
+     characters. */
   const WAKE_MAX_S = 3600;
   const LINE_MAX = 700;
   const WOKE = /^Next wakeup scheduled for (\d\d:\d\d):\d\d \(in (\d{1,6})s\)/;
@@ -81,20 +83,19 @@
     try { const v = JSON.parse(String((item && item.input) || '')); return plain(v) ? v : null; } catch (_) { return null; }
   }
   const oneLine = (v) => typeof v === 'string' && v.trim() !== '' && !v.includes('\n') && v.trim().length <= SUMMARY_MAX;
-  /* The field whose words follow the tool's name, or '' for none. */
+  /* The field the summary comes from, or '' for none. */
   function summaryKey(name, input) {
     const own = NAMES[name] && NAMES[name][1];
     return [...(own ? [own] : []), ...SUMMARY_KEYS].find((k) => oneLine(input[k])) || '';
   }
-  /* The input's fields but `skip`, as JSON of an object, or '' for none left. */
   function fieldsBut(input, skip) {
     const left = Object.entries(input).filter(([k]) => !skip.includes(k));
     return left.length ? JSON.stringify(Object.fromEntries(left)) : '';
   }
   const minutes = (s) => `${Math.max(1, Math.round(Math.min(s, WAKE_MAX_S) / 60))}m`;
 
-  /* When the wake-up a ScheduleWakeup set comes, as the panel reads the result's one line: "10m · until 09:13", "Loop
-     stopped", or '' when the result does not say. */
+  /* When the wake-up a ScheduleWakeup set comes, read from the result's one line as the panel reads it: "10m · until
+     09:13", "Loop stopped", or '' when the line gives neither. */
   function wakeWords(result) {
     const r = String(result || '');
     if (!r || r.length > LINE_MAX || r.includes('\n')) return '';
@@ -102,8 +103,8 @@
     if (m) return `${minutes(Number(m[2]))} · until ${m[1]}`;
     return STOPPED.test(r) ? 'Loop stopped' : '';
   }
-  /* When a CronCreate's job runs, as the program says it scheduled it: a recurring job's schedule, a one-shot task's
-     next run; '' when the result does not say. */
+  /* When a CronCreate's job runs, read from the program's reply: a recurring job's schedule or a one-shot task's next
+     run, '' when the reply gives neither. */
   function jobWords(result) {
     const m = SCHEDULED.exec(String(result || '').trim());
     if (!m) return '';
@@ -160,13 +161,13 @@
     return plain(one) && Object.keys(one).length ? JSON.stringify(one) : '';
   }
 
-  /* The panel's limits for a table of records: the object holding the list has at most TOP_FIELDS fields besides it;
-     a record has at most KEYS_MAX keys; a short result (up to SHORT_JSON characters of JSON) is a table only with up to
-     SHORT_ROWS records; rows are drawn up to ROWS_DRAWN and then while the keys and the JSON drawn stay under KEYS_DRAWN
-     and JSON_DRAWN; all of them show while there are up to ROWS_WHOLE with no field left out, else ROWS_SHOWN, or all
-     of up to ROWS_SHOWN + 1. The columns are all the keys while there are up to COLUMNS_ALL, or while three times their
-     number and the room they take stay within COLUMN_ROOM characters; else up to COLUMNS_ALL, chosen as the panel
-     chooses them. */
+  /* The panel's limits for a table of records. The object holding the list has at most TOP_FIELDS other fields, and a
+     record at most KEYS_MAX keys. A short result (up to SHORT_JSON characters of JSON) is a table only with up to
+     SHORT_ROWS records. The first ROWS_DRAWN records are drawn, and later ones while the keys and the JSON drawn stay
+     within KEYS_DRAWN and JSON_DRAWN. Every row shows at first when there are at most ROWS_SHOWN + 1, or at most
+     ROWS_WHOLE with no field left out; otherwise the first ROWS_SHOWN do. Every key is a column while there are at most
+     COLUMNS_ALL keys, or while three times their number and the width they take both stay within COLUMN_ROOM
+     characters; otherwise up to COLUMNS_ALL are. */
   const TOP_FIELDS = 5;
   const KEYS_MAX = 60;
   const SHORT_JSON = 300;
@@ -184,7 +185,6 @@
   const SECRET = /passw|pwd|token|secret|key$/i;
   const EMPTY = ['', 'null', '""', '[]', '{}'];
 
-  /* A value as a cell shows it: text that is not blank as it is, anything else as its JSON. */
   const cellOf = (v) => (typeof v === 'string' && v.trim() !== '' ? v : String(JSON.stringify(v)));
   const cell = (rec, k) => (Object.prototype.hasOwnProperty.call(rec, k) ? cellOf(rec[k]) : '');
   const keyed = (list, k) => list.every((r) => Object.prototype.hasOwnProperty.call(r, k) && Object(r[k]) !== r[k]);
@@ -305,8 +305,8 @@
     pre.recordsFirst = pre.firstChild;
   }
 
-  /* Marks the row's name and summary for `says` (rowOf): the wait after a wake-up's name in data-delay while it runs,
-     and the summary's first words that are code (`code`) in a span.says-code, once its words are written. */
+  /* Marks the row's name and summary for `says` (rowOf), once the summary's words are written: a running wake-up's
+     wait goes in the name's data-delay, and a stopped task's id at the start of the summary in a span.says-code. */
   function paintHead(name, summary, says, doc) {
     const delay = says && says.delay ? says.delay : '';
     if (name) { if (delay) name.dataset.delay = delay; else if ('delay' in name.dataset) delete name.dataset.delay; }

@@ -24,7 +24,8 @@ body[data-agent="Claude Code"] #background > summary > .bg-mark {
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) .ctx-pill {
     order: 5;
   }
-  /* Last of all, after the selection's pill, as chat.css puts it: its words change with what it shows. */
+  /* Last, after the selection's pill, as in chat.css: its label changes with the subagent it shows, so at the end
+     its width moves nothing else. */
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > #subBtn {
     order: 5;
   }

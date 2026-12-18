@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Who gave each Claude Code conversation its title, kept up to date from the Claude Code engine's list in the record
- * beside its plan (title-record.js): each time the Claude Code source reads the list
- * (engine-source.js listSessions), a top-level conversation whose title is not the one its record holds is put down by
- * where the title came from. Each row says that (`titleFrom`, src/engines/claude/sessions.js): 'ai' for the name
- * Claude Code gives a conversation, 'prompt' for its first message until then, 'custom' for a rename.
+ * beside its plan (title-record.js): each time the Claude Code source reads the list (engine-source.js listSessions), a
+ * top-level conversation whose title is not the one its record holds is put down by where the title came from. Each
+ * row says that (`titleFrom`, src/engines/claude/sessions.js): 'ai' for the name Claude Code gives a conversation,
+ * 'prompt' for its first message until then, 'custom' for a rename.
  *
  *   the extension's  'ai' or 'prompt', when the record is the placeholder a conversation started here is recorded with
  *                    (title-record.js noteCreated) or the extension's own; a record the user's stays, as Claude Code
