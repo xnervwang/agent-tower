@@ -70,7 +70,7 @@ test('every rule is for Claude Code and OpenCode pages only, so a Codex page kee
   /* The rail with no room over an open request (rail-over.js) is hidden on every agent's page. */
   const railBy = (s) => s === 'body #rail.rail-by';
   for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s) || railBy(s), s);
-  assert.deepEqual(SHEET_RULES.find((x) => x.selectors.includes('body #rail.rail-by')).decls, { visibility: 'hidden' }, 'the rule every page shares only hides the rail');
+  assert.deepEqual(SHEET_RULES.find((x) => x.selectors.includes('body #rail.rail-by')).decls, { visibility: 'hidden' }, 'its only declaration is visibility: hidden');
 });
 
 test('the column\'s least margin is 16px, the panel\'s, at the log, the message box, the pinned message, the header and the quit box', () => {

@@ -42,7 +42,7 @@ function setup() {
   return { c, chat, extras, panel, autos };
 }
 
-/* `n` finished turns, each with its message, a reply and its figures, as a transcript's replay gives them. */
+/* `n` finished turns, each with its message, a reply and its figures, as the program replays them from a transcript. */
 function turns(n, at = 1_700_000_000_000) {
   const out = [];
   for (let i = 1; i <= n; i++) {
@@ -62,7 +62,7 @@ test('replaying a long history before the page is up reads none of the conversat
   s.chat.replay(turns(200));
   assert.deepEqual({ options: s.c.reads.options - before.options, autoMode: s.c.reads.autoMode - before.autoMode }, { options: 0, autoMode: 0 },
     'the replay\'s 600 turnStart, usage and turnEnd events read nothing');
-  assert.deepEqual(s.autos(), [], 'nothing about auto mode is sent before the page is up');
+  assert.deepEqual(s.autos(), [], 'no auto mode line yet');
   s.extras.dispose();
 });
 
@@ -76,7 +76,7 @@ test('once the page is up it gets the auto mode line, from a single read of the 
   s.extras.dispose();
 });
 
-test('after the page is up, an event that may change the line costs one read of the options, and only a change is sent', () => {
+test('after the page is up, an event that may change the line costs one read of the options', () => {
   const s = setup();
   s.chat.onMessage({ type: 'claudeReady' });
   const before = { ...s.c.reads };

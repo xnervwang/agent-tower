@@ -7,10 +7,9 @@
  * Tests for which model a Claude Code page's model list checks while the model the user picked is being set
  * (src/ui/chat-panel.js setModel, postModels). The page gets the list with the conversation's choice (modelSelection),
  * which stays the earlier model until the pick is set. A list sent in the meantime, as when the program lists other
- * models as it starts, checks the pick; once the pick is set the list checks the conversation's new choice, and a pick
- * that fails has the list check the earlier model again. Without this the list would go on checking Default while the
- * button shows the picked model, and picking Default next would count as picking the row already in use, which sends
- * nothing.
+ * models as it starts, checks the pick; once the pick is set the list checks the conversation's new choice. Without
+ * this the list would go on checking Default while the button shows the picked model, and picking Default next would
+ * count as picking the row already in use, which sends nothing.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

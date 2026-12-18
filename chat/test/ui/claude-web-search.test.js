@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Tests for a Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the engine gives the pages
+ * Tests for a Claude Code WebSearch call's row as the panel's new look draws it: the engine gives the pages
  * the call found from the program's account of it (src/engines/claude/web-search-hits.js, through search-count.js).
  * The count at the row's right opens and folds their list, and while the row is folded the sites they are on show
  * under it (media/claude-search-count.js). A call that lists no page shows what it gave the model in its box from the
  * start, without the search's own first line, its reminder to the model or its input (media/claude-web-search.js).
- * The sites a search keeps to or keeps off are a line under the row; chat.js wires them.
+ * A search's allowed and blocked sites are a line under the row; chat.js wires them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -114,7 +114,7 @@ test('a conversation opened again reads the same pages from its transcript', asy
   }
 });
 
-test('the sites under a folded row: the first three the pages are on, without www., that are names of sites', () => {
+test('the sites under a folded row: the first three different web sites the pages are on, without www.', () => {
   assert.deepEqual(SCT.sitesOf(HITS), ['ledger.example', 'docs.example.org', 'notes.example.net'], 'ledger.example once, though two pages are on it');
   assert.deepEqual(SCT.sitesOf([{ title: '', url: 'http://localhost:8080/x' }, { title: '', url: 'ftp://files.example/a' }, { title: '', url: 'https://a.example' }]), ['a.example'],
     'not a server without a dot in its name, nor an address that is not the web\'s');
@@ -177,10 +177,10 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   assert.equal(entry.outPre.textContent, TEXT, 'the output chat.js wrote is back');
   SCT.paintList(entry, { words: '5 results', opens: false, hits: HITS.slice(0, 5) }, {});
   assert.equal(shown(entry.outPre).length, 4);
-  assert.equal(entry.searchMore.textContent, '1 more result', 'five pages fold one');
+  assert.equal(entry.searchMore.textContent, '1 more result', 'with five pages one is folded');
   SCT.paintList(entry, { words: '4 results', opens: false, hits: HITS.slice(0, 4) }, {});
   assert.equal(shown(entry.outPre).length, 4);
-  assert.equal(entry.searchMore.hidden, true, 'four pages fold none');
+  assert.equal(entry.searchMore.hidden, true, 'with four pages none is folded');
   const odd = SCT.paintList(entry, { words: '1 result', opens: false, hits: [{ title: 'Odd', url: 'javascript:alert(1)' }] }, {});
   assert.equal(odd, undefined);
   assert.equal(entry.outPre.querySelector('.search-title').tagName, 'SPAN', 'an address that is not the web\'s is no link');
@@ -213,7 +213,7 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.shownText({ ...item, name: 'WebFetch' }, `Web search results for query: "${QUERY}"\nx`), `Web search results for query: "${QUERY}"\nx`, 'only a WebSearch');
 });
 
-test('the line of sites a search keeps to or keeps off, in the new look\'s words or the old one\'s', () => {
+test('the line of a search\'s allowed and blocked sites, in the new look\'s words or the old one\'s', () => {
   const input = JSON.stringify({ query: QUERY, allowed_domains: ['ledger.example', 'docs.example.org'], blocked_domains: 'spam.example' });
   assert.equal(WS.limitsOf(input, true), 'Only on ledger.example, docs.example.org \u00b7 Not on spam.example');
   assert.equal(WS.limitsOf(input, false), 'Allowed: ledger.example, docs.example.org \u00b7 Blocked: spam.example');

@@ -6,11 +6,11 @@
 /*
  * Tests for two parts of a Claude Code page's log, as the Claude Code panel's new look draws them:
  *
- *   - a subagent's own steps under the row of the Agent call that started it while the turn that waits for it runs
+ *   - a subagent's steps under its Agent call's row, while the turn waiting on the subagent runs
  *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): its words and its calls as rows on the
  *     log's line, none for a subagent in the background or for steps read back from a transcript (history.js marks
  *     them `replayed`, the view model keeps the mark on each step);
- *   - the names of the calls the panel draws no row of its own for, and the row of a call that moves the session into a
+ *   - the names the panel gives calls it has no dedicated row for, and the row of a call that moves the session into a
  *     worktree or out of it (media/claude-tool-names.js): "Enter worktree" and its words, its box open once the call
  *     ended, without the program's sentence after it moved the session.
  */
@@ -74,7 +74,7 @@ test('the steps of a subagent its call\'s row draws: those that came as it ran, 
   assert.equal(AS.steps(null, false), null);
 });
 
-test('paint() draws a row for each step under the call, keeps the row of a step that did not change, and hides the box once there is no step', () => {
+test('paint() draws, keeps and hides the rows of a subagent\'s steps', () => {
   const doc = fakeDoc();
   const entry = callRow(doc);
   const name = (tool) => TN.rowName(tool) || tool;
@@ -115,7 +115,7 @@ test('the sheet draws the steps on the log\'s line, hides them with the main con
     'the subagent\'s call row draws them, unless the agent map or its call says it runs in the background');
 });
 
-test('the view model marks the steps read back from a transcript, and keeps the words that come live after them out of those steps', () => {
+test('the view model marks the steps read back from a transcript', () => {
   const base = [{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'toolCall', id: 't1', name: 'Agent', input: { description: 'Look around' }, at: 1 },
     { type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', at: 1 }];
   const step = (event, replayed) => ({ type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', event, ...(replayed ? { replayed: true } : {}) });
@@ -165,7 +165,7 @@ test('a replay marks each of a subagent\'s steps read from its own transcript', 
   }
 });
 
-test('the panel\'s names for the rows of calls that have no row of their own: Enter worktree, Create task and the like', () => {
+test('the panel\'s names for calls with no dedicated row: Enter worktree, Create task and the like', () => {
   const cases = [['EnterWorktree', 'Enter worktree'], ['ExitWorktree', 'Exit worktree'], ['TaskCreate', 'Create task'], ['TaskUpdate', 'Update task'],
     ['TaskList', 'List tasks'], ['TaskGet', 'Read task'], ['SendMessage', 'Send message'], ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'],
     ['WaitForMcpServers', 'Wait for MCP servers'], ['propose_skills', 'Propose skills'], ['SubagentHandback', 'Send report'], ['RemoteTrigger', 'Remote trigger'],
@@ -191,7 +191,7 @@ test('a worktree call\'s row: its name and words, its other fields, its result w
     'its box opens once the call ended');
   assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'with no box of its input when it has no other field');
   assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/, 'the result it shows');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'its row marked for its box\'s look');
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'the row gets the worktree-row class');
   const WT = fs.readFileSync(path.join(MEDIA, 'claude-tool-names.css'), 'utf8');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'its OUT label for a screen reader only');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out pre \{[^}]*font-family: inherit;/, 'its result in the text\'s type');

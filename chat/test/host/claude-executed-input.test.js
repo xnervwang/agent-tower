@@ -34,7 +34,7 @@ test('a transcript\'s executedInput counts as changed input only for the sources
   assert.equal(M.transcriptResultMeta({ executedInput: { sources: ['plugin-hook'] } }), null, 'nothing else said, the record has no entry');
 });
 
-test('a replayed call is marked as having run with other input only when its record names a source the panel knows', async () => {
+test('which replayed calls are marked as having run with other input', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exec-input-'));
   try {
     const R = 'b7c1d2e3-f4a5-4b6c-8d7e-9f0a1b2c3d4e';

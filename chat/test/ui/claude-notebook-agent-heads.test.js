@@ -32,7 +32,7 @@ const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const ROWS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const T = 1700000000000;
 
-/* The row of a Claude Code NotebookEdit call with the given input, after the given result (no result while it runs). */
+/* The row of a Claude Code NotebookEdit call, after its result if one is given. */
 function notebookRow(input, result) {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   const events = [{ type: 'turnStart', turnId: 't1', at: T }, { type: 'toolCall', id: 'toolu_nb1', name: 'NotebookEdit', input, at: T + 1 }];
@@ -87,7 +87,7 @@ test('a deleted cell\'s row says Deleted, an emptied one\'s Empty cell, once the
   assert.match(PAGE, /else if \(own && own\.notebook && own\.notebook\.end && item\.state === 'done'\) entry\.state\.textContent = own\.notebook\.end;/);
 });
 
-test('the notebook\'s name is a link before the extension says the notebook is there', () => {
+test('the notebook\'s name is a link before the extension has checked that the notebook exists', () => {
   assert.equal(FL.linksAlways('Claude Code', 'NotebookEdit'), true);
   assert.equal(FL.linksAlways('Codex', 'NotebookEdit'), false);
   assert.equal(FL.tipOf('Claude Code', 'NotebookEdit', { path: '/w/a.ipynb' }, false), '', 'with no hover, as the panel\'s');
@@ -109,7 +109,7 @@ function fakeEntry() {
   return { el: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } }, bodyBox: body, diffBox, outBox, classes };
 }
 
-test('a failed NotebookEdit keeps the cell\'s lines under its failure\'s words', () => {
+test('a failed NotebookEdit keeps the cell\'s lines under its error', () => {
   const row = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
   assert.equal(row.state, 'error');
   assert.ok(row.change && row.change.rows.length === 1, 'the cell kept as its change');
@@ -127,11 +127,11 @@ test('the page names a NotebookEdit\'s row from its head', () => {
   assert.match(PAGE, /if \(item\.name === 'NotebookEdit' && NBR\) \{ const h = NBR\.head\(item\.input\); return \{ name: h\.name, summary: h\.words, notebook: h \}; \}/);
 });
 
-/* ---------- a subagent's call of a kind of its own ---------- */
+/* ---------- a subagent's call of a kind other than the default ---------- */
 
 const agentCall = (input, extra = {}) => ({ kind: 'tool', name: 'Agent', state: 'done', input: JSON.stringify(input), ...extra });
 
-test('a subagent of a kind of its own is named for it, "Explore agent"', () => {
+test('a subagent of a kind other than the default is named for its kind, "Explore agent"', () => {
   assert.equal(CLR.kindName(agentCall({ description: 'Find other slow readers', prompt: 'p', subagent_type: 'Explore' })), 'Explore\u00a0agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'Plan' })), 'Plan\u00a0agent');
   assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, whose input is an object');

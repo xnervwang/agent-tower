@@ -7,9 +7,8 @@
  * The second answer of a Claude Code question's card (media/claude-ask-always.js, wired in media/chat.js ccAskCard,
  * fill and answerAsk): a button after Submit answer, shown while the question waits and its request offers a grant,
  * "Yes, and don't ask again" for a grant that names nothing and the words of a request's second answer for one that
- * names rules, as the Claude Code panel's card has them. Pressing it sends the card's answers as they are, with
- * `always` and the place the grant goes to, without waiting for every question to be answered, as the panel's card
- * does.
+ * names rules. Pressing it sends the card's answers as they are, with `always` and the place the grant goes to, without
+ * waiting for every question to be answered, as the panel's card does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +28,7 @@ function mk(tag, cls, text) {
   e.toggleAttribute = (k, on) => { if (on) e.setAttribute(k, ''); else e.removeAttribute(k); return !!on; };
   return e;
 }
-/* A question card's answer row with its main button, as ccAskCard has it. */
+/* A question card's answer row with Submit answer and Cancel (chat.js ccAskCard). */
 function card() {
   const actions = mk('div', 'perm-actions');
   const submit = mk('button', 'primary q-submit', 'Submit answer');
@@ -41,7 +40,7 @@ const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], beh
 const named = grantOffer({ permission_suggestions: NAMED });
 const o = (kept = '') => ({ P, agent: 'Claude Code', kept });
 
-test('the button stands right after Submit answer, hidden until the card is filled, and presses only while shown', () => {
+test('the button comes right after Submit answer, stays hidden until the card is filled, and does nothing while hidden or disabled', () => {
   const entry = card();
   let pressed = 0;
   const b = AA.make(mk, entry, () => { pressed++; });
@@ -64,10 +63,10 @@ test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel
   assert.equal(b.hidden, false);
   assert.equal(b.textContent, "Yes, and don't ask again");
   assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, which gives the button a row of its own and takes that row from the questions\' box');
-  assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and it names no place to keep it in');
+  assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and sends no destination');
 });
 
-test('a grant that names rules says what it allows and where; the place is the one last chosen, if the grant offers it', () => {
+test('a grant that names rules says what it allows and where', () => {
   const entry = card();
   const b = AA.make(mk, entry, () => {});
   const item = { grant: named, decision: null };
@@ -125,7 +124,7 @@ test('the button sends the answers as they stand, with always and the place, and
   assert.equal(posted.length, 1, 'once sent it sends nothing more');
 });
 
-test('Submit answer still goes on to the next question first, and a card with no second answer sends nothing for it', () => {
+test('Submit answer keeps going question by question, and a card with no second answer sends nothing for it', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(undefined);

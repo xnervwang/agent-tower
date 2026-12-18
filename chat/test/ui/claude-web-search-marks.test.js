@@ -7,10 +7,11 @@
  * Tests for what a Claude Code WebSearch call's row reads from the program besides the result text, as the Claude Code
  * panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
  *   - a result not marked an error whose text ends on "Web search error: <code>" with no Links line is a failed call:
- *     its row is an error's, says Failed, and a subagent's call ends Failed; live and from the transcript;
+ *     its row is drawn as failed and says Failed, and a subagent's call that made it ends Failed, both live and from
+ *     the transcript;
  *   - the row lists no page where a plugin rewrote the result, where the call ran a query other than its input's, or
- *     where a plugin may have screened the result and its text does not carry the pages; live and from the transcript,
- *     whose account the panel reads as its own history reader keeps it;
+ *     where a plugin may have screened the result and its text does not carry the pages, both live and from the
+ *     transcript;
  *   - a first line in words other than the program's own is taken for the program's only when the query the account
  *     says the call ran is the input's query; a result the program marked an error is shown as it is.
  */
@@ -89,7 +90,7 @@ async function replayed({ input = { query: QUERY }, text = TEXT, isError = false
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
-/* A transcript's record as the program of `version` writes it. */
+/* The version a recent program writes on a transcript's record. */
 const NEW = { version: '2.1.346' };
 
 test('a search whose result is not an error but ends on the program\'s "Web search error: <code>" is a failed call, live', () => {
@@ -100,14 +101,14 @@ test('a search whose result is not an error but ends on the program\'s "Web sear
   assert.equal(row.failed, true);
   assert.equal(EF.failedWord(row, 'Claude Code'), 'Failed', 'and says Failed, as any failed call\'s row');
   assert.equal(WS.shownText(row, row.result), 'Web search error: unavailable', 'its box shows the error without the first line');
-  assert.equal(resultOf(live({ text: `${FAILED_TEXT}\n\nLinks: []`, account: FAILED_ACCOUNT })).failed, undefined, 'not one with a Links line after it');
+  assert.equal(resultOf(live({ text: `${FAILED_TEXT}\n\nLinks: []`, account: FAILED_ACCOUNT })).failed, undefined, 'not with a Links line after it');
   assert.equal(resultOf(live({ text: `Web search results for query: "${QUERY}"\n\nLinks: [{"title":"A","url":"https://a.example"}]\n\nWeb search error: unavailable` })).failed, undefined,
-    'nor one whose Links line comes before it');
-  assert.equal(resultOf(live({ text: `${FAILED_TEXT} now` })).failed, undefined, 'nor a line that goes on after the code');
-  assert.equal(resultOf(live({ text: `Web search results for query: "${QUERY}"\nWeb search error: unavailable` })).failed, undefined, 'nor one without the empty line before it');
-  assert.equal(resultOf(live({ text: TEXT })).failed, undefined, 'nor a search that found its pages');
+    'not with a Links line before it');
+  assert.equal(resultOf(live({ text: `${FAILED_TEXT} now` })).failed, undefined, 'not when the line goes on after the code');
+  assert.equal(resultOf(live({ text: `Web search results for query: "${QUERY}"\nWeb search error: unavailable` })).failed, undefined, 'not without the empty line before it');
+  assert.equal(resultOf(live({ text: TEXT })).failed, undefined, 'not for a search that found its pages');
   const marked = live({ text: FAILED_TEXT, isError: true, account: FAILED_ACCOUNT });
-  assert.equal(resultOf(marked).failed, undefined, 'a result the program marked an error needs no mark');
+  assert.equal(resultOf(marked).failed, undefined, 'a result the program already marked as an error is not marked failed');
   assert.equal(rowsOf(marked)[0].state, 'error');
   assert.equal(rowsOf(marked)[0].failed, undefined);
   /* The query is taken out of the text first: the program's line counts only outside it. */
@@ -145,7 +146,7 @@ test('while it runs, a row lists no page where a plugin rewrote the result or th
   assert.equal(countOf(live({ input: { query: 'harbour cranes' }, account: accountOf(QUERY), meta: [{ id: 'toolu_m1', input_changed: true }] })), null,
     'the call ran a query other than its input\'s');
   assert.equal(countOf(live({ meta: [{ id: 'toolu_m1', input_changed: true }] })), '2 results', 'its input changed, but not its query');
-  assert.equal(countOf(live({ input: { query: 'harbour cranes' }, account: accountOf(QUERY) })), '2 results', 'a query of other words with no change of input');
+  assert.equal(countOf(live({ input: { query: 'harbour cranes' }, account: accountOf(QUERY) })), '2 results', 'a different query with no change of input');
   assert.equal(countOf(live({ input: { query: 'quay \\u202Eflip' }, account: accountOf('quay \u202Eflip'), meta: [{ id: 'toolu_m1', input_changed: true }] })), '2 results',
     'a query with \\u202E written as an escape matches the account\'s query holding the character itself');
 });
@@ -171,7 +172,7 @@ test('opened again, the row reads the account as the panel\'s history reader kee
   assert.equal(countOf(await replayed({ text: BARE, extra: { ...NEW, toolResultScreened: false } })), '2 results', 'it says none did');
 });
 
-test('the query the first line may name is the one the account says the call ran, for the conversation\'s own calls', async () => {
+test('the query in the first line is the one the account says ran, for the conversation\'s own calls', async () => {
   const queryOf = (evs) => { const r = resultOf(evs) || childResultOf(evs); return r.display ? r.display.query : undefined; };
   assert.equal(queryOf(live()), QUERY, 'live');
   assert.equal(queryOf(live({ account: accountOf('harbour cranes') })), 'harbour cranes', 'the account\'s, not the input\'s');

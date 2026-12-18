@@ -31,7 +31,7 @@ test('a Read, an Edit and a Write name their file as a link before it is known t
       assert.equal(FL.linksAlways(agent, name), false, `${agent} ${String(name)}: linked once the file is known to be there`);
     }
   }
-  assert.equal(FL.linksAlways('Claude Code', 'NotebookEdit'), true, 'a NotebookEdit\'s notebook, as the panel links it');
+  assert.equal(FL.linksAlways('Claude Code', 'NotebookEdit'), true, 'a NotebookEdit\'s notebook is linked at once');
   assert.equal(FL.linksAlways('OpenCode', 'NotebookEdit'), false, 'which only Claude Code has');
   for (const name of ['Read', 'Edit', 'Write', 'read', 'edit', 'write']) assert.equal(FL.linksAlways('Codex', name), false, `Codex ${name}`);
 });

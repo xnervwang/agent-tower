@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Which failed calls' rows say Failed on a Claude Code page, as the Claude Code panel's new look marks them
+ * Which failed calls' rows say Failed on a Claude Code page, as the panel's new look marks them
  * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows have their own
- * word for how they ended, and none that the program refused or stopped. A failed Glob's, Grep's, Skill's, WebFetch's
- * or WebSearch's row shows the result alone, without the call's input, as the panel's card of one does; any other keeps
- * its input, and its result's OUT label with it (claude-edit-failure.css).
+ * word for how they ended, and none that the program refused or stopped. A failed Glob, Grep, Skill, WebFetch or
+ * WebSearch row shows the result alone, without the call's input, as the panel's card of one does; any other keeps its
+ * input, and its result's OUT label with it (claude-edit-failure.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ test('a failed call of any tool says Failed on a Claude Code page', () => {
   assert.equal(E.failedWord(call('Glob')), 'Failed', 'a Claude Code page is the default');
 });
 
-test('a command\'s, a question\'s, a plan\'s or a subagent\'s call gets no Failed', () => {
+test('a call whose row has its own end word gets no Failed', () => {
   /* A command's exit code, a question's and a plan's own rows, a subagent's own pill (claude-running-rows.js). */
   for (const name of ['Bash', 'PowerShell', 'TaskOutput', 'AskUserQuestion', 'ExitPlanMode', 'Agent', 'Task']) {
     assert.equal(E.failedWord(call(name), 'Claude Code'), '', name);
@@ -92,7 +92,7 @@ test('any other failed call keeps its input, and its row says so', () => {
     assert.equal(r.inBox.hidden, false, `${name}: its input stays`);
     assert.ok(r.classes.has('ef-with-input'), name);
   }
-  /* A call whose input another part of the page hid, as an MCP call's under Request, is not marked as showing it. */
+  /* A call whose input box another part of the page hid is not marked as showing its input. */
   const hid = row();
   hid.inBox.hidden = true;
   E.paint(hid, call('mcp__tracker__get_issue'), 'Claude Code');
@@ -109,7 +109,7 @@ test('a row painted again for a call that went through loses the failure marks',
   const g = row();
   E.paint(g, call('Glob', { state: 'done' }), 'Claude Code');
   assert.equal(g.inBox.hidden, false);
-  /* A row without an input box, as a Read's check gives it, is painted too. */
+  /* A row with no input box at all, such as the one a Read's check draws, is painted too. */
   const bare = row();
   delete bare.inBox;
   E.paint(bare, call('Read'), 'Claude Code');

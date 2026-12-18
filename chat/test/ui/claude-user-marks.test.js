@@ -6,7 +6,7 @@
 /*
  * Tests for the lists and fenced code of a message you typed (media/claude-user-marks.js, media/chat.js userWords and
  * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message, on every agent's
- * page, a list item's - or * is a dot and fenced code in a language the panel names, or none, is a filled block with
+ * page, a list item's - or * is a dot and fenced code with no language or one the panel names is a filled block with
  * that language at its top right, every character kept; the rest of the words, a command's words and one read by a
  * screen reader are drawn as typed.
  */
@@ -194,7 +194,7 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
     /width: calc\(100% - 26px\);/, 'room for the button beside a block that opens the message');
 });
 
-test("your words' first line leaves the panel's 20px at its right for Fork or rewind, the attachments' row in its place where it is shown", () => {
+test("the first line of your words keeps 20px free at its right for Fork or rewind, or the attachments' row does when it shows", () => {
   const OWN = 'body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
   const room = decls(`${OWN} > .user-att[hidden] + .fold > .fold-clip::before`);
   assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'an empty float, one line high, at the right of the first line');

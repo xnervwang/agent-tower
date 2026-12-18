@@ -116,10 +116,10 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.equal(v(`${KEPT} > .meta`, 'height'), 'var(--acts-height)', 'the time line is the row: as high as it');
   assert.equal(v(`${KEPT} > .meta`, 'line-height'), 'var(--acts-height)');
   assert.equal(v(`${KEPT} > .meta`, 'margin'), 'var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0',
-    'in the row\'s place under the words, the room under it, short of the buttons');
+    'the time line sits in the row\'s place under the words, with the room under it, and stops short of the buttons');
   assert.ok(!rules(ROOM).some(([sel, d]) => /> \.meta$/.test(sel) && /padding-left/.test(d)), 'the time line starts at the words\' edge, as every other row\'s time');
   assert.equal(v(`${ROW} > .reply-acts`, 'margin'), 'calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto',
-    'the buttons drawn back up onto the time line, which comes before them, at the row\'s right end, the same room under them');
+    'the buttons pulled up onto the time line\'s row, at its right end, with the same room under them');
   assert.equal(v(`${ROW} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons');
   assert.equal(v(`${ROW} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
   assert.equal(v(`${CC}.remark > .reply-acts`, 'display'), 'none', 'a remark, whose line is before its words, has none');

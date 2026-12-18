@@ -208,7 +208,7 @@ test('Show less\'s arrow points up and is not read out on every page, its words 
 
 /* ---------- the page ---------- */
 
-test('the page folds a whole output again with this Show less on every page, where no other fold draws one', () => {
+test('every agent\'s page folds a whole output back with this Show less', () => {
   assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too');
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');

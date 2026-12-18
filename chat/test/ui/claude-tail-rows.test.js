@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * Two parts of a Claude Code page's log that the Claude Code panel's new look lays out without empty room or a mark too
- * many:
+ * Two parts of a Claude Code page's log that the panel's new look lays out without empty room or a mark too many:
  *   the head of a call row whose words wrap (media/tool-file-row.css, media/claude-call-heads.css): the words are never
  *     wider than the row, so the parts that take no room, the arrow and an empty state (media/claude-row-look.css),
- *     stay on its first line instead of a line of their own that would add an empty line under the words
+ *     stay on its first line instead of adding an empty line under the words
  *   the caret after an Agent row's title (media/claude-sub-rows.css, media/claude-running-rows.css): a subagent's row
  *     draws only the caret in its title, not the prompt's caret after it, clear of the title's last letter, visible
  *     while the row is open as well as under the pointer
- * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn; of the six calls it draws, only the Web search row opens
- * a box once they have ended (media/claude-web-search.js), which that step leaves out of the room it compares.
+ * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn. Of the six calls it draws, only the Web search row
+ * opens a box once they have ended (media/claude-web-search.js), and that step does not count the box in the heights it
+ * compares.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,9 +34,9 @@ const CALL_HEADS = rulesOf(read('claude-call-heads.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const CHAT = rulesOf(read('chat.css'));
 
-test("a subagent's row has one caret, in its title, 2px clear of the last letter and visible while the row is open", () => {
+test("a subagent's row has one caret, in its title", () => {
   assert.equal(of(SUB, 'body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret').display, 'none',
-    "the prompt's caret after the title is not drawn on a subagent's row, which has the one in its title");
+    "the prompt's caret is not drawn on a subagent's row");
   const clear = 'body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary > .agent-caret.agent-caret';
   assert.equal(of(RUNNING, clear)['margin-left'], '2px', 'clear of the last letter');
   const prompt = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret';
@@ -55,7 +55,7 @@ test("a call row's words are never wider than the row, so its arrow and an empty
   assert.equal(lead['min-width'], '0');
   assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
   const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
-  assert.equal(run['max-width'], '100%', "a failed command's and an MCP call's words too");
+  assert.equal(run['max-width'], '100%', "the same for a failed command and an MCP call");
   /* What the words leave on their line: the head's gap before each part, less what each part takes. */
   const gap = parseFloat(of(CHAT, '.tool-head').gap);
   const chev = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .chev');

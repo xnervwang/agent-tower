@@ -283,7 +283,7 @@ test('Learn more about MCP and Add server while the servers load and when they c
   q.cl.openMcp();
   q.fill({ data: null, error: 'Claude Code is not running.' });
   assert.deepEqual([q.box().querySelector('.cl-dialog-head-slot').querySelectorAll('.cl-hook-add').length, q.box().querySelectorAll('.cl-link').map((a) => a.textContent)],
-    [0, ['Learn more about MCP']], 'a host that does not add servers: the link, and no Add server');
+    [0, ['Learn more about MCP']], 'a host that does not add servers shows no Add server');
 });
 
 /* ---------- a server's page ---------- */
@@ -618,7 +618,7 @@ test("the host reads the MCP servers dialog's servers alone, with what the dialo
   h.x.dispose(); o.x.dispose(); e.x.dispose();
 });
 
-test('a host that adds servers offers Add server when it could not read the servers, whichever call it read them with', async () => {
+test('a host that adds servers offers Add server when it could not read the servers', async () => {
   const answerOf = async (x, seq) => { x.onMessage({ type: 'claudeDialog', kind: 'status', page: 'mcp', seq }); await settle(); };
   const e = hostOf({ conv: { mcpServers: async () => ({ error: 'Unsupported: mcp_status' }) } });
   await answerOf(e.x, 1);
@@ -628,7 +628,7 @@ test('a host that adds servers offers Add server when it could not read the serv
   assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(t.posted.find((m) => m.type === 'claudeDialog')), { error: 'Claude Code exited.', mcpAdd: true });
   const s = hostOf({ conv: { statusInfo: async () => { throw new Error('Unsupported: get_status'); } } });
   await answerOf(s.x, 3);
-  assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(s.posted.find((m) => m.type === 'claudeDialog')), { error: 'Unsupported: get_status', mcpAdd: true }, 'through the Status dialog\'s reading too');
+  assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(s.posted.find((m) => m.type === 'claudeDialog')), { error: 'Unsupported: get_status', mcpAdd: true }, 'also when the host reads them through get_status');
   const s2 = hostOf({ conv: { statusInfo: async () => { throw new Error('Unsupported: get_status'); } } });
   s2.x.onMessage({ type: 'claudeDialog', kind: 'status', seq: 4 });
   await settle();

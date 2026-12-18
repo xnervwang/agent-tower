@@ -38,8 +38,8 @@ class TabInputCustom { constructor(uri, viewType) { this.uri = uri; this.viewTyp
  * focus unless it preserves the focus; _workbench.diff takes the group's column less one (-1 the active group) and
  * makes the group the active one with activation 1 alone, the focus kept as it says; a focusNthEditorGroup command
  * makes that group the active one with the focus. `workbench` false: _workbench.diff is unknown. `backWhileOpening`:
- * VS Code gives the conversation's group the active place back once, while _workbench.diff has opened the diff but
- * before its answer comes in, so that the page's view state changes before the caller hears that the diff opened.
+ * VS Code gives the conversation's group the active place back once, between _workbench.diff opening the diff and the
+ * command returning, so the page's view state changes before the caller learns that the diff opened.
  */
 function editorArea(vscode, panel, { sidebar = false, files = 1, workbench = true, backWhileOpening = false } = {}) {
   const groups = [];
@@ -197,7 +197,7 @@ test('should VS Code give the conversation\'s group the active place back a mome
   } finally { c.chat.dispose(); }
 });
 
-test('if VS Code gives the conversation\'s group the active place back after the diff opens but before the open call returns, the diff\'s group is made the active one again', async () => {
+test('if VS Code gives the conversation\'s group the active place back while the diff opens, the diff\'s group is made the active one again', async () => {
   const c = open({ files: 1, backWhileOpening: true });
   try {
     c.ask('k3m6', '/w/file0.txt');

@@ -233,7 +233,7 @@ test("the line under the title and the rows' second lines are in the dialog's qu
   assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
 });
 
-test("an OpenCode page's background tasks under Work left running stand in the column of this conversation's row", () => {
+test("on an OpenCode page, the background tasks under Work left running line up with this conversation's row", () => {
   /* The page draws them as rows (taskRow) in a section of its own with its heading, which the Claude Code page's line
      (plainHead, map-tasks) does not replace. */
   assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/);

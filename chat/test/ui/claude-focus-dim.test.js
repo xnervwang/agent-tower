@@ -23,7 +23,7 @@ const P = 'body:not([data-agent="Codex"])';
 test("the Focus view button's glyph is at 0.6 opacity while Focus view is off and at full opacity while it is on", () => {
   const DIM = `${P} #focusBtn:not([aria-pressed="true"]) > svg`;
   assert.deepEqual(css.of(RULES, DIM), { opacity: '0.6' });
-  /* Nothing else sets an opacity on the button or in it, on a page other than Codex's. */
+  /* No other rule outside a Codex page sets an opacity on the button or anything in it. */
   for (const r of [...RULES, ...css.rulesOf(CHAT_CSS)]) if (/#focusBtn/.test(r.selector) && 'opacity' in r.decl && !r.selector.startsWith('body[data-agent="Codex"]')) {
     assert.equal(r.selector, DIM);
   }
@@ -33,8 +33,7 @@ test("the Focus view button's glyph is at 0.6 opacity while Focus view is off an
 
 test('the Focus view button itself is not dimmed, so that its focus ring and hover fill keep their full strength', () => {
   const MEDIA = path.join(ROOT, 'media');
-  /* No sheet the page loads sets an opacity on the button itself, only on what is in it (a Codex page aside, whose
-     own row keeps its own look). */
+  /* No sheet the page loads dims the button itself. */
   for (const f of fs.readdirSync(MEDIA).filter((x) => x.endsWith('.css'))) {
     for (const r of css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'))) {
       if (!('opacity' in r.decl) || r.selector.startsWith('body[data-agent="Codex"]')) continue;

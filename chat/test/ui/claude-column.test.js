@@ -152,7 +152,7 @@ test('in the pages between 1312 and 1370 pixels, whose margin is wider than 16px
 
 /* ---- the rail beside the scrollbar and over an open request (rail-over.js) ---- */
 
-/* The declarations the sheet gives exactly `selector`, a later rule winning over an earlier one. */
+/* The declarations the sheet gives exactly `selector`. */
 function declsAll(selector) {
   const found = SHEET_RULES.filter((x) => x.selectors.includes(selector));
   assert.ok(found.length, `a rule for ${selector}`);
@@ -174,7 +174,7 @@ test('the rail stands at the scrollbar\'s left, so that it covers no part of the
   }
 });
 
-test('with room for it the rail ends 4px over the topmost open request; with no request it stays where chat.css puts it', () => {
+test('the rail\'s place over the topmost open request, and without one', () => {
   const top = declsAll(`${PAGE} #rail`).top;
   assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail reads where the topmost request starts');
   const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });

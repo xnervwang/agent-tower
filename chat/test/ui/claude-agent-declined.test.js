@@ -48,7 +48,7 @@ function fakeDoc() {
   return doc;
 }
 
-/* A subagent call's row as chat.js makes it: its head with its name, its title and the word that says how the call ended. */
+/* A subagent call's row as chat.js makes it: its head with the name, the title and the state word. */
 function row(word) {
   const doc = fakeDoc();
   const el = doc.createElement('div');
@@ -61,7 +61,7 @@ function row(word) {
   el.append(head);
   return { el, head, name, summary, state };
 }
-/* The words at the right of the row's head: its own, then those paintAgent() adds where they show. */
+/* The shown words at the right of the row's head: the row's own state word, then those paintAgent() adds. */
 const words = (r) => r.head.childNodes.slice(2).filter((n) => !n.hidden && n.textContent).map((n) => n.textContent);
 const child = (status) => ({ childId: 'toolu_1', title: 'Check the other readers', status, since: 1000, ended: 5000 });
 
@@ -70,7 +70,7 @@ test('the row of a call the user declined says Declined alone, and opens no suba
   CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Check the other readers', child: child('stopped') }, { said: 'Declined', show: () => {} });
   assert.deepEqual(words(r), ['Declined']);
   assert.ok(r.el.classList.contains('agent-declined'));
-  assert.ok(r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'and no transcript icon, as there is no transcript');
+  assert.ok(r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'and no transcript icon');
   assert.equal(CR.agentEnd(child('failed'), false, false, 'Declined'), null, 'and no Failed, though the engine says the subagent failed');
 });
 
@@ -94,7 +94,7 @@ test('a call whose subagent failed says Failed, and one that went through shows 
   assert.ok(!r.el.classList.contains('agent-declined') && !r.el.classList.contains('agent-said'), 'a row painted again loses the marks');
 });
 
-test('the declined row hides its subagent box, and chat.js gives the row its own word', () => {
+test('the sheet hides a declined row\'s subagent box, and chat.js passes the row its state word', () => {
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-declined > \.child \{\n\s*display: none;\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-said > \.tool-head > \.agent-report \{\n\s*order: 5;\n\}/,
     'where the row says how its call ended, its icon comes after that word, which chat.css orders at the head\'s right');

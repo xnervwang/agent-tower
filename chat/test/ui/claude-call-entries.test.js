@@ -160,7 +160,7 @@ test('the page writes the count at the row\'s right of a done Grep or Glob on a 
   assert.match(PAGE, /if \(typeof SCT !== 'undefined' && SCT\) SCT\.mark\(entry\.state, opensWords \? null : entry\.countEnd\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/, 'the state words open their part');
   assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: partTitle\(item\.name, part, engine\), text, wraps: partWraps\(\{ tool: item\.name, part, text \}\), named: true \}\)/,
-    'in a tab labelled "Grep output" or "Glob output" alone, as the panel labels it (open-content.js partTitle, named)');
+    'in a tab labelled "Grep output" or "Glob output" alone (open-content.js partTitle, named)');
 });
 
 /* ---------- a NotebookEdit's row ---------- */
