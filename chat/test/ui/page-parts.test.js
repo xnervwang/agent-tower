@@ -36,7 +36,7 @@ test('each part has a setting, on by default, and the extension tells every page
   const listed = /const PAGE_PARTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(INDEX);
   assert.ok(listed, 'chat/index.js lists them');
   assert.deepEqual(listed[1].match(/'([A-Za-z]+)'/g).map((s) => s.slice(1, -1)), PARTS);
-  assert.match(INDEX, /else if \(\[\.\.\.PAGE_PARTS, 'codex\.contextMeter', 'spinnerVerbs', 'transcriptWidth'\]\.some\(\(k\) => e\.affectsConfiguration\(`\$\{brand\.prefix\}\.\$\{k\}`\)\)\) for \(const c of chats\) c\.postView\(\);/);
+  assert.match(INDEX, /else if \(\[\.\.\.PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'\]\.some\(\(k\) => e\.affectsConfiguration\(`\$\{brand\.prefix\}\.\$\{k\}`\)\)\) for \(const c of chats\) c\.postView\(\);/);
 });
 
 test('the panel names the parts turned off with the view, and drops what is not a name', async () => {
