@@ -643,6 +643,7 @@ const SCRIPTS = Object.freeze([
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
   ['media', 'composer-fit.js'],
+  ['media', 'pick-room.js'],
 ].map(Object.freeze));
 
 /* The two files the package makes of them, in FOLDERS.bundle. */
