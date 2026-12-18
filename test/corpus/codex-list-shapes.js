@@ -16,7 +16,8 @@
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
  *   orphan    a sub-agent of the first folder whose conversation is not there
  *
- * write({ codexHome, folders: [first, second], many, other, syncReads, start }) writes them and returns their ids;
+ * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) writes them and returns their ids,
+ * the first folder's from `start` and the second folder's from `otherAt` (by default after the first folder's);
  * orphan({ codexHome, folder, at }) writes one sub-agent whose conversation is not there, for generate.js, the shape
  * subagent-orphan of its manifest.
  * Each file's modification time is the time of its last line, as Codex leaves it.
@@ -51,7 +52,7 @@ function rollout(codexHome, { id, cwd, at, source, words }) {
 
 const spawned = (parent, nickname) => ({ subagent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_nickname: nickname, agent_role: null } } });
 
-function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, start = Date.UTC(2026, 11, 1, 9) }) {
+function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, start = Date.UTC(2026, 11, 1, 9), otherAt = start + (101 + many) * MINUTE }) {
   const [first, second] = folders;
   const out = { many: [], held: [], other: [], parent: idOf(3, 1), kid: idOf(3, 2), orphan: idOf(3, 3), missingParent: idOf(3, 9) };
   /* The sub-agents and their conversation, older than `many`. */
@@ -65,10 +66,10 @@ function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, star
     out.many.push(id);
   }
   out.held = out.many.slice(0, Math.max(0, many - syncReads));
-  /* `other` of the second folder, newer than all of them. */
+  /* `other` of the second folder, newer than all of them: the first at `otherAt`, a minute apart. */
   for (let n = 1; n <= other; n++) {
     const id = idOf(2, n);
-    rollout(codexHome, { id, cwd: second, at: start + (100 + many + n) * MINUTE, source: 'vscode', words: `Look into issue ${n} of the second folder.` });
+    rollout(codexHome, { id, cwd: second, at: otherAt + (n - 1) * MINUTE, source: 'vscode', words: `Look into issue ${n} of the second folder.` });
     out.other.push(id);
   }
   return out;

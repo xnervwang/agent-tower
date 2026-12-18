@@ -13,8 +13,9 @@
  * off), and background runs and sub-agents are shown (agentTower.sessions.hideBackground off).
  *
  *   rows not read yet    the conversations of the window's folder past the newest the list reads before it answers are
- *                        listed while their reading is kept back, with no dot and with the time and place they have once
- *                        read; once it goes on, the list reads again
+ *                        listed while their reading is kept back, with no dot, the place they have once read and the
+ *                        time Codex last wrote them (a few minutes at most from the one they have once read); once it
+ *                        goes on, the list reads again
  *   other folders        the newest conversations of the machine, other folders', which Codex gives with the
  *                        window's, are read for nothing more: every request about one conversation is about a row the
  *                        window lists, and none of them is listed
@@ -79,7 +80,9 @@ async function run(t) {
      could reach beyond it): a model provider on 127.0.0.1, which the step never asks, and analytics, the metrics
      exporter and the plugins feature off. */
   require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
-  const made = shapes.write({ codexHome, folders: [folderA, folderB], syncReads: SYNC_READS });
+  /* The second folder's conversations in the last half hour, so that they stay the newest of the machine whatever the
+     corpus holds; the first folder's on a day of their own, whose times do not tick over while the step runs. */
+  const made = shapes.write({ codexHome, folders: [folderA, folderB], syncReads: SYNC_READS, otherAt: Date.now() - 32 * 60000 });
   const log = path.join(t.out, 'corpus-cx-list-requests.jsonl');
   const gate = path.join(root, 'corpus-cx-list-gate');
   const requests = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
@@ -116,6 +119,16 @@ async function run(t) {
     /* Each held row's time, and the held rows in the order the list has them. */
     const heldView = (rs) => { const m = byId(rs); return { times: heldNow.map((x) => (m.get(x) || {}).time), order: rs.map((r) => r.id).filter((x) => heldNow.includes(x)) }; };
     seen.held = { ids: heldNow, before: heldView(whileHeld), rows: heldNow.map((x) => shown.get(x)) };
+    /* Each held row's last activity as its hover gives it, to the minute. */
+    const lastActive = async (id) => {
+      await rowAt(id).hover().catch(() => {});
+      const x = await until(async () => { const h = await list.hover().catch(() => ''); return h.includes(id) ? h : null; }, 5000);
+      const m = /Last active (\d{4}-\d\d-\d\d \d\d:\d\d)/.exec(x || '');
+      return m ? m[1] : '';
+    };
+    const lastBefore = {};
+    for (const x of heldNow) lastBefore[x] = await lastActive(x);
+    await list.away();
     check(heldNow.length > 0 && heldNow.every((x) => shown.has(x) && !shown.get(x).dot),
       'corpus-cx-list: the list gives the rows whose turns it reads after it answers while that reading is kept back, with no dot', seen.held);
     const releasedAt = Date.now();
@@ -132,8 +145,21 @@ async function run(t) {
     check(!!again, 'corpus-cx-list: once that reading goes on, the list reads Codex again', { since: releasedAt, again });
     const afterRead = await waitRows((r) => { const v = heldView(r); return v.times.every((x, k) => x === seen.held.before.times[k]) ? r : null; }, 30000) || await rows();
     seen.held.after = heldView(afterRead);
-    check(JSON.stringify(seen.held.after) === JSON.stringify(seen.held.before),
-      'corpus-cx-list: while not read, those rows have the time and the place they have once read', seen.held);
+    /* Unread, a row has the time Codex last wrote it; read, the time of its last turn. The two differ by what Codex
+       wrote after the last message (an interrupted turn's end, say), which shows only where it crosses a unit of the
+       list's time: such a row's last activity, to the minute, moves by no more than LAG_MS. */
+    const LAG_MS = 5 * 60000;
+    const minuteOf = (s) => (s ? Date.parse(s.replace(' ', 'T') + ':00') : NaN);
+    seen.held.shifted = [];
+    for (const [k, x] of heldNow.entries()) {
+      if (seen.held.after.times[k] === seen.held.before.times[k]) continue;
+      const after = await lastActive(x);
+      seen.held.shifted.push({ id: x, before: [seen.held.before.times[k], lastBefore[x]], after: [seen.held.after.times[k], after] });
+    }
+    await list.away();
+    const lagOk = seen.held.shifted.every((s) => Math.abs(minuteOf(s.before[1]) - minuteOf(s.after[1])) <= LAG_MS);
+    check(JSON.stringify(seen.held.after.order) === JSON.stringify(seen.held.before.order) && seen.held.after.times.every(Boolean) && lagOk,
+      'corpus-cx-list: while not read, those rows have the place they have once read, and the time Codex last wrote them, which moves by a few minutes at most once read', seen.held);
 
     /* ── other folders ── */
     const listedNow = await rows();
