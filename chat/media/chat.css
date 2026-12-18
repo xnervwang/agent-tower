@@ -9969,6 +9969,16 @@ body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
 body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
   white-space: nowrap;
 }
+/* The time line lies over the room where the reply's Copy and Bookmark are drawn back up onto it (claude-reply-room.css,
+   codex-timeline.css), and its fading makes it a layer of its own over them: on every agent's page it lets the pointer
+   through to them, its own parts keeping it, so that a click lands on the button under it at any width and the
+   figures keep their hover. */
+body .msg.reply.tl > .meta {
+  pointer-events: none;
+}
+body .msg.reply.tl > .meta * {
+  pointer-events: auto;
+}
 /* In a narrow log, on every agent's page, the time line keeps the time, the turn's duration and the share of the
    context, each whole: the cost and the model are left out, with the "·" before each, rather than cut short with an
    ellipsis, and the figures' hover names them all (chat.js, the figures' title). A reply's figures over its call row

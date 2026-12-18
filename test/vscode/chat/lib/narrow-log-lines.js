@@ -15,6 +15,8 @@
  * wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each whole. The
  * time line under the reply, one line, keeps the time, the turn's duration and the context share, each whole and with
  * no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures names them.
+ * The reply's Copy and Bookmark, which lie on the time line's row, take the pointer at their centres, the line letting
+ * it through to them, there and again with the editor beside the chat closed and the chat as wide as the window.
  */
 const path = require('path');
 const fs = require('fs');
@@ -54,6 +56,19 @@ function viewFor(engine) {
     { type: 'userMessage', text: NOTICE, synthetic: true, at: t0 + 20000 },
   ];
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 21000));
+}
+
+/* In the page: the buttons under the log's last reply that has them, each with what the pointer meets at its centre
+   and whether that is the button itself (or a part of it). */
+function actsHit() {
+  const log = document.getElementById('log');
+  const reply = [...log.querySelectorAll('.msg.reply.tl')].filter((r) => r.querySelector(':scope > .reply-acts > .reply-act')).pop();
+  if (!reply) return [];
+  return [...reply.querySelectorAll(':scope > .reply-acts > .reply-act')].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).display !== 'none').map((b) => {
+    const r = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { button: b.classList[1] || b.className, hit: hit ? `${hit.tagName.toLowerCase()}.${String(hit.className || '').split(' ').join('.')}` : null, self: !!hit && b.contains(hit) };
+  });
 }
 
 /* In the page: the log's column, whether the log scrolls sideways, its notice lines and its thinking rows, each with
@@ -101,7 +116,8 @@ function narrowLog() {
      rows (chat.js scheduleSide, media/codex-timeline.js paintTimeline); the time that pass puts under the reply says
      it has run. Other pages have no such pass. */
   const painted = document.body.dataset.agent !== 'Codex' || !!log.querySelector('.cx-reply-time');
-  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, painted, sys, think, calls, reply };
+  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, painted, sys, think, calls, reply,
+    acts: actsHit() };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -185,12 +201,18 @@ async function run(t) {
     check(!!tail && !tail.cut && /ctx \d+%/.test(tail.words) && !/cost |opus|gpt-|claude/.test(tail.words) && tail.parts.every((c) => !/\b(cost|modelName)\b/.test(c))
       && /Model: /.test(tail.tip) && /Context: /.test(tail.tip),
       `on the ${p.agent} page the time line under the reply keeps its time, the duration and the context share, with no ellipsis, the cost and the model left out of it and named in its figures' hover`, tail);
+    const hits = (a) => Array.isArray(a) && a.some((x) => x.button === 'reply-copy') && a.some((x) => x.button === 'reply-mark') && a.every((x) => x.self);
+    check(!!s && hits(s.acts), `on the ${p.agent} page the reply's Copy and Bookmark take the pointer at their centres in the narrow log: the time line over their row lets it through to them`, s && s.acts);
     check(!!s && !s.sideways, `the ${p.agent} page's log does not scroll sideways`, s && { sideways: s.sideways });
     check(!!s && s.under === 0, `the ${p.agent} page's log has no scrollbar under it to take its height`, s && { under: s.under });
     await putAway();
     await page.mouse.move(2, 450);
     await p.take({ features: ['narrow log lines'], part: EDITOR, expect: p.expect });
     await closeFile();
+    /* The editor beside the chat closed: the chat is as wide as the window. */
+    chat = await find();
+    const wideActs = chat ? await until(async () => { const a = await chat.evaluate(actsHit).catch(() => null); return hits(a) ? a : null; }, 5000) || await chat.evaluate(actsHit).catch(() => null) : null;
+    check(hits(wideActs), `on the ${p.agent} page, as wide as the window, the reply's Copy and Bookmark take the pointer at their centres too`, wideActs);
     await opened.done();
   }
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

@@ -191,3 +191,9 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
     assert.ok(src.includes('...planOffer.offerValues(vscode)') && src.includes('planOffer.affectsOffer(e)'), `${f} writes them and rewrites them as they change`);
   }
 });
+
+test("a reply's time line lets the pointer through to the Copy and Bookmark drawn back up onto its row, on every page, its own parts keeping it for their hover", () => {
+  assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*pointer-events: none;\n\}\nbody \.msg\.reply\.tl > \.meta \* \{\n\s*pointer-events: auto;\n\}/);
+  /* The line fades, which makes it a layer over the buttons, and it starts after the buttons' room. */
+  assert.match(CSS, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*opacity: var\(--at-stamp-opacity\);/);
+});
