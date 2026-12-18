@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Whether the work plan runs in Codex, as Codex Plus counts it before its source lists 'supervise' and 'setModel' or
+ * Whether the work plan runs in Codex, as checked before a Codex source lists 'supervise' and 'setModel' or
  * gives a plan's path. A window takes the plugin's settings values from its own settings (src/engines/codex/plugin.js
  * settingsValues); the conversation host, which reads no settings, from the config.json a window writes for the hooks
  * (valuesIn). Their `enabled` false or `unloaded` true turns the plan off.

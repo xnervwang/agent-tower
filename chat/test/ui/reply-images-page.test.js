@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * How the chat page draws an image a reply gives (media/chat.js, media/chat.css), as Claude Code Plus draws one: the
+ * How the chat page draws an image a reply gives (media/chat.js, media/chat.css): the
  * image itself once the extension has read it; in its place while it loads and when it cannot be shown, a box saying so
  * above the image's path; a box saying it did not load when the extension does not answer; a web image as a link.
  */
@@ -22,7 +22,7 @@ const rule = (sel) => {
   return CSS.slice(at, CSS.indexOf('}', at));
 };
 
-test('a loading image and one that cannot be shown get Claude Code Plus\'s box: what happens, then the path', () => {
+test('a loading image and one that cannot be shown get a box: what happens, then the path', () => {
   assert.match(PAGE, /const IMAGE_LOADING = 'Loading the image…';/);
   assert.match(PAGE, /const IMAGE_LATE = 'The image did not load\. Reopen the conversation to show it\.';/);
   assert.match(PAGE, /box\.append\(el\('span', 'image-note-text', text\)\);\n\s*if \(src\) box\.append\(el\('span', 'image-note-path', src\)\);/);

@@ -7,8 +7,9 @@
  * The header of a Claude Code or OpenCode conversation in a tab, as the Claude Code panel's new look has it
  * (src/ui/claude-page-head.js, media/claude-page-head.js and .css): the title is a button that renames the
  * conversation, "Untitled" before it has one, with a pencil after it under the pointer and with the keyboard's focus;
- * Bookmarks, Session history and New session are 28px squares 2px apart with marks drawn in lines. A Codex page
- * keeps its header (page-frame.test.js).
+ * Bookmarks is a 28px square with its mark drawn in lines, and the header has no button for the folder's other
+ * conversations or for a new one (the conversation list and the tab's title bar have those). A Codex page keeps its
+ * header (page-frame.test.js).
  *
  * The title button is made on the stand-in DOM of home-dom.js; chat.js and chat/index.js are read for how the page
  * and the host use it.
@@ -39,17 +40,19 @@ function pageOf(engine) {
   return html;
 }
 
-test('a Claude Code page in a tab has the panel\'s header: the title button, then Bookmarks, Session history and New session', () => {
+test('a Claude Code page in a tab has the panel\'s header: the title button, then Bookmarks alone', () => {
   const html = pageOf('claude');
   assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
     'first on the page, the title a button, "Untitled" before the conversation has a title');
   const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)" aria-label="([^"]+)"><svg class="head-mark" viewBox="([^"]+)"/g)].map((m) => [m[1], m[2], m[3], m[4]]);
-  assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'Bookmarks', '2 2 16 16'], ['headHistory', 'Session history', 'Session history', '0 0 16 16'], ['headNew', 'New session', 'New session', '0 0 16 16']]);
+  assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'Bookmarks', '2 2 16 16']], 'no Session history or New session: the conversation list and the tab\'s title bar have those');
+  assert.doesNotMatch(html, /id="headHistory"|id="headNew"|title="Session history"|title="New session"/);
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
   const codex = pageOf('codex');
   assert.match(codex, /<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/, "a Codex page's header has the title button and the same buttons too");
+  assert.equal(codex.slice(codex.indexOf('<div class="page-acts">'), codex.indexOf('</header>')), html.slice(html.indexOf('<div class="page-acts">'), html.indexOf('</header>')), 'Bookmarks alone on a Codex page too');
   assert.doesNotMatch(codex, /title="Open another conversation of this folder"/);
   assert.match(CSS, /\nbody\[data-agent\] #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/, "its title's words start where the title button's words do");
 });
@@ -63,7 +66,7 @@ test('an OpenCode page in a tab has the Claude Code page\'s header: the title bu
   assert.doesNotMatch(header(html), /codicon|Open another conversation|page-title/);
 });
 
-test('the header is 35px high with the buttons 3px from its top, 2px apart, as large as the words make them', () => {
+test('the header is 35px high with its buttons 3px from its top, 2px apart, as large as the words make them', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const h = rule('body[data-agent] #pageHead.cc-head');
   for (const decl of ['--cc-head-button: max(28px, round(var(--vscode-chat-font-size, 13px) * 1.1 + 6px, 2px));',
@@ -192,14 +195,12 @@ test('the page wires the title button to /rename with the title, and the host re
 });
 
 test('the header\'s marks are the drawings of the Claude Code panel\'s new look', () => {
-  /* The bookmark is drawn on the 20px grid and shown through a 16px square at 2,2; the clock and the plus are drawn on
-     the 16px grid. */
+  /* The bookmark is drawn on the 20px grid and shown through a 16px square at 2,2; the pencil is drawn on the 16px
+     grid. The header draws no other mark. */
   assert.match(head.MARKS.bookmark, /class="mark-line" d="M12\.175 3\.625L7\.825 3\.625C6\.705 3\.625 /);
   assert.match(head.MARKS.bookmark, /class="mark-fill" d="M4\.625 6\.825L4\.625 14\.27C/);
   assert.equal(head.VIEWS.bookmark, '2 2 16 16');
-  assert.deepEqual([...head.MARKS.history.matchAll(/d="([^"]+)"/g)].map((m) => m[1].split(' ').slice(0, 2).join(' ')),
-    ['M1.836 6.38C2.587', 'M1.625 3.375L1.625', 'M8 4.625L8']);
-  assert.match(head.MARKS.add, /d="M8 2\.625L8 13\.375M2\.625 8L13\.375 8"/);
+  assert.deepEqual(Object.keys(head.MARKS), ['bookmark']);
   const html = pageOf('claude');
   assert.match(html, /<svg class="title-edit" viewBox="0 0 16 16"[^>]*><path fill="none" d="M5\.915 12\.52L3\.825 13\.18C/, 'the rename pencil');
   /* The auto mode's mark in the mode pill: a ring of radius 6.375 around the panel's A. */

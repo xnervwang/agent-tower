@@ -29,7 +29,7 @@ const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, backgroun
 const sub = (o = {}) => ({ key: 'subagent:0:t1', kind: 'subagent', id: 't1', title: 'Sleep then report', startMs: 1000, ...o });
 const task = (o = {}) => ({ key: 'command:4242:b1', kind: 'command', id: 'b1', pid: 4242, command: 'Sleep 400 seconds then echo', startMs: 1000, stop: 'engine', ...o });
 
-test("a Claude Code conversation's pill says Claude Code's count first, then Claude Code Plus's kinds", () => {
+test("a Claude Code conversation's pill says Claude Code's count first, then the other kinds", () => {
   const bg = { key: 'session:0:a1c0ffee', kind: 'session', state: 'working', ended: false };
   /* A subagent at work, with its own background sleep and the conversation's: the agents lead, the tasks come after the timers. */
   assert.equal(D.pillWords(map({ subagents: [sub()], background: [task(), task({ key: 'command:1:b2' })], detached: [{}], scheduled: [{}], sessions: [bg] })),

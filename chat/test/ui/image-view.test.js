@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for the larger view of a reply's image. On a Codex page, as Codex's own page has it beside what Claude Code
- * Plus's has: any image opens, also one drawn at its own size; Download image saves it where the user picks; - and +
+ * Tests for the larger view of a reply's image. On a Codex page, as Codex's own page has it beside what the other
+ * pages have: any image opens, also one drawn at its own size; Download image saves it where the user picks; - and +
  * step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the arrow keys) go
- * through the images of its reply. On a Claude Code or OpenCode page it is Claude Code Plus's: an image drawn smaller
+ * through the images of its reply. On a Claude Code or OpenCode page it is simpler: an image drawn smaller
  * than it is opens, alone, on black. Esc or a click anywhere else closes it.
  */
 const test = require('node:test');
@@ -68,7 +68,7 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
     'a Codex page has no zoom keys, as Codex\'s own (codex-messages.js), and the other pages\' view has no zoom');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'saveImage', dataUrl, name: P\.imageFileName\(img\.dataset\.src \|\| img\.getAttribute\('src'\), dataUrl\) \}\);/);
   assert.match(PAGE, /put\(imageView\.pct, now > 0 \? `\$\{Math\.round\(now \* 100\)\}%` : ''\);/, 'the zoom in percent of its own size');
-  assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button, as Claude Code Plus has none');
+  assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button');
 });
 
 test('on every agent\'s page an image drawn smaller opens larger, as the Claude Code panel opens it; on a Claude Code or OpenCode page alone on black', () => {
@@ -130,7 +130,7 @@ test('an image a page cannot show says why on every agent\'s page, a Codex page\
   assert.match(PAGE, /else img\.replaceWith\(imageNote\(src, got\.reason\)\);/);
   assert.ok(!CSS.includes('.image-blank'), 'no grey block');
   const { MAX_BYTES, CODEX_MAX_BYTES, loadImage } = require('../../src/host/reply-images');
-  assert.equal(MAX_BYTES, 8 * 1024 * 1024, "Claude Code Plus's limit for the other pages");
+  assert.equal(MAX_BYTES, 8 * 1024 * 1024, "the limit for the other pages");
   assert.equal(CODEX_MAX_BYTES, 32 * 1024 * 1024);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-image-size-'));
   try {

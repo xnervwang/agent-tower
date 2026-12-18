@@ -50,7 +50,7 @@ test('in the narrow box a shown pill leaves the buttons\' line for a line under 
   assert.ok(Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')) > ring, 'wider, after the ring on the line under the row');
 });
 
-test('the map that holds only a goal, blocked or paused, dots its pill grey, as Codex Plus does', () => {
+test('the map that holds only a goal, blocked or paused, dots its pill grey', () => {
   for (const status of ['blocked', 'paused', 'active']) {
     const map = { type: 'agentMap', shown: true, me: { title: 't', dot: 'stopped' }, goal: { status }, background: [], detached: [], runs: [], subagents: [], wakeups: [] };
     assert.equal(C.mapDot(map, 0, 0, 'Codex'), 'idle', status);

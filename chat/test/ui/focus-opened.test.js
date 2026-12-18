@@ -5,7 +5,7 @@
 'use strict';
 /*
  * With Focus view on and tool calls opened from its lines, the Focus button's arrows point away and its click folds
- * those calls again while Focus view stays on, as Claude Code Plus's button does (chat.js paintFocus).
+ * those calls again while Focus view stays on (chat.js paintFocus).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'
 
 test('the button marks opened calls and says what a click does then', () => {
   assert.match(PAGE, /const opened = view\.focus && focusOpen\.size > 0;[\s\S]{0,200}focusBtn\.classList\.toggle\('opened', opened\);/);
-  assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';/, "in Claude Code Plus's words (media/focus-view.js)");
+  assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';/, "in the words of media/focus-view.js");
   assert.match(CSS, /#focusBtn\[aria-pressed="true"\]\.opened \.fold-in \{\s*display: none;\s*\}\s*#focusBtn\[aria-pressed="true"\]\.opened \.fold-out \{\s*display: block;\s*\}/);
 });
 

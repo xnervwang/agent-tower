@@ -251,7 +251,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── The conversation in front is not seen while the window does not have the focus, as Codex Plus counts it ── */
+  /* ── The conversation in front is not seen while the window does not have the focus ── */
   {
     const t = setup();
     const codex = source('codex', [conv('a', { title: 'Alpha', lastReplyAt: now0 - 60e3 })]);
@@ -1074,6 +1074,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await firstOf(['zeta', 'other']), await firstOf(['codex', 'claude-code'], ['claude-code'])],
     ['claude-code', 'codex', 'opencode-plus', 'zeta', 'codex'],
     'with no agent picked, a new conversation starts in Claude Code, else Codex, else OpenCode, else the first other agent registered; an agent that cannot start conversations is passed over');
+
+    /* The agents in the New bar's menu, the title bar's filter and Account & usage: Claude Code, Codex, OpenCode, then
+       the others as they registered, whatever order the agents registered in (the chat pages register OpenCode first). */
+    {
+      const t2 = setup();
+      for (const id of ['other', 'opencode', 'zeta', 'codex', 'claude-code']) {
+        const s2 = source(id, [conv(`${id}-1`)]);
+        s2.features.push('accountInfo');
+        s2.accountInfo = () => ({ rows: [{ label: 'Agent', value: id }] });
+        t2.entries.push({ id, source: s2 });
+      }
+      const l2 = L.createSessionList(t2.host, { now, since: now0 - 300 * DAY });
+      await l2.refresh();
+      const m2 = l2.model();
+      eq([m2.sources.map((x) => x.id), m2.accounts.map((a) => a.id)],
+        [['claude-code', 'codex', 'opencode', 'other', 'zeta'], ['claude-code', 'codex', 'opencode', 'other', 'zeta']],
+        "the list names the agents Claude Code, Codex, OpenCode, then the others in the order they registered, in its New bar's menu, its filter and Account & usage");
+      eq(L.byAgent([{ id: 'opencode-plus' }, { id: 'x' }, { id: 'codex' }]).map((x) => x.id), ['codex', 'opencode-plus', 'x'], "OpenCode's earlier id goes in OpenCode's place");
+      l2.dispose();
+    }
 
     const t = setup();
     const claude = source('claude-code', [conv('c-1')]), codex = source('codex', [conv('x-1')]);

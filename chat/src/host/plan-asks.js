@@ -6,7 +6,7 @@
 /*
  * When a conversation's plan asks a question after the user's last message, Agent Tower's session list gives the
  * conversation a red dot (its docs/protocol.md, Activity dots). The chat tab's icon and the agent map's own row show
- * the same red dot while no turn runs, as Claude Code Plus's tabs do.
+ * the same red dot while no turn runs.
  *
  * A question is a titled row in `waiting` or `discussing` whose waitingOn is the user, under at most MAX_DEPTH rows
  * and among the first MAX_NODES titled rows; the rows under a row with no title do not count. Its time is `asked`

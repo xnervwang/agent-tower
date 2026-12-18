@@ -2,18 +2,18 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The time line of a reply's row and of a call's on a Claude Code page, as Claude Code Plus writes it there: its parts
+/* The time line of a reply's row and of a call's on a Claude Code page: its parts
    in one inline box (chat.js metaRow puts them in .stamp) in the stamp's type, its lines 1.5 of that type apart, on
    the baseline of a line of the row's own words, which is 1.5 of their type high, and 0.7 of the stamp's type clear of
    whatever follows it on that line. So a line of the stamp is as high as a line of words, and a stamp that wraps keeps
    its own, closer lines, the words' line holding its last.
    - A reply's: first on the reply's first line, wide or narrow, the words after it on that line where they fit and
-     under it where they do not, as Claude Code Plus puts it before the first line's words. It floats so that the
+     under it where they do not. It floats so that the
      reply's second line starts at the column's edge again; it is as high as its line, one line high unless it wraps.
-   - A call's: a line of its own over the row's name, as Claude Code Plus puts it on the row.
+   - A call's: a line of its own over the row's name.
    After chat.css, whose time lines of these rows it replaces: a reply's 19.5px line high, a line of its own in a log
    under 600px wide, 6px clear of the words; a call's 16px line. Where the settings leave such a box nothing to show,
-   it goes, as Claude Code Plus then writes no stamp. */
+   it goes. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta {
   float: left;
   height: auto;
@@ -33,14 +33,14 @@ body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* A reply's time line is a part of the first line of its first block, as Claude Code Plus's stamp is a part of that
+/* A reply's time line is a part of the first line of its first block, like a word of that
    line: the block's second line starts at the column's edge again, under it, however far the time line is let down to
    its baseline. So the time line keeps the lines beside it at least a pixel above the foot of that first line
    (--meta-line, the line of a paragraph or of a heading of each level, claude-reply-prose.css), wrapping or not; the
    pixel keeps a line's rounding from putting the next line beside it too. The box is as high as the stamp's lines, no
    line of the box's own text standing out of them (line-height 0), so that its height is known, and as far under the
    last of them as a line of the words goes under its baseline: when a stamp wraps, the words it pushes under it start
-   their own line under its last line, as after Claude Code Plus's stamp at the start of a paragraph. That foot is a
+   their own line under its last line. That foot is a
    point (::after, one line of the words' type and line height, raised by a full line), so it adds nothing above the
    baseline. The words' lines reach further below their baseline than the stamp's smaller lines by less than half the
    difference in line height, (19.5px - the stamp's line) / 2, the room the margin below already takes off for it. */
@@ -73,7 +73,7 @@ body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h5, h6):first-child
   --meta-line: calc(.92em * 1.35);
 }
 /* These parts get in the box what chat.css gives them as children of the time line: the reading ink, and before a
-   heading the heading's ink, as Claude Code Plus's stamp takes the colour of the block it starts. */
+   heading the heading's ink, the stamp taking the colour of the block it starts. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elapsed, .call-figures, .figures) {
   color: var(--at-ink-read);
 }
@@ -83,7 +83,7 @@ body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h1, h2, h3, h4, h5,
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;
 }
-/* The figures wrap between their parts, each part whole, and Claude Code Plus keeps each "·" with the part before it,
+/* The figures wrap between their parts, each part whole, and each "·" stays with the part before it,
    so that a wrapped line never begins with one: the figures break only at a break that shows nothing after each "·",
    their spaces holding, as chat.css has a call's figures that are not in a stamp. */
 body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures {

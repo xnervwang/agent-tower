@@ -343,12 +343,12 @@ const internal = (command) => String(command).split(/\s+/).slice(1).some((w) => 
 
 /* ---------- how a worker ended ---------- */
 
-/* How much of the end of a worker's transcript is read for its last record, as Claude Code Plus reads it. */
+/* How much of the end of a worker's transcript is read for its last record. */
 const END_BYTES = 512 * 1024;
 
 /*
- * Whether the worker whose transcript is `file` finished its turn before it ended, as Claude Code Plus judges it (its
- * src/steward-watch.js howEnded): its last message, of the user or of Claude and not a subagent's, is a reply with no
+ * Whether the worker whose transcript is `file` finished its turn before it ended:
+ * its last message, of the user or of Claude and not a subagent's, is a reply with no
  * tool call. null when the transcript has no such record or cannot be read.
  */
 function workerFinished(file, { bytes = END_BYTES } = {}) {
