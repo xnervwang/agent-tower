@@ -26,7 +26,7 @@ test('/focus on and /focus off name what to set; anything else is no such comman
 });
 
 test('the page sets Focus view from them, and /focus is in the menu without the button', () => {
-  assert.match(PAGE, /own\(\{ name: 'focus', description: view\.focus \? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', icon: 'eye', over: true,\n\s*run: \(\) => setFocusView\(!view\.focus\) \}\);/);
+  assert.match(PAGE, /own\(\{ name: 'focus', description: view\.focus \? 'Show the whole conversation again' : 'Show your messages and every reply, with tool calls folded', icon: 'eye', over: true,\n\s*run: \(\) => setFocusView\(!view\.focus\) \}\);/);
   assert.ok(!PAGE.includes("button('focus',"), 'not tied to the button showing');
   assert.match(PAGE, /const focusTo = P\.focusArg\(text\);\n\s*if \(focusTo\) \{[\s\S]{0,120}setFocusView\(focusTo === 'on'\);/);
   assert.match(PAGE, /function setFocusView\(on\) \{\n\s*focusOpen\.clear\(\);\n\s*if \(view\.focus === on\) \{ renderSide\(\); paintFocus\(\); return; \}\n\s*view = \{ \.\.\.view, focus: on \};[\s\S]{0,120}api\.postMessage\(\{ type: 'setFocusView', on: view\.focus \}\);/);

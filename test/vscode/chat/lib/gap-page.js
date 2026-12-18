@@ -438,19 +438,20 @@ async function run(t) {
   check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full >= 8 * eight.line - 1 && eight.full <= 8.5 * eight.line,
     'one of exactly eight lines among them, its first line as tall as its time makes it', eight);
   /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its fold: the last 1.2em fading out,
-     Show more under the words at the right, a pixel over them, 3px out into the box's room inside its 1px edge at the
-     right and the bottom (11px and 7px), so 9px and 5px from the box's outer edge, at least 24px high. */
+     Show more over the right end of that faded line, taking no row of its own: 3px out into the box's room inside its
+     1px edge at the right and 4px at the bottom (11px and 7px), so 9px and 4px from the box's outer edge, a line and
+     1.5px high, its top 2.5px under a line over the words' foot. */
   const foot = await chat.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
     const c = u.querySelector('.fold-clip'), m = u.querySelector('.fold-more'), b = u.querySelector('.user-box');
     const cr = c.getBoundingClientRect(), mr = m.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(c);
     const r = (v) => Math.round(v * 10) / 10;
     return { agent: document.body.dataset.agent, under: r(mr.top - cr.bottom), right: r(br.right - mr.right), bottom: r(br.bottom - mr.bottom), height: r(mr.height),
-      mask: cs.maskImage || cs.webkitMaskImage || '' };
+      line: parseFloat(getComputedStyle(u.querySelector('.bubble')).lineHeight), mask: cs.maskImage || cs.webkitMaskImage || '' };
   });
-  check(foot.agent === 'Codex' || (SP.near(foot.under, -1, PX) && SP.near(foot.right, 9, PX) && SP.near(foot.bottom, 5, PX) && foot.height >= 24
+  check(foot.agent === 'Codex' || (SP.near(foot.under, 2.5 - foot.line, PX) && SP.near(foot.right, 9, PX) && SP.near(foot.bottom, 4, PX) && SP.near(foot.height, foot.line + 1.5, PX)
     && /calc\(100% - (1\.2em|15\.6px)\)/.test(foot.mask)),
-  'the folded message fades out over its last 1.2em and Show more is under its words at the right, as the Claude Code panel draws its fold', foot);
+  'the folded message fades out over its last 1.2em and Show more is over the right end of that line, taking no row of its own', foot);
   await lastUser().scrollIntoViewIfNeeded();
   await page.mouse.move(2, 450);
   await sleep(200);
@@ -463,7 +464,7 @@ async function run(t) {
   await lastUser().locator('.fold-more').click();
   await sleep(300);
   long = (await folds()).pop();
-  check(!!long && !long.folded && !long.more && long.less && long.height >= long.full - 1, 'Show more opens the whole message and Show less shows below it', long);
+  check(!!long && !long.folded && !long.more && long.less && long.height >= long.full - 1, 'Show more opens the whole message and Show less shows at its end', long);
   await lastUser().locator('.fold-less').click();
   await sleep(300);
   long = (await folds()).pop();
@@ -518,8 +519,8 @@ async function run(t) {
   }
   await setting('agentTower.chat.foldedMessageLines', undefined);
 
-  // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show only your messages and the
-  //     last reply of each turn.
+  // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show your messages and every
+  //     reply, each run of tool calls folded into one line.
   const focusOf = () => chat.evaluate(() => {
     const seen = (e) => !!e && e.getClientRects().length > 0;
     const b = document.getElementById('focusBtn');
@@ -535,11 +536,11 @@ async function run(t) {
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
   check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
-    && (real || (before.early.join() === 'true' && on.early.join() === 'false')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and the last reply of each turn and hides tool rows, thinking and the earlier replies of a turn', { before, on, set });
+    && (real || (before.early.join() === 'true' && on.early.join() === 'true')),
+  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and every reply, a turn\'s earlier reply too, and hides tool rows and thinking', { before, on, set });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows only your messages (boxes with a bar down the left) and one reply row under each, the last of its turn, with its time (followed by the turn\'s figures, if any); a turn that called tools has one folded row above that reply instead of them, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s tool calls has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);

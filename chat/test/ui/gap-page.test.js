@@ -174,7 +174,7 @@ test('a frame spends SLICE_MS on the waiting replies in the log, the last first,
 });
 
 test('an update lays the page out once: the log is scrolled back to its end a frame later, and the buttons of your messages and the times are written only when they change', () => {
-  assert.match(PAGE, /m\.type === 'update'\) \{\n\s*const wasAtBottom = stick;\n\s*for \(const item of m\.items \|\| \[\]\) upsert\(item\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(wasAtBottom\) scheduleEnd\(\);/);
+  assert.match(PAGE, /m\.type === 'update'\) \{\n\s*const wasAtBottom = stick;\n\s*for \(const item of m\.items \|\| \[\]\) upsert\(item\);\n(?:\s*\/\*[^]*?\*\/\n)?\s*const map = [^\n]*\n\s*if \(map\) takeMap\(map, false\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(map\) takeMap\(map\);\n\s*if \(wasAtBottom\) scheduleEnd\(\);/);
   assert.match(PAGE, /endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/, 'unless the user has scrolled away meanwhile');
   assert.match(PAGE, /if \(key === rewindKey && last === rewindLast\) return;\n\s*rewindKey = key;\n\s*rewindLast = last;\n\s*for \(const entry of userEntries\) showRewind\(entry\);/);
   assert.doesNotMatch(PAGE, /for \(const entry of nodes\.values\(\)\) showRewind\(entry\);/);
@@ -391,7 +391,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   } finally { bare.panel.dispose(); }
 });
 
-test('Focus view keeps your messages, the last text of each turn and what waits for you; it hides the rest', () => {
+test('Focus view keeps your messages, every text and what waits for you; it hides the rest', () => {
   const items = [
     { id: 'i1', kind: 'user', turn: 't1' }, { id: 'i2', kind: 'reasoning', turn: 't1' }, { id: 'i3', kind: 'text', turn: 't1' },
     { id: 'i4', kind: 'tool', turn: 't1' }, { id: 'i5', kind: 'permission', turn: 't1', decision: 'allowOnce' }, { id: 'i6', kind: 'text', turn: 't1' },
@@ -399,7 +399,7 @@ test('Focus view keeps your messages, the last text of each turn and what waits 
     { id: 'i10', kind: 'permission', turn: 't2', decision: null }, { id: 'i11', kind: 'question', turn: 't2', decision: null },
     { id: 'i12', kind: 'notice', level: 'info', turn: 't2' }, { id: 'i13', kind: 'notice', level: 'error', turn: 't2' }, { id: 'i14', kind: 'compaction' },
   ];
-  assert.deepEqual([...P.focusHidden(items)], ['i2', 'i3', 'i4', 'i5', 'i9', 'i12']);
+  assert.deepEqual([...P.focusHidden(items)], ['i2', 'i4', 'i5', 'i9', 'i12']);
   assert.deepEqual([...P.focusHidden([])], []);
   assert.match(CSS, /body\.focus-view \.focus-out \{\s*display: none !important;/);
 });

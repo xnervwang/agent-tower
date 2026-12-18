@@ -16,7 +16,9 @@
  *                          `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
  *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
  *                          `running`: a message reaches them whether or not a window shows them (`shown`); not one
- *                          made for a page that waits for its first message (inner.standsBy). One of them with
+ *                          made for a page that waits for its first message (inner.standsBy), nor one that has had no
+ *                          message yet while no window shows it (inner.unspoken), which one a window shows is listed
+ *                          with `empty` true, as a new conversation. One of them with
  *                          `unstarted` true is a Codex conversation that has had no message yet
  *                          (codex-deliver.js unstartedRecord), which takes no message from another one. The others
  *                          come from the engines' lists as stopped; that list is read again in the background once it
@@ -124,6 +126,7 @@ function waitingWhy(conv) {
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
  * listSessions(opts) (optional: the backend's listing, in turn with the host's other listings, listings.js),
  * stateOf(rec), standsBy(rec) (optional: whether the record was made for a page that waits for its first message),
+ * unspoken(rec) (optional: whether the record has had no message yet),
  * userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the host's send
  * request), hand(key, text, extra) (the message handed to the conversation with its receipt, src/delivery-receipt.js;
  * null when the host does not have it open),
@@ -194,12 +197,16 @@ function createModuleApi(inner) {
       seen.add(rec.id);
       /* One made for a page that waits for its first message is no conversation yet (host.js standsBy). */
       if (typeof inner.standsBy === 'function' && inner.standsBy(rec)) continue;
+      /* Nor is one that has had no message yet while no window shows it, as a New Conversation tab closed before its
+         first message: what a window shows is listed as a new conversation. */
+      const empty = typeof inner.unspoken === 'function' && inner.unspoken(rec);
+      if (empty && !rec.clients.size) continue;
       const c = rec.conv;
       out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
         plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
-        ...(codexDeliver.unstartedRecord(rec) ? { unstarted: true } : {}) });
+        ...(codexDeliver.unstartedRecord(rec) ? { unstarted: true } : {}), ...(empty ? { empty: true } : {}) });
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;

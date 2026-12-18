@@ -379,15 +379,17 @@ const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdou
  * the command and its arguments when the program names them, with the answer's form (`form`, one of NOTE_FORMS, by
  * which Claude Code's panel draws it as a note), its outcome when the program gives one (`outcome`, its kind, such as
  * 'unavailable_headless'), and `plugin` true for a command a plugin started; status 'failed' for what it wrote to
- * stderr. null for none.
+ * stderr. `typed` marks the output a transcript keeps in a record of its own after a command typed in a message
+ * (`commandResult`), which Claude Code's panel draws under the command as the command's result. null for none.
  */
 const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
-function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at } = {}) {
+function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at, typed = false } = {}) {
   const text = localText(raw);
   if (!text) return null;
   const title = (text.split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/`([^`]*)`/g, '$1');
   const ev = { type: 'other', kind: 'localCommand', title, text, status: /<local-command-stderr>/.test(String(raw)) ? 'failed' : 'done', at };
   if (id) ev.id = `local:${id}`;
+  if (typed === true) ev.commandResult = true;
   const came = outcome && typeof outcome === 'object' && typeof outcome.kind === 'string' && outcome.kind ? outcome.kind.slice(0, 40) : '';
   if (command || came) {
     ev.detail = { command: String(command || ''), args: String(args || ''), ...(NOTE_FORMS.has(form) ? { form } : {}),
@@ -1655,6 +1657,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   return {
     state,
+    /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
+       work that ended, a scheduled prompt), before it gave anything of it: the turn's turnStart comes with its first
+       content. 0 when it said nothing so, or a turn runs. */
+    opening: () => (turn ? 0 : opening),
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
     startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; hidden = null; },
     /* What the turn that runs still owes before it ends without its result (a turn the program stopped in): the end of

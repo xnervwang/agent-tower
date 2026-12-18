@@ -274,7 +274,8 @@ function modelInfoOf(m) {
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
  * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs (how long
  * an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for the waits
- * after which what a running command printed is passed on, returning a function that calls one off: live-output.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
+ * after which what a running command printed is passed on, returning a function that calls one off: live-output.js), relaunchLookMs (in place of
+ * conversation.js RELAUNCH_LOOK_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
  * left running, src/engines/codex/background.js).
  */
@@ -291,8 +292,14 @@ function createEngine(ctx = {}) {
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
   /* How a channel starts Codex: its program, arguments and variables. An app-server started otherwise than its channel
-     now says takes no new turn (channelsChanged). */
-  const launchKey = (c) => JSON.stringify([String((c && c.program) || '').trim(), (c && Array.isArray(c.args)) ? c.args : [], (c && c.env) || {}]);
+     now says takes no new turn (channelsChanged). A path is taken with its folder as the folder it is, so one folder
+     reached by two paths (as /home and /local/home can be) is no change; the file's own name is kept, since a toolbox's
+     shims are links to one program that does what it is named after. */
+  const realFile = (p) => {
+    if (typeof p !== 'string' || !p || !path.isAbsolute(p)) return p;
+    try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (_) { return p; }
+  };
+  const launchKey = (c) => JSON.stringify([realFile(String((c && c.program) || '').trim()), (c && Array.isArray(c.args)) ? c.args.map(realFile) : [], (c && c.env) || {}]);
   /* The entry of servers each handle was started as, kept once it is taken out of `servers`. */
   const entryOf = new WeakMap();
   /* The app-servers that take no new turn, as their channel would now start Codex otherwise or is gone, by handle, with
@@ -817,6 +824,7 @@ function createEngine(ctx = {}) {
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
       outputSchedule: ctx.outputSchedule,
+      relaunchLookMs: ctx.relaunchLookMs,
       windowSent: windowSentOf(extra.config),
       keepMode,
       keptMode: readMode,
@@ -1569,7 +1577,7 @@ function createEngine(ctx = {}) {
       await Promise.all([...all.map((e) => e.ready.then((h) => h.stop(), () => {})), ...old.map((h) => Promise.resolve(h.stop()).catch(() => {}))]);
     },
   };
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

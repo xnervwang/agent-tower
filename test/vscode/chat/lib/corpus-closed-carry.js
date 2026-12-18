@@ -8,10 +8,13 @@
  * under Recently closed before the switch is under Recently closed in Agent Tower's list after it, in the same window.
  *
  * Passes when, in window S-A after the old extensions were uninstalled and the window reloaded:
- *   - Agent Tower's session list draws a Recently closed section (data-key "closed"); and
- *   - each conversation Agent Plus listed there before Agent Tower was installed is a row of it.
- * Groups, pins and colours, which Agent Plus and Agent Tower keep in the same shared file, are read too and written to
- * <out>/corpus-closed-carry.json beside what was compared.
+ *   - Agent Tower's session list draws a Recently closed section (data-key "closed");
+ *   - each conversation Agent Plus listed there before Agent Tower was installed is a row of it; and
+ *   - the group Agent Plus's store took is a group of Agent Tower's list (the two keep groups, pins and colours in the
+ *     same shared file).
+ * What was compared is written to <out>/corpus-closed-carry.json. Run with `step` 'corpus-switch-shells' after that
+ * path of lib/corpus-switch.js, its checks are named after that step, its file is <out>/corpus-switch-shells-carry.json
+ * and it takes no picture (the step takes its own).
  */
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +23,9 @@ const TOWER = 'xnervwang.agent-tower';
 
 /* t: run.js's corpus steps' fields, with `switched` from lib/corpus-switch.js. */
 async function run(t) {
-  const { check, until, switched } = t;
+  const { until, switched } = t;
+  const STEP = t.step || 'corpus-closed-carry';
+  const check = (ok, what, detail) => t.check(ok, String(what).replace(/^corpus-closed-carry:/, `${STEP}:`), detail);
   if (!t.corpus) { t.note('corpus-closed-carry: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
   if (!switched || !switched.a) { check(false, 'corpus-closed-carry: corpus-switch left its windows open', 'corpus-switch gave none'); return; }
   const { a, old, listOf } = switched;
@@ -31,11 +36,14 @@ async function run(t) {
   const closed = ((list && list.sections.closed) || []).map((k) => k[1]);
   const missing = had.filter((id) => !closed.includes(id));
   const groupKey = list ? Object.keys(list.sections).find((k) => k.startsWith('group:')) : null;
-  fs.writeFileSync(path.join(t.out, 'corpus-closed-carry.json'), JSON.stringify({ agentPlusClosed: old.agentPlusClosed, towerClosed: closed, missing, labels: list && list.labels,
-    group: groupKey ? list.sections[groupKey] : null }, null, 2));
+  const group = old.group && old.group.name;
+  const towerGroups = ((list && list.labels) || []).filter(([k]) => k.startsWith('group:')).map(([, label]) => label);
+  fs.writeFileSync(path.join(t.out, t.step ? `${STEP}-carry.json` : 'corpus-closed-carry.json'), JSON.stringify({ agentPlusClosed: old.agentPlusClosed, towerClosed: closed, missing,
+    labels: list && list.labels, group: groupKey ? list.sections[groupKey] : null, agentPlusGroup: group, towerGroups }, null, 2));
   check(!!list && Object.prototype.hasOwnProperty.call(list.sections, 'closed'), 'corpus-closed-carry: Agent Tower\'s session list draws a Recently closed section after the switch', list && list.labels);
   check(had.length > 0 && !missing.length, 'corpus-closed-carry: every conversation Agent Plus had under Recently closed is under Recently closed in Agent Tower\'s list', { had, towerClosed: closed, missing });
-  await t.shot('corpus-closed-carry-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-closed-carry'],
+  check(!!group && towerGroups.includes(group), 'corpus-closed-carry: the group Agent Plus\'s store took is a group of Agent Tower\'s list', { group, towerGroups });
+  if (!t.step) await t.shot('corpus-closed-carry-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-closed-carry'],
     expect: 'Agent Tower\'s conversation list in window S-A after the switch, with a Recently closed section at the top holding the conversations closed in the official panels before the switch. Not: no Recently closed section, an empty one.' });
 }
 

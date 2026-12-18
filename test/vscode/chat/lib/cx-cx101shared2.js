@@ -10,8 +10,9 @@
  *
  *   cx-cx101shared2  a stopped turn's Interrupted fits on its line, its ring level with the word; a patch row's
  *                    change in one column in a box narrower than the side-by-side width, whatever it removes; your
- *                    long message folded with Show more on a row of its own under the faded lines, not over them, its
- *                    words in the strong ink and its time at the start of its first line in a narrow tab; and, for
+ *                    long message folded with Show more over the right end of its last, faded line, taking no row of
+ *                    its own, its words in the strong ink and its time at the start of its first line in a narrow tab;
+ *                    and, for
  *                    the record, a read row's file name, a command row's box and a small table's width; a turn's
  *                    change card right under the reply's words, and the reply's Copy and the buttons after it under the
  *                    card, as Codex's page closes a turn
@@ -114,8 +115,8 @@ function readTables() {
     words: Math.round((t.closest('.md') || t).getBoundingClientRect().width) }));
 }
 
-/* Reads the top, bottom and left of the last reply's text, the turn's change card and its box, and the reply's
-   actions, and whether the card is inside the reply and before the actions. */
+/* Reads the top, bottom and left of the last reply's text, the turn's change card and its box, the reply's time line
+   and its actions on that line, and whether the card is inside the reply and before the time line. */
 function readCard() {
   const card = document.querySelector('#log .changes-card');
   if (!card) return null;
@@ -123,8 +124,9 @@ function readCard() {
   const words = reply ? reply.querySelector('.md, .bubble, .text') : null;
   const box = card.querySelector('.changes-box');
   const acts = reply ? reply.querySelector(':scope > .reply-acts') : null;
+  const meta = reply ? reply.querySelector(':scope > .meta') : null;
   const r = (n) => { if (!n) return null; const b = n.getBoundingClientRect(); return { top: Math.round(b.top * 10) / 10, bottom: Math.round(b.bottom * 10) / 10, left: Math.round(b.left), width: Math.round(b.width) }; };
-  return { inReply: !!reply && card.parentElement === reply, beforeActs: !!acts && card.nextElementSibling === acts, words: r(words), card: r(card), box: r(box), acts: r(acts),
+  return { inReply: !!reply && card.parentElement === reply, beforeLine: !!meta && card.nextElementSibling === meta, words: r(words), card: r(card), box: r(box), acts: r(acts), meta: r(meta),
     dot: getComputedStyle(card, '::before').display };
 }
 
@@ -192,8 +194,8 @@ async function run(t) {
       { type: 'turnEnd', turnId: 'u1', reason: 'endTurn', at: at(7) },
     ], Date.now()));
     const user = await until(async () => { const u = await chat.evaluate(readUser); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readUser);
-    check(!!user && user.folded && !!user.more && user.more.position === 'static' && user.more.top >= user.clipBottom - 1,
-      'your long message is folded with Show more on a row of its own under the faded lines, not over them, as on a Claude Code page', user);
+    check(!!user && user.folded && !!user.more && user.more.position === 'absolute' && user.more.top < user.clipBottom && user.more.top + user.more.h > user.clipBottom,
+      'your long message is folded with Show more over the end of its last, faded line, taking no row of its own, as on a Claude Code page', user);
     check(!!user && user.ink === user.strong, "its text is in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
     check(!!user && user.timeTop != null && user.firstTop != null && user.timeTop < user.firstBottom && user.timeBottom > user.firstTop,
       'in a tab about half the window wide its time is at the start of its first line, not on a line of its own', user);
@@ -205,7 +207,7 @@ async function run(t) {
     console.log(`  note  Codex read rows ${JSON.stringify(reads)}; command row ${JSON.stringify(shell)}; tables ${JSON.stringify(tables)}; message ${JSON.stringify(user)}`);
     await cx.pointerAway(chat);
     await shot('cxs2-3-long-message', { features: ['codex user message fold'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" on a row of its own under the faded lines at the box\'s right, not over the words; the time is at the start of the first line. Under it a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
+      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" at the right end of that faded line and the box ending just under it, not on an empty strip of its own; the time is at the start of the first line. Under it a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
 
     /* A turn that changed files: its card right under the reply's words, the reply's actions under the card. */
     const diff = ['diff --git a/budget.py b/budget.py', '--- a/budget.py', '+++ b/budget.py', '@@ -1 +1,2 @@', ' def total(rows):', '+    return round(sum(rows), 2)'].join('\n');
@@ -218,14 +220,14 @@ async function run(t) {
     ], Date.now()));
     await cx.pointerAway(chat);
     const card = await until(async () => { const c = await chat.evaluate(readCard); return c && c.acts && c.box ? c : null; }, 8000) || await chat.evaluate(readCard);
-    check(!!card && card.inReply && card.beforeActs && card.acts.top >= card.card.bottom - 0.5,
-      "a turn's change card is under the reply's words and the reply's Copy and the buttons after it under the card, as Codex's page closes a turn", card);
+    check(!!card && card.inReply && card.beforeLine && !!card.meta && card.meta.top >= card.card.bottom - 0.5 && card.acts.top >= card.card.bottom - 0.5,
+      "a turn's change card is under the reply's words and the reply's time line, with Copy and the buttons after it on that line, under the card, as Codex's page closes a turn", card);
     check(!!card && !!card.words && card.box.top >= card.words.bottom + 0.5 && card.dot === 'none',
       "the card's box starts below the reply's words, with no dot of its own", card);
     const relReads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
     console.log(`  note  Codex read row of a path from the folder ${JSON.stringify(relReads)}; card ${JSON.stringify(card)}`);
     await shot('cxs2-4-card-under-reply', { features: ['codex change card order'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation, "Round the total, then read the report.", a row "Read report.py", the reply "The total is rounded." and right under its words a card with an icon, "Edited budget.py" or the file\'s name and "+1 -0", Undo and View changes; under the card a row of small grey buttons (copy, bookmark, three dots). The buttons are not between the reply\'s words and the card.' });
+      expect: 'The editor area split in two: on the left a Codex conversation, "Round the total, then read the report.", a row "Read report.py", the reply "The total is rounded." and right under its words a card with an icon, "Edited budget.py" or the file\'s name and "+1 -0", Undo and View changes; under the card one line with small grey buttons (copy, bookmark, three dots) at its left and the time and figures in small grey type after them. Neither the buttons nor the time are between the reply\'s words and the card.' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);

@@ -1988,15 +1988,20 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #2a78cc in a light one), as a
                  Claude Code page draws Claude's orange. */
-              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(42, 120, 204)' };
               check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
+                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
+                 workbench.colorCustomizations). */
+              const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
@@ -3854,6 +3859,10 @@ async function main() {
     if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris, folder: p.folder });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The rows Claude Code's panel draws in words of its own, a command's output, a todo list, an MCP result in JSON,
+       wake-ups, a scheduled job, a refused command and a background subagent, drawn again from the transcript, with
+       Focus view off and on, on the stand-in claude program (lib/claude-own-rows.js). */
+    if (!real && step('claude-own-rows')) await require('./lib/claude-own-rows').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
@@ -4149,6 +4158,9 @@ async function main() {
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A narrow chat's log on a Codex, a Claude Code and an OpenCode page: a notice and a thinking row stay inside its column. */
     if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A reply's time line under its words, on one line with its Copy and Bookmark, on a Codex, a Claude Code and an
+       OpenCode page: wide, narrow and while the reply streams in (lib/reply-meta-line.js). */
+    if (!real && step('reply-meta-line')) await require('./lib/reply-meta-line').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
@@ -4167,6 +4179,10 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its own colours, Claude's orange, the icon's green and its blue: your message's bar and fill,
+       the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
+       high contrast themes (lib/agent-colors.js). */
+    if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4498,6 +4514,11 @@ async function main() {
        with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
        channel left, on the stand-in app-server (lib/cx-channel-options.js). */
     if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    /* A channel changed while the conversation has something to do: a Claude Code turn with a long command, a question
+       waiting for its answer, and nothing, on the stand-in claude program (lib/stop-claude-relaunch.js); a Codex command
+       left running in a background terminal, and nothing, on the stand-in app-server (lib/stop-codex-relaunch.js). */
+    if (!real && step('stop-claude-relaunch')) await require('./lib/stop-claude-relaunch').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('stop-codex-relaunch')) await require('./lib/stop-codex-relaunch').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
        own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
        open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation
@@ -5116,6 +5137,10 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room a long message of yours takes under its last words, folded and opened, on a Claude Code, a Codex and an
+       OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
+       (lib/own-message-fold-room.js). */
+    if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5520,6 +5545,14 @@ async function main() {
     /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
        program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
     if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* Focus view with a long reply between two runs of calls: a line for each run, the reply whole and no line over your
+       message, while the turn runs, once it has ended, with a background command's notice before the message and after
+       a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
+    if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
+       took it up, also with Focus view on and after a window reload, on the stand-in claude program
+       (lib/claude-midturn-messages.js). */
+    if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5562,6 +5595,33 @@ async function main() {
         return { ...two, ext: ext2 };
       };
       await require('./lib/claude-other-process').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeO, folder: p.folder, env: qEnv, log: standInLog });
+    }
+    /* The rows the Claude Code engine gives the session list, from made-up transcripts of the window's folder
+       (lib/claude-list-rows.js): a conversation of another working tree of the folder's repository with the tree's name,
+       one made here and named long before still the user's, one whose last message carries a large image with that
+       message's time, a claude --bg session indented below the conversation that started it, and one Claude Code's
+       panel of another window has open, open in that window. */
+    const listRows = { page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home, user: p.user };
+    if (!real && step('claude-list-worktree')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-worktree');
+    if (!real && step('claude-list-sent-old')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-sent-old');
+    if (!real && step('claude-list-long-tail')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-long-tail');
+    if (!real && step('claude-list-bg-parent')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-bg-parent');
+    if (!real && step('claude-list-other-panel')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-other-panel');
+    if (!real && step('claude-list-data-dir')) {
+      /* A window of its own whose engine starts for the first time with the storage folders of two VS Code profiles
+         already holding its files (lib/claude-list-rows.js runDataDir): a home, a chat home and a Codex home of its own. */
+      const q = { exts: path.join(root, 'exts-list-data'), user: path.join(root, 'user-list-data'), folder: p.folder, control: path.join(root, 'ctl-list-data') };
+      const homeD = path.join(root, 'home-list-data');
+      const homes = cleanEnv(homeD, {});
+      const dEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-list-data'), CODEX_HOME: path.join(root, 'codex-home-list-data'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (dEnv[k]) fs.mkdirSync(dEnv[k], { recursive: true });
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], dEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-list-data-dir window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+      const openD = () => open({ exe, profile: q, env: dEnv, playwright, log: path.join(OUT, `vscode-list-data-${Date.now()}.log`) });
+      await require('./lib/claude-list-rows').runDataDir({ check, shot, until, sleep, folder: p.folder, home: homeD, user: q.user, open: openD });
     }
     /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
        mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
@@ -5701,6 +5761,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
+       page in a dark and a light theme (lib/turn-end-pill.js). */
+    if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
+       into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
+    if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
@@ -5708,8 +5774,10 @@ async function main() {
      * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
      * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
      * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
-     * with their data written by themselves, to Agent Tower, on a copy of the corpus of its own (lib/corpus-switch.js),
-     * and corpus-closed-carry looks at what came over. Without a corpus each says so and runs nothing.
+     * at their last full releases with their data written by themselves, to Agent Tower, on a copy of the corpus of its
+     * own (lib/corpus-switch.js), and corpus-closed-carry looks at what came over; corpus-switch-shells goes the same
+     * way with the old extensions updated to their newest releases, the shells, before Agent Tower starts, and looks at
+     * what came over on that way. Without a corpus each says so and runs nothing.
      */
     /* A VS Code of its own named `name` on home `home` with the environment `extra` adds to this run's: its own
        extensions, user data and control folders, Agent Tower installed unless `tower` is false and each of `install`
@@ -5744,7 +5812,7 @@ async function main() {
       };
       return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
     };
-    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix,
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix, real,
       note: (what) => console.log(`  note  ${what}`) };
     let side = null, switched = null;
     try {
@@ -5756,6 +5824,15 @@ async function main() {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
     } finally { if (switched) await switched.close().catch(() => {}); }
+    /* The same switch after the marketplaces updated the old extensions to their newest releases, the shells that keep
+       only their settings, and what came over on that way (lib/corpus-switch.js, lib/corpus-closed-carry.js). */
+    let shelled = null;
+    try {
+      if (!real && step('corpus-switch-shells')) {
+        shelled = await require('./lib/corpus-switch').run(corpusT, { shells: true });
+        if (shelled) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched: shelled, step: 'corpus-switch-shells' });
+      }
+    } finally { if (shelled) await shelled.close().catch(() => {}); }
     /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
        its own (lib/shells-upgrade.js); it needs no corpus. */
     if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);

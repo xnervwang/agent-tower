@@ -19,11 +19,23 @@
    With the line saying the model switched right after the reply (data-acts-line), the reply's room is 2px more, as
    the panel's line has that much over it.
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
-   5px out of the words' left edge, as the panel's. */
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] {
+   5px out of the words' left edge, as the panel's.
+   The reply's time line, and on the turn's last reply the turn's figures, are the rest of that row (chat.js puts the
+   line under the words and the buttons after it): the line is the row, as high as it and in its place, and starts 6px
+   after the buttons, 49px from the words' edge, the buttons drawn back up onto it. The last reply keeps that room
+   before it has the buttons, while it is still coming in, so that neither its words nor the line move when the
+   buttons and the figures come in at the turn's end. The row's height is a length worked out on the reply, so that
+   the line, in the stamp's smaller type, is exactly as high as the buttons' row. */
+@property --acts-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 24px;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) {
   --acts-height: max(24px, 1.2em);
   --acts-gap: 3px;
   --acts-below: 0px;
+  --meta-start: 49px;
   padding-bottom: 0;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="last-later"] {
@@ -34,20 +46,18 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] {
   --acts-gap: -3px;
   --acts-below: 3px;
 }
+body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) > .meta {
+  height: var(--acts-height);
+  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px));
+  padding-left: var(--meta-start);
+  line-height: var(--acts-height);
+}
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
   box-sizing: border-box;
+  width: max-content;
   height: var(--acts-height);
   gap: 0;
-  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
-}
-/* In-turn the row starts 3px into the words' line. A one-line reply's time line floats beside that line down to its
-   foot, which a negative margin cannot go past (the row clears the float), so the row is drawn 3px up from its place
-   under the words, the room under it 3px less: the same row and the same room. */
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
-  position: relative;
-  top: var(--acts-gap);
-  margin-top: 0;
-  margin-bottom: calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px));
+  margin: calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
   width: 24px;

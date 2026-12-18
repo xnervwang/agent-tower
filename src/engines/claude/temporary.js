@@ -49,6 +49,10 @@ function create(api) {
     if (!sessions.SESSION_ID.test(id)) return result(id, 'refused', 'Not deleted: it is not a Claude Code conversation.');
     const c = api.open.get(id);
     if (c && !c.letGo && c.status !== 'idle') return result(id, 'refused', 'Not deleted: it is running a turn. Stop it first.');
+    /* Work it left running, or a turn its program finishes after the conversation was let go, would end with it. */
+    if (c && ((typeof c.hasWork === 'function' && c.hasWork()) || (c.letGo && typeof c.running === 'function' && c.running()))) {
+      return result(id, 'refused', 'Not deleted: its program still runs work of it. Stop it first.');
+    }
     const where = await api.elsewhereNow(id);
     if (where) return result(id, 'refused', `Not deleted: it is open in ${where}. Close it there first.`);
     const l = api.located(id);

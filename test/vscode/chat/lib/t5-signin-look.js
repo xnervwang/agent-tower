@@ -8,7 +8,7 @@
  * (step claude-signin-look), as the Claude Code panel's new look has them. The conversation runs on a channel with no
  * sign-in whose program is t5-signin's launcher named claude, so the page shows and a way in opens VS Code's terminal.
  *
- *   - Claude.ai subscription's card is filled in Claude's clay mixed with 8% black, about RGB 182, 89, 58, with white
+ *   - Claude.ai subscription's card is filled in the page's deeper orange mixed with 8% black, about RGB 179, 77, 31, with white
  *     words; the clay is the one the page's send button has.
  *   - The line under Anthropic Console is the panel's quiet ink, which this step works out from the theme's foreground
  *     and the page's background with the panel's formula, apart from the page's CSS, and compares.
@@ -44,7 +44,7 @@ const VSCODE_FIND = '.simple-find-part-wrapper .simple-find-part.visible';
 const NO_SIGN_IN = Object.freeze({ CLAUDE_CODE_USE_BEDROCK: '0', CLAUDE_CODE_USE_VERTEX: '0', CLAUDE_CODE_USE_FOUNDRY: '0',
   ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', CLAUDE_CODE_OAUTH_TOKEN: '' });
 /* The clay of Claude Code's buttons, mixed with 8% black for the main card. */
-const CLAY = [198, 97, 63];
+const CLAY = [195, 84, 34];
 const MAIN = CLAY.map((c) => c * 0.92);
 
 /* In the page: the colours of the sign-in page as drawn, and the quiet ink the panel's formula gives for the theme's
@@ -185,7 +185,7 @@ async function run(t) {
     await until(async () => !(await page.locator('.workbench-hover-container').first().isVisible().catch(() => false)) || null, 5000);
     const m = await f.evaluate(measure);
     console.log(`  note  sign-in page colours in ${m.theme}: foreground ${m.fg}, page ${m.bg}; main card ${m.mainText}, line under Anthropic Console ${m.noteText}, the panel's formula ${JSON.stringify(round(m.quiet))}`);
-    check(m.clay === '#c6613f' && near(m.main, MAIN, 1), 'Claude.ai subscription\'s card is the page\'s clay with 8% black, about RGB 182, 89, 58, not the theme\'s button colour', m);
+    check(m.clay === '#c35422' && near(m.main, MAIN, 1), 'Claude.ai subscription\'s card is the page\'s deeper orange with 8% black, about RGB 179, 77, 31, not the theme\'s button colour', m);
     check(near(m.mainLabel, [255, 255, 255], 0.5) && near(m.mainNote, [255, 255, 255], 0.5), 'its name and its line are white', m);
     check(!!m.quiet && near(m.note, m.quiet, 1.5), 'the line under Anthropic Console is the panel\'s quiet ink for this theme\'s foreground and page', m);
     check(near(m.ground, m.editor, 0.5) && near(m.otherFill, m.raised, 1),
