@@ -49,7 +49,6 @@ const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
-const { codexContextMeter } = require('./codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
@@ -70,6 +69,18 @@ function changedFields(previous, value) {
 /* Where Browse directory goes: Codex's directory of plugins on ChatGPT. */
 const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
+/* Whether Codex pages show the context meter, `c` the agentTower.chat settings: agentTower.chat.codex.contextMeter,
+   which Codex Settings' Show context usage sets for Codex pages alone, once it has a value of its own; until then the
+   setting every agent's pages share, agentTower.chat.contextMeter. */
+/* Here rather than in codex-settings.js, which the conversation host's copy leaves out (src/agent-host/install.js COPIED):
+   this file is in it. */
+function codexContextMeter(c) {
+  let own = null;
+  try { own = typeof c.inspect === 'function' ? c.inspect('codex.contextMeter') : null; } catch (_) { own = null; }
+  const set = !!own && [own.globalValue, own.workspaceValue, own.workspaceFolderValue].some((v) => typeof v === 'boolean');
+  try { return set ? c.get('codex.contextMeter') !== false : c.get('contextMeter', true) !== false; } catch (_) { return true; }
+}
+
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
@@ -675,5 +686,5 @@ function createCodexSettings(deps) {
   };
 }
 
-module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, configWarnings, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS,
+module.exports = { createCodexSettings, codexContextMeter, trustEdits, trustDetail, writeError, configWarnings, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS,
   GENERAL, SENDS, CAN, BROWSE };

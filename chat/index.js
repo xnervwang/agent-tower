@@ -71,7 +71,8 @@ const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { folderTest } = require('../src/folders');
-const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings, codexContextMeter } = require('./src/host/codex-settings');
+const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
+const { codexContextMeter } = require('./src/host/codex-settings-panel');
 const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
@@ -911,7 +912,7 @@ function start(context, log, gate, channel, core) {
     },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
-    /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings.js codexContextMeter). */
+    /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings-panel.js codexContextMeter). */
     partsOff: (engine) => {
       const c = vscode.workspace.getConfiguration(brand.prefix);
       return PAGE_PARTS.filter((k) => (k === 'contextMeter' && engine === 'codex' ? !codexContextMeter(c) : c.get(k, true) === false));
@@ -933,7 +934,7 @@ function start(context, log, gate, channel, core) {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
     else if ([...PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
-    /* Codex pages' own context meter (src/host/codex-settings.js codexContextMeter). */
+    /* Codex pages' own context meter (src/host/codex-settings-panel.js codexContextMeter). */
     else if (e.affectsConfiguration(`${brand.prefix}.codex.contextMeter`)) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
