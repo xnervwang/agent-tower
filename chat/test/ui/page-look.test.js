@@ -107,22 +107,21 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and the bo
   assert.deepEqual(C.outlineRows(items, ['i3']).map((r) => r.kind), ['user', 'bookmark'], 'an array works too');
 });
 
-test("on every agent's page a reply's time, and the turn's figures on its last, come first on its first line of words", () => {
+test("on every agent's page a reply's time, and the turn's figures on its last, are a line under its words", () => {
   const block = CSS.slice(CSS.indexOf('\nbody .msg.reply.tl {'));
   assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.reply.tl'), 'a Codex page too');
-  assert.match(block, /^\nbody \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/, 'no grid putting them at the end of the Copy and Bookmark line');
-  assert.match(block, /body \.msg\.reply\.tl > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: var\(--meta-drop, 0px\) 6px 0 0;\n  line-height: 19\.5px;\n\}/,
-    "before the words, on the line of a paragraph, one line high so that the paragraph's second line starts at the edge");
-  for (const [h, em] of [['h1', '0.54em'], ['h2', '0.46em'], ['h3', '0.1em']]) {
-    assert.ok(block.includes(`body .msg.reply.tl:has(> .md > ${h}:first-child) {\n  --meta-drop: ${em};\n}`), `on the baseline of an ${h}`);
-  }
-  assert.match(block, /body \.msg\.reply\.tl > \.md > :first-child:not\(p, h1, h2, h3, h4, h5, h6\),\nbody \.msg\.reply\.tl > \.md > p:first-child:has\(> img, > \.image-missing\) \{\n  clear: left;/,
-    'a list, table, code block, image or the box in an image\'s place starts under them');
-  assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
-  assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
-  assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
-    'the time comes before the words in the row');
+  assert.match(block, /^\nbody \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/);
+  assert.match(block, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n  float: none;\n  display: block;\n  box-sizing: border-box;\n  height: 20px;\n  margin: 3px 0 0;\n  overflow: hidden;\n  font-family: var\(--mono\);\n  font-size: var\(--at-stamp-size\);\n  line-height: 20px;\n  color: var\(--at-ink-read\);\n  opacity: var\(--at-stamp-opacity\);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n\}/,
+    'one line 20px high, 3px under the words, in the stamp\'s type and ink, ending in an ellipsis rather than wrap');
+  assert.match(block, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta :is\(\.stamp, \.time, \.elapsed, \.figures, \.call-figures, \.fig, \.dur, \.fig-sep, \.dur-sep\) \{\n  opacity: 1;\n  white-space: nowrap;\n\}/,
+    'its parts faded once, by the line, and on its one line');
+  assert.ok(!/--meta-drop/.test(CSS.replace(/\/\*[\s\S]*?\*\//g, '')), 'nothing lets it down onto a heading\'s baseline any more');
+  assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
+  assert.match(block, /body \.msg\.reply\.tl\.remark > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: 0 6px 0 0;\n  line-height: 19\.5px;\n\}/,
+    'a remark\'s time comes first on its first line of words, one line high');
+  assert.match(PAGE, /if \(remark\) r\.body\.before\(r\.meta\); else r\.body\.after\(r\.meta\);/, 'chat.js puts a remark\'s time line before its words and a reply\'s after them');
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,240}entry\.el\.append\(entry\.body, meta\);/,
+    'the time comes after the words in the row');
 });
 
 test('an answered request leaves no row once its call has a row of its own', () => {

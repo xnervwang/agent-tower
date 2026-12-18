@@ -10,10 +10,10 @@
  *   Copy and Bookmark   24x24 with a 16px icon, the first 5px left of the words, the second right after it with no gap,
  *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row under the turn's
  *                       last reply 24px high (media/claude-reply-room.css, as the panel's max(24px, 1.2em))
- *   time line           at the start of the words' line: its top on that line, the word starting after it, with the
- *                       log 600px wide and again 500px wide (where it used to take a line of its own)
- *   a heading first     a reply in the page starting with a heading has its time in the strong ink
- *                       (var(--at-ink-strong)) with the heading's letter spacing, -0.18px for a level one heading
+ *   time line           a line under the words, on the line of Copy and Bookmark (their middles level), the words
+ *                       starting at the paragraph's left edge, with the log as it is and again 500px wide
+ *   a heading first     a reply in the page starting with a heading has its time in the reading ink
+ *                       (var(--at-ink-read)) with no letter spacing of the heading's, as it is not on the heading's line
  *   an image            4px corner
  * The last two on a reply the page is given in its log for the check and takes out after; sizes to 0.5px. The theme and
  * the channel setting are put back as they were.
@@ -21,7 +21,7 @@
 const common = require('./t3-replies-common');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
-const EXPECT = { expect: 'The READY reply with Copy (two squares) and Bookmark under its words, the first icon under the start of READY, the two buttons touching; its time line on the same line as READY, READY after it. Not: the time on a line of its own, a gap between the buttons, a single-sheet copy icon.' };
+const EXPECT = { expect: 'The READY reply with Copy (two squares) and Bookmark under its words, the first icon under the start of READY, the two buttons touching, and its time line in small grey type on the same line just after Bookmark; READY at the left edge with nothing before it. Not: the time before READY, a gap between the buttons, a single-sheet copy icon.' };
 
 /* In the page, with the log `width` pixels wide (0: as it is): READY's buttons, time line and words, and a reply made
    for the check that starts with a heading and holds an image. */
@@ -32,7 +32,7 @@ function readTail(width) {
   const ink = (v) => { const p = document.createElement('div'); p.style.cssText = `position:absolute;visibility:hidden;color:var(${v})`; log.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
   const reply = [...log.querySelectorAll(':scope > .msg.reply.tl')].filter((r) => r.querySelector(':scope > .reply-acts')).pop();
-  const out = { theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark', quiet: ink('--at-ink-quiet'), strong: ink('--at-ink-strong'), logWidth: log.clientWidth };
+  const out = { theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark', quiet: ink('--at-ink-quiet'), read: ink('--at-ink-read'), logWidth: log.clientWidth };
   if (reply) {
     const p = reply.querySelector(':scope > .md > p');
     const meta = reply.querySelector(':scope > .meta');
@@ -56,7 +56,7 @@ function readTail(width) {
   img.height = 20;
   para.append(img);
   md.append(part('h1', '', 'Title'), para);
-  made.append(meta, md);
+  made.append(md, meta);
   log.append(made);
   const time = made.querySelector('.time');
   out.made = { color: getComputedStyle(time).color, spacing: getComputedStyle(made.querySelector('.meta')).letterSpacing,
@@ -93,10 +93,12 @@ async function run(t) {
       for (const width of [0, 500]) {
         const x = width ? await c.f.evaluate(readTail, width) : r;
         const y = x.reply;
-        check(y.metaFloat === 'left' && y.word && y.meta && y.word.left >= y.meta.right - 0.5 && y.word.top < y.meta.bottom && y.meta.top < y.word.bottom,
-          `${tag}: with the log ${x.logWidth}px wide the time line is at the start of the words' line, READY after it`, y);
+        const mid = (b) => (b.top + b.bottom) / 2;
+        check(y.metaFloat === 'none' && y.word && y.meta && near(y.word.left, y.p.left) && y.meta.top >= y.p.bottom - 4
+          && y.buttons.every((b) => Math.abs(mid(b.box) - mid(y.meta)) <= 1),
+          `${tag}: with the log ${x.logWidth}px wide READY starts at the paragraph's left edge and the time line is under it, on the line of Copy and Bookmark`, y);
       }
-      check(r.made.color === r.strong && r.made.spacing === '-0.18px', `${tag}: on a reply starting with a heading the time is in the strong ink with the heading's spacing`, r.made);
+      check(r.made.color === r.read && r.made.spacing === 'normal', `${tag}: on a reply starting with a heading the time, under the words, is in the reading ink with no spacing of the heading's`, r.made);
       check(r.made.radius === '4px', `${tag}: an image in a reply has a 4px corner`, r.made);
       await c.f.hover('#log .msg.reply.tl >> nth=-1');
       if (tag === 'dark') await shot('claude-reply-tail-01-dark', EXPECT);

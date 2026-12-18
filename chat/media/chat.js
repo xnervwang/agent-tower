@@ -3965,7 +3965,15 @@
       if (row) run.push(n);
       else close();
       const remark = row && remarks.has(n);
-      if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      if (n.classList.contains('reply')) {
+        n.classList.toggle('remark', remark);
+        /* A remark keeps its time line before its words, as Claude Code Plus writes it over each row of a turn's work;
+           a reply has it under its words, on the line of its Copy and Bookmark. */
+        const r = nodes.get(n.dataset.id);
+        if (r && r.meta && r.body && r.meta.parentElement === n && (r.meta.nextElementSibling === r.body) !== remark) {
+          if (remark) r.body.before(r.meta); else r.body.after(r.meta);
+        }
+      }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -7087,7 +7095,9 @@
         entry.time = time;
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
-        entry.el.append(meta, entry.body);
+        /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
+           line (replyActions, claude-reply-room.css). */
+        entry.el.append(entry.body, meta);
         break;
       }
       case 'reasoning': {
