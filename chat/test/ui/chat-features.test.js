@@ -662,12 +662,15 @@ test('while a reply streams, the code block it is still writing stays plain unti
     const open = '```js\nlet a = 1;\n```\n\n```js\nlet b = 2;';
     const streaming = P.markdownHtml(md, open, true);
     assert.equal((streaming.match(/hljs-keyword/g) || []).length, 1, 'the closed block is coloured, the open one is not');
-    assert.match(streaming, /<pre><code>let b = 2;\n?<\/code><\/pre>/);
+    /* Uncoloured, it still names its fence's language, which its head is named by before it closes. */
+    assert.match(streaming, /<pre><code data-lang="js">let b = 2;\n?<\/code><\/pre>/);
+    assert.match(P.markdownHtml(md, '```\nplain', true), /<pre><code>plain\n?<\/code><\/pre>/, 'a fence that names no language names none');
     assert.equal((P.markdownHtml(md, open, false).match(/hljs-keyword/g) || []).length, 2, 'drawn after the turn, both blocks are coloured');
     assert.equal(P.markdownHtml(md, `${open}\n\`\`\``, true), md.render(`${open}\n\`\`\``), 'once closed it is drawn as before');
   }
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /if \(streaming\(entry\)\) pace\.schedule\(entry\);\n\s*else scheduleRender\(entry\);/, 'only the reply being written is paced');
+  assert.match(PAGE, /const langName = X\.codeLangName\(named, code \? code\.textContent : ''\);/, "a block's head is named by its fence's language, closed or not");
   assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);/);
 });
 

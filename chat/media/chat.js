@@ -121,12 +121,19 @@
   }
 
   /* markdown-it's HTML for `src`. With `plainOpen`, the code block still open at the end of `src` is drawn without
-     its language and so left plain. */
+     its language and so left plain, the language its fence names kept on its <code> (data-lang), which names the
+     block's head as it will be named once it is closed, so that the head does not come in or change only then. */
   function markdownHtml(md, src, plainOpen) {
     if (!plainOpen || !openFence(src)) return md.render(src);
     const env = {};
     const tokens = md.parse(src, env);
-    for (let i = tokens.length - 1; i >= 0; i--) if (tokens[i].type === 'fence') { tokens[i].info = ''; break; }
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (tokens[i].type !== 'fence') continue;
+      const id = String(tokens[i].info || '').trim().split(/\s+/)[0];
+      tokens[i].info = '';
+      if (/^[\w+#.-]{1,24}$/.test(id)) tokens[i].attrSet('data-lang', id);
+      break;
+    }
     return md.renderer.render(tokens, md.options, env);
   }
 
@@ -3722,8 +3729,9 @@
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       /* The block's head: its language's name, as the Claude Code panel's new look names it (X.codeLangName), on every
-         agent's page. */
-      const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
+         agent's page; a block still open names the language its fence does (markdownHtml's data-lang). */
+      const named = lang ? lang[1] : (code && code.dataset && /^[\w+#.-]{1,24}$/.test(code.dataset.lang || '') ? code.dataset.lang : '');
+      const langName = X.codeLangName(named, code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
