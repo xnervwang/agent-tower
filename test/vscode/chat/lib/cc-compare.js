@@ -25,14 +25,14 @@
  * changes what each of them takes (the keys of STATES, THEMES and PLACES).
  *
  * They run on a conversation corpus (test/vscode/lib/corpus.js): the one run.js is given, else one they make with the
- * test corpus's generator and its defaults (makeCorpus(): test/corpus/generate.js, seed 1).
+ * test corpus's generator, its defaults and a few long conversations (makeCorpus(): test/corpus/generate.js, seed 1).
  *
  * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
  * mid-turn, compacted and subagent shapes, the one in the window's folder written last; without a corpus the made-up
  * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
- * call ends well, fails and is refused); long (of the corpus's twenty largest transcripts in the folder, the one
- * written last with 2000 records or more, else a made-up one of 120 turns; pictured at its end and scrolled to the
- * message the user typed in its middle); running, calls, approval, question, plan, retrying and error (live turns); and queued (the
+ * call ends well, fails and is refused); long (of the corpus's long shape the one in the folder written last; with
+ * none, of its twenty largest transcripts the one written last with 2000 records or more, else a made-up one of 120
+ * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval, question, plan, retrying and error (live turns); and queued (the
  * running turn with QUEUED sent while it runs).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
@@ -92,8 +92,10 @@ const OPEN_MS = 90000;
 const GAP = 8;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Where the corpus's longest transcript is taken for the long state, in records. */
+/* Where a corpus with no long shape has its largest transcript taken for the long state, in records. */
 const LONG_RECORDS = 2000;
+/* The share of the test corpus's long shape in a corpus the steps make: about 6 of 12000 conversations. */
+const LONG_MIX = 'claude:long=0.0005';
 
 /* What AGENT_TOWER_CHAT_CC_COMPARE asks of step `name`. */
 function plan(name, env = process.env) {
@@ -107,15 +109,16 @@ function plan(name, env = process.env) {
   return p;
 }
 
-/* The test corpus's default home folder, made under `root` by test/corpus/generate.js with its defaults and seed 1, for
-   a run given no corpus; resolves to its folder. */
+/* The test corpus's home folder for a run given none, made under `root` by test/corpus/generate.js with seed 1, its
+   default counts and shares, and a few conversations of its long shape (none by default) for the long state; resolves
+   to its folder. */
 function makeCorpus(root) {
   const out = path.join(root, 'corpus-made');
   const gen = path.join(__dirname, '..', '..', '..', 'corpus', 'generate.js');
   const t0 = Date.now();
-  const r = cp.spawnSync(process.execPath, [gen, '--out', out, '--seed', '1'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = cp.spawnSync(process.execPath, [gen, '--out', out, '--seed', '1', '--mix', LONG_MIX], { encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status !== 0) throw new Error(`the test corpus could not be made (${r.status}): ${`${r.stderr || ''}${r.stdout || ''}`.trim().slice(-800)}`);
-  console.log(`  note  cc-compare: made the test corpus with ${path.relative(path.join(__dirname, '..', '..', '..', '..'), gen)} --seed 1 (its defaults) in ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);
+  console.log(`  note  cc-compare: made the test corpus with ${path.relative(path.join(__dirname, '..', '..', '..', '..'), gen)} --seed 1 --mix ${LONG_MIX} in ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);
   return out;
 }
 
@@ -163,10 +166,10 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     return ids.sort((a, b) => mtime(b) - mtime(a))[0] || '';
   };
   const history = { history: pickShape('plain'), midturn: pickShape('mid-turn'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
-  /* Of the corpus's twenty largest transcripts in the folder, the one written last, when it has LONG_RECORDS records
-     or more; else a made-up one. */
-  let longest = '';
-  if (corpus && fs.existsSync(pd)) {
+  /* Of the corpus's long shape, the one in the folder written last; with none, of its twenty largest transcripts in the
+     folder the one written last that has LONG_RECORDS records or more; else a made-up one. */
+  let longest = pickShape('long');
+  if (!longest && corpus && fs.existsSync(pd)) {
     const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !data.isCopy(n.slice(0, -6)))
       .map((n) => { const st = fs.statSync(path.join(pd, n)); return { id: n.slice(0, -6), size: st.size, at: st.mtimeMs }; })
       .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
@@ -180,7 +183,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   };
   const from = {
     history: history.history ? 'corpus plain' : 'made-up, every entry', midturn: history.midturn ? 'corpus mid-turn' : 'made-up, every entry', entries: 'made-up, every entry', tools: 'made-up, every tool three ways', compacted: history.compacted ? 'corpus compacted' : 'made-up, every entry (its compaction)',
-    subagent: history.subagent ? 'corpus subagent' : 'made-up, every entry (its subagent)', long: longest ? `corpus, longest (${longest})` : 'made-up, 120 turns',
+    subagent: history.subagent ? 'corpus subagent' : 'made-up, every entry (its subagent)', long: !longest ? 'made-up, 120 turns' : longest === pickShape('long') ? 'corpus long' : `corpus, largest (${longest})`,
   };
   const shapes = {};
   for (const id of new Set(Object.values(sources))) {
