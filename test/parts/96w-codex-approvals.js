@@ -145,7 +145,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await eng.createSession('/w');
       await conv._picksRead();
       const evs = watch(conv);
-      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      const rows = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      const nudges = () => rows().filter((e) => e.withdrawn !== true);
+      /* The ids of the suggestions whose row came again marked withdrawn, for the page to take their cards away. */
+      const withdrawn = () => rows().filter((e) => e.withdrawn === true).map((e) => e.id);
       const asks = () => evs.filter((e) => e.type === 'permission');
       /* A turn of three requests to run a command, each allowed once by hand as it shows: how many suggestions it
          brought, none of them before the third approval. */
@@ -162,7 +165,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         return nudges().length - had;
       };
       eq(await three('at first'), 1, 'three approvals by hand in Codex\'s default mode suggest Approve for me');
+      eq(withdrawn(), [], 'a suggestion nobody answered is not taken back');
       conv.dismissNudge();
+      eq(withdrawn(), [nudges()[0].id], 'once answered, its row comes again with its id, marked withdrawn, so that the page takes its card away and a page drawn again draws none');
+      conv.dismissNudge();
+      eq(withdrawn().length, 1, 'with no suggestion standing, nothing is taken back');
       eq(await three('once answered'), 1, 'once the suggestion is answered, the count starts again, and three more approvals suggest Approve for me again, as Codex\'s panel does');
       eq(new Set(nudges().map((e) => e.id)).size, 2, 'each suggestion has a row of its own, which the page draws as a card of its own');
       /* Codex's app-server exits while the suggestion stands: the next message goes on in a new one. */
@@ -171,7 +178,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => conv._server.exited);
       eq(await three('in a new app-server'), 1, 'a suggestion that stands is withdrawn when the conversation goes on in a new app-server, as Codex\'s panel withdraws it when its connection changes, and the count starts again');
       eq(conv._server.pid !== pid, true, 'those approvals were given in the new app-server');
+      eq(withdrawn(), nudges().slice(0, 2).map((e) => e.id), 'and its row comes again marked withdrawn, so that the page takes away the card it drew, as Codex\'s panel takes its card away then');
       conv.dismissNudge(true);
+      eq(withdrawn(), nudges().map((e) => e.id), 'Keep manual approvals takes the suggestion that stands back too');
       eq([await three('after Keep manual approvals'), await three('after Keep manual approvals, again')], [0, 0],
         'after Keep manual approvals no approval counts, and none suggests Approve for me again');
       conv.dispose();

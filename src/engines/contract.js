@@ -1058,7 +1058,9 @@
  *                    `detail.files` [{ path, added, removed }], `path` relative to the conversation's folder when the
  *                    file is in it. Live, it is Codex's own; for a turn whose applied changes Codex sent none for (one
  *                    the user approved before Codex applied it), the engine gives the same row a replay gives, before
- *                    the turn's turnEnd (src/engines/codex/turn-changes.js).
+ *                    the turn's turnEnd (src/engines/codex/turn-changes.js). Codex's `kind` 'autoReviewNudge' is
+ *                    the suggestion of Approve for me; the same row again with `withdrawn` true says it was answered
+ *                    or withdrawn, and the page draws no card for it, live or drawn again.
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
@@ -1123,7 +1125,7 @@
  *   { type: 'promptSuggestion', suggestion: string } |
  *   { type: 'toast', level: 'info', text: string, at: number } |
  *   { type: 'historyFailed', message: string, at: number } |
- *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, withdrawn?: boolean, at: number }
  * )} AgentEvent
  */
 
@@ -1450,8 +1452,9 @@
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
  *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
- *                    engine starts turns with wait; a wake-up goes at its time. Its count of approvals starts again;
- *                    dismissNudge(true), Keep manual approvals, ends it.
+ *                    engine starts turns with wait; a wake-up goes at its time. Its row comes again marked
+ *                    `withdrawn`, and its count of approvals starts again; dismissNudge(true), Keep manual approvals,
+ *                    ends it.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and

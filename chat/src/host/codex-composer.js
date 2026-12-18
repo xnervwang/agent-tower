@@ -254,6 +254,9 @@ function upgradeForPage(u) {
 
 /* Where the extension keeps the user's Keep manual approvals. */
 const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
+/* The parts of the Codex pages open in this window, each by what it does when Keep manual approvals is chosen in
+   another: as Codex's panel takes away the suggestion every other conversation shows then. */
+const openParts = new Set();
 /* Where it keeps the pairs of a retiring model and its replacement whose banner the user dismissed or switched from,
    as "<model>><replacement>", for every conversation, as Codex keeps that decision in the app's state. */
 const UPGRADE_KEY = `${brand.prefix}.codexModelUpgradeDecisions`;
@@ -537,9 +540,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           /* So may whether the first message is held back. */
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
-        /* A suggestion of Approve for me that comes once Keep manual approvals was chosen, in another conversation's
-           page meanwhile, holds no turn back, ends the conversation's counting, and the page draws no card for it. */
-        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
+        /* A suggestion of Approve for me that comes once Keep manual approvals was chosen, in a page of another window
+           meanwhile, holds no turn back, ends the conversation's counting, and the page draws no card for it. Its row
+           marked withdrawn is no new suggestion. */
+        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && ev.withdrawn !== true && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
@@ -635,6 +639,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
      conversation, it holds for this one from the start. */
   const dismissNudge = (keep) => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(keep === true); } catch (_) { /* gone */ } };
   if (nudgeOff()) dismissNudge(true);
+  /* Keep manual approvals chosen in another page: the suggestion this conversation shows is taken away, and it counts
+     no more. */
+  const keptElsewhere = () => { if (disposed) return; dismissNudge(true); say({ type: 'codexNudge', off: true }); };
+  openParts.add(keptElsewhere);
 
   /* The apps Codex can use, for the `$` list after its skills; none from an engine without appList or when it fails. */
   async function listApps(e) {
@@ -800,11 +808,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (id) approveDenied(id);
         return true;
       }
-      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
+      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation, and the
+         one each other open conversation shows is taken away. */
       if (msg.type === 'codexNudgeOff') {
         keep(NUDGE_OFF_KEY, true);
         dismissNudge(true);
         say({ type: 'codexNudge', off: true });
+        for (const other of [...openParts]) if (other !== keptElsewhere) other();
         return true;
       }
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
@@ -825,6 +835,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     },
     dispose() {
       disposed = true;
+      openParts.delete(keptElsewhere);
       if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
