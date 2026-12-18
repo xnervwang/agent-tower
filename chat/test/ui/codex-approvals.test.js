@@ -114,6 +114,18 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'and the card is gone, the message box back, as Codex\'s card is');
 });
 
+test('a suggestion that comes after one was answered shows its own card, as Codex\'s panel suggests Approve for me again', () => {
+  const { part, posted, dock, form } = makePart();
+  part.createOther({}, NUDGE);
+  byText(nudgeCard(dock), 'Approve for me').click();
+  assert.equal(nudgeCard(dock), null, 'the first card is gone once answered');
+  part.createOther({}, { ...NUDGE, id: 'o2', at: 2 });
+  const card = nudgeCard(dock);
+  assert.deepEqual([!!card && byText(card, 'Want fewer approval prompts?') != null, form.hidden], [true, true], 'the next suggestion takes the message box\'s place again');
+  byText(card, 'Keep manual approvals').click();
+  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'and is answered on its own card');
+});
+
 test("the rail is measured again as the suggestion's card comes and goes, as for a request in the message box's place (rail-over.js)", () => {
   const asked = [];
   const RailOver = { create: () => ({ request: (e) => asked.push({ el: e.el, there: !!e.el.parent }) }) };

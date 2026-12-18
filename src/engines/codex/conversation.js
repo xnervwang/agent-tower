@@ -69,13 +69,15 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
- * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once
+ * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does
  * (nudgeCounts); the requests of its sub-agents are not counted, nor those allowed in Codex's Read only or granular
  * mode, which Ask for approval also stands for, such as those of a conversation that runs in Read only while the
- * Windows sandbox is not set up. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
- * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
- * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
- * user's message, and neither needs the suggestion answered.
+ * Windows sandbox is not set up. None is counted while the suggestion stands. Once dismissNudge() says it was answered,
+ * or it is withdrawn as the conversation goes on in another app-server (serverChanged), the count starts again, and the
+ * third approval after it brings another row; dismissNudge(true), Keep manual approvals, ends the counting. While that
+ * suggestion stands, holdsAutomaticTurns() says so, as Codex's panel defers its automatic turns, until the mode
+ * changes, the user sends a message, or the suggestion is answered or withdrawn. A notice (sendNotice) and a wake-up
+ * (wakeup.js) go at their time all the same: neither is the user's message, and neither needs the suggestion answered.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -460,6 +462,10 @@ function createConversation(opts) {
     && String((thread && thread.modelProvider) || '') === 'openai' });
   /* Whether the suggestion of Approve for me stands. */
   let nudgeOpen = false;
+  /* The conversation goes on in another app-server (relaunchNow, live, a change of channel): a suggestion of Approve
+     for me that stands is withdrawn and its count starts again, as Codex's panel withdraws its suggestion when its
+     connection to Codex changes. The card the page drew for it stays until it is answered. */
+  const serverChanged = () => { if (nudge.dismiss()) nudgeOpen = false; };
   /* Whether the last turn can be resumed with an empty turn (resumableOf), until another starts. */
   let resumable = false;
   /* The turn/completed Codex sent last, read before the mapper turns it into a turnEnd: { id, resumable }. */
@@ -1167,7 +1173,7 @@ function createConversation(opts) {
     const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
     moving = move;
     let moved = false;
-    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); } },
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); serverChanged(); } },
       (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
       /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
          request only. */
@@ -1194,6 +1200,7 @@ function createConversation(opts) {
     server = await opts.reattach();
     settleLeft();
     childRunning.clear();
+    serverChanged();
     return server;
   }
 
@@ -2152,7 +2159,9 @@ function createConversation(opts) {
     const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, nudgeCounts());
     if (suggest) {
       nudgeOpen = true;
-      emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
+      /* A row of its own for each suggestion, with the time it came, rather than one the page keeps as answered. */
+      const at = now();
+      emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}:${at}`, status: 'done', at });
     }
     return true;
   }
@@ -2443,6 +2452,7 @@ function createConversation(opts) {
       try {
         server = await move;
         channel = String(value);
+        serverChanged();
       } finally {
         if (moving === move) moving = null;
       }
@@ -2682,7 +2692,7 @@ function createConversation(opts) {
     /* Whether the turns this extension starts on its own wait, while the suggestion of Approve for me stands. */
     holdsAutomaticTurns: () => nudgeOpen,
     /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on. */
-    dismissNudge: () => { nudgeOpen = false; },
+    dismissNudge: (keep) => { nudge.dismiss(keep === true); nudgeOpen = false; },
     /* For the engine (index.js): starts the review it made this conversation for. */
     _startReview: startReview,
     dispose() {

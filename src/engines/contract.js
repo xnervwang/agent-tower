@@ -1450,7 +1450,8 @@
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
  *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
- *                    engine starts turns with wait; a wake-up goes at its time.
+ *                    engine starts turns with wait; a wake-up goes at its time. Its count of approvals starts again;
+ *                    dismissNudge(true), Keep manual approvals, ends it.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
@@ -1521,7 +1522,7 @@
  *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
  *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
  *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
- *   dismissNudge?(): void,
+ *   dismissNudge?(keep?: boolean): void,
  *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
  *   stopSubagents?(): Promise<void>,
  *   dispose(o?: { why?: string }): void

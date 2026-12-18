@@ -537,8 +537,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           /* So may whether the first message is held back. */
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
-        /* A suggestion of Approve for me the user has turned off holds no turn back. */
-        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) dismissNudge();
+        /* A suggestion of Approve for me that comes once Keep manual approvals was chosen, in another conversation's
+           page meanwhile, holds no turn back, ends the conversation's counting, and the page draws no card for it. */
+        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
@@ -629,8 +630,11 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     say({ type: 'codexMemoriesDone', ...memoryState(), ...('use' in change && typeof conversation.memories !== 'function' ? { use: change.use } : {}) });
   }
 
-  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again. */
-  const dismissNudge = () => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(); } catch (_) { /* gone */ } };
+  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again, and counts
+     the approvals for the next one from 0, or, with `keep` (Keep manual approvals), no more. Chosen before, in any
+     conversation, it holds for this one from the start. */
+  const dismissNudge = (keep) => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(keep === true); } catch (_) { /* gone */ } };
+  if (nudgeOff()) dismissNudge(true);
 
   /* The apps Codex can use, for the `$` list after its skills; none from an engine without appList or when it fails. */
   async function listApps(e) {
@@ -799,7 +803,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
       if (msg.type === 'codexNudgeOff') {
         keep(NUDGE_OFF_KEY, true);
-        dismissNudge();
+        dismissNudge(true);
         say({ type: 'codexNudge', off: true });
         return true;
       }
