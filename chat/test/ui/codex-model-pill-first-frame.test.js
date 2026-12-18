@@ -59,7 +59,10 @@ test('while the models load, the wider row is laid out for the name the pill wil
   assert.ok(at > 0);
   const guess = OWN.slice(at, OWN.indexOf('const guessAt = (w) => {', at));
   assert.match(guess, /model\.dataset\.cxModelState !== 'loading'\) return 0;/, 'only while they load');
-  assert.match(guess, /const bare = String\(model\.dataset\.current \|\| ''\)\.split\('\/'\)\.pop\(\);\n\s*if \(!bare\) return 0;/, 'the model chat.js has from the head, where it has one');
+  assert.match(guess, /const bare = String\(model\.dataset\.current \|\| ''\)\.split\('\/'\)\.pop\(\);\n\s*if \(!bare\) return LOADING_BAR_WIDTH;/, 'the model chat.js has from the head, and the bar\'s own width before the head names one');
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  assert.match(OWN, /const LOADING_BAR_WIDTH = 144;/);
+  assert.match(CSS, /\.cx-model-shimmer \{\n\s+position: relative;\n\s+display: inline-block;\n\s+flex: none;\n\s+width: 144px;/, 'the bar\'s width in codex-chrome.css');
   assert.match(guess, /modelWords\(bare, \{ name: bare \}, typeof deps\.effort === 'function' \? deps\.effort\(\) : ''\)/, 'named as Codex\'s composer names a listed model, with the effort');
   assert.match(guess, /ruler\.font = `\$\{c\.fontStyle\} \$\{c\.fontWeight\} \$\{c\.fontSize\} \$\{c\.fontFamily\}`;/, 'in the pill\'s font');
   const CH = require('../../media/codex-chrome.js');

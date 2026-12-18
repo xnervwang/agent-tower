@@ -2574,10 +2574,14 @@
         }
       } catch (_) { guessSheet = null; }
       let ruler = null;
+      /* Before the head names the model (an opened conversation's first state can come without it), the row is laid out
+         for the bar at its own width (codex-chrome.css .cx-model-shimmer), as Codex's: wider than most names, so that a
+         row that will take two lines with the name takes them from the start. */
+      const LOADING_BAR_WIDTH = 144;
       const guessWidth = () => {
         if (!guessSheet || !model || model.dataset.cxModelState !== 'loading') return 0;
         const bare = String(model.dataset.current || '').split('/').pop();
-        if (!bare) return 0;
+        if (!bare) return LOADING_BAR_WIDTH;
         const w = modelWords(bare, { name: bare }, typeof deps.effort === 'function' ? deps.effort() : '');
         const words = w.effort ? `${w.model} ${w.effort}` : w.model;
         if (!ruler) { const c = document.createElement('canvas'); ruler = c.getContext ? c.getContext('2d') : null; }
