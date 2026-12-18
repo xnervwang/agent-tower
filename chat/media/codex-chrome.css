@@ -885,6 +885,16 @@ body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
 }
+/* A model Codex does not list is named by its own name (codex-chrome.js pillName), which is cut short with an ellipsis
+   past 200px so that the effort after it stays in sight, the pill being 260px at most; the pill's hover names it whole. */
+body.cx-chrome #model .model-name[data-cx-own] {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
 /* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button and a Claude Code
    page has it (claude-model-pill.css), over chat.css's grey. */
 body[data-agent="Codex"] #tools .model-pill #model .model-effort {
