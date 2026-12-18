@@ -488,7 +488,7 @@ The work plan needs Python. On Windows, **Download Python for Work Plans** gets 
 
 Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.
 
-Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust the work plan hooks in Codex?` and says how many hooks need your trust.
+Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust work plan hooks?` and says how many hooks need your trust.
 
 - **Trust them** trusts the hooks the card counts. Codex runs them from your next message, and the card goes from every page.
 - **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.

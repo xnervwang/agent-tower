@@ -18,7 +18,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, QUESTION } = require('./cx-trustask');
+const { readPage, dialogOf, press, askedOutside, installAsk, noPythonNote, pluginTable, countIn, CARD_TITLE } = require('./cx-trustask');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -84,13 +84,13 @@ async function run(t) {
       declined || await chat.evaluate(readPage, REPLY));
     const asked = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.card && r.card.shown ? r : null; }, 15000);
     if (!check(!!asked, 'and the page asks to trust the hooks over its message box', await chat.evaluate(readPage, REPLY))) return;
-    check(asked.card.title === QUESTION && countIn(asked.card.desc) === n && asked.card.above && !asked.card.focused,
+    check(asked.card.title === CARD_TITLE && countIn(asked.card.desc) === n && asked.card.above && !asked.card.focused,
       'naming as many hooks as Review hooks counts, over the box, taking no focus', { card: asked.card, shield: n });
     const outside = await askedOutside(page, until, 2000);
     check(!outside, 'no dialog or notification asks', outside);
     await clear();
     await shot('cxhw1-page-ask', { features: ['codex hooks wait'], part: EDITOR,
-      expect: `A Codex conversation with no dialog over the window: its log holds the user's messages "${FIRST}" and "${SECOND}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card with a yellow shield, "${QUESTION}" in bold, its grey words saying how many work plan hooks need your trust and ending in an underlined "Show the hooks", and at its right "Not now" and "Trust them" filled in the theme's button colour. The message box is empty, and the shield button among its buttons at the bottom has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
+      expect: `A Codex conversation with no dialog over the window: its log holds the user's messages "${FIRST}" and "${SECOND}", each answered "${REPLY}". Over the message box and the "Work locally" row joined to its top, a rounded card with a yellow shield, "${CARD_TITLE}" in bold, its grey words saying how many work plan hooks need your trust and ending in an underlined "Show the hooks", and at its right "Not now" and "Trust them" filled in the theme's button colour. The message box is empty, and the shield button among its buttons at the bottom has its small yellow dot. A notification of Agent Tower's at the bottom right may name the stand-in's own conversation "Parser fix" as waiting for approval: the stand-in lists it, and it is not this step's.` });
 
     /* Show the hooks: the list opens, and the card stays. */
     await chat.click('.cx-trust-ask-show');
