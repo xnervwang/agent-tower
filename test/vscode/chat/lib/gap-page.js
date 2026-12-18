@@ -530,26 +530,29 @@ async function run(t) {
       early: [...document.querySelectorAll('#log .msg.reply')].filter((r) => /Making a list of the steps first/.test(r.textContent)).map(seen) };
   });
   const before = await focusOf();
+  const setBefore = await read('focusView');
   await chat.click('#input');
   await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
-  check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
+  check(!!on && set === setBefore && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
     && (real || (before.early.join() === 'true' && on.early.join() === 'false')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and the last reply of each turn and hides tool rows, thinking and the earlier replies of a turn', { before, on, set });
+  'Ctrl+Alt+F in the chat tab turns Focus view on in this conversation, leaving agentTower.chat.focusView as it was, which keeps your messages and the last reply of each turn and hides tool rows, thinking and the earlier replies of a turn', { before, on, set, setBefore });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
     expect: 'Focus view is on: the conversation shows only your messages (boxes with a bar down the left) and one reply row under each, the last of its turn, with its time (followed by the turn\'s figures, if any); a turn that called tools has one folded row above that reply instead of them, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
-  const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);
-  check(!!off && off.tools === before.tools && off.pressed === 'false', "the Focus button under the message box turns it off again, and the setting follows", off);
-  /* The setting itself turns it on and off as well. */
+  const off = await until(async () => { const f = await focusOf(); return !f.on ? f : null; }, 10000);
+  check(!!off && off.tools === before.tools && off.pressed === 'false' && (await read('focusView')) === setBefore, 'the Focus button under the message box turns it off again, the setting still as it was', off);
+  /* The setting is how a new conversation starts: this one, turned here, keeps its own. The colour of your messages,
+     changed after it, comes to the page after anything sent for the setting, so once it shows the page has had that. */
   await setting('agentTower.chat.focusView', true);
-  const bySetting = await until(async () => { const f = await focusOf(); return f.on && f.pressed === 'true' ? f : null; }, 10000);
+  await setting('agentTower.chat.userMessageColor', '#405060');
+  const keptOff = await until(async () => ((await chat.evaluate(() => document.body.style.getPropertyValue('--own-text').trim())) === '#405060' ? focusOf() : null), 10000);
   await setting('agentTower.chat.focusView', undefined);
-  const resetOff = await until(async () => { const f = await focusOf(); return !f.on && f.pressed === 'false' ? f : null; }, 10000);
-  check(!!bySetting && !!resetOff, 'agentTower.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
+  await setting('agentTower.chat.userMessageColor', undefined);
+  check(!!keptOff && !keptOff.on && keptOff.pressed === 'false', 'agentTower.chat.focusView set to true leaves this conversation, whose Focus view was turned here, as it is', keptOff);
 
   // G8b. With an editor beside it the log is narrow, and the time of each reply takes a line of its own, so that the
   //      text keeps one left edge; your message's time stays at the start of its first line, as Claude Code Plus writes

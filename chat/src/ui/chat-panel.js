@@ -47,8 +47,9 @@
  *              ('conversations' { rev, list, self }); a click opens one
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
- *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }); the page's Focus button sets the
- *              first through it ('setFocusView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
+ *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }): focus(id) is whether conversation
+ *              `id` shows Focus view, which the page's Focus button turns for that conversation alone through
+ *              setFocus(on, id, panel) ('setFocusView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
  *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
  *              checked it, '' for none
  *
@@ -2479,7 +2480,7 @@ ${files.scripts}
     let focus = false;
     let pin = true;
     try {
-      focus = this.view ? this.view.focus() === true : false;
+      focus = this.view ? this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true : false;
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
     } catch (_) { /* the defaults */ }
     this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function') });
@@ -3156,7 +3157,10 @@ ${files.scripts}
         break;
       }
       case 'setFocusView':
-        if (this.view && typeof this.view.setFocus === 'function') Promise.resolve().then(() => this.view.setFocus(msg.on === true)).catch((err) => this.showError(err));
+        if (this.view && typeof this.view.setFocus === 'function') {
+          const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+          Promise.resolve().then(() => this.view.setFocus(msg.on === true, id, this)).catch((err) => this.showError(err));
+        }
         break;
       case 'background':
         Promise.resolve().then(() => (typeof this.conversation.checkBackground === 'function' ? this.conversation.checkBackground() : undefined)).catch(() => {});

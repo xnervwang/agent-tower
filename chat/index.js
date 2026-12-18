@@ -125,6 +125,7 @@ const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
 const { createUnseenRecord } = require('./src/host/unseen-record');
+const { createFocusRecord } = require('./src/host/focus-record');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -860,11 +861,22 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
-     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
+     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning.
+     Each conversation keeps its own Focus view once it has been turned on or off in it (src/host/focus-record.js);
+     agentTower.chat.focusView is what one with none kept shows. setFocus(on, id, from) keeps it for conversation `id`
+     and shows it on that conversation's other pages, all but `from`, the page that turned it. */
+  const focusRecord = createFocusRecord({ memo });
   const view = {
-    focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
+    focus: (id) => {
+      const kept = focusRecord.get(id);
+      return kept !== undefined ? kept : vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true;
+    },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
-    setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
+    setFocus: (on, id, from) => {
+      if (!focusRecord.set(id, on === true)) return false;
+      for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postView();
+      return true;
+    },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
@@ -2832,13 +2844,14 @@ function start(context, log, gate, channel, core) {
     unwatched.forget(id);
     interrupted.forget(id);
     unsent.forget(id);
+    focusRecord.drop(id);
     try {
       if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
   /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
-  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); };
+  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); focusRecord.drop(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
@@ -3111,7 +3124,14 @@ function start(context, log, gate, channel, core) {
       c.pageKey({ type: 'focusLast' });
       return true;
     }),
-    vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
+    /* Toggle Focus View (Ctrl+Alt+F) turns it on or off in the conversation of the page meant, and in no other; the
+       answer is whether it is on there now, undefined with no conversation to turn it in. */
+    vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, (arg) => {
+      const c = pageMeant(arg);
+      const id = c && c.conversation && typeof c.conversation.id === 'string' ? c.conversation.id : '';
+      if (!id || !view.setFocus(!view.focus(id), id)) return undefined;
+      return view.focus(id);
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
@@ -3823,6 +3843,8 @@ function start(context, log, gate, channel, core) {
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
+        /* A conversation deleted from the list, with the sub-agents deleted with it: their Focus view goes too. */
+        dropped: (ids) => focusRecord.drop(ids),
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),

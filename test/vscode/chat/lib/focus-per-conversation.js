@@ -1,0 +1,166 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Each conversation's own Focus view (chat/src/host/focus-record.js), for test/vscode/chat/run.js on the fake backend,
+ * once on OpenCode pages and once on Claude Code pages (the stand-in claude program, writing its transcript so that the
+ * conversations come back after a reload). Two conversations, A in the left editor group and B in the right one: the
+ * Focus button on A turns A's on and leaves B's off; Ctrl+Alt+F in B turns B's on, and the button on A then turns A's
+ * off, B's staying on. After a reload of the window A is off and B on again. A new conversation C starts as
+ * agentTower.chat.focusView says and follows it as it changes, while A and B keep their own.
+ *
+ * A page that was not told anything looks the same as one whose message has not come yet. So before a check that a page
+ * did not change, the step changes agentTower.chat.userMessageColor and waits until each page shows the new colour: the
+ * extension sends it after anything it sent the page before, so by then the page has had all of that.
+ */
+const path = require('path');
+
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+
+/* What a chat page shows of Focus view, and the colour of your own messages it was last told. */
+function readFocus() {
+  const b = document.getElementById('focusBtn');
+  return { on: document.body.classList.contains('focus-view'), pressed: b ? b.getAttribute('aria-pressed') : null,
+    color: document.body.style.getPropertyValue('--own-text').trim(), agent: document.body.dataset.agent || '',
+    status: document.body.dataset.status || '', replies: document.querySelectorAll('#log .msg.reply').length };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root, reload } */
+async function run(t) {
+  const { call, check } = t;
+  const { setting } = require('./window').helpers(call);
+  const was = await call('const c = vscode.workspace.getConfiguration(); return { focus: c.inspect("agentTower.chat.focusView").globalValue, color: c.inspect("agentTower.chat.userMessageColor").globalValue, channels: c.inspect("agentTower.chat.claude.channels").globalValue };');
+  const marks = { n: 0 };
+  try {
+    await setting('agentTower.chat.focusView', undefined);
+    await pass(t, 'opencode', marks);
+    const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+      const x = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
+      return { trusted: x.trusted };`, t.folder);
+    if (!check(!!trust && trust.trusted, 'focus per conversation: the workspace folder is trusted for Claude Code, as Claude Code records it', trust)) return;
+    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: path.join(t.root, 'focus-per-conversation-claude.jsonl'), CLAUDE_STAND_IN_TRANSCRIPT: '1' } }]);
+    await pass(t, 'claude', marks);
+  } finally {
+    await setting('agentTower.chat.focusView', was && was.focus).catch(() => {});
+    await setting('agentTower.chat.userMessageColor', was && was.color).catch(() => {});
+    await setting('agentTower.chat.claude.channels', was && was.channels).catch(() => {});
+  }
+}
+
+/* The checks on pages of `engine` ('opencode' or 'claude'). */
+async function pass(t, engine, marks) {
+  const { page, call, check, shot, until, sleep, reload } = t;
+  const { setting, viaUi } = require('./window').helpers(call);
+  const label = engine === 'claude' ? 'Claude Code' : 'OpenCode';
+  const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive, column: x.group.viewColumn }));`);
+  const pageOf = async (id) => {
+    for (const f of page.frames()) {
+      try { if (await f.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return f; } catch (_) { /* not ready */ }
+    }
+    return null;
+  };
+  const closeAll = (ids) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => false);
+  const made = [];
+  /* A new conversation of this engine in a tab of its own, with one short turn in it so that it is kept: { id, f }. */
+  const open = async (name) => {
+    const known = ((await tabs()) || []).map((x) => x.id);
+    await call(`return vscode.commands.executeCommand(arg);`, engine === 'claude' ? 'agentTower.chat.newClaudeConversation' : 'agentTower.chat.newConversation');
+    const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+    const f = id ? await until(() => pageOf(id), 30000) : null;
+    const agent = f ? (await f.evaluate(readFocus)).agent : '';
+    if (!check(!!f && agent === label, `focus per conversation: a new ${label} conversation ${name} opens in a tab of its own`, { id, agent })) return null;
+    made.push(id);
+    /* The fake OpenCode backend answers "Say: <text>" with <text>; the stand-in claude program answers "the single word
+       <word>" with that word alone. */
+    await f.fill('#input', engine === 'claude' ? `Reply with the single word ${name.toLowerCase()}word.` : `Say: ${name.toLowerCase()}word`);
+    await f.press('#input', 'Enter');
+    const said = await until(async () => { const r = await f.evaluate(readFocus); return r.replies >= 1 && r.status === 'idle' ? r : null; }, 60000, 200);
+    check(!!said, `focus per conversation: ${label} conversation ${name} answers its message`, said || await f.evaluate(readFocus));
+    return { id, f, name };
+  };
+  const read = (c) => c.f.evaluate(readFocus);
+  /* Changes the colour of your own messages and waits until every page in `list` shows it: each has then had all the
+     extension sent it before. */
+  const caughtUp = async (list) => {
+    marks.n += 1;
+    const color = `#${(0x102030 + marks.n * 0x010101).toString(16)}`;
+    await setting('agentTower.chat.userMessageColor', color);
+    return until(async () => {
+      const all = await Promise.all(list.map((c) => read(c).catch(() => null)));
+      return all.every((r) => r && r.color === color) ? all : null;
+    }, 15000, 150);
+  };
+  const states = async (list) => { const r = await caughtUp(list); return r ? r.map((x) => x.on) : null; };
+
+  try {
+    const a = await open('A');
+    if (!a) return;
+    const b = await open('B');
+    if (!b) return;
+    await call('await vscode.commands.executeCommand("workbench.action.moveEditorToRightGroup"); return true;');
+    const sides = await until(async () => { const l = (await tabs()) || []; const x = l.find((y) => y.id === a.id), y = l.find((z) => z.id === b.id); return x && y && x.column !== y.column ? [x.column, y.column] : null; }, 10000);
+    b.f = await until(() => pageOf(b.id), 30000);
+    if (!check(!!sides && !!b.f, `focus per conversation (${label}): B moves to an editor group of its own beside A`, { sides })) return;
+    a.f = await until(() => pageOf(a.id), 30000);
+    const start = await states([a, b]);
+    check(!!start && start.join() === 'false,false', `focus per conversation (${label}): A and B start with Focus view off, as agentTower.chat.focusView says`, start);
+
+    // P1. The Focus button on A: A on, B off.
+    await a.f.click('#focusBtn');
+    const aOn = await until(async () => { const r = await read(a); return r.on && r.pressed === 'true' ? r : null; }, 10000, 150);
+    const p1 = await states([a, b]);
+    check(!!aOn && !!p1 && p1.join() === 'true,false', `focus per conversation (${label}): the Focus button in A turns Focus view on in A, and B stays off`, { a: aOn || await read(a), states: p1 });
+    const look = { features: ['focus per conversation'], part: EDITOR,
+      expect: `Two ${label} chat tabs side by side. In the left one Focus view is on: its Focus button under the message box shows as pressed, and its conversation shows your message ${engine === 'claude' ? '"Reply with the single word aword."' : '"Say: aword"'} with the reply "aword" under it. The right one, with ${engine === 'claude' ? '"Reply with the single word bword."' : '"Say: bword"'} and its reply, is not in Focus view: its Focus button is not pressed.` };
+    if (engine === 'claude') await shot('focus-each-01-claude', look);
+    else await shot('focus-each-01-opencode', look);
+
+    // P2. Ctrl+Alt+F in B: B on, A stays on. Then the Focus button on A: A off, B stays on.
+    /* The key goes to the conversation of the tab in front, which the extension learns a moment after the click. */
+    await b.f.click('#input');
+    const inFront = await until(async () => ((await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.path.split("/")[1] : "";')) === b.id ? true : null), 10000, 100);
+    if (!check(!!inFront, `focus per conversation (${label}): a click in B's message box brings B's tab to the front`)) return;
+    await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
+    const bOn = await until(async () => { const r = await read(b); return r.on ? r : null; }, 10000, 150);
+    const p2 = await states([a, b]);
+    check(!!bOn && !!p2 && p2.join() === 'true,true', `focus per conversation (${label}): Ctrl+Alt+F in B turns Focus view on in B, and A stays as it was`, { b: bOn || await read(b), states: p2 });
+    await a.f.click('#focusBtn');
+    const aOff = await until(async () => { const r = await read(a); return !r.on && r.pressed === 'false' ? r : null; }, 10000, 150);
+    const p3 = await states([a, b]);
+    check(!!aOff && !!p3 && p3.join() === 'false,true', `focus per conversation (${label}): the Focus button in A turns it off in A, and B stays on`, { a: aOff || await read(a), states: p3 });
+    const setAfter = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.focusView").globalValue;');
+    check(setAfter === undefined, `focus per conversation (${label}): turning it in A and B leaves agentTower.chat.focusView as it was, unset`, setAfter);
+
+    // P3. A reload of the window: A off, B on, each as it was.
+    await reload();
+    a.f = await until(() => pageOf(a.id), 90000);
+    b.f = a.f ? await until(() => pageOf(b.id), 60000) : null;
+    if (!check(!!a.f && !!b.f, `focus per conversation (${label}): after a reload both tabs have their chat page again`)) return;
+    const p4 = await states([a, b]);
+    check(!!p4 && p4.join() === 'false,true', `focus per conversation (${label}): after a reload A is still off and B still on`, p4);
+
+    // P4. The setting on: a new conversation C starts in Focus view, A and B keep theirs; the setting back: C follows it.
+    await setting('agentTower.chat.focusView', true);
+    const c = await open('C');
+    if (!c) return;
+    const cOn = await until(async () => { const r = await read(c); return r.on ? r : null; }, 10000, 150);
+    a.f = await until(() => pageOf(a.id), 10000);
+    b.f = await until(() => pageOf(b.id), 10000);
+    const p5 = await states([a, b, c]);
+    check(!!cOn && !!p5 && p5.join() === 'false,true,true', `focus per conversation (${label}): with agentTower.chat.focusView on, a new conversation starts in Focus view, and A and B keep their own`, { c: cOn || await read(c), states: p5 });
+    await setting('agentTower.chat.focusView', undefined);
+    const cOff = await until(async () => { const r = await read(c); return !r.on ? r : null; }, 10000, 150);
+    const p6 = await states([a, b, c]);
+    check(!!cOff && !!p6 && p6.join() === 'false,true,false', `focus per conversation (${label}): the setting back off, C follows it, and A and B still keep their own`, { states: p6 });
+  } finally {
+    await closeAll(made);
+    await sleep(500);
+  }
+}
+
+module.exports = { run };
