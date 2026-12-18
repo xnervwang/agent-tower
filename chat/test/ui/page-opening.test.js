@@ -86,16 +86,44 @@ test("the message box's words are the idle box's from the start", () => {
 });
 
 /* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves. */
-function openingBlock(parts) {
+function openingBlock(parts, window) {
   const start = PAGE.indexOf('\n  const OPENING_MS = ');
   const end = PAGE.indexOf('OPENING_MS);\n', start) + 'OPENING_MS);\n'.length;
   assert.ok(start > 0 && end > start, 'the block is where it was');
   const timers = [];
   const body = { dataset: { opening: parts } };
-  const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }) };
+  const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }), ...(window ? { window } : {}) };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.OPENING_MS = OPENING_MS;`, sandbox);
   return { ...sandbox, body, timers };
 }
+
+test('the row of buttons shows on the first frame after one with no fitting of it asked for', () => {
+  const frames = [];
+  const fit = { fits: 3 };
+  const win = { ComposerFit: fit, requestAnimationFrame: (f) => frames.push(f) };
+  const frame = () => { const now = frames.splice(0); for (const f of now) f(); };
+  const p = openingBlock('tools held', win);
+  p.opened('tools');
+  assert.equal(p.body.dataset.opening, 'tools held', 'not in the task that gave the models');
+  p.opened('tools');
+  assert.equal(frames.length, 1, 'asked again meanwhile, it waits for the same frame');
+  frame();
+  assert.equal(p.body.dataset.opening, 'held', 'a frame with no fitting asked for shows it');
+  const q = openingBlock('tools', win);
+  q.opened('tools');
+  fit.fits += 1;
+  frame();
+  assert.equal(q.body.dataset.opening, 'tools', 'a fitting asked for after the models holds it a frame more');
+  frame();
+  assert.equal('opening' in q.body.dataset, false);
+  const r = openingBlock('tools', win);
+  r.opened('tools');
+  for (let i = 0; i < 10 && 'opening' in r.body.dataset; i++) { fit.fits += 1; frame(); }
+  assert.equal('opening' in r.body.dataset, false, 'a row fitted on every frame still shows within a few frames');
+  const held = openingBlock('tools held', win);
+  held.opened('held');
+  assert.equal(held.body.dataset.opening, 'tools', 'the other parts show at once');
+});
 
 test('each held part shows once its message is drawn, and all of them after a while', () => {
   const p = openingBlock('tools worktree held');

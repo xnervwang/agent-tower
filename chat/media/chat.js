@@ -2968,10 +2968,37 @@
      OPENING_MS whatever came, so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
+  /* The row of buttons shows once media/composer-fit.js has fitted it to what it now holds: on the first animation
+     frame after one in which no fitting was asked for (ComposerFit.fits counts them), at most SETTLE_FRAMES frames on.
+     A fitting the parts' new sizes ask for comes a frame after the change, so a row shown with the change would be
+     drawn for that frame as it was fitted before it: the ring on the buttons' line and the buttons after it moved. */
+  const SETTLE_FRAMES = 6;
+  const fitter = () => (typeof window !== 'undefined' && window.ComposerFit && typeof window.requestAnimationFrame === 'function' ? window.ComposerFit : null);
+  function whenFitted(done) {
+    const F = fitter();
+    if (!F) { done(); return; }
+    let seen = F.fits || 0;
+    let left = SETTLE_FRAMES;
+    const tick = () => {
+      const now = F.fits || 0;
+      if (now === seen || --left <= 0) { done(); return; }
+      seen = now;
+      window.requestAnimationFrame(tick);
+    };
+    window.requestAnimationFrame(tick);
+  }
+  const showing = new Set();
   function opened(part) {
-    if (!opening.delete(part)) return;
-    if (opening.size) document.body.dataset.opening = [...opening].join(' ');
-    else delete document.body.dataset.opening;
+    if (!opening.has(part) || showing.has(part)) return;
+    const show = () => {
+      showing.delete(part);
+      if (!opening.delete(part)) return;
+      if (opening.size) document.body.dataset.opening = [...opening].join(' ');
+      else delete document.body.dataset.opening;
+    };
+    if (part !== 'tools') { show(); return; }
+    showing.add(part);
+    whenFitted(show);
   }
   if (opening.size) setTimeout(() => { for (const part of [...opening]) opened(part); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
