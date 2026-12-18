@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The second answer of a Claude Code question's card, "Yes, and don't ask again" under Submit answer, which the Claude
- * Code panel offers on its question card on the terms it offers one on any request: only when the program's request
- * suggests something to keep (permission_suggestions) and does not ask for no such answer. The question event then
+ * The second answer of a Claude Code question's card, "Yes, and don't ask again" under Submit answer. The Claude Code
+ * panel offers it on a question card when it would offer one on any other request: only when the program's request
+ * suggests something to keep (permission_suggestions) and does not ask to leave that answer out. The question event
  * carries the grant (src/engines/claude/conversation.js askPermission, mapper.js grantOffer), the page's question item
- * keeps it (chat/src/ui/view-model.js), the host passes the answer on with the answers given so far, none needed
- * (chat/src/ui/chat-panel.js answerQuestion), and the program is told what the panel's card tells it: allow, the
+ * keeps it (chat/src/ui/view-model.js), the host passes it on with whatever answers were given, even none
+ * (chat/src/ui/chat-panel.js answerQuestion), and the program gets what the panel's card sends it: allow, the
  * call's input with the answers (or as it was, with none), and the suggestions as the permission updates, without a
  * switch of mode when rules are suggested and kept where the card says. The program is a stand-in in this process,
  * with made-up ids.
@@ -110,7 +110,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ---------- the stand-in's suggestion: the card's second answer names nothing ---------- */
   {
     const r = await askTurn({ permission_suggestions: UNNAMED }, { action: 'accept', content: picked, always: true });
-    eq(r.grant, {}, 'a question whose request suggests something to keep carries a grant, empty for one that names nothing');
+    eq(r.grant, {}, 'a question whose request suggests something to keep carries a grant, which is empty when the suggestion names nothing');
     const q = itemOf(r.evs);
     eq(q && q.grant, {}, 'and the page\'s question item keeps it, for the card to draw its second answer');
     eq(r.response, { behavior: 'allow', updatedInput: answered, updatedPermissions: UNNAMED },
@@ -147,11 +147,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const r = await askTurn({}, { action: 'accept', content: picked, always: true });
     eq([r.grant, 'grant' in (itemOf(r.evs) || {})], [undefined, false],
       'a request with no suggestion, as the program sends for its questions, carries no grant and its card no second answer');
-    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'an answer that asks to keep something then keeps nothing');
+    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'an answer that asks to keep something keeps nothing, since there is no grant');
   }
   {
     const r = await askTurn({ permission_suggestions: UNNAMED, suppress_always_allow_rule: true }, { action: 'accept', content: picked });
-    eq(r.grant, undefined, 'nor does one that asks for no such answer');
+    eq(r.grant, undefined, 'nor does one that asks to leave that answer out');
   }
 
   /* ---------- the host passes the page's answer on ---------- */
@@ -173,8 +173,8 @@ module.exports = async ({ eq, tmp, root }) => {
     ask(plain, { values: {}, always: true });
     await new Promise((r) => setTimeout(r, 20));
     eq(told.map(([, a]) => a), [{ action: 'accept', content: {}, always: true, destination: 'session' }, { action: 'accept', content: { q0: 'todo.txt' }, always: true }],
-      'the second answer goes on with the answers given so far, none needed, and a place only when it is one');
+      'the second answer is passed on with whatever answers were given, even none, and with its place only when it names one the card offers');
     eq(posted.map((m) => m.type), ['questionErrors', 'questionErrors'],
-      'Submit answer with a question unanswered still says what is missing, and so does a second answer on a question that offers none');
+      'Submit answer with a question left unanswered still lists what is missing, and so does the second answer on a question that does not offer it');
   }
 };

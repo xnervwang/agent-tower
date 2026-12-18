@@ -65,7 +65,7 @@
  * on the tab's title (lib/claude-find.js), and so does it in an OpenCode conversation's tab, the words typed lit
  * (lib/opencode-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
+ * Command Palette commands that no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
@@ -81,14 +81,15 @@
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
  * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
- * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
+ * folds the calls in records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
- * A new conversation's page keeps what it kept for it across the first reload, its tab put under its title before its page is made (lib/views-first-reload.js).
+ * A new conversation's page keeps its state across the first reload, its tab put under its title before its page is
+ * made (lib/views-first-reload.js).
  * An OpenCode, a Claude Code and a Codex conversation's tabs, in front of two groups and behind, are put under their
- * titles before their pages are made on the first reload, each page made once, never two tabs of a title, each group
- * as it was; on the second the titles show from the first read (lib/reload-page-once.js).
- * A conversation picked in the Recent sessions of a new conversation's page opens in that tab, on each agent's page
+ * titles before their pages are made on the first reload, each page made once and never two tabs with one title, each
+ * group as it was; on the second the titles show from the first read (lib/reload-page-once.js).
+ * A conversation picked from the Recent sessions on a new conversation's page opens in that tab, on each agent's page
  * (lib/recent-in-tab.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
@@ -326,7 +327,7 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
-    /* The context meter on every page, Codex pages too, which have none in a new setup as Codex's own page has none
+    /* The context meter on every page, Codex pages included, which in a new setup have none, like Codex's own page
        (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
        cx-scope looks at a Codex page with neither setting set. */
     'agentTower.chat.contextMeter': true,
@@ -495,9 +496,9 @@ async function main() {
     : { env: envIn, settings });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
-  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js), cx-jumps-compare reads it
-     (lib/cx-jumps-compare.js), cx-row-fold presses its rows (lib/cx-row-fold.js) and cx-approval-typed has an approval come
-     while the user types in its box (lib/cx-approval-typed.js). */
+  /* cx-compare also pictures each conversation in Codex's own page (lib/cx-compare.js), cx-jumps-compare reads that
+     page (lib/cx-jumps-compare.js), cx-row-fold presses its rows (lib/cx-row-fold.js) and cx-approval-typed has an
+     approval come while the user types in its box (lib/cx-approval-typed.js). */
   const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked) || rowFold.wanted(picked) || approvalTyped.wanted(picked);
   if (comparing) neighbours.push(compare.official());
   /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
@@ -1118,7 +1119,7 @@ async function main() {
         check(!!callLine && !callLine.shown && callLine.turnFigures === 0,
           "a call's row has no line of times over its name, as the Claude Code panel's new look draws it, and no turn's figures yet", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Neither row has a line of times over its name. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Neither row has a line of times over its name. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), and below it unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row with the number 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -1245,7 +1246,7 @@ async function main() {
         const copiedAll = await until(async () => { const v = await call('return await vscode.env.clipboard.readText();').catch(() => ''); return v && v !== 'NOTHING-COPIED' ? v : null; }, 10000, 100) || '';
         const allWant = (infoRows || []).map(([l, v]) => `${l}: ${v === '-' ? '' : v}`).join('\n');
         check(!!allPlace && allPlace.words === 'Copy all' && allPlace.last && allPlace.below && allPlace.inside && allPlace.right <= 12 && copiedAll === allWant && allSays === 'Copied',
-          'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one a line, and says Copied', { allPlace, copiedAll, allWant, allSays });
+          'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one per line, and says Copied', { allPlace, copiedAll, allWant, allSays });
         await shot('04y-info', { features: ['session info'],
           expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
           part: '#workbench\\.parts\\.editor' });
@@ -1507,8 +1508,8 @@ async function main() {
         const waiting = [...document.querySelectorAll('#log .permission:not(.settled) button[data-decision]')].some((b) => !b.disabled && b.getClientRects().length > 0);
         return at === 'input' || waiting ? { at, waiting } : null;
       }), 3000, 100)) || { at: await chat.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.tagName : '')).catch(() => '?'), waiting: false };
-      /* Waits until a turn that started once the page had `before` figures lines is over, answering Allow once on
-         the way; `tick` runs on each check. */
+      /* Waits until a turn that started after the page had `before` lines of figures is over, answering Allow once
+         on the way; `tick` runs on each check. */
       const waitIcons = [];
       const waitTurn = async (before, name, tick, byKey) => {
         await until(async () => (await status()) !== 'idle' || (await figures()) > before, 60000, 200);
@@ -2492,7 +2493,7 @@ async function main() {
             check(/magenta/i.test(dayColour) && dayChips.some((c) => c.kind === 'selection' && c.name === 'colours.txt' && /(^|· )2$/.test(c.type)),
               'the model answers from the selection sent with the message, and the message shows it had colours.txt line 2', { dayColour, dayChips });
             /* The sent selection's card has the Claude Code panel's eye, Show the text that was sent, which opens the text
-               that went for it in an editor named Attachment, and not the file. */
+               that was sent in an editor named Attachment, and not the file. */
             const eye = await chat.evaluate(() => {
               const u = [...document.querySelectorAll('#log .msg.user')].pop();
               const card = u ? u.querySelector('.att-card.att-selection') : null;
@@ -2506,7 +2507,7 @@ async function main() {
             const sentShown = await until(async () => { const x = await attachmentTabs(); return x.some((d) => /MAGENTA/.test(d.text)) ? x : null; }, 10000) || await attachmentTabs();
             check(!!eye && eye.title === 'Show the text that was sent' && eye.label === 'Show the text that was sent' && eye.shown && eye.inCard && eye.card.role === 'button' && eye.card.tab === 0
               && sentShown.some((d) => /^Attachment/.test(d.label) && /The colour of the day is MAGENTA\./.test(d.text)),
-              "the sent selection's card, a button, has the eye at its end, Show the text that was sent, which opens the text that went for it in an editor named Attachment", { eye, sentShown });
+              "the sent selection's card is a button with the eye at its end (Show the text that was sent), which opens the text that was sent in an editor named Attachment", { eye, sentShown });
             await call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => /^Attachment/.test(t.label))); return true;`).catch(() => {});
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(${JSON.stringify(colours)}).toString());
               await vscode.window.tabGroups.close(tabs); return true;`).catch(() => {});
@@ -3012,7 +3013,7 @@ async function main() {
             /* Nothing over the box in the reply's words but the box's own margin, whether or not it collapses through them. */
             check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaTop >= placed.boxBottom - 1
               && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
-              "the box in the image's place starts the reply at the edge of its words, the reply's time line under it, the box's two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
+              "the box in the image's place starts at the left edge of the reply's words, the reply's time line under it, the box's two lines share one left edge, and the second line of a wrapped first paragraph starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
               expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is under the box, not over it.',
               part: '#workbench\\.parts\\.editor' });
@@ -3896,6 +3897,9 @@ async function main() {
     if (step('gap-page')) await require('./lib/gap-page').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line });
     if (step('narrow-composer')) await require('./lib/narrow-composer').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (step('retry')) await require('./lib/retry').run({ page, call, check, shot, until, sleep, frameWith, real });
+    /* An OpenCode page's failed row has Copy and Bookmark, which keeps the error among the bookmarks, in a tab and in the
+       side bar (lib/opencode-error-bookmark.js). */
+    if (step('opencode-error-bookmark')) await require('./lib/opencode-error-bookmark').run({ page, call, check, shot, until, sleep, real });
     if (step('gap-host')) await require('./lib/gap-host').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line, folder: p.folder, out: OUT, chatUris, front, home: p.agentHome });
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });
     if (step('prefill')) await require('./lib/prefill').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real });
@@ -4229,11 +4233,12 @@ async function main() {
         termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
     /* The work plan hooks waiting for trust in Codex: nothing asks as the window loads the plugin or a Codex page opens; a
-       message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
-       them, on the stand-in app-server (lib/cx-trustask.js). */
+       message the window sends makes the page ask over its message box and gets no answer, and Trust them on that card
+       trusts the hooks, on the stand-in app-server (lib/cx-trustask.js). */
     if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
-    /* The ask for a token mode: nothing asks as the chat pages of each agent open; the first message of one has every page
-       ask over its message box and goes on, and Choose a Mode... or Not now there answers it for good (lib/token-ask.js). */
+    /* The question about a token mode: no page asks when the chat pages of each agent open; the first message on one of
+       them has every page ask over its message box and goes on, and Choose a Mode... or Not now there answers it for good
+       (lib/token-ask.js). */
     if (!real && step('token-ask')) await require('./lib/token-ask').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
@@ -4749,7 +4754,7 @@ async function main() {
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
     if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The Codex page's own message while the work plan hooks wait for trust: it goes at once, the page asks over its
-       message box, Show the hooks lists them and Not now puts the ask away, on the stand-in app-server
+       message box, Show the hooks lists them and Not now dismisses the question, on the stand-in app-server
        (lib/cx-hookwait.js). */
     if (!real && step('cx-hookwait')) await require('./lib/cx-hookwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
@@ -4764,10 +4769,10 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* Failed calls' rows of every kind: Failed in the pill a failed Read has on each but a command's, which says its exit
-       code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box the error's words alone; the box's edge in
-       the error text's colour in a high contrast theme, in four themes, on the stand-in claude program
-       (lib/claude-failed-calls.js). */
+    /* Failed calls' rows of every kind: the pill of a failed call says Failed, as a failed Read's does, except a
+       command's, which says its exit code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box holds only
+       the error's words; the box's edge in the error text's colour in a high contrast theme, in four themes, on the
+       stand-in claude program (lib/claude-failed-calls.js). */
     if (!real && step('claude-failed-calls')) await require('./lib/claude-failed-calls').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
        them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
@@ -5024,10 +5029,10 @@ async function main() {
        switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
        without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while three
-       blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark at its
-       row's right end show under the pointer, take it at their centres and bookmark the block into the Bookmarks panel,
-       whose entry brings the log back to it (lib/reply-row-marks.js). */
+    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while
+       three blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark
+       at its row's right end show under the pointer, are reached at their centres and bookmark the block in the
+       Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
@@ -5053,10 +5058,10 @@ async function main() {
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
-       questions, in a tab and in the secondary side bar: the program is answered as Claude Code's panel answers it, a
-       denial that asks to interrupt, with no interrupt request besides; the question's row says Declined; the turn ends
-       as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
-       and so again once the conversation is opened from its transcript, on the stand-in claude program
+       questions, in a tab and in the secondary side bar: the program gets the same answer Claude Code's panel gives, a
+       denial that asks to interrupt, with no separate interrupt request; the question's row says Declined; the turn
+       ends as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when
+       it stops, and so again once the conversation is opened from its transcript, on the stand-in claude program
        (lib/claude-ask-escape.js). */
     if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
@@ -5213,8 +5218,8 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
-    /* Esc on an OpenCode request card the mouse gave the focus to, by a click on its title, by a press on an answer let
-       go off it, and by a click on its box for other words, as by the keyboard on its first answer: the request is
+    /* Esc on an OpenCode request card that got the focus from the mouse (a click on its title, a press on an answer
+       released off it, a click on its box for other words) and from the keyboard on its first answer: the request is
        denied and its command not run, on the fake backend (lib/opencode-request-escape-focus.js). */
     if (!real && step('opencode-request-escape-focus')) await require('./lib/opencode-request-escape-focus').run({ page, call, check, shot, until });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
@@ -5225,8 +5230,8 @@ async function main() {
     /* An image pasted into the message box opens larger from its thumbnail on each agent's page, Esc gives the focus back
        to the box with the image still in it, and its × opens nothing (lib/composer-image-view.js). */
     if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A failed command's row folded on each agent's page: Copy command, the arrow and the exit code's pill apart, open too
-       (lib/failed-row-fold.js). */
+    /* A failed command's row on each agent's page, folded and open: Copy command, the arrow and the exit code's pill
+       stand apart (lib/failed-row-fold.js). */
     if (!real && step('failed-row-fold')) await require('./lib/failed-row-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
@@ -5273,11 +5278,12 @@ async function main() {
     /* The same room between running and ended call rows of one and two lines, and one caret after an Agent row's title,
        on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
     if (!real && step('claude-tail-rows')) await require('./lib/claude-tail-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
-       again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
+    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy, Bookmark and Try again at rest,
+       its Bookmark keeps it among the bookmarks, and Try again sends what the panel sends, on the stand-in claude
+       program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
-       failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
+       failure, both as the program marks it and as an unmarked reply before the error, live and replayed from a
        transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
@@ -5305,12 +5311,13 @@ async function main() {
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
+    /* The buttons shown when you point at your message, none over its words and each on one line, on a Claude Code, a
        Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex page:
-       the pin placed again when a theme lays the rows out again, what is brought into view landing clear of it, nothing
-       showing past its round corners, and words past a fold brought into view opening the message (lib/pin-and-fold.js). */
+    /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex
+       page: the pin placed again when a theme lays the rows out again, anything brought into view landing clear of it,
+       nothing showing past its round corners, and words past a fold brought into view opening the message
+       (lib/pin-and-fold.js). */
     if (!real && step('pin-and-fold')) await require('./lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
@@ -5513,13 +5520,13 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
-    /* What a Codex conversation's page has round its log and message box, as Codex's own page has it: the message box's
+    /* What a Codex conversation's page has around its log and message box, matching Codex's own page: the message box's
        placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
        taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
-    /* The cards and dialogs of a Codex conversation's page as Codex's own page has them: a question with no countdown
-       Codex did not give, answered with its first answer by Enter from the empty message box or from its first answer,
+    /* The cards and dialogs of a Codex conversation's page, matching Codex's own page: a question with no countdown
+       when Codex gives none, answered with its first answer by Enter from the empty message box or from that answer,
        which takes the focus when the keyboard is in no field; the Review hooks dialog closed by Esc; Shift+Tab's Full
        access asked in the page's own dialog; /status as a card over the message box, counting the last call's whole
        context; no stray dialog with the approval menu open; a subagent's request in Codex's words; a file's name whole
@@ -5563,8 +5570,8 @@ async function main() {
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
-       while Codex has not answered the reads of the folder's settings; the chat sidebar's home page's model button for
-       such a model (lib/cx-modelstart.js). */
+       while Codex has not answered the reads of the folder's settings; and the model button on the chat sidebar's home
+       page for such a model (lib/cx-modelstart.js). */
     if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
@@ -5811,7 +5818,7 @@ async function main() {
        program (lib/claude-web-search-marks.js). */
     if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
-       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that was sent in an
        editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
        selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
     if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
@@ -5979,18 +5986,19 @@ async function main() {
        leaves the keyboard in the page, so that every key goes into the box, as on the Claude Code panel, on the stand-in
        claude program (lib/claude-card-box-typing.js). */
     if (!real && step('claude-card-box-typing')) await require('./lib/claude-card-box-typing').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* The rail of a Codex page beside an open request right above the message box: a command's approval, a change to a
-       file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
-       of the card under the rail, and in a window too short for it over the request the rail hidden, the card as wide as
-       the message box, until the window is tall again or the request is answered (lib/cx-railcard.js). */
+    /* The rail of a Codex page next to an open request just above the message box: a command's approval, a change to a
+       file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no
+       button of the card under the rail, and, in a window too short for the rail above the request, the rail hidden and
+       the card as wide as the message box until the window is tall again or the request is answered
+       (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
        the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
        rail clear of the scrollbar and of the card (lib/rail-clear.js). */
     if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its
-       whole view again: a request answered, gone, still waiting or another conversation's, and the page reloaded while
-       the stand-in claude program's requests wait (lib/dock-reset.js). */
+       whole view again: a request that was answered, has gone, is still waiting or belongs to another conversation, and
+       the page reloaded while the stand-in claude program's requests wait (lib/dock-reset.js). */
     if (!real && step('dock-reset')) await require('./lib/dock-reset').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
@@ -6057,7 +6065,7 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
-    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+    /* The same two pages, with a click, a key or a turn done on both, to show what a picture of a state alone cannot
        (lib/cc-probe.js). */
     if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 

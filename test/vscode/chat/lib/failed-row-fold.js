@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * A failed command's row, folded and open, on each agent's page, for test/vscode/chat/run.js: a Claude Code
+ * The row of a failed command, folded and open, on each agent's page, for test/vscode/chat/run.js: a Claude Code
  * conversation on the stand-in claude program (lib/t3-replies-common.js), an OpenCode one on the fake backend and a
- * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each drawn a turn of one shell call that failed with
+ * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each given a turn of one shell call that failed with
  * exit code 1, as the view model gives it for that agent (the page's reset). The row folded (by a click on its head
- * where it starts open), the pointer on its head: Copy command, the arrow and the "Exit code 1" pill are each drawn, and none of them lies
- * over another or over the words of the row's first line (chat/media/claude-call-heads.css; a Codex page keeps its own
- * row, chat/media/codex-timeline.css). A click opens the row, and with the pointer on its head Copy command
- * and the pill are apart there too. A picture of each folded row is taken.
+ * where it starts open), with the pointer on its head: Copy command, the arrow and the "Exit code 1" pill are each
+ * drawn, and none of them lies over another or over the words of the row's first line
+ * (chat/media/claude-call-heads.css; a Codex page keeps its own row, chat/media/codex-timeline.css). A click opens the
+ * row, and with the pointer on its head Copy command and the pill are apart there too. A picture of each folded row is
+ * taken.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
@@ -23,7 +24,7 @@ const SAID = 'cat: missing.txt: No such file or directory';
 const ROW = '#log .tool.cc-shell';
 const HEAD = `${ROW} > .tool-head`;
 
-/* The turn a page is drawn: one shell call that failed with exit code 1, as `engine`'s program reports it (Claude
+/* The turn drawn on a page: one shell call that failed with exit code 1, as `engine`'s program reports it (Claude
    Code's exit code first, OpenCode's and Codex's last), its times just past. */
 function failedView(engine) {
   const t0 = Date.now() - 30000;
@@ -111,7 +112,8 @@ async function run(t) {
         || await chat.evaluate(readRow).catch(() => null);
       if (!check(!!drawn && drawn.exitText === 'Exit code 1', say('the turn draws the failed command\'s row with "Exit code 1" at its end'), drawn)) continue;
 
-      /* Folded by a click on its head where it starts open, the pointer staying there; else the pointer put on it. */
+      /* If the row starts open, a click on its head folds it and the pointer stays there; otherwise the pointer is put
+         on it. */
       if (drawn.open) await chat.click(HEAD, { timeout: 8000 }).catch(() => {});
       else await chat.hover(HEAD, { timeout: 8000 }).catch(() => {});
       const shut = await until(async () => { const x = await chat.evaluate(readRow).catch(() => null); return x && !x.open && x.hovered && x.parts.copy ? x : null; }, 5000, 100)
@@ -119,9 +121,9 @@ async function run(t) {
       check(!!shut && !shut.open && shut.hovered && !!shut.parts.copy && !!shut.parts.exit && !!shut.parts.arrow && shut.words > 0 && shut.meets.length === 0,
         say('folded, with the pointer on its head: Copy command, the arrow and the "Exit code 1" pill are each drawn, and none lies over another or over the first line\'s words'), shut);
       await p.look({ features: ['failed row folded'], part: common.EDITOR,
-        expect: `A ${p.agent} conversation with one failed shell command's row, folded, the pointer on it: the row's words "Show the missing file" or the command at its left, and at its right end a copy icon, then the red "Exit code 1" pill whole, then a small right-pointing arrow; the three stand apart, none drawn over another and none over the words. Not: the copy icon over the word "code", the arrow over the pill's "1".` });
+        expect: `A ${p.agent} conversation with one failed shell command's row, folded, the pointer on it: the row's words "Show the missing file" or the command at its left, and at its right end a copy icon, then the red "Exit code 1" pill whole, then a small right-pointing arrow; the three are apart from each other and from the words, none drawn over another. Not: the copy icon over the word "code", the arrow over the pill's "1".` });
 
-      /* Open again by a second click, the pointer on its head. */
+      /* Opened again by a second click, with the pointer on its head. */
       await chat.click(HEAD, { timeout: 8000 }).catch(() => {});
       const open = await until(async () => { const x = await chat.evaluate(readRow).catch(() => null); return x && x.open && x.hovered && x.parts.copy ? x : null; }, 5000, 100)
         || await chat.evaluate(readRow).catch(() => null);

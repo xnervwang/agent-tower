@@ -17,8 +17,8 @@
  *   OG3  a message sent while a turn runs waits at the end of the log, as high on every frame while what it says is the
  *        same, over the message box, the log staying scrolled to its end until the message's own turn has ended
  *   OG4  a permission request coming to a log at its end, then answered with Yes: its card keeps its height on every frame
- *        while what it says stays the same, and the log stays at its end before the answer and after it, read as each
- *        frame draws it (the call's row and the card can come on two frames in a row)
+ *        while what it says stays the same, and the log stays at its end before and after the answer, as each frame
+ *        draws it (the call's row and the card can come on two frames in a row)
  *   OG5  a thinking row: its head keeps its place in the log as its words go from Thinking… to how long it thought, and
  *        stays under the pointer on every frame as a click opens the row and another closes it
  *   OG6  a log scrolled up with the wheel while a reply streams into it stays where it was on every frame after, never
@@ -32,7 +32,7 @@
  *   OG9  the sound button of one OpenCode page turns agentTower.chat.chime, and with it the sound button of another
  *        OpenCode page and of a Claude Code page
  *   OG10 the page reloaded (Developer: Reload Webviews): the words left in its box are there from the first frame it is
- *        seen once it has painted, the box as tall on every such frame; of a Pasted text and a picture in the box but
+ *        seen once it has painted, the box as tall on every such frame; with a Pasted text and a picture in the box but
  *        not sent, the Pasted text comes back as its card and the picture does not, as the draft keeps its Pasted text
  *        cards and nothing else (media/chat.js restorePastes, as Claude Code's panel keeps a draft's long pastes); and
  *        the file open beside the conversation, which the pill's × left out of the message, goes with it again
@@ -199,9 +199,9 @@ function pasteImage(b64) {
    frame once it has been drawn, from a task queued in the frame's callback, so that what is read is what was drawn.
    With `post` 'drawn', each frame after its layout and before it is painted, from the ResizeObserver of a 1px probe off
    the page whose width changes on each animation frame (as lib/jump-watch.js reads): after the page's own frame
-   callbacks and its observers, which keep a log at its end there, so that a row that comes on a frame is read with the
-   log as that frame draws it. Each such reading also has `early`, how far the log was from its end at the start of the
-   frame's callbacks, where a frame read without `post` reads it. */
+   callbacks and observers, which keep a log at its end at that point, so that a row that comes on a frame is read with
+   the log as that frame draws it. Each such reading also has `early`, how far the log was from its end at the start of
+   the frame's callbacks, which is where a frame read without `post` is taken. */
 function startWatch([src, arg, post]) {
   const read = new Function(`return (${src})`)();
   const S = window.__gaps = { samples: [], stop: false };
@@ -326,9 +326,10 @@ async function run(t) {
     for (const f of before) await f.evaluate(() => { window.__gapsBefore = true; }).catch(() => {});
     const t0 = Date.now();
     let found = null;
-    /* A frame that came or loaded a document since is tried at once and then on every turn; each of the window's other
-       frames, which a page built again in place may be, on every tenth: a turn over every frame of the window takes
-       long enough on a slower machine for the new page to have drawn its messages before it is reached. */
+    /* A frame that is new, or has loaded a document since, is tried at once and then on every turn; each of the
+       window's other frames, which may hold a page rebuilt in place, on every tenth turn: a turn over every frame of
+       the window takes long enough on a slower machine for the new page to have drawn its messages before it is
+       reached. */
     const fresh = new Set();
     const tryFrame = async (f) => {
       if (found) return;
@@ -780,7 +781,7 @@ async function run(t) {
       const pillBack = await until(async () => { const p = await pill(); return /ctx-file/.test(p) && p.includes(BESIDE) && !/\bdropped\b/.test(p) ? p : null; }, 10000);
       const last = lastOf(seen);
       check(!!carded && !!imaged && before.pasted === 1 && before.images === 1 && !!last && last.pasted === 1 && last.images === 0 && last.chips === 1,
-        'of a Pasted text and a picture in the box but not sent, the Pasted text comes back as its card once the page reloads and the picture does not',
+        'with a Pasted text and a picture in the box but not sent, the page reloaded brings back the Pasted text as its card and not the picture',
         { before: before && { chips: before.chips, pasted: before.pasted, images: before.images }, after: last && { chips: last.chips, pasted: last.pasted, images: last.images } });
       check(!!dropped && !!pillBack, "the file open beside the conversation, which the pill's × left out of the message, goes with it again once the page reloads", { filePill, dropped, after: pillBack || await pill() });
       await a.f.fill('#input', '').catch(() => {});

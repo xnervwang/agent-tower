@@ -8,7 +8,7 @@
  * process's parent only from a PowerShell run, so the table of processes (src/engines/claude/sessions.js
  * windowsAncestry) answers parentOf(pid) from a fresh table that has the pid, starts a run for one it has not, and says
  * 0 while no run may start; the move waits for ready() before it reads the panel's processes, at the start, for the
- * command, for one tab and for a move a reload cut short.
+ * command, for one tab, and when finishing a move that a reload cut short.
  */
 const path = require('path');
 
@@ -25,18 +25,18 @@ module.exports = async ({ eq, root }) => {
     let runs = 0, clock = 1000, heard = 0;
     const A = S.createWindowsAncestry({ run: async () => { runs++; return answer(); }, now: () => clock, tableMs: 60000 });
     A.onTable(() => { heard++; });
-    eq(A.parentOf(200), undefined, 'before a table comes a parent is not known yet, and a run is started');
+    eq(A.parentOf(200), undefined, 'before any table arrives, a parent is unknown and a run is started');
     await until(() => heard > 0, 5000);
     eq([A.parentOf(200), A.parentOf(100), runs], [100, 1, 1], 'once it comes, each process has its parent');
     list = list.concat(proc(300, 100, 'claude.exe', 300));
     eq(A.parentOf(300), undefined, 'a process started since the table was read is not known, and another run is started');
     await until(() => heard > 1, 5000);
-    eq([A.parentOf(300), runs], [100, 2], 'which brings it');
+    eq([A.parentOf(300), runs], [100, 2], 'and that run gives its parent');
     answer = () => 'not an answer';
-    eq(A.parentOf(400), undefined, 'one the table does not have starts a run');
+    eq(A.parentOf(400), undefined, 'a pid the table does not have starts a run');
     await new Promise((r) => setTimeout(r, 50));
     clock += 1000;
-    eq([A.parentOf(400), A.parentOf(300), runs], [0, 100, 3], 'after a run that gave nothing none starts for a while, and one not known has none meanwhile; the fresh table still answers for the rest');
+    eq([A.parentOf(400), A.parentOf(300), runs], [0, 100, 3], 'after a run that gave nothing, no run starts for a while and an unknown pid gets 0 meanwhile; the fresh table still answers for the others');
   }
 
   /* The move reads the panel's processes once ready() has resolved. */
@@ -62,7 +62,7 @@ module.exports = async ({ eq, root }) => {
     {
       const f = fake([{ viewColumn: 2, tabs: [tab] }]);
       const r = await m.offer({ vscode: f.vscode, state: f.state, ...base, ...windows(), force: true, foundWaitMs: 0 });
-      eq([r.moved, r.missed, opened.slice(-1)], [1, [], ['S-FIX@2']], 'the command matches the tab to its process once ready() has resolved, with no wait of its own left');
+      eq([r.moved, r.missed, opened.slice(-1)], [1, [], ['S-FIX@2']], 'the command matches the tab to its process once ready() has resolved, and has no wait of its own');
     }
     {
       const f = fake([{ viewColumn: 2, tabs: [tab] }]);

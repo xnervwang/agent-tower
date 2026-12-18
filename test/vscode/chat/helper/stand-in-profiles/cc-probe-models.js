@@ -6,10 +6,10 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for the model probe of
    test/vscode/chat/lib/cc-probe.js, on top of cc-probe.js: the program lists MODELS, a Default that resolves to the
    stand-in's own model and a second one, each taking the three usual efforts with Medium applied; set_model moves it to
-   the one picked (Default for one it does not list), after which it says what Claude Code says after a switch, the
-   output of a /model it ran itself, "Set model to `<the model it now applies>`" (as claude-switch-default.js does), and
-   from then on applies that model: model() names it for each turn's init and each answer, and get_settings says it is
-   applied. So a model picked between two turns is the model of the second. */
+   the one picked (Default for one it does not list), after which it prints what Claude Code prints after a switch: the
+   output of a /model it ran itself, "Set model to `<the model it now applies>`" (as claude-switch-default.js does).
+   From then on it applies that model: model() names it for each turn's init and each answer, and get_settings says it
+   is applied. So a model picked between two turns applies to the second. */
 const base = require('./cc-probe');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high']);

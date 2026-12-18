@@ -6,19 +6,25 @@
 /*
  * The ask for a token mode on the chat pages, for test/vscode/chat/run.js on the fake backend (src/token-choice.js
  * pageAsk, chat/src/host/token-ask.js, chat/media/token-ask.js). The run leaves the ask off (chat/index.js tokenAskOn);
- * this step turns it on and records the mode as owed again, as a first install has it. A Claude Code page on the
+ * this step turns it on and records the mode as still to be picked, as on a first install. A Claude Code page on the
  * stand-in claude program, a Codex page on the stand-in app-server and an OpenCode page open, and none of them asks
  * anything, in a notification or on the page. The Claude Code page's first message has every chat page of the window
  * ask over its message box, "Choose which Agent Tower features run", with Learn More, Not now and Choose a Mode...,
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
- * modes; closed with Esc the card stays, and All features picked there writes the mode and puts the card away on every
- * page, after which a message asks nothing. With the mode owed again and no mode in the user settings, the Codex page's
- * first message asks again, and Not now on the OpenCode page puts the card away on every page, leaving the mode unset.
- * The ask is left off and answered afterwards, and the channels and the mode go back to their defaults.
+ * modes; closed with Esc the card stays, and picking All features there writes the mode and takes the card away on
+ * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
+ * the Codex page's first message asks again, and Not now on the OpenCode page takes the card away on every page,
+ * leaving the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the
+ * Codex page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box
+ * each leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
+ * click, and the page's header in view; answered, the card is back. Without a request the rail there ends 4px over the
+ * bottom bar's top, which covers it. On the Claude Code page a command's approval does the same. The ask is left off
+ * and answered afterwards, and the channels, the layout and the mode go back to their defaults.
  */
 const fs = require('fs');
 const path = require('path');
 const claude = require('./t6-asks-claude');
+const { widthTo } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -34,6 +40,13 @@ const AFTER = 'Reply with the single word after.';
 const REPLY_CODEX = 'Running it.';
 /* How long a page is watched for the card, or the window for a notification, where neither may come. */
 const QUIET_MS = 5000;
+/* The width of a narrow page, as in the side bar, where the card and a request had to share the page's height. */
+const NARROW = 300;
+/* What the stand-in app-server asks for (test/fake-codex-app-server.js runTurn): a command's approval, and a question. */
+const CX_APPROVE = 'approve';
+const CX_ASK = 'ask';
+/* The stand-in claude program's turn asking to run a command (helper/stand-in-turns/echo.js). */
+const CL_ASK = '[turn:echo] ask echo yield';
 
 /* What a chat page shows: the card, where it is and its buttons, the user's messages, the replies' words, and where
    the focus is. */
@@ -53,6 +66,37 @@ function readPage() {
     users: [...document.querySelectorAll('#log .msg.user')].map(text),
     replies: [...document.querySelectorAll('#log .msg.reply')].map((r) => text(r.querySelector('.md') || r)),
     log: text(document.getElementById('log')),
+  };
+}
+
+/* What a chat page shows while a request may wait: whether the dock is marked, the card there and whether it takes room
+   on the page, the waiting request and each of its answers (the point in the middle of each its own), the page's
+   header, the rail's buttons and the bottom bar's top. */
+function readYield() {
+  const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }; };
+  const own = (e) => {
+    const r = e.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return false;
+    const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return !!at && (at === e || e.contains(at) || at.contains(e));
+  };
+  const dock = document.getElementById('dock');
+  const card = document.querySelector('#dock > .tk-ask-wrap');
+  const req = [...document.querySelectorAll(':is(#log, #dock) > :is(.permission, .question):not(.settled)')].find((e) => !e.hidden) || null;
+  const answers = req ? [...req.querySelectorAll('.perm-actions button[data-decision], .q-option')].filter((b) => b.getClientRects().length) : [];
+  const head = ['cxHead', 'pageHead'].map((id) => document.getElementById(id)).find((h) => h && h.getClientRects().length) || null;
+  const rail = document.getElementById('rail');
+  const shown = !!rail && !rail.hidden && rail.getClientRects().length > 0 && getComputedStyle(rail).visibility !== 'hidden';
+  const bar = document.getElementById('bottom');
+  return {
+    agent: document.body.dataset.agent || '', width: innerWidth, height: innerHeight,
+    marked: !!dock && dock.hasAttribute('data-request-waits'),
+    card: !!card, cardRoom: card ? Math.round(card.getBoundingClientRect().height) : 0,
+    request: req ? { kind: req.classList.contains('permission') ? 'approval' : 'question', in: req.parentElement.id, box: box(req) } : null,
+    answers: answers.map((b) => ({ words: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40), own: own(b) })),
+    head: box(head), headIn: !!head && head.getBoundingClientRect().top >= -0.5 && head.getBoundingClientRect().height > 0,
+    rail: shown ? box(rail) : null, barTop: bar ? Math.round(bar.getBoundingClientRect().top * 100) / 100 : null,
+    railBottom: shown ? Math.round(rail.getBoundingClientRect().bottom * 100) / 100 : null,
   };
 }
 
@@ -84,16 +128,16 @@ async function run(t) {
   const CARD = (r) => !!r && !!r.card && r.card.title === TITLE && r.card.desc === `${DETAIL} Learn More` && r.card.role === 'status' && r.card.icon
     && JSON.stringify([r.card.more, r.card.later, r.card.choose]) === JSON.stringify([{ text: 'Learn More', disabled: false }, { text: 'Not now', disabled: false },
       { text: 'Choose a Mode...', disabled: false }]);
-  let cl = null, cxId = '', ocId = '';
+  let cl = null, cxId = '', ocId = '', narrowed = false;
   const ids = () => [cl && cl.id, cxId, ocId].filter(Boolean);
   const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   try {
     const on = await asked({ on: true, start: 'new' });
-    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the ask turned on, a first install owes a mode and nothing is asked yet', on)) return;
+    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the question turned on, a first install still has a mode to pick and nothing is asked yet', on)) return;
     await setting('agentTower.tokenMode', null);
     await clear();
 
-    /* A page of each agent opens; none asks. */
+    /* A page of each agent opens, and none of them asks. */
     cl = await claude.open(t, 'token-ask');
     if (!cl) return;
     await setting('agentTower.chat.codex.channels', [{ name: 'Token ask stand-in', program: process.execPath, args: [FAKE_CODEX],
@@ -119,7 +163,7 @@ async function run(t) {
     await cl.send(FIRST, f);
     const up = await until(async () => { const r = await read(cl.id); return r && r.card && r.card.shown ? r : null; }, 20000);
     if (!check(CARD(up) && up.card.above && !up.card.focused,
-      'its first message puts a card over its message box: the question, its words ending in Learn More, Not now and Choose a Mode..., taking no focus',
+      'its first message puts a card over its message box with the question, its words ending in Learn More, and Not now and Choose a Mode...; the card does not take the focus',
       up || await read(cl.id))) return;
     const answered = (r, sent, word) => !!r && r.users.some((u) => u.includes(sent)) && r.replies.some((x) => new RegExp(`\\b${word}\\b`).test(x));
     const went = await until(async () => { const r = await read(cl.id); return answered(r, FIRST, 'first') ? r : null; }, 30000);
@@ -136,6 +180,58 @@ async function run(t) {
     f = await front(ocId);
     await shot('tka3-opencode-card', { features: ['token mode ask'], part: EDITOR,
       expect: `A new OpenCode conversation with nothing sent yet. Over its message box the same card: a dashboard icon, "${TITLE}" in bold, its grey words ending in an underlined "Learn More", and the round buttons "Not now" and "Choose a Mode...". Nothing cut off.` });
+
+    /* A request waiting on the Codex page, 300 pixels wide: the card steps aside while it waits and is back once it is
+       answered. First a command's approval in the log, then a question of Codex's own over the message box. */
+    f = await front(cxId);
+    await widthTo(t, f, NARROW, { most: 0.6 });
+    narrowed = true;
+    const yieldOf = async (x) => { try { return await x.evaluate(readYield); } catch (_) { return null; } };
+    const whole = (y) => !!y && y.answers.length >= 2 && y.answers.every((a) => a.own) && y.headIn;
+    await f.fill('#input', CX_APPROVE);
+    await f.press('#input', 'Enter');
+    const fa = await frameWith(page, 'body[data-agent="Codex"] #log > .permission:not(.settled) .perm-actions button[data-decision]', 30000);
+    if (!check(!!fa, 'a message on the Codex page has the stand-in app-server ask to approve a command')) return;
+    cxId = (await fa.evaluate(() => document.body.dataset.conversation || '').catch(() => '')) || cxId;
+    const appr = await until(async () => { const y = await yieldOf(fa); return y && y.request && y.marked && y.card && y.cardRoom === 0 && whole(y) ? y : null; }, 10000);
+    check(!!appr, `while the approval waits on the page ${NARROW}px wide, the card is out of the page and still asking, the approval whole with each answer its own to click, and the page's header in view`,
+      appr || await yieldOf(fa));
+    await shot('tka5-codex-approval-narrow', { features: ['token mode ask'], part: EDITOR,
+      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row with the title at the top. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", every one of its answers in view, none cut off and no scroll bar inside the card. No card "${TITLE}" anywhere on the page, and the message box at the bottom.` });
+    await fa.click('#log > .permission:not(.settled) .perm-actions button[data-decision]');
+    const back1 = await until(async () => { const y = await yieldOf(fa); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
+    check(!!back1 && CARD(await fa.evaluate(readPage)), 'approved, the card is back over the message box as it was, still asking', back1 || await yieldOf(fa));
+    /* Without a request, the card and the box in the bottom bar: the rail, which the bar stands over, ends 4px over the
+       bar's top, out of its fading strip. */
+    const calm = await yieldOf(fa);
+    check(!!calm && !!calm.rail && calm.railBottom <= calm.barTop - 4 + 0.5,
+      'with the card over the box and no request, the rail shows and ends 4px over the bottom bar\'s top, its last button whole', calm);
+    await fa.fill('#input', CX_ASK);
+    await fa.press('#input', 'Enter');
+    const fq = await frameWith(page, 'body[data-agent="Codex"] #dock > .question:not(.settled) .q-option', 30000);
+    if (!check(!!fq, 'the next message has it ask a question over the message box')) return;
+    const asking = await until(async () => { const y = await yieldOf(fq); return y && y.request && y.request.kind === 'question' && y.marked && y.card && y.cardRoom === 0 && whole(y) ? y : null; }, 10000);
+    check(!!asking, `while the question waits on the page ${NARROW}px wide, the card is out of the page and still asking, the question whole with each answer its own to click, and the page's header in view`,
+      asking || await yieldOf(fq));
+    await shot('tka6-codex-question-narrow', { features: ['token mode ask'], part: EDITOR,
+      expect: `The same Codex conversation about ${NARROW} pixels wide. Its header row with the title at the top, the conversation above, and over the message box the question "Which colour?" with the answers "red" and "blue", whole. No card "${TITLE}" anywhere on the page.` });
+    await fq.click('#dock > .question:not(.settled) .q-option');
+    await sleep(300);
+    const submit = await fq.$('#dock > .question:not(.settled) button.q-submit');
+    if (submit && !(await submit.isDisabled().catch(() => true))) await submit.click().catch(() => {});
+    const back2 = await until(async () => { const y = await yieldOf(fq); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
+    check(!!back2 && CARD(await fq.evaluate(readPage)), 'answered, the card is back as it was, still asking', back2 || await yieldOf(fq));
+
+    /* A command's approval on the Claude Code page does the same. */
+    f = await front(cl.id);
+    await cl.send(CL_ASK, f);
+    const clAsk = await until(async () => { const y = await yieldOf(f); return y && y.request && y.marked && y.card && y.cardRoom === 0 && whole(y) ? y : null; }, 30000);
+    check(!!clAsk, 'while a command\'s approval waits on the Claude Code page, the card is out of the page and still asking, the approval whole', clAsk || await yieldOf(f));
+    await f.click('.permission:not(.settled) .perm-actions > button[data-decision]').catch(() => {});
+    const back3 = await until(async () => { const y = await yieldOf(f); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
+    check(!!back3, 'allowed, the card is back', back3 || await yieldOf(f));
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    narrowed = false;
 
     /* Choose a Mode... on the Codex page: closed with Esc, then All features. */
     f = await front(cxId);
@@ -161,7 +257,7 @@ async function run(t) {
     await cl.send(AFTER, f);
     const later = await until(async () => { const r = await read(cl.id); return answered(r, AFTER, 'after') ? r : null; }, 30000);
     const none = await until(async () => { const r = await read(cl.id); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!later && !none, 'a message after that is answered and asks nothing', { later: !!later, card: none && none.card });
+    check(!!later && !none, 'a message after that gets its answer with no question', { later: !!later, card: none && none.card });
 
     /* Owed again with no mode set: the Codex page's first message asks, and Not now on the OpenCode page answers. */
     await setting('agentTower.tokenMode', null);
@@ -175,7 +271,7 @@ async function run(t) {
     const started = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
     if (started) cxId = (await started.evaluate(() => document.body.dataset.conversation || '').catch(() => '')) || cxId;
     const cxWent = await until(async () => { const r = await read(cxId); return r && r.users.some((u) => u.includes('hello')) && r.log.includes(REPLY_CODEX) ? r : null; }, 30000);
-    check(!!again && !!cxWent, 'with the mode owed again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
+    check(!!again && !!cxWent, 'with the mode to be picked again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
       { opencode: again && again.card, codex: cxWent && cxWent.users });
     f = await front(ocId);
     await f.click('.tk-ask-later');
@@ -187,11 +283,12 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const sent = await until(async () => { const r = await read(ocId); return r && r.users.some((u) => u.includes('Say: no card')) ? r : null; }, 20000);
     const still = await until(async () => { const r = await read(ocId); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!sent && !still, 'and its next message goes and asks nothing', { sent: !!sent, card: still && still.card });
+    check(!!sent && !still, 'and its next message is sent without a question', { sent: !!sent, card: still && still.card });
     await clear();
     await shot('tka4-answered', { features: ['token mode ask'], part: EDITOR,
       expect: 'An OpenCode conversation whose log holds the user\'s message "Say: no card". Nothing over the message box: no card asking which features run. No notification about tokens.' });
   } finally {
+    if (narrowed) await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await asked({ on: false, start: 'asked' }).catch(() => {});
     await setting('agentTower.tokenMode', null).catch(() => {});
     for (const id of [ocId, cxId]) {

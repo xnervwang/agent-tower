@@ -9833,6 +9833,17 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
+/* A thinking row with no time to show, one opened from history that came without its time or one with the times
+   turned off, keeps no room for it: its model starts at the row's left edge, where its words start once the row wraps,
+   so that its two lines start at one edge. The time's 6px and the space before the model are there only after a time
+   that shows. */
+details.reasoning:not(.aside) > summary > .time:empty {
+  display: none;
+}
+details.reasoning:not(.aside) > summary > .time:empty + .call-figures::before,
+body[data-off~="timestamps"] details.reasoning:not(.aside) > summary > .call-figures::before {
+  content: none;
+}
 /* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
    (chat.js thoughtModelInto), break after the "·" that follows each part too. */
 details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
@@ -10189,15 +10200,17 @@ body .notice.level-error.turn-error.tl > .meta {
   background: var(--at-fill-hover);
 }
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look offers them under the latest reply only: under
-   a failed row other than the latest (.last-fail, chat.js markLines) Copy shows while the pointer or the focus is on
-   the row, keeping its place, and the way on not at all. */
+   a failed row other than the latest (.last-fail, chat.js markLines) Copy and Bookmark show while the pointer or the
+   focus is on the row, keeping their place, or at rest once the row is bookmarked, as under a reply; the way on not at
+   all. */
 body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-way {
   display: none;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark) {
   opacity: 0;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark) {
   opacity: 1;
 }
 

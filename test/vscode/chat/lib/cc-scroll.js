@@ -7,16 +7,18 @@
  * Where a Claude Code conversation's log is scrolled to, on Claude Code's own panel and on Agent Tower's Claude Code
  * page, for the comparisons of lib/cc-compare.js and lib/cc-probe.js. The log is moved by its own scroll position
  * alone: scrollIntoView() would scroll every box the words sit in as well, such as a folded message's box on Agent
- * Tower's page, which then shows its middle with its first line cut, a state the user's own scrolling never leaves.
+ * Tower's page, which then shows the middle of the message with its first line cut off, a state the user's own
+ * scrolling never leaves.
  *
- *   toText(t, frame, words, { start })  the log scrolled until its own text holds `words` (wheeled up and then down,
- *                                       for a page that draws only some of its rows), then that text put in the
+ *   toText(t, frame, words, { start })  scrolls the log until its own text holds `words` (wheeled up and then down,
+ *                                       for a page that draws only some of its rows), then puts that text in the
  *                                       middle of the log by the log's scroll position, again until it is in view
  *                                       (a page that draws older rows as the log nears its top pushes it down); with
- *                                       `start`, the log at its start once the text is drawn. Resolves to whether the
- *                                       text was found.
- *   toRest(frame, at)                   the log at its end ('end') or its start ('start'), again until it stays there
- *                                       (a page can draw more rows once it is there). Resolves to where() of it.
+ *                                       `start`, puts the log at its start once the text is drawn. Resolves to whether
+ *                                       the text was found.
+ *   toRest(frame, at)                   scrolls the log to its end ('end') or its start ('start'), again until it
+ *                                       stays there (a page can draw more rows once it is there). Resolves to where()
+ *                                       of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
  *                                       `left` to the end, in pixels), and with `words` whether their element is in
  *                                       view and how far the boxes between it and the log are scrolled inside
@@ -24,22 +26,22 @@
  *                                       ('mark') with the words in view and no box between scrolled; when it is
  *                                       not, `why`: each box from the words' element up to the log (its tag, class,
  *                                       position, overflow, box and scroll) and the log's box.
- *   lastPlaced()                        what toText()'s last placing did: each time, where it meant to put the log
- *                                       and where the log was right after.
+ *   lastPlaced()                        what the last toText() call did when it placed the text: each time, where it
+ *                                       meant to put the log and where the log was right after.
  *
  * The log is Agent Tower's #log, or on Claude Code's panel its tallest scroller. The words are looked for in the log's
  * own text: not in Agent Tower's copy of a pinned message (#pinned), its list of your messages (#outline) or its column
- * of jump buttons (#rail). Where the words are is where their own characters are (a range of the text, not the whole
+ * of jump buttons (#rail). The words' position is that of their own characters (a range of the text, not the whole
  * element they are in). On Claude Code's panel a message sticks to the top of its turn (position: sticky), so the words
  * of a stuck message are where the message would be unstuck (its sticky boxes taken as relative for that read, so that
- * the boxes placed inside them stay placed by them): that is where the log is scrolled to. Words a box around them cuts
- * off (the part of a folded message under its Show more) are not drawn: the box that cuts them off is what is put in
- * the middle and looked for in view.
+ * the boxes positioned inside them stay where they are): that is where the log is scrolled to. Words a box around them
+ * cuts off (the part of a folded message under its Show more) are not drawn: the box that cuts them off is what is put
+ * in the middle and looked for in view.
  */
 const cx = require('./cx-compare');
 const { until } = require('./window');
 
-/* How near the end or the start the log may be and still be there, in pixels. */
+/* How many pixels from the end or the start the log may be and still count as there. */
 const NEAR = 3;
 
 /* In the page: `arg.op` of the log ('find', 'place', 'rest' or 'where'). */
@@ -62,7 +64,7 @@ function inPage(arg) {
     const from = reverse ? log.scrollTop + max : log.scrollTop;
     return { top: Math.round(log.scrollTop), height: log.scrollHeight, view: log.clientHeight, max: Math.round(max), from: Math.round(from), left: Math.round(max - from), reverse };
   };
-  /* The text of the log that shows the words, { el, node, at, stuck }: one not stuck in place, else a stuck one. */
+  /* The text of the log that shows the words, { el, node, at, stuck }: preferably one that is not stuck in place. */
   const hitOf = (want) => {
     let stuck = null;
     const w = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
@@ -78,7 +80,7 @@ function inPage(arg) {
     }
     return stuck;
   };
-  /* The box of the words' own characters. */
+  /* The box around the characters of the words themselves. */
   const wordsRect = (h) => {
     const r = document.createRange();
     r.setStart(h.node, h.at);
@@ -90,8 +92,8 @@ function inPage(arg) {
     return { top, bottom, left, right, height: bottom - top, width: right - left };
   };
   /* What `fn` reads with every sticky box around `el` unstuck: taken as relative with no offset, which leaves it where
-     it would be and the boxes placed inside it placed by it; read and put back in the same task, so that the page never
-     draws it unstuck. */
+     it would be and keeps the boxes positioned inside it where they are; read and put back in the same task, so that
+     the page never draws it unstuck. */
   const unstuck = (el, fn) => {
     const undo = [];
     for (let e = el; e && e !== log; e = e.parentElement) {
@@ -174,10 +176,10 @@ function inPage(arg) {
 
 const run = (frame, arg) => frame.evaluate(inPage, { near: NEAR, ...arg }).catch((e) => ({ log: false, error: e.message }));
 
-/* Where the log is (inPage() 'where'). */
+/* Reads where the log is (inPage() 'where'). */
 const where = (frame, { at = '', words = '' } = {}) => run(frame, { op: 'where', at, words });
 
-/* The log at its end or its start, until it stays there; resolves to where() of it. */
+/* Scrolls the log to its end or its start until it stays there; resolves to where() of the log. */
 async function toRest(frame, at) {
   let now = null;
   for (let i = 0; i < 8; i++) {
@@ -189,12 +191,12 @@ async function toRest(frame, at) {
   return now;
 }
 
-/* What the last toText() placing did, for a picture taken where it should not be. */
+/* What the last toText() call did when it placed the text, to explain a picture taken in the wrong place. */
 let placed = [];
 const lastPlaced = () => placed;
 
-/* The log scrolled until its own text holds `words`, then that text put in its middle (or, with `start`, the log at its
-   start), by the log's scroll position alone. Resolves to whether the text was found. */
+/* Scrolls the log until its own text holds `words`, then puts that text in its middle (or, with `start`, puts the log
+   at its start), by the log's scroll position alone. Resolves to whether the text was found. */
 async function toText(t, frame, words, { start = false } = {}) {
   placed = [];
   const find = () => run(frame, { op: 'find', words });
@@ -222,7 +224,7 @@ async function toText(t, frame, words, { start = false } = {}) {
     }
     if (!at.hit) return false;
   }
-  /* Placed, and placed again until the page, once it has drawn what the move brought into view, has it in view. */
+  /* Puts the text in place, and again until the page, after drawing what the move brought into view, still shows it. */
   for (let i = 0; i < 10; i++) {
     const p = await run(frame, { op: 'place', words, start });
     if (!p.hit) return false;

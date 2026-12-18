@@ -181,7 +181,8 @@ async function run(t) {
     const lf = await frameWith(w.page, '#input', 30000, L);
     /* The page draws Agent Tower's notice to a supervisor with Agent Tower's mark and one line of what happened
        (details.tower-notice, chat.js paintTowerNotice), its whole text under it once it is opened; the other rows are
-       looked through too, so that a notice drawn some other way still counts and fails as not Agent Tower's. */
+       looked through too, so that a notice drawn some other way is still found, and fails the check as not Agent
+       Tower's. */
     const notice = lf ? await until(() => lf.evaluate((pid) => {
       const ROW = '#log details.tower-notice, #log .sys-line, #log .notice, #log .msg';
       const rows = [...document.querySelectorAll(ROW)].filter((e) => !(e.parentElement && e.parentElement.closest(ROW)));
@@ -196,7 +197,7 @@ async function run(t) {
     if (lf) await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await shot('ha1-lead-notice', { on: w.page, part: EDITOR, features: ['host autostop'],
-      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then Agent Tower's notice: Agent Tower's mark at its left, the name Agent Tower and the time over one grey line "\"Release notes\" Agent Tower stopped its process pid ${own}" with a chevron at its end, followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
+      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then Agent Tower's notice: its mark at the left, and the name Agent Tower and the time over one grey line "\"Release notes\" Agent Tower stopped its process pid ${own}" with a chevron at its end, followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
 
     await w.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
     const rowSel = `input[data-key=${JSON.stringify(cKey)}]`;

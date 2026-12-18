@@ -31,7 +31,7 @@ test('such a row counts its change and folds it, as one whose card was answered 
 test('the page counts a running edit or write with no request on a Claude Code page, and frees its row for the caret', () => {
   assert.match(PAGE, /const unasked = AGENT === 'Claude Code' && item\.state === 'running' && !item\.permissionItem && !card && !freed;/);
   assert.match(PAGE, /else if \(\(freed \|\| unasked\) && change\) changeLabel\(entry\.state, change\);/);
-  assert.match(PAGE, /EFOLD\.counts\(\{ counted: !!entry\.state\.querySelector\(':scope > :is\(\.n-add, \.n-del\)'\), lines: !!lines, freed, waiting, change \}\)/,
+  assert.match(PAGE, /EFOLD\.counts\(\{ counted: !!entry\.state\.querySelector\(':scope > :is\(\.n-add, \.n-del, \.n-lead\)'\), lines: !!lines, freed, waiting, change \}\)/,
     'the count written is a count that folds the change');
   const order = ['else if (lines) entry.state.textContent = lines;', 'else if ((freed || unasked) && change)', "else if (item.state === 'running') entry.state.textContent = '';"]
     .map((x) => PAGE.indexOf(x));

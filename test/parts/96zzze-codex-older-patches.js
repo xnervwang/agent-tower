@@ -71,20 +71,20 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const evs = mapper.historyEvents(threadOf(rollout()));
     eq(seq(evs), ['U', 'R:Reading the parser.', 'T:The parser splits on every comma.', 'P:/w/src/parser.js', "C:bash -lc 'npm test'", 'T:Tests pass; adding notes.',
       'P:/w/notes.md', 'R:The old file can go.', 'P:/w/docs/old.txt,/w/docs/a.txt', 'T:Three more tries.', 'P:/w/missing.js', 'P:/w/secret.txt', 'P:/w/z.js', 'T:Done.'],
-    'each file change comes where it ran, among the commands: after the message and the reasoning before it, before the message after it');
+    'each file change sits where it ran among the commands, after the reasoning and message before it and before the message after it');
     const calls = evs.filter((e) => e.type === 'toolCall' && e.name === 'apply_patch');
     eq(calls.map((c) => [c.id, c.at, c.input.path]), [['call_u', T0 + 3000, '/w/src/parser.js'], ['call_a', T0 + 6000, '/w/notes.md'], ['call_d', T0 + 7000, '/w/docs/old.txt'],
       ['call_f', T0 + 9000, '/w/missing.js'], ['call_r', T0 + 9200, '/w/secret.txt'], ['call_n', T0 + 9400, '/w/z.js']],
     'each is a call of apply_patch at the time the model made it, naming its first file in the folder it ran in: the custom tool\'s, the function\'s and the one a shell command handed a patch after changing to a folder');
     eq(calls[0].input.patchText, ['*** Begin Patch', '*** Update File: /w/src/parser.js', '@@ function parse(input) {', "-  return input.split(',');", '+  return input.match(/("[^"]*"|[^,]+)/g) || [];',
-      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch is its hunks as the patch has them');
+      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch keeps its hunks as they are in the patch');
     eq(calls[2].input.patchText, '*** Begin Patch\n*** Delete File: /w/docs/old.txt\n*** Update File: /w/docs/a.txt\n*** Move to: /w/docs/b.txt\n@@\n-alpha\n+beta\n*** End Patch',
       'a deleted file and a moved one, in the folder the command changed to');
     const results = evs.filter((e) => e.type === 'toolResult' && calls.some((c) => c.id === e.id));
     eq(results.map((r) => [r.id, r.content, r.isError, r.at]), [['call_u', '/w/src/parser.js', false, T0 + 3100], ['call_a', '/w/notes.md', false, T0 + 6100],
       ['call_d', '/w/docs/old.txt\n/w/docs/a.txt', false, T0 + 7100], ['call_f', 'The change could not be written:\n/w/missing.js', true, T0 + 9100],
       ['call_r', 'The change was declined.', true, T0 + 9300], ['call_n', '/w/z.js', false, 0]],
-    'applied, failed and declined as each version of the tool said: an exit code, the files it updated, a verification failure, a rejection; one with no output as one thread/read gives still in progress');
+    'each result is applied, failed or declined by what that version of the tool reported (an exit code, the files it updated, a verification failure, a rejection), and a call with no output is still in progress, as in thread/read');
     eq(evs.filter((e) => e.type === 'other' && e.kind === 'turn/diff/updated').length, 0,
       'the turn has no change card for them: its diff opens files at their lines and its Undo puts back the changes Codex keeps, of which an older Codex\'s patch has neither');
 
@@ -106,7 +106,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ['call_d', 'completed', T0 + 7000, T0 + 7100], ['call_f', 'failed', T0 + 9000, T0 + 9100], ['call_r', 'declined', T0 + 9200, T0 + 9300], ['call_n', 'inProgress', T0 + 9400, null]],
     'each is a fileChange item with its status and times');
     eq(got[2].changes, [{ path: '/w/docs/old.txt', kind: { type: 'delete' }, diff: '' }, { path: '/w/docs/a.txt', kind: { type: 'update', move_path: '/w/docs/b.txt' }, diff: '@@\n-alpha\n+beta\n' }],
-      'a deleted file has no lines, the patch not holding them; a moved one its hunks and where it went');
+      'a deleted file has no lines, since the patch does not hold them, and a moved one has its hunks and where it went');
     eq(got[1].changes, [{ path: '/w/notes.md', kind: { type: 'add' }, diff: '# Notes\nQuoted commas.\n' }], 'an added file\'s diff is its text');
     eq(got[0].changes[0].diff, "@@ function parse(input) {\n-  return input.split(',');\n+  return input.match(/(\"[^\"]*\"|[^,]+)/g) || [];\n }\n@@\n // end\n+module.exports = { parse };\n",
       'an updated file\'s diff is the patch\'s hunks, which give no line numbers');
@@ -124,7 +124,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_m', name: 'apply_patch', namespace: 'some_server', input: NOTES }]], 'th2');
     eq((older.callsOf(shells).get('t2') || []).map((c) => [c.item.type, c.item.id, c.item.type === 'fileChange' ? c.item.changes.map((x) => x.path) : c.item.command]),
       [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help']],
-      'a command handing apply_patch a patch, in words or in a script, is a file change; one handing it anything else stays a command; a patch naming no file, and another server\'s tool, are none');
+      'a command that passes apply_patch a patch, inline or through a script, becomes a file change, and one that passes it anything else stays a command; an empty patch and another server\'s apply_patch give nothing');
   });
 
   await section('a change thread/read gives', async () => {
@@ -134,7 +134,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const evs = mapper.historyEvents(threadOf(rollout(), its));
     const calls = evs.filter((e) => e.type === 'toolCall' && e.name === 'apply_patch');
     eq(calls.map((c) => c.id), ['call_u', 'call_a', 'call_d', 'call_f', 'call_r', 'call_n'], 'each change is drawn once');
-    eq(calls[0].input.patchText.includes('@@ -1,1 +1,1 @@'), true, 'the one thread/read gives is drawn as thread/read gives it');
+    eq(calls[0].input.patchText.includes('@@ -1,1 +1,1 @@'), true, 'the change thread/read gives is drawn with its own diff');
   });
 
   await section('a turn a newer Codex wrote', async () => {

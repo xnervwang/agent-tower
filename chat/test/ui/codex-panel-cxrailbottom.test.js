@@ -5,10 +5,11 @@
 'use strict';
 /*
  * The rail on the right of a Codex page beside a question of Codex's own waiting in the message box's place: such a
- * request is in the bottom bar, which stands over the rail. Where the rail has no room over the bar, a short page with
- * a tall request, rail-over.js marks the bar and the rail rail-by, and the rail is hidden while the request waits, as
- * on every agent's page (claude-row-look.css): the bar keeps what it holds and its ground the width they have with
- * room. The window step cx-railcard reads the same on pages in a tab and in the side bar, in a window 600 pixels
+ * request is in the bottom bar, which stands over the rail, its fading strip covering the rail from the bar's top. Where
+ * the rail has no room over the bar, a short page with a tall request, rail-over.js marks the bar and the rail rail-by,
+ * and the rail is hidden while the request waits, as on every agent's page (claude-row-look.css): the bar keeps what it
+ * holds and its ground the width they have with room. A rail that stands over the bar, as on a Claude Code or OpenCode
+ * page, has room down to 4px short of the strip's foot. The window step cx-railcard reads the same on pages in a tab and in the side bar, in a window 600 pixels
  * high, with document.elementFromPoint.
  */
 const test = require('node:test');
@@ -59,7 +60,8 @@ function styleOf() {
   return { getPropertyValue: (n) => props.get(n) || '', setProperty: (n, v) => props.set(n, String(v)), removeProperty: (n) => props.delete(n), props };
 }
 /* A page with the log part 60px under the window's top, the rail 166px high ending `g.railBottom` down the window, the
-   bottom bar starting `g.barTop` down with its 24px fading strip, and `cards` (each { top, height, in }). */
+   bottom bar starting `g.barTop` down with its 24px fading strip, and `cards` (each { top, height, in }). The bar's
+   z-index is 20 and the rail's `g.railZ`, 6 as on a Codex page unless given. */
 function stage(cards, g) {
   const ids = {};
   for (const id of ['log', 'status', 'dock']) ids[id] = { id };
@@ -73,7 +75,7 @@ function stage(cards, g) {
   });
   let fire = null;
   global.ResizeObserver = class { constructor(cb) { fire = cb; } observe() {} unobserve() {} disconnect() {} };
-  global.getComputedStyle = (n) => ({ paddingTop: n === ids.bottom ? '24px' : '0px' });
+  global.getComputedStyle = (n) => ({ paddingTop: n === ids.bottom ? '24px' : '0px', zIndex: n === ids.bottom ? '20' : n === ids.rail ? String(g.railZ || 6) : 'auto' });
   global.document = {
     addEventListener() {},
     removeEventListener() {},
@@ -100,8 +102,8 @@ const timeline = () => {
 };
 
 test('a request in the message box\'s place: the bar and the rail take rail-by while the rail has no room over it, and give it up once it has', () => {
-  /* The bar 150px down, the rail ending 230px down: past the bar's top and its fading strip less 4px (170px). The
-     request 190px down the log's part of the page, room for the rail over it itself. */
+  /* The bar 150px down, the rail ending 230px down: past the bar's top less 4px (146px), where the bar starts covering
+     it. The request 190px down the log's part of the page, room for the rail over it itself. */
   const g = { railBottom: 230, barTop: 150 };
   const s = stage([{ top: 250, height: 200 }], g);
   try {
@@ -114,7 +116,11 @@ test('a request in the message box\'s place: the bar and the rail take rail-by w
     g.barTop = 220;
     g.railBottom = 240;
     s.fire();
-    assert.equal(s.bar.classList.contains('rail-by'), false, 'the rail ends within the strip, 4px short of its foot: room, neither is marked');
+    assert.equal(s.bar.classList.contains('rail-by'), true, 'the rail ends within the strip, 4px short of its foot: the strip covers its last button, no room');
+    assert.equal(s.rail.classList.contains('rail-by'), true);
+    g.railBottom = 216;
+    s.fire();
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the rail ends 4px over the bar\'s top: room, neither is marked');
     assert.equal(s.rail.classList.contains('rail-by'), false, 'the rail shows again');
     g.barTop = 150;
     g.railBottom = 230;
@@ -125,6 +131,23 @@ test('a request in the message box\'s place: the bar and the rail take rail-by w
     t.paintItem({ el: card, railAsk: true }, { kind: 'question', requestId: 'q1', decision: 'accept' });
     assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, neither is marked');
     assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back');
+  } finally {
+    done();
+  }
+});
+
+test('a rail that stands over the bar, as on a Claude Code or OpenCode page, has room down to 4px short of the foot of the bar\'s fading strip', () => {
+  const g = { railBottom: 240, barTop: 220, railZ: 21 };
+  const s = stage([{ top: 250, height: 200 }], g);
+  try {
+    const t = timeline();
+    t.paintItem({ el: s.els[0] }, { kind: 'question', requestId: 'q3' });
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the rail ends within the strip, 4px short of its foot, drawn over it: room');
+    assert.equal(s.rail.classList.contains('rail-by'), false);
+    g.railBottom = 241;
+    s.fire();
+    assert.equal(s.bar.classList.contains('rail-by'), true, 'a pixel lower: no room');
+    assert.equal(s.rail.classList.contains('rail-by'), true);
   } finally {
     done();
   }

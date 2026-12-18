@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The conversation lib/cx-row-fold.js opens in Codex's own page and in Agent Tower's, written by
- * test/corpus/codex-work-items.js: one turn with one row of each kind that opens, a command whose output is longer than
- * its box, a command that failed, a command too long for two lines, a file change, an MCP call and two images looked at, a short line of commentary between each, so that no two
- * of them are drawn as one group. cx-compare, which takes every case of every module, pictures it as well.
+ * test/corpus/codex-work-items.js: one turn with one row of each kind that opens (a command whose output is longer than
+ * its box, a command that failed, a command too long for two lines, a file change, an MCP call, and two images the
+ * model looked at), with a short line of commentary between each so that no two of them are drawn as one group.
+ * cx-compare, which pictures every case of every module, pictures this one too.
  */
 const fs = require('fs');
 const path = require('path');
@@ -37,7 +38,7 @@ function png(w, h, rgb) {
 
 function cases({ cwd, now }) {
   fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
-  /* Larger than either page draws them in the row, so that each page has a larger view of them to open. */
+  /* Larger than either page draws them in the row, so that each page has a bigger view to open. */
   fs.writeFileSync(path.join(cwd, PICTURES[0]), png(900, 600, [220, 40, 40]));
   fs.writeFileSync(path.join(cwd, PICTURES[1]), png(600, 900, [40, 80, 220]));
   const c = conversation({ id: ID, cwd, start: now - 2 * DAY });

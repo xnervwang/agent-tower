@@ -24,10 +24,10 @@ module.exports = async ({ eq, bad, root }) => {
   await section('a search started without its query', async () => {
     const { got, m } = live();
     m.handle('item/started', { threadId: 'th', turnId: 't1', item: { type: 'webSearch', id: 'ws1', query: '', action: null }, startedAtMs: 1000 });
-    eq(got.filter((e) => e.type === 'toolCall').length, 0, 'no call is drawn while Codex has not said what it searches for');
+    eq(got.filter((e) => e.type === 'toolCall').length, 0, 'no call is drawn until Codex says what it searches for');
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'webSearch', id: 'ws1', query: 'RFC 4180 CSV format', action: { type: 'search', query: 'RFC 4180 CSV format' } }, completedAtMs: 3000 });
     const calls = got.filter((e) => e.type === 'toolCall');
-    eq(calls.map((c) => [c.id, c.name, c.input.query]), [['ws1', 'websearch', 'RFC 4180 CSV format']], 'once it has, one call names its query');
+    eq(calls.map((c) => [c.id, c.name, c.input.query]), [['ws1', 'websearch', 'RFC 4180 CSV format']], 'once Codex has said it, one call is drawn with the query');
     eq(got.filter((e) => e.type === 'toolResult').map((r) => r.id), ['ws1'], 'and its result follows');
     const s = vm.reduceAll(got, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
     const rows = s.items.filter((it) => it.kind === 'tool');

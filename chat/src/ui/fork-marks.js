@@ -13,7 +13,8 @@
  *
  * A reply that can be bookmarked is the one the page draws its turn's figures under (media/chat.js figuresHost): the
  * turn's last row that is not the user's message, the figures, a row of the agent's own or an aside, when that row is
- * a reply's text that shows and the turn has its figures.
+ * a reply's text that shows and the turn has its figures. The error a turn ended with is one too, as a Claude Code or
+ * OpenCode page has Bookmark under it (media/chat.js fillTurnError).
  *
  *   named(items, ids)          the bookmarks `ids` of a view's `items`, as [{ messageId, nth }]; one on a reply that
  *                              follows no message with a record is left out
@@ -37,7 +38,9 @@ function bookmarkable(items) {
     else if (!SKIPPED.has(it.kind)) last.set(it.turn, it);
   }
   const out = new Set();
-  for (const [turn, it] of last) if (ended.has(turn) && it.kind === 'text' && it.quiet !== true) out.add(it.id);
+  for (const [turn, it] of last) {
+    if (ended.has(turn) && ((it.kind === 'text' && it.quiet !== true) || (it.kind === 'notice' && it.turnError === true))) out.add(it.id);
+  }
   return out;
 }
 
