@@ -197,6 +197,7 @@ const pageLogic = require('../../media/composer.js');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
+const { placeholderOf: codexPlaceholder } = require('../../media/codex-chrome.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -1184,8 +1185,10 @@ class ChatPanel {
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder). */
-    const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;
+       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
+       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+    const idleWords = engine === 'claude' ? 'Ask Claude'
+      : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -2814,8 +2817,12 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
-      answer = { action: 'accept', content };
+      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
+         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      const always = msg.always === true && !!item.grant;
+      if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
+      const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+      answer = { action: 'accept', content, ...(always ? { always: true, ...(destination ? { destination } : {}) } : {}) };
     }
     Promise.resolve().then(() => this.conversation.respondQuestion(requestId, answer)).then((ok) => {
       if (ok === false) this.post({ type: 'questionErrors', requestId, errors: ['The question is no longer open.'] });

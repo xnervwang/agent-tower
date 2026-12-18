@@ -8,9 +8,11 @@
  * or OpenCode page, as the Claude Code panel's new look has it on a Write's row that shows the text it writes: Open in
  * editor, which opens that text in an editor tab of its own (chat-panel.js, 'openToolText'), in place of Open diff.
  * Such a row shows that text before the call's result, after it was declined or failed, and for a file it made, so the
- * button is there for a call that ended in an error as well, which Open diff is not. Any other row's button stays Open
- * diff. The page sets its row's button with paint() (media/chat.js); the tests require this file; the page loads it as
- * window.ClaudeWriteOpen before chat.js.
+ * button is there for a call that ended in an error as well, which Open diff is not. A Claude Code NotebookEdit's row,
+ * whose change is the cell's new source (src/ui/view-model.js cellChange), has it whatever became of its call, as the
+ * panel's card of a cell has it, and opens that source titled "Notebook cell" (src/host/write-text.js). Any other row's
+ * button stays Open diff. The page sets its row's button with paint() (media/chat.js); the tests require this file;
+ * the page loads it as window.ClaudeWriteOpen before chat.js.
  */
 (function (root, factory) {
   const api = factory();
@@ -62,7 +64,7 @@
     }
     button.classList.toggle(OPENS_TEXT, text);
     if (text && button.ownerDocument && !button.querySelector(`:scope > .${ICON_CLASS}`)) button.append(iconOf(button.ownerDocument));
-    if (text && item.state === 'error') button.hidden = false;
+    if (text && (item.state === 'error' || item.change.kind === 'cell')) button.hidden = false;
     return text;
   }
 

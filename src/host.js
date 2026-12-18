@@ -269,9 +269,9 @@ function start(context, log, opts = {}) {
     }
     return out;
   };
-  /* The registered sources that list 'stewardList', read once for a run of code that does not wait: a session list of
+  /* The registered sources that list 'stewardList', read once per synchronous run of code: a session list of
      thousands of rows asks for each row's stewards in one pass, and a source's features may be a getter that reads its
-     settings on every read. A source registered or gone, or the next microtask, has them read again. */
+     settings on every read. They are read again when a source is registered or removed, and at the next microtask. */
   let listers = null;
   registry.onDidChange(() => { listers = null; });
   const stewardListers = () => {

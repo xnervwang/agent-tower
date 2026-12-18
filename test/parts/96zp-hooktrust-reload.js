@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Review hooks on a Codex page that was open before its hooks were trusted elsewhere: the work plan's trust dialog
- * writes the trust with an app-server of its own (chat/src/host/codex-work-plan.js), and the window then has the
+ * Review hooks on a Codex page that was open before its hooks were trusted elsewhere: the work plan's trust
+ * is written with an app-server of its own (chat/src/host/codex-work-plan.js), and the window then has the
  * app-servers of the open conversations read config.toml again (chat/src/host/codex-config-reload.js, the engine's
  * reloadUserConfig). From then on the page reads its hooks again, none waits for trust, and the button with its dot is
  * gone, as Codex's own panel drops it once the hooks are trusted, without the page being opened again.
@@ -69,7 +69,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([!!button(), button() && button().title], [true, 'Review hooks · 1 needs approval'],
         'before the trust the page has the Review hooks button, with one hook waiting');
 
-      /* The work plan's trust dialog: another app-server lists the hooks waiting and writes the trust in them. */
+      /* The work plan's trust: another app-server lists the hooks waiting and writes the trust in them. */
       const trusted = await plugin.withAppServer({ program: process.execPath, args: [fake, 'app-server'], env: { ...process.env, ...env }, home: dir },
         async (s) => {
           const st = await plugin.hookStatus({ server: s, cwds: ['/w'] });

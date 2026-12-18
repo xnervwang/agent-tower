@@ -579,9 +579,9 @@ function createOpenCode(opts = {}) {
     p.stuck.ids.add(id);
     restartIfIdle();
   }
-  /* Whether conversation handle `x` has something that a stop of OpenCode would cut off: a turn (the user's, or one
-     OpenCode began itself, with the prompts it asks), or commands in the background and subagents that still run in
-     OpenCode's process (its pending list), which go with it. */
+  /* Whether stopping OpenCode would cut off something of conversation handle `x`: a turn (the user's, or one OpenCode
+     began itself, with the prompts it asks), or background commands and subagents still running in OpenCode's process
+     (its pending list), which stop with it. */
   const busyHandle = (x) => !!(x.running || x.own || (typeof x.worksNow === 'function' && x.worksNow()));
   const othersBusy = (p) => [...handles.values()].some((x) => !p.stuck.ids.has(x.id) && busyHandle(x));
   const anyBusy = () => [...handles.values()].some(busyHandle);
@@ -873,7 +873,6 @@ function createOpenCode(opts = {}) {
       running: null,
       /* A turn OpenCode began on its own: { turnId, timer, afterText, tools, retrying }. */
       own: null,
-      /* Whether commands in the background or subagents of it still run (pendingNow()). */
       worksNow: () => pendingNow().length > 0,
       /* The shown config options as OpenCode last reported them, and values chosen here not yet sent. */
       config: [],
@@ -987,7 +986,7 @@ function createOpenCode(opts = {}) {
       pendingKey = key;
       const ev = { type: 'pending', items };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
-      /* A restart that waited for this work may go now. */
+      /* A restart that was waiting for this work can go ahead now. */
       if (!items.length) restartIfIdle();
     }
     function setStatus(status, tool, kind) {
@@ -1900,7 +1899,7 @@ function createOpenCode(opts = {}) {
       processGone() {
         cancelAsks();
         if (h.own) ownEnd({ message: 'OpenCode stopped', code: -32000 });
-        /* Its subagents ran in the process that went, and went with it. */
+        /* Its subagents ran in the process that exited, so they stopped with it. */
         const went = [...children].filter(([, c]) => c.status === 'running');
         for (const [cid, c] of went) { c.status = 'stopped'; emit([subagentEvent(cid, c)]); }
         if (went.length) notePending();

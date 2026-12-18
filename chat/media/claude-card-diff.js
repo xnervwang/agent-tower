@@ -518,13 +518,18 @@
     return out;
   }
 
+  /* The file whose language change `change` is coloured in: its `colorPath` where it gives one, a notebook cell's
+     (src/ui/view-model.js cellChange), else its own path; '' for none. */
+  const paintPath = (change) => (change && typeof change.colorPath === 'string' && change.colorPath ? change.colorPath
+    : change && typeof change.path === 'string' ? change.path : '');
+
   /* The coloured pieces of each of rows `rows` of change `change` ({ path }), by index, as a call's row draws them
      (media/claude-diff-fold.js painterOf): each stretch (stretchesOf) coloured by itself from its rows' text as drawn,
      in its file's language; a row of no stretch, or of one in no language highlight.js knows, has none. */
   function colorsOf(hl, change, rows) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();
-    for (const [file, start, end] of stretchesOf(list, change && typeof change.path === 'string' ? change.path : '')) {
+    for (const [file, start, end] of stretchesOf(list, paintPath(change))) {
       const language = languageOf(hl, file);
       if (!language) continue;
       for (const [j, tokens] of codeOf(hl, list.slice(start, end), language)) out.set(start + j, tokens);
@@ -540,7 +545,7 @@
      the characters each row changed, worked out from the rows as drawn, `shown`, where `index` gives the change's row
      each of them draws (marksOf above). */
   function changePainter(hl, change, doc) {
-    const path = change && typeof change.path === 'string' ? change.path : '';
+    const path = paintPath(change);
     return (rows) => {
       const list = Array.isArray(rows) ? rows : [];
       const at = new Map();
@@ -769,7 +774,7 @@
     return { ask: () => ask, stop: () => { if (watch) watch.disconnect(); } };
   }
 
-  return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, openingOf, codeOf, pieces, paintText,
+  return { piecesOf, diffPieces, alike, partners, letterTrim, changedIn, marksOf, KINDS, kindOf, scopeOf, treeOf, linesOf, languageOf, openingOf, codeOf, pieces, paintText, paintPath,
     painter, stretchesOf, colorsOf, changePainter, whenSeen, rowNotApplied, blockHtml, channelsOf, contrastOf, fitted, groundOf, followThemeColors, SIDE_LINES, SIDE_CHARS, LINE_CHARS,
     DIFF_CELLS, BLOCK_CHARS, BLOCK_LINES, READABLE, VISIBLE };
 }));
