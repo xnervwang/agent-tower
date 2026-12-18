@@ -7732,7 +7732,8 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     compaction, a hook that blocked the message, or what a command you typed printed (/cost's figures, the model
+     /model set); or nothing but your message, as a /compact reopened from its
      record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
      with no reply. */
   function notesOnly(turn) {
@@ -7740,7 +7741,7 @@
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
-      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true || it.commandResult === true))))) return false;
     }
     return true;
   }
@@ -8617,6 +8618,8 @@
           HD.about(entry.summary, FR && AGENT === 'Claude Code' ? FR.escaped(on) : on, document);
           HD.together(entry.summary, entry.summary.textContent);
         }
+        /* A stopped task's id in the code font, and a wake-up's wait after its name while it runs (claude-call-says.js). */
+        if (CSAY) CSAY.paintHead(entry.name, entry.summary, own && own.says, document);
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* After a NotebookEdit's link, the cell an inserted one goes after (NBR.head), in the range's words. */
         if (NBR) {
@@ -8835,8 +8838,11 @@
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
-        const fieldsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined ? CSAY.jsonFields(result) : '';
-        entry.el.classList.toggle('call-fields', !!fieldsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
+        const listsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined;
+        /* A list of records is a table of them, as the panel draws one. */
+        const recordsOut = listsOut ? CSAY.records(result) : null;
+        const fieldsOut = listsOut && !recordsOut ? CSAY.jsonFields(result) : '';
+        entry.el.classList.toggle('call-fields', !!fieldsOut || !!recordsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
@@ -8951,12 +8957,14 @@
             if (!nameWidth) nameWidth = HD.nameWidth(document);
             HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
-          if (HD && (fieldsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
+          if (HD && (fieldsOut || recordsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
           if (HD && own && own.says && own.says.fields && prompt == null) {
             HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
-          if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
-          else if (entry.outPre.dataset.fields) { delete entry.outPre.dataset.fields; entry.outShown = null; showOutput(entry, result); }
+          if (recordsOut) CSAY.paintRecords(entry.outPre, recordsOut, { doc: document, fields: (pre, json) => HD.fields(pre, json, document, { measure: nameWidth, visible: FR && FR.visible }) });
+          else if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
+          if (!recordsOut && entry.outPre.dataset.records) { delete entry.outPre.dataset.records; entry.outShown = null; showOutput(entry, result); }
+          if (!recordsOut && !fieldsOut && entry.outPre.dataset.fields) { delete entry.outPre.dataset.fields; entry.outShown = null; showOutput(entry, result); }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }

@@ -80,6 +80,7 @@ const NEEDS = {
   't7-bg-ring': [],
   't7-bg-map': [],
   't7-bg-ends': [],
+  'claude-old-bg-open': [],
   't7-bg-focus': [],
   't1-menu-picks': [],
   't1-menu-account': [],

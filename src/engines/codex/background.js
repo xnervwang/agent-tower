@@ -44,13 +44,18 @@
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
  * (src/engines/codex/left-ends.js), open here or not, and the conversation is told with a turn of its own
  * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the next.
+ * Only what happened while it was open here is told: an end written down before the conversation was opened in this
+ * window (`openedAt`), or a session's change that happened before then (its `changedAt`), is dropped as the window
+ * claims it, so that opening a conversation never starts a turn.
  * Ends that come close together go in one notice, as the Claude engine's do (src/engines/claude/notices.js): it waits
  * until BATCH_QUIET_MS have passed since the latest end written down for the conversation, or BATCH_MAX_MS since the
  * oldest, so that commands a script stops one after another open one turn, not one each.
  * This extension did not start the process, so its exit code cannot be known. A `claude --bg` session a conversation
  * launched is told the same way when it finishes, fails, is stopped, dies or waits for an answer, unless the
  * conversation stopped it itself (claude-left.js signature(), stoppedBy()); the states last seen are kept in the same
- * folder, so that every window tells a change once.
+ * folder, so that every window tells a change once, with the time of the last look (`lookedAt`, renewed at least every
+ * LOOK_EVERY_MS): a session first found, as a conversation's rollout is first read, is news only if what it says
+ * happened after that look (claude-left.js changedAt()), and is otherwise how it is.
  *
  * A conversation's sub-agents, at any depth (src/engines/codex/subagent-work.js kinOf), are its own as well: what a
  * reading finds of theirs is listed with its own, each with the sub-agent's `threadId`, and stopped as its own; the end
@@ -100,6 +105,8 @@ const SHARE_FORMAT = 2;
 /* A reading's file is read again at most this often for the rows of one listing. */
 const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
+/* How often the states of the `claude --bg` sessions are written again when none changed, for their last look. */
+const LOOK_EVERY_MS = 60000;
 /* A conversation's ends are told once none has come for BATCH_QUIET_MS, or BATCH_MAX_MS after the oldest. */
 const BATCH_QUIET_MS = 15000;
 const BATCH_MAX_MS = 60000;
@@ -575,6 +582,8 @@ function create(api) {
   };
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
   const convOf = (id) => { for (const [k, c] of api.open) if (String(k).toLowerCase() === id) return c; return null; };
+  /* When each conversation object was opened here (conversation()): what happened before is not told to it. */
+  const openedAt = new WeakMap();
 
   /* ── the conversations' rollouts, for the verdicts and the claude --bg launches ── */
   /* Rows listed lately: id → { path, at }; and the open conversations' asked of their app-server once. */
@@ -652,6 +661,8 @@ function create(api) {
   const bgEnds = createEnds({ folder: () => (shareDir ? path.join(shareDir, 'background-ended') : ''), now });
   const bgSeenFile = shareDir ? path.join(shareDir, 'background-seen.json') : '';
   let bgSeenHere = null;
+  /* When this window last looked at the sessions' states (observeSessions()). */
+  let lookedHere = 0;
   const jobCache = new Map();
 
   /* The detached leaders found not to be their conversation's work, each logged once while a reading lists it. */
@@ -692,6 +703,11 @@ function create(api) {
     if (!ids.size) return;
     const was = bgSeenFile ? (() => { try { return JSON.parse(fs.readFileSync(bgSeenFile, 'utf8')); } catch (_) { return null; } })() : bgSeenHere;
     const before = was && was.jobs && typeof was.jobs === 'object' ? was.jobs : null;
+    const lookedAt = was ? Number(was.lookedAt) || Number(was.at) || 0 : 0;
+    /* The last look that saw each session as `before` has it: the file's, or this window's own since, which saw the
+       same or would have written. */
+    const since = Math.max(lookedAt, lookedHere);
+    lookedHere = now();
     const live = new Set(r.live || []);
     const cur = {};
     const changes = [];
@@ -708,16 +724,21 @@ function create(api) {
     if (before && noticesOn()) {
       for (const { thread, id, sig, e } of changes) {
         if (before[id] === sig) continue;
-        if (before[id] === undefined && claude.ENDED.has(e.state) && e.endedAt < (Number(was.at) || 0) - claude.SEEN_SLACK_MS) continue;
+        /* A session first found, as an old conversation is opened, says how it is: news only if that came after the
+           last look. */
+        const first = before[id] === undefined;
+        const at = claude.changedAt(e, { first, since });
+        if (first && at < since - claude.SEEN_SLACK_MS) continue;
         if (e.state === 'stopped' && claude.stoppedBy(claude.tailLines(rolloutOf(thread)), id)) continue;
         const key = `${thread}.${id}.${Buffer.from(sig).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(-24)}`;
         bgEnds.record(key, { thread, job: id, kind: sig.slice(0, sig.indexOf('@')), name: e.name, detail: e.detail, needs: e.needs, result: e.result,
-          endedAt: e.endedAt, goneAt: now() });
+          endedAt: e.endedAt, changedAt: at, goneAt: now() });
       }
     }
     const sorted = (o) => JSON.stringify(Object.keys(o).sort().reduce((x, k) => { x[k] = o[k]; return x; }, {}));
-    if (before && sorted(before) === sorted(cur)) return;
-    const next = { at: now(), jobs: JSON.parse(sorted(cur)) };
+    const same = !!before && sorted(before) === sorted(cur);
+    if (same && now() - lookedAt < LOOK_EVERY_MS) return;
+    const next = { at: same ? Number(was.at) || now() : now(), lookedAt: now(), jobs: JSON.parse(sorted(cur)) };
     if (!bgSeenFile) { bgSeenHere = next; return; }
     try {
       fs.mkdirSync(shareDir, { recursive: true });
@@ -831,7 +852,13 @@ function create(api) {
       const c = store.claim(id);
       if (!c.ends.length) return;
       if (!noticesOn()) { c.done(); return; }
-      const list = c.ends.slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || (a.pid || 0) - (b.pid || 0));
+      /* What happened before the conversation was opened here is not told: by the change's own time for a session's,
+         else by when it was written down. */
+      const since = openedAt.get(conv) || 0;
+      const fresh = c.ends.filter((e) => (Number(e.changedAt) || Number(e.at) || 0) >= since);
+      if (fresh.length < c.ends.length) api.log(`left running: ${c.ends.length - fresh.length} end(s) of ${id} not told: they came before it was opened here`);
+      if (!fresh.length) { c.done(); return; }
+      const list = fresh.slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || (a.pid || 0) - (b.pid || 0));
       const done = await conv.sendNotice(text(list));
       if (done === null) c.back();
       else { c.done(); store.markSent(id); }
@@ -887,6 +914,7 @@ function create(api) {
     },
     conversation(conv) {
       const id = String(conv.id).toLowerCase();
+      openedAt.set(conv, now());
       conv.on((ev) => {
         activeAt = now();
         if (ev.type === 'subagent' && ev.childId) {
@@ -904,7 +932,8 @@ function create(api) {
           setImmediate(() => { (ran ? scan({ fresh: true }) : Promise.resolve()).then(() => tellAll(id)); });
         }
       });
-      /* What an earlier reading found of it, and the ends written down for it while it was not open here. */
+      /* What an earlier reading found of it; the ends written down for it before it was opened here are dropped, not
+         told (tell()). */
       setImmediate(() => {
         if (disposed) return;
         const r = latest();
