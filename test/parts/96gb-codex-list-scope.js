@@ -1,0 +1,67 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Which rows of a Codex listing the engine reads more for (src/engines/codex/index.js listWith, session-list.js
+ * inWindow). The list asks Codex for the newest conversations of the machine besides the window's folders, and each
+ * part of the engine may read more for a row: its questions (thread/items/list), its goal (thread/goal/get), its turns
+ * (thread/turns/list). A row of a folder outside the window's gets none of that and is left out of the listing; one
+ * whose listed folder is gone is read for its folder now first (thread/read), and then counts as of that folder. A
+ * listing with no folders gives every row. The app-server is test/fake-codex-app-server.js with
+ * test/fake-codex/list-scope.js.
+ */
+const fs = require('fs');
+const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
+
+module.exports = async ({ eq, bad, tmp, root }) => {
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'list-scope.js');
+  const home = tmp('cls-codex-home');
+  const top = fs.realpathSync(tmp('cls-folders'));
+  const work = path.join(top, 'work');
+  const sub = path.join(work, 'sub');
+  const other = path.join(top, 'other');
+  fs.mkdirSync(sub, { recursive: true });
+  fs.mkdirSync(other);
+  const proc = tmp('cls-proc');
+  fs.writeFileSync(path.join(proc, 'locks'), '');
+  const log = path.join(tmp('cls-fake'), 'requests.jsonl');
+  const id = (n) => `01a2cccc-0000-7000-8000-0000000000${n}`;
+  const IN = id('a1'), SUB = id('a2'), OUT = id('a3'), GONE_IN = id('a4'), GONE_OUT = id('a5');
+  const scope = { threads: [{ id: IN, cwd: work }, { id: SUB, cwd: sub }, { id: OUT, cwd: other },
+    { id: GONE_IN, cwd: path.join(top, 'gone-a') }, { id: GONE_OUT, cwd: path.join(top, 'gone-b') }],
+  moved: { [GONE_IN]: work, [GONE_OUT]: other } };
+  const e = createEngine({
+    log: () => {},
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: home, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_SCOPE: JSON.stringify(scope) } }],
+    env: { ...process.env, CODEX_HOME: home }, storageDir: tmp('cls-store'), proc, hostPid: fakePid(10), home: tmp('cls-user'), version: '9.9.9', listReuseMs: 0, quietListMs: 0,
+  });
+  const asked = (thread) => {
+    const out = {};
+    let all = [];
+    try { all = readJsonLines(log); } catch (_) { all = []; }
+    for (const r of all) if (r.params && r.params.threadId === thread) out[r.method] = (out[r.method] || 0) + 1;
+    return out;
+  };
+  const PER_ROW = ['thread/items/list', 'thread/goal/get', 'thread/turns/list'];
+  const perRow = (thread) => PER_ROW.filter((m) => asked(thread)[m] > 0);
+  try {
+    const rows = await e.listSessions({ folders: [work], hostPid: fakePid(10) });
+    eq(rows.map((r) => [r.id, r.cwd]).sort(), [[IN, work], [SUB, sub], [GONE_IN, work]].sort(),
+      'a listing for a window gives the rows of its folders and those below them, and one whose folder is gone that went on in one of them');
+    eq([perRow(OUT), asked(OUT)['thread/read'] || 0], [[], 0],
+      'nothing more is read for the row of a folder outside the window\'s, one of the newest conversations of the machine');
+    eq([asked(GONE_OUT)['thread/read'], perRow(GONE_OUT)], [1, []],
+      'one whose folder is gone is read for its folder now, and nothing more once that is outside the window\'s');
+    eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(GONE_IN).includes('thread/items/list')], [PER_ROW, true, true],
+      'the window\'s rows are read for as before, one that went on in the window\'s folder among them');
+    const all = await e.listSessions({ hostPid: fakePid(10) });
+    eq(all.map((r) => r.id).sort(), [IN, SUB, OUT, GONE_IN, GONE_OUT].sort(), 'a listing with no folders, as the conversation host\'s own parts ask, gives every row');
+  } catch (x) { bad(`which rows are read for: ${(x && x.stack) || x}`); }
+  try { await e.dispose(); } catch (_) { /* gone */ }
+};

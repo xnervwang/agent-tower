@@ -358,7 +358,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     mark(listedId, written + 1000, 'Bash');
     const e = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: process.env, waitingPollMs: 50, now: () => written + 5000 });
     try {
-      const row = (await e.listSessions({ folders: ['/old-project'] })).find((r) => r.id === listedId);
+      /* The stand-in's thread/read answers that a conversation whose folder is not there went on in /w, so /w is one of the
+         window's folders too: the engine lists only the rows of the window's folders. */
+      const row = (await e.listSessions({ folders: ['/old-project', '/w'] })).find((r) => r.id === listedId);
       eq(row && [row.status, row.waitingFor], ['waiting', { kind: 'permission', tool: 'Bash' }],
         'a conversation another window or the terminal interface has asking for an approval is listed as waiting for it');
       const heard = [];
@@ -366,7 +368,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       fs.rmSync(path.join(marksDir, `${listedId}.a1b2c3d4e5f60718.json`));
       await until(() => heard.some((ev) => ev.sessionId === listedId));
       sub.dispose();
-      const again = (await e.listSessions({ folders: ['/old-project'] })).find((r) => r.id === listedId);
+      const again = (await e.listSessions({ folders: ['/old-project', '/w'] })).find((r) => r.id === listedId);
       eq([heard.some((ev) => ev.sessionId === listedId), again && again.status, again && again.waitingFor], [true, 'idle', undefined],
         'once its mark goes the list is told, and the row is as Codex lists it again');
     } finally { await e.dispose(); }

@@ -57,6 +57,9 @@
  * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
  * gets.
  *
+ * The listing's rows are those of every thread read, the newest of the machine among them; the engine leaves out those
+ * of folders outside the window's (listing.inWindow) before its parts read anything more for each row.
+ *
  * Engine methods:
  *   markSeen(ids, seen)       Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }]: writes the
  *                             session list's read mark to Codex's own receipt (thread/readState/update), read when `seen`
@@ -587,10 +590,14 @@ function create(api) {
       if (named && named.at >= startedAt) info.title = String(named.name || info.title).split('\n')[0].slice(0, 200);
       else if (named) renames.delete(info.id);
     }
-    const counts = {};
-    for (const { info, thread: t } of out) { const k = countedKind(info, t); counts[k] = (counts[k] || 0) + 1; }
-    lastCounts = { total: out.length, counts };
     return out;
+  }
+  /* The rows a listing gave, [{ info, thread }], those of folders outside the window's left out (index.js listWith):
+     counted by kind for Show Status. */
+  function noteListed(given) {
+    const counts = {};
+    for (const { info, thread: t } of given) { const k = countedKind(info, t); counts[k] = (counts[k] || 0) + 1; }
+    lastCounts = { total: given.length, counts };
   }
 
   /* A row's kind as Show Status counts it: the background runs split into `codex exec` (background), the reviews of
@@ -657,7 +664,10 @@ function create(api) {
   }
 
   return {
-    listing: { rows },
+    /* inWindow(cwd, opts): whether a row in folder `cwd` belongs to the window whose folders are opts.folders (inScope):
+       the engine reads nothing more for one that does not, and leaves it out of the listing. listed(rows): the rows the
+       listing gave, for Show Status. */
+    listing: { rows, inWindow: (cwd, opts = {}) => inScope(cwd ? realPath(String(cwd)) : '', scopeFor(opts && opts.folders)), listed: noteListed },
     engine: {
       async markSeen(ids, seen) {
         const s = await api.server();
@@ -708,7 +718,7 @@ function create(api) {
           for (const r of all) counts[r.kind] = (counts[r.kind] || 0) + 1;
           return `Codex conversations in ${home}: ${kindsLine(all.length, counts)}`;
         }
-        try { await rows(await api.server(), {}); } catch (e) { return `Codex conversations: could not be read: ${e.message}`; }
+        try { noteListed(await rows(await api.server(), {})); } catch (e) { return `Codex conversations: could not be read: ${e.message}`; }
       }
       return `Codex conversations the session list last read: ${kindsLine(lastCounts.total, lastCounts.counts)}`;
     },
