@@ -3933,6 +3933,34 @@ async function main() {
       };
       await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
     }
+    if (!real && step('official-move')) {
+      /* A window of its own for lib/official-move.js, on a home, a chat home and a Codex home of its own, that first
+         starts with a stand-in of Claude Code Plus installed beside Agent Tower and uninstalls it later. */
+      const om = require('./lib/official-move');
+      const q = { exts: path.join(root, 'exts-official-move'), user: path.join(root, 'user-official-move'), folder: p.folder, control: path.join(root, 'ctl-official-move') };
+      const homes = cleanEnv(path.join(root, 'home-official-move'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-official-move'), CODEX_HOME: path.join(root, 'codex-home-official-move'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const standIn = require('./lib/tab-icons').pack(path.join(root, 'stand-ins-official-move'), om.OLD_ID, {});
+      for (const x of [vsix, standIn]) {
+        const r = code(['--install-extension', x, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${x} for the official tabs' window failed: ${r.out}`);
+      }
+      /* No Marketplace, so that VS Code puts no release of Claude Code Plus in the place of its stand-in. */
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+        'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
+      const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-official-move.log') });
+      const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+      try {
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        await om.run({ check, shot, until, sleep, window: { ...two, ext: ext2 } });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-official-move'), { recursive: true }); } catch (e) { console.log(`  note  the official tabs' window's logs were not copied: ${e.message}`); }
+        await two.close().catch(() => {});
+      }
+    }
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });

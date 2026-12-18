@@ -80,9 +80,19 @@ The **Conversations** sidebar lists this workspace's Claude Code and Codex conve
 
 A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Retry** to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
 
-When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks whether you want to move those conversations to its chat pages. You see this prompt once per workspace.
+When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks `Open these conversations in Agent Tower?` The prompt shows how many conversations are open and how many are running a turn. You see this prompt once per workspace, with one exception.
+
+While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus) are installed, opening conversations from their list opens tabs in Claude Code's panel or Codex's page. Those tabs can be open after Agent Tower has already asked.
+
+If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. After that second question, Agent Tower does not ask again on startup.
 
 Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. **Cancel** leaves them where they are.
+
+If Agent Tower cannot tell which conversation a Claude Code tab holds, that tab stays where it is. A notification names the tab and tells you to close it there and open the conversation from Agent Tower's list.
+
+In a trusted workspace, you can run **Agent Tower: Move Conversations from Claude Code's Panel and Codex's Page** from the Command Palette at any time. It asks the same question about the conversation tabs open in Claude Code's panel or Codex's page in this window, whether or not Agent Tower has asked before.
+
+If no such tab is open, the command shows `There is nothing to move: no conversation is open in Claude Code's panel or Codex's page in this window.`
 
 ## See also
 

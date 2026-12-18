@@ -504,6 +504,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.moveOfficialTabs",
+        "title": "Move Conversations from Claude Code's Panel and Codex's Page",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.toggleFocusView",
         "title": "Toggle Focus View",
         "category": "Agent Tower"
@@ -1196,6 +1201,10 @@
         },
         {
           "command": "agentTower.chat.restartBackgroundHost",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.moveOfficialTabs",
           "when": "isWorkspaceTrusted"
         },
         {

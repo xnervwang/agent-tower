@@ -197,6 +197,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Host** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
+| **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |
 | **Toggle Focus View** | yes, with a chat tab in front, in a trusted workspace | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
 | **Connect a Model Provider** | yes, in a trusted workspace | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
 | **Sign In to Claude Code or Codex** | yes, in a trusted workspace | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Claude Code](claude.md#sign-in), [Codex](codex.md#sign-in) |

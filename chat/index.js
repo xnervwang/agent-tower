@@ -2341,10 +2341,13 @@ function start(context, log, gate, channel, core) {
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
   let offerOfficialTabs = () => Promise.resolve(null);
   let officialHere = async () => false;
-  /* Conversations VS Code reopened in Claude Code's panel or Codex's page, offered once to be moved here
-     (src/host/official-tabs.js). Claude Code's panel processes are those of this extension host it started. */
+  /* Conversations VS Code reopened in Claude Code's panel or Codex's page, offered once to be moved here, and once more
+     after the extensions Agent Tower replaces have gone (src/host/official-tabs.js). Claude Code's panel processes are
+     those of this extension host it started. One offer waits for the one before it, so that the command run while the
+     start's offer is under way does not ask about the same tabs a second time over it. */
   {
     const claudeSessions = require('../src/engines/claude/sessions');
+    const oldExtensions = require('../src/old-extensions');
     const claudeProcs = require('../src/engines/claude/processes');
     const panelProcesses = () => {
       const out = [];
@@ -2359,8 +2362,14 @@ function start(context, log, gate, channel, core) {
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } };
-    offerOfficialTabs = (force = false) => officialTabs.offer({ ...moving, state: context.workspaceState, force })
-      .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
+    const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
+    let offering = Promise.resolve(null);
+    offerOfficialTabs = (force = false) => {
+      const run = () => officialTabs.offer({ ...moving, state: context.workspaceState, oldInstalled, force })
+        .catch((e) => { log(`official tabs: ${(e && e.message) || e}`); return null; });
+      offering = offering.then(run, run);
+      return offering;
+    };
     /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
        comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
     officialHere = async (id) => {
@@ -3085,6 +3094,8 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { showHostLog(); channel.show(true); return true; }),
+    /* Move Conversations from Claude Code's Panel and Codex's Page: the start's offer, asked now (src/host/official-tabs.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.moveOfficialTabs`, () => offerOfficialTabs(true)),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
@@ -3974,6 +3985,8 @@ function start(context, log, gate, channel, core) {
       sessionsChanged: () => { sessionSource.changed(); return true; },
       /* Asks to move Claude Code's and Codex's open conversation tabs here now, asked before or not (src/host/official-tabs.js). */
       moveOfficialTabs: () => offerOfficialTabs(true),
+      /* What this workspace's state says of the offer: asked, and the replaced extensions seen at a start since. */
+      officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true }),
       retitleTabs: (on) => {
         retitling = on !== false;
         if (retitling) for (const t of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));
