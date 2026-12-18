@@ -18,7 +18,11 @@
  * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet,
  * a reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
  * announces, which the working line names with a note under it until it is under way; on the others the working line
- * standing while the turn goes on), the turn ending, and the page at rest again. Then, still read on every frame, two
+ * standing while the turn goes on), the turn ending, and the page at rest again. The log's last rows are read too
+ * (the last six it shows but the working line and the queue, by their ids, where they stand on the page), and how
+ * far it is scrolled: when the turn ends with the log scrolled to its end, the working line goes and the turn's last
+ * row stays where it was, as the Claude Code panel puts the row of Copy and Bookmark in its spinner row's place and
+ * moves nothing over it. Each page has at least one turn that ends with its log scrolled to its end. Then, still read on every frame, two
  * elements are put past the page's right and bottom edges, as a part that reaches past the frame for a while makes room
  * to scroll, and brought into view as scrollIntoView() and focus() bring one; they are taken away again. The page holds
  * still through that too: nothing past its frame makes it narrower or scrolls it. Every page is read 393 pixels wide and
@@ -103,6 +107,22 @@ function startSteady() {
     walk(document.body);
     return out;
   }
+  /* The log's end: whether the working line shows in it (stat), the last six rows it shows but the working line and
+     the queue, the last first, each by its id (or its place from the end) and its top on the page (tail), and how far
+     the log is scrolled, how high it is and how high its view is (lsc, lsh, lch). */
+  function logEnd(log) {
+    const status = document.getElementById('status');
+    const stat = !!status && status.parentElement === log && !status.hidden && status.getClientRects().length > 0;
+    const tail = [];
+    let back = 0;
+    for (let n = log.lastElementChild; n && tail.length < 6; n = n.previousElementSibling, back++) {
+      if (n === status || n.id === 'queued' || !n.getClientRects().length) continue;
+      const r = n.getBoundingClientRect();
+      if (r.height < 0.5) continue;
+      tail.push([n.dataset.id || n.id || `${[...n.classList].slice(0, 2).join('.')}@-${back}`, r2(r.top)]);
+    }
+    return { stat, tail, lsc: r2(log.scrollTop), lsh: log.scrollHeight, lch: log.clientHeight };
+  }
   function read() {
     const log = document.getElementById('log'), box = document.getElementById('composer'), mid = document.getElementById('middle');
     if (!log || !box) return;
@@ -113,7 +133,8 @@ function startSteady() {
       logL: r2(l.left), logR: r2(l.right), boxL: r2(b.left), boxR: r2(b.right),
       sl: r2(se.scrollLeft), st: r2(se.scrollTop), sw: se.scrollWidth, sh: se.scrollHeight, cw: se.clientWidth, ch: se.clientHeight,
       iw: innerWidth, dw: document.documentElement.clientWidth, bsl: document.body.scrollLeft, bst: document.body.scrollTop,
-      sb: sb.trim(), mid: mid ? r2(mid.getBoundingClientRect().width) : 0, side: getComputedStyle(log).getPropertyValue('--page-side').trim() };
+      sb: sb.trim(), mid: mid ? r2(mid.getBoundingClientRect().width) : 0, side: getComputedStyle(log).getPropertyValue('--page-side').trim(),
+      ...logEnd(log) };
     st.samples.push(s);
     if (st.samples.length > 30000) st.samples.splice(0, 15000);
     if (!st.base) st.base = s;
@@ -254,6 +275,35 @@ function judge(check, label, got, keep) {
   return sm;
 }
 
+/* How a turn's last rows moved as the turn ended, from readings `got` (those `keep` takes): the last reading in which
+   the working line showed in the log while the turn ran (its streaming, status or ending phase), the first after it
+   without, and for each of the three rows the log ended with in that reading, the most its top moved from there in
+   the readings of the AFTER_END_MS after the line went, wherever it is among the last six then (a row the turn's end
+   adds, such as a Codex turn's figures, comes after them). `pinned` says the log could scroll and was scrolled to its end
+   then, which is where a log that got shorter at its end moves its rows; `seen` that the line was read going. */
+const AFTER_END_MS = 1500;
+const ENDS_IN = Object.freeze(['streaming', 'status', 'ending']);
+function turnEnd(got, keep = () => true) {
+  const xs = got.samples.filter(keep);
+  let e = -1;
+  for (let i = 0; i < xs.length; i++) if (xs[i].stat && ENDS_IN.includes(xs[i].phase)) e = i;
+  if (e < 0 || !Array.isArray(xs[e].tail)) return { seen: false };
+  const at = xs[e];
+  const gone = xs.findIndex((x, i) => i > e && !x.stat);
+  if (gone < 0) return { seen: false, at: { at: at.at, phase: at.phase } };
+  const after = xs.slice(gone).filter((x) => x.at <= xs[gone].at + AFTER_END_MS);
+  const rows = at.tail.slice(0, 3).map(([key, top]) => {
+    const tops = after.map((x) => (x.tail.find((t) => t[0] === key) || [])[1]).filter((v) => v != null);
+    const far = tops.map((v) => r2(v - top)).sort((a, b) => Math.abs(b) - Math.abs(a))[0];
+    return { key, top, moved: far == null ? null : far, read: tops.length };
+  });
+  const pinned = at.lsh > at.lch + 1 && at.lsh - at.lsc - at.lch <= 2;
+  const most = rows.length && rows.every((r) => r.moved != null) ? Math.max(...rows.map((r) => Math.abs(r.moved))) : null;
+  const first = xs[gone];
+  return { seen: true, pinned, most, rows, before: { at: at.at, phase: at.phase, lsc: at.lsc, lsh: at.lsh, lch: at.lch },
+    after: { at: first.at, phase: first.phase, lsc: first.lsc, lsh: first.lsh, lch: first.lch } };
+}
+
 /* ---- the steps ---- */
 
 /*
@@ -300,7 +350,7 @@ async function eachPage(t, d, name) {
     }
     return w;
   };
-  let k = 0, shotTaken = false;
+  let k = 0, shotTaken = false, endsPinned = 0;
   for (const [theme, kind] of THEMES) {
     await setTheme(theme);
     await d.again();
@@ -340,10 +390,17 @@ async function eachPage(t, d, name) {
       check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (at rest, running, a reply streaming, the status line, ended, at rest again)`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
+      const end = turnEnd(got, (s) => !PAST.includes(s.phase));
+      console.log(`  note  ${label}: as the turn ended: ${JSON.stringify(end)}`);
+      if (check(end.seen, `${label}: the working line is read showing in the log while the turn runs and going as it ends`, end) && end.pinned) {
+        endsPinned++;
+        check(end.most != null && end.most <= got.tol, `${label}: the turn ends with the log scrolled to its end, and as the working line goes the rows the log ended with stay where they were (the most one moved: ${end.most}px)`, end);
+      }
       check(pushed, `${label}: two elements are put past the page's right and bottom edges and brought into view`);
       judge(check, `${label}, with an element past the page's right edge and one under its bottom, each brought into view and then taken away`, got, (s) => PAST.includes(s.phase));
     }
   }
+  check(endsPinned > 0, `${name}: at least one turn ends with the log scrolled to its end, where the rows' place as the working line goes is read (${endsPinned} of ${k})`);
 }
 
 /* Puts back the theme and the layout as `was` had them. */
@@ -494,4 +551,4 @@ async function runOpenCode(t) {
   }
 }
 
-module.exports = { run, runCodex, runOpenCode, summary, judge, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST };
+module.exports = { run, runCodex, runOpenCode, summary, judge, turnEnd, AFTER_END_MS, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST };
