@@ -3734,7 +3734,7 @@
       const langName = X.codeLangName(named, code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
-      if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
+      if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
