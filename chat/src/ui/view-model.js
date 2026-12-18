@@ -1336,6 +1336,20 @@ function turnFrom(s, turn, end) {
   return turn.startedAt;
 }
 
+/* The id of turn `turn`'s last row shown when that row is a reply saying just `words`, the words of the error the turn
+   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them
+   as a failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+function echoedReply(s, turn, words) {
+  const said = String(words || '').trim();
+  if (!said) return '';
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it || it.turn !== turn.id || it.hidden === true || it.quiet === true) continue;
+    return it.kind === 'text' && String(it.text || '').trim() === said ? it.id : '';
+  }
+  return '';
+}
+
 function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
@@ -1381,6 +1395,10 @@ function endTurn(s, ev, at) {
     /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
        says so and offers Sign in. */
     const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
+    /* A last reply that only says the error's words is not drawn, so that they show once, in the failed row, as the
+       Claude Code panel shows a failed call's words (echoedReply). */
+    const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
+    if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
       ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
