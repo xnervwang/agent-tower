@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Rows of a Claude Code and an OpenCode page as a turn brings them, for test/vscode/chat/run.js:
+ * The rows a turn adds to a Claude Code page and to an OpenCode page, for test/vscode/chat/run.js:
  *   LR1  Claude Code, on the stand-in claude program (helper/stand-in-turns/live-rows.js): a command whose result came
  *        later has a time line of its start and its end, "HH:MM:SS→HH:MM:SS", with no seconds after it, and so has the
  *        row of the question the step declines; their figures, where they have any, follow after a "·". Then the
@@ -44,7 +44,7 @@ const OC = Object.freeze({
 });
 
 /* In the page: the last thinking row (its words, open or not) and, for each selector of `sels`, the last row shown
-   that it names: its time's words, the delay after it ('' when none shows), whether the time is a span (class
+   that it names: the words of its time line, the delay after it ('' when none shows), whether the time is a span (class
    `spans`), and what comes before its figures when it has any. */
 function readRows(sels) {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
@@ -64,7 +64,7 @@ function readRows(sels) {
     rows, status: document.body.dataset.status || '', log: (document.getElementById('log') || {}).textContent || '' };
 }
 
-/* The reads of page `f` every EVERY_MS for WATCH_MS. */
+/* Reads page `f` every EVERY_MS for WATCH_MS and gives the readings. */
 async function watch(f, sels, sleep) {
   const out = [];
   for (let at = 0; at < WATCH_MS; at += EVERY_MS) {
@@ -93,7 +93,7 @@ async function claude(t) {
     await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in live rows', program: process.execPath, args: [STAND_IN],
       env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: '', T7_BG_GATES: gates } }]);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted in Claude Code\'s own record of trusted folders', trust);
     const c = await k.open();
     id = c.id;
     const f = c.f;
@@ -127,7 +127,7 @@ async function claude(t) {
     check(spanned(at.rows.ask), 'so does the declined question\'s row', at.rows.ask);
     await t.page.mouse.move(5, 5).catch(() => {});
     await shot('live-rows-claude', { features: ['live-rows'], part: EDITOR,
-      expect: `A Claude Code chat tab: the message "${TURN}", "${ROWS.opening}", a Bash row "List the totals folder" whose small grey time line reads two clock times joined by an arrow (as 09:14:03→09:14:05) with no "0s" or other seconds after them, then a row of the declined question "${ROWS.ask[0].question}" whose time line is two clock times joined by an arrow as well with no seconds after them, the reply "${ROWS.refused}", a line about the background command that completed, and a folded thinking row whose words read "Thinking…", not "Thought".` });
+      expect: `A Claude Code chat tab: the message "${TURN}", "${ROWS.opening}", a Bash row "List the totals folder" whose small grey time line shows a start and an end time joined by an arrow (such as 09:14:03→09:14:05) with no "0s" or other seconds after them, then a row of the declined question "${ROWS.ask[0].question}" whose time line is a start and an end time joined by an arrow too, with no seconds after them, the reply "${ROWS.refused}", a line about the background command that completed, and a folded thinking row whose words read "Thinking…", not "Thought".` });
 
     // LR1d. The reply ends the thinking: how long it thought.
     fs.writeFileSync(gate, 'go');

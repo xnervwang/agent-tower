@@ -11,10 +11,10 @@
  * anything, in a notification or on the page. The Claude Code page's first message has every chat page of the window
  * ask over its message box, "Choose which Agent Tower features run", with Learn More, Not now and Choose a Mode...,
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
- * modes; closed with Esc the card stays, and All features picked there writes the mode and puts the card away on every
- * page, after which a message asks nothing. With the mode owed again and no mode in the user settings, the Codex page's
- * first message asks again, and Not now on the OpenCode page puts the card away on every page, leaving the mode unset.
- * The ask is left off and answered afterwards, and the channels and the mode go back to their defaults.
+ * modes; closed with Esc the card stays, and picking All features there writes the mode and takes the card away on
+ * every page, after which a message asks nothing. With the mode owed again and no mode in the user settings, the Codex
+ * page's first message asks again, and Not now on the OpenCode page puts the card away on every page, leaving the mode
+ * unset. The ask is left off and answered afterwards, and the channels and the mode go back to their defaults.
  */
 const fs = require('fs');
 const path = require('path');
@@ -89,11 +89,11 @@ async function run(t) {
   const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   try {
     const on = await asked({ on: true, start: 'new' });
-    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the ask turned on, a first install owes a mode and nothing is asked yet', on)) return;
+    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the question turned on, a first install still has a mode to pick and nothing is asked yet', on)) return;
     await setting('agentTower.tokenMode', null);
     await clear();
 
-    /* A page of each agent opens; none asks. */
+    /* A page of each agent opens, and none of them asks. */
     cl = await claude.open(t, 'token-ask');
     if (!cl) return;
     await setting('agentTower.chat.codex.channels', [{ name: 'Token ask stand-in', program: process.execPath, args: [FAKE_CODEX],
@@ -119,7 +119,7 @@ async function run(t) {
     await cl.send(FIRST, f);
     const up = await until(async () => { const r = await read(cl.id); return r && r.card && r.card.shown ? r : null; }, 20000);
     if (!check(CARD(up) && up.card.above && !up.card.focused,
-      'its first message puts a card over its message box: the question, its words ending in Learn More, Not now and Choose a Mode..., taking no focus',
+      'its first message puts a card over its message box with the question, its words ending in Learn More, and Not now and Choose a Mode...; the card does not take the focus',
       up || await read(cl.id))) return;
     const answered = (r, sent, word) => !!r && r.users.some((u) => u.includes(sent)) && r.replies.some((x) => new RegExp(`\\b${word}\\b`).test(x));
     const went = await until(async () => { const r = await read(cl.id); return answered(r, FIRST, 'first') ? r : null; }, 30000);
@@ -187,7 +187,7 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const sent = await until(async () => { const r = await read(ocId); return r && r.users.some((u) => u.includes('Say: no card')) ? r : null; }, 20000);
     const still = await until(async () => { const r = await read(ocId); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!sent && !still, 'and its next message goes and asks nothing', { sent: !!sent, card: still && still.card });
+    check(!!sent && !still, 'and its next message is sent without a question', { sent: !!sent, card: still && still.card });
     await clear();
     await shot('tka4-answered', { features: ['token mode ask'], part: EDITOR,
       expect: 'An OpenCode conversation whose log holds the user\'s message "Say: no card". Nothing over the message box: no card asking which features run. No notification about tokens.' });

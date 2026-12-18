@@ -10,8 +10,8 @@
  * and finds the chat page of the tab it opens; the page then records what it logs as an error. The conversation it
  * gives plays a turn of the engine's events with play(), as a message ending "Play: <steps>" has the fake backend play them
  * (chat/test/vscode/fake-backend.js playedSteps), waits for a turn to end, finds its page again, and close() closes its
- * tab. Across a reload of its webview, or the tab closed and opened again, the page before it stays among the frames a
- * while: mark() marks it, and again({ fresh: true }) finds only a page drawn after it.
+ * tab. Across a reload of its webview, or the tab closed and opened again, the page from before stays among the frames
+ * for a while: mark() marks that page, and again({ fresh: true }) then finds only a page drawn after it.
  */
 const { watchErrors, pageState, drewCleanly, EDITOR } = require('./t3-replies-common');
 

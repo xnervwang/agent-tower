@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, while
- * the turn runs and replayed, for each kind of failure the program tells of: a call that timed out, a rate limit, a
+ * the turn runs and replayed, for each kind of failure the program reports: a call that timed out, a rate limit, a
  * prompt too long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of
  * its own making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an
  * error with the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row.
@@ -89,12 +89,12 @@ module.exports = async ({ eq, tmp, root }) => {
   for (const [what, words, error, status] of FAILURES) {
     /* As the program gives it while the turn runs. */
     const live = pageOf(mapped([requesting(), marked(words, error, status), failedResult(words, status)]));
-    eq(rows(live, words), ['failed'], `${what}: the failed call the program marks shows its words once, as the turn's failed row`);
+    eq(rows(live, words), ['failed'], `${what}: the failure the program marks shows its words once, in the turn's failed row`);
 
     /* A reply the program does not mark, then the turn's error with the same words. */
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
-    eq(rows(plain, words), ['failed'], `${what}: a reply that says just what the turn's error says shows once, as the turn's failed row`);
-    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends what it sends under the marked failure`);
+    eq(rows(plain, words), ['failed'], `${what}: an unmarked reply with the same words as the turn's error shows once, in the failed row`);
+    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under that row sends the same words as under the marked failure`);
     eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does a marked failure's`);
 
     /* Replayed, from the record the program keeps of the failed call. */

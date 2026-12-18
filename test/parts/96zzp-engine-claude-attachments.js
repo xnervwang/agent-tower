@@ -87,7 +87,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a file mentioned from a folder other than the one the program runs in still gets its line, which the message does not show');
     const plain = C.contentOf('Look.', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' });
     eq([textOf(plain), plain.shown, plain.attachments], ['Look.\n\n@/w/a.js', 'Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
-      'a file the words do not name goes as before, its mention after the words, and shows as a card beside the words alone');
+      'a file the message does not mention is sent as an @ line after the text, and shown as a card beside it');
     eq(textOf(C.contentOf('Fix it (@a.js)', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' })), 'Fix it (@a.js)\n\n@/w/a.js',
       'an @ right after a bracket is not one the program reads');
   }

@@ -37,8 +37,8 @@ function cases({ cwd, now }) {
   const start = now - 2 * DAY;
   const out = [];
   let n = 0;
-  /* A case named `name`: a conversation built by `build`, in `dialect`, with `more` (ready, marks, live, note) and
-     `also`, more conversations it names ({ id, lines }). */
+  /* Adds case `name`: a conversation that `build` fills, written in `dialect`, with the options in `more` (ready,
+     marks, live, note) and `also`, the further conversations it names ({ id, lines }). */
   const add = (name, build, more = {}, { dialect = 'paginated', meta = {}, also = [] } = {}) => {
     const c = conversation({ id: idOf(++n), cwd, start: start + n * 60000, dialect, meta });
     build(c);
@@ -135,8 +135,8 @@ function cases({ cwd, now }) {
     ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.');
     t.turn({ parts: [['compaction'], ['user', 'And the cap?'], ['reply', 'The cap is `MAX_BACKOFF_MS`, 8 s.']] });
   }, { ready: 'And the cap?' });
-  /* Codex's own page folds the compaction into the turn's Worked for row: each picture of the compactions after that row
-     opened there, Agent Tower's page having the compaction's line of its own. */
+  /* Codex's own page folds the compaction into the turn's Worked for row, so each compaction is pictured after that row
+     is opened there; Agent Tower's page has a line of its own for the compaction. */
   const openWorked = [{ click: { official: 'Worked for 20s' } }, { picture: 'opened' }];
   add('compact-manual', (t) => {
     ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.');
@@ -189,12 +189,13 @@ function cases({ cwd, now }) {
   /* The errors of a session, which only come live. */
   const liveError = (name, respond, more = []) => add(name, (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond }, { send: 'Make the cap configurable.' }, { requests: respond.length }, ...more, { picture: 'error' }] });
-  /* A 401 is what Codex reconnects after at once and says so; a 500 it retries later without a word. The reconnect waits
+  /* After a 401 Codex reconnects at once and says so; after a 500 it retries later without a word. The reconnect waits
      until it is pictured. */
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { wait: 'Reconnecting' }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
-  /* Each picture waits for the words the error ends the turn with, as a page can draw them a moment after the request. */
+  /* Each picture waits for the error's words at the end of the turn, since a page can draw them a moment after the
+     request. */
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
     [{ wait: 'You\'ve hit your usage limit.' }]);
   liveError('live-unauthorized', [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }], [{ wait: 'Done.' }]);
@@ -246,8 +247,8 @@ function cases({ cwd, now }) {
 /*
  * What Agent Tower's page has to show of each case (lib/cx-compare.js checksAt): each check names what it holds, `at`
  * the picture it is made at ('start' by default), `has` and `hasNot` words of the log as it reads, `count` the rows on
- * screen, `title` words the header must not show. The table of the comparison (its rows by what they are) says which
- * of them covers which row.
+ * screen, `title` words the header must not show. The comparison's table, whose rows are named by what they show, says
+ * which check covers which row.
  */
 const USER = '#log .msg.user';
 const CARD = `${USER} .att-card`;

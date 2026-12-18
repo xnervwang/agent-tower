@@ -23,10 +23,10 @@
  * --force-device-scale-factor) is drawn at 1 from the first time a step sizes it, a third larger and with a page pixel
  * to each screen pixel. sizer sets the same metrics with the scale left as it is (deviceScaleFactor 0). They are in the
  * window's own pixels: a page pixel each at no zoom, whatever the screen's scale, and more than one in a window zoomed
- * out (window.zoomLevel below 0); so a size is asked for at the ratio the page last drew, and once more at the one it
- * then drew where that was off.
+ * out (window.zoomLevel below 0); so a size is asked for at the ratio the page last drew with, and asked again at the
+ * ratio it then drew with if that one differed.
  *   to(w, h)   the page w by h pixels (w null for the width it has); gives [innerWidth, innerHeight] as it then draws
- *   back()     the window's own size and scale, as it was before a step sized it; gives the same
+ *   back()     the window's own size and scale, as before a step sized it; gives the page's size as to() does
  *   close()    back() and the session ended
  */
 
@@ -54,12 +54,12 @@ async function sizer(page, check) {
   const scale = () => page.evaluate(() => window.devicePixelRatio);
   const drawn = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  /* The sizes of the window's frames, a webview's too: the window's new size reaches a webview's page later than the
+  /* The sizes of the window's frames, webviews included: the window's new size reaches a webview's page later than the
      window's own, and a page that closes its menus as it is resized (a chat page's mode menu) would close one opened
      before its own size had changed. */
   const frames = () => Promise.all(page.frames().map((f) => f.evaluate(() => `${window.innerWidth}x${window.innerHeight}`).catch(() => '')));
-  /* The page's size once it fits [w, h] within 2 pixels, or has not changed for 300 ms, or after `ms`; then once its
-     frames' sizes hold for 300 ms (2 s at most). */
+  /* Waits until the page's size is within 2 pixels of [w, h], has not changed for 300 ms, or `ms` have passed, then
+     until its frames' sizes hold for 300 ms (2 s at most); gives the page's size. */
   const settle = async (w, h, ms) => {
     const end = Date.now() + ms;
     let r = await drawn(), same = 0;

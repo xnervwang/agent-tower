@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Which calls Focus view keeps on a Claude Code page, as Claude Code's panel keeps them: the panel draws each message
- * the program sends (each record of a transcript) as one row, and Focus view keeps whole a row that holds words of the
- * model's, with each call in it, and folds the rows that hold none. The program sends each block of a model call as a
- * message of its own, so a call is kept so only when a message holds both (src/engines/contract.js toolCall
- * besideWords, live from src/engines/claude/mapper.js and replayed from history.js; chat/src/ui/view-model.js;
+ * the program sends (each record of a transcript) as one row, and Focus view keeps every row that holds some of the
+ * model's words, with each call in it, and folds the rows that hold none. The program sends each block of a model call
+ * as a message of its own, so a call is kept this way only when one message holds both (src/engines/contract.js
+ * toolCall besideWords, live from src/engines/claude/mapper.js and replayed from history.js; chat/src/ui/view-model.js;
  * chat/media/chat.js focusHidden). A few calls the panel keeps whatever came with them (chat.js focusKept). Messages
  * and records are shaped like those of Claude Code 2.1.35x; ids and words are made up.
  */
@@ -93,6 +93,6 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([one({ name: 'mcp__easel__chart' }), one({ name: 'mcp__easel__chart', state: 'error' })], [true, false], 'a chart drawn stays, one that failed folds');
   const findings = { findings: [], display: { written_findings: [] } };
   eq([one({ name: 'ReportFindings', input: JSON.stringify(findings) }), one({ name: 'ReportFindings', input: JSON.stringify({ findings: [] }) }),
-    one({ name: 'ReportFindings', state: 'error', input: JSON.stringify(findings) })], [true, false, false], 'findings reported with what to show stay; without it, or failed, they fold');
+    one({ name: 'ReportFindings', state: 'error', input: JSON.stringify(findings) })], [true, false, false], 'findings reported with something to show stay; ones with nothing to show, or that failed, fold');
   eq([one({ name: 'Edit' }), one({ name: 'Bash' }), one({ name: 'mcp__tracker__get_issue' })], [false, false, false], 'any other call of its own message folds');
 };

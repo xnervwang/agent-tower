@@ -7,10 +7,10 @@
  * The dot of an OpenCode conversation's own row in its Agent map, for test/vscode/chat/run.js, on the run's fake backend
  * (lib/opencode-turns.js): its tab's dot (chat/media/chat.js meDot).
  *   - Its turn over with only a command it left in the background running, the conversation is listed as working in the
- *     background, and its row's dot is the ring the map draws in the tab marks' green, as the tab rings it. The
- *     command's row under Work left running stands in the column of the conversation's row, as the Claude Code panel's
- *     background task stands under its main agent: its chevron ends where the conversation's does, its time, where it
- *     has one, just before it, and its dot is on the same line down as the conversation's.
+ *     background, and its row's dot is the green ring of the tab marks, the same ring the tab shows. The command's row
+ *     under Work left running is aligned with the conversation's row, as the Claude Code panel's background task stands
+ *     under its main agent: its chevron ends where the conversation's does, its time, where it has one, just before it,
+ *     and its dot is on the same line down as the conversation's.
  *   - While a subagent it started waits on a permission request, the conversation is listed as waiting, and its row's
  *     dot is the red used for a request waiting on you, like the tab's dot, and not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.
@@ -45,7 +45,8 @@ const ASK = [
    its rows stand. */
 function read() {
   /* The map's rows, where they stand on the page: this conversation's and each background task's under Work left
-     running, by its title, its dot's middle across, its chevron's right edge and the right edge of its time. */
+     running, by its title: the horizontal middle of its dot, the right edge of its chevron and the right edge of its
+     time. */
   function rowsOf(dlg) {
     const at = (row) => {
       if (!row) return null;
@@ -100,10 +101,10 @@ async function run(t) {
     const task = rows && (rows.work.find((w) => /sleep 600/.test(w.title)) || rows.work[0]);
     check(!!task && !!rows.me && task.go != null && rows.me.go != null && Math.abs(task.go - rows.me.go) <= 1 && task.dot != null && rows.me.dot != null
       && Math.abs(task.dot - rows.me.dot) <= 1 && (task.nums == null || task.nums < task.go - 16),
-      "the command's row under Work left running stands in the column of the conversation's row: its chevron ends where the conversation's does and its dot is on the same line down, its time just before its chevron",
+      "the command's row under Work left running is aligned with the conversation's row: its chevron ends where the conversation's does, its dot is straight below the conversation's, and its time is just before its chevron",
       rows);
     await shot('opencode-map-me-dot-00-work', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a green ring and a chevron at its right, then under the heading WORK LEFT RUNNING the row of the background command sleep 600, its dot under the ring and its chevron right under the conversation's chevron, as wide as the conversation's row. No error is shown." });
+      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a green ring and a chevron at its right, then under the heading WORK LEFT RUNNING the row of the background command sleep 600, its dot below the ring and its chevron directly below the conversation's chevron, as wide as the conversation's row. No error is shown." });
     await shutMap();
 
     await c.play(ASK, DONE, 'Start a subagent that asks.');

@@ -39,7 +39,7 @@ function readRow() {
       shown: a.getBoundingClientRect().width > 0 })) };
 }
 
-/* The checks of one page `frame`, named for `agent`. */
+/* Runs the checks on one page, `frame`, naming them for `agent`. */
 async function checkPage(t, frame, agent, engine) {
   const { check, until } = t;
   await post(frame, viewOf(engine, Date.now()));
@@ -75,7 +75,7 @@ async function run(t) {
     try {
       await checkPage(t, c.f, 'Claude Code', 'claude');
       await shot('error-links-02-claude', { features: ['error-links'], part: EDITOR,
-        expect: 'A Claude Code chat tab with the same failed row, its address a link in the link colour.' });
+        expect: 'A Claude Code chat tab with the same failed row, whose address is drawn as a link in the link colour.' });
     } finally {
       await c.close();
     }

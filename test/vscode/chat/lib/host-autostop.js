@@ -196,7 +196,7 @@ async function run(t) {
     if (lf) await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await shot('ha1-lead-notice', { on: w.page, part: EDITOR, features: ['host autostop'],
-      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then Agent Tower's notice: Agent Tower's mark at its left, the name Agent Tower and the time over one grey line "\"Release notes\" Agent Tower stopped its process pid ${own}" with a chevron at its end, followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
+      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then Agent Tower's notice: its mark at the left, and the name Agent Tower and the time over one grey line "\"Release notes\" Agent Tower stopped its process pid ${own}" with a chevron at its end, followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
 
     await w.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
     const rowSel = `input[data-key=${JSON.stringify(cKey)}]`;

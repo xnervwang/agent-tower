@@ -10,9 +10,9 @@
  * and then in order, a Codex tab by its resource; a tab no conversation is found for stays. On no nothing moves.
  * Asked while the extensions Agent Tower replaces were installed, or with no tab to ask about then, it asks once more at
  * the first start after they have gone, and not after that. The command asks whether asked before or not, and says so
- * when the window has no tab to move or none it can tell the conversation of, with an OK button so that VS Code shows the
- * notice whole. A move is written down before the tabs close; one a reload cuts short while it waits for Claude Code's
- * processes is finished at the next start, in the groups the tabs were in, and nothing is left written down.
+ * when the window has no tab to move, or none whose conversation it can tell, with an OK button so that VS Code shows
+ * the notice whole. A move is written down before the tabs close; one a reload cuts short while it waits for Claude
+ * Code's processes is finished at the next start, in the groups the tabs were in, and nothing is left written down.
  */
 const path = require('path');
 
@@ -121,7 +121,7 @@ module.exports = async ({ eq, root }) => {
     const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: (id) => titles[id] || '', chatTabs: () => [],
       open: async (id, col) => { order.push(`open ${id}@${col}`); }, wait: async () => {}, foundWaitMs: 0 });
     eq([order.slice(0, 2), r.resumed, m.pendingOf(f.state)], [['close Fix the tests', 'open S-FIX@2'], 1, []],
-      'a conversation written down whose official tab is back is closed there first, then opened here in its group');
+      'when the official tab of a written-down move is back, that tab is closed first and the conversation then opens in its group');
   }
 
   /* One conversation an official tab of this window holds, as the session list reaches it. */

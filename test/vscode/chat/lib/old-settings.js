@@ -4,17 +4,18 @@
 
 'use strict';
 /*
- * The settings of the extensions Agent Tower replaces, carried over on its first start (chat/src/host/plus-settings.js),
- * for test/vscode/chat/run.js on the fake backend. A separate window with its own home folder starts with OLD in its
- * user settings: OpenCode Agent Plus's useCtrlEnterToSend and foldedMessageLines, Codex Plus's foldedMessageLines, and
- * OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for. Agent Tower then has
- * agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover shows Ctrl+Enter (Cmd+Enter on macOS),
- * Enter starts a new line and that key sends; foldedMessageLines comes from Codex Plus, which is looked at before
- * OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value and OpenCode Agent
- * Plus's; and the old extensions' own settings stay as they were. The window's folder has WORKSPACE in its settings: Claude Code Plus's planBar and Codex
- * Plus's conversationLinks are written into the same file as agentTower.chat.planBar and conversationLinks, the old
- * settings staying, after a backup of the file is made under the home's .agent-tower-migration, and a notice
- * names the file and the copy; Claude Code Plus's workPlan, an application setting, is not written there.
+ * The settings of the extensions Agent Tower replaces, carried over on its first start
+ * (chat/src/host/plus-settings.js), for test/vscode/chat/run.js on the fake backend. A separate window with its own
+ * home folder starts with OLD in its user settings: OpenCode Agent Plus's useCtrlEnterToSend and foldedMessageLines,
+ * Codex Plus's foldedMessageLines, and OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for.
+ * Agent Tower then has agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover shows Ctrl+Enter
+ * (Cmd+Enter on macOS), Enter starts a new line and that key sends; foldedMessageLines comes from Codex Plus, which is
+ * looked at before OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value and
+ * OpenCode Agent Plus's; and the old extensions' own settings stay as they were. The window's folder has WORKSPACE in
+ * its settings: Claude Code Plus's planBar and Codex Plus's conversationLinks are written into the same file as
+ * agentTower.chat.planBar and conversationLinks, the old settings staying, after a backup of the file is made under the
+ * home's .agent-tower-migration, and a notice names the file and the copy; Claude Code Plus's workPlan, an application
+ * setting, is not written there.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Written into the user settings before the window first starts (run.js). */

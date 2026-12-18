@@ -27,10 +27,10 @@
  * for the step and put back after), so that no auto mode line is docked over its box whatever mode an earlier step
  * picked: while that setting is empty a new conversation starts in the mode picked last (chat/src/host/
  * claude-settings.js), and in auto mode the line squares the box's top corners. That docked line is read on its own:
- * docked the way claude-permission-mode.js docks it (a .cl-mode-line just before the box in the dock), its edge at
- * rest is the box's edge at rest and, with the focus in the box, the box's edge then (outside high contrast, where it
- * stays the contrast border), its top corners 12px and no edge at its bottom, and the box under it has square top
- * corners and its own 12px corners at its foot (claude-mode-line-dock.css).
+ * docked the way claude-permission-mode.js docks it (a .cl-mode-line just before the box in the dock), its edge matches
+ * the box's edge, both at rest and with the focus in the box (outside high contrast, where it stays the contrast
+ * border), its top corners 12px and no edge at its bottom, and the box under it has square top corners and its own
+ * 12px corners at its foot (claude-mode-line-dock.css).
  *
  * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
  * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high

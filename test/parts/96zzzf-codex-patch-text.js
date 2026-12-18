@@ -36,7 +36,7 @@ module.exports = async ({ eq, bad, root }) => {
     const changes = [{ path: '/w/old.txt', kind: { type: 'delete' }, diff: 'first line\n+ a line that starts with a plus\nlast line\n' }];
     const text = mapper.patchTextOf(changes);
     eq(text.split('\n'), ['*** Begin Patch', '*** Delete File: /w/old.txt', '-first line', '-+ a line that starts with a plus', '-last line', '*** End Patch'],
-      'a deleted file\'s text is lines it removed, each one, whatever it starts with');
+      'a deleted file\'s text marks every line removed, whatever the line starts with');
     eq(counted(changes), [0, 3], 'and the page counts those three lines removed');
   });
 

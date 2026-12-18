@@ -8,7 +8,7 @@
  * process's parent only from a PowerShell run, so the table of processes (src/engines/claude/sessions.js
  * windowsAncestry) answers parentOf(pid) from a fresh table that has the pid, starts a run for one it has not, and says
  * 0 while no run may start; the move waits for ready() before it reads the panel's processes, at the start, for the
- * command, for one tab and for a move a reload cut short.
+ * command, for one tab, and when finishing a move that a reload cut short.
  */
 const path = require('path');
 
@@ -36,7 +36,7 @@ module.exports = async ({ eq, root }) => {
     eq(A.parentOf(400), undefined, 'one the table does not have starts a run');
     await new Promise((r) => setTimeout(r, 50));
     clock += 1000;
-    eq([A.parentOf(400), A.parentOf(300), runs], [0, 100, 3], 'after a run that gave nothing none starts for a while, and one not known has none meanwhile; the fresh table still answers for the rest');
+    eq([A.parentOf(400), A.parentOf(300), runs], [0, 100, 3], 'after a run that gave nothing, no run starts for a while and an unknown pid gets 0 meanwhile; the fresh table still answers for the others');
   }
 
   /* The move reads the panel's processes once ready() has resolved. */

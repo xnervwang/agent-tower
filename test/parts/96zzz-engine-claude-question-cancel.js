@@ -8,8 +8,8 @@
  * respondQuestion): the program is answered as Claude Code's own panel answers it, a denial with the panel's words, an
  * interrupt and the user's rejection, and nothing else is sent; how the turn then ends is the program's to say, so a
  * program that goes on after the denial ends the turn as it ends any other, with no Interrupted row, and one that stops
- * there ends it once as stopped. A page drawn again from the transcript draws the turn's end as the page drew it while
- * the conversation ran. One question and two; cancelled and declined. The program is a stand-in in this process, with
+ * there ends it once as stopped. Opened again from the transcript, the page shows the turn's end as it did while the
+ * conversation ran. One question and two; cancelled and declined. The program is a stand-in in this process, with
  * made-up ids.
  */
 const fs = require('fs');
@@ -123,7 +123,7 @@ module.exports = async ({ eq, tmp, root }) => {
     return { evs, response, interrupts };
   };
 
-  /* The transcript the program keeps of such a turn, read again (history.js) as a conversation opened again is. */
+  /* The transcript the program keeps of such a turn, read back by history.js the way a reopened conversation is. */
   const replayed = async (questions, message, ending, name) => {
     let at = Date.parse('2026-12-16T10:00:00.000Z');
     let n = 0;
@@ -146,12 +146,12 @@ module.exports = async ({ eq, tmp, root }) => {
       const goes = await askTurn(questions, { action }, 'goes on');
       const stops = await askTurn(questions, { action }, 'stops');
       eq([goes.response, stops.response], [told, told],
-        `${qname}, ${action}: the program is told no in Claude Code's panel's words, to interrupt, as the user's rejection, as the panel tells it`);
+        `${qname}, ${action}: the program gets the panel's own answer: a denial in its words, an interrupt, and the user's rejection`);
       eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: and no interrupt request is sent besides, as the panel sends none`);
       eq([goes.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action), stops.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action)],
         [[action], [action]], `${qname}, ${action}: the question settles as the page answered it`);
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
-        `${qname}, ${action}: a program that goes on after the denial ends the turn as it ends any other, not as stopped`);
+        `${qname}, ${action}: a program that goes on after the denial ends the turn normally, not as stopped`);
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },
         `${qname}, ${action}: so the page draws the question dismissed and the reply after it, with no Interrupted row`);
       eq(stops.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'],
@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
       const goesAgain = await replayed(questions, goes.response.message, 'goes on', `${qname.replace(/ /g, '-')}-${action}-goes`);
       const stopsAgain = await replayed(questions, stops.response.message, 'stops', `${qname.replace(/ /g, '-')}-${action}-stops`);
       eq([drawn(goesAgain), drawn(stopsAgain).ends, drawn(stopsAgain).question], [drawn(goes.evs), drawn(stops.evs).ends, 'dismissed'],
-        `${qname}, ${action}: the conversation opened again draws the turn's end and the question as the page drew them while it ran`);
+        `${qname}, ${action}: reopened, the conversation shows the turn's end and the question as the page showed them while it ran`);
     }
   }
 };

@@ -196,7 +196,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      'codex'. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
-  /* The ask for a token mode on the chat pages, as their test handle tells it (chat/index.js api.test.tokenAsk):
+  /* The token-mode question on the chat pages, as their test handle reports it (chat/index.js api.test.tokenAsk):
      { on, start, ask }, start being the first-install record of src/token-choice.js; null without the handle. */
   const tokenAskNow = () => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
     + ' return t && t.tokenAsk ? t.tokenAsk() : null;').catch(() => null);
@@ -486,7 +486,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
     check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
     const owed = await tokenAskNow();
-    check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still owed, left for the chat pages to ask about at their first message', owed);
+    check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still to be picked, left for the chat pages to ask about at their first message', owed);
     await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and All.' });
     check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
@@ -526,7 +526,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const lim = await toastWith(ASK_LIMIT, 30000);
     /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
        have been asked there before the window closed, so this window may ask. */
-    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'this window, on the same profile as the alone one, does not ask for a token mode in a notice either', await toasts());
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'this window, on the same profile as the one in the alone step, does not ask for a token mode in a notice either', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentTower.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
@@ -3511,7 +3511,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return i >= 0 && !isOpen(u[i]) && !u.slice(i).some(isOpen) ? u : null; }, 10000, 300);
     check(!!shutHeld, 'and closed there again, it moves back down among the closed rows at once, the pointer still on the list',
       (shutHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
-    check(!!shutHeld && sameList(others(shutHeld), heldOthers), 'with the other rows still where they are held',
+    check(!!shutHeld && sameList(others(shutHeld), heldOthers), 'and the other rows stay in their held places',
       { held: heldOthers, now: others(shutHeld || await ungrouped()) });
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
@@ -5208,7 +5208,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const over = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'And another.' });
     check(!!over && over.outcome === 'refused' && /have sent each other 1 message in the last 10 minutes/.test(over.reason) && /maxPerTenMinutes setting allows \(now 1\)/.test(over.reason)
       && /again in about (9|10) minutes$/.test(over.reason) && typeof over.retryAt === 'number' && (await answers()).length === before + 1,
-    'with the setting at 1 the next message in ten minutes is refused, naming the count, the setting and how long until the two can message each other again, and nothing is typed', over);
+    'with the setting at 1 the next message in ten minutes is refused with a reason naming the count, the setting and the time until the two can message each other again, and nothing is typed', over);
     await patch('msg-to', { lastUserAt: Date.now() });
     await sleep(1500);
     const again = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Now that you wrote.' });
@@ -5289,7 +5289,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     /* Show Status writes each engine's lines after the session list, so the line this picture is about is above the
        panel's last lines: with auto scrolling off, the output is scrolled until that line is in the middle of the view. */
     await exec('workbench.output.action.toggleAutoScroll').catch(() => {});
-    /* The editor's own box is what shows of it; its lines' box is as tall as all the output. */
+    /* The editor's own box is the part that shows; the box of its lines is as tall as the whole output. */
     const linesBox = await page.locator('#workbench\\.parts\\.panel .monaco-editor').first().boundingBox().catch(() => null);
     const folderAt = () => page.evaluate(() => {
       const ed = document.querySelector('#workbench\\.parts\\.panel .monaco-editor');
@@ -5315,10 +5315,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
 
-  /* The limit of messages between two conversations in ten minutes (src/messages.js), the clock the pairs go by moved
-     ahead with the window tests' handle (messages.js moveClock) rather than waited out, and the notice the lead of the
-     sender gets (src/supervisors/notices.js `limit`). The Codex stand-in offers its conversations as supervisors, and the
-     supervisors' table, in the form the Supervisor panel writes it, makes Window lead the lead of Chatty sender. */
+  /* The limit of messages between two conversations in ten minutes (src/messages.js), with the clock that times the
+     pairs moved ahead by the window tests' handle (messages.js moveClock) so that the step does not wait ten minutes,
+     and the notice the lead of the sender gets (src/supervisors/notices.js `limit`). The Codex stand-in offers its
+     conversations as supervisors, and the supervisors' table, in the form the Supervisor panel writes it, makes Window
+     lead the lead of Chatty sender. */
   await step('messages-window', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
@@ -5374,7 +5375,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }, 120000, 500);
       check(!!told && told.includes('"Chatty sender" (codex:mw-a) and "Chatty receiver" (codex:mw-b) have sent each other 30 messages in the last 10 minutes')
         && /refused the next one, from "Chatty sender", at \d\d:\d\d UTC\. They can message each other again from \d\d:\d\d UTC, in about (\d+ minutes?|\d+ seconds?)\./.test(told),
-      'Window lead, the lead of the sender, gets a notice naming the two, how many they sent, who was refused and when they can message each other again', told);
+      'Window lead, the sender\'s lead, gets a notice that names the two, how many messages they sent, who was refused and when they can message each other again', told);
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
       if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
       await look('messages-window-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Among its last lines, each starting with a time and most wrapping onto further rows: '
@@ -5384,7 +5385,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
       if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); roomy = true; }
 
-      check(await moveClock(10 * 60e3 + 1000) === true, "the window tests' handle moves the clock the pairs go by ten minutes ahead");
+      check(await moveClock(10 * 60e3 + 1000) === true, "the window tests' handle moves the clock that times the pairs ten minutes ahead");
       const again = await ask({ kind: 'send', from: FROM, to: TO, text: 'Ten minutes later.' });
       check(!!again && again.outcome === 'submitted' && again.count === 1
         && (await answers()).slice(before).filter((a) => a.sessionId === 'mw-b').length === 31,
@@ -6388,7 +6389,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         const m = e.querySelector('.notification-list-item-message');
         return { expanded: !!e.querySelector('.notification-list-item.expanded'), cut: !m || m.scrollWidth > m.clientWidth + 1 };
       }).catch(() => null);
-      check(!!whole && whole.expanded && !whole.cut, 'and VS Code shows it whole, on as many lines as it needs, not cut to one line', whole);
+      check(!!whole && whole.expanded && !whole.cut, 'and VS Code shows it in full, on as many lines as it needs', whole);
       const keys = fs.readFileSync(keysFile, 'utf8');
       check(/"agentTower\.showConversations"/.test(keys) && !/agentPlus\./.test(keys) && keys.startsWith('// mine'),
         'the binding names Agent Tower\'s command now, the comment kept', keys);
@@ -6897,8 +6898,8 @@ exports.handle = (method, p, fake) => {
       const b = await sidebarBox().boundingBox().catch(() => null);
       if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
     };
-    /* Scrolls the log of page `f` so that its folded line whose words include `words` is at the top of the part of the
-       log that shows, and reads { ok, line, view }: ok when the whole line is in that part. That part is from under the
+    /* Scrolls the log of page `f` so that its folded line whose words include `words` is at the top of the visible part
+       of the log, and reads { ok, line, view }: ok when the whole line is in that part. That part is from under the
        pinned message and the band under it, when one shows, to the top of the message box's panel (#dock): the bottom
        bar floats over the log's foot (chat.css #bottom), so a row scrolled under it is hidden there. */
     const cxScrollToAside = async (f, words) => {
@@ -6928,7 +6929,7 @@ exports.handle = (method, p, fake) => {
       return last;
     };
     /* Scrolls the log of page `f` so that its last innermost element whose words start with `words` (a row's head, such
-       as a turn's Edited a.txt) ends at the foot of the part of the log that shows, as cxScrollToAside reads it, and
+       as a turn's Edited a.txt) ends at the bottom of the visible part of the log, as cxScrollToAside reads it, and
        reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is the log's (the
        row's own, or the card's that holds it), no part of the bottom bar over it. */
     const cxRowAtFoot = (f, words) => f.evaluate(async (w) => {
@@ -7187,8 +7188,8 @@ exports.handle = (method, p, fake) => {
       /* The rail on the right of the log beside the suggestion, which takes the message box's place as Codex's card does
          (its composer draws the card instead of the box): rail-over.js counts the card as a request there, so the rail
          stands over the bar with each of its buttons whole, or where it has no room there is hidden (rail-by), as over
-         a request in the box's place on every agent's page; never half behind Work locally and the card. Each of the
-         card's buttons has the point in its middle to itself. */
+         a request in the box's place on every agent's page; never half behind Work locally and the card. The element at
+         the middle of each of the card's buttons is the button itself. */
       const railBeside = () => f.evaluate((t) => {
         const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const named = (e) => (e ? `${e.tagName.toLowerCase()}${[...e.classList].map((c) => `.${c}`).join('')}` : null);
@@ -7208,9 +7209,9 @@ exports.handle = (method, p, fake) => {
       }, NUDGE).catch((e) => ({ error: String(e) }));
       const clear = (r) => !!r && r.card && r.answers.length > 0 && !r.covered.length && (r.railOn ? r.buttons.length > 0 : r.railBy);
       const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
-      check(clear(beside), 'with the suggestion in the message box\'s place, each of its buttons has the point in its middle to itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
+      check(clear(beside), 'with the suggestion in the message box\'s place, the element at the middle of each of its buttons is the button itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
-      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor open: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
     });
@@ -7256,7 +7257,7 @@ exports.handle = (method, p, fake) => {
         check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle the log\'s and not the bottom bar\'s', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
-        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, its Edited a.txt among it, is scrolled under the bottom bar's fading top and the bar, which stand over the log's foot. Only one such notice line.` },
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice line.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
         left.forEach(stop);
@@ -7411,7 +7412,7 @@ exports.handle = (method, p, fake) => {
       const row = await cxRowWait(id, (r) => r.unread && r.envelope, 20000);
       check(!!row, 'its row in the session list is still unread, with the envelope', await cxRow(id));
       if (!row) {
-        /* What tells a listing given again from one that was read afresh: the rows on the list's page, and whether the
+        /* How to tell a listing given again from one read afresh: the rows on the list's page, and whether the
            stand-in was asked for the window's folder since the reload. */
         const lists = cxRequests().slice(logAt).filter((r) => r.method === 'thread/list').map((r) => (r.params && r.params.cwd ? 'folder' : 'other'));
         note(`cx-dropped-envelope: the list's rows: ${JSON.stringify(await cxRows())}; thread/list since the reload: ${lists.filter((x) => x === 'folder').length} for the window's folder, ${lists.filter((x) => x === 'other').length} others`);

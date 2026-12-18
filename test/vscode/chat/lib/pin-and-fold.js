@@ -6,10 +6,10 @@
 /*
  * Your message pinned over the top of the log and a long one folded, for test/vscode/chat/run.js on the stand-ins: a
  * Claude Code conversation on the stand-in claude (lib/t3-replies-common.js), an OpenCode one on the fake backend and a
- * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each in a tab in turn, posted a made-up conversation
- * the way the extension posts one (chat/src/ui/view-model.js): six turns of a message, a reply, a command's card with
- * its output (none on the Codex page) and a last reply, the fourth message long enough to fold. A box of yours is read
- * as pinned where the page pins one (chat.js pinPlace(), 0.5px over the pin's place):
+ * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each opened in a tab in turn and posted a made-up
+ * conversation the way the extension posts one (chat/src/ui/view-model.js): six turns of a message, a reply, a
+ * command's card with its output (none on the Codex page) and a last reply, the fourth message long enough to fold. A
+ * box of yours counts as pinned where the page pins one (chat.js pinPlace(), 0.5px over the pin's place):
  *
  *   PF1 relaid   (Claude Code, OpenCode) the log at its end in Dark Modern, then the theme set to Default High
  *                Contrast, which lays the rows out again with no scroll: the log is still at its end, the pin shows the
@@ -17,16 +17,16 @@
  *                in that theme, the fifth message's box 2px under the pin's place and the theme set back: the pin shows
  *                the last message scrolled out above it, whose turn is the one under it
  *   PF2 clear    (Claude Code, OpenCode) a command's card brought to the log's top by the browser (scrollIntoView,
- *                start), in the tab and with the tab about 300px wide, where the pin takes two lines; and a reply gone to
+ *                start), in the tab and with the tab about 300px wide, where the pin takes two lines; and a reply reached
  *                from the Bookmarks panel's Show in session: each with the message of its turn pinned, its top under the
  *                pin's foot
  *   PF3 fold     (all three) the long message folded, then words past its fold brought into view by the browser
  *                (scrollIntoView, centre, as the Claude Code comparison scrolls to words) and by the page's own Find in
- *                session: each time the message is opened, its fold not scrolled inside, and the words show in the log,
- *                on a Claude Code or OpenCode page clear of the pin; Show less folds it again from its first line, for
- *                good as the log scrolls. VS Code's find box, which a page shows only where its own find is off, scrolls
- *                the log to a match past the fold but neither the fold nor the box: the message stays folded, its fold
- *                not scrolled inside
+ *                session: each time the message is opened, without scrolling inside its fold, and the words show in the
+ *                log, on a Claude Code or OpenCode page clear of the pin; Show less folds it again from its first line,
+ *                for good as the log scrolls. VS Code's find box, which a page shows only where its own find is off,
+ *                scrolls the log to a match past the fold but neither the fold nor the box: the message stays folded,
+ *                its fold not scrolled inside
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
  *                corners inside its box, so no row scrolling under it shows there
@@ -83,8 +83,8 @@ function viewFor(engine) {
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 600000));
 }
 
-/* In the page: the log at its end or not, the pin and what it shows, and the box of yours it should show (the last
-   one whose top is past the pin's place), each of them against the log's top. */
+/* In the page: whether the log is at its end, the pin and what it shows, and the box of yours it should show (the last
+   one whose top is past the pin's place), each measured from the log's top. */
 function readPin() {
   const log = document.getElementById('log');
   const pin = document.getElementById('pinned');
@@ -115,7 +115,7 @@ function putBox([k, at]) {
   return true;
 }
 
-/* Brings the card of the command with description `words` to the log's top as the browser does
+/* Brings the card of the command with description `words` to the log's top the way the browser does it
    (scrollIntoView, start); its head's top against the log's top. */
 function cardToTop(words) {
   const log = document.getElementById('log');
@@ -349,8 +349,8 @@ async function run(t) {
           await settle();
           await sleep(400);
         };
-        /* The pointer off the page, so that no row shows what it shows under the pointer. Not a hover over the log: one
-           there scrolls the log to the point it is given, as Playwright brings that point into view. */
+        /* Moves the pointer off the page, so that no row shows its hover state. Not a hover over the log: one there
+           scrolls the log to the point it is given, as Playwright brings that point into view. */
         const away = () => page.mouse.move(2, 2).catch(() => {});
         await inTheme(DARK, 'dark');
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
@@ -438,8 +438,8 @@ async function run(t) {
               await chat.click('.marks-close', { timeout: 5000 }).catch(() => {});
             }
             await chat.evaluate(pressMark, 'Batch 2 is read').catch(() => false);
-            /* The panel gone, the log is wider and its rows lay out again: the checks after this go on once the log has
-               stopped moving, three readings 200ms apart the same. */
+            /* The panel gone, the log is wider and its rows lay out again: the checks after this wait until the log has
+               stopped moving, with three readings 200ms apart the same. */
             let last = null, same = 0;
             await until(async () => {
               const now = await chat.evaluate(() => document.getElementById('log').scrollTop).catch(() => null);
@@ -505,8 +505,8 @@ async function run(t) {
             }
             await page.keyboard.press('Escape');
           }
-          /* Opened and scrolled in its box to the match, Show less folds it again; it stays folded, its fold not scrolled
-             inside, when the log scrolls after it. */
+          /* With the message opened and its box scrolled to the match, Show less folds it again, and it stays folded,
+             without scrolling inside its fold, when the log scrolls afterwards. */
           await chat.evaluate(foldBack);
           await settle();
           const b0 = await fold(PAST[0]);

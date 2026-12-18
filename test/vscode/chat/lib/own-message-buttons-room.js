@@ -14,15 +14,14 @@
  *   OB1 the page shows its buttons there (Fork or rewind on a Claude Code or OpenCode page; Copy message, Edit message,
  *       Fork from here and Rewind to here on a Codex page) and none of them is over the message's words: no button's box
  *       meets the box of any of its words, its time included, by more than half a pixel. A word's box is the box of its
- *       letters: its text's box, from the top of the tallest of its letters to the foot of the deepest, as the font
- *       draws them. The panel's own button reaches into the room above the letters of the second line, so this one may
- *       too;
+ *       letters as the font draws them, from the top of the tallest letter to the bottom of the lowest. The panel's own
+ *       button reaches into the room above the letters of the second line, so this one may too;
  *   OB2 the words in each button are on one line, and no button is taller than 26px;
- *   OB3 on a Codex page the buttons are a row under the message's box, inside the message and the log's column; at 300
- *       pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a screen
- *       reader, and at 520 their words whole.
+ *   OB3 on a Codex page the buttons form a row under the message's box, inside the message and inside the log's column;
+ *       at 300 pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a
+ *       screen reader, and at 520 their full words.
  *
- * The side bar is left shown or closed as the step found it and as wide, with the agent of new conversations and the
+ * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
  * programs' channels as they were.
  */
 const path = require('path');
@@ -53,7 +52,7 @@ function viewFor(engine) {
 }
 
 /* In the page: your message whose words start with `start`, its box, the boxes of the letters of its words that show
-   (the time among them), its row of buttons and each button shown: its box, its class, its name, its tooltip, and its
+   (the time among them), its row of buttons and each button shown: its box, class, name and tooltip, and its
    words, on how many lines and whether they are cut short, and the message's words it is over. With the log's
    column. */
 function readButtons(start) {
@@ -198,7 +197,7 @@ async function run(t) {
         await p.open();
         let chat = await inSide(p.agent, 45000);
         if (!check(!!chat, `buttons room: a new ${p.agent} conversation shows in the side bar`, where)) continue;
-        /* A sign-in page over the conversation's page is put away, as with no account in this window. */
+        /* Dismisses a sign-in page over the conversation's page, which shows when this window has no account. */
         const signIn = chat.locator('.signin-root:visible');
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         for (const want of WIDTHS) {

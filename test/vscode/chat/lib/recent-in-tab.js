@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * A conversation picked in the Recent sessions of a new conversation's page in a tab, for test/vscode/chat/run.js on
+ * Picking a conversation from the Recent sessions on a new conversation's page in a tab, for test/vscode/chat/run.js on
  * the stand-ins: the page of a new OpenCode conversation (the fake backend), of a new Claude Code one
  * (helper/claude-stand-in.js) and of a new Codex one (test/fake-codex-app-server.js), each with nothing sent yet, lists
  * an OpenCode conversation answered a moment before and closed. A click on its row opens it in that tab, as the Claude
  * Code panel opens a recent session where it was picked (chat/index.js openRecentHere): no tab opens beside it on any
- * read of the tab bar, the tab that was the new conversation's shows the picked one's messages under its title, no tab
- * of the picked one's own resource is there, and the new conversation is let go of. The channels and the tabs opened
+ * read of the tab bar, the tab that held the new conversation shows the picked one's messages under its title, no tab
+ * of the picked one's own resource is there, and the new conversation is released. The channels and the tabs opened
  * are put back as they were.
  */
 const fs = require('fs');
@@ -26,7 +26,7 @@ const AGENTS = ['opencode', 'claude', 'codex'];
 const NAMES = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
 const ASK = 'Reply with only the word recentrow.';
 
-/* In the window: how many editor tabs the tab bars show. */
+/* In the window: counts the editor tabs the tab bars show. */
 const tabCount = () => document.querySelectorAll('.tabs-container .tab').length;
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
@@ -119,7 +119,7 @@ async function run(t) {
       console.log(`  note  ${what}: ${counts.length} reads of the tab bar, ${count0} tabs before the click, at most ${Math.max(count0, ...counts.map((x) => x.n))}; the tab now ${JSON.stringify(shown)}`);
       check(!!shown && !!g, `${what}: a click on its row opens it in the tab of the new conversation, with its messages`, { shown, page: !!g, after });
       check(!more.length && after.length === before.length && !after.some((x) => x.raw === earlier),
-        `${what}: no tab opens beside it, on any read of the tab bar, and none of its own resource`, { more: more.slice(0, 3), count0, before, after });
+        `${what}: no tab opens beside it on any read of the tab bar, and no tab opens on the picked conversation's own resource`, { more: more.slice(0, 3), count0, before, after });
       const now = after.find((x) => x.raw === raw);
       check(!!now && now.label.includes(title.length > 25 ? title.slice(0, 24) : title), `${what}: the tab takes its title`, now);
       check(!!blankGone, `${what}: the new conversation is let go of`, raw);

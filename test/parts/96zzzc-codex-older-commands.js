@@ -34,8 +34,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const seq = (evs) => evs.filter((e) => ['userMessage', 'text', 'reasoning', 'toolCall'].includes(e.type))
     .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'toolCall' ? `C:${e.input.command}` : e.type === 'reasoning' ? `R:${e.delta}` : 'U'));
 
-  /* A turn of four messages with three commands between them, the last two messages with nothing between them but a
-     call of apply_patch whose patch names no file, which is no file change. */
+  /* A turn of four messages with three commands between them. Between the last two messages there is only an
+     apply_patch call whose patch names no file, so it gives no file change. */
   await section('an older Codex\'s turn', async () => {
     const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], ...turnHead('t1', 'Current card grid code store pause handle.'),
       ...think(1000, 'Looking first.'),
@@ -60,11 +60,11 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const evs = mapper.historyEvents(thread);
     eq(seq(evs), ['U', 'R:Looking first.', 'T:Green probe result build import part simple.', "C:bash -lc 'sed -n '\\''1,200p'\\'' src/a.js'", 'T:Simple context minor detail.',
       'R:Now the search.', "C:bash -lc 'rg -n grid src'", 'T:Flat add trigger inside safe query.', 'T:Alter store grid total watch.', "C:bash -lc 'ls -la'"],
-    'each command comes where it ran: after the message and the reasoning before it, before the message after it');
+    'each command sits where it ran, after the reasoning and message before it and before the message after it');
     eq(evs.filter((e) => e.type === 'text').map((e) => e.replyId), ['item-3', 'item-4', 'item-6', 'item-7'], 'each of the model\'s messages is a reply of its own, by its item');
     const calls = evs.filter((e) => e.type === 'toolCall');
     eq(calls.map((c) => [c.id, c.name, c.input.cwd, c.at]), [['call_a', 'shell', '/w', T0 + 3000], ['call_b', 'shell', '/w', T0 + 5000], ['call_c', 'shell', '/w', T0 + 8000]],
-      'a command is a shell call with its folder, at the time the model called it, as a command thread/read gives is');
+      'a command is a shell call with its folder and the time the model called it, the same as a command from thread/read');
     const results = evs.filter((e) => e.type === 'toolResult');
     eq(results.map((r) => [r.id, r.content, r.isError, r.display.exitCode, r.display.durationMs]), [['call_a', 'line one\n', false, 0, 400],
       ['call_b', 'nothing found\n\nExit code 1', true, 1, 200], ['call_c', '', false, null, null]],
@@ -84,7 +84,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ...think(2500, 'b'), ...say(3000, 'Two.')]);
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'item-1', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'item-2', text: 'One.' }, { type: 'reasoning', id: 'item-3', summary: ['a', 'b'], content: [] }, { type: 'agentMessage', id: 'item-4', text: 'Two.' }] }] });
-    eq(seq(evs), ['U', 'T:One.', 'R:a\n\nb', "C:bash -lc make", 'T:Two.'], 'the command still comes between the two messages it ran between');
+    eq(seq(evs), ['U', 'T:One.', 'R:a\n\nb', "C:bash -lc make", 'T:Two.'], 'the command stays where it ran, between the two messages');
   });
 
   await section('a turn a newer Codex wrote', async () => {

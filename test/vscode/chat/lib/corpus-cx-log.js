@@ -25,8 +25,7 @@
  *     under it do, by less than a pixel, and so does that message pinned at the top of the log once it is scrolled out
  *     of sight; its fenced code is a block in a font of its own, the fences taking no room;
  *   - patch: after the last turn's message its rows come in the order the rollout has them, as for replies, and each
- *     file change's row is a file change's card: it names its files and holds a change whose removed and added lines
- *     are the patch's.
+ *     file change is drawn as a file change card that names its files and shows the patch's removed and added lines.
  * What was read is written to <out>/corpus-cx-log.json; the pictures of Codex's own page to <out>/corpus-cx-log/.
  */
 const fs = require('fs');
@@ -36,7 +35,7 @@ const compare = require('./cx-compare');
 
 /* How far a line may start from where it should, in px. */
 const SLACK = 1;
-/* How many of the conversations of each kind are tried, newest first, for one Agent Tower's page draws. */
+/* How many conversations of each kind are tried, newest first, to find one that Agent Tower's page draws. */
 const TRIES = 3;
 
 /* A rollout's turns, as the corpus's writer for an older Codex writes them: [{ user, users, items: [{ kind: 'M', text } |
@@ -84,7 +83,7 @@ const patchBetween = (t) => /M[CP]*P[CP]*M/.test(t.items.map((i) => i.kind).join
 /* A turn's rows as the page is to show them, from its last message of the user on: a message's words, a command and the
    names of a file change's files. */
 const rowsWanted = (turn, words) => turn.items.map((i) => (i.kind === 'M' ? `M:${words(i.text)}` : i.kind === 'C' ? `C:${i.command}` : `P:${i.files.join(',')}`));
-/* The rows the page shows, as rowsWanted() gives them where they are what it wants. */
+/* The rows the page shows, in rowsWanted()'s form wherever a row matches the one wanted in its place. */
 const rowsSeen = (got, want) => got.tail.map((r, k) => {
   if (r.kind === 'M') return `M:${r.words}`;
   const w = want[k] || '';
@@ -188,8 +187,8 @@ async function run(t) {
   const patched = all.filter((c) => patchBetween(lastOf(c))).slice(0, TRIES);
   const out = { folder: here, replies: [], message: [], patch: [] };
   const done = () => fs.writeFileSync(path.join(t.out, 'corpus-cx-log.json'), JSON.stringify(out, null, 2));
-  if (!replies.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder with a shell call between two messages of its last turn', null);
-  if (!message.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder whose last message holds fenced code', null);
+  if (!replies.length) check(false, 'corpus-cx-log: the corpus has a conversation an older Codex wrote in the window\'s folder with a shell call between two messages of its last turn', null);
+  if (!message.length) check(false, 'corpus-cx-log: the corpus has a conversation an older Codex wrote in the window\'s folder whose last message holds fenced code', null);
   if (!patched.length) check(false, 'corpus-cx-log: the corpus has a conversation of an older Codex in the window\'s folder with a file change between two messages of its last turn', null);
   if (!replies.length && !message.length && !patched.length) { done(); return; }
 
@@ -225,7 +224,7 @@ async function run(t) {
       const want = rowsWanted(turn, words);
       const seen = rowsSeen(got, want);
       check(JSON.stringify(seen) === JSON.stringify(want),
-        `corpus-cx-log: in "${c.title}" the last turn's messages, commands and file changes are rows of their own in the order they came, each command a call's row naming it and each file change one naming its files`, { want, seen });
+        `corpus-cx-log: in "${c.title}" the last turn's messages, commands and file changes are rows of their own in the order they came, with each command in a call row that names it and each file change in one that names its files`, { want, seen });
       const own = new Set(c.turns.flatMap((x) => x.items.filter((i) => i.kind === 'M').map((i) => words(i.text))));
       const runTogether = got.replies.filter((r) => r && !own.has(r));
       check(!runTogether.length, `corpus-cx-log: no reply's row in "${c.title}" holds the words of two of its messages run together`, runTogether.slice(0, 4));
@@ -247,7 +246,7 @@ async function run(t) {
       drawn = true;
       const lines = got.filter((m) => m.next !== null);
       check(got.length > 0 && lines.length > 0 && got.every((m) => Math.abs(m.first) <= SLACK && (m.next === null || Math.abs(m.next) <= SLACK)),
-        `corpus-cx-log: in "${c.title}" each message of yours with no time starts its first line where its box and its next line start (within ${SLACK}px)`, got);
+        `corpus-cx-log: in "${c.title}" in each message of yours with no time, the first line starts where the box and the second line start (within ${SLACK}px)`, got);
       const fenced = got.filter((m) => m.fenced);
       check(fenced.length > 0 && fenced.every((m) => m.code && m.code.font !== m.code.words && m.code.fences.every((x) => x < 1)),
         `corpus-cx-log: in "${c.title}" fenced code in your message is a block in a font of its own, its fences taking no room`, fenced);
@@ -303,7 +302,7 @@ async function run(t) {
         .map(([i, r]) => ({ files: i.files, want: { del: i.del, add: i.add }, got: r && r.kind === 'C' ? r.diff : null }));
       const same = (a, b) => a.length === b.length && a.every((x, k) => x === b[k] || (b[k].endsWith('\u2026') && x.startsWith(b[k].slice(0, -1))));
       check(cards.length > 0 && cards.every((x) => x.got && same(x.want.del, x.got.del) && same(x.want.add, x.got.add)),
-        `corpus-cx-log: in "${c.title}" each file change's row is a file change's card, its removed and added lines the patch's`, cards);
+        `corpus-cx-log: in "${c.title}" each file change is drawn as a file change card with the patch's removed and added lines`, cards);
       await t.shot('corpus-cx-log-03-patch', { on: w.page, features: ['corpus-cx-log'],
         expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its lines added and removed counted, as a file change of a newer Codex is drawn. Under the log, a bar saying the conversation is open in another app, as Codex\'s own page opened it first. Not: the replies with nothing between them.' });
       break;

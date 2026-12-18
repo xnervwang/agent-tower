@@ -45,7 +45,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     fake.engine.createSession = async (...a) => wrap(await createSession(...a));
     fake.engine.session = async (...a) => wrap(await session(...a));
     let api = null;
-    /* The idle close far off, as its half hour is. */
+    /* Idle closing set far enough off not to happen here, as with its default of half an hour. */
     const host = createHost({ d, version: 't', log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
       modules: [(a) => { api = a; return {}; }] });
@@ -88,7 +88,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(300);
       eq([!!gone, fake.live.has(quiet.id), host.records.has(key(spoke.id)), fake.live.has(spoke.id), host.records.has(key(spoke.id)) ? host.records.get(key(spoke.id)).clients.size : -1],
         [true, false, true, true, 0],
-        'a window that goes closes the conversation it showed that had no message, and leaves the one that had a message open in the host with no window');
+        'when a window goes, the host closes the conversation it showed that had no message, and keeps the one with a message open with no window');
 
       /* Shown in two windows, it stays while one of them still shows it. */
       const w3 = window();
@@ -167,7 +167,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const took = Date.now() - closedAt;
       const said = engineLog.find((l) => l.startsWith(`claude (pid ${pid}): the engine stops it:`)) || '';
       eq([before, !!stopped, took < 10000, host.records.has(key(a.id)), said.endsWith(WHY)], [[true, true], true, true, false, true],
-        "a Claude Code conversation whose program started before its first message has its program stopped once its tab closes, long before the engine's idle time, the engine told why");
+        "a Claude Code conversation whose program started before its first message has its program stopped once its tab closes, long before the engine's idle time, and the engine's log says why");
 
       /* One that ran a turn keeps its program. */
       const b = await w.createSession(cwd, {});

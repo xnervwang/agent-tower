@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Esc on an OpenCode request card that waits, after the mouse or the keyboard went to the card, for
- * test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command, says "The
- * command was not run." when it is denied, and otherwise gives the command's output and the reply word the message
- * asks for. Each Esc below leaves the command not run, the reply word never coming: with the focus on the card the
- * request is denied, as Esc on a Claude Code page's card denies it; with the focus left in the message box the turn is
+ * Esc on a waiting OpenCode request card after the mouse or the keyboard went to the card, for test/vscode/chat/run.js
+ * on the fake backend, whose "Run the command ..." turn asks to run a shell command, says "The command was not run."
+ * when it is denied, and otherwise gives the command's output and the reply word the message asks for. After each Esc
+ * below the command does not run and the reply word never comes: with the focus on the card the request is denied, as
+ * Esc does on a Claude Code page's card; with the focus left in the message box the turn is
  * stopped, as on the Claude Code panel. The answers are found by their decision, not their words, so that the step runs
  * on a build whose card words them Yes, "Yes, and don't ask again" and No as well as on one with Allow once, Allow in
  * this project and Deny.
@@ -84,7 +84,7 @@ async function run(t) {
       await page.keyboard.press('Escape');
       const v = (await until(async () => { const x = await read(done(n)); return x.status === 'idle' && x.open === 0 && x.settled >= n ? x : null; }, 30000, 200)) || await read(done(n));
       check(v.said === 1 && v.notRun === notRun + 1, `OF${n}: ${how}, then Esc: the command is not run, the turn saying "${NOT_RUN}" and giving no ${done(n)}`, { ...v, end: v.end });
-      check(v.decision === 'deny', `OF${n}: the request is denied, as Esc on a Claude Code page's card denies it`, { decision: v.decision });
+      check(v.decision === 'deny', `OF${n}: the request is denied, as Esc does on a Claude Code page's card`, { decision: v.decision });
       notRun = v.notRun;
       return v;
     };
@@ -103,7 +103,7 @@ async function run(t) {
     check(titled.inInput && titled.focus === '' && titled.open === 1 && titled.settled === 1,
       'OF2: a click on the card\'s title leaves the focus in the message box and answers nothing', { ...titled, end: undefined });
     await shot('opencode-request-escape-focus-01-title', { features: ['opencode-request-escape-focus'], part: C.EDITOR,
-      expect: 'An OpenCode chat tab with a request card asking to run "echo of2", clicked on its title: the card\'s edge in the plain border colour, not the focus colour, its first answer filled as the one Enter gives, the other two and the fourth row with the box for other words unfilled, and no answer given yet; the message box under it with its edge in the focus colour.' });
+      expect: 'An OpenCode chat tab with a request card asking to run "echo of2", clicked on its title: the card\'s edge in the plain border colour, not the focus colour, its first answer filled as the one Enter would give, the other two answers and the fourth row with the box for other words not filled, and no answer given yet; the message box under it with its edge in the focus colour.' });
     await page.keyboard.press('Escape');
     const stopped = (await until(async () => { const x = await read(done(2)); return x.status === 'idle' && x.open === 0 && x.settled >= 2 ? x : null; }, 30000, 200)) || await read(done(2));
     check(stopped.said === 1 && stopped.notRun === notRun && stopped.interrupted === titled.interrupted + 1,

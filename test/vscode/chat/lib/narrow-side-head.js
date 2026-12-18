@@ -7,10 +7,10 @@
  * The title bar of the chat view in a narrow secondary side bar, for test/vscode/chat/run.js, on the fake backend and
  * the stand-in Codex app-server. With a conversation in the view its title bar has Session History, New Session and
  * Close the Sidebar's Conversation; in a side bar 300 pixels wide, about as wide as the Claude Code panel's side bar in a
- * window of common size, it has the first two alone, as the Claude Code panel's side bar has (package.json, the view's
+ * window of common size, it has only the first two, as the Claude Code panel's side bar does (package.json, the view's
  * page saying its width to src/host/chat-sidebar.js NARROW), so that the view's name, Agent Tower Chat, is shown whole
  * there rather than all of it under VS Code's … of the side bar's views, and no close button of the view is beside
- * VS Code's own close; nor has it a … menu, which VS Code would draw in the button's room. Close the Sidebar's
+ * VS Code's own close; and it has no … menu, which VS Code would draw where the button was. Close the Sidebar's
  * Conversation, run as from the Command Palette, still closes the conversation. 500 pixels wide the button is back in the
  * title bar, beside the name. So for an OpenCode conversation and a Codex one alike: the title bar is the view's,
  * whichever agent's page it holds. The same title bar with the button left in it at 300 pixels is read too and noted,
@@ -28,7 +28,7 @@ const WIDE = 500;
 const KEY = 'agentTower.chat.sidebarNarrow';
 
 /* In the workbench: the side bar's title bar, its width, whether the view's name is shown whole there (an element of
-   the title bar outside its buttons whose words are the name, not cut and left of the buttons), VS Code's … of the
+   the title bar, outside its buttons, that shows the whole name to the left of them), VS Code's … of the
    side bar's views with nothing else shown in its place, and the labels of the buttons shown. */
 function headNow(name) {
   const p = document.getElementById('workbench.parts.auxiliarybar');
@@ -120,7 +120,7 @@ async function run(t) {
       check(Math.abs(narrow - NARROW) <= 1, `the secondary side bar is dragged to ${NARROW} pixels`, narrow);
       const n = (await head((h) => !inline(h) && h.whole)) || await read();
       check(!!n && n.whole && n.actions.filter(Boolean).join() === 'Session History,New Session' && !n.more,
-        `${NARROW} pixels wide its title bar shows the name ${NAME} whole, with Session History and New Session alone, as the Claude Code panel's side bar: no ${CLOSE} beside VS Code's own close and no … menu in its place`, n);
+        `${NARROW} pixels wide its title bar shows the name ${NAME} whole, with only Session History and New Session, as in the Claude Code panel's side bar: no ${CLOSE} beside VS Code's own close and no … menu in its place`, n);
       await page.mouse.move(2, 450);
       await p.take({ features: ['sidebar chat'], part: PART,
         expect: `The secondary side bar, ${NARROW} pixels wide, with a new ${p.agent} conversation. Its title bar reads "${NAME}" on the left, whole, then the history button (a clock with an arrow) and the + button, a thin divider, and VS Code's maximize and close buttons at the right end. There is one close button (×) in the title bar, VS Code's own at the far right, and no … button.` });
@@ -129,8 +129,8 @@ async function run(t) {
       const kept = (await head((h) => inline(h), 5000)) || await read();
       console.log(`  note  narrow side head (${p.agent}): with ${CLOSE} kept in the title bar at ${NARROW} pixels: ${JSON.stringify(kept)}`);
       console.log(`  note  narrow side head (${p.agent}): without it: ${JSON.stringify(n)}`);
-      /* And from how wide the name is whole with the button kept, for the width under which it is left out (NARROW_BELOW):
-         the key stays as set here while the page's width stays on one side of that width. */
+      /* And, by width, whether the name is whole with the button kept, which decides the width below which the button
+         is left out (NARROW_BELOW): the key stays as set here while the page's width stays on one side of that width. */
       if (p.agent === 'OpenCode') {
         const sweep = [];
         for (const x of [320, 340, 360, 380]) {

@@ -8,7 +8,7 @@
  * test/vscode/chat/run.js, with a made-up turn posted to each page the way the extension posts one:
  *   400 lines   `seq 1 400` folds under a count of more lines: on the Codex page its first five lines over
  *               "395 more lines", on the others its first three and last five about "392 more lines". A press of the
- *               count shows more of it with a Show less in sight that the pointer reaches, and a press of Show less
+ *               count shows more of it, with a Show less in view that the pointer can reach, and a press of Show less
  *               folds the box back to the lines and the count it had, as tall as it was. On the Codex page the box,
  *               scrolling then, has a scroll bar of its own, and Copy output, shown with the pointer over the box, is
  *               clear of that bar.
@@ -36,7 +36,7 @@ const SHOW_LESS = 'Show less';
 const SHOW_MORE = 'Show more';
 
 /* The view of a conversation of `engine` whose one turn runs the commands, as the extension posts it: on a Codex page
-   `seq 1 400` alone, Codex drawing a cat as a read of its own. */
+   only `seq 1 400`, since Codex draws a cat as a file read of its own. */
 function viewOf(engine, now) {
   const at = (s) => now - 60000 + s * 1000;
   const codex = engine === 'codex';
@@ -58,9 +58,9 @@ function viewOf(engine, now) {
 const post = (f, v) => f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
 /* In the page: whether a row of the command `cmd` is drawn. */
 const drawn = (cmd) => [...document.querySelectorAll('#log .tool')].some((r) => r.textContent.includes(cmd)) || null;
-/* Posts page `f` the turn of `engine` and waits until its rows stay: a new conversation's page may be sent its own view
-   after the turn (an empty conversation, with the recent ones once the extension has listed them), which takes the
-   turn's rows away; the turn is posted again then, three times at most. */
+/* Posts the turn of `engine` to page `f` and waits until its rows stay put: a new conversation's page may be sent its
+   own view after the turn (an empty conversation, with the recent ones once the extension has listed them), which takes
+   the turn's rows away; the turn is posted again then, three times at most. */
 async function postKept(t, f, engine) {
   const { until, sleep } = t;
   for (let i = 0; i < 4; i++) {
@@ -82,7 +82,7 @@ function markRow([cmd, key]) {
 }
 
 /* In the page: the output box of the row marked `key`: the lines it shows, its height, whether it scrolls and the width
-   of its scroll bar, where that bar is, a line cut short in it, the buttons in sight in it or under it with whether the
+   of its scroll bar, where that bar is, a line cut short in it, the buttons visible in it or under it with whether the
    pointer reaches each at its middle, and Copy output where it shows. */
 function readBox(key) {
   const r2 = (n) => Math.round(n * 100) / 100;
@@ -117,8 +117,8 @@ const has = (x, words) => !!x && Array.isArray(x.buttons) && x.buttons.some((b) 
 const reaches = (x, words) => !!x && Array.isArray(x.buttons) && x.buttons.some((b) => b.text === words && b.hit);
 const sameLines = (a, b) => !!a && !!b && JSON.stringify(a.lines) === JSON.stringify(b.lines);
 
-/* Marks the Show less of the box `key` to press, the one under the box when there is one, scrolled into the view;
-   false for none. */
+/* Marks which Show less of box `key` to press, preferring the one under the box, and scrolls it into view; false when
+   there is none. */
 function pickLess(key) {
   const out = document.querySelector(`#log .tool[data-ofb="${key}"] .tool-out`);
   if (!out) return false;
@@ -148,7 +148,7 @@ async function seqFolds(t, f, tag, codex) {
   if (!check(!!whole && whole.count > head && has(whole, SHOW_LESS), `${tag}: a press of "${count}" shows more of the output with Show less`, whole)) return;
   await f.evaluate(pickLess, 'seq');
   const inSight = await until(async () => { const x = await read(); return reaches(x, SHOW_LESS) ? x : null; }, 5000, 100) || await read();
-  check(reaches(inSight, SHOW_LESS), `${tag}: Show less is in sight and the pointer reaches it`, inSight);
+  check(reaches(inSight, SHOW_LESS), `${tag}: Show less is in view and the pointer can reach it`, inSight);
   if (codex) {
     await f.hover('#log .tool[data-ofb="seq"] .tool-out pre', { timeout: 5000 }).catch(() => {});
     const over = await until(async () => { const x = await read(); return x && x.copy ? x : null; }, 5000, 100) || await read();

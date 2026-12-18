@@ -29,7 +29,7 @@
  *
  * The log is Agent Tower's #log, or on Claude Code's panel its tallest scroller. The words are looked for in the log's
  * own text: not in Agent Tower's copy of a pinned message (#pinned), its list of your messages (#outline) or its column
- * of jump buttons (#rail). Where the words are is where their own characters are (a range of the text, not the whole
+ * of jump buttons (#rail). The words' position is that of their own characters (a range of the text, not the whole
  * element they are in). On Claude Code's panel a message sticks to the top of its turn (position: sticky), so the words
  * of a stuck message are where the message would be unstuck (its sticky boxes taken as relative for that read, so that
  * the boxes placed inside them stay placed by them): that is where the log is scrolled to. Words a box around them cuts
@@ -39,7 +39,7 @@
 const cx = require('./cx-compare');
 const { until } = require('./window');
 
-/* How near the end or the start the log may be and still be there, in pixels. */
+/* How many pixels from the end or the start the log may be and still count as there. */
 const NEAR = 3;
 
 /* In the page: `arg.op` of the log ('find', 'place', 'rest' or 'where'). */
@@ -177,7 +177,7 @@ const run = (frame, arg) => frame.evaluate(inPage, { near: NEAR, ...arg }).catch
 /* Where the log is (inPage() 'where'). */
 const where = (frame, { at = '', words = '' } = {}) => run(frame, { op: 'where', at, words });
 
-/* The log at its end or its start, until it stays there; resolves to where() of it. */
+/* Scrolls the log to its end or its start until it stays there; resolves to where() of the log. */
 async function toRest(frame, at) {
   let now = null;
   for (let i = 0; i < 8; i++) {
@@ -222,7 +222,7 @@ async function toText(t, frame, words, { start = false } = {}) {
     }
     if (!at.hit) return false;
   }
-  /* Placed, and placed again until the page, once it has drawn what the move brought into view, has it in view. */
+  /* Puts the text in place, and again until the page, after drawing what the move brought into view, still shows it. */
   for (let i = 0; i < 10; i++) {
     const p = await run(frame, { op: 'place', words, start });
     if (!p.hit) return false;
