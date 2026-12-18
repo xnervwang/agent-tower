@@ -6,8 +6,9 @@
 /*
  * What a chat page keeps for its conversation in its saved state (media/view-state.js: the list of your messages left
  * open, the folded requests, the plans answered and their comments), handed to the page that opens in its place. A new
- * conversation's tab is opened again under its title once it is shown after a reload (chat/index.js retitleTab), and the
- * page of the new tab starts with nothing saved; it takes what the one before it kept instead (ChatPanel's data-views).
+ * conversation's tab is opened again under its title once it is shown after a reload (chat/index.js retitleTab), and
+ * the page of the new tab starts with nothing saved, so it takes over what the old tab's page kept (ChatPanel's
+ * data-views).
  *
  *   clean(views)       the views a page reported, as an object of at most MAX_BYTES once written, else null
  *   hold(id, views)    keeps them for the page of conversation `id` that opens next

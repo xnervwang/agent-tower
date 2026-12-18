@@ -197,7 +197,8 @@
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. A `questionSettled` may
- *                    carry the `answer` given, by property, which the question's row keeps.
+ *                    carry the `answer` given, by property, which the question's row keeps. A `grant` ({ allowSession?,
+ *                    places? }, as a permission request carries them) marks one whose card offers a second answer.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
@@ -217,7 +218,7 @@
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
- *     settled?: 'accept' | 'decline' | 'cancel', answer?: object } |
+ *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, grant?: { allowSession?: object, places?: object[] } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     model?: string } |
@@ -271,7 +272,8 @@
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
- *   respondQuestion  answers a `question` event; false when that request is no longer open.
+ *   respondQuestion  answers a `question` event; false when that request is no longer open; `always` answers a
+ *                    question that carries a `grant` with its second answer.
  *   reload           used after a rewind.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
@@ -287,7 +289,7 @@
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision): boolean,
- *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
+ *   respondQuestion(requestId: string, answer: { action: 'accept', content: object, always?: true, destination?: string } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,

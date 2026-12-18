@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Delivery of answers typed in the Answer view. It goes through a
- * folder no editor owns and has four outcomes. Messages a dependent extension sends through deliver() go the same way,
- * and their outcome goes back to the caller.
+ * Delivery of answers typed in the Answer view. It goes through a folder no editor owns and has four outcomes. Messages
+ * a dependent extension sends through deliver() go the same way, and their outcome goes back to the caller.
  *
  * The conversation can be open in any VS Code window on this machine, of any VS Code product, and every window runs its
  * own copy of this extension. So an answer is a file in a folder they all read, ~/.agent-work-plan/answers

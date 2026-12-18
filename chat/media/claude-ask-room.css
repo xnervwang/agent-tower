@@ -46,12 +46,13 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not
 
 /* The questions' box, at 1.1 of the chat's text as the panel's is (--q-em): at most the card's room less 8.5 of its
    lines, at least 4, and no more than the list's cap, the larger of half the view, the view less 25 lines and 17
-   lines; less the row under it while that shows. 8px above and below it, its scroll bar 8px wide in the card's padding
+   lines; less the row under it while that shows, and less the row of the card's second answer while the card has one
+   (--always-row, claude-ask-always.css). 8px above and below it, its scroll bar 8px wide in the card's padding
    at its right and as much room kept at its left, so that what is in it stands where it would without one. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-form {
   --q-em: calc(var(--vscode-chat-font-size, 13px) * 1.1);
   --list-cap: max(var(--view, 100vh) * .5, var(--view, 100vh) - 25 * var(--q-em), 17 * var(--q-em));
-  max-height: calc(clamp(4 * var(--q-em), var(--room) - 8.5 * var(--q-em), var(--list-cap)) - var(--count-row, 0px));
+  max-height: calc(clamp(4 * var(--q-em), var(--room) - 8.5 * var(--q-em), var(--list-cap)) - var(--count-row, 0px) - var(--always-row, 0px));
   margin: 8px -8px;
   padding: 0 0 0 8px;
   overflow-y: auto;
@@ -63,13 +64,13 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-
 }
 /* A question with words besides its title is not held to the list's cap. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-question-text] .q-form {
-  max-height: calc(max(4 * var(--q-em), var(--room) - 8.5 * var(--q-em)) - var(--count-row, 0px));
+  max-height: calc(max(4 * var(--q-em), var(--room) - 8.5 * var(--q-em)) - var(--count-row, 0px) - var(--always-row, 0px));
 }
 /* Under a view of 330px the box's height is the room less 7.5 of its lines, 2px under the headers and with nothing
    under it, and fades by 4px. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="330"] .q-form {
   --fade: 4px;
-  max-height: max(4 * var(--q-em), var(--room) - 7.5 * var(--q-em));
+  max-height: calc(max(4 * var(--q-em), var(--room) - 7.5 * var(--q-em)) - var(--always-row, 0px));
   margin-top: 2px;
   margin-bottom: 0;
 }
@@ -79,11 +80,11 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   display: none;
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="330"][data-no-hint] .q-form {
-  max-height: max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em));
+  max-height: calc(max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em)) - var(--always-row, 0px));
 }
 /* With more than one question there, the questions' box keeps the height it may take from one question to the next. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-holds-height] .q-form {
-  height: var(--room);
+  height: calc(var(--room) - var(--always-row, 0px));
 }
 /* A wide card under 330 (data-notes-beside) puts each answer's description to the right of its name, on one line, the
    names in a column at most 30% of the card wide: 2px between answers and 3px over and under each (9.5px less half the

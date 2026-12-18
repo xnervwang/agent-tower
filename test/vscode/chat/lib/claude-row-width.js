@@ -15,8 +15,9 @@
  * column is 1280px and centred, and the box of the Edit's change, 20px into its row, is 1260px wide and side by side,
  * ending where the message box ends; on a narrow page with the rail off the box also ends where the message box does,
  * and with the rail on 35px and the scrollbar short of the page's edge. Your message ends where the column does. An open
- * request is as wide as the message box with the rail on or off. In a light theme the same. The rail's setting, the
- * theme, the layout and the side bars are put back as they were.
+ * request is as wide as the message box with the rail on or off, the rail at the scrollbar's left and over the card,
+ * clear of it, or hidden where it has no room there. In a light theme the same. The rail's setting, the theme, the
+ * layout and the side bars are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -57,10 +58,15 @@ function readRow(has) {
   };
 }
 
-/* An open request's card and the message box. */
+/* An open request's card, the message box, the log's scrollbar, and the rail while it shows. */
 function readCard() {
-  const edges = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, right: b.right }; };
-  return { page: innerWidth, card: edges(document.querySelector('#log .permission:not(.settled)')), message: edges(document.getElementById('composer')),
+  const edges = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+  const card = document.querySelector('#log .permission:not(.settled)');
+  const log = document.getElementById('log');
+  const lb = log.getBoundingClientRect();
+  const rail = document.getElementById('rail');
+  const railOn = !!rail && !rail.hidden && getComputedStyle(rail).display !== 'none' && getComputedStyle(rail).visibility !== 'hidden' && rail.getBoundingClientRect().width > 0;
+  return { page: innerWidth, card: edges(card), message: edges(document.getElementById('composer')), scrollbar: lb.left + log.clientWidth, rail: railOn ? edges(rail) : null,
     off: (document.body.dataset.off || '').split(' ').includes('conversationNavigation') };
 }
 
@@ -147,7 +153,8 @@ async function run(t) {
   let reopen = null;
   let themed = false;
   try {
-    // RW1. An open request as wide as the message box, the rail on and off.
+    // RW1. An open request as wide as the message box, the rail on and off; the rail at the scrollbar's left, clear of
+    // the card.
     await C.send(f, MESSAGE);
     const cardWith = (pred) => until(async () => { const r = await f.evaluate(C.readCards); return r.cards.find(pred) || null; }, 30000, 300);
     const answer = (request, decision) => C.tap(f, `#log .permission:not(.settled) button[data-decision="${decision}"][data-request="${request}"]`);
@@ -159,6 +166,10 @@ async function run(t) {
       const c = await until(async () => { const x = await f.evaluate(readCard); return x.card && x.off === !on ? x : null; }, 15000, 300) || await f.evaluate(readCard);
       check(turned && !!c.card && !!c.message && near(c.card.left, c.message.left) && near(c.card.right, c.message.right),
         `with the rail ${on ? 'on' : 'off'} the Edit's request card is as wide as the message box and over it`, c);
+      if (on && c.rail) {
+        const meets = !!c.card && c.rail.right > c.card.left + 0.5 && c.rail.left < c.card.right - 0.5 && c.rail.bottom > c.card.top + 0.5 && c.rail.top < c.card.bottom - 0.5;
+        check(!meets && c.rail.right <= c.scrollbar + 0.5, 'with the rail on it stands at the scrollbar\'s left and does not meet the card', c);
+      }
     }
     await railTo(true);
     await answer(e.request, 'allowOnce');

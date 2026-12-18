@@ -16,7 +16,10 @@
  * buttons' line beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, cut short down to its
  * least width where the line has no room for it; with the cache cold the watch after the ring too, and the pill cut
  * short before the model's name is (or whole on a line of its own). The same page as while a turn runs, its stop
- * button in the send button's place: the mode whole there too. 240 pixels wide, with and without the lines selected, the row is not rough
+ * button in the send button's place: the mode whole there too. Then the side bar dragged in one go to 700 pixels and
+ * back, the row read on every frame (lib/frame-rows.js): while it widens the row never takes a line more than it had a
+ * frame before, and while it narrows never a line less, so that it does not flip between one line and two at the width
+ * where they meet (composer-fit.js stays()). 240 pixels wide, with and without the lines selected, the row is not rough
  * (lib/narrow-composer.js roughNow): every part is shown in full, no part overlaps another or leaves the row, and each
  * line has its parts on one centre line and starts where the row starts; how many lines it takes and which part goes on
  * which is left to the row. As in the panel, such a footer leaves out the cache's minutes; the model's tooltip still
@@ -37,7 +40,11 @@
  * they fit; then as many of the page's own buttons as the mode needs, the leftmost first, the mode whole. 262 pixels
  * wide the same, more of them gone up, + and / at the bottom beside the whole mode and the send button. 289 pixels
  * wide, its stop and send buttons both shown as while a turn runs with words typed, the mode whole; and a turn that
- * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
+ * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was;
+ * with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over another
+ * and the mode is whole.
+ * 286 and 289 pixels wide, the model's name as narrow as "Fake Large Low" or as wide as "Fake Small Default", as when
+ * the side bar goes to another conversation: the row takes as many lines either way, the buttons' line the same. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
  * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
  * side bar with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions
  * found".
@@ -50,6 +57,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
+const FR = require('./frame-rows');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
@@ -326,6 +334,38 @@ async function run(t) {
   await runningLook(false, true);
   await row((r) => slashStays(r));
 
+  // NS1c. Dragged in one go to 700 pixels and back, read on every frame: the row's lines change one way only each way.
+  const dragTo = async (want) => {
+    const edge = await page.evaluate(() => {
+      const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+      const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+        .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+      return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width };
+    });
+    if (!edge) return;
+    await page.mouse.move(edge.x, edge.y);
+    await page.mouse.down();
+    await page.mouse.move(edge.x - (want - edge.width), edge.y, { steps: 40 });
+    await page.mouse.up();
+    await sleep(800);
+  };
+  await f.evaluate(FR.startRows);
+  await f.evaluate(FR.rowsMark, 'wider');
+  await dragTo(700);
+  await f.evaluate(FR.rowsMark, 'narrower');
+  await dragTo(SIDE);
+  const frames = (await f.evaluate(FR.rowsStop).catch(() => null)) || [];
+  /* The frames whose row has a line more than the frame before while the side bar widens, or a line less while it
+     narrows. */
+  const flips = frames.filter((x, i) => i > 0 && x.mark === frames[i - 1].mark
+    && (x.mark === 'wider' ? x.lines > frames[i - 1].lines : x.lines < frames[i - 1].lines)).map((x) => ({ mark: x.mark, width: x.width, lines: x.lines, at: x.at }));
+  const seen = (mark) => [...new Set(frames.filter((x) => x.mark === mark).map((x) => x.lines))];
+  console.log(`  note  narrow side bar: dragged to 700 and back, ${frames.length} frames, lines while widening ${JSON.stringify(seen('wider'))}, narrowing ${JSON.stringify(seen('narrower'))}`);
+  check(frames.length > 20 && seen('wider').includes(1) && !flips.length,
+    `a Claude Code page's side bar dragged in one go from ${SIDE} to 700 pixels and back: on no frame does the row take a line more while it widens, or a line less while it narrows; it goes to one line once and back once`, { frames: frames.length, flips: flips.slice(0, 10) });
+  await widthTo(SIDE);
+  await row((r) => slashStays(r));
+
   // NS2. Three lines selected in the editor.
   await select();
   const r2 = (await row((r) => twoLines(r, true) && r.clockLine < 0 && r.modeCut === 0 && pillLeast(r) && ordered(r))) || await f.evaluate(rowNow);
@@ -557,6 +597,30 @@ async function run(t) {
       `an OpenCode page ${SIDE} pixels wide with its stop and send buttons both shown, as while a turn runs with words typed: the mode "${r15.mode}" whole, + and / first on the buttons' line`, r15);
     await busyLook(false);
 
+    // NS17. The model's name changed as it does when the side bar goes to another conversation and its model comes:
+    // as many lines with a narrower name and with a wider one.
+    const nameAs = (words) => f.evaluate((w) => {
+      const m = document.getElementById('model');
+      if (!window.__nameWas) window.__nameWas = m.innerHTML;
+      if (w === null) { m.innerHTML = window.__nameWas; delete window.__nameWas; } else m.textContent = w;
+      return true;
+    }, words);
+    const byName = [];
+    for (const w of [286, SIDE]) {
+      const got = await widthTo(w);
+      for (const words of ['Fake Large Low', 'Fake Small Default']) {
+        await nameAs(words);
+        await sleep(300);
+        const r = (await row((x) => x.modelWords === words)) || await f.evaluate(rowNow);
+        byName.push({ side: got, words, count: r.count, buttons: r.buttons >= 0 ? r.lines[r.buttons].join(' ') : '', modeCut: r.modeCut });
+      }
+    }
+    await nameAs(null);
+    await widthTo(SIDE);
+    const sameRows = [0, 2].every((i) => byName[i] && byName[i + 1] && byName[i].count === byName[i + 1].count && byName[i].buttons === byName[i + 1].buttons);
+    check(byName.length === 4 && sameRows && byName.every((x) => x.modeCut === 0),
+      'an OpenCode page 286 and 289 pixels wide takes as many lines, the buttons\' line the same and the mode whole, whether the model\'s name is as narrow as "Fake Large Low" or as wide as "Fake Small Default": a wider name, as when the side bar goes to another conversation, adds no line', byName);
+
     // NS16. A turn that starts a subagent: its filter's pill comes onto the model's line, last there, and the buttons'
     // line is as it was.
     const r16a = (await row((r) => r.subLine < 0 && r.modeCut === 0 && ordered(r))) || await f.evaluate(rowNow);
@@ -568,7 +632,22 @@ async function run(t) {
     check(sameButtons && r16.subLine >= 0 && r16.subLine < r16.buttons && r16.modeCut === 0 && ordered(r16),
       `with a subagent in the conversation, the subagent filter's pill is over the buttons' line, on the model's line or one over it, and the buttons' line is as it was before: no button moves between the lines and the mode stays whole`, { before: r16a, after: r16 });
     await picture('ns16-opencode-side-subagent-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "All · 1" last, on that line or on a line of its own over it. No part overlaps another.` });
+      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "Agents · 1" last, on that line or on a line of its own over it. No part overlaps another.` });
+
+    // NS16b. The pill saying "Agents · 1" at 400, 300, 262 and 240 pixels: no part cut short or over another, the mode
+    // whole, + and / first on the buttons' line.
+    const withAgents = [];
+    for (const w of [400, 300, 262, NARROWER]) {
+      const got = await widthTo(w);
+      await sleep(300);
+      const r = (await row((x) => x.subLine >= 0 && x.modeCut === 0)) || await f.evaluate(rowNow);
+      const rough = await f.evaluate(roughNow).catch(() => null);
+      const label = await f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
+      withAgents.push({ side: got, label, lines: r.lines, modeCut: r.modeCut, ordered: ordered(r), problems: rough ? rough.problems : null, cut: rough ? rough.cut : null });
+    }
+    await widthTo(SIDE);
+    check(withAgents.every((x) => /^Agents · 1$/.test(x.label) && x.modeCut === 0 && x.ordered && x.problems && !x.problems.length && x.cut && !x.cut.length),
+      'with the subagent filter\'s pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide the row has no part cut short or over another, the mode whole and + and / first on the buttons\' line', withAgents);
   }
 
   // NS7. The history list over the side bar's page, with words that match none of its rows.

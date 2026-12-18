@@ -16,10 +16,9 @@
  *
  * A Codex page keeps no list of the user's messages open (UNKEPT): Codex's own page has that list only while the page
  * lives, so it is shut each time the page is drawn again, as when the sidebar shows the conversation again or a tab is
- * reloaded. It keeps the place it was read at instead (`reading`: the row read and how far below the log's top, with
- * the start of the row's words), as Codex's page keeps each conversation's place while it shows another: the sidebar
- * shows one at a time, and a conversation it comes back to is shown where it was left. The other agents' pages keep no
- * place.
+ * reloaded. It keeps the reading position instead (`reading`: the row read and how far below the log's top, with the
+ * start of the row's words), as Codex's page keeps each conversation's place while the sidebar shows another. The other
+ * agents' pages keep no place.
  *
  * The page loads this file as window.ViewState before chat.js. own(state, id, agent) is what the saved state holds for
  * conversation `id` on a page of `agent` (the page's agent name), an object with some of KEYS; put(state, id, patch,

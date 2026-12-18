@@ -42,10 +42,10 @@ const ASK_IN_TURN = { type: 'permission', requestId: '1000', toolId: 'cmd-sleep'
     choices: [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }] } };
 const IN_TURN = [...SPAWN.slice(0, -2), ASK_IN_TURN, ...SPAWN.slice(-2)];
 const ANSWERED_IN_TURN = { type: 'permissionSettled', requestId: '1000', decision: 'allowOnce', choice: 'accept' };
-/* The message box's placeholder: Codex's own words while a sub-agent shows over it, and the idle words every page uses
-   once none does (chat.js). */
+/* The message box's placeholder, Codex's composer's: while a sub-agent shows over it how to tag one, and once none does a
+   follow-up's (codex-chrome.js placeholderOf). */
 const TAG_WORDS = 'Ask for follow up changes or @ to tag an agent';
-const IDLE_WORDS = 'Ask Codex';
+const IDLE_WORDS = 'Ask for follow-up changes';
 const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Hume', status: active ? 'active' : 'done' }] });
 
 /* What the parent's page shows: the request card's tag and the answers of the open one, the panel (its line, whether it
@@ -117,7 +117,7 @@ async function run(t) {
     check(said.placeholder === IDLE_WORDS, `with the panel gone the message box stops asking to tag an agent and says "${IDLE_WORDS}"`, said.placeholder);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-2-stopped', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'The same Codex conversation after Stop all: no background agents panel over the message box, no Working line in the log, and the empty message box reads "Ask Codex" and shows the send arrow, not a stop button.' });
+      expect: 'The same Codex conversation after Stop all: no background agents panel over the message box, no Working line in the log, and the empty message box reads "Ask for follow-up changes" and shows the send arrow, not a stop button.' });
 
     /* ── asked while the parent's turn runs, which then ends ── */
     await post(chat, view(IN_TURN));

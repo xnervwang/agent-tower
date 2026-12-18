@@ -121,9 +121,9 @@ test('the conversation behind, another conversation or a terminal in front of th
   assert.equal(await dg.diffColumn(windowOf([[chatTab()], [terminal()], [text('/w/a.txt')]], { active: 2 }), { active: false, viewColumn: 1 }, FILE, {}), 3, 'a terminal in front: a group with an editor in front first');
 });
 
-test("the conversation behind one of this extension's plan or diagram tabs: a group picked from the conversation's, else the active group", async () => {
+test("the conversation behind one of this extension's plan, diagram or picture tabs: a group picked from the conversation's, else the active group", async () => {
   const behind = { active: false, viewColumn: 1 };
-  for (const view of ['mainThreadWebview-agentTower.chat.planPreview', 'mainThreadWebview-agentTower.chat.diagram']) {
+  for (const view of ['mainThreadWebview-agentTower.chat.planPreview', 'mainThreadWebview-agentTower.chat.diagram', 'mainThreadWebview-agentTower.chat.picture']) {
     assert.equal(await dg.diffColumn(windowOf([[chatTab()], [webview(view)], [text('/w/a.txt')]], { active: 2 }), behind, FILE, {}), 3, view);
     assert.equal(await dg.diffColumn(windowOf([[chatTab()], [webview(view)], [terminal()]], { active: 2 }), behind, FILE, {}), 2, `${view}: the web view's own group, picked`);
     assert.equal(await dg.diffColumn(windowOf([[chatTab()], [webview(view)]], { active: 2 }), behind, FILE, {}), 2);

@@ -8,16 +8,20 @@
  * claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-dot-line.js; chat/media/chat.css), as the
  * Claude Code panel's new look puts a row's dot half a line below the row's top padding, on the middle of the row's
  * first line, in Dark 2026 and Light 2026:
- *   two Read calls one after the other, then an answered question, each with its time and figures over its name
- *                        each dot centred on the time line's first line (the row's first line), above the name's line,
- *                        and the line down the three rows 7px clear of each dot's middle on either side
+ *   two Read calls one after the other, then an answered question
+ *                        each call's row draws no line of times over its name, as the panel's new look draws a call
+ *                        (chat.css, the box of `.tool.tl:not(.msg.reply) > .meta` no higher than nothing), so its dot
+ *                        is on the middle of its name's line; the answered question keeps its time and figures over
+ *                        its name, its dot centred on that time line's first line (the row's first line), above the
+ *                        name's line; the line down the three rows 7px clear of each dot's middle on either side
  *   agentTower.chat.timestamps off
- *                        the same, on the line of the figures left on the time line
+ *                        the same, the question's dot on the line of the figures left on its time line
  *   agentTower.chat.turnFigures off too
- *                        the time line shows nothing and each dot is on its row's first line, the name's
+ *                        the question's time line shows nothing either and each dot is on its row's first line, the
+ *                        name's
  *   pages about 346 and 262 pixels wide, the times back on
- *                        the same as the first, where the time line wraps onto two lines or more: each dot on the
- *                        middle of the time line's first line (and the time line wrapped on the narrower page)
+ *                        the same as the first, where the question's time line wraps onto two lines or more: its dot
+ *                        on the middle of the time line's first line (and the time line wrapped on the narrower page)
  * Lengths are allowed half a pixel. The theme and the settings are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -80,16 +84,20 @@ async function run(t) {
     const ok = (v) => v.theme === tag && v.off.split(' ').filter(Boolean).sort().join(' ') === off && v.rows.length === DOT.reads.length + 1 && ready(v);
     return await until(async () => { const v = await c.f.evaluate(readDots); return ok(v) ? v : null; }, 20000, 200) || await c.f.evaluate(readDots);
   };
-  /* The checks of each row's dot in one state: `what` names the state, `withLine` whether each row's time line shows. */
+  /* The checks of each row's dot in one state: `what` names the state, `withLine` whether the answered question's time
+     line shows. A call's row never draws one, whatever the settings: its box stays, holding the call's times, for the
+     line down the rows to be drawn from (chat.css), but is no higher than nothing. */
   const dotsOn = (what, got, withLine) => {
     const names = got.rows.map((r) => r.name);
     check(names.join(',') === ['Read', 'Read', 'Question'].join(','), `${what}: the log shows the two Read calls and the answered question`, got.rows);
     for (const [i, r] of got.rows.entries()) {
       const label = `${what}: the ${r.question ? 'answered question' : `Read call ${i + 1}`}`;
       check(near(r.dot.mid, r.pad + r.lh / 2), `${label}'s dot is half a line below the row's top padding, on the middle of its first line`, { dot: r.dot, pad: r.pad, lh: r.lh, stamp: r.stamp });
-      if (withLine === true) check(r.stamp > 0 && near(r.metaTop, r.pad) && near(r.dot.mid, r.metaTop + r.lh / 2) && r.dot.mid < r.nameMid - r.lh / 2,
+      if (!r.question) check(r.stamp !== null && r.stamp <= NEAR && near(r.dot.mid, r.nameMid),
+        `${label} draws no line of times over its name and its dot is on the middle of its name's line`, { dot: r.dot, stamp: r.stamp, text: r.stampText, nameMid: r.nameMid, lh: r.lh });
+      else if (withLine === true) check(r.stamp > 0 && near(r.metaTop, r.pad) && near(r.dot.mid, r.metaTop + r.lh / 2) && r.dot.mid < r.nameMid - r.lh / 2,
         `${label}'s dot is on the middle of the first line of its time line, which is shown above its name's line`, { dot: r.dot, metaTop: r.metaTop, stamp: r.stamp, text: r.stampText, nameMid: r.nameMid, lh: r.lh });
-      if (withLine === false) check(r.stamp === 0 && near(r.dot.mid, r.nameMid), `${label}'s time line shows nothing and its dot is on the middle of its name's line`, { dot: r.dot, stamp: r.stamp, nameMid: r.nameMid, lh: r.lh });
+      else if (withLine === false) check(r.stamp === 0 && near(r.dot.mid, r.nameMid), `${label}'s time line shows nothing and its dot is on the middle of its name's line`, { dot: r.dot, stamp: r.stamp, nameMid: r.nameMid, lh: r.lh });
       check(near(r.dot.width, 7) && near(r.dot.height, 7) && r.dot.left < r.nameLeft && r.dot.shown, `${label}'s dot is a 7px dot left of its name, with nothing over it`, { dot: r.dot, nameLeft: r.nameLeft });
     }
     const [first, mid, last] = got.rows;
@@ -113,21 +121,24 @@ async function run(t) {
     const ended = await c.ended(DOT.done);
     check(!!ended, `the turn ends with "${DOT.done}" once the question is answered`, ended || await c.state().catch(() => null));
 
-    // DL1. Each row's time and figures over its name: the dot on the time line's first line, above the name.
+    // DL1. The calls' names first, no line of times over them; the answered question's time and figures over its
+    // name, its dot on that line's first line, above the name.
+    /* Ready once the question's time line is drawn and each call's box holds its times. */
+    const written = (v) => v.rows.every((r) => (r.question ? r.stamp > 0 : /\S/.test(r.stampText)));
     for (const [name, tag] of THEMES) {
       await setting('workbench.colorTheme', name);
       for (const k of SETTINGS) await setting(k, undefined);
-      const got = await settled(tag, '', (v) => v.rows.every((r) => r.stamp > 0));
+      const got = await settled(tag, '', written);
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
       dotsOn(name, got, true);
       await c.f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
       const opts = { features: ['claude-dot-line'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}", then the answered question's row "Question" with its answer ${DOT.question.options[0].label}; over each row's name a small grey line with the time and the figures. Each row's green dot is level with the grey time line over the row's name, on the middle of that line, not level with the name under it; the thin line down the left joins the three dots with a gap around each. Not: a dot level with the row's name, a dot between the two lines, or the line running through a dot.` };
+        expect: `A Claude Code conversation in ${name}. Two rows "Read ${DOT.reads[0].file.split('/').pop()}" and "Read ${DOT.reads[1].file.split('/').pop()}" with nothing over their names, then the answered question's row "Question" with its answer ${DOT.question.options[0].label} and over its name a small grey line with the time and the figures. Each Read row's green dot is level with the middle of its name; the question's green dot is level with the grey time line over its name, on the middle of that line, not level with the name under it; the thin line down the left joins the three dots with a gap around each. Not: a grey line of times over a Read row, the question's dot level with its name, a dot between two lines, or the line running through a dot.` };
       if (tag === 'dark') await shot('claude-dot-line-01-dark', opts);
       else await shot('claude-dot-line-02-light', opts);
     }
 
-    // DL2. The times off: the figures stay on the line over the calls' names, with the dots on it.
+    // DL2. The times off: the figures stay on the line over the question's name, with its dot on it.
     await setting('workbench.colorTheme', THEMES[0][0]);
     await setting('agentTower.chat.timestamps', false);
     const noTime = await settled('dark', 'timestamps', () => true);
@@ -144,19 +155,20 @@ async function run(t) {
       expect: `A Claude Code conversation in ${THEMES[0][0]} with the times and the figures turned off: the two Read rows and the answered question's row "Question", no grey time line over any of them. Each row's green dot is level with its name; the thin line down the left joins the three dots with a gap around each. Not: a dot over its name, a grey line of times or figures, or the line running through a dot.` });
     common.drewCleanly(check, await c.state().catch(() => null), 'the rows and their dots');
 
-    // DL4. With the times back on, on narrow pages: the time line wraps and each dot stays centred on its first line.
+    // DL4. With the times back on, on narrow pages: the question's time line wraps and its dot stays centred on its
+    // first line; each call's dot stays on its name's line.
     for (const k of SETTINGS) await setting(k, undefined);
     for (const px of NARROW) {
       const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
       check(Math.abs(sized.width - px) <= 2, `the chat's page is about ${px} pixels wide`, sized);
-      const narrow = await settled('dark', '', (v) => v.rows.every((r) => r.stamp > 0));
+      const narrow = await settled('dark', '', written);
       dotsOn(`${THEMES[0][0]}, ${px}px`, narrow, true);
       const wrapped = narrow.rows.filter((r) => r.stamp > r.lh * 1.5).length;
       console.log(`  note  claude-dot-line ${px}px: ${JSON.stringify(narrow.rows.map((r) => ({ name: r.name, dot: r.dot.mid, metaTop: r.metaTop, stamp: r.stamp, lh: r.lh, nameMid: r.nameMid })))}`);
       if (px === NARROW[NARROW.length - 1]) {
         check(wrapped > 0, `${THEMES[0][0]}, ${px}px: a time line wraps onto two lines or more`, narrow.rows.map((r) => ({ stamp: r.stamp, lh: r.lh, text: r.stampText })));
         await shot('claude-dot-line-04-narrow-dark', { features: ['claude-dot-line'], part: common.EDITOR,
-          expect: `A Claude Code conversation in ${THEMES[0][0]}, its page about ${px} pixels wide: the two Read rows and the answered question's row, each with a grey time line over its name that wraps onto two lines. Each row's green dot is level with the first of those grey lines, not with the second and not with the name. Not: a dot level with the second grey line or between the lines.` });
+          expect: `A Claude Code conversation in ${THEMES[0][0]}, its page about ${px} pixels wide: the two Read rows, nothing over their names and each green dot level with its name, and the answered question's row with a grey time line over its name that wraps onto two lines. The question's green dot is level with the first of those grey lines, not with the second and not with the name. Not: a grey line over a Read row, the question's dot level with the second grey line or between the lines.` });
       }
     }
   } finally {
