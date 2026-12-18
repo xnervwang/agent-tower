@@ -84,5 +84,5 @@ test('the page opens a box that shows part of its text, and the panel opens the 
     'nor one that ends a selection; a folded command\'s box opens the command (claude-command-fold.js)');
   assert.match(CSS, /\.tool-row\.opens pre \{\n\s*cursor: pointer;/);
   assert.match(PANEL, /case 'openToolPart': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool'\);/);
-  assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part\}`, text,/);
+  assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: partTitle\(item\.name, part, engine\), text, wraps: partWraps\(\{ tool: item\.name, part, text \}\), named: true \}\)/);
 });
