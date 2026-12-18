@@ -269,7 +269,7 @@ function createEngine(ctx = {}) {
      storage folders of the profiles are merged into it once, the first time the engine starts with it: the files with
      an entry per conversation are merged one entry at a time (data-merge.js), and mergeOnce copies the rest before it
      returns. Without ctx.dataDir, as in the checks, the storage folder serves.
-     ctx.storageDir stays where VS Code's own storage beside it is read from: Claude Code Plus's choices (choices.js
+     ctx.storageDir is still used to read VS Code's own storage beside it: Claude Code Plus's choices (choices.js
      plusFolderOf) and the lists the replaced extensions kept (earlier-lists.js). */
   const dataDir = ctx.dataDir || ctx.storageDir || '';
   if (ctx.dataDir && ctx.storageDir) {
@@ -277,7 +277,6 @@ function createEngine(ctx = {}) {
     mergeEntries({ to: ctx.dataDir, from: profiles, log });
     mergeOnce({ to: ctx.dataDir, from: profiles, log });
   }
-  /* How far each long transcript was read back for a rename, kept for the next start (sessions.js setOlderFile). */
   sessions.setOlderFile(dataDir ? path.join(dataDir, OLDER_FILE) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
