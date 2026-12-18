@@ -239,8 +239,8 @@ function cases({ cwd, now }) {
       { expandAll: { official: true } }, { picture: 'live-open' }] });
   liveCase('live-approval-stop', 35, 'Make the stopped folder outside the sandbox.',
     [{ items: [exec('mkdir -p /tmp/cxp-stopped', { sandbox_permissions: 'require_escalated', justification: 'Create the folder the release stages in' })] }, reply('Went on without the folder.')],
-    'cxp-stopped', { after: [{ click: { official: 'Deny', tower: 'Deny and stop the turn' } }, { wait: { official: 'Went on without the folder.', tower: 'The command was declined.' } },
-      tower('a turn stopped from its approval ends with the command declined and no reply, the approval gone', ['mkdir -p /tmp/cxp-stopped', 'The command was declined.'], ['Allow this command?', 'Went on without the folder.']),
+    'cxp-stopped', { after: [{ click: { official: 'Deny', tower: 'Deny and stop the turn' } }, { wait: { official: 'Went on without the folder.', tower: 'Interrupted' } },
+      tower('a turn stopped from its approval ends Interrupted with the command Declined and no reply, the approval gone', ['mkdir -p /tmp/cxp-stopped', 'Declined', 'Interrupted'], ['Allow this command?', 'Went on without the folder.']),
       { expandAll: { official: true } }, { picture: 'live-open' }] });
   liveCase('live-approval-patch', 22, 'Write the note outside the project.',
     [{ items: [{ type: 'custom_tool_call', call_id: 'call_live_patch', name: 'apply_patch', status: 'completed', input: '*** Begin Patch\n*** Add File: /tmp/cxp-outside/note.md\n+# A note written outside the project\n*** End Patch' }] }, reply('Wrote it.')],
