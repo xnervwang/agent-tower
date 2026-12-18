@@ -11,9 +11,9 @@
  *
  * Each row but the Bash command's says Failed at the right of its head in the pill a failed Read has, the same fill,
  * word colour and ring, and its box shows the error's words. A Glob's, a Grep's, a WebFetch's, a WebSearch's and a
- * Skill's box shows those words alone, without the call's input, their OUT label for a screen reader only, as the
- * panel's card of one does; the TodoWrite's shows its list and the words; the LSP call's keeps its input above them,
- * with both labels. The Bash command's row says its exit code instead, with no pill. In a high contrast theme, dark or
+ * Skill's box shows those words alone, without the call's input, their OUT label for a screen reader only and no rule
+ * over them, as the panel's card of one does, and so does the Read's; the TodoWrite's shows its list and, under a rule,
+ * the words; the LSP call's keeps its input above them, with both labels. The Bash command's row says its exit code instead, with no pill. In a high contrast theme, dark or
  * light, each failed row's box has its edge in the error text's colour. In Dark Modern, Light Modern, Default High
  * Contrast and Default High Contrast Light; the theme is put back as it was, and the tab and the channel setting.
  */
@@ -47,6 +47,7 @@ function readRows(names) {
       exit: shows(exit) ? exit.textContent.trim() : '',
       body: shows(body), edge: body ? getComputedStyle(body).borderTopColor : '',
       input: shows(inBox), inLabel: label(inBox), out: shows(out), outText: out ? out.textContent.replace(/\s+/g, ' ').trim() : '', outLabel: label(out),
+      outRule: out ? parseFloat(getComputedStyle(out).borderTopWidth) || 0 : 0,
       todos: shows(todos) ? todos.textContent.replace(/\s+/g, ' ').trim() : '',
     };
   });
@@ -107,9 +108,11 @@ async function run(t) {
       check(ALONE.every((n) => row(n) && !row(n).input && row(n).outLabel === 'reader'),
         `${tag}: a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box shows the words alone, no input, their OUT label for a screen reader only`,
         ALONE.map((n) => row(n) && [n, row(n).input, row(n).outLabel]));
+      check(['Read', ...ALONE].every((n) => row(n) && row(n).outRule === 0), `${tag}: no rule over the words of a box they are alone in, its own edge the only line above them`,
+        ['Read', ...ALONE].map((n) => row(n) && [n, row(n).outRule]));
       const todo = row('TodoWrite');
-      check(!!todo && todo.todos.includes('Stream large files') && todo.todos.includes('Update the docs') && !todo.input,
-        `${tag}: the failed TodoWrite's box shows its list over the words`, todo && { todos: todo.todos, input: todo.input });
+      check(!!todo && todo.todos.includes('Stream large files') && todo.todos.includes('Update the docs') && !todo.input && todo.outRule > 0,
+        `${tag}: the failed TodoWrite's box shows its list over the words, a rule between them`, todo && { todos: todo.todos, input: todo.input, rule: todo.outRule });
       const lsp = row('LSP');
       check(!!lsp && lsp.input && lsp.inLabel === 'shown' && lsp.outLabel === 'shown',
         `${tag}: the failed LSP call keeps its input above the words, with its IN and OUT`, lsp && { input: lsp.input, in: lsp.inLabel, out: lsp.outLabel });

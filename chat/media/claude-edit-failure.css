@@ -69,6 +69,12 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
 body:not([data-agent="Codex"]) .tool.ef-failed .tool-out {
   position: relative;
 }
+/* With the call's input hidden and no list above them, the words are the first thing in their box: no rule over them
+   (chat.css draws one between a box's rows, the hidden input's among them), the box's own edge alone, as the panel
+   draws a failed call's box. */
+body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out {
+  border-top: none;
+}
 body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label {
   position: absolute;
   width: 1px;

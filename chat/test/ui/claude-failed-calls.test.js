@@ -122,4 +122,7 @@ test('the result alone has no OUT label nor the panel\'s spacing when the input 
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   assert.ok(!/\.tool\.ef-failed \.tool-out > \.tool-row-label \{/.test(CSS), 'no rule hides the label of a row that shows its input');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.tool\.ef-failed > \.tool-body,/);
+  /* No rule over the words where they are the first thing in the box, the hidden input's row before them; a list above
+     them keeps it. */
+  assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out').includes('border-top: none;'));
 });
