@@ -2661,11 +2661,11 @@
           if (longer) turnOff(true);
           const has = (w) => shownEl(wordsOf[w]());
           const failed = !!model && model.dataset.cxModelState === 'failed';
-          /* While the models load and the bar's width cannot be set (`guess` 0: the page cannot adopt a style sheet, or
-             has no canvas to measure the name with), the pill's loading bar gives up its room before anything else
-             (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than most model names,
-             and the row would take a second line and drop it when the name came. Laid out for the name, or for the
-             bar's own width before the name is known (`guess`), the row keeps its usual gap (ROW_KEEP). */
+          /* While the models load, the page may be unable to set the bar's width (`guess` 0): it cannot adopt a style
+             sheet, or has no canvas to measure the name with. The pill's loading bar then gives up its room before
+             anything else (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than
+             most model names, and the row would take a second line and drop it when the name came. Laid out for the
+             name, or for the bar's own width before the name is known, the row keeps its usual gap (ROW_KEEP). */
           const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
           let fits = () => rowFits(false);
           if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
