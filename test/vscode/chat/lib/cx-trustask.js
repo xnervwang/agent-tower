@@ -145,12 +145,17 @@ async function run(t) {
     const atNew = await askedOutside(page, until);
     check(!atNew && !(await fresh.evaluate(readPage, REPLY)).card, 'and nothing asks to trust the hooks as it opens', atNew);
     if (atNew && (await dialogOf(page))) await press(page, 'Cancel');
-    /* The chat tabs of a conversation, closed. */
-    const closeChat = (x) => call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((b) => b.input instanceof vscode.TabInputCustom '
-      + '&& b.input.uri.path.split("/")[1] === arg); return vscode.window.tabGroups.close(tabs).then(() => tabs.length);', x).catch(() => 0);
-    await closeChat(made);
-    await closeChat(id);
-    check(!!(await until(async () => !(await pagesNow()).includes(id) || null, 10000)), 'the first conversation\'s tab is closed', { pages: await pagesNow() });
+    /* The conversations with a chat tab, as the window tells them from the tabs. */
+    const tabbed = () => ext('return api.test.tabConversations();').then((x) => x || [], () => []);
+    /* Closes the chat tab of conversation `x`: brought in front by its id, then closed as the editor in front. */
+    const closeChat = async (x) => {
+      await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x).catch(() => {});
+      await frameWith(page, 'body[data-agent="Codex"] #input', 10000, x);
+      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+      return until(async () => (!(await tabbed()).includes(x) && !(await pagesNow()).includes(x)) || null, 10000);
+    };
+    check(!!(await closeChat(made)), 'the new conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
+    check(!!(await closeChat(id)), 'the first conversation\'s tab is closed', { tabs: await tabbed(), pages: await pagesNow() });
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
     chat = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000, id);
     if (!check(!!chat, 'the first conversation, its tab closed, opens again by its id', { pages: await pagesNow() })) return;
