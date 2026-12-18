@@ -139,17 +139,17 @@ By default, these conversations don't appear in any section or in the results of
 
 ## What comes over from other conversation lists
 
-Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code Plus. Agent Plus and Agent Tower share the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already in the list. The first time Agent Tower lists a project's conversations, it copies the following:
+The first time Agent Tower lists a project's conversations, it copies the following:
 
 - Claude Code's own panel: archived conversations, groups, which groups were folded and which conversations the panel showed as unread.
-- Claude Code Plus: pins and title colours.
 - Codex: archived conversations, pins and sections. Sections become groups.
-- Earlier Codex Plus releases: title colours (see [What the conversation list brings over](codex.md#what-the-conversation-list-brings-over)).
 - OpenCode: archived conversations.
+
+For what comes over from the extensions Agent Tower replaces, see [What the old conversation lists bring over](migrate.md#what-the-old-conversation-lists-bring-over).
 
 Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
 
-Agent Tower writes nothing back to the earlier extensions, Claude Code, Codex or OpenCode. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces), and earlier Codex Plus releases kept their title colours there too. In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
+Agent Tower writes nothing back to Claude Code, Codex, OpenCode or the extensions it replaces. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces). In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
 
 ## Settings
 

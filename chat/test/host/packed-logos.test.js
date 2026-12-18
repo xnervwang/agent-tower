@@ -10,8 +10,9 @@
  * logoFiles, the sources' logo), and in an empty page's wordmark and the rows of its latest conversations
  * (src/ui/chat-panel.js AGENT_MARKS). A Claude Code page's wordmark is Claude Code's official one, packed beside
  * the logos (images/claude-code-wordmark.svg, chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw
- * Codex's logo in one colour of each theme, as the title bar's icons are drawn, and its Agent Tower buttons Agent
- * Tower's own icon. No drawing of Agent Tower's own for an agent is left in the package.
+ * Codex's logo in one colour of each theme, as the title bar's icons are drawn; its Agent Tower: Open button draws the
+ * figure in the middle of Agent Tower's Marketplace icon, and Open the Chat Sidebar the views' icon. No drawing of
+ * Agent Tower's own for an agent is left in the package.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -177,12 +178,27 @@ test("the editor title bar's Codex buttons draw Codex's packed logo in one colou
   }
 });
 
-test('Agent Tower: Open and Open the Chat Sidebar draw Agent Tower\'s own icon, the one of its views, in one colour of each theme', () => {
+/* The figure of images/icon.svg, the Marketplace icon, drawn again on the 16-pixel grid: the top panel with its lower
+   corners cut, the two lower panels with their inner upper corners cut, a line from each corner of the top panel's
+   foot to the lower panel below it, and the bridge between the lower panels. Every line is one pixel wide on a pixel's
+   centre and every slant is at 45 degrees, so that drawn without smoothing each line covers whole pixels. */
+const OPEN_DRAWING = '<path d="M4.5 1.5H11.5V5.5L9.5 7.5H6.5L4.5 5.5Z M1.5 9.5H4.5L6.5 11.5V14.5H1.5Z M14.5 9.5H11.5L9.5 11.5V14.5H14.5Z M6.5 7.5L4.5 9.5 M9.5 7.5L11.5 9.5 M6.5 12.5H9.5"/>';
+
+test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in one colour of each theme, not the views\' icon', () => {
+  const pkg = JSON.parse(read(REPO, 'package.json'));
+  const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.openLastConversation');
+  assert.deepEqual(cmd.icon, { light: 'chat/images/open-light.svg', dark: 'chat/images/open-dark.svg' });
+  for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {
+    assert.equal(read(IMAGES, `open-${theme}.svg`),
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${colour}" stroke-width="1" shape-rendering="crispEdges">${OPEN_DRAWING}</svg>\n`, theme);
+  }
+  assert.ok(!pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === cmd.icon.light || c.icon === cmd.icon.dark), 'no view uses the button\'s files');
+});
+
+test('Open the Chat Sidebar draws Agent Tower\'s own icon, the one of its views, in one colour of each theme', () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
-  for (const id of ['agentTower.chat.openLastConversation', 'agentTower.chat.openSidebar']) {
-    assert.deepEqual(cmd(id).icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' }, id);
-  }
+  assert.deepEqual(cmd('agentTower.chat.openSidebar').icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' });
   const own = read(REPO, 'images', 'sidebar.svg');
   assert.ok(pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === 'images/sidebar.svg'), 'images/sidebar.svg is the views\' icon');
   const drawing = /<svg\b[^>]*>([\s\S]*)<\/svg>/.exec(own)[1];

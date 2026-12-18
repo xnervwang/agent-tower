@@ -7,7 +7,7 @@
  * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>]
  *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
  *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
- *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]]
+ *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]] [--corpus <folder>]
  * CI=true node test/vscode/chat/run.js --out <dir> --vsix <Agent Tower .vsix> [--cache <folder>] [--restricted]
  *
  * The window test of Agent Tower's chat pages (chat/). Packs Agent Tower (build/pack.sh), or uses the .vsix given with
@@ -92,6 +92,12 @@
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
+ * --corpus <folder>, or AGENT_TOWER_TEST_CORPUS, gives a conversation corpus (test/vscode/lib/corpus.js): its copy is the
+ * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
+ * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
+ * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
+ * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
+ * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -151,6 +157,10 @@ const FONTS = flag('--fonts');
 const RESTRICTED = has('--restricted');
 const STEWARD_RUN = has('--steward');
 const TITLE_ORDER = has('--title-order');
+/* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
+   AGENT_TOWER_TEST_CORPUS. */
+const corpusHome = require('../lib/corpus');
+const CORPUS = corpusHome.given(args);
 const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
@@ -350,9 +360,18 @@ async function main() {
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
     home: path.join(root, 'home'), agentHome: path.join(root, 'agent-home'), codexHome: path.join(root, 'codex-home') };
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
+  /* With a corpus, its copy is the home folder, Claude Code's, Codex's and Agent Tower's folders in it, and the window
+     opens the first folder its conversations were started in. */
+  const corpus = CORPUS ? corpusHome.install(CORPUS, p.home) : null;
+  if (corpus) {
+    console.log(`  note  ${corpusHome.said(CORPUS, corpus)}`);
+    Object.assign(p, { agentHome: path.join(p.home, '.agent-tower-chat'), codexHome: path.join(p.home, '.codex') });
+    if (corpus.folders.length) p.folder = corpus.folders[0];
+    for (const d of [p.agentHome, p.codexHome, p.folder]) fs.mkdirSync(d, { recursive: true });
+  }
   fs.writeFileSync(path.join(p.folder, 'README.md'), '# Demo project\n');
   fs.writeFileSync(path.join(p.folder, 'notes.txt'), 'Some notes.\n');
-  fs.mkdirSync(path.join(p.folder, 'src'));
+  fs.mkdirSync(path.join(p.folder, 'src'), { recursive: true });
   fs.writeFileSync(path.join(p.folder, 'src', 'sum.js'), 'module.exports = (a, b) => a + b;\n');
   fs.writeFileSync(path.join(p.folder, 'codeword.txt'), 'The code word is KIWI-93.\n');
   fs.writeFileSync(path.join(p.folder, 'colours.txt'), 'Colours of the week.\nThe colour of the day is MAGENTA.\nThat is all.\n');
@@ -404,6 +423,13 @@ async function main() {
   if (real) {
     for (const k of Object.keys(env)) if (/^AWS_/.test(k)) delete env[k];
     Object.assign(env, awsHome(p.home, AWS));
+  }
+  /* A corpus's home holds every folder as a user's does, each found from HOME as when none of the variables is set; the
+     real backend's OpenCode keeps its own under <out>/xdg. */
+  if (corpus) {
+    const homes = corpusHome.envOf(p.home);
+    for (const k of homes.unset) delete env[k];
+    Object.assign(env, real ? Object.fromEntries(Object.entries(homes.set).filter(([k]) => !/^XDG_/.test(k))) : homes.set);
   }
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
@@ -964,7 +990,7 @@ async function main() {
           const reply = think && think.nextElementSibling;
           const tool = reply && reply.nextElementSibling;
           const words = reply && reply.querySelector(':scope > .md');
-          /* A reply's time comes first on its first line of words, as Claude Code Plus writes it, the reply in the middle
+          /* A reply's time comes first on its first line of words, the reply in the middle
              of its turn included. */
           const timeLine = reply && reply.querySelector(':scope > .meta');
           const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -987,8 +1013,7 @@ async function main() {
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
           "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's row's first line about 30px below the words, its dot level with the call's name; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
-           your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
-           Plus writes them. */
+           your message has its time at the start of its first line and a thinking row its time and delay. */
         const dayLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const d = u && u.querySelector(':scope > .day-line');
@@ -1000,8 +1025,8 @@ async function main() {
             timeFirst: seen(t) && !!words && t.getBoundingClientRect().left <= words.getBoundingClientRect().left + 1 && Math.abs(t.getBoundingClientRect().top - words.getBoundingClientRect().top) < 6 } : null;
         });
         check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
-          "as in the Claude Code panel's new look, no date line over the conversation's first message; as Claude Code Plus writes them, your message's time in front of its first line and a thinking row's time", dayLine);
-        /* Over each call, as Claude Code Plus writes it: its times, its delay after the message and the figures of the
+          "as in the Claude Code panel's new look, no date line over the conversation's first message; your message's time in front of its first line and a thinking row's time", dayLine);
+        /* Over each call: its times, its delay after the message and the figures of the
            reply that made it, here the usage that came after read_file. */
         const callLine = await chat.evaluate(() => {
           const r = [...document.querySelectorAll('#log .tool')].find((e) => e.querySelector('.tool-name').textContent === 'read_file');
@@ -1012,7 +1037,7 @@ async function main() {
         });
         check(!!callLine && callLine.shown && /→\d\d:\d\d:\d\d$/.test(callLine.time || '') && /^\d+s$/.test(callLine.delay || '')
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
-          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
+          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
           expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Yes (filled), 2 Yes, and don\'t ask again, 3 No with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
@@ -1810,7 +1835,7 @@ async function main() {
               const tabIcon = async (re) => (await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return re.test(i) ? i : null; }, 10000))
                 || `not ${re}: ${await iconOf((await tabOf(sessionId) || {}).label || '')}`;
               const askIcon = await tabIcon(/tab-waiting-dark-/);
-              check(/tab-waiting-dark-/.test(askIcon), "the chat tab's icon has a red dot when no turn runs and the plan has a question asked after the user's last message, as in Claude Code Plus", askIcon);
+              check(/tab-waiting-dark-/.test(askIcon), "the chat tab's icon has a red dot when no turn runs and the plan has a question asked after the user's last message", askIcon);
               /* The colours as drawn: for each bubble, how far its icon is from its state's theme colour, whether the
                  icon is grey, and its tint over the bar; how far "to decide"'s fill is from the amber of discussing, and
                  the contrast of its words. */
@@ -1935,6 +1960,19 @@ async function main() {
               await shot('04b9-plan-bar-bubble-hover', { features: ['plan bar', 'plan bar hover'],
                 expect: 'Above the plan bar, a small framed list with "1 waiting" and under it one row, a grey clock and "2 Wait for the build"; while the pointer is on the bar, the bar\'s outline is in the focus colour (the picture does not show the pointer itself).',
                 part: '#workbench\\.parts\\.editor' });
+              /* Only the list icon and Plan open the list of every open row: off the bubble onto the space between the
+                 parts the list goes, and none opens there. */
+              const listHead = () => chat.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
+              const room = await require('./lib/plan-bar-hover').roomPoint(chat);
+              if (room) await page.mouse.move(room.x, room.y);
+              const offGone = await until(async () => ((await listHead()) === null ? true : null), 3000);
+              await sleep(800);
+              const offAfter = await listHead();
+              await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
+              const onPlan = await until(async () => { const h = await listHead(); return h === '8 rows not done' ? h : null; }, 5000);
+              check(!!room && !!offGone && offAfter === null && onPlan === '8 rows not done',
+                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { room, offGone, offAfter, onPlan });
+              await chat.hover('#input');
 
               await page.mouse.move(5, 5);
               await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
@@ -2258,7 +2296,7 @@ async function main() {
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
             }
             /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages,
-               has its time at the start of its first line as Claude Code Plus writes it, so its words start at its left
+               has its time at the start of its first line, so its words start at its left
                edge and wrap under the time. */
             const pinNarrow = await chat.evaluate(() => {
               const p = document.getElementById('pinned');
@@ -3416,12 +3454,12 @@ async function main() {
       check(!!mark, "the editor title bar has Agent Tower's button that opens the chat tab used last");
       await page.mouse.move(800, 600);
       await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
-        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon (three small circles one above another on the left joined by short lines, each with a long line to its right, like a list), the same size and tone as the buttons next to it.',
+        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it, its lines as sharp as theirs, and it is not three circles beside long lines like a list.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
       await shot('07c-editor-title-mark-light', { features: ['the last conversation from the editor title bar'],
-        expect: 'The same title bar in the light theme: the Agent Tower icon is dark grey like the buttons beside it and readable on the light bar.',
+        expect: 'The same title bar in the light theme: the Agent Tower icon, the same three panels, is dark grey like the buttons beside it and readable on the light bar, its panels and the short lines between them distinct.',
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
@@ -3898,10 +3936,18 @@ async function main() {
     if (!real && step('narrow-menus')) await require('./lib/narrow-menus').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
+    /* The look settings in this workspace's settings (lib/page-parts-workspace.js). */
+    if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Two windows of one conversation host, each with its own prompt suggestions setting (lib/host-window-settings.js). */
+    if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, shot, until, second, folder: p.folder, root });
+    /* Where each key of the extension's state is kept (lib/state-stores.js), after the steps before have used the window. */
+    if (step('state-stores')) await require('./lib/state-stores').run({ check, shot, call, ext, home: p.home });
     if (!real && step('old-settings')) {
       /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
          the replaced extensions' settings in its user settings, so that Agent Tower carries them over as it first starts. */
-      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: p.folder, control: path.join(root, 'ctl-old-settings') };
+      /* A folder of its own, whose settings hold values of the old extensions' window settings (lib/old-settings.js WORKSPACE). */
+      const oldFolder = path.join(root, 'folder-old-settings');
+      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: oldFolder, control: path.join(root, 'ctl-old-settings') };
       const homes = cleanEnv(path.join(root, 'home-old-settings'), {});
       const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-old-settings'), CODEX_HOME: path.join(root, 'codex-home-old-settings'),
         ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
@@ -3909,6 +3955,8 @@ async function main() {
       const oldSettings = require('./lib/old-settings');
       const own = async () => {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        fs.mkdirSync(path.join(oldFolder, '.vscode'), { recursive: true });
+        fs.writeFileSync(path.join(oldFolder, '.vscode', 'settings.json'), `${JSON.stringify(oldSettings.WORKSPACE, null, 2)}\n`);
         const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
         /* Breadcrumbs would put this run's temporary folders in the picture of the settings file. */
@@ -3918,7 +3966,35 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
+      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json'), folder: oldFolder, home: homes.HOME });
+    }
+    if (!real && step('official-move')) {
+      /* A window of its own for lib/official-move.js, on a home, a chat home and a Codex home of its own, that first
+         starts with a stand-in of Claude Code Plus installed beside Agent Tower and uninstalls it later. */
+      const om = require('./lib/official-move');
+      const q = { exts: path.join(root, 'exts-official-move'), user: path.join(root, 'user-official-move'), folder: p.folder, control: path.join(root, 'ctl-official-move') };
+      const homes = cleanEnv(path.join(root, 'home-official-move'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-official-move'), CODEX_HOME: path.join(root, 'codex-home-official-move'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const standIn = require('./lib/tab-icons').pack(path.join(root, 'stand-ins-official-move'), om.OLD_ID, {});
+      for (const x of [vsix, standIn]) {
+        const r = code(['--install-extension', x, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${x} for the official tabs' window failed: ${r.out}`);
+      }
+      /* No Marketplace, so that VS Code puts no release of Claude Code Plus in the place of its stand-in. */
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+        'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
+      const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-official-move.log') });
+      const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+      try {
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        await om.run({ check, shot, until, sleep, window: { ...two, ext: ext2 } });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-official-move'), { recursive: true }); } catch (e) { console.log(`  note  the official tabs' window's logs were not copied: ${e.message}`); }
+        await two.close().catch(() => {});
+      }
     }
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
@@ -4586,8 +4662,8 @@ async function main() {
        untitled document, each the open file as in the Claude Code panel, its pill lit under the box and the message
        going with the engine's <ide_opened_file> naming it, on the stand-in claude program (lib/claude-open-file-kinds.js). */
     if (!real && step('claude-open-file-kinds')) await require('./lib/claude-open-file-kinds').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed, as
-       Claude Code Plus writes it on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
+    /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed,
+       on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
        between its figures 346 and 393 pixels wide, in a dark, a light and a high contrast theme, on the stand-in claude
        program (lib/claude-call-cost.js). */
     if (!real && step('claude-call-cost')) await require('./lib/claude-call-cost').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4929,10 +5005,13 @@ async function main() {
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
        gives the focus back (lib/replyimg-keys.js). */
     if (!real && step('replyimg-keys')) await require('./lib/replyimg-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* An image pasted into the message box opens larger from its thumbnail on each agent's page, Esc gives the focus back
+       to the box with the image still in it, and its × opens nothing (lib/composer-image-view.js). */
+    if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
-       it, as Codex Plus's rail on Codex's page, on the stand-in app-server (lib/cx-jumpbar.js). */
+       it, on the stand-in app-server (lib/cx-jumpbar.js). */
     if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });
     /* The header of a Claude Code conversation in a tab as the panel's new look draws it: its 28px buttons 2px apart
        with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
@@ -5263,9 +5342,9 @@ async function main() {
        with the row also in a high contrast one (lib/claude-own-cards.js). */
     if (!real && step('claude-own-cards')) await require('./lib/claude-own-cards').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Selected text in a Claude Code reply and in the message box, in the colours the panel works out from the theme; a
-       dark theme's links lightened once on a middling dark ground; the first word after the time line where Claude Code
-       Plus puts it; and Copy and Bookmark under the reply of a turn stopped while the reply was being written. On the
-       stand-in claude program (lib/claude-reply-body.js). */
+       dark theme's links lightened once on a middling dark ground; the first word after the time line; and Copy and
+       Bookmark under the reply of a turn stopped while the reply was being written. On the stand-in claude program
+       (lib/claude-reply-body.js). */
     if (!real && step('claude-reply-body')) await require('./lib/claude-reply-body').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A command's answer that the program gives as a note, both live and in a copy read from the transcript, and a
        command the transcript records, with its name in the command font. On the stand-in claude program
@@ -5528,7 +5607,7 @@ async function main() {
        lines added and removed under the question, and the change in the card's well with its lines' left edge
        (lib/cx-cx101shared7.js). */
     if (!real && step('cx-cx101shared7')) await require('./lib/cx-cx101shared7').run({ page, call, check, shot, until, sleep, frameWith });
-    /* A Claude Code reply's time line at the start of its first line, where Claude Code Plus writes its stamp: the first
+    /* A Claude Code reply's time line at the start of its first line: the first
        word of a heading or a paragraph 0.7 of the time line's font size after it, the time line in a heading's ink, and
        a heading's second line starting from the column's edge on a narrow reply (lib/claude-time-line-prefix.js). */
     if (!real && step('claude-time-line-prefix')) await require('./lib/claude-time-line-prefix').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5582,6 +5661,52 @@ async function main() {
     if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
+
+    /*
+     * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
+     * Tower's settings as a user has them (the conversation host on), as a user's VS Code with several windows:
+     * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
+     * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
+     * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
+     * with their data written by themselves, to Agent Tower, on a copy of the corpus of its own (lib/corpus-switch.js),
+     * and corpus-closed-carry looks at what came over. Without a corpus each says so and runs nothing.
+     */
+    /* A VS Code of its own named `name` on home `home` with the environment `extra` adds to this run's: its own
+       extensions, user data and control folders, Agent Tower installed unless `tower` is false and each of `install`
+       (an id, id@version or a .vsix) before it, `settings` added to the user settings, opened on `folder`. Resolves with
+       open()'s window and ext(), and `code`, the command line tool with its folders. */
+    const instance = async (name, { home = p.home, folder = p.folder, extra = {}, settings = {}, install = [], tower = true } = {}) => {
+      const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder, control: path.join(root, `ctl-${name}`) };
+      for (const dir of [q.exts, q.user, q.control, folder]) fs.mkdirSync(dir, { recursive: true });
+      const qEnv = { ...env, ...extra };
+      const tool = (argv) => code([...argv, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`], qEnv);
+      for (const x of [...install, ...(tower ? [vsix] : [])]) {
+        const r = tool(['--install-extension', x, '--force']);
+        if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed: ${r.out}`);
+      }
+      writeSettings(q.user, settings);
+      const v = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}.log`) });
+      const ext2 = (body, arg, ms) => v.call(`${CHAT} ${body}`, arg, ms);
+      if (tower) await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+      /* Its logs, every window's, go to <out>/vscode-logs-<name> as it closes. */
+      const close = async () => {
+        await v.close();
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, `vscode-logs-${name}`), { recursive: true }); } catch (e) { console.log(`  note  the logs of VS Code ${name} were not copied: ${e.message}`); }
+      };
+      return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
+    };
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix,
+      note: (what) => console.log(`  note  ${what}`) };
+    let side = null, switched = null;
+    try {
+      if (!real && step('corpus-windows')) side = await require('./lib/corpus-windows').run(corpusT);
+      if (!real && step('corpus-list-time')) await require('./lib/corpus-list-time').run({ ...corpusT, side });
+      if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
+    } finally { if (side) await side.close().catch(() => {}); }
+    try {
+      if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
+      if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
+    } finally { if (switched) await switched.close().catch(() => {}); }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

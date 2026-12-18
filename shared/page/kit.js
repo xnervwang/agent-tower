@@ -4,11 +4,9 @@
 // Source: agent-tower shared/page/kit.js; sync-shared.js copies it, so edit it there.
 
 /*
- * Helpers shared by the Claude Code Plus and Codex Plus page scripts, exported as a single object, agentTowerKit, so
- * that its names cannot collide with names already in either page. Claude Code Plus adds this file to its page script
- * as a fragment; Codex Plus puts it in front of its page script, and each patch's marker is a digest of the combined
- * script. Under Node it is also a module, for the session list Codex Plus draws in the extension host. The source is
- * ASCII and ES5, like the page scripts.
+ * Helpers shared by the page scripts, exported as a single object, agentTowerKit, so that its names cannot collide
+ * with names already in a page. Under Node it is also a module, for the scripts that require it there and their
+ * tests. The source is ASCII and ES5, like the page scripts.
  */
 var agentTowerKit = (function () {
   'use strict';

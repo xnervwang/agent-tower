@@ -7,9 +7,7 @@
  * VS Code's limit on the requests webview tabs can have in flight (src/webview-limit.js), looked at a few seconds after
  * the views start so the window is not held up, and only in a trusted window. It asks once for each new VS Code build
  * on each client or, if agentTower.webviewRequestLimit says so, raises the limit again without asking. On Linux it never
- * raises on its own: VS Code added the limit there because too many open files can crash a window. From the request
- * limit part of extension.js in vscode-claude-code-plus bb28f51, and src/request-limit.js of vscode-codex-plus,
- * which this replaces in both.
+ * raises on its own: VS Code added the limit there because too many open files can crash a window.
  *
  * Raising and putting back are the same kind of operation and run one at a time, each carrying the number of the
  * decision it belongs to. Putting back, or turning the setting off, raises that number, so a raise still waiting on the

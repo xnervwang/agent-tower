@@ -43,7 +43,7 @@ test("the pill's hover text is the panel's sentence alone, and its name the whol
   assert.match(CHAT, /if \(ML\) \{\n\s*const words = bgSum\.textContent;\n\s*bgSum\.title = ML\.pillTip\(tip\);/, 'no first line of the pill\'s own words');
   assert.match(CHAT, /rest\.dataset\.pillRest = '';/);
   assert.match(CHAT, /bgSum\.replaceChildren\(mark, line\);\n\s*bgSum\.setAttribute\('aria-label', `\$\{words\} · \$\{tip\}`\);/, 'squeezed, a screen reader still hears the whole line');
-  assert.match(CHAT, /const ML = AGENT !== 'Codex' \? window\.ClaudeMapLook \|\| null : null;/, 'not on a Codex page, which keeps Codex Plus\'s pill');
+  assert.match(CHAT, /const ML = AGENT !== 'Codex' \? window\.ClaudeMapLook \|\| null : null;/, 'not on a Codex page, which keeps its own pill');
 });
 
 test('a footer that does not fit squeezes the pill after the watch\'s mark and before its minutes, and the narrow box lifts it or squeezes it first', () => {

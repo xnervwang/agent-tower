@@ -1,8 +1,8 @@
 # Chat pages
 
-You can start and reopen conversations with OpenCode, Claude Code and Codex on the same Agent Tower chat page.
+You can start and reopen conversations with Claude Code, Codex and OpenCode on the same Agent Tower chat page.
 
-OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode. Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`.
+Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`. OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode.
 
 For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md).
 
@@ -12,9 +12,9 @@ For where Agent Tower finds each program and how to sign in, see [Claude Code](c
 
 To start a conversation with a specific agent, open the **Command Palette** and run one of these commands:
 
-- **New OpenCode Conversation**
 - **New Claude Code Conversation**
 - **New Codex Conversation in a Tab**
+- **New OpenCode Conversation**
 
 **New Conversation** picks the agent from your settings. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), the command starts that agent. If it names an OpenCode model in `provider/model` form, such as `amazon-bedrock/<model>`, and `agentTower.chat.engine` is `auto`, the command starts OpenCode. Otherwise, it uses `agentTower.chat.engine`.
 
@@ -54,7 +54,7 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
 
-Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
+Older replies can contain links in the form that the extensions Agent Tower replaces wrote; these also open from a chat page ([Old conversation links](migrate.md#old-conversation-links)).
 
 ## Open a conversation in the sidebar
 
@@ -134,7 +134,7 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
 
 The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
 
@@ -146,9 +146,9 @@ The banner stays until you select its **x**, add files again or send the message
 
 ### Finding your way in a conversation
 
-A chat tab shows the conversation title in bold on the left of its header. On the right are **Bookmarks**, the history button and **New conversation**. In the sidebar, a Claude Code or OpenCode page shows only the title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar. In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
 
-In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. The history button turns while a Codex conversation is in progress. See [Codex](codex.md).
+In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
 Under the message box, **+**, **/**, the context ring and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. In Codex, the approval mode takes the place of the permission mode.
 
@@ -168,7 +168,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
-Select the history button to see your conversations just below the header; `/history` shows the same list above the message box. The list marks conversations that are running or waiting for you. **New conversation** and `/new` start a conversation.
+`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. `/new` starts a conversation.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab.
 
@@ -269,9 +269,9 @@ The chat page doesn't load images from `http` or `https` addresses. You see a li
 
 The [work plan](work-plan.md) plugin tells the agent where to save images it wants to show you. Each conversation has its own folder:
 
-- OpenCode: `~/.agent-tower-chat/scratch/<session id>/`
 - Claude Code: `~/.claude/scratch/<project folder>/<session id>/`, where `<project folder>` is the folder under `~/.claude/projects/` that holds the conversation's transcript.
 - Codex: `$CODEX_HOME/scratch/<folder>/<session id>/`, where `<folder>` is the conversation's folder with each character other than a letter or digit replaced by `-`.
+- OpenCode: `~/.agent-tower-chat/scratch/<session id>/`
 
 The plugin gives this instruction once per conversation, and again after a compaction, only to conversations shown on a chat page.
 
@@ -279,11 +279,11 @@ The plugin gives this instruction once per conversation, and again after a compa
 
 ## Settings
 
-These settings apply to the chat pages of all three agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#settings). Settings you changed in Claude Code Plus, Codex Plus or OpenCode Agent Plus carry over as described in [Your settings](migrate.md#your-settings).
+These settings apply to the chat pages of all three agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#settings). Settings you changed in the extensions Agent Tower replaces carry over as described in [Your settings](migrate.md#your-settings).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `opencode`, `claude` or `codex`. See [Start a conversation](#start-a-conversation) |
+| `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `claude`, `codex` or `opencode`. See [Start a conversation](#start-a-conversation) |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, OpenCode asks for a model at the first message and Claude Code and Codex use their default |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
@@ -341,13 +341,13 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | Command | What it does |
 | --- | --- |
 | **New Conversation** | Starts a conversation; [Start a conversation](#start-a-conversation) says which agent |
-| **Open** (the Agent Tower button in an editor's title bar, and **Agent Tower** at the right of the status bar) | With `agentTower.chat.preferredLocation` set to `sidebar`, shows the [chat sidebar](#open-a-conversation-in-the-sidebar). Otherwise brings the chat tab you used last to the front, or starts a conversation when no chat tab is open |
-| **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation in a Tab** | Starts a conversation with that agent. Once Codex's program is found, the button with Codex's logo in an editor's title bar runs the last one, while `agentTower.chat.tabBarButton` is `tab` and **New Conversation** does not already start Codex |
+| **Open** (the Agent Tower button in an editor's title bar, three panels joined by lines as on Agent Tower's Marketplace icon, and **Agent Tower** at the right of the status bar) | With `agentTower.chat.preferredLocation` set to `sidebar`, shows the [chat sidebar](#open-a-conversation-in-the-sidebar). Otherwise brings the chat tab you used last to the front, or starts a conversation when no chat tab is open |
+| **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New OpenCode Conversation** | Starts a conversation with that agent. Once Codex's program is found, the button with Codex's logo in an editor's title bar runs **New Codex Conversation in a Tab**, while `agentTower.chat.tabBarButton` is `tab` and **New Conversation** does not already start Codex |
 | **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view other than a Codex one, while `agentTower.chat.enableNewConversationShortcut` is on; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) | Starts a conversation with the agent of the conversation in front. With a chat tab in front, Ctrl+N opens a new tab, also while the keyboard is in the Explorer or the bottom panel, as in Claude Code's panel; from the Agent Tower Chat view, it starts the conversation in the view. Ctrl+Shift+Esc always opens a new tab. With no chat tab in front it starts the agent **New Conversation** would |
 | **Open in New Window** | Starts a conversation as **New Conversation** does, in a tab moved into a VS Code window of its own |
 | **Open in Primary Editor** | Starts a conversation as **New Conversation** does, in the editor group of chat tabs or else the active one, without adding or locking a group |
 | **New Conversation in the Sidebar** (also `+` in the Agent Tower Chat view's title bar) | Starts a conversation in the [chat sidebar](#open-a-conversation-in-the-sidebar) with the agent **New Conversation** would start |
-| **Open the Chat Sidebar** (also the Agent Tower button in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Shows the chat sidebar with its conversation, and sets `agentTower.chat.preferredLocation` to `sidebar` |
+| **Open the Chat Sidebar** (also the Agent Tower button in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`, drawn as the Work plan view's icon) | Shows the chat sidebar with its conversation, and sets `agentTower.chat.preferredLocation` to `sidebar` |
 | **Close the Sidebar's Conversation** (also the close button in the Agent Tower Chat view's title bar) | Closes the conversation the sidebar shows |
 | **Session History** (also the history button in the Agent Tower Chat view's title bar) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens there |
 | **Hide Session History** (the history button while the list is open) | Closes that list |
@@ -360,7 +360,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
-| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
+| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent, listed Claude Code's first, then Codex's, then OpenCode's |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front and their state: Codex's or Claude Code's, otherwise the output of `opencode mcp list` |

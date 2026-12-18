@@ -30,7 +30,7 @@ const toOff = (d) => () => {
 };
 
 /* `conversation` is the chat tab's Conversation, `engine` the Codex engine (backend.engine('codex')) or null. `unread`,
-   when given, says which sub-agents have a reply nobody has read, as Codex Plus marks them with an envelope:
+   when given, says which sub-agents have a reply nobody has read, which the page marks with an envelope:
    { of(ids) -> the ids of those, onDidChange(fn) -> { dispose } }, Agent Tower's session list's (src/host.js
    unreadOf). Null for a conversation of another engine. */
 function codexMap({ conversation: conv, engine = null, unread = null } = {}) {

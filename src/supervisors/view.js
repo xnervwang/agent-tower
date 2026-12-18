@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors, drawn as Claude Code Plus
- * draws its own. It is about the conversation in front (the one the Work plan view shows), of any agent, or the
+ * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors.
+ * It is about the conversation in front (the one the Work plan view shows), of any agent, or the
  * supervisor chosen in the Supervisor box at its top, which offers the others that can be one once there are any: a heading
  * "Managed by <title>: N" with the two switches and Select all and Clear, then the other conversations that are open
  * (a window shows them or their agent goes on in the conversation host), those a VS Code window shows grouped by that
@@ -58,19 +58,19 @@ const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
    conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row, as Claude Code Plus's panel does. */
+   box and its session id on its row. */
 const PLACEHOLDER = 'New conversation';
 const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
-/* What a managed conversation is doing, as Claude Code Plus's Supervisor panel words it. */
+/* What a managed conversation is doing. */
 const STATE = { working: 'working', background: 'running background work', waiting: 'waiting for you' };
 const stateOf = (c) => STATE[c.activity] || (c.unseen ? 'finished, not read yet' : 'idle');
 const ENVELOPE_TEXT = 'Reply not read yet';
 /* A process's start, as the session list's hover writes it. */
 const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
-/* The hover words of the panel's controls, as Claude Code Plus's panel has them. */
+/* The hover words of the panel's controls. */
 const quoted = (name, id) => (name && name !== id ? `"${name}"` : id);
 const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it';
 function observerWhy(r) {
@@ -104,7 +104,7 @@ const windowLabel = (w) => String((w && w.name) || '').replace(/\s*\[[^\]]*\]\s*
 const agentOf = (k, c) => (c && c.label) || (keys.isClaude(k) ? 'Claude Code' : keys.labelOf(k));
 
 /*
- * What Supervisor at the top of the panel offers, as Claude Code Plus's panel does: the open conversations that can
+ * What Supervisor at the top of the panel offers: the open conversations that can
  * supervise (opts.isOpen, `supervises`) and every supervisor in the table, less a conversation another supervisor
  * manages, since it cannot be one. Supervisors first, then by when each was last active, at most MAX_SUBJECTS.
  * [{ key, name, agent, at }].
@@ -130,7 +130,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * offered there (subjectsOf), otherwise about the conversation in front. `choose` is what that box offers and which of
  * it is chosen ('' for "The conversation in front"); null, and no box, while nothing but the conversation in front
  * could be chosen and nothing is.
- * As in Claude Code Plus's panel: only the conversations open are listed (opts.isOpen, a window shows it or its agent
+ * Only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
  * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
  * the one that shows the conversation in front first, then the others by agent; in each group the ticked ones first,
@@ -204,8 +204,7 @@ function model(svc, front, opts = {}) {
       old, stoppable: !!old && canStop(c.sourceId) });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
-     Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in
-     Claude Code Plus's panel. */
+     Code conversation goes in the group of the window that shows it, another agent's in the group of its agent. */
   const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
   const frontWin = wins.find((w) => w.sessions.includes(key));
   const groups = new Map();
@@ -356,8 +355,8 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 @container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
-/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page, as Claude Code
-   Plus's Supervisor panel draws the explanations it puts on data-why. */
+/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
+   explanations the panel puts on data-why. */
 let kit = null;
 const kitScript = () => {
   if (kit === null) {
@@ -373,8 +372,8 @@ function shell(content, nonce, cspSource) {
 <script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on, as Claude
-   Code Plus's Supervisor panel shows it; a list drawn anew takes it away. */
+/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on;
+   a list drawn anew takes it away. */
 const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-sup-why', '1'],
   css: 'z-index:10;padding:6px 8px;border-radius:4px;font-size:.92em;'
     + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
@@ -513,7 +512,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
       return;
     }
     if (msg.type === 'reload') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.reloadWindow')).catch(() => {}); return; }
-    /* Stop the old process of a conversation two or more processes run, as Claude Code Plus's panel does. */
+    /* Stop the old process of a conversation two or more processes run. */
     if (msg.type === 'stopOld' && typeof msg.key === 'string') {
       const row = rows.find((r) => r.key === msg.key), p = keys.parse(msg.key);
       if (!row || !row.old || !row.stoppable || !p) return;

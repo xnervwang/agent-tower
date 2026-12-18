@@ -31,7 +31,7 @@
  * that program (background.js stopped()), and the program of the window that took it over never had them. The window
  * that lets it go writes them with recordStopped() into STOPPED_DIR of the engine's storage folder, which every window
  * of the machine shares; the follower of the window that takes the conversation up (`stoppedDir`) reads the ones of its
- * conversation (takeStopped()) as it follows it and tells them like the rest, with Claude Code Plus's wording. Both
+ * conversation (takeStopped()) as it follows it and tells them like the rest. Both
  * sides do this only while the notices are on.
  */
 const fs = require('fs');
@@ -97,7 +97,7 @@ function detachedLine(e) {
   return `- \`${cmd.length > NOTICE_COMMAND ? `${cmd.slice(0, NOTICE_COMMAND - 3)}...` : cmd}\` (${parts.join(', ')})`;
 }
 
-/* What stopped with another process of the conversation, as Claude Code Plus words it. */
+/* What stopped with another process of the conversation. */
 function stoppedPart(stops) {
   const lines = [];
   for (const s of stops) {

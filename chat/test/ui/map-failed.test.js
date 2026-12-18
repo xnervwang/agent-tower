@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Claude Code conversation's agent map in Claude Code's and Claude Code Plus's words: the pill red with "N agents
+ * A Claude Code conversation's agent map in a Claude Code page's words: the pill red with "N agents
  * failed" once a subagent failed since your last message; a background subagent's line on its call; the section notes;
  * the detached and claude -p cards; a card's hover text with its title in full; a subagent's details with its whole title.
  */
@@ -42,7 +42,7 @@ test('a background subagent says on its call what it waits for or is on', () => 
   assert.match(PAGE, /const line = AGENT === 'Claude Code' && item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
 });
 
-test("the sections' notes and the cards of detached commands and claude -p sessions, in Claude Code Plus's words", () => {
+test("the sections' notes and the cards of detached commands and claude -p sessions", () => {
   assert.match(PAGE, /pushes it back indefinitely\. Click one to read it\./);
   assert.match(PAGE, /Claude Code does not wake the conversation when one stops\. A card\\'s hover text is its whole command line\./);
   assert.match(PAGE, /Stop ends one, and what it runs, with SIGTERM\.';/);

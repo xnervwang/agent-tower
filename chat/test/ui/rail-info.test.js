@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for two sizes as Codex Plus has them: the list of your messages beside the rail is 280 pixels wide
+ * Tests for two sizes: the list of your messages beside the rail is 280 pixels wide
  * with 44 characters a row; and the information box's rows, the same for every agent.
  */
 const test = require('node:test');
@@ -43,7 +43,7 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });
 
-test('every conversation\'s information box has the rows it is given, starting with its session, as Claude Code Plus\'s does', async () => {
+test('every conversation\'s information box has the rows it is given, starting with its session', async () => {
   for (const engine of ['codex', 'claude', 'opencode']) {
     const vscode = createFakeVscode();
     const panel = createFakePanel();
@@ -62,7 +62,7 @@ test('every conversation\'s information box has the rows it is given, starting w
   }
 });
 
-test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in a box the page draws, in Codex Plus\'s words', () => {
+test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in a box the page draws', () => {
   assert.deepEqual({ ...C.CODEX_RAIL_WORDS }, { railTop: 'Top of the conversation', railPrev: 'Previous message',
     navBtn: 'Your messages in this conversation - click one to jump to it', railNext: 'Next message', railBottom: 'Bottom of the conversation' });
   assert.equal(C.RAIL_TIP_CHARS, 220);
@@ -80,7 +80,7 @@ test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in
   assert.match(CSS, /\.rail-tip \.cx-tip-main \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/);
 });
 
-test('on Codex\'s page the list of your messages leaves 12px on its left in a narrow panel, as Codex Plus\'s', () => {
+test('on Codex\'s page the list of your messages leaves 12px on its left in a narrow panel', () => {
   assert.match(CSS, /#outline \{[^}]*right: calc\(var\(--sb, 0px\) \+ 36px\);/, 'its right edge 36px in, by the rail');
   assert.match(CSS, /body\[data-agent="Codex"\] #outline \{\n\s+width: min\(280px, calc\(100% - 48px\)\);\n\}/);
 });
