@@ -155,7 +155,7 @@ test("the filter's pill opens a menu like the model popup: All, Main, a line, th
   assert.match(PAGE, /const rows = \[row\('all', 'All'\), row\('main', 'Main'\)\];\n\s*if \(subViews\.length\) rows\.push\(el\('div', 'menu-sep'\)\);/);
   assert.match(PAGE, /r\.append\(el\('span', `sub-dot\$\{dot \? ` state-\$\{dot\}` : ''\}`\)\);/);
   assert.match(PAGE, /r\.setAttribute\('role', 'menuitemradio'\);/);
-  assert.match(CSS, /#subMenu \{[^}]*position: absolute;[^}]*border-radius: 6px;[^}]*background: var\(--at-raised\);/, 'on the raised surface the model popup has too');
+  assert.match(CSS, /#subMenu, #toolsMenu \{[^}]*position: absolute;[^}]*border-radius: 6px;[^}]*background: var\(--at-raised\);/, 'on the raised surface the model popup has too, as the … button\'s menu');
   assert.match(CSS, /\.sub-dot\.state-running \{\s*background: var\(--ok\);/, 'green while it runs, as on its card');
   assert.match(CSS, /\.sub-dot\.state-failed, \.sub-dot\.state-stopped \{\s*background: var\(--fail\);/);
   assert.match(CSS, /#subBtn\.filtered \{/, 'lit while it hides anything');
@@ -293,7 +293,7 @@ test("the box's look takes every colour from the theme", () => {
     assert.ok(i >= 0, sel);
     return CSS.slice(i, CSS.indexOf('}', i) + 1);
   };
-  for (const sel of ['#ctxBox', '.ctx-bar', '.ctx-sw', '#subMenu', '.menu-sep', '.sub-dot']) assert.doesNotMatch(block(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, sel);
+  for (const sel of ['#ctxBox', '.ctx-bar', '.ctx-sw', '#subMenu, #toolsMenu', '.menu-sep', '.sub-dot']) assert.doesNotMatch(block(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, sel);
   for (let i = 0; i < 6; i++) assert.match(block(`.sw-${i}`), /background: var\(--vscode-charts-(purple|yellow|orange|green|blue|red)\);/);
   assert.match(block('#ctxBox'), /border-radius: 6px;/);
   assert.match(block('#ctxBox'), /padding: 8px 12px;/);
