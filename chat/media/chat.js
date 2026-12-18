@@ -13222,7 +13222,12 @@
       workingParts = { dots, word: el('span', 'st-word'), time: el('span', 'st-time'), tail: el('span', 'tool-clock') };
     }
     const w = workingParts;
-    if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+    if (w.dots.parentNode !== statusEl) {
+      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+      /* On a Claude Code page the word keeps the room of Claude Code's widest verb, so that the time stays put as the
+         verb changes (media/working-room.js). */
+      if (AGENT === 'Claude Code' && window.WorkingRoom) window.WorkingRoom.keep(w.word, CLAUDE_VERBS.map((v) => `${v}…`));
+    }
     put(w.word, lead);
     put(w.time, time);
     w.time.hidden = !time;

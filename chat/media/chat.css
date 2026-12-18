@@ -9301,6 +9301,18 @@ body #status.working::before {
 #status .st-word {
   font-weight: 500;
 }
+/* On a Claude Code page the word is as wide as Claude Code's widest verb (working-room.js), so that the time after it
+   stays put as the verb changes, and a longer word of the settings' is cut short there; it gives way only in a log too
+   narrow for the line. Not while a retry names its reason in its place, with the time hidden (retry-note.js). */
+body[data-agent="Claude Code"] #status:not([data-retry]) > .st-word {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  width: var(--st-word-room, auto);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 #status .st-time {
   margin-left: 6px;
   font-size: var(--small);

@@ -9,7 +9,8 @@
  *   the page          the template has the pill right after the row's spacer, before the information and sound
  *                     buttons, on every agent's page
  *   the clock         a Claude Code page puts the prompt cache's clock, and the changes button where the page has no
- *                     header, after the pill, not between the spacer and the pill
+ *                     header, after the pill and the channel picker, which it moves next to the pill, not between the
+ *                     spacer and the pill; and the agent map's pill last of the left-hand parts, next to the spacer
  *   narrow lines      where the box is narrow and the buttons go up to the model's line, the pill goes up last, after
  *                     everything else that goes up there, the selection's pill included
  * The window step claude-subview-first reads the row as the page draws it.
@@ -43,8 +44,11 @@ test('the template has the filter\'s pill right after the spacer, before the inf
   assert.ok(after.indexOf('${infoSound}') < after.indexOf('class="send-group"'), 'and the mode and the send button after them');
 });
 
-test('a Claude Code page puts the cache\'s clock after the pill that leads the right-hand buttons', () => {
-  assert.match(EXTRAS, /const lead = deps\.spacer && deps\.spacer\.nextElementSibling && deps\.spacer\.nextElementSibling\.id === 'subBtn' \? deps\.spacer\.nextElementSibling : deps\.spacer;\n\s*if \(lead && lead\.parentNode\) lead\.after\(\.\.\.below\);/);
+test('a Claude Code page puts what comes and goes on the outer side of its group, and the clock after them', () => {
+  assert.match(EXTRAS, /const mapPill = own\('#background'\);\n\s*if \(mapPill\) spacer\.before\(mapPill\);/, 'the agent map\'s pill last of the left-hand parts');
+  assert.match(EXTRAS, /let lead = spacer && spacer\.nextElementSibling && spacer\.nextElementSibling\.id === 'subBtn' \? spacer\.nextElementSibling : spacer;/, 'after the filter\'s pill');
+  assert.match(EXTRAS, /const channelPick = own\('\.channel-pick'\);\n\s*if \(channelPick && lead\) \{ lead\.after\(channelPick\); lead = channelPick; \}/, 'the channel picker next to it');
+  assert.match(EXTRAS, /if \(lead\) lead\.after\(\.\.\.below\);/, 'the changes button and the clock after them');
   assert.doesNotMatch(EXTRAS, /deps\.spacer\.after\(/, 'never between the spacer and the pill');
 });
 
