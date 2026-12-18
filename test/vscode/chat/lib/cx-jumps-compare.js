@@ -36,7 +36,6 @@ const compare = require('./cx-compare');
 const STEP = 'cx-jumps-compare';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDES = Object.freeze({ official: 'official', tower: 'tower' });
-/* The last words of the model's turn. */
 const END = 'done-final.';
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 
@@ -71,9 +70,9 @@ function outputsIn(body) {
   } catch (_) { return 0; }
 }
 /*
- * The model's answer to each request of one turn, as Codex's Responses stream: the first with thinking in two parts,
- * a few words and a command that runs two seconds; the next four a quick command each; the last a long reply, streamed
- * in sixty pieces 40ms apart, ending in END. Each piece is its own event.
+ * The model's answer to each request of one turn, as Codex's Responses stream. The first answer has thinking in two
+ * parts, a few words and a command that runs two seconds; each of the next four is a quick command; the last is a long
+ * reply, streamed in sixty pieces 40ms apart and ending in END. Each piece is its own event.
  */
 function turnReply({ ask = false } = {}) {
   return {
@@ -148,7 +147,7 @@ async function run(t) {
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const tally = [];
   const keepIt = (side, name, got) => { if (got) fs.writeFileSync(path.join(keep, `${side}-${name}.json`), JSON.stringify(got)); };
-  /* Logs the jumps of `got` and adds a line to the tally. */
+  /* Logs each jump in `got` as a note and adds a line to the tally. */
   const report = (side, name, got) => {
     keepIt(side, name, got);
     if (!got) { tally.push({ side, name, read: false }); return; }
