@@ -26,7 +26,8 @@
  *              panel's empty state, its words 24px over and under, a hairline 12px down and the link 12px under it, a
  *              run of its own words
  *
- * Lengths within half a pixel; colours a channel off by one at most. The side bar's width, the theme, the engine for
+ * Lengths within half a pixel, the @ list's row ends within a screen pixel where that is more than a page pixel
+ * (screen-px.js); colours a channel off by one at most. The side bar's width, the theme, the engine for
  * new conversations and the channel setting are put back as they were.
  */
 const fs = require('fs');
@@ -35,6 +36,8 @@ const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { sideLeftAsFound } = require('./editor-room');
+const SP = require('./screen-px');
+let PX = 1;
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -205,6 +208,7 @@ const isOnePx = (w) => near(w, 1);
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
+  PX = await SP.screenPx(page);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
@@ -359,17 +363,19 @@ async function run(t) {
     await page.keyboard.press('Escape');
     await until(async () => !(await f.evaluate(readMenus)).modelMenu || null, 5000, 100);
 
-    // PF2. The @ list's rows: 5px from its edge while it does not scroll, up to its bar while it does.
+    // PF2. The @ list's rows: 5px from its edge while it does not scroll, up to its bar while it does. The list's edge
+    // comes from its whole-pixel client box, so it is good to a screen pixel where that is more than a page pixel.
+    const edgeNear = (a, b) => SP.near(a, b, PX);
     await f.fill('#input', '@pf-');
     const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && x.rows.length === FILES.length ? x : null; }, 20000, 200);
     if (check(!!at, `"@pf-" lists the ${FILES.length} files made for the step`, await f.evaluate(readAt))) {
-      check(!at.scrolls && at.rows.every((r) => near(at.edge - r.right, 5)), 'while the list does not scroll, each row ends 5px from its right edge', at);
+      check(!at.scrolls && at.rows.every((r) => edgeNear(at.edge - r.right, 5)), 'while the list does not scroll, each row ends 5px from its right edge', at);
       /* The list held shorter than its rows, as in a short view. */
       await f.evaluate(() => { document.getElementById('menu').style.maxHeight = '60px'; });
       const low = await until(async () => { const x = await f.evaluate(readAt); return x.scrolls ? x : null; }, 5000, 100);
       if (check(!!low && low.bar > 0, 'held lower than its rows, the list scrolls and shows its bar', low || await f.evaluate(readAt))) {
         /* The list's rows take its scrolling a frame after its layout, as a scroll-state query is answered. */
-        const ran = await until(async () => { const x = await f.evaluate(readAt); return x.rows.every((r) => near(x.edge - r.right, 0)) ? x : null; }, 3000, 100);
+        const ran = await until(async () => { const x = await f.evaluate(readAt); return x.rows.every((r) => edgeNear(x.edge - r.right, 0)) ? x : null; }, 3000, 100);
         check(!!ran, 'while it scrolls, each row runs up to its bar', ran || await f.evaluate(readAt));
         await pointerAway(page, f, until);
         await shot('claude-popup-fit-02-at-scrolls', { features: ['claude-popup-fit'], part: SIDE,
