@@ -75,8 +75,7 @@ function writeTranscript(cwd, n, { background = false, renamed = false } = {}) {
   return size;
 }
 
-/* Counts the engine's reads under the Claude Code folder; it reads with the synchronous calls, so only those are
-   wrapped. */
+/* Counts the engine's reads under the Claude Code folder. */
 function countReads() {
   const got = { bytes: 0, opens: 0, reads: 0 };
   const mine = new Set();

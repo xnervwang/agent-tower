@@ -7,9 +7,9 @@
  * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view
  * keeps of them: the output of a command typed in a message (src/engines/claude/history.js, mapper.js localCommandOf,
  * view-model.js, media/agent-own.js otherStyle); a todo list, a wake-up, a scheduled job and an MCP call's result in
- * JSON (media/claude-call-says.js); a call auto mode refused (media/claude-extras.js blockOf, media/focus-view.js); a
- * stopped command's run on Focus view's line; and when a background task the previous session left running ended
- * (history.js, view-model.js). The transcripts are shaped as Claude Code writes them; every word and id is made up.
+ * JSON (media/claude-call-says.js); a call auto mode refused (media/claude-extras.js blockOf, media/focus-view.js); and
+ * a stopped command's run on Focus view's line. The transcripts are shaped as Claude Code writes them; every word and
+ * id is made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -99,7 +99,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
     input: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.', reason: 'waiting for the slow test' }) });
   assert.deepEqual(wake('Next wakeup scheduled for 09:13:00 (in 600s).'), { name: 'Schedule wakeup', summary: 'waiting for the slow test', end: '10m · until 09:13',
     fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false, delay: '' }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
-  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'one that does not opens on its fields and result');
+  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'a result without the time opens on its fields and result');
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
   const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result, input: JSON.stringify(input) });

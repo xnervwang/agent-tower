@@ -72,7 +72,6 @@ test('in a high contrast theme the context ring\'s arc and a running row\'s mark
   const mark = (k) => of(RUNNING, `body.${k}${CC}`)['--cc-working-mark'];
   assert.equal(mark('vscode-high-contrast'), MARK.dark);
   assert.equal(mark('vscode-high-contrast-light'), MARK.light);
-  /* chat.css sets --cc-mark only outside a high contrast theme, so these two sheets write the colour out. */
   const sets = CHAT.filter((r) => r.decl['--cc-mark']).map((r) => r.selector);
   assert.deepEqual(sets, [`body${CC}:not(.vscode-high-contrast)`], sets.join(' | '));
 });
