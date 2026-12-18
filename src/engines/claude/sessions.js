@@ -58,8 +58,9 @@
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
  * that a turn still at work does not count as answered before it ends, in the last turn that did not end with a quiet
- * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only
- * is read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of any kind.
+ * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only,
+ * and one that holds no whole message, are read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of
+ * any kind.
  */
 const fs = require('fs');
 const os = require('os');
@@ -633,23 +634,33 @@ function summarize(file) {
       if (isTyped(r) && !first) first = promptOf(r);
       if (isUsers(r)) headTyped = timeOf(r) || headTyped;
     }
-    const tailLen = Math.min(size, TAIL_BYTES);
-    const tail = read(size - tailLen, tailLen).split('\n');
-    if (tailLen < size) tail.shift();
-    for (let i = tail.length - 1; i >= 0; i--) {
-      const l = tail[i];
-      if (!l || l[0] !== '{') continue;
-      if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
-      if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
-      const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
-      if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
-        const r = parse(l);
-        if (!isMessage(r)) continue;
-        messages = true;
-        if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
-        if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
-        if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
+    const tailOf = (len) => { const lines = read(size - len, len).split('\n'); if (len < size) lines.shift(); return lines; };
+    const scan = (lines) => {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const l = lines[i];
+        if (!l || l[0] !== '{') continue;
+        if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
+        if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
+        const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
+        if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
+          const r = parse(l);
+          if (!isMessage(r)) continue;
+          messages = true;
+          if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
+          if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
+          if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
+        }
       }
+    };
+    let tailLen = Math.min(size, TAIL_BYTES);
+    let tail = tailOf(tailLen);
+    scan(tail);
+    /* A tail that holds no whole message, as when the last one carries a large image, is read again at LONG_TAIL_BYTES,
+       as Claude Code Plus read it. */
+    if (!out.lastActiveAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
+      tailLen = Math.min(size, LONG_TAIL_BYTES);
+      tail = tailOf(tailLen);
+      scan(tail);
     }
     if (!messages) return null;
     /* The last reply the page shows: a turn that ended quietly is passed over, and a tail of such turns only, which has
