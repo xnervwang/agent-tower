@@ -47,6 +47,10 @@
  *              ('conversations' { rev, list, self }); a click opens one
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
+ *   marks      each conversation's bookmarks as this machine keeps them (src/host/bookmark-store.js): get(id) gives
+ *              them named by their replies' messages (src/ui/kept-marks.js), null before any were kept, and set(id,
+ *              marks, panel) keeps them and gives them to that conversation's other pages (postKeptMarks). Without it a
+ *              page keeps its bookmarks in its own saved state alone
  *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle, sub }): focus(id) is whether
  *              conversation `id` shows Focus view, which the page's Focus button turns for that conversation alone through
  *              setFocus(on, id, panel) ('setFocusView'); its optional sub(id) is the line its subagent filter shows,
@@ -209,6 +213,7 @@ const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
+const keptMarks = require('./kept-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -926,6 +931,7 @@ class ChatPanel {
     this.links = opts.links && typeof opts.links.current === 'function' ? opts.links : null;
     this.beforeSend = typeof opts.beforeSend === 'function' ? opts.beforeSend : null;
     this.view = opts.view && typeof opts.view.focus === 'function' ? opts.view : null;
+    this.marks = opts.marks && typeof opts.marks.get === 'function' && typeof opts.marks.set === 'function' ? opts.marks : null;
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
     this.visibleModels = typeof opts.visibleModels === 'function' ? opts.visibleModels : null;
     this.composer = typeof opts.composer === 'function' ? opts.composer : null;
@@ -1593,6 +1599,34 @@ ${files.scripts}
     return [...forkMarks.named(this.state.items, [...new Set([...this.pageMarks, ...this.sentMarks])]), ...(this.heldMarks || [])];
   }
 
+  /* Keeps the page's bookmarks as the conversation's (opts.marks), with those its view does not show yet. */
+  keepMarks() {
+    if (!this.marks || this.disposed) return;
+    const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+    if (!id) return;
+    try { this.marks.set(id, [...keptMarks.name(this.state.items, this.pageMarks), ...(this.heldMarks || [])], this); } catch (_) { /* not kept */ }
+  }
+
+  /* The conversation's bookmarks as this machine keeps them (opts.marks), `kept` or read anew, in place of the page's
+     own: the ids of those its view shows ('marks' { all }), the rest held until it shows them (postHeldMarks). With none
+     kept yet the page's own become the conversation's. */
+  postKeptMarks(kept) {
+    if (!this.marks || !this.ready || this.disposed) return;
+    const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+    if (!id) return;
+    let marks = kept;
+    if (marks === undefined) { try { marks = this.marks.get(id); } catch (_) { marks = null; } }
+    if (!Array.isArray(marks)) {
+      if (keptMarks.name(this.state.items, this.pageMarks).length) this.keepMarks();
+      return;
+    }
+    const { ids, left } = keptMarks.place(this.state.items, marks);
+    this.pageMarks = ids;
+    this.sentMarks = [];
+    this.heldMarks = left.length ? left : null;
+    this.post({ type: 'marks', all: ids });
+  }
+
   /* Gives the page of a copy the bookmarks it took over (fork-marks.js) whose replies its view now shows. */
   postHeldMarks() {
     if (!this.heldMarks || !this.ready || this.disposed) return;
@@ -1963,6 +1997,7 @@ ${files.scripts}
     this.postMap();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
+    this.postKeptMarks();
     this.postHeldMarks();
   }
 
@@ -2791,6 +2826,7 @@ ${files.scripts}
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
         this.sentMarks = [];
+        this.keepMarks();
         break;
       case 'held':
         this.held = msg.on === true;

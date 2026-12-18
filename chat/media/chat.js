@@ -20,7 +20,7 @@
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
- *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
+ *               pin, toggle, sub }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
  *               host's `now`.
@@ -7599,8 +7599,8 @@
     if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
   }
 
-  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the page's
-     saved state keeps the bookmarks. A page with a header lists them in its Bookmarks panel, which Bookmarks at the
+  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the extension
+     keeps the bookmarks with the conversation, and the page's saved state a copy of those it shows ('marks'). A page with a header lists them in its Bookmarks panel, which Bookmarks at the
      right end of the header opens; a Codex page in the sidebar has none, so it lists them with your messages. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
   /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
@@ -14709,7 +14709,21 @@
     documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
     renderAttachments();
     sayToReader(`Attached ${C.PASTE_NAME}`);
+    saveDraftSoon();
     return true;
+  }
+  /* The draft keeps its Pasted text cards (saveDraft's `pastes`), as Claude Code's panel keeps a draft's long pastes: one
+     taken off with its × is saved without, and those a draft kept come back as cards when the page loads again. Its
+     images and files are not kept, as on that panel. */
+  attachEl.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button[data-remove^="doc:"]')) saveDraftSoon(); });
+  function restorePastes(list) {
+    const enc = new TextEncoder();
+    const texts = (Array.isArray(list) ? list : []).filter((t) => typeof t === 'string' && t).slice(0, 20);
+    for (const text of texts) {
+      const utf8 = enc.encode(text);
+      documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    }
+    if (texts.length) renderAttachments();
   }
   /* The base64 of `bytes`, a Uint8Array, a run at a time. */
   function base64Of(bytes) {
@@ -15601,7 +15615,8 @@
     draftTimer = 0;
     paintMarks();
     tellHeld();
-    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '' });
+    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '',
+      pastes: documents.filter((d) => d.pasted && typeof d.text === 'string').map((d) => d.text).slice(0, 20) });
     /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
     api.postMessage({ type: 'draftKept', text: input.value });
   }
@@ -16726,10 +16741,18 @@
       placeholder();
       renderAttachments();
     } else if (m.type === 'marks') {
-      /* The bookmarks a copy's replies had in the conversation it was made of (src/ui/fork-marks.js). */
-      for (const id of Array.isArray(m.add) ? m.add : []) if (typeof id === 'string') marked.add(id);
-      keep({ bookmarks: [...marked].slice(-200) });
-      api.postMessage({ type: 'bookmarks', ids: [...marked] });
+      /* `all`: the conversation's bookmarks that this view shows, as this machine keeps them for every tab, the sidebar
+         and every window (chat/src/host/bookmark-store.js), in place of the page's own; the extension has them, so they
+         are not sent back. `add`: those a copy's replies had in the conversation it was made of (src/ui/fork-marks.js),
+         or kept ones whose replies the view shows now. */
+      if (Array.isArray(m.all)) {
+        marked = new Set(m.all.filter((id) => typeof id === 'string').slice(-200));
+        keep({ bookmarks: [...marked] });
+      } else {
+        for (const id of Array.isArray(m.add) ? m.add : []) if (typeof id === 'string') marked.add(id);
+        keep({ bookmarks: [...marked].slice(-200) });
+        api.postMessage({ type: 'bookmarks', ids: [...marked] });
+      }
       for (const e of nodes.values()) if (e.markBtn) paintMark(e);
       renderSide();
     } else if (m.type === 'note') {
@@ -17044,6 +17067,7 @@
   if (saved && typeof saved.draft === 'string' && (!saved.draftOf || saved.draftOf === (document.body.dataset.conversation || ''))) {
     input.value = saved.draft;
     if (typeof saved.heldLine === 'string') heldLine = saved.heldLine;
+    restorePastes(saved.pastes);
   }
   tellHeld();
   paintSend();

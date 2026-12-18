@@ -126,6 +126,7 @@ const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
 const { createUnseenRecord } = require('./src/host/unseen-record');
 const { createViewRecord } = require('./src/host/view-record');
+const { createBookmarkStore } = require('./src/host/bookmark-store');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -867,6 +868,19 @@ function start(context, log, gate, channel, core) {
      from) and setSub(view, id, from) keep them for conversation `id` and show them on that conversation's other pages,
      all but `from`, the page that changed them. */
   const viewRecord = createViewRecord({ memo });
+  /* Each conversation's bookmarks, kept for every tab, the sidebar and every window as Claude Code's panel keeps its
+     own (src/host/bookmark-store.js); set() gives them to that conversation's other pages. */
+  const bookmarkStore = createBookmarkStore({ dir: path.join(context.globalStorageUri.fsPath, 'session-bookmarks'), log });
+  const bookmarks = {
+    get: (id) => bookmarkStore.get(id),
+    set: (id, list, from) => {
+      if (JSON.stringify(bookmarkStore.get(id)) === JSON.stringify(list)) return true;
+      if (!bookmarkStore.set(id, list)) return false;
+      const kept = bookmarkStore.get(id);
+      for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postKeptMarks(kept);
+      return true;
+    },
+  };
   const showElsewhere = (id, from) => { for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postView(); };
   const view = {
     focus: (id) => {
@@ -1211,6 +1225,7 @@ function start(context, log, gate, channel, core) {
       info: () => infoRows(entry.id),
       sound,
       view,
+      marks: bookmarks,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
       /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
@@ -1341,6 +1356,7 @@ function start(context, log, gate, channel, core) {
       supervisor,
       foldLines,
       view,
+      marks: bookmarks,
       log,
       vscode,
     }),
@@ -2854,13 +2870,14 @@ function start(context, log, gate, channel, core) {
     interrupted.forget(id);
     unsent.forget(id);
     viewRecord.drop(id);
+    bookmarkStore.drop(id);
     try {
       if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
   /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
-  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); viewRecord.drop(id); nudge(); };
+  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); viewRecord.drop(id); bookmarkStore.drop(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
@@ -3853,7 +3870,7 @@ function start(context, log, gate, channel, core) {
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
         /* A conversation deleted from the list, with the sub-agents deleted with it: how they were looked at goes too. */
-        dropped: (ids) => viewRecord.drop(ids),
+        dropped: (ids) => { viewRecord.drop(ids); bookmarkStore.drop(ids); },
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
