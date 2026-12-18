@@ -99,7 +99,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
     input: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.', reason: 'waiting for the slow test' }) });
   assert.deepEqual(wake('Next wakeup scheduled for 09:13:00 (in 600s).'), { name: 'Schedule wakeup', summary: 'waiting for the slow test', end: '10m · until 09:13',
     fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false, delay: '' }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
-  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'a result without the time opens on its fields and result');
+  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true]);
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
   const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result, input: JSON.stringify(input) });
@@ -134,7 +134,7 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
     said(4, [{ type: 'text', text: 'I will not deploy.' }])]);
   const call = view(evs).items.find((it) => it.kind === 'tool');
   assert.equal(call.refusedBy, 'auto_mode');
-  assert.equal(X.blockOf(call), 'Permission for this action has been denied. Reason: not asked for.', 'the transcript\'s refusal with other words shows them');
+  assert.equal(X.blockOf(call), 'Permission for this action has been denied. Reason: not asked for.', 'a refusal the transcript marks as auto mode shows its own words');
   assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'Exit code 1' }), null, 'an ordinary failure is not a refusal');
   const blocked = (it) => !!X.blockOf(it);
   const calls = [{ id: 'a', name: 'Bash', state: 'error', result: 'Exit code 2' }, { ...call, id: 'b' }, { id: 'c', name: 'Bash', state: 'done' }];
