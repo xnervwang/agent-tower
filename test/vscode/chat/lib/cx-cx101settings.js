@@ -175,11 +175,11 @@ function askEvents(at, { answered = false } = {}) {
 
 const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
-/* In the page: each call's row in the log, its head's parts, the lines its words (`.tool-summary`) are drawn on and
-   the room the row leaves them: from where the words start to the head's inner right edge, less the gap before each
-   part laid out after them (one with no words, say an empty state, still has its gap) and the width of each of those
-   that is shown. A part laid out but not shown (a visibility: hidden button) counts no width, so a hidden part that
-   still takes up space leaves the words narrower than this room. */
+/* In the page: each call's row in the log and the room it leaves its words (`.tool-summary`): from where the words
+   start to the head's inner right edge, less the gap before each part laid out after them (one with no words, say an
+   empty state, still has its gap) and the width of each of those that is shown. A part laid out but not shown (a
+   visibility: hidden button) counts no width, so a hidden part that still takes up space leaves the words narrower
+   than this room. */
 function readCallRows() {
   const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, width: Math.round(r.width * 10) / 10 }; };
   const drawn = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -253,15 +253,13 @@ function readCallRows() {
   });
 }
 const rowRoomy = (r) => !!r && r.wordsWhole && r.summary.width >= Math.min(r.textWidth, r.room) - 1 && r.overlaps.length === 0;
-/* The command held back behind the question. */
 const COMMAND = 'touch report.md';
 const rowOf = (rows, words) => (Array.isArray(rows) ? rows.find((r) => r.words === words) || null : null);
 const commandRow = (rows) => rowOf(rows, COMMAND);
 /* Copy command shown on a row under the pointer: all of it in the row's head, nothing over its middle, and crossing
    neither the state's words, the arrow nor the exit code. */
 const copyClear = (r) => !!r && !!r.copy && r.copy.own && r.copy.inside && r.copy.crosses.length === 0;
-/* The rows of other calls read on a narrow page: a read, a search, a command that printed nothing, a long one and one
-   that failed, by their words. */
+/* The other calls read on a narrow page, each as [what it is, the words its row shows]. */
 const LONG = 'python3 scripts/build_monthly_report.py --month 2024-03 --out report.md';
 const FAILED = 'ls missing-report-folder';
 const CALL_ROWS = [['read', 'monthly-report.md'], ['search', 'for quarterly_total in src/reports'], ['command that printed nothing', COMMAND], ['long command', LONG], ['failed command', FAILED]];
