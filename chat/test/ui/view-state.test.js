@@ -76,3 +76,16 @@ test('the page reads and saves those parts for the conversation its body names',
     assert.ok(at > 0 && at < html.indexOf('/chat.js"'), 'the page loads view-state.js before chat.js');
   } finally { chat.dispose(); }
 });
+
+test('a Codex page keeps the place its log was read at with its conversation, the other agents\' pages none', () => {
+  const place = { id: 'i12', offset: 40, words: 'Earlier answer' };
+  let s = V.put({}, 'a', { reading: place }, 'Codex');
+  s = V.put(s, 'b', { reading: { id: 'i3', offset: 0, words: 'Other' } }, 'Codex');
+  assert.deepEqual(V.own(s, 'a', 'Codex'), { reading: place }, 'shown again in the sidebar, the conversation has its own place');
+  assert.deepEqual(V.own(s, 'b', 'Codex').reading.id, 'i3', 'and the other one its own');
+  s = V.put(s, 'a', { reading: null }, 'Codex');
+  assert.deepEqual(V.own(s, 'a', 'Codex'), { reading: null }, 'at the log\'s end it keeps no row');
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    assert.deepEqual(V.own(V.put({}, 'a', { reading: place }, agent), 'a', agent), {}, `a ${agent} page keeps no place`);
+  }
+});

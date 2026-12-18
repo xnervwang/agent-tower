@@ -2057,7 +2057,6 @@
           "enum": ["queue", "steer", "interrupt"],
           "enumDescriptions": ["A message sent while Codex works waits in Codex's queue until the turn ends.", "A message sent while Codex works joins the turn in progress.", "The same as steer, as Codex's own page reads this value."],
           "default": "queue",
-          "scope": "application",
           "markdownDescription": "Follow-up behavior: what a message you send to a Codex conversation while its turn runs does. Ctrl+Enter (Cmd+Enter on macOS), or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one for that message."
         },
         "agentTower.chat.codex.conversationDetailMode": {
@@ -2068,12 +2067,16 @@
           "scope": "application",
           "markdownDescription": "How much turn detail Codex shows in a Codex conversation's log."
         },
+        "agentTower.chat.codex.contextMeter": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. Changes take effect at once."
+        },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
           "enum": ["inline", "detached"],
           "enumDescriptions": ["Run /review in the current conversation when Codex can.", "Run /review in a review conversation of its own, opened in a tab."],
           "default": "inline",
-          "scope": "application",
           "markdownDescription": "Start /review in the current chat when possible or launch a separate review chat."
         },
         "agentTower.chat.codex.wakeUps": {

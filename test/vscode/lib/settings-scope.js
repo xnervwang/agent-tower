@@ -26,9 +26,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.codex.contextWindow',
   'agentTower.chat.codex.skillsListBudget',
   'agentTower.chat.codex.disabledSkills',
-  'agentTower.chat.codex.followUpQueueMode',
   'agentTower.chat.codex.conversationDetailMode',
-  'agentTower.chat.codex.reviewDelivery',
   'agentTower.chat.codex.wakeUps',
   'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices',
@@ -59,6 +57,9 @@ const MACHINE = Object.freeze([
   'agentTower.chat.codex.channels',
 ]);
 const WINDOW = Object.freeze([
+  /* As Codex's own chatgpt.followUpQueueMode and chatgpt.reviewDelivery, which a workspace can set. */
+  'agentTower.chat.codex.followUpQueueMode',
+  'agentTower.chat.codex.reviewDelivery',
   'agentTower.workPlanView',
   'agentTower.conversationsView',
   'agentTower.notifications.enabled',
@@ -96,6 +97,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.userMessageEdge',
   'agentTower.chat.infoButton',
   'agentTower.chat.contextMeter',
+  'agentTower.chat.codex.contextMeter',
   'agentTower.chat.contextShare',
   'agentTower.chat.cost',
   'agentTower.chat.modelName',

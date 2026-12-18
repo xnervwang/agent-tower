@@ -72,6 +72,8 @@ const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
+const { codexContextMeter } = require('./src/host/codex-settings-panel');
+const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -600,6 +602,7 @@ function start(context, log, gate, channel, core) {
   /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
+  const codexPrompts = createPromptHistory({ memo: context.globalState });
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
@@ -677,6 +680,9 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
+      /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
+         a new Codex conversation's page (src/host/codex-prompt-history.js). */
+      if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {
@@ -932,7 +938,11 @@ function start(context, log, gate, channel, core) {
     },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
-    partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
+    /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings-panel.js codexContextMeter). */
+    partsOff: (engine) => {
+      const c = vscode.workspace.getConfiguration(brand.prefix);
+      return PAGE_PARTS.filter((k) => (k === 'contextMeter' && engine === 'codex' ? !codexContextMeter(c) : c.get(k, true) === false));
+    },
     /* The words of the working line for a conversation of `engine` (agentTower.chat.spinnerVerbs). */
     workingVerbs: (engine) => {
       const verbs = require('./src/host/working-verbs');
@@ -950,6 +960,8 @@ function start(context, log, gate, channel, core) {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
     else if ([...PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    /* Codex pages' own context meter (src/host/codex-settings-panel.js codexContextMeter). */
+    else if (e.affectsConfiguration(`${brand.prefix}.codex.contextMeter`)) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);
