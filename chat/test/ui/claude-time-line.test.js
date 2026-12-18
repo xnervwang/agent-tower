@@ -60,13 +60,14 @@ test('metaRow puts the time in a stamp of its own only when asked to on a Claude
 test('claude-time-line.css lays the stamp out as Claude Code Plus writes it, after chat.css, on a Claude Code page', () => {
   assert.ok(at('claude-time-line.css') > at('chat.css'), 'after chat.css');
   const CC = 'body[data-agent="Claude Code"]';
-  const reply = `${CC} .msg.reply.tl > .meta`;
-  assert.equal(value(LINE, reply, 'float'), 'left', 'a reply\'s first on its first line, in a narrow log too');
-  assert.equal(value(LINE, reply, 'height'), 'auto', 'as high as its line, more where it wraps');
-  assert.equal(value(LINE, reply, 'margin'), 'var(--meta-drop, 0px) 0 0 0', 'down onto a heading\'s baseline as before, no gap of its own');
-  assert.equal(value(LINE, reply, 'line-height'), '1.5', 'a line of the reply\'s words');
-  assert.equal(value(LINE, `${CC} .tool.tl > .meta`, 'line-height'), '1.5', 'a call\'s too');
-  const stamp = `${CC} :is(.msg.reply, .tool).tl > .meta > .stamp`;
+  const text = LINE.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/\.msg\.reply\.tl > \.meta \{/.test(text) && !/--meta-drop|--meta-line/.test(text),
+    'a reply\'s time line is a line under its words, laid out by chat.css and claude-reply-room.css, not floated before them');
+  assert.equal(value(LINE, `${CC} .tool.tl > .meta`, 'line-height'), '1.5', 'a call\'s line');
+  const remark = `${CC} .msg.reply.tl.remark > .meta`;
+  assert.equal(value(LINE, remark, 'float'), 'left', 'a remark\'s first on its first line, in a narrow log too');
+  assert.equal(value(LINE, remark, 'height'), 'auto', 'as high as its line, more where it wraps');
+  const stamp = `${CC} :is(.reply.remark, .tool.tl).tl > .meta > .stamp`;
   assert.equal(value(LINE, stamp, 'display'), 'inline-block');
   assert.equal(value(LINE, stamp, 'vertical-align'), 'baseline');
   assert.equal(value(LINE, stamp, 'margin-inline-end'), '0.7em', 'the words after it 0.7 of its type away');

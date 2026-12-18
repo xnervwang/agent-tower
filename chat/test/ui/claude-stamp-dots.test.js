@@ -17,7 +17,7 @@ const path = require('path');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const LINE = fs.readFileSync(path.join(MEDIA, 'claude-time-line.css'), 'utf8');
-const ROW = 'body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp';
+const ROW = 'body[data-agent="Claude Code"] :is(.reply.remark, .tool.tl).tl > .meta > .stamp';
 
 function rules(css) {
   const out = [];
