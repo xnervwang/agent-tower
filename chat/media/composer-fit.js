@@ -37,12 +37,12 @@
  * than on one of its own (#tools data-map-up, which codex-chrome.css draws; without it the pill has a line of its own
  * under the buttons). It is read again from where it is without the mark, each time; and it stays up only where it lands
  * on that line with the model's name cut short no more than before and its own words whole. A pill there only for the
- * commands the running turn runs (#background data-turn-only, chat.js) that does not go up is left out of the row
- * (#tools data-map-off) rather than given a line of its own: it comes and goes with each of those commands, and a line
- * of its own would lift the buttons as each starts and drop them as it ends. A pill the host's map has of its own whose
- * words the running turn's commands make longer (its summary's .cx-pill-own, chat.js) is placed with its words without
- * them (#tools data-turn-off), and keeps its longer words only where they land where those did, whole. In a wider box
- * codex-chrome.js keeps the same marks.
+ * running turn's commands (#background data-turn-only, chat.js) that does not go up is left out of the row (#tools
+ * data-map-off) rather than given a line of its own: it comes and goes with each of those commands, and a line of its
+ * own would lift the buttons as each starts and drop them as it ends. A pill the host's map has of its own, whose words
+ * those commands lengthen (its summary's .cx-pill-own, chat.js), is placed with its shorter words (#tools
+ * data-turn-off), and gets its longer words back only if it lands in the same place with them and they are not cut. In
+ * a wider box codex-chrome.js keeps the same marks.
  *
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
@@ -307,18 +307,20 @@
   const mapUp = (on) => {
     if (on) { if (tools.dataset.mapUp === undefined) tools.dataset.mapUp = ''; } else if (tools.dataset.mapUp !== undefined) delete tools.dataset.mapUp;
   };
-  /* The pill out of the row (codex-chrome.css), set and cleared here while the box is narrow and by codex-chrome.js while
-     it is wider, so that each reads the row as the other left it only where the box's width changed between them. */
+  /* Takes the pill out of the row (codex-chrome.css). The mark is set and cleared here while the box is narrow and by
+     codex-chrome.js while it is wider, so that each reads the row as the other left it only where the box's width
+     changed between them. */
   const mapOff = (on) => {
     if (on) { if (tools.dataset.mapOff === undefined) tools.dataset.mapOff = ''; } else if (tools.dataset.mapOff !== undefined) delete tools.dataset.mapOff;
   };
-  /* The pill's words without the running turn's commands in place of its whole words (codex-chrome.css), set and
-     cleared as data-map-off is. */
+  /* Shows the pill's shorter words, without the running turn's commands, instead of its whole ones (codex-chrome.css);
+     set and cleared as data-map-off is. */
   const turnOff = (on) => {
     if (on) { if (tools.dataset.turnOff === undefined) tools.dataset.turnOff = ''; } else if (tools.dataset.turnOff !== undefined) delete tools.dataset.turnOff;
   };
   /* The pill up where the model's line, read again with the steps fit() took, has room left for it whole; back where it
-     lands off that line, with the model's name cut short more than before or its own words cut. Whether it is up. */
+     lands off that line, with the model's name cut short more than before or its own words cut. Returns whether it is
+     up. */
   function liftMap() {
     const m = look((tools.dataset.lowered || '').split(' ').filter(Boolean));
     const c = getComputedStyle(map), b = map.getBoundingClientRect();
@@ -333,9 +335,10 @@
     }
     return true;
   }
-  /* The pill placed (liftMap). A pill there only for the running turn's commands that does not go up is left out of the
-     row; one whose words those commands make longer is placed with its words without them, and keeps the longer words
-     where they land where those did, whole; neither while it is open or has the keyboard. */
+  /* Places the pill (liftMap). A pill there only for the running turn's commands that does not go up is left out of the
+     row. One whose words those commands lengthen is placed with its shorter words, and gets the longer ones back only
+     if it lands in the same place with them and they are not cut. Neither happens while the pill is open or has the
+     keyboard. */
   function raiseMap() {
     if (!shown(map) || map.classList.contains('solo')) return;
     const hold = !map.open && !map.contains(document.activeElement);

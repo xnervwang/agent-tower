@@ -5566,8 +5566,8 @@ async function main() {
        window, although the program applies it without the mark, on the stand-in claude program
        (lib/model-name-steady.js). */
     if (!real && step('model-name-steady')) await require('./lib/model-name-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* A Codex page's message box holds still while a turn runs, streams its reply, runs a command and ends: its bottom
-       edge and its row of buttons stay where they are, on the stand-in app-server (lib/cx-composer-steady.js). */
+    /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
+       reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
