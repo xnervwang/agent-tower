@@ -11252,6 +11252,12 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
+     when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
+  function placePinNow() {
+    if (pinFrame) { cancelAnimationFrame(pinFrame); pinFrame = 0; }
+    updatePin();
+  }
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
@@ -17335,10 +17341,12 @@
     }
   };
   floatH();
-  /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
-     end shows, hides or wraps, a log scrolled to its end stays there. */
+  /* When the log is resized, the bottom bar grows (a list, attachments, a status line, the message box a line taller or
+     shorter) or the working line at the log's end shows, hides or wraps, a log scrolled to its end stays there, and the
+     pinned message is placed again in the same frame, before it is drawn, so that it moves with the rows rather than a
+     frame after them. */
   if (observed) {
-    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); schedulePin(); });
+    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); placePinNow(); });
     sized.observe(log);
     sized.observe(bottom);
     sized.observe(statusEl);
