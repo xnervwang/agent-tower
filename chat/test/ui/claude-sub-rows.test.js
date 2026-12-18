@@ -167,7 +167,7 @@ test('in a Claude Code or OpenCode agent map, a subagent or task row is two line
   assert.equal(rule(CSS, `${row} > .map-line`), 'flex: 1 1 0; min-width: 0;', 'the title takes the room its time leaves');
   assert.equal(rule(CSS, `${row} > .map-meta.map-nums`), 'display: contents;', 'the time and the tokens each on its own line');
   assert.match(flat(CSS), /\} body:not\(\[data-agent="Codex"\]\) :is\(\.map-tree, \.map-tasks\) \.map-card\.map-row > \.map-meta:not\(\.map-nums\) \{ order: 2; flex: 1 1 0; min-width: 0; \}/,
-    'the second line taking the room the tokens leave, however long its words');
+    'the second line takes the space the tokens leave, however long its text');
   assert.equal(rule(CSS, `${row} > .map-nums > .map-part:not(:first-child)`), 'order: 2; flex: none;',
     'the tokens after the second line, at the right');
   /* agent-map-detail.css, loaded before this file, sets the row's grid, which a Codex page keeps. */

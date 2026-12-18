@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * /* In media/claude-command-cap.js, areaFrom preserves the fractional bottom edge of the request card's visible
- * interior because clientHeight rounds to a whole pixel; rowHold uses that edge to decide how much of the button row
- * under a long command's box stays sticky over the answers while the card is raised over the conversation. A card
- * 268.5px high whose rounded height puts its foot half a pixel lower would keep the whole row over a box that shows
- * less than a line and a half above it.
+ * In media/claude-command-cap.js, areaFrom preserves the fractional bottom edge of the request card's visible interior
+ * because clientHeight rounds to a whole pixel; rowHold uses that edge to decide how much of the button row under a
+ * long command's box stays sticky over the answers while the card is raised over the conversation. A card 268.5px high
+ * whose rounded height puts its bottom half a pixel lower would keep the whole row over a box that shows less than a
+ * line and a half above it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ test('a horizontal scroll bar is not counted in the visible part', () => {
 
 test('held from that bottom, a 68px row keeps only its button line when keeping all of it would leave less than a line and a half of the box above it', () => {
   const floor = C.areaFrom(CARD, 1).bottom - PAD - STICK + 1;
-  assert.equal(floor, 165.5, 'a pixel under the row\'s foot, 4px over the answers at 168.5');
+  assert.equal(floor, 165.5, 'a pixel under the row\'s bottom, 4px above the answers at 168.5');
   const h = C.rowHold({ box: BOX, floor, top: 36.5, scroll: 0, row: 68, button: 23, line: LINE });
   assert.deepEqual([h.kept, h.sunk, h.covers, h.risen], [23, 45, false, 'part'], 'the button line kept, the rest sunk, and the box ending above the row');
   const rounded = C.rowHold({ box: BOX, floor: floor + 0.5, top: 36.5, scroll: 0, row: 68, button: 23, line: LINE });

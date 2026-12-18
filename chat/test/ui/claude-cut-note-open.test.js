@@ -67,7 +67,7 @@ test('the host opens it read-only, titled Proposed change, in the group beside t
   assert.ok(m > 0);
   const body = HOST.slice(m, HOST.indexOf('\n  }\n', m));
   assert.match(body, /groups\.find\(\(g\) => g\.viewColumn !== chat\.viewColumn && isOurDiffTab\(this\.vscode, g\.activeTab, \{ request: true \}\)\)/,
-    'the group beside the conversation whose front tab is a request diff');
+    'a group other than the conversation\'s, its front tab a request diff');
   assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: withDiff \? withDiff\.viewColumn : beside \}\)/,
     'into that group, otherwise beside the conversation');
   const shown = [];

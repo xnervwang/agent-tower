@@ -134,7 +134,7 @@ test('a card with a file change rises only while its title, its folder line, its
   assert.ok(!p.card.hasAttribute('data-rises'), `with 263px of space, its answers 155px with the margin above them and 16px of padding leave 92px, under the ${42 + 4 + rest}px`);
   assert.equal(p.card.style.props['--risen'], undefined);
   const lowest = R.lowestOf(p.card, p.doc.defaultView);
-  assert.ok(Math.abs(lowest - (42 + 4 + rest)) < 0.01, `the title, the folder line, the change and the row under it: ${lowest}`);
+  assert.ok(Math.abs(lowest - (42 + 4 + rest)) < 0.01, `lowestOf sums the four with their margins: ${lowest}`);
   /* A title of nine lines: the panel counts 7.5 of them and lets the rest give way, so the card rises. */
   const q = change({ view: 340, natural: 366, room: 320, bottom: 380, title: 153, answers: 99 });
   assert.ok(Math.abs(R.lowestOf(q.card, q.doc.defaultView) - (7.5 * 13 + rest)) < 0.01, '7.5 of the title\'s lines are counted');

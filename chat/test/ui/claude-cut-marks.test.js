@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * /* The Claude Code page follows the panel's current design for highlighting changed characters on tool-call rows
+ * The Claude Code page follows the panel's current design for highlighting changed characters on tool-call rows
  * (media/claude-card-diff.js changedIn and marksOf, media/claude-line-cut.js cutTo, and the fold's painter in
  * media/claude-diff-fold.js painterOf): when a line is cut to fit the row, `follows` holds up to FOLLOWS characters
  * from the omitted text plus one more for each character by which the line exceeds the other line's length;
  * highlighting requires a match across at least half of each line's text including `follows`, or at least half of each
- * line's visible text. /* A line with a long added comment gets character-level marks on a narrow row where little of
- * the comment is visible; the marks are absent on a wider row that shows more of the comment and when the full line is
+ * line's visible text. A line with a long added comment gets character-level marks on a narrow row where little of the
+ * comment is visible; the marks are absent on a wider row that shows more of the comment and when the full line is
  * shown.
  */
 const test = require('node:test');
@@ -29,7 +29,7 @@ test('a line cut short keeps the text cut from its end, as much as the panel use
   const [del, add] = drawnAt(24);
   assert.equal(add.t, NEW.slice(0, 72));
   assert.deepEqual(add.cut, [0, NEW.length - 72, 'changed']);
-  assert.equal(add.follows, NEW.slice(72), 'all of what it lost: 200 characters and as many as it is longer');
+  assert.equal(add.follows, NEW.slice(72), 'all of the cut text, within 200 characters plus its extra length over the paired line');
   assert.equal(del.t, OLD, 'the paired line is not cut');
   assert.equal('follows' in del, false);
   const long = [{ k: '-', t: `a = 1 ${'b'.repeat(900)}` }, { k: '+', t: `a = 2 ${'c'.repeat(1000)}` }];

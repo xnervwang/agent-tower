@@ -98,7 +98,7 @@ function fakePage({ focused = true, reduced = false } = {}) {
 }
 const dOf = (svg) => svg.querySelectorAll('path').map((p) => p.getAttribute('d'));
 
-test('the box figure is the panel\'s: 45 frames of a body, a shade, eyes and what is drawn around it, in its own pixels', () => {
+test('the box figure uses the panel\'s 45 frames: a body, a shade, eyes and what is drawn around it, on the figure\'s own pixel grid', () => {
   assert.equal(P.BOX_FRAMES.length, 45);
   for (const f of P.BOX_FRAMES) {
     assert.equal(f.length, 4);
@@ -204,7 +204,7 @@ test('paintBox puts it first in the box while the conversation is empty, hides i
   pg.box.parentNode.children.unshift(line);
   line.parentNode = pg.box.parentNode;
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
-  assert.equal(el.hasAttribute('data-off'), true, 'not drawn while a line stands over the box');
+  assert.equal(el.hasAttribute('data-off'), true, 'not drawn while a line is shown over the box');
   line.hidden = true;
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
   assert.equal(el.hasAttribute('data-off'), false, 'drawn again once the line is hidden');

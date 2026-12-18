@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * /* The page follows the Claude Code panel's design (media/claude-extras.css, media/claude-extras.js). Its Hooks,
+ * The page follows the Claude Code panel's design (media/claude-extras.css, media/claude-extras.js). Its Hooks,
  * Permission rules, Memory and Plugins dialogs match the panel's dialog width. The page also follows the panel's design
  * for saved permission rules, the rows and switch in Memory, the Add hook control, the tabs in Plugins and the names in
  * the Status dialog.
@@ -114,6 +114,6 @@ test('Add hook in Hooks\' title bar is drawn by the rules of Add server', () => 
   assert.match(JS, /const b = button\('cl-text-btn cl-hook-add', null, add\);/);
 });
 
-test('Status: a section\'s names as wide as their widest word, past 40% where it is wider', () => {
+test('Status: a section\'s names column at most 40% wide, wider only when its widest word needs it', () => {
   assert.equal(rule(`${COVER}.cl-status-box:not(.cl-mcp-box) .cl-rows`)['grid-template-columns'], 'minmax(min-content, 40%) minmax(0, 1fr)');
 });

@@ -75,7 +75,7 @@ const LINKS = `${P} .exit-acts > :is(.exit-logs, .exit-help)`;
 /* The chat font size, or the page's 13px default when VS Code sets none. */
 const CHAT = 'var(--vscode-chat-font-size, 13px)';
 
-test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code or OpenCode page', () => {
+test('the sheet is loaded after chat.css and claude-row-look.css, and each of its rules applies only to a Claude Code or OpenCode page', () => {
   assert.ok(pageAt('claude-exit-look.css') >= 0, 'the page loads it');
   assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose box rules it adds to');
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');

@@ -239,7 +239,7 @@ test('the Output styles menu\'s rows and keys match the panel\'s: the styles, th
   assert.deepEqual(X.styleStep(rows, rows[2], 'ArrowDown'), rows[0], 'Down from the last lights the first');
   assert.deepEqual(X.styleStep(rows, rows[0], 'ArrowUp'), rows[2], 'Up from the first lights the last');
   assert.deepEqual(X.styleStep(rows, null, 'ArrowDown'), rows[0], 'with no row lit, Down lights the first');
-  assert.deepEqual(X.styleStep(rows, null, 'ArrowUp'), rows[2], 'and Up the last');
+  assert.deepEqual(X.styleStep(rows, null, 'ArrowUp'), rows[2], 'with no row lit, Up lights the last');
   assert.deepEqual([X.styleStep(rows, rows[1], 'Home'), X.styleStep(rows, rows[1], 'End')], [rows[0], rows[2]]);
   assert.equal(X.styleStep(rows, rows[0], 'a'), null);
   assert.equal(X.styleStep([], null, 'ArrowDown'), null);
