@@ -7,12 +7,12 @@
  * cx-jumps-compare, for test/vscode/chat/run.js: the jumps of Codex's own page beside those of Agent Tower's Codex
  * page, in the same cases. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
  * the codex program that extension carries and on one CODEX_HOME, a stand-in for the model), each conversation of
- * test/vscode/chat/compare/jumps.js is opened in each page, which lib/jump-watch.js reads from its first frames, and in
- * the long one each page then goes through what the user does:
+ * test/vscode/chat/compare/jumps.js is opened in each page, and lib/jump-watch.js reads the page from its first frames.
+ * In the long one each page then goes through what the user does:
  *
  *   open       the first frames of the page, from the first one VS Code shows (a short, a long and a compacted one)
- *   turn       a message sent, and a turn of the model's: thinking in two parts, a few words, a command that runs two
- *              seconds, four quick ones, then a long reply streamed in
+ *   turn       a message sent and the model's turn after it: thinking in two parts, a few words, a command that
+ *              runs two seconds, four quick ones, then a long reply streamed in
  *   typing     six lines typed into the box one at a time (Shift+Enter between them), then all taken out at once
  *   width      the page laid out to 541, 393 and 262 pixels and back to the editor area's width
  *   theme      a light theme and back
@@ -36,7 +36,7 @@ const compare = require('./cx-compare');
 const STEP = 'cx-jumps-compare';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDES = Object.freeze({ official: 'official', tower: 'tower' });
-/* The last words of the model's turn: a page that shows them has drawn all of it. */
+/* The last words of the model's turn. */
 const END = 'done-final.';
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 
@@ -58,7 +58,7 @@ function escalated(call) {
   const args = JSON.parse(call.arguments);
   return { ...call, arguments: JSON.stringify({ ...args, sandbox_permissions: 'require_escalated', justification: 'It writes the report outside the workspace.' }) };
 }
-/* How many call outputs the request carries after the user's last message in it. */
+/* How many call outputs the request carries after the user's last message. */
 function outputsIn(body) {
   try {
     const input = JSON.parse(body).input || [];
@@ -208,7 +208,6 @@ async function run(t) {
       const begin = async (first) => { await f.evaluate(JW.stop).catch(() => {}); await JW.begin(f, layoutName, first); return framesMore(f, 20); };
       if (doing('turn')) {
         await begin('idle');
-        /* turnReply() answers every request of the turn, reading from each how far the turn has got. */
         const replyWas = prepared.model.state.reply;
         prepared.model.state.reply = () => turnReply();
         await f.evaluate(JW.mark, 'typing');
@@ -220,12 +219,12 @@ async function run(t) {
            that the turn goes on to its end on both pages. */
         const done = await until(() => f.evaluate((w) => {
           if (document.body.innerText.includes(w)) return true;
-          /* Codex's own button has its key's mark after the words. */
+          /* Codex's own button has its keyboard shortcut after the words, so only the start is matched. */
           const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && /^Allow once\b/.test(b.innerText.trim()));
           if (allow) allow.click();
           return null;
         }, END).catch(() => null), 90000, 300);
-        check(!!done, `${STEP}: ${side}: the model's turn is drawn to its end`);
+        check(!!done, `${STEP}: ${side}: the page shows the whole of the model's turn`);
         await f.evaluate(JW.mark, 'after');
         await framesMore(f, 120);
         report(side, 'turn', await f.evaluate(JW.stop).catch(() => null));

@@ -62,7 +62,7 @@ test('codex-chrome.css: the mark takes the pill out of the row at any width, and
   const top = CHROME.replace(/\n@(?:container|media) [^\n]*\{\n[^]*?\n\}\n/g, '\n');
   assert.equal(decl(ruleOf(top, 'body.cx-chrome #tools[data-map-off] > #background'), 'display'), 'none', 'at the top level, not inside a width\'s rules');
   assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px',
-    'the pill\'s line over the model\'s only while the pill is in the row');
+    'room at the row\'s top for that line, only while the pill is in the row');
   assert.equal(ruleOf(CHROME, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null, 'no rule makes that line for a pill out of the row');
   assert.ok(!/data-map-off|data-turn-only/.test(CSS), 'chat.css, for every page, has no rule for either mark');
 });

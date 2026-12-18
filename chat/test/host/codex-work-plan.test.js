@@ -108,7 +108,7 @@ test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.
   await t.plan.start();
   await t.plan.whenIdle();
   const at = JSON.parse(fs.readFileSync(record, 'utf8')).at;
-  assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass writes down when it found nothing in config.toml naming it, and leaves the cache');
+  assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass records when it found no entry for Codex Plus\'s copy in config.toml, and leaves the cache');
   starts = [at - 1, at + 1];
   await t.plan.sync();
   assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program started before that time runs');
@@ -167,7 +167,7 @@ test('while Codex loads the plugin from another marketplace, a pass installs and
     [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row names the other copy and says both copies\' hooks run');
   assert.deepEqual(t.plan.plansFrom(), [], 'the plans are this copy\'s');
   assert.equal(await t.control.state.handlers[COMMANDS.install](), true, 'Install goes ahead beside the other copy');
-  assert.equal(said(t, 'is not ready in Codex').length, 0, 'and does not say the plugin is not ready');
+  assert.equal(said(t, 'is not ready in Codex').length, 0, 'and no "not ready" message appears');
   t.f.st.others = [];
   touchConfig(t, '');
   await t.plan.sync();
@@ -525,7 +525,7 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
     await new Promise((r) => setTimeout(r, 50));
   }
   await t.plan.whenIdle();
-  assert.deepEqual([looks() > first, t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, a pass looks again at once and the row goes');
+  assert.deepEqual([looks() > first, t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, a pass runs again at once and the row disappears');
   t.plan.dispose();
 });
 

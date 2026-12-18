@@ -25,11 +25,11 @@
  *                config.toml; another conversation open beside it keeps its own, as each page shows
  *   attachment   a text attached over the box of one conversation shows over no other conversation's box, in
  *                window A or window B
- *   usage banner a usage banner dismissed on one page stays away there when Codex sends it again, and shows on another
- *                conversation's page of either window
+ *   usage banner a usage banner dismissed on one page does not come back there when Codex sends it again, and still
+ *                shows on other conversations' pages in either window
  *   meter        Codex pages follow agentTower.chat.codex.contextMeter once it is set, and
  *                agentTower.chat.contextMeter until then
- *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
+ *   settings tab the Codex Settings tab does not come back after a reload, like Codex's own settings panel
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in; Ask for
@@ -56,14 +56,15 @@ const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
-/* How long window B's Recent models has to list what window A's turn kept in the global state (step 1c'). */
+/* How long window B's Recent models may take to show what window A's turn wrote to the global state (step 1c'). */
 const RECENT_WAIT_MS = 90000;
 /* The text attached over a page's box (step 1c''). */
 const ATTACHED = Object.freeze({ name: 'Notes for the scope check', text: 'Kept over this box alone.\n' });
 /* A usage banner as Codex's rateLimitUpsell has it, for step 1c'''. */
 const UPSELL = Object.freeze({ title: 'Usage limit almost reached', markdown: '', dismissible: true, dismissal: { key: 'cx-scope-usage', resetAt: null },
   ctas: [{ label: 'Upgrade', url: 'https://example.com/upgrade' }] });
-/* The stand-in's models, the first with a speed, and its ChatGPT sign-in, which has speeds (test/fake-codex/chatgpt.js). */
+/* The stand-in's models (the first has a speed) and its ChatGPT sign-in, which offers speeds
+   (test/fake-codex/chatgpt.js). */
 const CHATGPT = path.join(ROOT, 'test', 'fake-codex', 'chatgpt.js');
 const efforts = (...names) => names.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
 const MODELS = [
@@ -112,9 +113,10 @@ async function run(t) {
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   const seen = { a: new Set(), b: new Set() };
   let b = null;
-  /* Window B as it is, beside the step's other results, when a check that looks at it fails. */
+  /* Saves a screenshot of window B beside the step's other results when a check that looks at it fails. */
   const keepB = async (name) => { if (b) await b.page.screenshot({ path: path.join(dir, `b-${name}.png`) }).catch(() => {}); };
-  /* The Codex chat page in `pg` that no step here has had yet, or the one of conversation `id`, once its scripts ran. */
+  /* Waits for a Codex chat page in `pg` that no step here has used yet, or for the page of conversation `id`, and
+     returns it once its scripts have run. */
   const pageIn = (pg, known, id = '') => until(async () => {
     for (const f of pg.frames()) {
       let r = null;
@@ -173,7 +175,7 @@ async function run(t) {
     await sleep(800);
     await say(page, x.f, 'After the pick in window A', 'a');
     const ranX = asked('turn/start').filter((p) => p.threadId === x.id).pop() || {};
-    check(textOf(ranX) === 'After the pick in window A' && ranX.model === 'gpt-other', "cx-scope: the model picked in window A's conversation is the one its next turn runs with", ranX);
+    check(textOf(ranX) === 'After the pick in window A' && ranX.model === 'gpt-other', "cx-scope: window A's conversation runs its next turn on the model picked in it", ranX);
     await say(b.page, y.f, 'Again in window B', 'b');
     const ranY = asked('turn/start').filter((p) => p.threadId === y.id).pop() || {};
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
@@ -222,7 +224,7 @@ async function run(t) {
       const updates = asked('thread/settings/update').slice(before).filter((q) => 'serviceTier' in q);
       const written = asked('config/batchWrite').some((w) => JSON.stringify(w).includes('"service_tier"') && JSON.stringify(w).includes('fast'));
       check(!!own && written && updates.length === 1 && updates[0].threadId === x2.id && !!beside && (!beside.speeds || !beside.speeds.selected),
-        'cx-scope: a speed picked in one conversation is its own and config.toml\'s; the conversation open beside it keeps its own speed, as its page shows',
+        'cx-scope: a speed picked in one conversation applies to it and is written to config.toml; the conversation open beside it keeps its own speed on its page',
         { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
       // 1c'. Recent models, kept for every window: a turn at High in window A, then what window B's page has for it.
       /* What window A writes to the global state reaches window B's when VS Code passes it on, not at once: up to
@@ -273,7 +275,7 @@ async function run(t) {
       await sleep(300);
       const after = { here: await banner(x.f), beside: await banner(x2.f), b: await banner(y.f) };
       check(!!shownX && dismissed && after.here === false && after.beside === true && after.b === true,
-        "cx-scope: a usage banner dismissed on one page stays away there when it comes again, and shows on another conversation's page of either window",
+        "cx-scope: a usage banner dismissed on one page does not come back there when Codex sends it again, and still shows on other conversations' pages in either window",
         { shown: !!shownX, dismissed, after });
       for (const f of [x.f, x2.f, y.f]) await sendBanner(f, null);
     }
@@ -294,7 +296,7 @@ async function run(t) {
     if (check(!!ideA && !!ideB, 'cx-scope: IDE context is on on both pages', { a: await look(x.f), b: await look(y.f) })) {
       await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setIdeContext', on: false }));
       const offA = await until(async () => { const r = await look(x.f); return r && !r.ide ? r : null; }, 10000);
-      check(!!offA, 'cx-scope: turned off in window A, its page shows IDE context off', await look(x.f));
+      check(!!offA, 'cx-scope: once IDE context is turned off in window A, its page shows it off', await look(x.f));
       await b.page.bringToFront();
       const focusedB = await until(async () => ((await b.call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
       const offB = await until(async () => { const r = await look(y.f); return r && !r.ide ? r : null; }, 15000);
@@ -382,7 +384,7 @@ async function run(t) {
       const opened = await until(async () => ((await call(settingsTab).catch(() => 0)) > 0) || null, 15000);
       const again = await drawnAgain();
       const tabsAfter = await call(settingsTab).catch(() => null);
-      check(!!opened && tabsAfter === 0, 'cx-scope: the Codex Settings tab is not brought back by a reload, as Codex\'s own settings panel is not', { opened: !!opened, after: tabsAfter });
+      check(!!opened && tabsAfter === 0, 'cx-scope: the Codex Settings tab does not come back after a reload, like Codex\'s own settings panel', { opened: !!opened, after: tabsAfter });
       await sleep(1000);
       const now = again ? await look(again.f) : null;
       check(!!left && !!left.reading && !left.end && !!now && !!now.reading && !now.end && now.reading.words === left.reading.words && Math.abs(now.reading.offset - left.reading.offset) <= 40,

@@ -118,7 +118,7 @@ test('codex-chrome.css: with the line under the row, the information, Focus view
   assert.deepEqual(['content', 'order', 'flex', 'height'].map((p) => value(brk, p)), ['""', '1', '0 0 100%', '0']);
   const order = (sel) => Number(value(rule(CHROME, `${LINE} ${sel}`), 'order'));
   const three = order(':is(#infoBtn, #focusBtn, #sound)'), ring = order('#ring'), pill = order('> #background');
-  assert.ok(three > 1 && pill > three && ring > pill, `after the break the three, then the pill, then the ring (${three}, ${pill}, ${ring})`);
+  assert.ok(three > 1 && pill > three && ring > pill, `after the break the three buttons, then the pill, then the ring (${three}, ${pill}, ${ring})`);
   assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring at the line\'s right end, the pill before it');
   const model = value(rule(CHROME, `${LINE} .model-pill`), 'flex');
   const [grow, , basis] = String(model).split(/\s+/);
@@ -169,7 +169,7 @@ test('codex-chrome.css: the agent map\'s pill on a line of its own over the mode
   const pill = 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)';
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
-  assert.deepEqual(['right', 'top'].map((p) => value(rule(narrow, pill), p)), ['5px', '2px'], 'at the right end of a line at the top of the row');
+  assert.deepEqual(['right', 'top'].map((p) => value(rule(narrow, pill), p)), ['5px', '2px'], 'at the row\'s top right corner');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px', 'that line over the model\'s, the buttons\' line staying at the foot');
   assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
   assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), null);

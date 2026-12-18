@@ -9,7 +9,7 @@
  * to the line's right end, if the line still has room for the whole pill. The row then keeps two lines, as Codex's
  * composer footer keeps its pill on a line with its other parts (media/composer-fit.js marks #tools data-map-up,
  * media/codex-chrome.css draws it). Where that line has no room for it, as in a side bar 262 pixels wide, the pill
- * keeps a line of its own over the model's line, so that the buttons' line stays at the box's foot. Claude Code and
+ * goes on a line of its own above the model's name, and the buttons stay on the bottom line. Claude Code and
  * OpenCode pages are not marked, and chat.css has no rule for the mark.
  *
  * The window step cx-goalpill checks the same row in a window at 262, 346 and 393 pixels.

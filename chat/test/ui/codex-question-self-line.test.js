@@ -20,7 +20,6 @@ const A = require('../../media/asks.js');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-/* A node of the page: children in order, a parent, classes, attributes, text and listeners. */
 function node(tag = 'div') {
   const n = {
     tagName: String(tag).toUpperCase(), childNodes: [], parentNode: null, className: '', attrs: {}, listeners: {}, hidden: false, title: '', type: '', _text: '',
@@ -102,7 +101,7 @@ function card(P) {
 
 const asked = (more = {}) => ({ kind: 'question', requestId: 'rq-1', blocking: false, autoResolveMs: 90000, at: NOW, ...more });
 
-test("chat.js creates a question's card with its form in a box of its own before the card is filled", () => {
+test("chat.js moves a question's form into a separate box before it fills the card", () => {
   assert.match(PAGE, /entry\.form\.replaceWith\(entry\.qBox\);\n\s*entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'answeredRow moves the form into its box');
   const create = cut("      case 'question': {", "      case 'compaction': {");
   assert.match(create, /entry\.el\.append\(meta, entry\.heading, entry\.result, entry\.form, entry\.allBtn, entry\.errors, entry\.actions, entry\.hint\);[\s\S]*\n\s*answeredRow\(entry\);/,
@@ -125,7 +124,7 @@ test('a Codex question that does not block gets its countdown line over the box 
   assert.equal(P.timers.size, 1, 'a timer counts the line down');
 });
 
-test('filled again, the line is the one drawn first; once the question is settled it is hidden and its timer stops', () => {
+test('filling the card again keeps the first line; settling the question hides it and stops its timer', () => {
   const P = page();
   const entry = card(P);
   P.paintSelfAnswer(entry, asked());
