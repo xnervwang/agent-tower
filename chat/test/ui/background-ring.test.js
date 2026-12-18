@@ -52,7 +52,7 @@ test('the mark is a hollow ring: a running call\'s colour as its edge, nothing i
   assert.match(ring, /background: transparent;/);
   assert.match(ring, /box-shadow: none;/);
   assert.match(ring, /animation: none;/);
-  assert.match(ruleOf('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before'), /--bg-ring: var\(--cc-orange\);/,
+  assert.match(ruleOf('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before'), /--bg-ring: var\(--cc-mark\);/,
     "on a Claude Code page in Claude's orange, as its running call's dot");
   assert.match(ruleOf('body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before'), /--bg-ring: var\(--cc-clay\);/);
   assert.match(ruleOf('body.vscode-high-contrast #log .tool.tl.bg-runs::before'), /border-width: 2px;/);

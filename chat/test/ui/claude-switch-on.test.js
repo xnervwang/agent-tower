@@ -187,9 +187,10 @@ const KINDS = { dark: DARK, light: LIGHT, hc: HC, hcLight: HC };
 
 /* ---------- the track ---------- */
 
-test('a switch that is on is filled as the panel fills it: the accent with a tenth of the active option colour in a dark theme, the accent alone in a light one, that colour alone in a high contrast one', () => {
-  for (const [kind, want] of Object.entries(KINDS)) {
+test('a switch that is on is filled as the panel fills it: the accent with a tenth of the active option colour in a dark theme, the accent alone in a light one, that colour alone in a high contrast one; on an OpenCode page in its blue outside a high contrast theme', () => {
+  for (const [kind, panel] of Object.entries(KINDS)) {
     for (const agent of ['Claude Code', 'OpenCode']) {
+      const want = agent === 'OpenCode' && (kind === 'dark' || kind === 'light') ? 'var(--at-page-fill)' : panel;
       for (const place of ['sidebar', 'tab']) {
         const page = pageWith(agent, kind, place);
         for (const [where, track] of [['the model menu (Thinking)', page.model(true, false)], ['the command menu (Focus view, Switch models)', page.cmd(true, false)]]) {

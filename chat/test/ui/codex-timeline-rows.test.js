@@ -318,6 +318,27 @@ test('the time under a reply has the time in full in its tip, and your message h
   assert.match(CSS, /body:not\(\[data-off~="timestamps"\]\) \.cx-reply-time \{\n\s*display: none;/, 'and the reply\'s not drawn where the page writes its own over it');
 });
 
+test('a reply with a time line under its words has its time at the end of that line, after the figures, not among its buttons', () => {
+  const at = new Date(2026, 10, 10, 2, 5, 33).getTime();
+  const acts = el('div', 'reply-acts');
+  const meta = el('div', 'meta');
+  const figures = el('span', 'figures');
+  meta.append(el('span', 'time'), figures);
+  const reply = { el: el('div', 'msg reply tl'), acts, meta, item: { kind: 'text', id: 'x1', turn: 't1', at } };
+  reply.el.append(el('div', 'md'), meta, acts);
+  const { p } = page(() => [reply], { now: () => at + 60e3 });
+  p.paintTimeline();
+  const t = findIn(meta, /\bcx-reply-time\b/);
+  assert.ok(t, 'in the time line');
+  assert.equal(findIn(acts, /\bcx-reply-time\b/), null, 'not among the buttons');
+  assert.equal(meta.children[meta.children.length - 1], t, 'at its end');
+  meta.append(el('span', 'call-figures'));
+  p.paintTimeline();
+  assert.equal(meta.children[meta.children.length - 1], t, 'and again at its end once something comes after it');
+  /* In the time line's type and ink, after the figures. */
+  assert.match(CSS, /\nbody\[data-agent="Codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
+});
+
 test('a Codex page draws no separator of its own between messages far apart: the page\'s date line goes where the day changes', () => {
   const at = new Date(2026, 10, 10, 1, 45).getTime();
   const user = { el: el('div', 'msg user'), item: { kind: 'user', id: 'u1', turn: 't1', at } };
