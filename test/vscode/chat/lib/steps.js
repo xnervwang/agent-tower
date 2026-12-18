@@ -180,6 +180,7 @@ const NEEDS = {
   'composer-look': [],
   'agent-colors': [],
   'to-bottom-resize': [],
+  'option-code-whole': [],
   'claude-command-room': [],
   'code-block-ink': [],
   'claude-row-look': [],

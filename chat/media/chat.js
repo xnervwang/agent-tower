@@ -3974,9 +3974,47 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
       if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
+    keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /*
+   * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
+   * is a single option, a hyphen and at most 15 characters more with no space (`--month`, `-v`), is kept whole, so that
+   * it goes to the next line as one when it does not fit (data-whole); in a longer one the hyphens that start an
+   * option, `-x` or `--name` at its start or after a space, and a `--` alone, are kept with what follows
+   * (span[data-hyphens]), so that it breaks before the option rather than after its hyphens. A code longer than the
+   * line still breaks where it must (chat.css). Not a code inside a link, which the panel leaves as it is, nor a text
+   * of the code of more than HYPHENS_MOST characters. Done before the long words are given their breaks.
+   */
+  const WHOLE_CODE = /^-\S{1,15}$/;
+  const OPTION_HYPHENS = /(^|\s)(--?(?=[A-Za-z])|--(?!\S))/;
+  const HYPHENS_MOST = 1000;
+  function keepOptions(target) {
+    for (const code of target.querySelectorAll('code')) {
+      if (code.closest('pre, a')) continue;
+      if (WHOLE_CODE.test(code.textContent)) { code.dataset.whole = ''; continue; }
+      for (const n of [...code.childNodes]) {
+        if (n.nodeType !== 3 || n.nodeValue.length > HYPHENS_MOST) continue;
+        /* The parts come in threes: the text before, the space before the hyphens, which goes with that text, and the
+           hyphens. */
+        const parts = n.nodeValue.split(OPTION_HYPHENS);
+        if (parts.length < 3) continue;
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < parts.length; i += 3) {
+          const before = parts[i] + (parts[i + 1] || '');
+          if (before) frag.appendChild(document.createTextNode(before));
+          if (i + 2 < parts.length) {
+            const glue = document.createElement('span');
+            glue.dataset.hyphens = '';
+            glue.textContent = parts[i + 2];
+            frag.appendChild(glue);
+          }
+        }
+        n.replaceWith(frag);
+      }
+    }
   }
 
   /* A reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new look draws one; the
