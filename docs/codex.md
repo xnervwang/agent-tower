@@ -248,7 +248,7 @@ The menu omits **Ask for approval** when requirements rule it out and greys out 
 
 If requirements say the conversation's model must use automatic review, where Codex reviews actions itself, Agent Tower switches the conversation to **Approve for me**. It is the only mode you can choose.
 
-When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it. If you are typing in the message box or another field, such as the Find bar, the focus stays there, and Enter in the message box sends what you typed instead of answering. Codex's own page hides the message box while a request waits; Agent Tower keeps it, so a request does not take the focus from it while you type. After you answer a request and none is left waiting, the focus returns to the message box. If the box is still empty when the next request comes, the focus moves to that request's **Allow once**, so you can press Enter for each request in turn.
+When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it, as on Codex's own page. This happens even while you are typing in the message box, and what you typed stays in the box. If the keyboard is in another field, such as the Find bar, the focus stays there. After you answer a request and none is left waiting, the focus returns to the message box.
 
 ### Automatic review
 
@@ -488,7 +488,7 @@ The work plan needs Python. On Windows, **Download Python for Work Plans** gets 
 
 Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.
 
-Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust the work plan hooks in Codex?` and says how many hooks need your trust.
+Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust work plan hooks?` and says how many hooks need your trust.
 
 - **Trust them** trusts the hooks the card counts. Codex runs them from your next message, and the card goes from every page.
 - **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.

@@ -790,8 +790,11 @@ async function pageStep(t) {
 }
 
 async function turn(t) {
-  const { page, check, shot, until, sleep, frameWith } = t;
+  const { page, ext, check, shot, until, sleep, frameWith } = t;
   await standIn(t);
+  /* Keep manual approvals, chosen below, is kept for every Codex conversation of this VS Code; the step puts it back as
+     it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
+  const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;
   const { chat: start } = await openCodex(t);
   if (!check(!!start, 'a third new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
   /* "three" makes the stand-in ask to run echo 1, echo 2 and echo 3 one after the other and say what it was answered. */
@@ -839,6 +842,10 @@ async function turn(t) {
   await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); });
   const kept = await until(() => chat.evaluate(readNudge).then((n) => (!n.card && !n.boxHidden ? n : null)), 5000);
   check(!!kept && kept.draft === DRAFT && kept.focus === 'input', 'Keep manual approvals puts the message box back with its draft and the focus in it', kept || await chat.evaluate(readNudge));
+  if (typeof keptManual === 'boolean') {
+    const left = await ext('return api.test.keepManualApprovals(arg);', keptManual).catch((e) => ({ error: e.message }));
+    check(left === keptManual, 'Keep manual approvals is put back as the step found it, for the steps after this one', { found: keptManual, left });
+  }
   await shot('cx-composer-nudge-kept', { features: ['codex approval suggestion'], part: EDITOR,
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 

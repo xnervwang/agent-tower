@@ -13862,9 +13862,9 @@
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
-  /* When the message box last took the focus back here, for a Codex page's approvals (focusComingAsk); -Infinity again
-     once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows that the
-     page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
+  /* When the message box last took the focus back here, for a Codex page's questions (focusComingQuestion); -Infinity
+     again once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows
+     that the page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
   let refocusedAt = -Infinity;
   if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks() {
@@ -13886,10 +13886,9 @@
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
-     while the focus is in no field that takes typed text (codex-chrome.js askTakesFocus): not from the message box,
-     which stays under the card here, unless this page put the focus back in the box once the request before was
-     answered and the box is still empty, nothing typed since, so that Enter allows one request after another as on
-     Codex's page. Once for each request, when its card can first take the focus, and not while the page has not got
+     as Codex's own page has it: from the message box too, whatever it holds, the words typed there staying in it, and
+     from what takes no typed text, not from another field such as the Find in session bar's (codex-chrome.js
+     approvalTakesFocus). Once for each request, when its card can first take the focus, and not while the page has not got
      the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is looked for again a
      frame later, ASK_FOCUS_FRAMES times. */
   const ASK_FOCUS_FRAMES = 10;
@@ -13905,12 +13904,12 @@
     }
     askFocused.add(entry);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), by
-     the rule an approval's takes it by (focusComingAsk, askTakesFocus): from what takes no typed text, and from the
-     message box only while it is empty with the focus the page put back there after the request before. Once for each
+  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst)
+     (codex-chrome.js askTakesFocus): from what takes no typed text, and from the message box only while it is empty
+     with the focus the page put back there after the request before. Once for each
      question, a frame later while its card is not drawn yet. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();

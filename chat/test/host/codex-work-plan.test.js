@@ -244,9 +244,9 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   await t.plan.start();
   await t.plan.whenIdle();
   await t.plan.beforeTurn();
-  const tail = 'Codex skips them until you trust them. Trusted hooks run outside Codex\'s sandbox, from your next message.';
-  assert.deepEqual(t.plan.trustAsk(), { title: 'Trust the work plan hooks in Codex?', busy: false,
-    detail: `2 work plan hooks need your trust: 1 has changed since you last trusted it, and 1 is not trusted yet. ${tail}` },
+  const tail = 'Trusted hooks run outside its sandbox, from your next message.';
+  assert.deepEqual(t.plan.trustAsk(), { title: 'Trust work plan hooks?', busy: false,
+    detail: `Codex skips 2 work plan hooks until you trust them: 1 has changed since you last trusted it, and 1 is not trusted yet. ${tail}` },
   'the turn goes on with the ask up and unanswered');
   assert.deepEqual([asks.length, said(t, 'Trust the work plan hooks in Codex?').length, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, 0, 0],
     'the pages heard it; nothing was asked in a dialog and nothing was trusted');
@@ -256,7 +256,7 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   const first = t.plan.answerTrustAsk('trust');
   assert.equal(t.plan.trustAsk().busy, true, 'while the trust is written the ask waits');
   assert.equal(await first, false, 'the list changed: nothing is trusted');
-  assert.match(t.plan.trustAsk().detail, /^3 work plan hooks need your trust/, 'the ask names the new list');
+  assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/, 'the ask names the new list');
   assert.equal(t.plan.trustAsk().busy, false);
   assert.equal(await t.plan.answerTrustAsk('trust'), true);
   const trusts = t.f.calls.filter((c) => c[0] === 'trustPluginHooks').map((c) => c[1].shown);
@@ -272,7 +272,7 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   await t.plan.whenIdle();
   assert.deepEqual([t.plan.planNotice().command, said(t, 'Trust the work plan hooks in Codex?').length], [COMMANDS.trust, 1], 'the Install command asks in its dialog; declined, the row offers the Trust command');
   await t.plan.beforeTurn();
-  assert.match((t.plan.trustAsk() || {}).detail || '', /^One work plan hook needs your trust/, 'a command\'s dialog left unanswered: the next turn has the pages ask');
+  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips one work plan hook until you trust it/, 'a command\'s dialog left unanswered: the next turn has the pages ask');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the hooks'], ['listed in', 'Trust them']);
   await t.control.state.handlers[COMMANDS.trust]();
   await t.plan.whenIdle();
@@ -291,7 +291,7 @@ test('with this copy already in Codex the same: nothing is asked until a turn, w
   assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.plan.trustAsk(), !t.f.names().includes('installPlugin')], [0, null, true],
     'nothing asked before a turn');
   await t.plan.beforeTurn();
-  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.plan.trustAsk().detail.startsWith('One work plan hook needs your trust. Codex skips it until you trust it.'),
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.plan.trustAsk().detail === 'Codex skips one work plan hook until you trust it. Trusted hooks run outside its sandbox, from your next message.',
     (t.plan.planNotice() || {}).command], [0, true, COMMANDS.trust], 'the pages ask, in no dialog or notification; the row above a Codex plan offers the command');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   assert.equal(await t.control.state.handlers[COMMANDS.trust](), true);
@@ -335,7 +335,7 @@ test('Not now puts the pages\' ask away for that list in this window; a list tha
   await t.plan.sync();
   await t.plan.whenIdle();
   await t.plan.beforeTurn();
-  assert.match((t.plan.trustAsk() || {}).detail || '', /^2 work plan hooks need your trust/, 'another list is asked about');
+  assert.match((t.plan.trustAsk() || {}).detail || '', /^Codex skips 2 work plan hooks until you trust them/, 'another list is asked about');
   t.plan.dispose();
 });
 
@@ -632,8 +632,8 @@ test('the trust dialog counts the hooks that changed and those not trusted yet w
   await t.plan.start();
   await t.plan.whenIdle();
   await t.plan.beforeTurn();
-  assert.equal(t.plan.trustAsk().detail, 'One work plan hook needs your trust: it has changed since you last trusted it. Codex skips it until you trust it. '
-    + 'Trusted hooks run outside Codex\'s sandbox, from your next message.', 'the pages\' ask counts them in the same words');
+  assert.equal(t.plan.trustAsk().detail, 'Codex skips one work plan hook until you trust it: it has changed since you last trusted it. '
+    + 'Trusted hooks run outside its sandbox, from your next message.', 'the pages\' ask says why it waits in the dialog\'s words');
   t.plan.dispose();
 });
 
