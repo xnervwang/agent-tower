@@ -22,13 +22,13 @@ const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'
 function slice(from, to) {
   const a = PAGE.indexOf(from);
   const b = PAGE.indexOf(to, a + 1);
-  assert.ok(a > 0 && b > a, `the page's code from ${from.trim()} is where the test looks for it`);
+  assert.ok(a > 0 && b > a, `the test finds the page's code from ${from.trim()}`);
   return PAGE.slice(a, b);
 }
 
 /* A page of `agent` whose conversation is idle. post(items, head) is the page's 'update' as far as thinking rows go:
    each item becomes the last row and is drawn (a thinking row with paintThought), the rows still thinking drawn again
-   with the item's time, then the head applied as applyHead applies it. */
+   with the item's time, then the head applied with applyHead. */
 function page(agent) {
   const code = [/\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain')].join('\n');
@@ -76,12 +76,12 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     assert.ok(p.thinking.has(row), 'and kept among the rows still thinking');
     if (agent === 'Codex') assert.equal(row.el.open, true, "a Codex page's row is open while the model thinks");
     p.post([{ id: 'x1', kind: 'text', turn: 't1', at: T + 4200, text: 'Done.' }], null, T + 4200);
-    assert.equal(p.label('r1'), 'Thought for 4s', 'the next row of its turn ends it, the time it thought counted from its start');
+    assert.equal(p.label('r1'), 'Thought for 4s', 'the next row of its turn ends it, and the thinking time is counted from its start');
   });
 }
 
 for (const agent of ['Claude Code', 'OpenCode']) {
-  test(`on ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} page, the thought a turn ended on keeps its words when the next turn starts before any row of it`, () => {
+  test(`on ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} page, the last thought of a turn keeps its words when the next turn starts before it has any row`, () => {
     const p = page(agent);
     p.post([{ id: 'r0', kind: 'reasoning', turn: 't0', at: T, text: 'Last thought' }], { status: 'working', turnStartedAt: T - 100 }, T);
     assert.equal(p.label('r0'), 'Thinking…');

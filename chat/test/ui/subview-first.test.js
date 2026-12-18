@@ -11,8 +11,8 @@
  *   the clock         a Claude Code page puts the prompt cache's clock, and the changes button where the page has no
  *                     header, after the pill and the channel picker, which it moves next to the pill, not between the
  *                     spacer and the pill; and the agent map's pill last of the left-hand parts, next to the spacer
- *   narrow lines      where the box is narrow and the buttons go up to the model's line, the pill goes up last, after
- *                     everything else that goes up there, the selection's pill included
+ *   narrow lines      where the box is narrow and the buttons go up to the model's line, the pill goes up last, even
+ *                     after the selection's pill
  * The window step claude-subview-first reads the row as the page draws it.
  */
 const test = require('node:test');

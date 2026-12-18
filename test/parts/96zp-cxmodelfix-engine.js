@@ -10,22 +10,22 @@
  * message starts (createSession opts.replaces, as chat/index.js startFromStandby asks for it).
  *
  *   a model the list does not have   kept with a custom provider or an API key, at config.toml's effort, else the
- *                                    default model's default effort, which its turns carry; with a ChatGPT sign-in on
+ *                                    default model's default effort, which its turns use; with a ChatGPT sign-in on
  *                                    the openai provider, the list's default and its effort in its place
  *   the first message                its thread starts once Codex has answered configRequirements/read and
  *                                    permissionProfile/list, the page holding it back meanwhile
  *                                    (holdsFirstMessage); a conversation opened again sends at once
- *   config/read unanswered           no page is made, rather than one that names the list's default
+ *   config/read unanswered           no page is made, since it would name the list's default
  *   requirements                     a model they make run with automatic review starts in Approve for me
  *   the Windows sandbox              not set up: a message waits for the permission choices before it is judged
  *                                    read only, and is kept back where the requirements leave Read only out
  *   a model picked                   saved in config.toml with its effort (in the profile config.toml selects), as
  *                                    Codex's composer saves it, so the next new conversation starts on it; on a new
- *                                    conversation's page an effort picked too, on an open conversation not
+ *                                    conversation's page the picked effort is saved too, on an open one it is not
  *   the metadata warning             Codex's warning that a model has no metadata in its catalog, a warning toast in
  *                                    Codex's words each time Codex sends it
  *   a sign-in                        wanted only on the openai provider with no account, as Codex answers
- *                                    account/read, so that a provider of its own gets the conversation's page in a tab
+ *                                    account/read, so that a custom provider gets the conversation's page in a tab
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,13 +47,13 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(pick({ config: { model: 'gpt-test', model_provider: 'local' } }), ['gpt-test', 'low', false],
       'new-choice: a custom provider keeps config.toml\'s model the list does not have, at the default model\'s default effort');
     eq(pick({ config: { model: BEDROCK, model_provider: 'bedrock', model_reasoning_effort: 'high' } }), [BEDROCK, 'high', false], 'new-choice: and at config.toml\'s effort where it sets one');
-    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: so does the openai provider with an API key');
+    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: the openai provider with an API key keeps it too');
     eq(pick({ config: { model: 'gpt-test' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: a ChatGPT sign-in on the openai provider takes the list\'s default and its default effort');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'high' }, chatgpt: true }), ['gpt-astra', 'high', true], 'new-choice: with config.toml\'s effort where the default takes it');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'xhigh' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: else the default\'s own');
     eq(pick({ config: { model: 'gpt-test', model_provider: 'local' }, chatgpt: true }), ['gpt-test', 'low', false], 'new-choice: a ChatGPT sign-in with another provider keeps config.toml\'s model');
     eq(pick({ asked: 'codex/gpt-test', config: {}, chatgpt: true }), ['gpt-test', 'low', false], 'new-choice: a model asked for is kept');
-    eq(pick({ config: { model: 'gpt-5.5' } }), ['gpt-5.5', '', false], 'new-choice: a listed model gets no effort made up (its options give its default)');
+    eq(pick({ config: { model: 'gpt-5.5' } }), ['gpt-5.5', '', false], 'new-choice: a listed model gets no invented effort (its options give its default)');
     eq(pick({ config: {} }), ['gpt-astra', '', false], 'new-choice: with no model in config.toml, the list\'s default');
     eq(newChoice({ config: { model: 'gpt-test' }, models: [], chatgpt: true }), { model: 'gpt-test', effort: '', replaced: false }, 'new-choice: without a list nothing is replaced or made up');
     eq(newChoice({ config: { model: 'gpt-test' }, models: [MODELS[1]] }).effort, 'medium', 'new-choice: with no default in the list, medium');
@@ -83,8 +83,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     engines.push(engine);
     return { engine, sent: (m) => readJsonLines(log).filter((r) => r.method === m).map((r) => r.params || {}), release: () => fs.writeFileSync(holdFile, '') };
   };
-  /* The conversation a page's first message starts, as chat/index.js startFromStandby asks for it: in its folder, with
-     its model, and the effort its options give (none for a model the list does not have). */
+  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: in its folder,
+     with its model, and the effort its options give (none for a model the list does not have). */
   const startFrom = (e, page) => {
     const effort = ((page.options() || []).find((o) => o && o.id === 'effort') || {}).value;
     return e.createSession('/w', { model: page.getModel(), ...(effort ? { effort } : {}), replaces: page.id });
@@ -105,7 +105,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       page.dispose();
       const again = await h.engine.createSession('/w', { standby: true });
       await again.setOption('effort', 'high');
-      eq(await again.givenEffort(), 'high', 'an effort picked on the page is the one it names');
+      eq(await again.givenEffort(), 'high', 'the page reports the effort picked on it');
       const next = await startFrom(h.engine, again);
       eq((await turnOf(h, next, 'again')).effort, 'high', 'and the one the first turn carries');
       next.dispose();
@@ -130,7 +130,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const conv = await h.engine.createSession('/w', {});
       const start = h.sent('thread/start').pop() || {};
       const turn = await turnOf(h, conv, 'hello');
-      eq(['model' in start, turn.model, turn.effort], [false, 'gpt-test', 'low'], 'a conversation started with no model asked for leaves it to Codex, and its turns carry that effort');
+      eq(['model' in start, turn.model, turn.effort], [false, 'gpt-test', 'low'], 'a conversation started without asking for a model lets Codex choose, and its turns use that effort');
       conv.dispose();
       page.dispose();
     });
@@ -141,7 +141,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([page.getModel(), ((page.options() || []).find((o) => o.id === 'effort') || {}).value], ['codex/gpt-astra', 'low'],
         'with a ChatGPT sign-in on the openai provider, the page names the list\'s default at its default effort in place of config.toml\'s model');
       const conv = await h.engine.createSession('/w', {});
-      eq((h.sent('thread/start').pop() || {}).model, 'gpt-astra', 'and a conversation started with no model asked for starts on the default');
+      eq((h.sent('thread/start').pop() || {}).model, 'gpt-astra', 'and a conversation started without asking for a model uses the default');
       conv.dispose();
       page.dispose();
       const other = make('chatgpt-local', { config: { model: 'gpt-test', model_provider: 'local' }, account: 'chatgpt' });
@@ -154,7 +154,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const needed = async (name, state) => (await make(`signin-${name}`, state).engine.signInState({})).needed;
       eq([await needed('local', { config: { model: 'gpt-test', model_provider: 'local' } }), await needed('bedrock', { config: { model: BEDROCK, model_provider: 'bedrock' } }),
         await needed('openai', { config: { model: 'gpt-5.5' } }), await needed('apikey', { config: { model: 'gpt-5.5' }, account: 'apikey' })], [false, false, true, false],
-        'a provider of its own takes no OpenAI sign-in; the openai provider wants one while Codex has no account');
+        'a custom provider needs no OpenAI sign-in; the openai provider wants one while Codex has no account');
     });
 
     for (const method of ['configRequirements/read', 'permissionProfile/list']) {
@@ -167,12 +167,12 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         eq(page.holdsFirstMessage(), true, `while Codex has not answered ${method}, the page holds its first message back`);
         const making = startFrom(h.engine, page);
         await until(() => h.sent(method).length > 0 && h.sent('model/list').length > 0);
-        eq(h.sent('thread/start').length, 0, 'and the conversation it starts does not start its thread meanwhile');
+        eq(h.sent('thread/start').length, 0, 'and no thread/start is sent meanwhile');
         h.release();
         const conv = await making;
         eq(h.sent('thread/start').length, 1, 'once Codex answers, the thread starts');
         const settled = await until(() => !page.holdsFirstMessage() && events.some((e) => e.type === 'options'));
-        eq(!!settled, true, 'and the page no longer holds a message back, its options sent again to say so');
+        eq(!!settled, true, 'and the page stops holding the message back, with its options sent again to show it');
         conv.dispose();
         page.dispose();
       });
@@ -193,7 +193,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       let error = null;
       try { (await h.engine.createSession('/w', { standby: true })).dispose(); } catch (e) { error = e; }
       eq([!!error && /did not give its settings for this folder.*Try again\./.test(error.message), h.sent('thread/start').length], [true, 0],
-        'no page is made once Codex does not answer config/read in time, rather than one naming the list\'s default; the error says to try again');
+        'no page is made when Codex does not answer config/read in time, since it would name the list\'s default; the error says to try again');
       h.release();
       const page = await h.engine.createSession('/w', { standby: true });
       eq(page.getModel(), 'codex/gpt-test', 'tried again once Codex answers, the page names config.toml\'s model: the read that failed was not kept');
@@ -222,13 +222,13 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq(next.getModel(), 'codex/gpt-5.5', 'and the next new conversation starts on it, in place of the model config.toml named before');
       await next.setOption('effort', 'high');
       await until(() => writes().length > 1);
-      eq(writes()[1], [['model', 'gpt-5.5'], ['model_reasoning_effort', 'high']], 'on a new conversation\'s page an effort picked is saved too');
+      eq(writes()[1], [['model', 'gpt-5.5'], ['model_reasoning_effort', 'high']], 'on a new conversation\'s page the picked effort is saved too');
       next.dispose();
       const open = await h.engine.session(OLD_THREAD, { cwd: '/w' });
       await open.setOption('effort', 'low');
       await open.setModel('codex/gpt-astra');
       await until(() => writes().length > 2);
-      eq(writes().slice(2).map((w) => w[0][1]), ['gpt-astra'], 'on an open conversation an effort picked is not saved, and a model picked is');
+      eq(writes().slice(2).map((w) => w[0][1]), ['gpt-astra'], 'on an open conversation a picked model is saved but a picked effort is not');
       open.dispose();
       const alone = await h.engine.session('01a2ffff-0000-7000-8000-000000000002', { cwd: '/w' });
       await alone.setModel('codex/gpt-5.5', { forNew: false });
@@ -253,7 +253,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       await conv.send('again');
       const toasts = events.filter((e) => e && e.type === 'toast');
       eq([toasts.length, toasts.map((t) => t.level), toasts.map((t) => t.text)], [2, ['warning', 'warning'], [METADATA('gpt-test'), METADATA('gpt-test')]],
-        'Codex\'s warning that the model has no metadata is a warning toast in Codex\'s words, each time Codex sends it (a page shows it once)');
+        'each time Codex sends its no-metadata warning for the model, it becomes a warning toast with Codex\'s text (a page shows it once)');
       conv.dispose();
       const listed = await h.engine.createSession('/w', { model: 'codex/gpt-5.5' });
       const seen = [];
@@ -264,7 +264,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     });
 
     await section('the Windows sandbox not set up', async () => {
-      /* A conversation of its own that runs in a workspace sandbox, opened again. */
+      /* A separate conversation that runs in a workspace sandbox, opened again. */
       const WORKSPACE = { approvalPolicy: 'on-request', approvalsReviewer: 'user',
         sandbox: { type: 'workspaceWrite', writableRoots: ['/w'], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
       const opened = async (name, requirements) => {
@@ -285,7 +285,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       allowed.conv.dispose();
       const left = await opened('win-no-read-only', { allowedSandboxModes: ['workspace-write'], allowedApprovalPolicies: ['on-request'] });
       eq([left.h.sent('turn/start').length, left.r && left.r.error && left.r.error.windowsSandbox], [0, true],
-        'win-no-read-only: where the requirements leave Read only out, it is kept back rather than sent read only');
+        'win-no-read-only: where the requirements leave Read only out, the message is held back');
       left.conv.dispose();
     });
   } finally {

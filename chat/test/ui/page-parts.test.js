@@ -148,16 +148,16 @@ test('a turn whose figures say they begin with its duration has it drawn as the 
   assert.equal(el.children[0].className, 'dur', 'figures from before the field: a second or more');
 });
 
-test('agentTower.chat.turnFigures hides the line over a reply on every page, a Codex page\'s too, and every page\'s figures have their hover, a Codex page\'s too', () => {
+test('agentTower.chat.turnFigures hides the line over a reply on every page, Codex included, and on every page the figures have their hover', () => {
   assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures,'), 'its time with the rest');
   assert.ok(!CSS.includes('cx-own-dur'), 'no exception for a Codex turn');
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
   assert.match(PAGE, /entry\.el\.title = parts\.join\('\\n'\);/);
-  /* A reply's row of text has the words of its figures in its hover. */
+  /* A reply's text row shows its figures as words in its hover. */
   assert.match(PAGE, /const tip = item && item\.kind === 'text' \? \[\.\.\.entry\.callFigures\.children\]\.map\(\(c\) => c\.textContent\)\.join\(''\) : '';/);
 });
 
-test('in a narrow log the time line under a reply keeps its time, the duration and the context share, each whole, on every page: the cost and the model are left out with the "·" before each, and the figures of a reply\'s row with neither of those kept are left out', () => {
+test('on every page, in a narrow log, the time line under a reply keeps its time, duration and context share whole and leaves out the cost and the model with the "·" before each; a reply\'s row with neither the duration nor the context share leaves its figures out', () => {
   const at = CSS.indexOf('@container (max-width: 600px) {\n  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),');
   assert.ok(at > 0, 'a rule for a narrow log');
   const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
@@ -192,8 +192,8 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
   }
 });
 
-test("a reply's time line lets the pointer through to the Copy and Bookmark drawn back up onto its row, on every page, its own parts keeping it for their hover", () => {
+test("on every page a reply's time line lets the pointer through to the Copy and Bookmark buttons drawn up onto its row, while its own parts keep the pointer for their hover", () => {
   assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*pointer-events: none;\n\}\nbody \.msg\.reply\.tl > \.meta \* \{\n\s*pointer-events: auto;\n\}/);
-  /* The line fades, which makes it a layer over the buttons, and it starts after the buttons' room. */
+  /* The line fades, which makes it a layer over the buttons, and it starts after the space the buttons take. */
   assert.match(CSS, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*opacity: var\(--at-stamp-opacity\);/);
 });

@@ -7,9 +7,10 @@
  * Through extension.js with the window tests' fake backend: a conversation picked in the Recent sessions of a new
  * conversation's page in a tab opens in that tab, as the Claude Code panel opens a recent session where it was picked
  * (chat/index.js openRecentHere). From VS Code 1.106, which shows the title a page gives its tab, no tab opens or
- * closes: the tab gets a page built for the picked conversation, names it from then on (kept over a reload), and the new
- * conversation is let go of. Before 1.106, where a tab shows only the name its resource carries, the picked one opens in
- * a tab of its own and the new conversation's tab closes. One that has a tab here already comes forward there.
+ * closes: the tab gets a page built for the picked conversation and is named after it from then on, also after a
+ * reload, and the new conversation is let go of. Before 1.106, where a tab shows only the name its resource carries,
+ * the picked one opens in a tab of its own and the new conversation's tab closes. A picked conversation that already
+ * has a tab brings that tab forward.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -82,7 +83,7 @@ function setUp() {
 /* The chat tabs in the one group: [{ uri, panel }], the first in front. */
 let tabs = [];
 const showTabs = () => control.setTabs(tabs.map((x) => ({ label: x.panel.title, input: new vscode.TabInputCustom(x.uri, 'agentTower.chat.chat') })), tabs.length ? 0 : -1);
-/* A new conversation in a tab of its own in front, its page loaded. */
+/* Opens a new conversation in its own tab, in front, and waits for its page to load. */
 async function newTab(t) {
   const made = await t.source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
@@ -100,7 +101,7 @@ const closeTab = async (t, x) => {
   x.panel.dispose();
   return until(() => !t.api.test.snapshot(x.id));
 };
-/* A conversation with a turn in it, its tab closed again: one a new conversation's Recent sessions lists. */
+/* A conversation with a turn in it whose tab has been closed, so that a new conversation's Recent sessions lists it. */
 async function earlier(t, word) {
   const x = await newTab(t);
   await t.api.test.send(x.id, `Reply with only the word ${word}.`);
@@ -110,7 +111,7 @@ async function earlier(t, word) {
 }
 const hasMessage = (panel, word) => panel.webview.posted.some((m) => m && m.type === 'reset' && (m.items || []).some((i) => i.kind === 'user' && String(i.text || '').includes(word)));
 
-test('from VS Code 1.106 a conversation picked in a new conversation\'s Recent sessions opens in its tab: no tab opens or closes, and the new one is let go of', async () => {
+test('from VS Code 1.106 a conversation picked in a new conversation\'s Recent sessions opens in that tab', async () => {
   const t = await setUp();
   vscode.version = '1.150.0';
   const old = await earlier(t, 'alpha');
@@ -123,14 +124,14 @@ test('from VS Code 1.106 a conversation picked in a new conversation\'s Recent s
   assert.ok(await until(() => !t.api.test.snapshot(fresh.id)), 'the new conversation is let go of');
   assert.deepStrictEqual([t.opened.length - opened, control.state.closedTabs.slice(closed)], [0, []], 'no tab opens or closes for it');
   assert.deepStrictEqual(t.api.test.tabConversations(), [old.id], 'the tab shows the picked conversation');
-  assert.deepStrictEqual(context.workspaceState.get(HEIRS_KEY), [[fresh.id, old.id]], 'which it names after a reload too');
+  assert.deepStrictEqual(context.workspaceState.get(HEIRS_KEY), [[fresh.id, old.id]], 'the tab keeps the picked conversation after a reload');
   assert.ok(await until(() => fresh.panel.title.includes(tabTitle(old.title))), `the tab takes its title: ${fresh.panel.title}`);
   fresh.panel.fromPage({ type: 'ready' });
   assert.ok(await until(() => hasMessage(fresh.panel, 'alpha')), 'and its page has the conversation so far');
   await closeTab(t, { ...fresh, id: old.id });
 });
 
-test('a conversation picked in Recent sessions that has a tab here already comes forward there, and the new conversation\'s tab stays', async () => {
+test('a conversation picked in Recent sessions that already has a tab brings that tab forward, and the new conversation\'s tab stays', async () => {
   const t = await setUp();
   vscode.version = '1.150.0';
   const old = await earlier(t, 'beta');
@@ -155,7 +156,7 @@ test('before VS Code 1.106 a conversation picked in a new conversation\'s Recent
     assert.ok(await until(() => t.opened.slice(opened).some((u) => u.path.split('/')[1] === old.id)), 'a tab of its own opens for it');
     assert.ok(await until(() => control.state.closedTabs.slice(closed).some((x) => x.input.uri.path.split('/')[1] === fresh.id)), "and the new conversation's tab closes");
     assert.strictEqual(fresh.panel.htmlSets, builds, "the new conversation's page is not handed over");
-    assert.ok(!(context.workspaceState.get(HEIRS_KEY) || []).some(([from]) => from === fresh.id), 'nor kept for a reload');
+    assert.ok(!(context.workspaceState.get(HEIRS_KEY) || []).some(([from]) => from === fresh.id), 'the new conversation is not kept for a reload either');
     await closeTab(t, fresh);
   } finally {
     vscode.version = '1.150.0';

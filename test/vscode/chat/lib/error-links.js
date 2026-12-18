@@ -9,8 +9,8 @@
  * posted the way the extension posts a conversation to the page of a new OpenCode conversation, a new Claude Code one
  * (the stand-in claude program, lib/t3-replies-common.js) and a new Codex one (the stand-in app-server,
  * lib/cx-timeline-rows.js). On each the address is one link to itself, in another colour than the error's red words,
- * the bracket after it outside the link, and the error's words end with what the program said (an OpenCode page puts
- * the error's kind before them).
+ * the bracket after it outside the link, and the error's words end with the program's own message (an OpenCode page
+ * puts the error's kind before them).
  */
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
@@ -29,7 +29,7 @@ function viewOf(engine, now) {
 }
 const post = (frame, v) => frame.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
 
-/* The latest failed row's links, its words and the colour of its red words; null with no such row. */
+/* In the page: the links of the latest failed row, its words and the colour of its red words; null with no such row. */
 function readRow() {
   const row = [...document.querySelectorAll('#log .turn-error')].pop();
   if (!row) return null;
@@ -39,7 +39,7 @@ function readRow() {
       shown: a.getBoundingClientRect().width > 0 })) };
 }
 
-/* The checks of one page `frame`, named for `agent`. */
+/* Runs the checks on one page, `frame`, naming them for `agent`. */
 async function checkPage(t, frame, agent, engine) {
   const { check, until } = t;
   await post(frame, viewOf(engine, Date.now()));
@@ -75,7 +75,7 @@ async function run(t) {
     try {
       await checkPage(t, c.f, 'Claude Code', 'claude');
       await shot('error-links-02-claude', { features: ['error-links'], part: EDITOR,
-        expect: 'A Claude Code chat tab with the same failed row, its address a link in the link colour.' });
+        expect: 'A Claude Code chat tab with the same failed row, whose address is drawn as a link in the link colour.' });
     } finally {
       await c.close();
     }
@@ -87,7 +87,7 @@ async function run(t) {
     if (check(!!cx, 'Codex: a new conversation opens with its page')) {
       await checkPage(t, cx.chat, 'Codex', 'codex');
       await shot('error-links-03-codex', { features: ['error-links'], part: EDITOR,
-        expect: 'A Codex chat tab with the same failed row, its address a link in the link colour.' });
+        expect: 'A Codex chat tab with the same failed row, whose address is drawn as a link in the link colour.' });
     }
   } finally {
     await closeAll();

@@ -8,8 +8,8 @@
  * each, for test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command
  * and says "The command was not run." when it is denied. The card has the box for other words as its fourth answer,
  * as a Claude Code card has, and its Deny shows the Esc key; its three answers are OpenCode Agent Plus's Allow once,
- * Allow in this project and Deny. OpenCode's answer carries no words, so Deny with words denies the request and sends
- * them as the next message, which waits for the turn the denial ends.
+ * Allow in this project and Deny. OpenCode's answer cannot carry words, so Deny with words denies the request and
+ * sends the words as the next message, which waits for the turn the denial ends.
  *   OE1  Esc with the focus on the card's first answer: the request is denied, the turn going on to say the command was
  *        not run, rather than the turn stopped;
  *   OE2  Esc with the focus in the message box: the turn is stopped, the request not denied;
@@ -35,7 +35,7 @@ const ask = (n) => `Run the command \`echo oe${n}\` with the shell tool, then re
 
 /* In the page: the open cards, the decision of the last card answered, the page's status, whether the open card
    shows a box for other words, the box's placeholder and the key its row shows, whether the focus is in the box, the
-   words of its answers, what its Deny names and what it says after its words, how many times the log says the
+   words of its answers, the key its Deny names and what follows its words, how many times the log says the
    command was not run, your messages in the log, the messages queued, what the message box holds, and the log's end. */
 function readPage(notRun) {
   const settled = [...document.querySelectorAll('#log .permission.settled')];
@@ -85,7 +85,7 @@ async function run(t) {
     check(one.box && one.key === '4' && one.placeholder === 'Tell OpenCode what to do instead' && one.esc === 'Esc',
       'OE1: the card shows the box for other words as its fourth answer, "Tell OpenCode what to do instead", and its Deny shows the Esc key', { ...one, log: undefined });
     check(JSON.stringify(one.answers) === JSON.stringify(['Allow once', 'Allow in this project', 'Deny']),
-      'OE1: its answers are Allow once, Allow in this project and Deny, as on an OpenCode Agent Plus card: each says how far it lets OpenCode go', one.answers);
+      'OE1: its answers are Allow once, Allow in this project and Deny, as on an OpenCode Agent Plus card: each says how much it allows OpenCode to do', one.answers);
     await f.focus(FIRST);
     check(await f.evaluate((sel) => document.activeElement === document.querySelector(sel), FIRST), 'OE1: the focus is on the card\'s first answer', {});
     await shot('opencode-request-escape-01-card', { features: ['opencode-request-escape'], part: C.EDITOR,
@@ -119,7 +119,7 @@ async function run(t) {
     const typed = await read();
     check(typed.inBox && typed.after === 'Esc to cancel', 'OE4: with the focus and words in the box, Deny says "Esc to cancel"', { after: typed.after, inBox: typed.inBox });
     await shot('opencode-request-escape-03-words', { features: ['opencode-request-escape'], part: C.EDITOR,
-      expect: `An OpenCode chat tab with a request card asking to run "echo oe4": its answers 1 Allow once, 2 Allow in this project and 3 Deny, Deny followed by "Esc to cancel" in a quieter ink, and in the fourth row the box with the focus, its 4 hidden while it has it, holding "${INSTEAD}" with "Enter to send" in a quieter ink at its right end.` });
+      expect: `An OpenCode chat tab with a request card asking to run "echo oe4": its answers 1 Allow once, 2 Allow in this project and 3 Deny, Deny followed by "Esc to cancel" in a quieter ink, and in the fourth row the box with the focus, the 4 before it hidden while the box has the focus, holding "${INSTEAD}" with "Enter to send" in a quieter ink at its right end.` });
     await page.keyboard.press('Enter');
     const said = await over(4, (v) => {
       const at = v.log.lastIndexOf(NOT_RUN), words = v.log.lastIndexOf(INSTEAD);

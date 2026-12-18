@@ -6,7 +6,7 @@
 /*
  * Through extension.js with the window tests' fake backend: a conversation's tab in front, opened before the
  * conversation had a title, once it has one. From VS Code 1.106 a tab shows the title its panel gives, so the tab and
- * its page stay: when a new conversation's first turn ends, when it is renamed after, and when its page is made again
+ * its page stay: when a new conversation's first turn ends, when it is renamed later, and when its page is made again
  * later, as a tab's is after a reload, where opening it again under its title built its page twice and showed two tabs
  * of it for a moment (a tab VS Code restores is put under its title before its page is made, src/host/restored-front.js). Its HTML is set once, the panel takes the title, and the page hears of
  * it in a message. Before 1.106 a tab is named after its resource alone, so the tab is opened again under the title when

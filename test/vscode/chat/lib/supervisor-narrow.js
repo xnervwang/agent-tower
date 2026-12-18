@@ -8,13 +8,14 @@
  * panel draws, in place of what it lists, the rows src/supervisors/view.js makes for a fixed list (FIXTURE): a
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
  * layer", which is working; another supervisor, "Manage global move note"; a conversation with a long title; and a new
- * one with no message yet. The page's body is made that wide, as a panel that wide is, so its narrow rules apply.
+ * one with no message yet. The page's body is set to that width, as in a panel that wide, so that its narrow rules
+ * apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") and every "a supervisor"
- * is drawn whole, neither cut nor squeezed to nothing, nothing of a row is past the page's right edge, and each row's
- * time is beside its title; and the
- * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. What was read is written to <out>/supervisor-narrow.json; the page then shows its own list again.
+ * is drawn whole, neither cut off nor squeezed to nothing, no part of a row is past the page's right edge, and each
+ * row's time is beside its title; and the Supervisor box names the new conversation "New conversation (Claude Code)",
+ * as its row is named, with no option that is only an id. What was read is written to <out>/supervisor-narrow.json; the
+ * page then shows its own list again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,7 +42,7 @@ function fixture() {
   return { model, html: view.body(model), fresh: id(6) };
 }
 
-/* In the panel's page: whether it is the Supervisor panel's. */
+/* In the panel's page: whether it is the Supervisor panel. */
 function isPanel() {
   return !!document.getElementById('body') && [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.pick select'));
 }
@@ -77,7 +78,7 @@ function drawAndRead({ html, width }) {
   return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
 }
 
-/* In the panel's page: its own list again, as before drawAndRead. */
+/* In the panel's page: puts back its own list, as it was before drawAndRead. */
 function restore() {
   const was = window.__supNarrowWas;
   if (!was) return false;

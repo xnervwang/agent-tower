@@ -13,13 +13,14 @@
  * the request; each with the log at its end and scrolled to its middle, where the request still waits right above the
  * message box:
  *   - the open request shows, as wide as the message box, and the log scrolls, so that its scrollbar is drawn;
- *   - no words of the card are cut short: each answer's words, and the box for other words' placeholder, fit whole;
- *     nothing of the card runs past the page's right side; points by the card's top right corner, just inside its
- *     rounding, and at the middle of its right edge are the card's;
- *   - where the card, with the figure standing on its top edge, starts at least the rail's height and 4px over and under
- *     it down the log's part of the page, the rail shows, ends 4px over the card and its figure and meets neither, stands
- *     at the scrollbar's left (no part of it over the scrollbar, the point in the scrollbar's middle level with it the
- *     log's), the point in the middle of each of its buttons is the button's own, and no words of the log are under it;
+ *   - no words of the card are cut short: each answer's words, and the placeholder of the box for other words, fit
+ *     whole; nothing of the card runs past the page's right side; the elements by the card's top right corner, just
+ *     inside its rounding, and at the middle of its right edge are the card;
+ *   - where the card, with the figure standing on its top edge, starts at least the rail's height and 4px over and
+ *     under it down the log's part of the page, the rail shows, ends 4px over the card and its figure and meets
+ *     neither, stands at the scrollbar's left (no part of it over the scrollbar, the point in the scrollbar's middle
+ *     level with it the log's), the element at the middle of each of its buttons is the button itself, and no words of
+ *     the log are under it;
  *   - where the card starts higher than that, the rail is hidden (rail-by) while the request waits;
  *   - on a page 400 pixels wide or narrower (NARROW), which keeps no room for the rail (media/rail-peek.js), the log's
  *     column has the panel's 16px margin at both sides, the scrollbar counted in the right one, and at rest the rail is
@@ -46,7 +47,8 @@ const SHORT = 560;
 const SHORT_WIDTHS = [300, 700];
 /* How close a page's width has to come to the width wanted. */
 const FIT = 24;
-/* The room the rail keeps over the request under it, and over and under itself to show (rail-over.js). */
+/* The gap the rail keeps above the request under it, and the room it needs above and below itself to show
+   (rail-over.js). */
 const OVER = 4;
 /* The widest page that keeps no room for the rail (rail-peek.js RAIL_NARROW), and the panel's margin there. */
 const NARROW = 400;
@@ -133,7 +135,7 @@ function readClear(arg) {
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
     return { id: b.id, ...x, own: !!at && (at === b || b.contains(at)), at: named(at) };
   }) : [];
-  /* The point in the scrollbar's middle, level with the rail's middle: the log's, where the scrollbar is drawn. */
+  /* The element at the scrollbar's middle, level with the rail's middle: the log, where the scrollbar is drawn. */
   const barAt = railOn && sb > 0 ? document.elementFromPoint(lb.left + log.offsetWidth - sb / 2, (rb.top + rb.bottom) / 2) : null;
   const pointOwn = (x, y) => { const at = document.elementFromPoint(x, y); return { own: !!at && !!card && (at === card || card.contains(at)), at: named(at) }; };
   /* Words of the log, outside the open card, whose lines the rail covers. */
@@ -154,8 +156,8 @@ function readClear(arg) {
       }
     }
   }
-  /* Words of the card cut short: an answer's words wider than their box, or the box for other words' placeholder wider
-     than the room the box gives it. */
+  /* Words of the card cut short: an answer's words wider than their box, or the placeholder of the box for other words
+     wider than the room the box gives it. */
   const cut = [];
   if (card) {
     const cv = document.createElement('canvas').getContext('2d');
@@ -193,7 +195,7 @@ async function run(t) {
   const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const { setting } = helpers(call);
-  /* The pictures: the first, second or third of a page of `kind`, and its short window's. */
+  /* Takes the first, second or third picture of a page of `kind`, or with any other `n` the one of its short window. */
   const picture = (kind, n, opts) => {
     if (kind === 'Claude Code') {
       if (n === 1) return shot('rail-clear-claude-01-approval-300', opts);
@@ -214,7 +216,7 @@ async function run(t) {
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
   /* The window `h` page pixels high, or with h null its own size again, its width and its scale kept (screen-px.js
      sizer: a window drawn at another scale keeps it, which page.setViewportSize would take away). Each time the page's
-     height is read back: the window its own size again is as high as it was before it was made short. */
+     height is read back: back at its own size, the window is as high as it was before it was made short. */
   const size = await SP.sizer(page);
   await size.back();
   let tall = null;
@@ -235,7 +237,8 @@ async function run(t) {
   try {
     await setting('agentTower.chat.conversationNavigation', true);
     reopen = await roomFor(page, call);
-    /* One page: `kind` names it, `open` opens it and gives { id, f, close }, `asks` are the requests it is read with. */
+    /* One page: `kind` names it, `open` opens it and gives { id, f, close }, and `asks` lists the requests it is read
+       with. */
     const onePage = async (kind, open, engine, asks) => {
       const conv = await open();
       if (!check(!!conv && !!conv.f, `a new ${kind} conversation opens in a tab`)) return;
@@ -297,11 +300,11 @@ async function run(t) {
           }
           readings.push({ kind, ask, want, low, where, r });
           if (!check(!!r && r.agent === kind && !!r.card && !!r.message && (r.railOn || r.railHidden), `${tag}: the page shows the open request and the message box, and has its rail`, r)) continue;
-          check(r.scrolls && r.sb > 0, `${tag}: the log scrolls, its scrollbar drawn`, { scrolls: r.scrolls, sb: r.sb });
+          check(r.scrolls && r.sb > 0, `${tag}: the log scrolls and draws its scrollbar`, { scrolls: r.scrolls, sb: r.sb });
           check(near(r.card.left, r.message.left, 1) && near(r.card.right, r.message.right, 1), `${tag}: the card is as wide as the message box, over it`, { card: r.card, message: r.message, cardIn: r.cardIn });
           check(r.card.right <= r.page + 0.5, `${tag}: nothing of the card runs past the page's right side`, { card: r.card, page: r.page });
-          check(!r.cut.length, `${tag}: no words of the card are cut short, its answers' and its box for other words' placeholder whole`, { cut: r.cut, card: r.card });
-          check(r.corner.every((x) => x.own) && r.edge.own, `${tag}: the points by the card's top right corner, inside its ${r.round}px rounding, and at the middle of its right edge are the card's`,
+          check(!r.cut.length, `${tag}: no words of the card are cut short: its answers and the placeholder of the box for other words are whole`, { cut: r.cut, card: r.card });
+          check(r.corner.every((x) => x.own) && r.edge.own, `${tag}: the elements by the card's top right corner, inside its ${r.round}px rounding, and at the middle of its right edge are the card`,
             { corner: r.corner, edge: r.edge, card: r.card, rail: r.rail });
           /* Where the card and its figure start down the log's part of the page, and the room the rail needs there. */
           const room = r.top - r.midTop;
@@ -312,8 +315,8 @@ async function run(t) {
             check(r.rail.bottom <= r.top - OVER + 0.5 && !r.overlap && !r.figureOverlap, `${tag}: the rail ends ${OVER}px over the card and the figure on it, meeting neither`,
               { card: r.card, top: r.top, figure: r.figure, rail: r.rail });
             check(r.rail.right <= r.log.right - r.sb + 0.5 && !!r.bar && r.bar.log,
-              `${tag}: the rail stands at the scrollbar's left, and the point in the scrollbar's middle level with the rail is the log's`, { rail: r.rail, log: r.log, sb: r.sb, bar: r.bar });
-            check(!r.railCovered.length, `${tag}: the point in the middle of each of the rail's buttons is the button's own`, { covered: r.railCovered, card: r.card });
+              `${tag}: the rail stands at the scrollbar's left, and the element at the scrollbar's middle, level with the rail, is the log`, { rail: r.rail, log: r.log, sb: r.sb, bar: r.bar });
+            check(!r.railCovered.length, `${tag}: the element at the middle of each of the rail's buttons is the button itself`, { covered: r.railCovered, card: r.card });
             if (!narrow) check(!r.under.length, `${tag}: no words of the log are under the rail`, { under: r.under, rail: r.rail, column: r.column });
           } else {
             seen.none++;
@@ -354,14 +357,14 @@ async function run(t) {
               if (!check(Math.abs(vw - want) <= FIT, `${kind}, ${ask}: in the short window the page is brought to about ${want} pixels wide`, { want, got: vw })) continue;
               await measure(ask, want, vw, true);
             }
-            /* The window tall again with the request still waiting: the rail back over it. */
+            /* With the window tall again and the request still waiting, the rail is back over it. */
             await heightTo(null);
             short = false;
             const grown = await until(async () => { const x = await f.evaluate(readClear, 'end').catch(() => null); return x && x.railOn && x.card ? x : null; }, 5000, 250)
               || await f.evaluate(readClear, 'end').catch(() => null);
             check(!!grown && grown.railOn && !grown.railBy && !!grown.card && grown.rail.bottom <= grown.top - OVER + 0.5,
-              `${kind}, ${ask}: the window tall again, the rail comes back over the waiting request`, grown && { rail: grown.rail, top: grown.top, railBy: grown.railBy, height: grown.height });
-            /* Short again, and the request answered: the rail back. */
+              `${kind}, ${ask}: with the window tall again, the rail comes back over the waiting request`, grown && { rail: grown.rail, top: grown.top, railBy: grown.railBy, height: grown.height });
+            /* Short again, with the request answered: the rail is back. */
             await heightTo(SHORT);
             short = true;
             await until(async () => { const x = await f.evaluate(readClear, 'end').catch(() => null); return x && x.railHidden ? x : null; }, 5000, 250);
@@ -369,7 +372,7 @@ async function run(t) {
             await f.evaluate((v) => window.postMessage({ type: 'update', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(engine, ask, Date.now(), true));
             const answered = await until(async () => { const x = await f.evaluate(readClear, 'end').catch(() => null); return x && !x.card && x.railOn ? x : null; }, 8000, 250)
               || await f.evaluate(readClear, 'end').catch(() => null);
-            check(!!answered && !answered.card && answered.railOn && !answered.railBy, `${kind}, ${ask}: in the short window, the request answered, the rail comes back`,
+            check(!!answered && !answered.card && answered.railOn && !answered.railBy, `${kind}, ${ask}: in the short window, once the request is answered, the rail comes back`,
               answered && { card: answered.card, railOn: answered.railOn, railBy: answered.railBy, height: answered.height });
           } finally {
             if (short) await heightTo(null);

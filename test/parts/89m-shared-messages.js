@@ -354,9 +354,9 @@ first = d['pairs'][0]['sent'][0]
 got = [M.count_message('codex:t1', 'claude-code:${SID}', home=sys.argv[1], titles={'codex:t1': 'Codex receiver'}) for _ in range(3)]
 print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3]) for g in got] + [got[2][3] - first == M.WINDOW]))`, [b.home]);
     eq(pyCount, [3, [1], [true, 2, 3], [true, 3, 3], [false, 3, 3], true],
-      'the Python reads and adds to the messages the core keeps, the pair in either order, and refuses the next one past the limit with when the first is ten minutes old');
+      'the Python reads and adds to the messages the core keeps, the pair in either order, and refuses the next one past the limit, giving the time when the first turns ten minutes old');
     eq(messages.limitNotices(b.home).map((x) => [x.from, x.n, x.titles]), [['codex:t1', 3, { 'codex:t1': 'Codex receiver', [`claude-code:${SID}`]: '' }]],
-      'and the record of its refusal is the one the core reads for the supervisors');
+      'and its refusal is recorded where the core reads it for the supervisors');
     await messages.writeMax(b.home, 7);
     eq(py('claude', 'import json, messaging as M\nprint(json.dumps(M.read_pairs(sys.argv[1])["max"]))', [b.home]), 7, 'and the limit the core writes is the one it reads');
     b.close();
@@ -395,7 +395,7 @@ print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3])
         'SendMessage to another live session counts against the pair, by name or by its messaging socket, and past the limit it is refused with how long until the two can '
           + 'message each other again; one to no live session or to itself is not counted');
       eq(messages.limitNotices(home).map((x) => [x.from, x.n, x.titles]), [[`claude-code:${ME}`, 2, { [`claude-code:${ME}`]: 'mine', [`claude-code:${PEER}`]: 'peer' }]],
-        'the refusal leaves the record the supervisors of either are told from, with the two session names');
+        'the refusal leaves the record that the supervisors of either conversation are notified from, with the two session names');
       said(PEER, [user('Begin.', EARLIER), user('Carry on.', Date.now())]);
       eq(send('peer'), over, 'the user writing in either conversation does not let the next message through');
       const guard = (code) => py('claude', `import importlib.util, json

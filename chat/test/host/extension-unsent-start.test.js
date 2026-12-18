@@ -90,8 +90,8 @@ test('messages kept for a conversation behind another tab go after the start wit
 
   /* Clicked, the tab of the first takes it up and draws what it did since it opened. */
   const provider = control.state.editors['agentTower.chat.chat'].provider;
-  /* The restored tab, its resource without the conversation's title, is put under one that carries it before its page
-     is made (src/host/restored-front.js): VS Code opens that tab in its place and resolves it. */
+  /* The restored tab's resource lacks the conversation's title, so it is reopened under one that has the title before
+     its page is made (src/host/restored-front.js): VS Code opens that tab in its place and resolves it. */
   const panels = [];
   control.state.handlers['_workbench.openWith'] = (uri, viewType, [, opts]) => {
     const g = control.groups[0];
