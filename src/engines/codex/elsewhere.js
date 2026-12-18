@@ -104,7 +104,7 @@ const UNENDED = Object.freeze(['inProgress', 'interrupted']);
  * process, that window's extension host. `hs` are the holders (holders.js holdersOfThread, each with a place). Codex's
  * writer lock is exclusive, so no app-server of this window has a conversation open while another process holds it, and
  * only the holders count. A holder named only by a host record has no Codex process of its own: it is counted but not
- * listed. A process of Codex's panel keeps `extensionHost`, so that forWindow() can tell its own window's.
+ * listed. A process of Codex's panel keeps `extensionHost` (holders.js forWindow).
  */
 function processesOf(hs) {
   const procs = hs.filter((h) => !h.record && h.pid > 0).slice(0, PLACES_MAX).map((h) => ({
@@ -269,7 +269,6 @@ function create(api) {
     if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return [];
     return H.holdersOfThread(id, sn.opts).filter((h) => !h.leaving && h.place);
   };
-  /* A row's fields for holders `hs`. */
   const fieldsOf = (hs, runs) => ({ elsewhere: hs.slice(0, PLACES_MAX).map((h) => ({ ...h.place, running: h.kind === 'exec' || runs })), ...processesOf(hs) });
   /* Whether the newest turn of `id` has not ended, kept by Codex's updatedAt of the conversation: id → { updatedAt,
      running }. `fresh` reads it again whatever was kept. */

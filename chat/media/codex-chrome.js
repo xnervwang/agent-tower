@@ -2281,9 +2281,8 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch, started }): in a git
-       repository or not, the branch checked out there, and whether the conversation has started (null where the host
-       does not say). */
+    /* The host's 'cxChromeWhere' { git, branch, started }: whether the conversation's folder is in a git repository,
+       the branch checked out there, and whether the conversation has started (null where the host does not say). */
     let whereNow = { git: true, branch: '', started: null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     /* Before its first state (chat.js's head, null until then), the page cannot tell whether the conversation has
@@ -2625,8 +2624,8 @@
           const failed = !!model && model.dataset.cxModelState === 'failed';
           /* While the models load and the model's name is not known, the pill's loading bar gives up its room before
              anything else (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than
-             most model names, and the row would take a second line while the models load and drop it when the name
-             came. Laid out for the name (`guess`), the row keeps its usual gap (ROW_KEEP). */
+             most model names, and the row would take a second line and drop it when the name came. Laid out for the
+             name (`guess`), the row keeps its usual gap (ROW_KEEP). */
           const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
           let fits = () => rowFits(false);
           if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
@@ -2695,7 +2694,7 @@
       }, true);
       /* The page's first frame draws the pill as it is while the models load, rather than the HTML's text ("Loading
          models…"), which would show for a frame, a little narrower, before the first paint turned it into the loading
-         bar. A pill chat.js has drawn already with a model's name is left as it is. */
+         bar. A pill that chat.js has already drawn with a model's name is left alone. */
       if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */

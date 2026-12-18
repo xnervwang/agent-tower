@@ -206,7 +206,7 @@ function dropOldLinks(home, config, { now = Date.now() } = {}) {
 /* The marketplaces from which the extensions Agent Tower replaces registered their copies of the plugin: Codex Plus's,
    and the one of its earlier name (EARLIER). */
 const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
-/* Beside the plans, one for each of REPLACED_MARKETS whose cache config.toml no longer names: { at }. */
+/* The record dropOldCaches keeps for one of REPLACED_MARKETS, beside the plans: { at }. */
 const cacheLeftFile = (market) => `cache-left-${market}.json`;
 
 /* Whether config.toml names marketplace `market` or a plugin of it: from `config` (plugin.js readConfig), or with none

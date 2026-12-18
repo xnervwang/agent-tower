@@ -105,7 +105,7 @@ const SHARE_FORMAT = 2;
 /* A reading's file is read again at most this often for the rows of one listing. */
 const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
-/* How often the states of the `claude --bg` sessions are written again when none changed, for their last look. */
+/* How often the `claude --bg` sessions' states are written again when none changed, to renew `lookedAt`. */
 const LOOK_EVERY_MS = 60000;
 /* A conversation's ends are told once none has come for BATCH_QUIET_MS, or BATCH_MAX_MS after the oldest. */
 const BATCH_QUIET_MS = 15000;

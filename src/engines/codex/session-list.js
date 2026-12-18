@@ -64,8 +64,8 @@
  * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
  * gets.
  *
- * The listing's rows are those of every thread read; the engine leaves out those of folders outside the window's
- * (listing.inWindow) before its parts read anything more for each row.
+ * The listing has a row for every thread read; the engine leaves out the rows of folders outside the window's
+ * (listing.inWindow) before its parts read anything more for them.
  *
  * Engine methods:
  *   markSeen(ids, seen)       Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }]: writes the
@@ -393,7 +393,8 @@ function create(api) {
       { max: NEWEST_ARCHIVED_PAGES, params: { sourceKinds: LIST_SOURCES, archived: true } },
     ];
     if (scope.dirs.length) {
-      /* With the folders below them that Codex's state database names (belowOf), FOLDERS_PER_LIST to a request. */
+      /* The window's folders, then the folders below them that Codex's state database names (belowOf), in requests of
+         FOLDERS_PER_LIST folders each. */
       const all = [...scope.dirs, ...below];
       for (let i = 0; i < all.length; i += FOLDERS_PER_LIST) {
         const cwd = all.slice(i, i + FOLDERS_PER_LIST);

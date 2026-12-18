@@ -27,13 +27,13 @@
  * trust dialog and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
- * plugin.js otherCopies). A copy no installed extension keeps, and one of an extension Agent Tower replaces, installed
- * or not, has its registration taken out first (codex-strays.js). This copy is installed and loaded whatever is left;
- * while another copy is still loaded beside it, a conversation runs both copies' hooks, and the row above the plan says
- * so and names it. While Codex does not load this copy (the user stopped it, or the token mode) and loads another, the
- * plans are the other copy's: plansFrom() names its data folder in Codex's home
- * (<home>/plugins/data/<plugin>-<marketplace>, src/engines/codex/plugin-names.js), which the window reads the plans
- * from and never writes in, and onDidChangePlansFrom fires when that changes.
+ * plugin.js otherCopies). config.toml's entry for a copy that no installed extension keeps is removed first
+ * (codex-strays.js), and so is the entry for a copy of an extension Agent Tower replaces, installed or not. This copy
+ * is installed and loaded whatever is left; while another copy is still loaded beside it, a conversation runs both
+ * copies' hooks, and the row above the plan says so and names it. While Codex loads another copy and not this one
+ * (because the user or the token mode stopped this one), the plans are the other copy's: plansFrom() names its data
+ * folder in Codex's home (<home>/plugins/data/<plugin>-<marketplace>, src/engines/codex/plugin-names.js), which the
+ * window reads the plans from and never writes in, and onDidChangePlansFrom fires when that changes.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: another copy of
  *                 the plugin is loaded, the plugin is not installed, no Python, its hooks are not trusted; null when
@@ -346,7 +346,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) return null;
     return problems.others || problems.install || problems.python || problems.trust || null;
   }
-  /* The other copies' data folders the plans are read from while Codex loads them and not this one; empty otherwise. */
+  /* The other copies' data folders the plans are read from while Codex loads them and not this one. */
   function plansFrom() {
     if (oursLoaded || !others.length) return [];
     const home = codexHome || names.codexHomeIn(env);
