@@ -62,7 +62,7 @@ async function run(t) {
       "opened again, the Codex reply still has its bookmark, once: one reply shows it and the conversation keeps one", { shown, kept: keptAgain });
     await page.mouse.move(2, 450);
     await shot('cxrt2-bookmark-reopened', { features: ['codex bookmark reopened'], part: EDITOR,
-      expect: 'The same Codex conversation opened again after its tab was closed: "Earlier question" and "Earlier answer" in its log, and under the answer the small Copy and Bookmark buttons, the Bookmark one filled in as pressed. Not: the Bookmark button in outline only.' });
+      expect: 'The same Codex conversation opened again after its tab was closed: "Earlier question" and "Earlier answer" in its log, and under the answer its small Copy, Bookmark and More buttons, the Bookmark one shown pressed: drawn in the accent colour on a lit square, while Copy and More stay grey. Not: the Bookmark button grey like the others.' });
     await again.evaluate(() => { const l = [...document.querySelectorAll('#log .reply-mark')].filter((b) => b.getAttribute('aria-pressed') === 'true'); for (const b of l) b.click(); }).catch(() => {});
     await until(async () => { const k = await kept(); return Array.isArray(k) && k.length === 0 ? true : null; }, 5000);
   } finally {
