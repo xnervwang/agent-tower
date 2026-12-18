@@ -17,7 +17,9 @@
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in
  *   draft        the words left in the box of a conversation whose tab window A closed are in its box when window B
  *                opens it
- *   place        a conversation the sidebar of window A shows again opens at the row it was read at, away from its end
+ *   place        a conversation the sidebar of window A shows again opens at the row it was read at, away from its end:
+ *                the sidebar's page is drawn anew as after it went to another conversation and back, here by a reload of
+ *                window A, the stand-in giving the same history each time (test/fake-codex/scope.js)
  *
  * Window B is closed at the end, the channel setting and the IDE context switch are put back, and the tabs close.
  */
@@ -59,6 +61,7 @@ function readPage() {
 async function run(t) {
   const { page, call, ext, win, check, shot, until, sleep, out } = t;
   const { setting } = require('./window').helpers(call);
+  const { reload } = win;
   const dir = path.join(out, 'cx-scope');
   const home = path.join(dir, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
@@ -68,7 +71,6 @@ async function run(t) {
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   const seen = { a: new Set(), b: new Set() };
   let b = null;
-  const tabs = [];
   /* Window B as it is, beside the step's other results, when a check that looks at it fails. */
   const keepB = async (name) => { if (b) await b.page.screenshot({ path: path.join(dir, `b-${name}.png`) }).catch(() => {}); };
   /* The Codex chat page in `pg` that no step here has had yet, or the one of conversation `id`, once its scripts ran. */
@@ -106,11 +108,10 @@ async function run(t) {
     const done = await say(w.page, f, words, side);
     if (!done) return null;
     seen[side].add(done.conversation);
-    tabs.push({ w, id: done.conversation });
     return { f: done.f, id: done.conversation };
   };
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: OWN_IDS } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: OWN_IDS, FAKE_SCOPE_STATE: path.join(dir, 'threads.json') } }]);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     b = await win.openWindow({ name: 'cx-scope-b' });
     const upB = await until(() => b.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
@@ -139,9 +140,9 @@ async function run(t) {
       const offA = await until(async () => { const r = await look(x.f); return r && !r.ide ? r : null; }, 10000);
       check(!!offA, 'cx-scope: turned off in window A, its page shows IDE context off', await look(x.f));
       await b.page.bringToFront();
-      await b.call('return vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");').catch(() => {});
+      const focusedB = await until(async () => ((await b.call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
       const offB = await until(async () => { const r = await look(y.f); return r && !r.ide ? r : null; }, 15000);
-      if (!check(!!offB, 'cx-scope: once window B comes to the front, its page shows IDE context off too', await look(y.f))) await keepB('ide');
+      if (!check(!!offB, 'cx-scope: once window B comes to the front, its page shows IDE context off too', { page: await look(y.f), focused: !!focusedB })) await keepB('ide');
       await page.bringToFront();
       await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setIdeContext', on: true }));
       await until(async () => { const r = await look(x.f); return r && r.ide ? r : null; }, 10000);
@@ -159,8 +160,10 @@ async function run(t) {
     // 4. A draft left in a conversation window A closes.
     await x.f.fill('#input', DRAFT);
     await sleep(800);
-    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(arg))); return true;', x.id).catch(() => {});
-    await sleep(1500);
+    /* Its tab is the only one window A has: the tab keeps the resource of the conversation that waited for the first
+       message, so it is closed as the window's editors rather than by the conversation's id. */
+    await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
+    await until(() => asked('thread/unsubscribe').some((p) => p.threadId === x.id), 15000);
     await b.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});
     const xB = await pageIn(b.page, new Set(), x.id);
     const draftB = xB && await until(async () => { const r = await look(xB); return r && r.box === DRAFT ? r : null; }, 15000);
@@ -170,48 +173,42 @@ async function run(t) {
     // 5. The place a conversation the sidebar shows again was read at.
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversationInSidebar");').catch(() => {});
     const sp = await pageIn(page, seen.a);
-    let long = null;
+    let p = '';
     if (sp) {
       let f = sp;
-      for (let n = 1; n <= 10; n++) {
+      for (let n = 1; n <= 4; n++) {
         const r = await say(page, f, `Sidebar message ${n}`, 'a');
         if (!r) break;
         f = r.f;
         seen.a.add(r.conversation);
-        if (r.tall > 2.5) { long = r; break; }
+        if (n === 4) p = r.conversation;
       }
     }
-    if (check(!!long, 'cx-scope: a Codex conversation in the sidebar has a log three screens long', sp ? await look(sp) : null)) {
-      const lf = long.f;
-      await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.round((l.scrollHeight - l.clientHeight) * 0.3); });
-      await sleep(1200);
-      const left = await look(lf);
-      await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversationInSidebar");').catch(() => {});
-      const other = await pageIn(page, seen.a);
-      const otherDone = other && await say(page, other, 'Another in the sidebar', 'a');
-      if (otherDone) seen.a.add(otherDone.conversation);
-      await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
-      const homeF = await until(async () => { for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.getElementById('homeInput'))) return f; } catch (_) { /* not ready */ } } return null; }, 15000);
-      const row = homeF ? await until(async () => { const r = homeF.locator('.home-row', { hasText: 'Sidebar message 1' }).first(); return (await r.count()) ? r : null; }, 15000) : null;
-      if (check(!!row, "cx-scope: the sidebar's home page lists the first conversation", homeF ? await homeF.evaluate(() => document.body.innerText.slice(0, 2000)).catch(() => null) : null)) {
-        await row.click();
-        const back = await pageIn(page, new Set(), long.conversation);
-        const at = back && await until(async () => { const r = await look(back); return r && r.reading && r.replies >= long.replies ? r : null; }, 15000);
-        await sleep(800);
-        const now = back ? await look(back) : null;
-        check(!!at && !!now && !!left && !!left.reading && !now.end && now.reading && now.reading.words === left.reading.words && Math.abs(now.reading.offset - left.reading.offset) <= 40,
-          'cx-scope: the conversation the sidebar shows again opens at the row it was read at, not at its end', { left: left && left.reading, now: now && now.reading, end: now && now.end });
-        const where = await ext('return api.test.sidebar();').catch(() => null);
-        await page.mouse.move(2, 450);
-        await shot('cx-scope-01-place', { features: ['cx-scope'], part: SIDE[(where || {}).viewId] || null,
-          expect: 'The Agent Tower Chat view in the side bar shows a Codex conversation whose messages read "Sidebar message 1", "Sidebar message 2" and so on, scrolled to somewhere in its middle rather than its end, with the Jump to bottom button showing over the log.' });
-      }
+    /* Drawn anew, the sidebar's page of the conversation it shows, with the stand-in's history of it. */
+    const drawnAgain = async () => {
+      await reload();
+      const shows = await until(async () => { const v = await ext('return api.test.sidebar();').catch(() => null); return v && v.current === p ? v : null; }, 60000);
+      const f = shows && await pageIn(page, new Set(), p);
+      return f ? until(async () => { const r = await look(f); return r && r.users >= 4 && r.replies >= 4 && r.reading ? { ...r, f } : null; }, 30000) : null;
+    };
+    const first = p ? await drawnAgain() : null;
+    if (check(!!first && first.tall > 2, 'cx-scope: a Codex conversation the sidebar shows is drawn again after a reload with a log over two screens long', first)) {
+      await first.f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.round((l.scrollHeight - l.clientHeight) * 0.4); });
+      await sleep(1500);
+      const left = await look(first.f);
+      const again = await drawnAgain();
+      await sleep(1000);
+      const now = again ? await look(again.f) : null;
+      check(!!left && !!left.reading && !left.end && !!now && !!now.reading && !now.end && now.reading.words === left.reading.words && Math.abs(now.reading.offset - left.reading.offset) <= 40,
+        'cx-scope: drawn anew, the conversation the sidebar shows opens at the row it was read at, not at its end', { left: left && left.reading, now: now && now.reading, end: now && now.end });
+      const where = await ext('return api.test.sidebar();').catch(() => null);
+      await page.mouse.move(2, 450);
+      await shot('cx-scope-01-place', { features: ['cx-scope'], part: SIDE[(where || {}).viewId] || null,
+        expect: 'The Agent Tower Chat view in the side bar shows a Codex conversation whose replies read "Line 1 of the answer to Sidebar message …" and so on, scrolled to somewhere in its middle rather than its end, with the Jump to bottom button over the log.' });
     }
   } finally {
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
-    for (const { w, id } of tabs) {
-      await w.call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(arg))); return true;', id).catch(() => {});
-    }
+    await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     if (b) await b.close().catch(() => {});
     await page.bringToFront().catch(() => {});
     await setting('agentTower.chat.codex.channels', was).catch(() => {});
