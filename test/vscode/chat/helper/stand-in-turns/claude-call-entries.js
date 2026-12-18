@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-entries]`, for the window test of
- * the ways into a call's result or file a Claude Code page's rows give (lib/claude-call-entries.js): the model greps a
+ * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-entries]`, for the window test
+ * of how a Claude Code page's rows open a call's result or its file (lib/claude-call-entries.js): the model greps a
  * folder for lines, greps it for files, globs it, edits a cell of a notebook that is not there, which fails, edits a
- * cell of a notebook in it, and runs a command in the
- * background, then ends its turn. The command runs on until the step opens the gate ENTRIES.end (t7-bg-kit.js), when its
- * task ends. Each file is written first; the results are as the program gives them, with its account of each call. The
- * ids and words are made up.
+ * cell of a notebook in that folder, and runs a command in the background, then ends its turn. The command runs on
+ * until the window step opens the gate ENTRIES.end (t7-bg-kit.js), when its task ends. The folder's files and the
+ * notebook in it are written first; the results are as the program gives them, with its account of each call. The ids
+ * and words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +21,7 @@ const ENTRIES = Object.freeze({
   files: Object.freeze({ 'sum.py': 'def total(rows):\n    return sum(rows)\n\ndef total_by(kind):\n    return 0\n', 'cli.py': 'from sum import total\n', 'notes.md': 'Totals by month.\n' }),
   notebook: 'entries/books/calc.ipynb',
   cell: 'c1',
-  /* A notebook the turn edits that is not there, and what the program says then. */
+  /* A notebook that does not exist, and the program's words when the turn edits it. */
   gone: 'entries/books/gone.ipynb',
   goneSource: 'plot(sizes)',
   goneSaid: 'Notebook file does not exist.',

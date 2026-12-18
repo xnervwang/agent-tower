@@ -14,11 +14,11 @@
  *                   orange in high contrast, 2px wide there); its box "Started in the background" with the task's id in
  *                   the words' hover, not the program's sentence
  *   the subagent    one line while it runs: named for its kind, "Explore agent", a dot in the quiet ink after the name,
- *                   and the title its input describes, at the right what it is at
- *                   ("Bash · Sleep for 60 seconds") and the icon that opens its details on the agent map, no times
- *                   under the line, no box; its dot a ring 1.5px wide in the mark of work; the title is the row's button,
- *                   the keyboard's focus a 1px ring in the focus colour (2px in high contrast) 2px inside its room;
- *                   once it ended, how long it took at the right, still no times under it, the success mark's dot
+ *                   and the title its input describes, at the right its current step ("Bash · Sleep for 60 seconds")
+ *                   and the icon that opens its details on the agent map, no times under the line, no box; its status
+ *                   dot a ring 1.5px wide in the mark of work; the title is the row's button, the keyboard's focus a
+ *                   1px ring in the focus colour (2px in high contrast) 2px inside the button's edges; once it ended,
+ *                   how long it took at the right, still no times under it, the success mark's dot
  *   the task's end  "Command “…” Finished" 20px in from the column's left with a short line in front, its end at the
  *                   right, without the time
  * Colours are compared with the page's own variables as it resolves them. Lengths are within 0.5px; where the window
@@ -163,7 +163,7 @@ async function run(t) {
         `${tag}: "Running" sits at the right end of the command's row, ${b.small}px at weight 500, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
       if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && b.pill.padBlock === '1px', 'hc: the pill is outlined in the contrast border, 1px above and below its words', b.pill);
       // RR2. The command's ring in the mark of work.
-      /* The page's orange, its deeper orange in a light theme; in high contrast Claude's own orange still
+      /* The page's orange (its deeper orange in a light theme), which stays Claude's own orange in high contrast
          (claude-running-rows.css). */
       const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(255, 138, 91)' }[tag];
       check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || SP.isEdge(b.ring.width, 2, PX)),
@@ -205,11 +205,11 @@ async function run(t) {
     await f.click('#background .map-close').catch(() => {});
     await pointerAway(page, f, until);
 
-    // RR7. Once the subagent ended: how long it took, no times under it, the success mark's dot.
+    // RR7. Once the subagent ended.
     fs.writeFileSync(path.join(gates, RUN.agentEnd), 'done');
     const ended = await until(async () => { const x = await read(); return x.agent && !x.agent.runs && x.agent.state === 'state-done' && x.agent.end && x.status === 'idle' ? x : null; }, 30000, 200);
     check(!!ended && /^(\d+s|Finished)$/.test(ended.agent.end.text) && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
-      'once the subagent ended its row says how long it took at the right, once, with no times under it, its dot in the success mark, still no box', ended ? ended.agent : await read());
+      'after the subagent ended, its row shows how long it took once, at the right, with no times under it, its dot in the success mark and still no box', ended ? ended.agent : await read());
 
     // RR8. The command's end: left in the column with a short line in front, its end at the right, no time; its row's pill gone.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');

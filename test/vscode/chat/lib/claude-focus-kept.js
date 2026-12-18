@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * Which calls Focus view keeps in view on a Claude Code page, for test/vscode/chat/run.js on the stand-in claude program,
- * as Claude Code's panel keeps them: the panel draws each message of a transcript (each record) as one row, keeps a row
- * that holds words of the model's whole, with each call in it, and folds the rows that hold none
+ * Which calls Focus view keeps on screen on a Claude Code page, for test/vscode/chat/run.js on the stand-in claude
+ * program, as Claude Code's panel keeps them: the panel draws each message of a transcript (each record) as one row,
+ * keeps whole a row that holds words of the model, with each call in it, and folds the rows that hold no words
  * (src/engines/contract.js toolCall besideWords, media/chat.js focusHidden). The conversation of every entry the
  * comparison with the panel opens (lib/cc-compare-data.js entries) is written into the window's Claude Code folder
- * twice: once as that comparison writes it, each call that the model introduces in the same record as its words, and
- * once with one block in each record, as Claude Code writes a model call to its transcript.
+ * twice: once as that comparison writes it, each call in the same record as the words that introduce it, and once with
+ * one block in each record, as Claude Code writes a model call to its transcript.
  *
  * K1. With Focus view on, the first shows the calls written beside words as their cards: the edit with its lines, the
  *     write, the Glob, the web fetch and web search, the MCP call, the notebook edit and the approved plan, and the todo
- *     list; the calls of records of their own (the read, the failed edit, the commands, the Grep, the subagent) fold
+ *     list; the calls in records of their own (the read, the failed edit, the commands, the Grep, the subagent) fold
  *     into Focus view's lines.
- * K2. With Focus view off, every call of it shows.
+ * K2. With Focus view off, every call of the first shows.
  * K3. With Focus view on, the second folds every call into the lines but the todo list, as the panel does.
  * The settings go back as they were, and the tabs the step opened are closed.
  */
@@ -27,7 +27,7 @@ const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const IDS = Object.freeze({ beside: '7f3c9a1e-2b4d-4c6e-8f0a-1b2c3d4e5f61', split: '7f3c9a1e-2b4d-4c6e-8f0a-1b2c3d4e5f62' });
 /* The calls the model introduces beside its words in entries(), which Focus view keeps, and those in records of their
-   own, which it folds; by the name each row gives its tool (data-tool). */
+   own, which it folds, by the tool name each row carries in data-tool. */
 const KEPT = Object.freeze(['Edit', 'Write', 'Glob', 'WebFetch', 'WebSearch', 'mcp__tracker__get_issue', 'NotebookEdit', 'ExitPlanMode', 'TodoWrite']);
 const FOLDED = Object.freeze(['Read', 'Bash', 'Grep', 'Agent']);
 const LAST = 'Internal server error';
@@ -102,9 +102,9 @@ async function run(t) {
     check(!!on && KEPT.every((n) => shownOn.includes(n)),
       `focus kept: with Focus view on, the calls written beside words show as their cards: ${KEPT.join(', ')}`, { shown: shownOn, missing: KEPT.filter((n) => !shownOn.includes(n)) });
     check(!!on && !shownOn.some((n) => FOLDED.includes(n)) && shownOn.filter((n) => n === 'Edit').length === 1,
-      `focus kept: and the calls of records of their own (${FOLDED.join(', ')}, the failed edit) are folded`, { shown: shownOn });
+      `focus kept: and the calls in records of their own (${FOLDED.join(', ')}, the failed edit) are folded`, { shown: shownOn });
     const edit = on ? on.rows.find((x) => x.k === 'tool' && x.tool === 'Edit') : null;
-    check(!!edit && edit.text.includes('const part3 = lines') && /\+1/.test(edit.text), 'focus kept: the edit kept shows its lines, as its card does', edit);
+    check(!!edit && edit.text.includes('const part3 = lines') && /\+1/.test(edit.text), 'focus kept: the edit Focus view keeps shows its lines, as its card does', edit);
     const lines = on ? on.rows.filter((x) => x.k === 'line').map((x) => x.text) : [];
     check(lines.some((x) => /^Read a file/.test(x)) && lines.some((x) => /tried to edit a file/i.test(x)) && lines.some((x) => /^Searched code/.test(x)) && lines.some((x) => /ran an agent/.test(x)),
       'focus kept: Focus view\'s lines say what the folded calls did: the read, the failed edit, the Grep, the commands and the subagent', lines);
@@ -113,7 +113,7 @@ async function run(t) {
     await shot('claude-focus-kept-01-beside-words', { features: ['claude-focus-kept'], part: EDITOR,
       expect: 'Focus view on a Claude Code conversation: between the replies, the MCP call "Tracker MCP get issue PARSE-14" shows as its card with its result (id, title, state), and so do the notebook edit and "Claude\'s plan, Approved"; the commands and the subagent are folded into one line such as "Ran a command, ran an agent". Not: every call folded into lines.' });
 
-    // K2. Focus view off: every call shows.
+    // K2. Focus view off.
     await call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
     const off = await until(async () => { const r = await f.evaluate(readKept); return !r.focus ? r : null; }, 15000, 200);
     const shownOff = off ? toolsShown(off) : [];
@@ -122,16 +122,16 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
     await until(async () => { const r = await f.evaluate(readKept); return r.focus ? r : null; }, 15000, 200);
 
-    // K3. One block in each record, as Claude Code writes them: every call but the todo list folds.
+    // K3. The conversation written one block to a record.
     const g = await open(IDS.split);
     if (!check(!!g, 'focus kept: the conversation written one block to a record opens in a tab and shows its last reply')) return;
     const split = await until(async () => { const r = await g.evaluate(readKept); return r.focus && r.rows.some((x) => x.k === 'line') ? r : null; }, 15000, 200);
     const shownSplit = split ? toolsShown(split) : [];
     check(!!split && JSON.stringify(shownSplit) === JSON.stringify(['TodoWrite']),
-      'focus kept: written one block to a record, as Claude Code writes them, every call but the todo list is folded, as Claude Code\'s panel folds them', { shown: shownSplit });
+      'focus kept: in the conversation written one block to a record, every call but the todo list is folded, as in Claude Code\'s panel', { shown: shownSplit });
     const splitLines = split ? split.rows.filter((x) => x.k === 'line').map((x) => x.text) : [];
     check(['Used a tool', 'Proposed a plan', 'Fetched a page', 'Searched the web'].every((w) => splitLines.some((x) => x.startsWith(w))),
-      'focus kept: and its lines say what they did: "Used a tool", "Proposed a plan", "Fetched a page", "Searched the web"', splitLines);
+      'focus kept: Focus view\'s lines say what the folded calls did: "Used a tool", "Proposed a plan", "Fetched a page", "Searched the web"', splitLines);
   } catch (e) {
     check(false, `focus kept: the step runs through: ${e && e.message}`);
   } finally {
