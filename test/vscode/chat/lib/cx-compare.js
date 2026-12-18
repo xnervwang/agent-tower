@@ -413,11 +413,39 @@ async function towerFrame(page, id, ready, ms = OPEN_MS) {
 /* Closes every editor and leaves one editor group, so that each page is drawn alone and as wide. */
 const close = (t) => t.call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
 
-/* Opens conversation `id` in a tab of Codex's own page, by the route its own tabs are restored from. */
+/* In a frame of Codex's own page: whether its app came up, with its timeline in the page and not its error screen. */
+const CAME_UP = () => !!document.querySelector('[data-app-action-timeline-scroll]')
+  && !(/Something went wrong/.test(document.body.innerText) && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Go to Home'));
+/* Whether a frame of Codex's own page on screen has its app up (CAME_UP). */
+async function officialUp(page) {
+  for (const f of page.frames()) {
+    const outer = f.parentFrame();
+    if (!outer || !/[?&]extensionId=openai\.chatgpt(&|$)/.test(outer.url())) continue;
+    try {
+      const el = await outer.frameElement();
+      if (el && (await el.isVisible()) && (await f.evaluate(CAME_UP))) return true;
+    } catch (_) { /* a frame going away */ }
+  }
+  return false;
+}
+
+/* Opens conversation `id` in a tab of Codex's own page, by the route its own tabs are restored from. A page whose app
+   did not come up within OPEN_MS is opened once more: in a slow virtual machine Codex's page now and then fails to load
+   its own scripts (its log says its renderer did not become ready, or its error screen names a module of its own it
+   could not fetch), and the next page it opens loads them. A page that comes up without the conversation is not opened
+   again. */
 async function openOfficial(t, id, ready) {
-  await close(t);
-  await t.call('const uri = vscode.Uri.from({ scheme: "openai-codex", authority: "route", path: "/local/" + arg }); await vscode.commands.executeCommand("vscode.openWith", uri, "chatgpt.conversationEditor", vscode.ViewColumn.One); return true;', id).catch(() => false);
-  const f = await officialFrame(t.page, ready);
+  const open = async () => {
+    await close(t);
+    await t.call('const uri = vscode.Uri.from({ scheme: "openai-codex", authority: "route", path: "/local/" + arg }); await vscode.commands.executeCommand("vscode.openWith", uri, "chatgpt.conversationEditor", vscode.ViewColumn.One); return true;', id).catch(() => false);
+  };
+  await open();
+  let f = await officialFrame(t.page, ready);
+  if (!f && !(await officialUp(t.page))) {
+    console.log(`  note  ${STEP}: Codex's own page did not come up for ${id} within ${OPEN_MS / 1000} s; it is opened once more`);
+    await open();
+    f = await officialFrame(t.page, ready);
+  }
   if (f) { await dismissDialogs(t.page); await settled(f); }
   return f;
 }
