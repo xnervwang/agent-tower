@@ -14,6 +14,11 @@
  *             middles of the three are level, within a page pixel; no call's row has a line of times over its name,
  *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
  *             line of its start and end times under it, so that its time shows at most once
+ *   headings  a reply that starts with a heading of each level, h1 to h6: its time line is still under its words, in
+ *             the reading ink with no letter spacing of the heading's, clear of the words and level with Copy and
+ *             Bookmark; and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
+ *             tells of, which never starts with a heading) has its time line before its words, in the reading ink
+ *             with no letter spacing
  *   compact   a turn that holds nothing but your /compact, its compaction drawn after it outside the turn, as a
  *             conversation reopened from its record has it: no line of the turn's figures (the model alone) shows
  *             for it, as the Claude Code panel's new look draws no line for a turn with no reply
@@ -83,6 +88,41 @@ function compactAfter(engine, t0) {
     { type: 'turnEnd', turnId: 'rm2', reason: 'endTurn', at: t0 + 20500 },
     { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 30000, postTokens: 3000, at: t0 + 21000 },
   ];
+}
+
+/* The events of a turn whose reply starts with a heading of level `level`, and of one with a remark before a call. */
+function headed(engine, t0, level) {
+  return [
+    { type: 'ui.agent', engine },
+    { type: 'userMessage', text: 'Summarise the change.', at: t0 },
+    { type: 'turnStart', turnId: 'rh1', at: t0, modelId: MODELS[engine], effort: 'medium' },
+    { type: 'text', delta: 'Checking the writer first.', at: t0 + 1000 },
+    { type: 'toolCall', id: 'rh1-call', name: COMMANDS[engine][0], input: COMMANDS[engine][1], at: t0 + 2000 },
+    { type: 'toolResult', id: 'rh1-call', content: '41 passing', at: t0 + 3000 },
+    { type: 'text', delta: `${'#'.repeat(level)} What changed\n\nThe writer drops a comma that ends a record.`, at: t0 + 4000 },
+    { type: 'usage', input: 61000, output: 900, contextUsed: 61900, contextWindow: 1000000, costUsd: 0.042 },
+    { type: 'turnEnd', turnId: 'rh1', reason: 'endTurn', at: t0 + 5000 },
+  ];
+}
+
+/* In the page: the last reply's heading, its time line's place, ink and spacing, Copy and Bookmark, and the remark's
+   time line and first word. */
+function readHeaded() {
+  const log = document.getElementById('log');
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, mid: (b.top + b.bottom) / 2 }; };
+  const ink = (v) => { const x = document.createElement('span'); x.style.color = v; log.append(x); const c = getComputedStyle(x).color; x.remove(); return c; };
+  const reply = [...log.querySelectorAll(':scope > .msg.reply:not(.remark)')].pop();
+  const remark = log.querySelector(':scope > .msg.reply.remark');
+  const timeOf = (row) => { const m = row && row.querySelector(':scope > .meta'); const t = m && m.querySelector('.time'); return { m, t }; };
+  const r = timeOf(reply), k = timeOf(remark);
+  const firstWord = (row) => { const md = row && row.querySelector(':scope > .md'); const n = md && document.createTreeWalker(md, NodeFilter.SHOW_TEXT, { acceptNode: (x) => (x.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }).nextNode();
+    if (!n) return null; const g = document.createRange(); const at = n.data.search(/\S/); g.setStart(n, at); g.setEnd(n, at + 1); return box(g); };
+  return { read: ink('var(--at-ink-read)'),
+    heading: reply ? (reply.querySelector(':scope > .md > :first-child') || {}).tagName || '' : '', md: box(reply && reply.querySelector(':scope > .md')),
+    meta: box(r.m), color: r.t ? getComputedStyle(r.t).color : '', spacing: r.m ? getComputedStyle(r.m).letterSpacing : '',
+    buttons: reply ? [...reply.querySelectorAll(':scope > .reply-acts > :is(.reply-copy, .reply-mark)')].map(box) : [],
+    remark: remark ? { meta: box(k.m), word: firstWord(remark), color: k.t ? getComputedStyle(k.t).color : '', spacing: k.m ? getComputedStyle(k.m).letterSpacing : '',
+      before: !!(k.m && k.m.nextElementSibling && k.m.nextElementSibling.classList.contains('md')) } : null };
 }
 
 /* In the page: the rows of turn figures drawn on their own and the compaction lines it shows. */
@@ -266,6 +306,25 @@ async function run(t) {
     await p.wide({ features: ['reply time line'], part: EDITOR,
       expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"), neither with a line of grey times over its name nor the Agent row with one under it, then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
 
+    /* A reply starting with a heading of each level, and a remark before a call. */
+    for (let level = 1; level <= 6; level++) {
+      const hv = vm.toView(vm.reduceAll(headed(p.engine, t0, level), vm.initialState(), t0 + 10000));
+      await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), hv);
+      const h = await until(async () => { const x = await chat.evaluate(readHeaded).catch(() => null); return x && x.heading === `H${level}` && x.buttons.length === 2 && x.meta ? x : null; }, 15000, 200)
+        || await chat.evaluate(readHeaded).catch(() => null);
+      const mid = (b) => (b.top + b.bottom) / 2;
+      check(!!h && h.heading === `H${level}` && !!h.meta && h.meta.top >= h.md.bottom - 4 && h.color === h.read && h.spacing === 'normal',
+        `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink with no heading spacing`, h);
+      check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
+        `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
+      /* A Codex page draws no remarks: its timeline is its own (chat.js markLines). */
+      if (level === 1 && p.engine !== 'codex') {
+        check(!!h && !!h.remark && h.remark.before && !!h.remark.word && !!h.remark.meta && h.remark.meta.right <= h.remark.word.left + 0.5
+          && h.remark.color === h.read && h.remark.spacing === 'normal',
+          `on the ${p.agent} page a remark has its time line before its words, in the reading ink with no letter spacing`, h && h.remark);
+      }
+    }
+
     /* A turn of nothing but /compact: no line of its figures on their own. */
     const alone = vm.toView(vm.reduceAll([...turn.head, ...turn.words, ...turn.tail, ...compactAfter(p.engine, t0)], vm.initialState(), t0 + 30000));
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), alone);
@@ -347,4 +406,4 @@ async function run(t) {
   await single();
 }
 
-module.exports = { run, turnOf, compactAfter, readLine, readAlone, moves };
+module.exports = { run, turnOf, compactAfter, headed, readLine, readAlone, readHeaded, moves };
