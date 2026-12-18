@@ -21,6 +21,8 @@ const os = require('os');
 const path = require('path');
 const AS = require('../../media/claude-agent-steps.js');
 const TN = require('../../media/claude-tool-names.js');
+const O = require('../../media/agent-own.js');
+const OC = require('../../src/host/open-content.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
 
@@ -77,7 +79,7 @@ test('the steps of a subagent its call\'s row draws: those that came as it ran, 
 test('paint() draws a row a step under the call, keeps an unchanged one, and hides them once there are none to draw', () => {
   const doc = fakeDoc();
   const entry = callRow(doc);
-  const name = (tool) => TN.rowName(tool) || tool;
+  const name = (tool) => TN.stepName(tool, O.mcpHead);
   const said = { kind: 'text', text: 'The folder holds README.md and src.' };
   const fetch = { kind: 'tool', id: 'c1', name: 'WebFetch', summary: 'https://example.com', state: 'running', result: '' };
   assert.equal(AS.paint(entry, agentCall([said, fetch]), { doc, name, render: (target, text) => { target.textContent = text; } }), true);
@@ -166,15 +168,37 @@ test('a replay marks each of a subagent\'s steps read from its own transcript', 
 });
 
 test('the names the panel gives the rows of calls it draws no row of its own for', () => {
+  assert.equal(TN.rowName('PowerShell'), '', 'a PowerShell call keeps its name and so the shell row the page draws for it, as a Bash call does');
   const cases = [['EnterWorktree', 'Enter worktree'], ['ExitWorktree', 'Exit worktree'], ['TaskCreate', 'Create task'], ['TaskUpdate', 'Update task'],
     ['TaskList', 'List tasks'], ['TaskGet', 'Read task'], ['SendMessage', 'Send message'], ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'],
     ['WaitForMcpServers', 'Wait for MCP servers'], ['propose_skills', 'Propose skills'], ['SubagentHandback', 'Send report'], ['RemoteTrigger', 'Remote trigger'],
-    ['FindSymbols', 'Find symbols'], ['bash', '[bash]']];
+    ['FindSymbols', 'Find symbols'], ['bash', '[bash]'], ['TodoWrite', 'Update todos'], ['EnterPlanMode', 'Plan mode'], ['ExitPlanMode', 'Claude\u2019s plan'],
+    ['NotebookEdit', 'Edit notebook cell'], ['SendToProject', 'Send to project']];
   for (const [tool, named] of cases) assert.equal(TN.rowName(tool), named, tool);
-  for (const tool of ['Bash', 'Read', 'Edit', 'Grep', 'Glob', 'Skill', 'LSP', 'Workflow', 'getDiagnostics', 'ToolSearch', 'AskUserQuestion', 'TaskOutput', 'mcp__srv__tool', ''])
+  for (const tool of ['Bash', 'PowerShell', 'Read', 'Edit', 'Grep', 'Glob', 'Skill', 'LSP', 'Workflow', 'getDiagnostics', 'ToolSearch', 'AskUserQuestion', 'TaskOutput',
+    'SandboxNetworkAccess', 'mcp__srv__tool', ''])
     assert.equal(TN.rowName(tool), '', `${tool || 'no name'} keeps the tool's own name or the row the page draws for it`);
   assert.match(PAGE, /const named = TN \? TN\.rowName\(item\.name\) : '';\n\s*return named \? \{ name: named, summary: String\(item\.summary \|\| ''\) \} : null;/,
     'a call\'s row takes such a name once no other part of the page names it');
+});
+
+test('the panel\'s name of a tool is the one the host titles its call\'s parts with: the panel\'s own words for a tool first', () => {
+  /* TaskOutput's parts are titled "Task" and an MCP tool's "<tool> (<Server>)", which are the titles' alone. */
+  for (const tool of [...TN.TOOLS, 'SandboxNetworkAccess', 'SendToProject', 'AgentOutputTool', 'Search', 'Task', 'bash', 'FindSymbols'])
+    assert.equal(TN.panelName(tool), OC.claudeToolName(tool), tool);
+  assert.equal(TN.panelName('PowerShell'), 'PowerShell', 'PowerShell keeps its name, as the panel writes it');
+});
+
+test('a subagent\'s step names its call as the panel names the row of that call', () => {
+  const name = (tool) => TN.stepName(tool, O.mcpHead);
+  const cases = [['PowerShell', 'PowerShell'], ['Bash', 'Bash'], ['Read', 'Read'], ['Agent', 'Agent'], ['Task', 'Agent'], ['TodoWrite', 'Update todos'],
+    ['EnterPlanMode', 'Plan mode'], ['ExitPlanMode', 'Claude\u2019s plan'], ['NotebookEdit', 'Edit notebook cell'], ['WebFetch', 'Web fetch'], ['WebSearch', 'Web search'],
+    ['SendMessage', 'Send message'], ['AskUserQuestion', 'Question'], ['ToolSearch', 'Search tools'], ['TaskOutput', 'TaskOutput'], ['Search', 'Search'],
+    ['mcp__importer__import_details', 'Importer MCP \u00b7 import details'], ['FindSymbols', 'Find symbols'], ['bash', '[bash]'], ['', '']];
+  for (const [tool, named] of cases) assert.equal(name(tool), named, tool || 'no name');
+  assert.equal(TN.stepName('mcp__importer__import_details'), 'mcp__importer__import_details', 'an MCP tool by its own name where nothing names its server');
+  assert.match(PAGE, /render: \(target, text\) => renderMarkdown\(target, text\), name: \(tool\) => \(TN \? TN\.stepName\(tool, O\.mcpHead\) : tool\) \}\);/,
+    'the page names each step so');
 });
 
 test('a worktree call\'s row: its name and words, its other fields, its result without the program\'s sentence after it moved the session', () => {
