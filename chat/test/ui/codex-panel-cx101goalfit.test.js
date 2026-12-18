@@ -9,8 +9,8 @@
  * to the line's right end, if the line still has room for the whole pill. The row then keeps two lines, as Codex's
  * composer footer keeps its pill on a line with its other parts (media/composer-fit.js marks #tools data-map-up,
  * media/codex-chrome.css draws it). Where that line has no room for it, as in a side bar 262 pixels wide, the pill
- * keeps its line under the buttons. Claude Code and OpenCode pages are not marked, and chat.css has no rule for the
- * mark.
+ * keeps a line of its own over the model's line, so that the buttons' line stays at the box's foot. Claude Code and
+ * OpenCode pages are not marked, and chat.css has no rule for the mark.
  *
  * The window step cx-goalpill checks the same row in a window at 262, 346 and 393 pixels.
  */
@@ -78,14 +78,14 @@ test('composer-fit.js marks the pill up only on a Codex page, after the row is f
 test('codex-chrome.css: the pill gone up sits at the right end of the model\'s line, after IDE context and the ring, and otherwise on a line of its own', () => {
   const narrow = pillBlock();
   const own = ruleOf(narrow, `body.cx-chrome #tools > ${PILL}`);
-  assert.equal(decl(own, 'position'), 'absolute', 'unmarked, a line of its own under the buttons');
+  assert.equal(decl(own, 'position'), 'absolute', 'unmarked, a line of its own over the model\'s line');
   const up = ruleOf(narrow, `body.cx-chrome #tools[data-map-up] > ${PILL}`);
   assert.ok(up, 'a rule for the pill gone up');
   assert.equal(decl(up, 'position'), 'static', 'in the row');
   assert.equal(decl(up, 'margin-left'), 'auto', 'at the line\'s right end');
   const row = ruleOf(narrow, `body.cx-chrome #tools[data-map-up]:has(> ${PILL})`);
   const base = decl(ruleOf(CSS, '\n#tools'), 'padding').split(/\s+/);
-  assert.equal(decl(row, 'padding-bottom'), base[2] || base[0], 'no line under the buttons: the row\'s own padding (chat.css)');
+  assert.equal(decl(row, 'padding-top'), base[0], 'no line of its own: the row\'s own padding at its top (chat.css)');
   /* Not lowered: the model's line is ordered before the break (chat.css gives it -1). */
   const parts = Number(decl(ruleOf(narrow, 'body.cx-chrome #tools[data-map-up]:not([data-lowered]) :is(.model-pill, .ctx-pill, #ideCtx)'), 'order'));
   assert.ok(parts < Number(decl(up, 'order')) && Number(decl(up, 'order')) < -1, 'the model\'s name and IDE context first, the pill after them, all before the break');
