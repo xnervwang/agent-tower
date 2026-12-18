@@ -30,6 +30,15 @@
  * name, keeping those that are the language's own types and `this`, `self` and `super` (Python's but as a member,
  * which is a property). A language not in LANGUAGES
  * keeps its pieces.
+ *
+ * A shell's line (highlight.js's Bash, which sh and zsh are too) is told as the panel's new look tells it (shellLine):
+ * what highlight.js gives no kind, and the words it takes for commands of the shell or for its literals, is cut into
+ * runs as the panel cuts a shell's line, and each run takes the panel's kind: an option after a space (-x, --month) is
+ * a constant, a keyword of the shell is of its keyword's kind (export, if, then and done control words, `in` a word
+ * operator, `function` a declaration, exit, set and unset keywords), the name of a common program (node, git, npm,
+ * echo…) a function, a number a number, a run of |, &, < and > an operator and a command's output set in $( ) a
+ * variable; a word with a dash inside it, as brazil-build, and anything else stays plain. The line a script opens with
+ * (#!) is a comment; strings, variables and comments keep highlight.js's kinds.
  */
 (function (root, factory) {
   const api = factory();
@@ -126,12 +135,81 @@
     return out;
   }
 
+  /* ---------- a shell's line ---------- */
+
+  /* The kinds of a shell's keywords, in any case. */
+  const SHELL_KEYWORDS = new Map([
+    ...['if', 'then', 'do', 'else', 'elif', 'while', 'until', 'for', 'esac', 'fi', 'done', 'export'].map((w) => [w, 'control']),
+    ['in', 'wordOperator'], ['function', 'declaration'], ...['exit', 'set', 'unset', 'fin', 'fil'].map((w) => [w, 'keyword']),
+  ]);
+  /* The programs whose names are functions wherever they stand, in any case. */
+  const SHELL_PROGRAMS = new Set(['ab', 'awk', 'bash', 'beep', 'cat', 'cc', 'cd', 'chown', 'chmod', 'chroot', 'clear', 'cp', 'curl', 'cut', 'diff',
+    'echo', 'find', 'gawk', 'gcc', 'get', 'git', 'grep', 'hg', 'kill', 'killall', 'ln', 'ls', 'make', 'mkdir', 'openssl', 'mv', 'nc', 'node', 'npm',
+    'ping', 'ps', 'restart', 'rm', 'rmdir', 'sed', 'service', 'sh', 'shopt', 'shred', 'source', 'sort', 'sleep', 'ssh', 'start', 'stop', 'su', 'sudo',
+    'svn', 'tee', 'telnet', 'top', 'touch', 'vi', 'vim', 'wall', 'wc', 'wget', 'who', 'write', 'yes', 'zsh']);
+  /* The runs a shell's line is cut into, each tried where the last ended, in this order; the kind each gives its run,
+     `space` saying whether a space is right before it. An option starts with a dash only after a space; elsewhere its
+     dashes are a run of marks, and what follows them the next run. */
+  const SHELL_RUNS = [
+    [/\$\((?:[^()]|\([^()]*\))*\)/y, () => 'variable'],
+    [/[a-zA-Z]\w+(?:-+\w+)+/y, () => ''],
+    [/(?:-+\w+)+/y, (t, space) => (space ? 'constant' : null)],
+    [/[a-zA-Z]\w*/y, (t) => SHELL_KEYWORDS.get(t.toLowerCase()) || (SHELL_PROGRAMS.has(t.toLowerCase()) ? 'function' : '')],
+    [/\s+/y, () => ''],
+    [/[{}[\]()]/y, () => ''],
+    [/[=><!~?&|+\-*/^;.,]+/y, (t) => (/^[|&<>]+$/.test(t) ? 'operator' : '')],
+    [/\d*\.\d+(?:[eE][-+]?\d+)?|0[xX][0-9a-fA-F_]*[0-9a-fA-F]|\d+/y, () => 'number'],
+    [/[^]/y, () => ''],
+  ];
+  /* Text `text` of a shell's line cut into those runs with their kinds; `before` the character right before it. */
+  function shellRuns(text, before) {
+    const out = [];
+    for (let at = 0; at < text.length;) {
+      const space = at ? /\s/.test(text[at - 1]) : /\s/.test(before || '');
+      for (const [re, kindOf] of SHELL_RUNS) {
+        re.lastIndex = at;
+        const m = re.exec(text);
+        const kind = m ? kindOf(m[0], space) : null;
+        if (kind === null) continue;
+        out.push({ text: m[0], kind });
+        at += m[0].length;
+        break;
+      }
+    }
+    return out;
+  }
+  /* The pieces of a shell's line `list` ([{ text, kind, scope }]) with their kinds as the panel's new look gives them. */
+  function shellLine(list) {
+    const whole = list.map((p) => p.text).join('');
+    const out = [];
+    let at = 0;
+    for (const p of list) {
+      const start = at;
+      at += p.text.length;
+      const scope = p.scope || '';
+      if (!p.kind || scope === 'built_in' || scope === 'literal') out.push(...shellRuns(p.text, whole[start - 1]));
+      else if (scope === 'subst') out.push({ text: p.text, kind: 'variable' });
+      else if (scope === 'meta') out.push({ text: p.text, kind: 'comment' });
+      else out.push({ text: p.text, kind: p.kind });
+    }
+    return out;
+  }
+
+  /* Pieces of one kind side by side as one piece, as the panel's tokens are. */
+  const joined = (list) => list.reduce((acc, p) => {
+    const last = acc[acc.length - 1];
+    if (last && last.kind === p.kind) last.text += p.text;
+    else acc.push({ text: p.text, kind: p.kind });
+    return acc;
+  }, []);
+
   /*
    * The pieces of line `line` ([{ text, kind, scope }]) in highlight.js's language `name`, their names and marks told
    * as the Claude Code panel's new look tells them: [{ text, kind }], '' for no kind.
    */
   function refine(line, name) {
     const list = (Array.isArray(line) ? line : []).filter((p) => p && typeof p.text === 'string');
+    if (name === 'Bash') return joined(shellLine(list));
     const id = LANGUAGES.get(name);
     if (!id) return list.map((p) => ({ text: p.text, kind: p.kind || '' }));
     const whole = list.map((p) => p.text).join('');
@@ -169,14 +247,8 @@
       if (builtIn && PLAIN_BUILT_INS.has(id) && ONE_NAME.test(p.text)) { out.push({ text: p.text, kind: nameKind(p.text, whole, start, at, id) }); continue; }
       out.push({ text: p.text, kind });
     }
-    /* Pieces of one kind side by side are one piece, as the panel's tokens are. */
-    return out.reduce((acc, p) => {
-      const last = acc[acc.length - 1];
-      if (last && last.kind === p.kind) last.text += p.text;
-      else acc.push({ text: p.text, kind: p.kind });
-      return acc;
-    }, []);
+    return joined(out);
   }
 
-  return { refine, nameKind, marksKind, markupKind, LANGUAGES };
+  return { refine, nameKind, marksKind, markupKind, shellRuns, LANGUAGES };
 }));

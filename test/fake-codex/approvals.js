@@ -12,7 +12,7 @@
  *   turn/start "mcp-ended"     the same, with only an earlier call of the tool, which has ended
  *   turn/start "mcp-form"      the ledger server's own form elicitation, with a field to fill in
  *   turn/start "mcp-url"       the ledger server asking the user to open its sign-in page
- *   turn/start "three"         three command approvals, one after the other
+ *   turn/start "three"         three command approvals, one after the other; "four", four of them
  *   turn/start "denied"        an automatic review that denies a command as high risk
  *   turn/start "countdown"     the ledger server's form elicitation with a 5 s countdown, which nobody answers
  *   turn/start "limit"         automatic review denying three commands, after which Codex interrupts the turn
@@ -69,9 +69,9 @@ async function run(threadId, turnId, text, fake) {
     fake.send({ method: 'warning', params: { threadId, message: 'Your account was flagged and this request was routed to gpt-safe as a fallback.' } });
     fake.send({ method: 'warning', params: { threadId, message: 'Another warning.' } });
     reply('Answered.');
-  } else if (text === 'three') {
+  } else if (text === 'three' || text === 'four') {
     const got = [];
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= (text === 'four' ? 4 : 3); i++) {
       const r = await fake.ask('item/commandExecution/requestApproval', { threadId, turnId, itemId: `c${i}`, kind: 'command', startedAtMs: Date.now(), command: `echo ${i}`, cwd: '/w', reason: null });
       got.push(r && r.decision);
     }
@@ -86,7 +86,7 @@ async function run(threadId, turnId, text, fake) {
   n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
 }
 
-const TEXTS = new Set(['mcp-persist', 'mcp-ended', 'mcp-form', 'mcp-url', 'three', 'denied', 'countdown', 'cyber', 'rerouted', 'limit']);
+const TEXTS = new Set(['mcp-persist', 'mcp-ended', 'mcp-form', 'mcp-url', 'three', 'four', 'denied', 'countdown', 'cyber', 'rerouted', 'limit']);
 
 function handle(method, params, fake) {
   if (method === 'turn/start' && TEXTS.has(textOf(params))) {

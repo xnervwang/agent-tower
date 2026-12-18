@@ -10,7 +10,10 @@
  *                      its colour at 75%, a button a screen reader is told opens the full text; a click on it, or Enter
  *                      on it, opens "Grep output" or "Glob output" in an editor, the call's whole result
  *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink, and its folder;
- *                      a click opens the notebook
+ *                      a click opens the notebook; under the row the cell's new source numbered, "1  x = 2", "1 line"
+ *                      at the row's right, and no box of the call's input or of the program's sentence; one on a
+ *                      notebook that is not there linked all the same, Failed, the program's words above the source;
+ *                      Open in editor on the row opens the cell's source in a tab labelled "Notebook cell"
  *   a background Bash  "Started in the background" in its box, its task's id its hover and not written, and Show output
  *                      at the right of the line, named after the command's description, which opens the agent map on
  *                      the task's details; once the command ends Show output is hidden in its room
@@ -47,6 +50,15 @@ function readEntries() {
   const cell = sum && sum.querySelector('.tool-cell');
   const notebook = nb && { name: nb.querySelector('.tool-name').textContent, words: sum.textContent, linked: sum.classList.contains('file-link'), path: sum.dataset.path || '',
     color: s(sum).color, cell: cell && { text: cell.textContent, color: s(cell).color }, title: sum.getAttribute('title'), folder: !nb.querySelector('.tool-dir') || nb.querySelector('.tool-dir').hidden ? '' : nb.querySelector('.tool-dir').textContent };
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const notebooks = [...log.querySelectorAll('.tool[data-tool="NotebookEdit"]')].map((r) => {
+    const out = r.querySelector('.tool-out');
+    const st = r.querySelector(':scope > .tool-head > .tool-state');
+    return { words: r.querySelector('.tool-summary').textContent, linked: r.querySelector('.tool-summary').classList.contains('file-link'), state: st ? st.textContent : '',
+      diffShown: shown(r.querySelector('.tool-diff')), inShown: shown(r.querySelector('.tool-in')), out: shown(out) ? out.textContent : '',
+      open: r.querySelector('.tool-open-diff') ? { hidden: r.querySelector('.tool-open-diff').hidden, label: r.querySelector('.tool-open-diff').getAttribute('aria-label') } : null,
+      lines: [...r.querySelectorAll('.tool-diff .diff-row')].filter(shown).map((x) => [x.querySelector('.diff-n') ? x.querySelector('.diff-n').textContent : '', x.querySelector('.diff-text') ? x.querySelector('.diff-text').textContent : '']) };
+  });
   const bg = [...log.querySelectorAll('.tool[data-tool="Bash"]')].pop();
   const pre = bg && bg.querySelector('.tool-out.started-line pre');
   const seen = (n) => (n.nodeType === 3 ? n.data : n.hidden || n.matches('.notice-said, [data-output-link]') ? '' : [...n.childNodes].map(seen).join(''));
@@ -56,7 +68,7 @@ function readEntries() {
   const said = pre && pre.querySelector('.notice-said');
   const background = pre && { line: [...pre.childNodes].map(seen).join(''), wordsTitle: words && words.title, said: said ? said.textContent : '', saidWidth: said ? said.getBoundingClientRect().width : -1,
     link: link && { state: link.getAttribute('data-output-link'), visibility: s(link).visibility, w: link.getBoundingClientRect().width, a: a && { text: a.textContent, label: a.getAttribute('aria-label'), ...look(a) } } };
-  return { counts, notebook, background, quiet: probe('color', 'var(--cc-quiet)'), primary: probe('color', 'var(--cc-primary)'), link: probe('color', 'var(--vscode-textLink-foreground)'),
+  return { counts, notebook, notebooks, background, quiet: probe('color', 'var(--cc-quiet)'), primary: probe('color', 'var(--cc-primary)'), link: probe('color', 'var(--vscode-textLink-foreground)'),
     status: document.body.dataset.status || '', theme: document.body.className };
 }
 
@@ -136,6 +148,20 @@ async function run(t) {
     check(nb.name === 'Edit notebook cell' && nb.words === `calc.ipynb:${ENTRIES.cell}` && nb.folder === ENTRIES.folder, 'the NotebookEdit row reads "Edit notebook cell calc.ipynb:c1", then its folder', nb);
     check(nb.linked && nb.path.replace(/\\/g, '/').endsWith(ENTRIES.notebook) && nb.title === '', 'its words are a link to the notebook, with no hover', nb);
     check(!!nb.cell && nb.cell.text === `:${ENTRIES.cell}` && nb.cell.color === dark.quiet && nb.color !== dark.quiet, 'the cell\'s id in the quiet ink, the notebook\'s name in the link\'s', { nb, quiet: dark.quiet });
+    const [gone, edited] = dark.notebooks;
+    check(dark.notebooks.length === 2 && edited.state === '1 line' && edited.diffShown && JSON.stringify(edited.lines) === JSON.stringify([['1', 'x = 2']]) && !edited.inShown && !edited.out,
+      'under the row the cell\'s new source, "1  x = 2", "1 line" at its right, and no box of the call\'s input or of the program\'s sentence', dark.notebooks);
+    check(!!gone && gone.words === `gone.ipynb:${ENTRIES.cell}` && gone.linked && gone.state === 'Failed' && gone.out.includes(ENTRIES.goneSaid) && gone.diffShown
+      && JSON.stringify(gone.lines) === JSON.stringify([['1', ENTRIES.goneSource]]) && !gone.inShown,
+      'an edit of a notebook that is not there: its name a link all the same, Failed, the program\'s words above the cell\'s source, and no box of the call\'s input', gone);
+    check(!!edited.open && !edited.open.hidden && edited.open.label === 'Open in editor', 'the row has Open in editor, as the panel\'s card of a cell', edited.open);
+    await f.locator('#log .tool[data-tool="NotebookEdit"]').last().hover();
+    await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-open-diff').last().click();
+    const cellOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Notebook cell') && ((await editorText()) || []).includes('x = 2') || null, 15000, 200);
+    check(!!cellOpen, 'Open in editor opens the cell\'s new source in a tab labelled "Notebook cell"', { tabs: await tabs(), texts: await editorText() });
+    await closeTabs('^Notebook cell');
+    await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
+    await pointerAway(page, f, until);
     await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-summary').last().click();
     const nbOpen = await until(async () => ((await tabs()) || []).find((l) => /^calc\.ipynb\b/.test(l.trim())) || null, 15000, 200);
     check(!!nbOpen, 'a click on the link opens the notebook in a tab of its own', { tabs: await tabs() });
@@ -152,7 +178,7 @@ async function run(t) {
       'Show output at the right of the line, named "Show output: Serve the books folder"', bg.link);
     check(bg.link.a.color === dark.quiet && bg.link.a.deco === 'underline' && bg.link.a.decoColor === bg.link.a.mixed, 'in the quiet ink, underlined in its colour at 75%', { a: bg.link.a, quiet: dark.quiet });
     await shot('claude-call-entries-01-dark', { features: ['claude-call-entries'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark 2026: rows "Grep \\"total\\" (in entries/books)" ending in "3 lines" and "2 files", "Glob \\"*\\" (in entries/books)" ending in "4 files", each count grey and underlined at the row\'s right; "Edit notebook cell calc.ipynb:c1 entries/books" with calc.ipynb in the link colour, ":c1" and the folder grey; "Bash  Serve the books folder" with a box holding "$ python3 -m http.server 8765" and under it "Started in the background" with "Show output" underlined at the right. Not: "Command running in background with ID" in the box, nor the task id b4wq7n2kx written, nor "NotebookEdit" as a row name.' });
+      expect: 'A Claude Code chat tab in Dark 2026: rows "Grep \\"total\\" (in entries/books)" ending in "3 lines" and "2 files", "Glob \\"*\\" (in entries/books)" ending in "4 files", each count grey and underlined at the row\'s right; "Edit notebook cell gone.ipynb:c1 entries/books" with gone.ipynb in the link colour, "Failed" at its right, and under it a box with "Notebook file does not exist." above a numbered line "1 plot(sizes)"; "Edit notebook cell calc.ipynb:c1 entries/books" with calc.ipynb in the link colour, ":c1" and the folder grey, "1 line" at its right and under it a numbered line "1 x = 2"; "Bash  Serve the books folder" with a box holding "$ python3 -m http.server 8765" and under it "Started in the background" with "Show output" underlined at the right. Not: "Command running in background with ID" in the box, nor the task id b4wq7n2kx written, nor "NotebookEdit" as a row name, nor an IN box listing notebook_path, cell_id and new_source.' });
 
     // CE5. Show output opens the agent map on the task's details.
     await f.locator('#log .tool[data-tool="Bash"] [data-output-link] > a').last().click();
@@ -181,7 +207,7 @@ async function run(t) {
     check(!!ended && ended.link.visibility === 'hidden' && ended.link.w > 0 && ended.link.a.label === null && ended.line === 'Started in the background',
       'once the command ends Show output is hidden, keeps its room and has no name; the words stay', ended || (await read()).background);
   } finally {
-    await closeTabs('^(Grep output|Glob output|calc\\.ipynb)');
+    await closeTabs('^(Grep output|Glob output|calc\\.ipynb|Notebook cell)');
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

@@ -18,7 +18,7 @@ const { fakeEl, fire } = require('./codex-fake-page');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
-const ANSWER = (PAGE.match(/ {2}function answerAsk\(entry, accepting\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+const ANSWER = (PAGE.match(/ {2}function answerAsk\(entry, accepting, opts\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
 
 function mk(tag, cls, text) {
   const e = fakeEl(tag);

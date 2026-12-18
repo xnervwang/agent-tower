@@ -13,7 +13,8 @@
  *                   chat's size, weight 500; its ring in the mark of work (Claude's orange, its clay in a light theme, the
  *                   orange in high contrast, 2px wide there); its box "Started in the background" with the task's id in
  *                   the words' hover, not the program's sentence
- *   the subagent    one line while it runs: Agent and the title its input describes, at the right what it is at
+ *   the subagent    one line while it runs: named for its kind, "Explore agent", a dot in the quiet ink after the name,
+ *                   and the title its input describes, at the right what it is at
  *                   ("Bash · Sleep for 60 seconds") and the icon that opens its details on the agent map, no times
  *                   under the line, no box; its dot a ring 1.5px wide in the mark of work; the title is the row's button,
  *                   the keyboard's focus a 1px ring in the focus colour (2px in high contrast) 2px inside its room;
@@ -90,7 +91,10 @@ function readRows() {
     const dot = s(agent, '::before');
     const ss = s(summary);
     const caret = summary.querySelector('.agent-caret');
+    const name = head.querySelector('.tool-name');
     out.agent = { row: agent.classList.contains('agent-row'), runs: agent.classList.contains('agent-runs'), state: [...agent.classList].find((c) => c.startsWith('state-')) || '',
+      name: name ? name.textContent : '', kind: agent.classList.contains('agent-kind'), nameColor: name ? s(name).color : '',
+      dotAfter: name ? { content: s(name, '::after').content, color: s(name, '::after').color } : null,
       title: summary.childNodes[0] ? summary.childNodes[0].textContent : '', role: summary.getAttribute('role'), tab: summary.getAttribute('tabindex'), expanded: summary.getAttribute('aria-expanded'),
       headRole: head.getAttribute('role'), headTab: head.getAttribute('tabindex'),
       end: endWords && !endWords.hidden ? { text: endWords.textContent, ...box(endWords), size: parseFloat(s(endWords).fontSize), color: s(endWords).color } : null,
@@ -171,8 +175,10 @@ async function run(t) {
       // it.
       check(a.row && a.title === RUN.agent.description && a.end.text === `Bash · ${RUN.step.description}` && near(a.end.size, b.small) && a.end.color === a.quiet
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,
-        `${tag}: the subagent's call is "Agent ${RUN.agent.description}", "Bash · ${RUN.step.description}" at its right in the quiet ink, then a 24px icon named for opening its transcript`, a);
+        `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", "Bash · ${RUN.step.description}" at its right in the quiet ink, then a 24px icon named for opening its transcript`, a);
       check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
+      check(a.name === `${RUN.agent.subagent_type}\u00a0agent` && a.kind && !!a.dotAfter && a.dotAfter.content.includes('\u00b7') && a.dotAfter.color === a.quiet && a.nameColor === a.quiet,
+        `${tag}: the row is named for the subagent's kind, "${RUN.agent.subagent_type} agent", a dot in the quiet ink after it, before the title`, { name: a.name, kind: a.kind, dot: a.dotAfter, color: a.nameColor, quiet: a.quiet });
       check(a.dot.shadow.includes(a.mark) && a.markRgb === want && /inset/.test(a.dot.shadow) && /1\.5px/.test(a.dot.shadow) && a.dot.fill === 'rgba(0, 0, 0, 0)',
         `${tag}: while it works its dot is a ring 1.5px wide in the mark of work, ${want}`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
       check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button and the head is not`, a);
@@ -185,7 +191,7 @@ async function run(t) {
         `${tag}: Tab's focus on the title rings it in the focus colour, ${tag === 'hc' ? 2 : 1}px, 2px inside its room, rounded 4px, with its arrow`, fo || await read());
       if (tag === 'dark') {
         await shot('claude-running-rows-01-running-dark', { features: ['claude-running-rows'], part: EDITOR,
-          expect: `A Claude Code chat tab in Dark 2026: the row "Bash  ${RUN.command.description}" with a grey "Running" pill at its right end and an orange hollow ring on the line down the left, its box holding "$ sleep 900" and under it "Started in the background" with "Show output" at the right of that line; then one line "Agent  ${RUN.agent.description}" with "Bash · ${RUN.step.description}" and a small scroll icon at its right, an orange ring as its dot, a thin blue focus ring round the title "${RUN.agent.description}" and its ">" arrow, and a time under the line. Not: the sentence "Command running in background with ID", a framed box under the Agent row, "Subagent:" or "Running…".` });
+          expect: `A Claude Code chat tab in Dark 2026: the row "Bash  ${RUN.command.description}" with a grey "Running" pill at its right end and an orange hollow ring on the line down the left, its box holding "$ sleep 900" and under it "Started in the background" with "Show output" at the right of that line; then one line "${RUN.agent.subagent_type} agent · ${RUN.agent.description}" with "Bash · ${RUN.step.description}" and a small scroll icon at its right, an orange ring as its dot, a thin blue focus ring round the title "${RUN.agent.description}" and its ">" arrow, and a time under the line. Not: the sentence "Command running in background with ID", a framed box under the Agent row, "Subagent:" or "Running…".` });
       }
       await f.evaluate(() => document.activeElement && document.activeElement.blur());
     }
@@ -218,7 +224,7 @@ async function run(t) {
         'no time; Command at weight 500 in the quiet ink, the name in the primary ink, Finished at the line\'s right end', e);
       check(!done.bash.pill.shown && done.bash.line === 'Started in the background', 'the command\'s row no longer says Running, and its box keeps its line', done.bash);
       await shot('claude-running-rows-02-ended-dark', { features: ['claude-running-rows'], part: EDITOR,
-        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "Agent  ${RUN.agent.description}" on one line with how long it took (a number of seconds) and the scroll icon at its right, a green dot, and no times under it; further down a grey line "— Command “${RUN.command.description}” Finished" starting near the left edge, "Finished" at the right end. Not: a time in front of "Command" or under the Agent row, the line centred, a framed box under the Agent row.` });
+        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "${RUN.agent.subagent_type} agent · ${RUN.agent.description}" on one line with how long it took (a number of seconds) and the scroll icon at its right, a green dot, and no times under it; further down a grey line "— Command “${RUN.command.description}” Finished" starting near the left edge, "Finished" at the right end. Not: a time in front of "Command" or under the Agent row, the line centred, a framed box under the Agent row.` });
     }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
