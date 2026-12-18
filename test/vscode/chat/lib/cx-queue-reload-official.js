@@ -33,7 +33,9 @@ const CHANNEL = 'Codex queue check';
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 
 /* The model stand-in: POST .../responses streams a reply; one whose last user message is FIRST after FIRST_MS. Each
-   request is noted with that message, the part of the step it came in (`part()`) and its prompt_cache_key. */
+   request is noted with that message, its ends trimmed (Codex's own page ends it with a line break), the part of the
+   step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title has its own words
+   as its last user message, so it is not taken for the message it names. */
 function startModel(part) {
   const seen = [];
   const lastUser = (body) => {
@@ -41,7 +43,7 @@ function startModel(part) {
     for (let i = input.length - 1; i >= 0; i--) {
       const m = input[i];
       if (m && m.role === 'user' && Array.isArray(m.content)) {
-        const t = m.content.filter((c) => c && c.type === 'input_text').map((c) => c.text).join(' ');
+        const t = m.content.filter((c) => c && c.type === 'input_text').map((c) => c.text).join(' ').trim();
         if (t) return t;
       }
     }
