@@ -80,7 +80,7 @@ const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-want
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
-const { historyFor, keepEarlier } = require('./src/host/history');
+const { historyFor, hasMessages, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
@@ -1058,10 +1058,15 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
+       saved history. With messages in it, the page is built for them. */
+    const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
+    const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved);
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      opensOnMessages,
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),

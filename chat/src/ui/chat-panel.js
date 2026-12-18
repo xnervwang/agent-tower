@@ -951,6 +951,9 @@ class ChatPanel {
     /* () => [{ id, text }]: the conversation's user messages as its engine has them, which Edit message looks up a
        message sent in this window in (rewind.js messageOf). */
     this.userMessages = typeof opts.userMessages === 'function' ? opts.userMessages : null;
+    /* `opensOnMessages`: true when the conversation has messages that the page is given only after it is made (replay(),
+       adopt()), which html() then builds it for. */
+    this.opensOnMessages = opts.opensOnMessages === true;
     this.readOnly = readOnlyOf(opts.readOnly);
     /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
        same way, with that sentence and no Retry. */
@@ -1130,6 +1133,12 @@ class ChatPanel {
     const sideBar = place === 'sidebar';
     const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html({ sideBar })
       : sideBar ? '' : !this.parentOf() ? claudePageHead.html() : claudePageHead.heading();
+    /* A conversation with messages, in its view or in what it is given once the page is made (`opensOnMessages`), has
+       its page built without the empty page, a new conversation's wordmark, hint and latest conversations: the page
+       draws the messages only once it has loaded and been sent them ('reset'), and until then it would show the empty
+       page in their place. The page shows it again if the conversation it is sent has no row after all (media/chat.js
+       welcomeHeld). */
+    const heldWelcome = this.opensOnMessages === true || rowsIn(this.state);
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1149,7 +1158,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1846,6 +1855,11 @@ ${files.scripts}
       });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+  }
+
+  /* Whether its view has a row of the conversation's (rowsIn). */
+  hasRows() {
+    return rowsIn(this.state);
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
@@ -4061,6 +4075,14 @@ function toOff(disposable) {
 
 /* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
    conversation that did not open (src/host/resume-failed.js), and `live` for one whose message box stays in use. */
+/* Whether a view's state has a row of the conversation's: an item other than a request waiting for its answer, which is
+   no message of its own (on a Claude Code page the empty page stays over requests alone, media/claude-command-cap.js
+   asksOnly). */
+function rowsIn(state) {
+  const items = state && Array.isArray(state.items) ? state.items : [];
+  return items.some((it) => !!it && it.kind !== 'permission' && it.kind !== 'question' && it.kind !== 'dialog');
+}
+
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}),
