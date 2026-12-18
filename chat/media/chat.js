@@ -559,29 +559,29 @@
     return r.length === 1 && r[0].index === 0 && r[0].length === t.length ? r[0] : null;
   }
 
-  /* The ids Focus view hides: everything but your messages, the last text of each turn, the figures, compaction lines,
-     error notices, the permission requests and questions still waiting (among them the questions an agent left in its
-     reply), and a plan Codex proposes. The last text is the turn's answer: a text Codex marks as its narration between
-     calls (phase 'commentary') folds away with the calls once a text that is not narration follows it, as Codex's own
-     page folds it into the turn's work. */
+  /* The ids Focus view hides: the tool calls with their output, the thoughts and the other rows of the agent's work. It
+     keeps your messages, every text, the figures, compaction lines, error notices, the permission requests and
+     questions still waiting (among them the questions an agent left in its reply), and a plan Codex proposes, as the
+     Claude Code panel keeps each text of the model's in view, those between two calls too. A text Codex marks as its
+     narration between calls (phase 'commentary') folds away with the calls, as Codex's own page folds it into the
+     turn's work, but for the last one of a turn that has no other text. */
   function focusHidden(items) {
-    const last = new Map();
+    const narration = new Map();
     const answered = new Set();
     for (const it of items || []) {
       if (!it || it.kind !== 'text') continue;
       const turn = it.turn != null ? it.turn : `@${it.id}`;
-      if (it.phase === 'commentary' && answered.has(turn)) continue;
-      last.set(turn, it.id);
-      if (it.phase !== 'commentary') answered.add(turn);
+      if (it.phase === 'commentary') narration.set(turn, it.id);
+      else answered.add(turn);
     }
-    const kept = new Set(last.values());
+    const kept = new Set([...narration].filter(([turn]) => !answered.has(turn)).map(([, id]) => id));
     const out = new Set();
     for (const it of items || []) {
       if (!it || ['user', 'figures', 'compaction'].includes(it.kind)) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
       if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
-      if (it.kind === 'text' && kept.has(it.id)) continue;
+      if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
       if (it.kind === 'notice' && it.level === 'error') continue;
@@ -589,27 +589,37 @@
     }
     return out;
   }
-  /* Focus view's line for each turn whose calls it hides, by turn, as the Claude Code panel folds a turn's calls into
-     one row: `before` and `last`, the ids of the turn's first and last rows it hides, which the line goes in front of
-     and its Collapse row after; `ids`, the turn's calls in order; `calls`, `running` and `failed`, how many calls the
-     turn made, how many of them still run and how many failed; and `latest`, the one started last of those still
-     running, else the one started last. A subagent's own calls are left out, as the panel counts them under the call
-     that started the subagent. `hidden` is focusHidden's set. The line's words are media/focus-view.js's. */
+  /* Focus view's line for each run of rows it hides, as the Claude Code panel folds each run of a turn's calls between
+     two of the rows it keeps into one row: by the id of the run's first row. A run is rows of one turn that Focus view
+     hides with none it keeps between them; a row the page never shows (a hidden row, a quiet reply, a quiet turn's
+     work, the figures) neither ends a run nor is in one. `before` and `last`, the ids of the run's first and last rows,
+     which the line goes in front of and its Collapse row after; `rows`, the ids of all its rows; `turn`, its turn;
+     `ids`, its calls in order; `calls`, `running` and `failed`, how many calls it holds, how many of them still run and
+     how many failed; and `latest`, the one started last of those still running, else the one started last. A
+     subagent's own calls are left out, as the panel counts them under the call that started the subagent, and a run
+     with no call of its own gets no line. `hidden` is focusHidden's set. The line's words are media/focus-view.js's. */
   function focusLines(items, hidden) {
     const out = new Map();
+    if (!hidden) return out;
+    let line = null;
     for (const it of items || []) {
-      if (!it || it.turn == null || !hidden || !hidden.has(it.id) || it.quietTurn === true) continue;
-      let line = out.get(it.turn);
-      if (!line) { line = { before: it.id, last: it.id, ids: [], calls: 0, running: 0, failed: 0, latest: null }; out.set(it.turn, line); }
+      if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      if (!hidden.has(it.id)) { line = null; continue; }
+      if (it.turn == null) continue;
+      if (!line || line.turn !== it.turn) {
+        line = { before: it.id, last: it.id, rows: [], turn: it.turn, ids: [], calls: 0, running: 0, failed: 0, latest: null };
+        out.set(it.id, line);
+      }
       line.last = it.id;
-      if (it.kind !== 'tool' || it.hidden === true || it.subagent) continue;
+      line.rows.push(it.id);
+      if (it.kind !== 'tool' || it.subagent) continue;
       line.ids.push(it.id);
       line.calls += 1;
       if (it.state === 'running') line.running += 1;
       if (it.state === 'error') line.failed += 1;
       if (!line.latest || it.state === 'running' || line.latest.state !== 'running') line.latest = it;
     }
-    for (const [turn, line] of out) if (!line.calls) out.delete(turn);
+    for (const [key, run] of out) if (!run.calls) out.delete(key);
     return out;
   }
 
@@ -9129,8 +9139,8 @@
     entry.el.classList.toggle('sub-fold', share === 'fold');
     markSubOut(entry);
     markFocusOut(entry);
-    /* A call that changes changes its turn's line in Focus view: what it does, whether it can move to the background. */
-    if (view.focus && item.kind === 'tool' && item.turn != null) focusLineOf.paint(item.turn);
+    /* A call that changes changes its run's line in Focus view: what it does, whether it can move to the background. */
+    if (view.focus && item.kind === 'tool' && item.turn != null) focusLineOf.paint(focusRunKey(entry));
     /* A row that grows can still move where a turn ends under the pinned prompt. */
     if (side) scheduleSide();
     else if (view.pin) schedulePin();
@@ -10171,20 +10181,25 @@
   /* Whether rows carry Focus view's focus-out mark, and the ids of the rows it hides (P.focusHidden). */
   let focusMarked = false;
   let focusOut = null;
-  /* The turns whose rows a click on their Focus view line showed, and the lines (media/focus-view.js rows()). */
+  /* The runs of hidden rows whose rows a click on their Focus view line showed, by the key P.focusLines gives a run,
+     and the lines (media/focus-view.js rows()). `focusRunOf` gives the key of the run each hidden row is in and
+     `focusLastRun` the key of each turn's last run, as placeFocusLines last worked them out. */
   const focusOpen = new Set();
+  let focusRunOf = new Map();
+  let focusLastRun = new Map();
   const FV = window.FocusView || null;
   const focusLineOf = FV ? FV.rows({
-    doc: document, entry: (id) => nodes.get(id), isOpen: (turn) => focusOpen.has(turn),
-    toggle: (turn) => {
-      if (focusOpen.has(turn)) focusOpen.delete(turn); else focusOpen.add(turn);
+    doc: document, entry: (id) => nodes.get(id), isOpen: (key) => focusOpen.has(key),
+    toggle: (key) => {
+      if (focusOpen.has(key)) focusOpen.delete(key); else focusOpen.add(key);
       renderSide();
       paintFocus();
     },
     post: (m) => api.postMessage(m),
     declined: (it) => { const o = P.outcomeOf(AGENT, it); return !!o && o.label === 'Declined'; },
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-    thinking: (turn) => focusThinkingTurn() === turn,
+    /* The turn in progress thinks on the line of its last run. */
+    thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
     refused: () => bgRefused(),
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
@@ -10222,8 +10237,16 @@
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
     const hides = e.item.kind === 'tool' || e.item.kind === 'reasoning' || (!!focusOut && focusOut.has(e.item.id));
-    const out = hides && !focusOpen.has(e.item.turn);
+    const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
+  }
+  /* The key of the run of hidden rows entry `e` is in, as placeFocusLines last worked it out; a row drawn since is in
+     the run of the row drawn just before it in its turn, which it joins, until the next working out. */
+  function focusRunKey(e) {
+    const key = focusRunOf.get(e.item.id);
+    if (key !== undefined) return key;
+    const prev = ordered[ordered.length - 1] === e ? ordered[ordered.length - 2] : null;
+    return prev && prev.item && prev.item.turn === e.item.turn ? focusRunOf.get(prev.item.id) : undefined;
   }
   function scheduleSide() {
     if (sideFrame) return;
@@ -10280,7 +10303,7 @@
       const out = focusing ? P.focusHidden(entries.map((e) => e.item)) : null;
       focusOut = out;
       placeFocusLines(out);
-      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(e.item.turn));
+      for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(focusRunOf.get(e.item.id)));
       focusMarked = focusing;
     }
     if (CX) CX.paintTimeline();
@@ -10289,14 +10312,29 @@
     /* After a Codex page's parts, which put rows away (cx-unshown, cx-in-banner) that the line passes over. */
     markLines();
   }
-  /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
-     where the Claude Code panel puts the row of a turn's folded calls, with Run in background under it while a call
-     that can move there runs. A click on it shows that turn's rows under it, ended by a Collapse row, and another
-     folds them again; the turns opened so far are forgotten when Focus view goes off. */
+  /* Focus view's line for each run of rows it hides (P.focusLines): in front of the run's first row, where the Claude
+     Code panel puts the row of each run of folded calls, with Run in background under it while a call that can move
+     there runs. A click on it shows that run's rows under it, ended by a Collapse row, and another folds them again;
+     the runs opened so far are forgotten when Focus view goes off. */
   function placeFocusLines(out) {
     const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
     if (!out) focusOpen.clear();
+    focusRuns(lines);
     focusLineOf.place(lines);
+  }
+  /* Which run each hidden row is in, and each turn's last run. A run that took in an opened run before or after it,
+     once a row between them came to be hidden, is open, and an opened run that is gone is forgotten. */
+  function focusRuns(lines) {
+    const runOf = new Map();
+    const lastRun = new Map();
+    for (const [key, line] of lines) {
+      for (const id of line.rows) runOf.set(id, key);
+      lastRun.set(line.turn, key);
+      if (!focusOpen.has(key) && line.rows.some((id) => focusOpen.has(id))) focusOpen.add(key);
+    }
+    for (const key of [...focusOpen]) if (!lines.has(key)) focusOpen.delete(key);
+    focusRunOf = runOf;
+    focusLastRun = lastRun;
   }
   function fillOutline(rows) {
     const q = outlineFilter.value.trim().toLowerCase();
@@ -14916,7 +14954,7 @@
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
        whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */
-    if (AGENT !== 'Codex') own({ name: 'focus', description: view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', icon: 'eye', over: true,
+    if (AGENT !== 'Codex') own({ name: 'focus', description: view.focus ? 'Show the whole conversation again' : 'Show your messages and every reply, with tool calls folded', icon: 'eye', over: true,
       run: () => setFocusView(!view.focus) });
     /* The host's /plan, where it gives one, is Claude Code's own: it turns plan mode on and sends or shows the plan. */
     if (!hostCommands.some((c) => c.name === 'plan')) button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);

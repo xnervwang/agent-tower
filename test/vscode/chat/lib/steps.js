@@ -474,6 +474,7 @@ const NEEDS = {
   'claude-out-foot': [],
   'claude-bypass-refused': [],
   'claude-durable-reload': [],
+  'claude-focus-text': [],
   'claude-usage-fresh': [],
   'claude-menu-rows': [],
   'cx-cx101shared4': [],

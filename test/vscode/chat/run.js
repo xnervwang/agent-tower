@@ -5388,6 +5388,10 @@ async function main() {
     /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
        program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
     if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* Focus view with a long reply between two runs of calls: a line for each run, the reply whole and no line over your
+       message, while the turn runs, once it has ended, with a background command's notice before the message and after
+       a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
+    if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

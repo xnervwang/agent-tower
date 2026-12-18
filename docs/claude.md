@@ -354,17 +354,17 @@ If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input 
 
 ## Focus view
 
-Focus view keeps your messages and the last reply of each turn visible. It folds each turn's tool calls into one line, but you still see requests that need your input. You get the same Focus view on every agent's chat page.
+Focus view keeps your messages and every reply visible. It folds each run of tool calls into one line, so a turn that writes between its calls has a line for each run, and you still see requests that need your input. You get the same Focus view on every agent's chat page.
 
 `agentTower.chat.focusView` is off by default. To toggle Focus view, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
-The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click the line to see the turn's rows.
+The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
 The right end of the working line shows which call is running and when it started.
 
-![Focus view on a Claude Code conversation, with each turn's calls folded into one line](../images/shots/claude-focus-view.png)
+![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 
 ## Choose how `claude` starts
 

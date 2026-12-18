@@ -131,8 +131,8 @@ test("the working line's right end names the call that runs and since when, else
 });
 
 test("the Focus button's name and hover are Claude Code Plus's words", () => {
-  assert.equal(FV.buttonLabel(false, false), 'Showing thinking and tool calls - click for Focus view: only your messages and the replies');
-  assert.equal(FV.buttonLabel(true, false), 'Focus view is on: only your messages and the replies - click to show thinking and tool calls');
+  assert.equal(FV.buttonLabel(false, false), 'Showing thinking and tool calls - click for Focus view: your messages and every reply, tool calls folded');
+  assert.equal(FV.buttonLabel(true, false), 'Focus view is on: your messages and every reply, tool calls folded - click to show thinking and tool calls');
   assert.equal(FV.buttonLabel(true, true), 'Focus view is on, with tool calls you opened - click to fold them again');
   assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';\n\s*if \(focusBtn\.title !== label\) \{ focusBtn\.title = label; focusBtn\.setAttribute\('aria-label', label\); \}/, 'its hover and its name');
 });
@@ -257,20 +257,21 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| e\.item\.kind === 'reasoning' \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(e\.item\.turn\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| e\.item\.kind === 'reasoning' \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];
   const hidden = P.focusHidden(items);
   assert.ok(hidden.has('k') && hidden.has('c'), 'as Focus view hides every call and thought');
   assert.match(PAGE, /focusOut = out;\n\s*placeFocusLines\(out\);/, 'from the set the rail last worked out');
-  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(item\.turn\);/, "and its turn's row is worded again");
+  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is worded again");
 });
 
 test('the page loads the words before chat.js and draws them in its log, working line and button', () => {
   assert.ok(pageAt('focus-view.js') > 0 && pageAt('focus-view.js') < pageAt('chat.js'));
   assert.match(PAGE, /const focusLineOf = FV \? FV\.rows\(\{/);
   assert.match(PAGE, /post: \(m\) => api\.postMessage\(m\),/, 'Run in background sends what the call row sends');
-  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusLineOf\.place\(lines\);/);
+  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusRuns\(lines\);\n\s*focusLineOf\.place\(lines\);/);
   assert.match(PAGE, /paintWorking\(lead, \[P\.workedWords\(worked\.ms\), thinking\]\.filter\(Boolean\)\.join\(' · '\), tail\);\n\s*paintFocusClock\(right\);/);
   assert.match(PAGE, /FV\.fitClock\(c\.end, c\.long, c\.short, words\.right \+ 12, statusEl\.getBoundingClientRect\(\)\.right - 8\);/);
   assert.doesNotMatch(PAGE, /focusDoing|focusLineWords/, 'the call is no longer written after the working line\'s words');

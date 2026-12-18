@@ -7,11 +7,12 @@
  * Focus view's words and rows, on every agent's page. The page loads it as window.FocusView before chat.js; the tests
  * require it.
  *
- * A turn whose calls Focus view hides gets one row in their place, worded as the Claude Code panel words its folded
- * row: while a call runs, what it does ("Running a command…"), and the number of calls once there is more than that
- * one; while the model thinks between two calls, "Thinking…" and the number of calls; once neither, what they did
- * ("Read 2 files, ran a command" and the lines an edit added and removed, "Started a command" for one still running
- * in the background), then how many failed, were declined or were stopped. A click shows the turn's calls under it,
+ * Each run of calls Focus view hides, between two of the rows it keeps, gets one row in its place, worded as the
+ * Claude Code panel words its folded row: while a call runs, what it does ("Running a command…"), and the number of
+ * calls once there is more than that one; while the model thinks between two calls, "Thinking…" and the number of
+ * calls; once neither, what they did ("Read 2 files, ran a command" and the lines an edit added and removed, "Started
+ * a command" for one still running in the background), then how many failed, were declined or were stopped. A turn
+ * with text between its calls has one such row for each run. A click shows the run's calls under it,
  * and a Collapse row after them folds them again. While a call that can move to the background runs, a Run in
  * background button stays under the row, as the panel keeps one there, and says beside it why a move did not happen.
  *
@@ -253,7 +254,7 @@
   }
 
   /*
-   * The words of a turn's row for its calls `calls` (the turn's own, a subagent's left out), in parts:
+   * The words of a run's row for its calls `calls` (the conversation's own, a subagent's left out), in parts:
    *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
    *           running while `opts.thinking` says the model thinks, or '';
    *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
@@ -261,7 +262,7 @@
    *   words   with none running, what they did (foldWords), or null;
    *   lines   the lines its edits added and removed, or null;
    *   states  [count, word] of the calls that failed, were declined or were stopped, each written after the words with
-   *           " · ": the word alone for a turn of one call that did, else the count and the word;
+   *           " · ": the word alone for a run of one call that did, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
    *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
    *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
@@ -328,33 +329,33 @@
 
   /* The Focus button's name and hover, as Claude Code Plus words them: what is on screen, then what a click does. */
   const BUTTON = Object.freeze({
-    off: 'Showing thinking and tool calls - click for Focus view: only your messages and the replies',
-    on: 'Focus view is on: only your messages and the replies - click to show thinking and tool calls',
+    off: 'Showing thinking and tool calls - click for Focus view: your messages and every reply, tool calls folded',
+    on: 'Focus view is on: your messages and every reply, tool calls folded - click to show thinking and tool calls',
     opened: 'Focus view is on, with tool calls you opened - click to fold them again',
   });
   const buttonLabel = (on, opened) => (!on ? BUTTON.off : opened ? BUTTON.opened : BUTTON.on);
 
   /*
-   * The rows Focus view puts in the log for the turns whose calls it hides. `doc` makes elements, `entry(id)` gives a
-   * row's { el, item } by its item's id, `isOpen(turn)` whether a turn's calls are shown, `toggle(turn)` shows or folds
-   * them, `post(message)` sends the host a message; `declined` and `exitCode` as foldWords takes them; `thinking(turn)`
-   * whether the model of turn `turn` thinks now, and `goOn()` the ids of the calls whose work still runs in the
-   * background, as lineWords takes them.
+   * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a
+   * row's { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown,
+   * `toggle(key)` shows or folds them, `post(message)` sends the host a message; `declined` and `exitCode` as
+   * foldWords takes them; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the
+   * calls whose work still runs in the background, as lineWords takes them.
    *
-   * place(lines) puts each turn's row in front of the first row it hides, a Run in background row under it while
-   * folded, and a Collapse row after the last row it hides while open; lines are the page's focusLines(), by turn:
-   * { before, last, ids }, `ids` the turn's own calls. paint(turn) words a turn's row again from its calls as they
-   * are now, for a call that changed, and paintAll() every row, for what the turn in progress does that changed.
+   * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
+   * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key:
+   * { before, last, ids }, `ids` the run's own calls. paint(key) words a run's row again from its calls as they are
+   * now, for a call that changed, and paintAll() every row, for what the turn in progress does that changed.
    * answer(toolId, outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved',
    * 'notFound', 'disabled' or 'failed'), which the row then says beside its button until its calls change.
    * clear() takes them all out. `refused()`, whether the session has turned moving to the background off (an answer
    * 'disabled' to any call), keeps the Run in background row away while the row has no answer of its own, as the
    * Claude Code panel keeps its row away; paintAll() once it changes. A Run in background button that goes while it
-   * holds the keyboard's focus hands it to the turn's row (handFocus), as does a Collapse row that goes once its turn
+   * holds the keyboard's focus hands it to the run's row (handFocus), as does a Collapse row that goes once its run
    * folds, and a row place() moves keeps the focus it or its button holds.
    */
   function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
-    const byTurn = new Map();
+    const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
       if (cls) e.className = cls;
@@ -365,8 +366,8 @@
       target.addEventListener('click', fn);
       target.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
     };
-    function row(turn) {
-      const r = { turn, ids: [], before: null, last: null, key: '' };
+    function row(key) {
+      const r = { run: key, ids: [], before: null, last: null, key: '' };
       r.el = make('div', 'focus-line tl');
       r.el.setAttribute('role', 'button');
       r.el.tabIndex = 0;
@@ -375,7 +376,7 @@
       r.chev = make('span', 'chev');
       r.chev.setAttribute('aria-hidden', 'true');
       r.el.append(r.label, r.rest, r.chev);
-      press(r.el, () => toggle(turn));
+      press(r.el, () => toggle(key));
       r.bg = make('div', 'focus-bg tl');
       r.bgNote = make('span', 'focus-bg-note');
       r.bgNote.setAttribute('role', 'status');
@@ -399,7 +400,7 @@
       r.endChev = make('span', 'chev');
       r.endChev.setAttribute('aria-hidden', 'true');
       r.end.append(make('label', 'focus-words', 'Collapse'), r.endChev);
-      press(r.end, () => toggle(turn));
+      press(r.end, () => toggle(key));
       return r;
     }
     const calls = (r) => r.ids.map((id) => entry(id)).filter((e) => e && e.item && e.item.kind === 'tool').map((e) => e.item);
@@ -420,7 +421,7 @@
       const note = why ? NOT_MOVED[why] : '';
       if (r.bgNote.textContent !== note) r.bgNote.textContent = note;
       const btnGone = !!why && why !== 'failed';
-      const rowGone = isOpen(r.turn) || !can.length || moved || (!why && refused());
+      const rowGone = isOpen(r.run) || !can.length || moved || (!why && refused());
       if (btnGone || rowGone) handFocus(doc, r.bgBtn, r.el);
       r.bgBtn.hidden = btnGone;
       r.bg.hidden = rowGone;
@@ -429,8 +430,8 @@
     }
     function paint(r) {
       const list = calls(r);
-      const w = lineWords(list, { declined, exitCode, thinking: thinking(r.turn) === true, goOn: goOn() });
-      const open = isOpen(r.turn);
+      const w = lineWords(list, { declined, exitCode, thinking: thinking(r.run) === true, goOn: goOn() });
+      const open = isOpen(r.run);
       const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
       const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
@@ -471,24 +472,24 @@
     /* The host's answer for one of the calls a click on Run in background asked to move (paintBg). */
     function answer(toolId, outcome) {
       const id = String(toolId || '');
-      const r = [...byTurn.values()].find((x) => asked(x).includes(id));
+      const r = [...byKey.values()].find((x) => asked(x).includes(id));
       if (!r) return;
       r.bgAnswers.set(id, String(outcome || 'failed'));
       paintBg(r);
     }
     function place(lines) {
-      for (const [turn, r] of byTurn) {
-        if (lines.has(turn)) continue;
+      for (const [key, r] of byKey) {
+        if (lines.has(key)) continue;
         r.el.remove();
         r.bg.remove();
         r.end.remove();
-        byTurn.delete(turn);
+        byKey.delete(key);
       }
-      for (const [turn, line] of lines) {
+      for (const [key, line] of lines) {
         const anchor = entry(line.before);
         if (!anchor || !anchor.el.parentNode) continue;
-        let r = byTurn.get(turn);
-        if (!r) { r = row(turn); byTurn.set(turn, r); }
+        let r = byKey.get(key);
+        if (!r) { r = row(key); byKey.set(key, r); }
         r.ids = line.ids || [];
         r.before = line.before;
         r.last = line.last;
@@ -497,9 +498,9 @@
           /* Moved only when out of place: a row taken out and put back loses the keyboard's focus. */
           if (r.bg.nextElementSibling !== anchor.el) anchor.el.before(r.bg);
           if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
-          const last = isOpen(turn) ? entry(line.last) : null;
+          const last = isOpen(key) ? entry(line.last) : null;
           if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) {
-            /* The turn folded: its Collapse row goes, and hands the focus it holds to the turn's row, as the Claude Code
+            /* The run folded: its Collapse row goes, and hands the focus it holds to the run's row, as the Claude Code
                panel focuses the folded row once Collapse is pressed. */
             handFocus(doc, r.end, r.el);
             r.end.remove();
@@ -507,9 +508,8 @@
         });
       }
     }
-    /* Runs `move`, which puts turn row r's rows in place, and gives the keyboard's focus back to the element of theirs
-       that held it: one taken out and put back loses it, as the turn's row is once the turn's last reply comes and the
-       row goes in front of the reply that opened the turn. Given back without scrolling, as the Claude Code panel's
+    /* Runs `move`, which puts run row r's rows in place, and gives the keyboard's focus back to the element of theirs
+       that held it: one taken out and put back loses it, as a run's row is once the row before the run moves. Given back without scrolling, as the Claude Code panel's
        page gives the focus back once it has drawn the log again, and only while the window has the focus, so that
        the editor's is never taken (handFocus). */
     function keepingFocus(r, move) {
@@ -523,11 +523,11 @@
     return {
       place,
       answer,
-      paint(turn) { const r = byTurn.get(turn); if (r) paint(r); },
-      paintAll() { for (const r of byTurn.values()) paint(r); },
+      paint(key) { const r = byKey.get(key); if (r) paint(r); },
+      paintAll() { for (const r of byKey.values()) paint(r); },
       clear() {
-        for (const r of byTurn.values()) { r.el.remove(); r.bg.remove(); r.end.remove(); }
-        byTurn.clear();
+        for (const r of byKey.values()) { r.el.remove(); r.bg.remove(); r.end.remove(); }
+        byKey.clear();
       },
     };
   }
