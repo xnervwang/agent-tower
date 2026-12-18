@@ -63,15 +63,16 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
   display: none;
 }
 
-/* The result's words above the change's lines in one box, a rule between them, or alone in their box; their OUT label
-   is for a screen reader only, unless the box shows the call's input too (ef-with-input), whose IN and OUT the row
-   keeps. A high contrast theme draws the box's edge and that rule in the error text's colour. */
+/* The result's words sit above the change's lines in one box with a rule between them, or alone in their own box.
+   Their OUT label is for a screen reader only, unless the box also shows the call's input (ef-with-input), and then
+   the row keeps both IN and OUT. A high contrast theme draws the box's edge and that rule in the error text's
+   colour. */
 body:not([data-agent="Codex"]) .tool.ef-failed .tool-out {
   position: relative;
 }
-/* With the call's input hidden and no list above them, the words are the first thing in their box: no rule over them
-   (chat.css draws one between a box's rows, the hidden input's among them), the box's own edge alone, as the panel
-   draws a failed call's box. */
+/* With the call's input hidden and no list above them, the words come first in their box, so they get no rule above
+   them (chat.css draws one between a box's rows, counting the hidden input as a row); only the box's own edge shows,
+   as on the panel's box for a failed call. */
 body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out {
   border-top: none;
 }

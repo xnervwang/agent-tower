@@ -4,11 +4,11 @@
 
 /* Show less under a command's whole output on any agent's page (claude-out-less.js marks the box's button
    out-foot-less), as the Claude Code panel's new look draws it: its arrow points up and is not read out, the button
-   named by its words alone (on a Claude Code or OpenCode page claude-out-fold.css draws that arrow as the new look's
-   caret, on a Codex page it is the icon font's chevron up, as chat.css draws the count's chevron down); in a high
-   contrast theme on a Claude Code or OpenCode page its words are underlined, the arrow not, the button itself not
-   underlined as claude-out-fold.css underlines the count. After chat.css, whose .out-more draws the button and its
-   arrow pointing down, and claude-out-fold.css. */
+   named by its words alone (claude-out-fold.css draws the arrow as the new look's caret on a Claude Code or OpenCode
+   page; on a Codex page it is the icon font's chevron up, the counterpart of the chevron down chat.css draws for the
+   count); in a high contrast theme on a Claude Code or OpenCode page its words are underlined, the arrow not, the
+   button itself not underlined as claude-out-fold.css underlines the count. After chat.css, whose .out-more draws the
+   button and its arrow pointing down, and claude-out-fold.css. */
 body[data-agent] .out-more.out-foot-less::after {
   content: '\eab7' / '';
 }

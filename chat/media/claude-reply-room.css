@@ -8,7 +8,7 @@
    not they show (--meta-end). Hidden at rest except under the last reply that ends its turn, the buttons keep their
    place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves nothing.
    A reply that ends its turn (chat.js turn-tail) keeps the room of the Claude Code panel's row under it: chat.js
-   markLines puts data-acts-room on it (P.replyRooms), and the room sets three things, as the panel's do
+   markLines puts data-acts-room on it (P.replyRooms), and the room sets three values, as the panel's rooms do
    (--actions-height, --actions-gap, --actions-below): the row's height, its place under the words and the room under
    it, the reply's room ending with that.
    - last, the last reply with no row after it, and turn-end, your next message right after the reply, as under the
@@ -26,9 +26,8 @@
    its time line's row as chat.css has it, 20px high, 3px under its words.
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other at the row's
    right end, or on a row of their own under the line in a log too narrow for both (the end of this sheet). The row's
-   height is a length worked out on the reply, so that the line, in the stamp's smaller type, is
-   exactly as high as the buttons' row. A remark's line is before its words, with no room for the buttons: a remark
-   has none. */
+   height is a length worked out on the reply, so that the line, in the stamp's smaller type, is exactly as high as the
+   buttons' row. A remark's line is before its words, with no room for the buttons: a remark has none. */
 @property --acts-height {
   syntax: '<length>';
   inherits: true;

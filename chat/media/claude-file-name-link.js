@@ -21,7 +21,7 @@
   else root.ClaudeFileNameLink = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   /* The calls whose row the panel heads with its file's name as a link: Claude Code names them so, OpenCode in lower
-     case; and Claude Code's NotebookEdit, its notebook's name. */
+     case. Claude Code's NotebookEdit, headed with its notebook's name, is matched by its own name (linksAlways). */
   const NAMED = new Set(['read', 'edit', 'write']);
 
   /* Whether a row of call `name` on the page of agent `agent` links its file whether or not the file is there. */

@@ -113,10 +113,10 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary {
   border-radius: 4px;
   outline-offset: -2px;
 }
-/* A subagent of a kind of its own is named for it, "Explore agent" (claude-running-rows.js kindName), and a dot in the
-   quiet ink stands between that name and the title, as the panel's new look writes "Explore agent · Find the readers";
-   a screen reader passes over the dot. A long kind's name wraps where the line has no room for it, as the panel
-   breaks one. */
+/* A subagent of a non-default kind is named after the kind, "Explore agent" (claude-running-rows.js kindName), with a
+   dot in the quiet ink between that name and the title, as the panel's new look writes "Explore agent · Find the
+   readers"; a screen reader skips the dot. A long kind name wraps where the line has no room for it, as on the
+   panel. */
 body[data-agent="Claude Code"] .tool.agent-row.agent-kind > .tool-head:has(> .tool-lead > .tool-summary:not(:empty)) .tool-name::after {
   content: '\00a0\00b7' / '';
   color: var(--cc-quiet, var(--at-ink-quiet));
@@ -180,8 +180,9 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report {
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report[hidden] {
   display: none;
 }
-/* Where the row's own word says how the call ended (agent-said), the icon comes after that word, which a row's head
-   puts at its right (chat.css: the state's order and its margin), as it comes after the subagent's words otherwise. */
+/* When the row shows its own word for how the call ended (agent-said), the icon comes after that word, which the
+   row's head puts at its right (chat.css: the state's order and margin); otherwise it comes after the subagent's
+   words. */
 body[data-agent="Claude Code"] .tool.agent-row.agent-said > .tool-head > .agent-report {
   order: 5;
 }
@@ -215,9 +216,9 @@ body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .
 body[data-agent="Claude Code"] .tool.agent-row.agent-declined > .child {
   display: none;
 }
-/* The arrow after the title, 2px clear of its last letter, shows while the row is pointed at, the title has keyboard
-   focus or the row is open, as the panel's; the page's focus ring then goes round the title and its arrow, 2px inside
-   the title's box, and the head's own arrow is hidden. */
+/* The arrow after the title, 2px from its last letter, shows while the pointer is over the row, the title has
+   keyboard focus or the row is open, as on the panel. The page's focus ring then goes round the title and its arrow,
+   2px inside the title's box, and the head's own arrow is hidden. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .chev {
   display: none;
 }

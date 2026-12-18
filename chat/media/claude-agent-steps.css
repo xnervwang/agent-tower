@@ -2,12 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A subagent's steps under the row of the Agent call that started it, on a Claude Code page (claude-agent-steps.js), as
-   the Claude Code panel's new look draws a subagent's own messages: a row on the log's line for each, the first a row's
-   room below the call, the others as far apart as a turn's rows; its words in the reply's look after a grey dot, its
-   calls named in the quiet ink with their words after them and the dot of how they went (green, red, or the running
-   pulse), their result under them once opened. The line runs from the call's dot to the last step's (--steps-up,
-   --steps-down, measured by the script), whatever the call's row says of its own line. */
+/* On a Claude Code page a subagent's steps sit under the row of the Agent call that started it (claude-agent-steps.js),
+   as the Claude Code panel's new look draws a subagent's own messages. Each step is a row on the log's line: the first
+   one row's height below the call, the others spaced as a turn's rows are. A message the subagent wrote is in the
+   reply's look after a grey dot. A call shows its name in the quiet ink, its summary after it and a dot for its state
+   (green, red, or pulsing while it runs), and its result under it once opened. The line runs from the call's dot to
+   the last step's dot (--steps-up, --steps-down, measured by the script), however the call's own row draws its line. */
 body[data-agent="Claude Code"] #log .tool > .agent-steps {
   position: relative;
   clear: both;

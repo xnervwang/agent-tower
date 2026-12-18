@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * What a subagent does, under the row of the Agent call that started it, on a Claude Code page, as the Claude Code
- * panel's new look draws a subagent's own messages while the turn that waits for it runs: a row on the log's line for
- * each, its words in the reply's look with a grey dot, its calls named as the panel names them with the dot of how
- * they went (claude-agent-steps.css). They are not shown:
+ * On a Claude Code page, the steps of a subagent are drawn under the row of the Agent call that started it while the
+ * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages: a row on the log's
+ * line for each step, its messages in the reply's look with a grey dot, its calls under the panel's names for them
+ * with a dot for their state (claude-agent-steps.css). They are not shown:
  *
- *   - for a subagent that runs in the background, whose messages the panel keeps to its details on the agent map;
+ *   - for a subagent that runs in the background, whose messages the panel shows only in its details on the agent map;
  *   - for steps read back from a transcript (`replayed`, view-model childStep), as the panel shows none of a subagent's
  *     messages in a conversation it opens again;
  *   - while the subagent filter shows the main conversation only (body.hide-subagents).
@@ -17,10 +17,10 @@
  *   steps(child, background)   the steps to draw: { entries, dropped }, or null for none.
  *   paint(entry, item, d)      draws them in a box at the end of call row `entry` (made the first time, kept after
  *                              that), `item` the call's row with its `child`; `d`: { doc, background, render(target,
- *                              text) the page's markdown, name(tool) the name a call's row has }. A step drawn before
- *                              and unchanged keeps its row; a call's row drawn again stays open if it was. The log's
- *                              line runs from the call's dot to the last step's (lineInto()), measured once the box is
- *                              laid out and again as its size changes.
+ *                              text) the page's markdown, name(tool) the name a call row shows for tool `tool` }. A
+ *                              step that has not changed since the last draw keeps its row; a call row that was open
+ *                              stays open when drawn again. The log's line runs from the call's dot to the last step's
+ *                              (lineInto()), measured once the box is laid out and again as its size changes.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
  * chat.js.
@@ -32,18 +32,19 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const BOX = 'agent-steps';
   const ROW = 'has-agent-steps';
-  /* Where the call's dot is, down from its row's top, and where a step's is, down from the step's top (chat.css .tl). */
+  /* How far the call's dot is below the top of its row, and a step's dot below the top of the step (chat.css .tl). */
   const ROW_DOT = 22;
   const STEP_DOT = 10;
   const parts = new WeakMap();
 
-  /* The steps of subagent `child` its call's row draws under it. */
+  /* The steps to draw under the call row of subagent `child`. */
   function steps(child, background) {
     if (!child || typeof child !== 'object' || background) return null;
     const all = Array.isArray(child.entries) ? child.entries : [];
     const entries = all.filter((e) => e && typeof e === 'object' && e.replayed !== true && (e.kind === 'tool' || String(e.text || '').trim() !== ''));
     if (!entries.length) return null;
-    /* The steps that fell off the start of those kept, counted only while none of them was read back. */
+    /* How many earlier steps were dropped from the start of the child's list; counted only while none of its steps
+       was read back. */
     const dropped = entries.length === all.length ? Number(child.dropped) || 0 : 0;
     return { entries, dropped };
   }
@@ -121,8 +122,8 @@
     const p = partsOf(entry, doc);
     const open = new Set(p.rows.filter((r) => r.open && r.dataset.step).map((r) => r.dataset.step));
     const keys = shown.entries.map(keyOf);
-    /* A step unchanged since the rows were last drawn keeps its row, found by its place among the steps that are
-       there: a step that falls off the start of those kept moves the others up. */
+    /* A step unchanged since the rows were last drawn keeps its row. Rows are matched by position, shifted by the
+       number of steps dropped from the start of the list since then. */
     const shift = p.keys.length ? Math.max(0, p.keys.indexOf(keys[0])) : 0;
     const rows = shown.entries.map((e, i) => (p.keys[i + shift] === keys[i] ? p.rows[i + shift] : stepRow(doc, e, d, open)));
     p.rows = rows;

@@ -14,9 +14,9 @@
  *              (claude-notebook-row.css). The folder the notebook is in follows the link, as on any file's row: the
  *              row's words are the notebook's path and the id (`words`), which chat.js splits as it splits a file's.
  *   after it   for an insert, " after " and the id of the cell the new one goes after (chat.js puts it after the link).
- *   its end    at the row's right once the call went through, for a cell with no lines to show: "Deleted" for a delete,
- *              "Empty cell" for a cell given an empty source. Any other shows the cell's lines under the row, counted
- *              at its right (src/ui/view-model.js cellChange).
+ *   its end    at the row's right after the call succeeded, for a cell with no lines to show: "Deleted" for a delete,
+ *              "Empty cell" for a cell given an empty source. Any other cell shows its lines under the row, with their
+ *              count at the row's right (src/ui/view-model.js cellChange).
  *
  * A call whose input names no notebook has the name alone. It has no DOM but for cellPart(), so the tests can require
  * it; the page loads it as window.ClaudeNotebookRow before chat.js.
@@ -41,7 +41,7 @@
   /* { name, words, link, cell, after, end } for the row of NotebookEdit call input `raw`: `words` the row's words, the
      notebook's path and the id; `link` the words linked once they are split from the folder ('' for none), `cell` the
      colon and the cell's id at the end of them ('' for none), `after` the words after the link, `end` the words at the
-     row's right once the call went through ('' for its count of lines). */
+     row's right after the call succeeded ('' where the row shows its count of lines instead). */
   function head(raw) {
     const input = inputOf(raw) || {};
     const mode = typeof input.edit_mode === 'string' ? input.edit_mode : 'replace';

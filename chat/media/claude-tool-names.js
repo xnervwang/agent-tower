@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * The name a Claude Code call's row starts with on a Claude Code page, as the Claude Code panel's new look names a call
- * it has no row of its own for (media/chat.js ownRow):
+ * On a Claude Code page, the name at the start of the row of a call that the Claude Code panel's new look has no row of
+ * its own for, as the panel names it (media/chat.js ownRow):
  *
  *   rowName(name)     the panel's name of tool `name`, or '' where the row keeps the tool's own name. A tool Claude Code
  *                     has is named in words ("Enter worktree", "Send message"), or in the panel's own words for a few
- *                     ("Create task", "List resources", "Notify"); a tool it does not have whose name is two words or
- *                     more run together is named in those words, unless they name a tool it has, and one whose name is
- *                     a name of the panel's is named in brackets ("[bash]"). The tools the panel draws a row of their
- *                     own for, with a name of its own, are left out (OWN_ROWS).
+ *                     ("Create task", "List resources", "Notify"); a tool it does not have whose name runs two or more
+ *                     words together is named in those words, unless they would name a tool it has; a tool whose name
+ *                     is already one of the panel's names is shown in brackets ("[bash]"). Tools the panel draws with a
+ *                     row and a name of their own are left out (OWN_ROWS).
  *   worktreeRow(item) the row of an EnterWorktree or ExitWorktree call, as the panel draws it: { name, summary, fields,
  *                     said }, `summary` the words after the name (the first of the input's fields the panel looks in
  *                     that is one short line), `fields` the input's other fields as JSON of an object ('' for none),
- *                     which the row's box lists, and `said` the result the box shows: the program's sentence after it
- *                     moved the session into the worktree is left off, as the panel leaves it off. Null for any other
- *                     call.
+ *                     which the row's box lists, and `said` the result the box shows, without the sentence the
+ *                     program adds after moving the session into the worktree, which the panel also drops. Null for
+ *                     any other call.
  *
  * The functions read the item alone, so the tests can require this file; the page loads it as window.ClaudeToolNames
  * before chat.js.
@@ -35,15 +35,15 @@
     'ReadMcpResourceTool', 'ReadNotifications', 'RemoteTrigger', 'ReportFindings', 'ScheduleWakeup', 'SendFeedback', 'SendMessage', 'SendUserFile',
     'SendUserMessage', 'SetGoal', 'ShareOnboardingGuide', 'ShowOnboardingRolePicker', 'Skill', 'SubagentHandback', 'TaskCreate', 'TaskGet', 'TaskList',
     'TaskStop', 'TaskUpdate', 'TodoWrite', 'ToolSearch', 'WaitForMcpServers', 'WebFetch', 'WebSearch', 'Workflow', 'Write']);
-  /* The tools the panel names in words of its own. */
+  /* The panel's own names for some tools, used in place of the tool's name split into words. */
   const OWN_NAMES = Object.freeze({
     CronCreate: 'Schedule', CronDelete: 'Cancel schedule', CronList: 'List schedules', ListMcpResourcesTool: 'List resources', PushNotification: 'Notify',
     ReadMcpResourceDirTool: 'Read resource folder', ReadMcpResourceTool: 'Read resource', ScheduleWakeup: 'Schedule wakeup', SubagentHandback: 'Send report',
     TaskCreate: 'Create task', TaskGet: 'Read task', TaskList: 'List tasks', TaskStop: 'Stop task', TaskUpdate: 'Update task',
   });
-  /* Other names the panel gives its rows, which a tool it does not have is not given. */
+  /* Other names the panel gives its rows; a tool it does not have never gets one of these. */
   const OTHER_NAMES = Object.freeze(['Question', 'Plan mode', 'Plan', 'PowerShell', 'Network access', 'Send to project', 'Update todos', 'Search tools', 'Chart']);
-  /* The tools whose row the panel draws with a name of its own, which the row keeps as the page names it. */
+  /* Tools the panel draws with a row and a name of their own; this page keeps its own name for these rows. */
   const OWN_ROWS = new Set(['AskUserQuestion', 'ToolSearch', 'SandboxNetworkAccess', 'TaskOutput', 'AgentOutputTool', 'Search']);
   /* A name of two words or more run together, each capitalised. */
   const RUN_TOGETHER = /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/;
@@ -80,7 +80,7 @@
     return p === n ? '' : p;
   }
 
-  /* The fields the panel looks in, in order, for the words after a tool's name, and the most characters they may have. */
+  /* The input fields the panel checks, in this order, for the words after a tool's name, and how long they may be. */
   const SUMMARY_KEYS = Object.freeze(['subject', 'summary', 'reason', 'description', 'name', 'operation', 'action', 'prompt', 'message']);
   const SUMMARY_MAX = 80;
   /* What the program adds to EnterWorktree's result, which the panel's row leaves off. */

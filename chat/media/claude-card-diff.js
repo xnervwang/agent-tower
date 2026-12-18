@@ -518,8 +518,8 @@
     return out;
   }
 
-  /* The file whose language change `change` is coloured in: its `colorPath` where it gives one, a notebook cell's
-     (src/ui/view-model.js cellChange), else its own path; '' for none. */
+  /* The path that sets which language change `change` is coloured in: its `colorPath` when it has one (a notebook
+     cell's, src/ui/view-model.js cellChange), else its own path; '' for none. */
   const paintPath = (change) => (change && typeof change.colorPath === 'string' && change.colorPath ? change.colorPath
     : change && typeof change.path === 'string' ? change.path : '');
 
@@ -608,13 +608,13 @@
   const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => HTML_ESCAPES[c]);
 
-  /* The fences that name a shell, as the panel's new look reads them: shell and shellscript are Bash; a terminal's
-     session (console, shell-session, terminal) is too, but coloured only on its lines after a prompt, as is a shell's
-     block that starts with a prompt ("$ "). */
+  /* The fence names the panel's new look takes for a shell: shell and shellscript are coloured as Bash; a terminal
+     session (console, shell-session, terminal) is too, but only on its lines after a prompt, and so is a shell block
+     that starts with a prompt ("$ "). */
   const SHELL_FENCES = new Set(['bash', 'sh', 'zsh', 'shell', 'shellscript']);
   const SESSION_FENCES = new Set(['console', 'shell-session', 'terminal']);
-  /* Which of `lines` a terminal's session colours: a line after a prompt ("$ "), and the lines it goes on to after a
-     backslash at its end. */
+  /* For each of `lines`, whether a terminal session colours it: a line that starts with a prompt ("$ "), and the lines
+     it continues onto through a backslash at its end. */
   function promptLines(lines) {
     let on = false;
     return lines.map((l) => { const mine = l.startsWith('$ ') || on; on = mine && /\\$/.test(l); return mine; });
@@ -622,8 +622,9 @@
 
   /* The HTML of code block `code` of a reply in language `lang` (the first word after its fence), coloured by
      highlight.js `hl` in the kinds the change's lines are (span.cc-code-<kind>, media/claude-card-diff.css); '' to
-     leave it plain: no language highlight.js knows, or a block over the bounds. A shell's (SHELL_FENCES) is coloured as
-     Bash, a terminal's session's lines after its prompts only (SESSION_FENCES), the rest written as they are. */
+     leave it plain: no language highlight.js knows, or a block over the bounds. A shell block (SHELL_FENCES) is
+     coloured as Bash; in a terminal session (SESSION_FENCES) only the lines after a prompt are, and the rest stay as
+     written. */
   function blockHtml(hl, code, lang) {
     const text = typeof code === 'string' ? code : '';
     let name = String(lang || '').trim().split(/\s+/)[0].toLowerCase();

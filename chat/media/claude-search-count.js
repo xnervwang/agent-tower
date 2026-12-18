@@ -30,11 +30,11 @@
  *   it (HINT tells a screen reader).
  *
  * A WebSearch's count of the pages it found ("6 results", display.search.hits, src/engines/claude/web-search-hits.js)
- * folds their list the same way, as the panel's does: a row for each page, its title a link to it in the colour of
- * links (its site's name where it has no title; plain words where its address is not one the panel links), and the
- * site it is on at the row's right, in the quiet ink, cut at its start; the first HITS_SHOWN over "N more results"
- * where there are more. While the row is folded the sites the pages are on show under it (sitesOf(): the first three,
- * each once, without www.; claude-web-search.js draws them).
+ * folds their list the same way, as on the panel. Each page gets a row: its title as a link to it in the link colour
+ * (the site's name if it has no title, plain text if the panel would not link its address), and its site at the row's
+ * right in the quiet ink, cut at the start. When there are more pages, only the first HITS_SHOWN show above "N more
+ * results". While the row is folded, the pages' sites show under it (sitesOf(): the first three, each once, without
+ * www.; claude-web-search.js draws them).
  *
  * The page writes them in chat.js's fill(); the tests require this file; the page loads it as window.ClaudeSearchCount
  * before chat.js.
@@ -53,14 +53,15 @@
   const LISTED_MOST = 1000;
   /* A list of more than SHOWN + 1 files shows its first SHOWN until its "N more files" is pressed. */
   const SHOWN = 6;
-  /* A list of more than HITS_SHOWN pages shows its first HITS_SHOWN until its "N more results" is pressed. */
+  /* The pages a longer list shows until its "N more results" is pressed. */
   const HITS_SHOWN = 4;
   /* The most pages a list may name, and the longest title or address of one (the engine's HITS_MOST, TEXT_MOST). */
   const HITS_MOST = 100;
   const TEXT_MOST = 500;
   /* The most sites under a folded row. */
   const SITES_MOST = 3;
-  /* An address the panel links a page's title to: printable characters, the web's, a host of plain letters. */
+  /* An address the panel links a page's title to: http or https, with a host of plain letters, digits, dots and
+     dashes. */
   const LINKS = /^https?:\/\/[a-z\d.-]{1,60}(:\d{1,5})?([/?#]|$)/i;
   /* The class of the row's OUT box while it shows a list (claude-search-count.css). */
   const LIST = 'search-list';
@@ -86,9 +87,9 @@
     return h.every(page) ? h.map((p) => ({ title: p.title, url: p.url })) : null;
   }
 
-  /* { words, opens } at the right of call `item`'s row, and `list` or `hits` where the words fold one, or null for
-     none: any other call, one not done, and a result the engine gave no count for. A WebSearch's are only those that
-     fold its pages. */
+  /* { words, opens } at the right of call `item`'s row, and `list` or `hits` when the words fold a list, or null for
+     none: any other call, one not done, and a result the engine gave no count for. A WebSearch gets them only when
+     they fold its pages. */
   function endOf(item) {
     if (!item || item.kind !== 'tool' || item.state !== 'done' || !(SEARCHES.has(item.name) || item.name === 'WebSearch')) return null;
     const s = item.display && typeof item.display === 'object' ? item.display.search : null;
@@ -183,15 +184,15 @@
     return row;
   }
 
-  /* The site page address `url` is on, as the panel names it: its host without www., or the address itself where it is
-     none. */
+  /* The site of page address `url`, as the panel names it: the host without www., or the address itself when it has
+     no host. */
   function hostOf(url) {
     try { return new URL(url).host.replace(/^www\./, ''); } catch (_) { return String(url); }
   }
   /* Whether a page's title is a link to its address `url`, as the panel's is. */
   const linksTo = (url) => /^[!-~]{1,900}$/.test(url) && LINKS.test(url) && url.length < TEXT_MOST;
-  /* The sites under a folded row of pages `hits`: the first SITES_MOST of the web's sites they are on, each once, that
-     are names of sites (a dot inside them). */
+  /* The sites listed under a folded row for pages `hits`: the first SITES_MOST distinct web hosts among them that look
+     like site names (a dot inside them). */
   function sitesOf(hits) {
     const web = (Array.isArray(hits) ? hits : []).filter((h) => h && typeof h.url === 'string' && /^https?:\/\//i.test(h.url) && h.url.length < TEXT_MOST && (() => {
       try { return !!new URL(h.url); } catch (_) { return false; }
@@ -199,7 +200,8 @@
     return [...new Set(web.map((h) => hostOf(h.url)).filter((s) => /[^.]\.[^.:]/.test(s)))].slice(0, SITES_MOST);
   }
 
-  /* The row of page `hit` of a list: its title, a link to it where its address is one, then the site it is on. */
+  /* The list row for page `hit`: its title, linked to the page when the panel links its address (linksTo), then its
+     site. */
   function rowOfHit(doc, hit) {
     const row = doc.createElement('div');
     row.className = 'search-hit';
@@ -218,8 +220,8 @@
     return row;
   }
 
-  /* The words of the button under a list of `n` files, or of `n` pages (`pages`): how many it does not show, or Show
-     less once it shows them all. */
+  /* The button's label under a list of `n` files, or of `n` pages when `pages` is set: how many are hidden, or Show
+     less once all of them show. */
   function moreWords(n, all, pages = false) {
     const rest = n - (pages ? HITS_SHOWN : SHOWN);
     if (all) return SHOW_LESS;

@@ -31,14 +31,14 @@
  * which is a property). A language not in LANGUAGES
  * keeps its pieces.
  *
- * A shell's line (highlight.js's Bash, which sh and zsh are too) is told as the panel's new look tells it (shellLine):
- * what highlight.js gives no kind, and the words it takes for commands of the shell or for its literals, is cut into
- * runs as the panel cuts a shell's line, and each run takes the panel's kind: an option after a space (-x, --month) is
- * a constant, a keyword of the shell is of its keyword's kind (export, if, then and done control words, `in` a word
- * operator, `function` a declaration, exit, set and unset keywords), the name of a common program (node, git, npm,
- * echo…) a function, a number a number, a run of |, &, < and > an operator and a command's output set in $( ) a
- * variable; a word with a dash inside it, as brazil-build, and anything else stays plain. The line a script opens with
- * (#!) is a comment; strings, variables and comments keep highlight.js's kinds.
+ * A shell line (highlight.js's Bash, which also covers sh and zsh) gets its kinds as the panel's new look gives them
+ * (shellLine). The parts highlight.js gives no kind, and the words it marks as shell built-ins or literals, are cut
+ * into runs the way the panel cuts a shell line, and each run gets the panel's kind: an option after a space (-x,
+ * --month) is a constant; a shell keyword gets its keyword's kind (export, if, then and done are control words, `in` a
+ * word operator, `function` a declaration, exit, set and unset keywords); the name of a common program (node, git,
+ * npm, echo…) is a function; a number is a number; a run of |, &, < and > is an operator; a command substitution
+ * $( ) is a variable. A word with a dash inside it, such as brazil-build, and anything else stays plain. A script's
+ * first line (#!) is a comment; strings, variables and comments keep highlight.js's kinds.
  */
 (function (root, factory) {
   const api = factory();
@@ -137,12 +137,12 @@
 
   /* ---------- a shell's line ---------- */
 
-  /* The kinds of a shell's keywords, in any case. */
+  /* The kinds of the shell's keywords, matched in any letter case. */
   const SHELL_KEYWORDS = new Map([
     ...['if', 'then', 'do', 'else', 'elif', 'while', 'until', 'for', 'esac', 'fi', 'done', 'export'].map((w) => [w, 'control']),
     ['in', 'wordOperator'], ['function', 'declaration'], ...['exit', 'set', 'unset', 'fin', 'fil'].map((w) => [w, 'keyword']),
   ]);
-  /* The programs whose names are functions wherever they stand, in any case. */
+  /* Programs whose names are coloured as functions wherever they stand, matched in any letter case. */
   const SHELL_PROGRAMS = new Set(['ab', 'awk', 'bash', 'beep', 'cat', 'cc', 'cd', 'chown', 'chmod', 'chroot', 'clear', 'cp', 'curl', 'cut', 'diff',
     'echo', 'find', 'gawk', 'gcc', 'get', 'git', 'grep', 'hg', 'kill', 'killall', 'ln', 'ls', 'make', 'mkdir', 'openssl', 'mv', 'nc', 'node', 'npm',
     'ping', 'ps', 'restart', 'rm', 'rmdir', 'sed', 'service', 'sh', 'shopt', 'shred', 'source', 'sort', 'sleep', 'ssh', 'start', 'stop', 'su', 'sudo',
@@ -161,7 +161,7 @@
     [/\d*\.\d+(?:[eE][-+]?\d+)?|0[xX][0-9a-fA-F_]*[0-9a-fA-F]|\d+/y, () => 'number'],
     [/[^]/y, () => ''],
   ];
-  /* Text `text` of a shell's line cut into those runs with their kinds; `before` the character right before it. */
+  /* Cuts `text`, part of a shell line, into those runs with their kinds; `before` is the character just before it. */
   function shellRuns(text, before) {
     const out = [];
     for (let at = 0; at < text.length;) {
@@ -178,7 +178,7 @@
     }
     return out;
   }
-  /* The pieces of a shell's line `list` ([{ text, kind, scope }]) with their kinds as the panel's new look gives them. */
+  /* Gives the pieces `list` of a shell line ([{ text, kind, scope }]) the kinds the panel's new look gives them. */
   function shellLine(list) {
     const whole = list.map((p) => p.text).join('');
     const out = [];
@@ -195,7 +195,7 @@
     return out;
   }
 
-  /* Pieces of one kind side by side as one piece, as the panel's tokens are. */
+  /* Merges neighbouring pieces of the same kind into one, as the panel's tokens are merged. */
   const joined = (list) => list.reduce((acc, p) => {
     const last = acc[acc.length - 1];
     if (last && last.kind === p.kind) last.text += p.text;
