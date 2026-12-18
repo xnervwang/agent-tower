@@ -36,7 +36,7 @@ Choose **Title Color** from the row's menu and pick **Red**, **Blue**, **Green**
 
 ## Mark a conversation read or unread
 
-Right-click a read conversation and choose **Mark as Unread**. For an unread conversation, the menu offers **Mark as Read** instead. An envelope at the end of a row means you've marked it unread or it has a reply you haven't seen. Point to the envelope to see `Has a reply you have not read`.
+Right-click a read conversation and choose **Mark as Unread**. For an unread conversation, the menu offers **Mark as Read** instead. An orange dot just before the time at the end of a row means you've marked it unread or it has a reply you haven't seen. Point to the dot to see `Has a reply you have not read`.
 
 A conversation counts as read after it's been in front for 1.5 seconds while your VS Code window has focus. The same timing applies to a conversation showing in the [Agent Tower Chat view](chat.md#open-a-conversation-in-the-sidebar) beside the one in front.
 
