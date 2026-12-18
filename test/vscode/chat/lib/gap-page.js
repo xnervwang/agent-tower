@@ -37,7 +37,7 @@ async function run(t) {
   const PX = await SP.screenPx(chat);
   const idle = (ms = real ? 240000 : 30000) => until(() => chat.evaluate(() => document.body.dataset.status === 'idle' || null), ms);
   const users = () => chat.evaluate(() => document.querySelectorAll('#log .msg.user').length);
-  /* Sends `text` and waits until the turn it starts has ended, answering a permission request with Yes. */
+  /* Sends `text` and waits until the turn it starts has ended, answering a permission request with Allow once. */
   const turn = async (text, ms) => {
     const before = await users();
     await chat.fill('#input', text);
