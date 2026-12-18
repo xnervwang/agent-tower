@@ -5683,6 +5683,9 @@ async function main() {
       if (!real && step('corpus-list-time')) await require('./lib/corpus-list-time').run({ ...corpusT, side });
       if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
     } finally { if (side) await side.close().catch(() => {}); }
+    /* What Codex's own page shows of a few of its switches, in a VS Code of its own with only that extension, for the
+       comparison with Agent Tower's Codex pages (lib/cx-scope-official.js). */
+    if (!real && step('cx-scope-official')) await require('./lib/cx-scope-official').run(corpusT);
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
