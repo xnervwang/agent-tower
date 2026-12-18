@@ -5,19 +5,17 @@
 'use strict';
 /*
  * A narrow chat's log on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
- * group about 395 pixels wide, the page is drawn a turn with a thinking row that has its time, its delay (none on a
+ * group about 395 pixels wide, the page is sent a turn with a thinking row that has its time, its delay (none on a
  * Codex page) and its model, a command whose time line has its time, its delay and the turn's figures (the context's
- * share, the cost and the model), then an Agent Tower notice, the long line of the program's that tells of commands
- * left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
+ * share, the cost and the model), then an Agent Tower notice: the program's long line about commands left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
  * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under
  * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the
  * Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the
  * thinking row wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each
  * whole. The time line under the reply, one line, keeps the time, the turn's duration and the context share, each whole
  * and with no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures
- * names them. The reply's Copy and Bookmark, which lie on the time line's row, take the pointer at their centres, the
- * line letting it through to them, there and again with the editor beside the chat closed and the chat as wide as the
- * window.
+ * names them. The reply's Copy and Bookmark, which lie on the time line's row, get the pointer at their centres, the
+ * line letting it through, there and again with the editor beside the chat closed and the chat as wide as the window.
  */
 const path = require('path');
 const fs = require('fs');
@@ -184,7 +182,7 @@ async function run(t) {
       return r && r.painted && r.sys.length && r.think.length && r.think[0].label && r.calls.length && r.calls[0].figures ? r : null;
     }, 15000, 300);
     const s = drawn || await chat.evaluate(narrowLog).catch(() => null);
-    /* Read on its own: the page knows no function of this file but the one it is given. */
+    /* Read in a separate call: the page has no function of this file except the one it is given. */
     if (s) s.acts = await chat.evaluate(actsHit).catch((e) => [{ error: e.message }]);
     const inside = (x) => !!x && x.right <= s.right + 1 && x.left >= s.left - 1;
     check(!!drawn && s.width >= 220 && s.width <= 380, `the ${p.agent} page's log is narrow: its column is about 300 pixels wide`, s && { width: s.width });
@@ -193,7 +191,7 @@ async function run(t) {
     if (p.engine === 'codex') check(!!notice && notice.folded && notice.cut, 'on the Codex page the notice is its one folded line, cut with an ellipsis where the column ends', notice);
     else check(!!notice && !notice.folded && notice.lines >= 2, `on the ${p.agent} page the notice wraps onto more lines, as the Claude Code panel wraps its own lines`, notice);
     const row = s && s.think[0];
-    /* A Codex page's thinking row has no delay from the message (codex-timeline.css), as Codex's page has none. */
+    /* A Codex page's thinking row shows no delay from the message (codex-timeline.css), as on Codex's own page. */
     const delayed = p.engine === 'codex' ? !row || !row.elapsed : !!row && row.elapsed;
     check(!!row && inside(row) && delayed && !!row.model,
       p.engine === 'codex' ? 'on the Codex page the thinking row with its time and its model, and no delay, stays inside the log\'s column'
@@ -206,9 +204,9 @@ async function run(t) {
     const tail = s && s.reply;
     check(!!tail && !tail.cut && /ctx \d+%/.test(tail.words) && !/cost |opus|gpt-|claude/.test(tail.words) && tail.parts.every((c) => !/\b(cost|modelName)\b/.test(c))
       && /Model: /.test(tail.tip) && /Context: /.test(tail.tip),
-      `on the ${p.agent} page the time line under the reply keeps its time, the duration and the context share, with no ellipsis, the cost and the model left out of it and named in its figures' hover`, tail);
+      `on the ${p.agent} page the time line under the reply keeps its time, the duration and the context share, with no ellipsis; the cost and the model are left out of it and named in the hover of its figures`, tail);
     const hits = (a) => Array.isArray(a) && a.some((x) => x.button === 'reply-copy') && a.some((x) => x.button === 'reply-mark') && a.every((x) => x.self);
-    check(!!s && hits(s.acts), `on the ${p.agent} page the reply's Copy and Bookmark take the pointer at their centres in the narrow log: the time line over their row lets it through to them`, s && s.acts);
+    check(!!s && hits(s.acts), `on the ${p.agent} page, in the narrow log, the reply's Copy and Bookmark get the pointer at their centres: the time line over their row lets it through`, s && s.acts);
     check(!!s && !s.sideways, `the ${p.agent} page's log does not scroll sideways`, s && { sideways: s.sideways });
     check(!!s && s.under === 0, `the ${p.agent} page's log has no scrollbar under it to take its height`, s && { under: s.under });
     await putAway();

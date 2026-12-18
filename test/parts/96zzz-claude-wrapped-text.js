@@ -98,7 +98,8 @@ module.exports = async ({ bad, eq, root, tmp }) => {
   vscode.languages = { setTextDocumentLanguage: async (doc, id) => { docs.push([doc.uri.path, id]); return { ...doc, languageId: id }; } };
   vscode.workspace.openTextDocument = async (uri) => ({ uri, languageId: /\.py$/.test(uri.path) ? 'python' : 'plaintext' });
   const shown = [];
-  /* The tab's label: the last part of the document's path, the letters that tell two apart in the folder before it. */
+  /* The tab's label: the last part of the document's path, without the space after the name. The letters that tell
+     two documents apart are in the folder above it. */
   vscode.window.showTextDocument = async (doc) => { shown.push([doc.uri.path.split('/').pop().trimEnd(), doc.languageId]); };
   const panel = createFakePanel();
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });

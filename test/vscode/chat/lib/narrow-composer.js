@@ -237,9 +237,9 @@ async function run(t) {
   // N2. A style alone widens the model's name, as a theme or the editor's font does: the row is worked out again, and
   // once the style is gone it is the two lines with "3 lines selected" whole again.
   if (narrow) {
-    /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word:
-       the row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a
-       line of its own. Without those widths read, wide enough that the pill has no room on its line at all. */
+    /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word: the
+       row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a line
+       of its own. When those widths could not be read, wide enough that the pill has no room on its line at all. */
     const room = n.composer - (n.pill.right - n.model.left);
     const fitAt = await chat.evaluate(() => {
       const tools = document.getElementById('tools'), s = getComputedStyle(tools), pill = document.getElementById('ctxPill');

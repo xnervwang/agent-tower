@@ -66,7 +66,7 @@ module.exports = async ({ eq, root, tmp }) => {
     ]);
     const got = ends(evs);
     eq(got, [['tu-fail', 'failed'], ['tu-no', 'stopped'], ['tu-said', 'stopped'], ['tu-stop', 'stopped']],
-      'live: a subagent whose Agent call failed ends failed; one whose call the user declined, with words or without, or an interruption stopped, ends stopped');
+      'live: a subagent ends failed when its Agent call failed, and stopped when the user declined the call, with or without words, or an interruption stopped it');
     eq(evs.filter((e) => e.type === 'toolResult' && e.id === 'tu-no').map((e) => e.outcome), ['declined'], 'live: the declined call\'s result still says it was declined');
     eq(failures(got), 1, 'live: the pill counts one agent failed, not the declined or the stopped ones');
   }
@@ -100,7 +100,7 @@ module.exports = async ({ eq, root, tmp }) => {
     const h = await H.historyOf(own);
     const got = ends(h);
     eq(got, [['tu-fail', 'failed'], ['tu-no', 'stopped'], ['tu-said', 'stopped'], ['tu-stop', 'stopped'], ['tu-ended', 'stopped']],
-      'replayed: a subagent whose Agent call failed ends failed; one whose call the user declined, or an interruption ended, ends stopped');
+      'replayed: a subagent ends failed when its Agent call failed, and stopped when the user declined the call or an interruption ended it');
     eq(h.filter((e) => e.type === 'toolResult' && e.id === 'tu-no').map((e) => e.outcome), ['declined'], 'replayed: the declined call\'s result still says it was declined');
     eq(failures(got), 1, 'replayed: the pill counts one agent failed, not the declined or the stopped ones');
   }

@@ -12,19 +12,18 @@
  *                                      the message until a second after the turn's end
  *   at rest                           every block's time line starts at its words' left edge, so all of them line up;
  *                                      it ends at least 6px before the block's Copy and Bookmark, which sit at the
- *                                      row's right end on the line's row; they show at rest only under the last reply
- *   each block                        with the pointer on its words its Copy and Bookmark show; what the pointer meets
- *                                      at each button's centre is the button; a click with the mouse at Bookmark's
- *                                      centre bookmarks the block and the Bookmarks panel lists one more entry; its
- *                                      entry and Show in session bring the log back to that block, which flashes
+ *                                      right end of the line's row; they show at rest only under the last reply
+ *   each block                        with the pointer on its words its Copy and Bookmark show; what lies under the
+ *                                      pointer at each button's centre is the button; clicking the centre of Bookmark
+ *                                      bookmarks the block and the Bookmarks panel lists one more entry; its entry and
+ *                                      Show in session bring the log back to that block, which flashes
  *   narrow                            with the log 280, 230 and 190 pixels wide, where the line keeps the time, the
- *                                      duration and the context share alone (chat.css), each block's line is one
- *                                      line, not cut short, from its words' edge and ending before Copy and Bookmark
- *                                      at the row's right end, or with them on a row of their own under it in a log
- *                                      under 230px (claude-reply-room.css), which take the pointer at their centres;
- *                                      and the
- *                                      figures on the last reply's line take the pointer too, for their hover, as
- *                                      the line itself lets it through (chat.css); the fake backend's OpenCode turns
+ *                                      duration and the context share alone (chat.css), each block's line is one line,
+ *                                      not cut short, from its words' edge and ending before Copy and Bookmark at the
+ *                                      row's right end, or with them on a row of their own under it in a log under
+ *                                      230px (claude-reply-room.css), which the pointer reaches at their centres; and
+ *                                      the pointer reaches the figures on the last reply's line too, for their hover,
+ *                                      as the line itself lets it through (chat.css); the fake backend's OpenCode turns
  *                                      have no context share, so there the figures show nothing in so narrow a log
  * How far each line moves up or down while the turn comes in is written to reply-row-frames-<page>.json beside the
  * step's other files; it is not checked.
@@ -40,7 +39,7 @@ const { pointerAway } = require('./pointer-away');
 const PIECES = 4;
 const STEP_MS = 180;
 const NEXT = 'Next one.';
-/* How far two edges may be apart and still be the same. */
+/* How far apart two edges may be and still count as the same. */
 const NEAR = 0.5;
 
 /* In the page: from now on, on every animation frame, where each block's time line starts and how far under its words
@@ -74,8 +73,8 @@ function stopLines() {
   return window.__replyRowFrames || [];
 }
 
-/* In the page: each block of a reply the log shows, with its words' and its time line's left and right ends, its
-   buttons, how visible they are, what the pointer meets at each one's centre, and its marks. */
+/* In the page: each block of a reply the log shows, with the left and right ends of its words and of its time line, its
+   buttons, how visible they are, what lies under the pointer at each one's centre, and its marks. */
 function readRows() {
   const log = document.getElementById('log');
   const ends = (n) => {
@@ -107,9 +106,9 @@ function readRows() {
     }) };
 }
 
-/* In the page, with the log `width` pixels wide: each block of a reply in view, its time line's lines, whether it is
-   cut short, where it starts and ends, its buttons and what the pointer meets at their centres, and on a block with
-   the turn's figures, what the pointer meets at the figures' centre and their hover. */
+/* In the page, with the log `width` pixels wide: each block of a reply in view, the lines of its time line, whether it
+   is cut short, where it starts and ends, its buttons and what lies under the pointer at their centres, and on a block
+   with the turn's figures, what lies under the pointer at the figures' centre and their hover. */
 function readNarrow(width) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
@@ -191,12 +190,12 @@ async function run(t) {
       const mid = (b) => (b.top + b.bottom) / 2;
       check(blocks.every((r) => r.meta.right <= r.copy.left - 6 + NEAR && r.line.right <= r.copy.left + NEAR && Math.abs(r.mark.right - r.reply.right) <= NEAR
         && Math.abs(mid(r.mark) - mid(r.meta)) <= 1 && Math.abs(mid(r.copy) - mid(r.meta)) <= 1),
-        `${p.agent}: each block's Copy and Bookmark sit at its row's right end, on its time line's row, the line ending at least 6px before them`, blocks);
+        `${p.agent}: each block's Copy and Bookmark sit at the right end of its time line's row, and the line ends at least 6px before them`, blocks);
       check(blocks.slice(0, 3).every((r) => r.shown.every((o) => o === '0')) && blocks[3].shown.every((o) => o === '1'),
         `${p.agent}: at rest they show only under the last reply`, blocks.map((r) => r.shown));
 
-      // RW3. Each block: the pointer on its words shows them, the pointer meets them at their centres, a click at
-      // Bookmark's centre adds an entry to the Bookmarks panel.
+      // RW3. Each block: the pointer on its words shows its buttons, the pointer reaches them at their centres, and a
+      // click at Bookmark's centre adds an entry to the Bookmarks panel.
       await c.f.click('#headMarks');
       const opened = await until(async () => { const x = await c.f.evaluate(() => document.getElementById('headMarks').getAttribute('aria-expanded')).catch(() => null); return x === 'true' || null; }, 5000);
       check(!!opened, `${p.agent}: the header's Bookmarks opens the Bookmarks panel`);
@@ -206,11 +205,11 @@ async function run(t) {
         await c.f.locator(`${at} > .md`).scrollIntoViewIfNeeded().catch(() => {});
         await c.f.locator(`${at} > .md`).hover();
         const on = await until(async () => { const x = await read().catch(() => null); const r = x && x.rows.find((y) => y.id === b.id); return r && r.shown.every((o) => o === '1') ? r : null; }, 5000, 100);
-        check(!!on && on.copyHit.self && on.markHit.self, `${p.agent}: with the pointer on block ${i + 1}'s words its Copy and Bookmark show, and the pointer meets each at its centre`, on || (await read()).rows.find((y) => y.id === b.id));
+        check(!!on && on.copyHit.self && on.markHit.self, `${p.agent}: with the pointer on block ${i + 1}'s words its Copy and Bookmark show, and the pointer reaches each at its centre`, on || (await read()).rows.find((y) => y.id === b.id));
         let clicked = true;
         await c.f.locator(`${at} > .reply-acts > .reply-mark`).click({ timeout: 5000 }).catch(() => { clicked = false; });
         const marked = await until(async () => { const x = await read().catch(() => null); const r = x && x.rows.find((y) => y.id === b.id); return r && r.pressed === 'true' && x.panel === count + 1 ? x : null; }, 5000, 100);
-        check(clicked && !!marked, `${p.agent}: a click with the mouse at block ${i + 1}'s Bookmark bookmarks it and the Bookmarks panel lists one more entry`, { clicked, was: count, now: (await read()).panel });
+        check(clicked && !!marked, `${p.agent}: clicking block ${i + 1}'s Bookmark bookmarks the block, and the Bookmarks panel lists one more entry`, { clicked, was: count, now: (await read()).panel });
         if (marked) count = marked.panel;
         if (i === 1) {
           await p.take({ features: ['reply-row-marks'], part: t3.EDITOR,
@@ -230,7 +229,8 @@ async function run(t) {
       await c.f.click('#headMarks').catch(() => {});
       await until(async () => (await c.f.evaluate(() => document.getElementById('headMarks').getAttribute('aria-expanded')).catch(() => null)) !== 'true' || null, 5000);
 
-      // RW5. A narrow log: each block's line whole and clear of its buttons, which take the pointer, and the figures too.
+      // RW5. A narrow log: each block's line whole and clear of its buttons, which the pointer reaches, as it does the
+      // figures.
       await pointerAway(page, c.f, until).catch(() => {});
       for (const width of [280, 230, 190]) {
         const n = await c.f.evaluate(readNarrow, width).catch(() => null);
@@ -240,11 +240,12 @@ async function run(t) {
         const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
           && Math.abs(r.buttons[1].right - r.end) <= NEAR && Math.abs(r.buttons[0].right - r.buttons[1].left) <= NEAR && r.buttons.every((b) => b.self) && (beside(r) || under(r));
         const places = rows.map((r) => (r.buttons.length === 2 && beside(r) ? 'beside' : r.buttons.length === 2 && under(r) ? 'under' : 'neither'));
-        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, from its words' edge, and its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}) take the pointer at their centres`, n);
-        /* The fake backend's OpenCode turns have no context share, so in so narrow a log their figures show nothing. */
+        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, starting at its words' edge, with its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}), where the pointer reaches their centres`, n);
+        /* The fake backend's OpenCode turns have no context share, so in a log this narrow their figures show
+           nothing. */
         const withFigures = rows.filter((r) => r.figures && r.figures.right - r.figures.left > 0);
         check((withFigures.length >= 1 || p.name !== 'claude') && withFigures.every((r) => r.figures.self && !!r.figures.tip),
-          `${p.agent}: with the log ${n && n.width}px wide the figures on a reply's line, where they show, take the pointer at their centre, for their hover`, withFigures);
+          `${p.agent}: with the log ${n && n.width}px wide where the figures on a reply's line show, the pointer reaches their centre and shows their hover`, withFigures);
       }
     } finally {
       await pointerAway(page, c.f, until).catch(() => {});

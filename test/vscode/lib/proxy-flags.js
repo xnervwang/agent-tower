@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The flags that send a test window's own network through a proxy of the run's choosing: set
+ * The flags that route a test window's own network traffic through a proxy the run picks: set
  * AGENT_TOWER_UI_PROXY_SERVER to the proxy (http://127.0.0.1:9, where nothing listens, blocks it), and VS Code gets
  * --proxy-server=<it>, and with NO_PROXY (or no_proxy) set, --proxy-bypass-list with the same hosts, as Chromium writes
- * them. A machine whose tests get such a proxy in HTTPS_PROXY in place of a block of its own reaches the programs the
- * window starts that way; VS Code itself takes no proxy from the environment but from its command line, or else from
- * the system's settings. Chromium sends localhost and the loopback addresses past a proxy by itself, so the stand-in
- * backends on this machine still answer. Unset or empty, there are no flags.
+ * them. A machine that gives its tests such a proxy in HTTPS_PROXY, instead of blocking the network itself, reaches the
+ * programs the window starts that way; VS Code itself takes no proxy from the environment but from its command line, or
+ * else from the system's settings. Chromium sends localhost and the loopback addresses past a proxy by itself, so the
+ * stand-in backends on this machine still answer. Unset or empty, there are no flags.
  */
 const net = require('net');
 

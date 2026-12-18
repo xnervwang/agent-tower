@@ -14,8 +14,8 @@
  * (Esc), the focus on Close, and a click on the image leaves it open. Esc closes it, the focus back in the box and the
  * image still in it. On those two pages Close preview closes it too, and Open in editor closes it and opens the image
  * in an editor tab named Image. Then the card's × takes the image away and opens nothing. Last, on those two pages, a
- * picture sent with a message: its card on the message is a button, and Enter on it and a click on it each open the
- * same box, headed Image. The page's code is the same on the three (media/chat.js renderAttachments, attachmentEl and
+ * picture sent with a message: its card on the message is a button, and Enter or a click on it opens the same box,
+ * headed Image. The page's code is the same on the three (media/chat.js renderAttachments, attachmentEl and
  * the message box's listeners).
  */
 const t3 = require('./t3-replies-common');
@@ -69,7 +69,8 @@ function readBox() {
   };
 }
 
-/* In the page: the picture's card on the last message sent, whether it is a button in the Tab order, and its picture. */
+/* In the page: reads the picture's card on the last message sent, whether that card is a button in the Tab order, and
+   its picture. */
 function readSent() {
   const u = [...document.querySelectorAll('#log .msg.user')].pop();
   const card = u ? u.querySelector('.att-card.att-image') : null;
@@ -190,7 +191,7 @@ async function run(t) {
       const gone = removed ? await until(async () => { const x = await chat.evaluate(readBox); return x.chips === 0 ? x : null; }, 5000) || await chat.evaluate(readBox) : await chat.evaluate(readBox);
       check(removed && gone.chips === 0 && !gone.viewer, say('the card\'s × takes the image away and opens no viewer'), gone);
       if (boxed) {
-        /* A picture sent with a message: its card is a button, and Enter on it and a click on it open the same box. */
+        /* A picture sent with a message: its card is a button, and both Enter and a click on it open the same box. */
         await putAway();
         await chat.click('#input', { timeout: 8000 }).catch(() => {});
         await chat.evaluate((b64) => {

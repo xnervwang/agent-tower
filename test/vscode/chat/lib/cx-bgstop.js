@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A Codex sub-agent that asks to run a command once the turn of the parent that started it is over, on the parent's
- * page: the request card names the sub-agent and the background agents panel is put away under it; answered, the panel
- * lists the sub-agent again, with Stop all, and the parent shows no turn at work (no Working line, the send button);
+ * page: the request card names the sub-agent in its question, in Codex's words and with no tag after it, and the
+ * background agents panel is put away under it; answered, the panel lists the sub-agent again, with Stop all, and the
+ * parent shows no turn at work (no Working line, the send button);
  * after Stop all the panel goes away with the stopped sub-agent, the parent still runs nothing, and the message box
  * stops asking to tag an agent, which it does only while the panel shows one. Then a sub-agent that asks
  * while its parent's turn runs, and the turn ends: the card stays open after that turn, with its answers, and answered,
@@ -42,23 +43,26 @@ const ASK_IN_TURN = { type: 'permission', requestId: '1000', toolId: 'cmd-sleep'
     choices: [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }] } };
 const IN_TURN = [...SPAWN.slice(0, -2), ASK_IN_TURN, ...SPAWN.slice(-2)];
 const ANSWERED_IN_TURN = { type: 'permissionSettled', requestId: '1000', decision: 'allowOnce', choice: 'accept' };
+/* A sub-agent's request asks in Codex's words that name it, with no "#from subagent" tag after the question
+   (codex-timeline.js askWords). */
+const ASK_WORDS = 'Do you want Sleep task to run this command?';
 /* The message box's placeholder, Codex's composer's: while a sub-agent shows over it how to tag one, and once none does a
    follow-up's (codex-chrome.js placeholderOf). */
 const TAG_WORDS = 'Ask for follow up changes or @ to tag an agent';
 const IDLE_WORDS = 'Ask for follow-up changes';
 const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Hume', status: active ? 'active' : 'done' }] });
 
-/* What the parent's page shows: the request card's tag and the answers of the open one, the panel (its line, whether it
-   is open, its rows and Stop all), the Working line shown while a turn runs, whether the message box shows send or
-   stop, and the message box's placeholder. */
+/* What the parent's page shows: the open request card's question, whether a sub-agent's tag shows on it and its answers,
+   the panel (its line, whether it is open, its rows and Stop all), the Working line shown while a turn runs, whether the
+   message box shows send or stop, and the message box's placeholder. */
 function readPage() {
   const vis = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = document.querySelector('.cx-agents');
-  const from = [...document.querySelectorAll('.from-sub')].filter(vis).map(t);
   const open = [...document.querySelectorAll('#log .permission:not(.settled)')].filter(vis).pop();
   return {
-    from,
+    ask: open ? t(open.querySelector('.perm-title .perm-label')) : '',
+    tag: !!open && [...open.querySelectorAll('.from-sub')].some(vis),
     card: open ? [...open.querySelectorAll('.perm-actions button[data-decision]')].filter((b) => vis(b) && !b.disabled).map(t) : [],
     panel: vis(box),
     line: box ? t(box.querySelector('.cx-agents-title')) : '',
@@ -86,8 +90,8 @@ async function run(t) {
     /* ── the request waits ── */
     await post(chat, view([...SPAWN, ASK]));
     await say(chat, agents(true));
-    const asked = await until(() => chat.evaluate(readPage).then((r) => (r.from.length ? r : null)), 10000) || await chat.evaluate(readPage);
-    check(asked.from.some((s) => s === 'from subagent Sleep task'), 'the request card says the sub-agent it came from', asked.from);
+    const asked = await until(() => chat.evaluate(readPage).then((r) => (r.ask ? r : null)), 10000) || await chat.evaluate(readPage);
+    check(asked.ask === ASK_WORDS && !asked.tag, `the request card names the sub-agent it came from in its question, "${ASK_WORDS}", with no tag after it`, asked);
     check(!asked.panel && !asked.working, 'the panel is put away under the card, and the parent shows no Working line of its own', asked);
 
     /* ── answered: Allow once ── */
@@ -123,12 +127,12 @@ async function run(t) {
     await post(chat, view(IN_TURN));
     await say(chat, agents(true));
     const kept = await until(() => chat.evaluate(readPage).then((r) => (r.card.length ? r : null)), 10000) || await chat.evaluate(readPage);
-    check(kept.from.some((s) => s === 'from subagent Sleep task') && kept.card.includes('Allow once') && kept.card.includes('Deny'),
-      "asked while the parent's turn ran, the card stays open once that turn is over: from subagent Sleep task, with Allow once and Deny", kept);
+    check(kept.ask === ASK_WORDS && !kept.tag && kept.card.includes('Allow once') && kept.card.includes('Deny'),
+      `asked while the parent's turn ran, the card stays open once that turn is over: "${ASK_WORDS}", with Allow once and Deny`, kept);
     check(!kept.panel && !kept.working, 'the panel is put away under it, and the parent shows no Working line', kept);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-3-asked-in-turn', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row, and the reply "A sub-agent is sleeping." with the turn over; a request card for the command sleep 40 that says it is from subagent Sleep task, with the buttons Allow once, Deny and Deny and stop the turn. No background agents panel over the message box and no Working line in the log.' });
+      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row, and the reply "A sub-agent is sleeping." with the turn over; a request card for the command sleep 40 that asks "Do you want Sleep task to run this command?", with no "#from subagent" tag after it, and the buttons Allow once, Deny and Deny and stop the turn. No background agents panel over the message box and no Working line in the log.' });
     await post(chat, view([...IN_TURN, ANSWERED_IN_TURN]));
     await say(chat, agents(true));
     const after = await until(() => chat.evaluate(readPage).then((r) => (r.panel ? r : null)), 10000) || await chat.evaluate(readPage);
