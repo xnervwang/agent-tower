@@ -104,7 +104,7 @@ function failedByWords(text, meta, input) {
   return ERROR_END.test(rest) && !rest.includes(LINKS);
 }
 
-/* What the engine says of WebSearch result `text` beyond its words: { search, failed, query } (see above). `own` is
+/* The rest of what the engine reports about WebSearch result `text`: { search, failed, query } (see above). `own` is
    whether the call is the conversation's own rather than a subagent's. */
 function webSearchOf({ text = '', meta = null, input = null, entries = null, masked = false, own = true, isError = false } = {}) {
   const list = entriesOf(entries);

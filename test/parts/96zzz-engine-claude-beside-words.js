@@ -74,7 +74,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const replayed = await historyOf(file);
   eq(calls(replayed), [['toolu_fake_edit', true], ['toolu_fake_read', false]], 'replayed: a call in a record that also has words is marked besideWords; one in a record of its own is not');
 
-  /* What a page keeps of them in Focus view. */
+  /* What Focus view shows of them on a page. */
   const items = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...replayed], null, undefined).items;
   const tool = (id) => items.find((it) => it.kind === 'tool' && it.toolId === id);
   eq([tool('toolu_fake_edit').besideWords, tool('toolu_fake_read').besideWords], [true, undefined], 'the page\'s row for such a call carries besideWords too');

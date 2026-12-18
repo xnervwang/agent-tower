@@ -9,7 +9,8 @@
  * interrupt and the user's rejection, and nothing else is sent; the program decides how the turn then ends, so a
  * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops there ends
  * it once as stopped. A page redrawn from the transcript shows the turn's end as it was shown while the conversation
- * ran. One question and two; cancelled and declined. The program is a stand-in in this process, with made-up ids.
+ * ran. It runs with one question and with two, each cancelled and declined. The program is a stand-in in this process,
+ * with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +18,7 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
 const SID = 'c0ffee00-0000-4000-8000-00000000c6a2';
-/* The words Claude Code's panel gives a denied call the user did not explain. */
+/* The panel's words for a call the user denied without a reason. */
 const PANEL_DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 const STOPPED_MARK = '[Request interrupted by user for tool use]';
 
@@ -152,7 +153,7 @@ module.exports = async ({ eq, tmp, root }) => {
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
         `${qname}, ${action}: a program that goes on after the denial ends the turn normally, not as stopped`);
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },
-        `${qname}, ${action}: so the page draws the question dismissed and the reply after it, with no Interrupted row`);
+        `${qname}, ${action}: the page then shows the question as dismissed and the reply after it, with no Interrupted row`);
       eq(stops.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'],
         `${qname}, ${action}: a program that stops there ends the turn once, as stopped`);
       eq(drawn(stops.evs).ends, ['aborted'], `${qname}, ${action}: the page draws one Interrupted row under that turn`);

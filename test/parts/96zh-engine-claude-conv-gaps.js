@@ -88,7 +88,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(s.blocks.map((b) => b.text), [`<ide_selection>The user selected the lines 3 to 4 from /w/a.js:\nlet x = 1;\n\n${TAIL}</ide_selection>`, 'Why?'],
       'lines selected in the editor go as Claude Code\'s panel sends a selection');
     eq(s.attachments, [{ kind: 'selection', name: 'a.js', path: '/w/a.js', startLine: 3, endLine: 4, opened: true, text: `The user selected the lines 3 to 4 from /w/a.js:\nlet x = 1;\n\n${TAIL}` }],
-      'with the lines on the attachment, and the text of the block sent for them');
+      'with the lines on the attachment, and the text inside the <ide_selection> tags of the block sent for them');
     eq(C.contentOf('Look.', { files: [{ path: '/w/a.js', name: 'a.js', text: 'let x = 1;', startLine: 3, endLine: 3 }] }).blocks[0].text,
       'Look.\n\n/w/a.js:3:\n```\nlet x = 1;\n```', 'a selection the user added still goes in the text');
   }
@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(M.userText(content), 'What now?', 'the editor\'s blocks are not words of the user\'s, in a replay and in a title alike');
     eq(M.ideContextOf(content), [{ kind: 'file', name: 'cli.py', path: '/w/src/cli.py', opened: true },
       { kind: 'selection', name: 'b.py', path: '/w/b.py', startLine: 7, endLine: 9, opened: true, text: `The user selected the lines 7 to 9 from /w/b.py:\nprint(1)\n\n${TAIL}` }],
-      'they are the attachments a page draws for them, a selection with the text its block sent');
+      'they are the attachments a page draws for them, a selection with the text inside its block\'s <ide_selection> tags');
     eq(M.ideContextOf([{ type: 'text', text: '<ide_opened_file>The user opened file /w/x.ts in editor.</ide_opened_file>' }]).map((a) => a.path), ['/w/x.ts'],
       'an older wording of the opened file is read as well');
     eq([M.userText([{ type: 'text', text: 'I pasted <ide_opened_file>x</ide_opened_file> here' }]), M.ideContextOf([{ type: 'text', text: 'plain' }])],
