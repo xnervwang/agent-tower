@@ -14,10 +14,12 @@
  *   the Write answered       "cost $0.047", the count once it is allowed; the Edit's stays
  *   the Read                 no cost: its reply never waited on an answer
  *   the reply                "cost $0.049", the turn's result
- * and, with the page 346 and 393 pixels wide, the Edit's line wrapped between its figures with each figure whole, each
- * line beginning at its left and nothing past the row's right edge, the cost in the same ink and size as the figures
- * beside it and the time, in the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity), in a dark, a light and
- * a high contrast theme.
+ * and, with the page 346 and 393 pixels wide, the Edit's line on one line where it fits its row and wrapped between its
+ * figures where it does not, at one of the two widths at least, with each figure whole, each line beginning at its left
+ * and nothing past the row's right edge, the cost in the same ink and size as the figures beside it and the time, in
+ * the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity), in a dark, a light and a high contrast theme.
+ * Which of the widths the line fits depends on the machine's monospace font: Windows' is narrower than the Linux test
+ * machines', and at 393 pixels the line fits there.
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -34,7 +36,9 @@ const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]'
 const PROFILE = 'claude-call-cost';
 
 /* The time line of the last call row named `tool` whose summary is `name`: its text, each part with its boxes, the
-   row's box, and the size and opacity the page's stamp variables resolve to. */
+   row's box, how wide the line is on one line (`oneLine`, the line's box with the row made wide enough for it, and put
+   back) and how much of the row it may take (`room`, the row's width less the room the box keeps after it), and the
+   size and opacity the page's stamp variables resolve to. */
 function readLine(tool, name) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => {
@@ -51,7 +55,13 @@ function readLine(tool, name) {
     cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize, opacity: opacityOf(e),
     boxes: [...e.getClientRects()].filter((b) => b.width > 0).map((b) => ({ left: r2(b.left - mb.left), right: r2(b.right - mb.left), top: r2(b.top - mb.top), bottom: r2(b.bottom - mb.top) })),
   }));
-  return { text: meta.textContent.replace(/\s+/g, ' ').trim(), width: r2(mb.width), height: r2(mb.height), waiting: row.classList.contains('waiting'), parts,
+  const stamp = meta.querySelector(':scope > .stamp');
+  const was = meta.style.width;
+  meta.style.width = '10000px';
+  const oneLine = stamp ? r2(stamp.getBoundingClientRect().width) : 0;
+  meta.style.width = was;
+  const room = r2(mb.width - (stamp ? parseFloat(getComputedStyle(stamp).marginInlineEnd) || 0 : 0));
+  return { text: meta.textContent.replace(/\s+/g, ' ').trim(), width: r2(mb.width), height: r2(mb.height), oneLine, room, waiting: row.classList.contains('waiting'), parts,
     stampSize: (() => { const p = document.createElement('span'); p.style.fontSize = 'var(--at-stamp-size)'; meta.append(p); const v = getComputedStyle(p).fontSize; p.remove(); return v; })(),
     stampOpacity: (() => { const p = document.createElement('span'); p.style.opacity = 'var(--at-stamp-opacity)'; meta.append(p); const v = getComputedStyle(p).opacity; p.remove(); return v; })(),
     theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark' };
@@ -104,6 +114,11 @@ function dotsAcross([tool, name]) {
   }
   meta.style.width = was;
   return { full, least, dots, starts };
+}
+
+/* Whether the time line `v` (readLine) is wider on one line than the room its row gives it, so that it must wrap. */
+function mustWrap(v) {
+  return !!v && v.oneLine > v.room + NEAR;
 }
 
 /* The reply's line: the figures under the turn's last row of text. */
@@ -175,6 +190,8 @@ async function run(t) {
 
     /* The Edit's line: wrapped between its figures, each one whole, each line from the line's left, nothing past the
        row; the cost drawn as the parts beside it. */
+    /* The widths and themes at which the Edit's line had to wrap. */
+    const wrapped = [];
     const checkLine = (where, v) => {
       /* The boxes in lines: a box whose middle is within 4px of a line's is on that line (an inline-block figure and the
          text beside it start at slightly different heights). */
@@ -186,8 +203,10 @@ async function run(t) {
       }
       const figs = v ? v.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)) : [];
       const cost = figs.find((p) => /\bcost\b/.test(p.cls));
-      check(!!v && lines.length >= 2, `${where}: the Edit's time line wraps onto ${lines.length} lines at this width`,
-        v && { text: v.text, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), height: v.height });
+      const wraps = mustWrap(v);
+      if (wraps) wrapped.push(where);
+      check(!!v && (wraps ? lines.length >= 2 : lines.length === 1), `${where}: the Edit's time line wraps where it is wider than its row and stays on one line where it fits (${lines.length} here)`,
+        v && { text: v.text, oneLine: v.oneLine, room: v.room, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), height: v.height });
       check(figs.length === 3 && figs.every((p) => p.boxes.length === 1), `${where}: each figure stays whole on one line`, figs.map((p) => ({ text: p.text, boxes: p.boxes })));
       const starts = lines.slice(1).map((l) => l.boxes.slice().sort((x, y) => x.left - y.left)[0]);
       check(starts.every((s) => s && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left`, starts);
@@ -217,11 +236,12 @@ async function run(t) {
       }
       await sizeTo(WIDTHS[0]);
       const opts = { features: ['claude-call-cost'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left. Above "Edit ${editName}" its time line runs over two lines in small monospace: the time, "0s", "ctx 0%", "cost $0.043" and "stand-in-1" in that order, separated by dots; above "Write ${writeName}" the same with "cost $0.047". The "Read ${path.basename(READ.file)}" row's line has no cost, and the reply's line over "${END}" ends in "cost $0.049 · stand-in-1". No figure is cut at the page's right edge or split over two lines, and no wrapped line begins with a dot.` };
+        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left: the rows "Read ${path.basename(READ.file)}", "Edit ${editName}" with its diff and "Write ${writeName}" with its lines, with no line of times over any of them, as the Claude Code panel's new look draws a call; under the reply "${END}" a small monospace line with its time and "ctx 0%". No word is cut at the page's right edge.` };
       if (label === 'dark') await shot('claude-call-cost-01-dark', opts);
       else if (label === 'light') await shot('claude-call-cost-02-light', opts);
       else await shot('claude-call-cost-03-high-contrast', opts);
     }
+    check(wrapped.length > 0, 'the Edit\'s time line is wider than its row at one of the widths at least, so that its wrapping is checked', wrapped);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -229,4 +249,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLine, dotsAcross };
+module.exports = { run, readLine, dotsAcross, mustWrap };

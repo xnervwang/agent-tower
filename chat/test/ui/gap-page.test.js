@@ -847,8 +847,8 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.doesNotMatch(PAGE, /overBar|onBar/, 'not only on the bottom bar');
   assert.match(PAGE, /document\.addEventListener\('dragover', \(e\) => \{\n\s*if \(takesDrag\(e\.dataTransfer\)\) e\.preventDefault\(\);/);
   assert.match(PAGE, /document\.addEventListener\('drop', \(e\) => \{\n\s*const dt = e\.dataTransfer;/, 'the document takes the drop wherever it lands');
-  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text\)\) \|\| \(k\.resources && caps\.files\);/,
-    'files from the system if the page takes images, PDF or text files, and VS Code\'s files if it takes @ files');
+  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text \|\| caps\.anyFile\)\) \|\| \(k\.resources && caps\.files\);/,
+    'files from the system if the page takes images, PDF, text or any files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
   assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
     'files from the system are told apart as a pasted or picked one is (addFiles)');

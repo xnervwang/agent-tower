@@ -1057,7 +1057,7 @@ function createConversation(opts) {
   /* A message's words, with the files and selections that go with it listed before them as Codex's own panel lists
      them (mapper.js filesHead): by name, path and lines, for Codex to read itself, and its long pastes after them by
      the start of their words (pasted.js). A selection's own text does not go, as it does not from Codex's panel, and no
-     mention item goes for a file: Codex gives the model nothing for one. send() gives the text documents it wrote
+     mention item goes for a file: Codex gives the model nothing for one. send() gives the documents it wrote
      (writeDocuments) as files after those of `extra`. */
   function inputOf(text, extra = {}) {
     const input = [];
@@ -1110,12 +1110,12 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
-  /* A message's text documents (send's extra.documents), [] for none. A PDF among them is not sent: attachments()
-     takes none. */
-  const textDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && d.kind === 'text') : []);
+  /* A message's documents that go as files (send's extra.documents), [] for none: its text files and its files of any
+     other type (documents.js KINDS). A 'pdf' among them is not sent: attachments() takes none. */
+  const keptDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && documents.KINDS.includes(d.kind)) : []);
   /* How many messages are having their documents written now. */
   let writing = 0;
-  /* Writes `list` (textDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
+  /* Writes `list` (keptDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
   async function writeDocuments(list) {
     if (!list.length) return [];
     let home = '';
@@ -1595,14 +1595,14 @@ function createConversation(opts) {
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
-    /* The text documents go as files of the conversation's own (documents.js), named in the message's list of files
+    /* The documents go as files of the conversation's own (documents.js), named in the message's list of files
        after the files it names; the message is not sent when one cannot be written. A message with none goes on at
        once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
     let docs = [];
-    const texts = textDocumentsOf(extra);
-    if (texts.length) {
+    const kept = keptDocumentsOf(extra);
+    if (kept.length) {
       writing++;
-      try { docs = await writeDocuments(texts); } catch (e) {
+      try { docs = await writeDocuments(kept); } catch (e) {
         log(`codex could not write a document of a message to ${id}: ${e.message}`);
         return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: `The attached file could not be kept for Codex to read: ${e.message}` } };
       } finally { writing--; }
@@ -2550,7 +2550,7 @@ function createConversation(opts) {
     refreshCommands,
     /* ideContext: a message may carry the IDE's state for the model (contextOf). `text`: a text file goes as a file
        Codex reads (documents.js); no `pdf`, since Codex cannot read one. */
-    attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true }),
+    attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true, anyFile: true }),
     respondPermission,
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they

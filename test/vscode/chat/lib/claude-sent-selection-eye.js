@@ -87,8 +87,11 @@ async function run(t) {
   const wordsAlone = (r, word, typed) => { const m = r && r.messages.find((x) => x.text.includes(word));
     return !!m && m.words === typed && m.fences === 0 && !m.words.includes(FILE) && !LINES.some((l) => m.words.includes(l)); };
   const wordsOf = (r) => (r ? r.messages.map((x) => ({ words: x.words, fences: x.fences })) : null);
-  const editorSaid = `The user selected the lines ${EDITOR_LINE + 1} to ${EDITOR_LINE + 1} from ${file}:\n${LINES[EDITOR_LINE]}`;
-  const addedSaid = `${file}:${ADDED_LINE + 1}:\n\`\`\`\n${LINES[ADDED_LINE]}\n\`\`\``;
+  /* The file's path as the text that went for a selection names it: as VS Code has the file's path, which on Windows
+     writes the drive letter in lower case (c:\\…) whatever the folder's path given to the run has. */
+  const sentPath = await call('return vscode.Uri.file(arg).fsPath;', file).catch(() => file) || file;
+  const editorSaid = `The user selected the lines ${EDITOR_LINE + 1} to ${EDITOR_LINE + 1} from ${sentPath}:\n${LINES[EDITOR_LINE]}`;
+  const addedSaid = `${sentPath}:${ADDED_LINE + 1}:\n\`\`\`\n${LINES[ADDED_LINE]}\n\`\`\``;
   /* A click on the eye of the selection card of the message with `word` opens an Attachment editor holding `want`. */
   const eyeOpens = async (word, ok) => {
     await closeAttachments();

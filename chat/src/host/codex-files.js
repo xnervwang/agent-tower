@@ -20,6 +20,10 @@
  *   ordinary or a temporary one, removes those of its pastes that went (dropConversation, called by
  *   src/host/engine-source.js): under any working folder, so that one that changed folder loses each. Only folders this
  *   module made are ever removed, and the conversation's own folder only once nothing is left in it.
+ * - A file dropped or pasted into the message box, which goes as a copy (src/engines/codex/documents.js), is the same
+ *   file as one a card in the box already names when their bytes are the same: the page asks before it adds the copy,
+ *   or as a card comes for a file a copy of which it holds, and keeps one of the two, as Codex's panel keeps a file
+ *   picked twice once (sameFile).
  */
 const fs = require('fs');
 const os = require('os');
@@ -150,11 +154,39 @@ async function openFile(chat, ref, line, col) {
   await commands.executeCommand('vscode.open', Uri.file(file), options);
 }
 
-/* The page's messages about long pastes, for the chat panel `chat`: 'pasteFile' { id, text } is answered with
-   'pastedFile' { id, path, name } or { id, error }; 'pasteDrop' { path } removes a paste taken back. Returns whether
-   `msg` was one of them. */
+/* The largest file sameFile() reads, as the largest document the page takes (media/composer.js MAX_DOCUMENT_BYTES). */
+const SAME_MAX_BYTES = 32 * 1024 * 1024;
+/* How many of a card's files the page may name for one copy. */
+const SAME_MAX_PATHS = 16;
+/* Whether one of the files `paths` names holds `bytes`: a file, not a folder, of the same size whose bytes are the
+   same. Resolves false for anything that cannot be read. */
+async function sameFile(paths, bytes) {
+  const want = Buffer.isBuffer(bytes) ? bytes : Buffer.alloc(0);
+  if (!want.length || want.length > SAME_MAX_BYTES) return false;
+  for (const p of (Array.isArray(paths) ? paths : []).slice(0, SAME_MAX_PATHS)) {
+    if (typeof p !== 'string' || !p || p.length > 1024 || /[\0\r\n]/.test(p) || !path.isAbsolute(p)) continue;
+    try {
+      const st = await fs.promises.stat(p);
+      if (!st.isFile() || st.size !== want.length) continue;
+      if ((await fs.promises.readFile(p)).equals(want)) return true;
+    } catch (_) { /* not there, or not readable */ }
+  }
+  return false;
+}
+
+/* The page's messages about long pastes and dropped files, for the chat panel `chat`: 'pasteFile' { id, text } is
+   answered with 'pastedFile' { id, path, name } or { id, error }; 'pasteDrop' { path } removes a paste taken back;
+   'sameFile' { id, paths, data } (`data` a dropped file's bytes in base64) is answered with 'sameFile' { id, same }.
+   Returns whether `msg` was one of them. */
 function onMessage(chat, msg, opts = {}) {
-  if (!msg || (msg.type !== 'pasteFile' && msg.type !== 'pasteDrop')) return false;
+  if (!msg || (msg.type !== 'pasteFile' && msg.type !== 'pasteDrop' && msg.type !== 'sameFile')) return false;
+  if (msg.type === 'sameFile') {
+    const id = String(msg.id || '').slice(0, 40);
+    const data = typeof msg.data === 'string' && msg.data.length <= Math.ceil(SAME_MAX_BYTES / 3) * 4 ? msg.data : '';
+    Promise.resolve().then(() => sameFile(msg.paths, Buffer.from(data, 'base64')))
+      .then((same) => chat.post({ type: 'sameFile', id, same }), () => chat.post({ type: 'sameFile', id, same: false }));
+    return true;
+  }
   if (msg.type === 'pasteFile') {
     const id = String(msg.id || '').slice(0, 40);
     Promise.resolve().then(() => writePaste(typeof msg.text === 'string' ? msg.text : '', pastesFolderOf(chat, opts)))
@@ -164,4 +196,4 @@ function onMessage(chat, msg, opts = {}) {
   return true;
 }
 
-module.exports = { PASTE_NAME, PASTE_MAX_CHARS, codexHomeOf, conversationFolder, pastesFolderOf, writePaste, dropPaste, dropConversation, isFolder, openOptions, openFile, onMessage };
+module.exports = { PASTE_NAME, PASTE_MAX_CHARS, codexHomeOf, conversationFolder, pastesFolderOf, writePaste, dropPaste, dropConversation, isFolder, openOptions, openFile, sameFile, onMessage };

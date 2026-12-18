@@ -630,9 +630,12 @@ async function main() {
   })();
   /* Starts step `name` of lib/steps.js if this run takes it: prints the name, which the failures that follow are kept
      under, and returns true. */
+  /* How many steps this run has started, for a step whose checks a step before it can change (lib/cc-compare.js). */
+  let stepsStarted = 0;
   const step = (name) => {
     if (picked && !picked.has(name)) return false;
     stepNow = name;
+    stepsStarted += 1;
     console.log(`  step  ${name}`);
     return true;
   };
@@ -6048,9 +6051,9 @@ async function main() {
     /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
        line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
        fake backend (lib/claude-page-steady.js). */
-    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
-    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -6072,7 +6075,7 @@ async function main() {
     if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
-    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
+    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
     if (!real && step('cc-compare')) await ccCompare.run(ccT, 'cc-compare');
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');

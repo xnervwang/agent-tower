@@ -25,6 +25,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const FR = require('./frame-rows');
+const SB = require('./steady-begun');
 const kit = require('./t7-bg-kit');
 const vm = require('../../../../chat/src/ui/view-model');
 
@@ -120,10 +121,13 @@ async function open(t, agent, look, setting) {
   const close = async () => { await closeChat(call); fs.rmSync(dir, { recursive: true, force: true }); };
   let f = await find();
   if (!check(!!f, `Codex, ${look}: a Codex page opens through the stand-in channel`)) { await close(); return null; }
-  /* The first message of a new conversation starts its thread and loads the page again; its turn ends at once. */
+  /* The first message of a new conversation starts its thread and loads the page again; its turn ends at once, the
+     line that ends it written once the stand-in has started the turn (lib/steady-begun.js). */
+  const before = SB.begun(ctl);
   await f.fill('#input', `${WORD}, first`);
   await f.press('#input', 'Enter');
   await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status !== 'idle').catch(() => false)) ? x : null; }, 30000);
+  await SB.startedAfter(until, ctl, before);
   fs.appendFileSync(ctl, 'end\n');
   f = await until(async () => { const x = await find(); return x && (await x.evaluate(() => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes('Hold steady, first')).catch(() => false)) ? x : null; }, 30000);
   if (!check(!!f, `Codex, ${look}: a first turn runs and ends`)) { await close(); return null; }

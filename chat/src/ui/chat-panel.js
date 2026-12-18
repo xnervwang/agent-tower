@@ -710,9 +710,10 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
-   page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
+   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
+   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
+   (media/composer.js documentFits), counted again here.
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.
@@ -725,13 +726,14 @@ function documentsOf(list, takes) {
   const out = [];
   const sizes = [];
   for (const d of Array.isArray(list) ? list : []) {
-    if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !takes || takes[d.kind] !== true) continue;
+    if (!d || !takes || (d.kind === 'file' ? takes.anyFile !== true : (d.kind !== 'pdf' && d.kind !== 'text') || takes[d.kind] !== true)) continue;
     if (typeof d.data !== 'string' || !d.data || d.data.length % 4 !== 0 || !BASE64.test(d.data)) continue;
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
     const editor = d.kind === 'text' && d.context === 'editor';
-    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+    const mediaType = d.kind === 'pdf' ? 'application/pdf' : d.kind === 'file' ? 'application/octet-stream' : 'text/plain';
+    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType, data: d.data,
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
@@ -2438,7 +2440,7 @@ ${files.scripts}
   postCaps() {
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      pdf: a.pdf === true, text: a.text === true,
+      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
@@ -3864,8 +3866,16 @@ ${files.scripts}
     else return;
     if (pm && typeof pm.set === 'function') { try { pm.set(auto); } catch (err) { this.showError(err); } }
     const after = () => { this.options = this.readOptions(); this.postOptions(); this.postPermissionMode(); };
-    if (!want || (modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
-    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(after, (err) => { this.showError(err); after(); });
+    /* Modes asked for one after another, as Shift+Tab pressed again before the program has answered: each goes to the
+       program in turn, and the page is given the mode only once the last of them is answered, so that the answer to an
+       earlier one does not put back on the page a mode the user has moved on from. While one is on its way, the mode
+       the options say is not yet the program's, so a mode asked for is sent even when they name it. */
+    const asking = (this.modeAsking || 0) > 0;
+    if (!want || (!asking && modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
+    const ask = (this.modeAsks = (this.modeAsks || 0) + 1);
+    this.modeAsking = (this.modeAsking || 0) + 1;
+    const answered = () => { this.modeAsking -= 1; if (ask === this.modeAsks) after(); };
+    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(answered, (err) => { this.showError(err); answered(); });
   }
 
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
