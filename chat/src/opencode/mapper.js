@@ -24,7 +24,7 @@
  *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
- * attempt 0.
+ * attempt 0. A retry names why, as the Claude Code panel does (retryReason()), or else gives the error's words.
  *
  * With the client capability session.compaction, 2.x reports compacting as compaction_update (in_progress, then
  * completed with the summary, failed or cancelled) and streams the summary in compaction_summary_chunk; these become
@@ -285,7 +285,25 @@ function attachmentOf(content) {
   return null;
 }
 
-/* AgentEvent retry from the value of _meta["opencode/retry"]: { attempt, nextRetryAt, error: { message, status } }. */
+/*
+ * Why OpenCode retries, in the reasons the Claude Code panel names on its working line (media/retry-note.js REASONS),
+ * from the ProviderError `pe` of the retry's error `e` ({ type, message, status }): 'overloaded' for a rate limit or a
+ * status of 429 or 529, as the panel names Anthropic's overloaded status; 'serverError' for any other status of 500 or
+ * above, or an error of no particular kind and no status; '' for any other, such as a failed sign-in, a model not
+ * enabled or another status under 500, which the retry then tells in its own words. A provider OpenCode could not
+ * reach (2.x's provider.transport) is no server's error, so it is told in its words too.
+ */
+function retryReason(pe, e) {
+  const status = e && typeof e === 'object' ? Number(e.status) || 0 : 0;
+  if (pe.kind === 'throttled' || status === 529) return 'overloaded';
+  if (status >= 500) return 'serverError';
+  if (status) return '';
+  if (pe.kind === 'unavailable' && !(e && typeof e === 'object' && e.type === 'provider.transport')) return 'serverError';
+  return '';
+}
+
+/* AgentEvent retry from the value of _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } },
+   with the `reason` retryReason() gives, or else the error's words as `cause`. */
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;
@@ -293,7 +311,8 @@ function retryEvent(r, at) {
   if (e && e.status === 429) pe.kind = 'throttled';
   const next = Date.parse(r.nextRetryAt || '');
   const waitMs = Number.isFinite(next) ? Math.max(0, next - at) : num(r.retryAfterMs);
-  return { type: 'retry', attempt: num(r.attempt) || 1, waitMs, error: pe, at };
+  const reason = retryReason(pe, e);
+  return { type: 'retry', attempt: num(r.attempt) || 1, waitMs, error: pe, at, ...(reason ? { reason } : { cause: pe.message }) };
 }
 
 const QUESTION_TOOL = 'question';
@@ -715,7 +734,7 @@ function createMapper({ now = Date.now } = {}) {
 }
 
 module.exports = {
-  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, pathOfUri,
+  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
   DECLINED_ERRORS, outcomeOfError,
 };

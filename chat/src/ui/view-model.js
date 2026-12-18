@@ -757,6 +757,9 @@ function clip(text, max = MAX_SHOWN) {
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
 }
 
+/* The characters of a retry's error words (`cause`) the state keeps; the page's note shows fewer (media/retry-note.js). */
+const CAUSE_KEPT = 500;
+
 function oneLine(s, max = 200) {
   const line = String(s).split('\n').find((l) => l.trim()) || '';
   return line.length > max ? `${line.slice(0, max)}…` : line;
@@ -2969,10 +2972,12 @@ function reduce(s, ev, now) {
           ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
           ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
           ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
-          /* Why Claude Code retries, and whether it says when the retried request goes out, for the page's spinner
-             row and its note under it (media/retry-note.js). */
+          /* Why Claude Code or OpenCode retries, and whether it says when the retried request goes out, for the
+             page's spinner row and its note under it (media/retry-note.js); and the words of an OpenCode error it
+             names no reason for, on one line, which the note ends with. */
           ...(typeof ev.reason === 'string' && ev.reason ? { reason: ev.reason } : {}),
           ...(ev.hears === true ? { hears: true } : {}),
+          ...(typeof ev.cause === 'string' && ev.cause.trim() ? { cause: ev.cause.replace(/\s+/g, ' ').trim().slice(0, CAUSE_KEPT) } : {}),
         },
       };
 

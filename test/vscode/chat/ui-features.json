@@ -93,7 +93,7 @@
     "steps": ["gap-page", "input"], "looks": ["g08-narrow-dark"], "settings": [], "commands": [], "views": [] },
   { "id": "narrow-selection-pill", "what": "With lines selected in an editor beside the chat and the chat about 360 pixels wide, the model's name and the whole selection pill share a line over the buttons, and the mode and the send button stay on the buttons' line; in a wide chat all of them are on one line",
     "steps": ["narrow-composer"], "looks": ["n01-narrow-selection", "n03-beside-541-selection", "n02-wide-selection"], "settings": [], "commands": [], "views": [] },
-  { "id": "retry-status", "what": "The status line of a turn that OpenCode is about to retry: the attempt, the wait and the error, cleared once the attempt starts",
+  { "id": "retry-status", "what": "The status line of a turn that OpenCode is about to retry: Server overloaded or Server error in place of the turn's word when the error is one of those, the wait and the attempt under it, ending with the error's words when it is neither; cleared once the attempt starts",
     "steps": ["retry"], "looks": ["r1-retrying"], "settings": [], "commands": [], "views": [] },
   { "id": "part-broken", "what": "A row the page cannot draw gives way to a card in its place, as the Claude Code panel's new look draws a part it could not show: a box with Something went wrong, Couldn't show this part., Show logs and the error, on its turn's line with a red dot in place of a step of it, the rows around it drawn as usual and the error in the extension's log, which Show logs opens; the row comes back in its place once it changes to something that draws",
     "steps": ["part-broken"], "looks": ["pb1-part-broken", "pb2-part-redrawn"], "settings": [], "commands": [], "views": [] },

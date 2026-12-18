@@ -912,6 +912,8 @@
  *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
  *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
  *                    has said it sends a model request, so that it will also say when the retried one goes out.
+ *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a server's failure,
+ *                    or else `cause`, the error's words, for a page to say why it retries.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -1069,7 +1071,7 @@
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }>, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
- *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true } |
+ *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true, cause?: string } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
