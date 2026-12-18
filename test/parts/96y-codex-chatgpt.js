@@ -143,19 +143,29 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         eq(sent(log, 'model/list').slice(-1)[0], { includeHidden: true, cursor: null, limit: 100 }, 'the models are read with the hidden ones, as Codex\'s page reads them for the speed');
         const seen = [];
         const d = engine.onDidChangeCodexSettings((ev) => { if (ev.what === 'serviceTier') seen.push(ev); });
+        /* Another conversation open beside it, its speed read as its page reads it. */
+        const other = await engine.createSession('/w');
+        eq((await engine.serviceTiers({ sessionId: other.id })).selected, 'fast', 'another open conversation runs at the model\'s default speed');
+        const updates = sent(log, 'thread/settings/update').length;
         const r = await engine.setServiceTier({ sessionId: c.id, tier: 'ultrafast' });
-        eq([sent(log, 'config/batchWrite').slice(-1)[0], sent(log, 'thread/settings/update').slice(-1)[0], r.tier, r.threads],
+        eq([sent(log, 'config/batchWrite').slice(-1)[0], sent(log, 'thread/settings/update').slice(updates), r.tier, r.threads],
           [{ edits: [{ keyPath: 'service_tier', value: 'ultrafast', mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true },
-            { threadId: c.id, serviceTier: 'ultrafast' }, 'ultrafast', [c.id]],
-          'a speed is written to config.toml as Codex\'s page writes it, and given to each open conversation for its next turns, which reloading config.toml does not do');
-        eq((await engine.serviceTiers({ sessionId: c.id })).selected, 'ultrafast', 'and it is the one in use');
+            [{ threadId: c.id, serviceTier: 'ultrafast' }], 'ultrafast', [c.id]],
+          'a speed is given to the conversation it was picked in for its next turns, and written to config.toml as Codex\'s page writes it, for new conversations; no other conversation is changed');
+        eq([(await engine.serviceTiers({ sessionId: c.id })).selected, (await engine.serviceTiers({ sessionId: other.id })).selected], ['ultrafast', 'fast'],
+          'it is the one in use there, and the other open conversation keeps its own, as Codex keeps a loaded conversation\'s speed');
+        const writes = sent(log, 'config/batchWrite').length;
+        await engine.setServiceTier({ sessionId: other.id, tier: 'ultrafast' });
+        eq([sent(log, 'config/batchWrite').length - writes, sent(log, 'thread/settings/update').slice(-1)[0], (await engine.serviceTiers({ sessionId: other.id })).selected],
+          [0, { threadId: other.id, serviceTier: 'ultrafast' }, 'ultrafast'], 'the speed config.toml already holds is not written again; the conversation still takes it');
+        other.dispose();
         await engine.setServiceTier({ sessionId: c.id, tier: null });
         const std = await engine.serviceTiers({ sessionId: c.id });
         eq([sent(log, 'config/batchWrite').slice(-1)[0].edits, sent(log, 'thread/settings/update').slice(-1)[0], std.selected, std.saved],
           [[{ keyPath: 'service_tier', value: 'default', mergeStrategy: 'upsert' }], { threadId: c.id, serviceTier: 'default' }, null, 'default'],
           'standard speed is written as "default", and then no tier is in use');
-        eq(seen.map((ev) => [ev.what, ev.channel, ev.tier]), [['serviceTier', 'Test', 'ultrafast'], ['serviceTier', 'Test', null]],
-          'each change is told to the settings listeners');
+        eq(seen.map((ev) => [ev.what, ev.channel, ev.tier, ev.threadId === c.id]), [['serviceTier', 'Test', 'ultrafast', true], ['serviceTier', 'Test', 'ultrafast', false], ['serviceTier', 'Test', null, true]],
+          'each change is told to the settings listeners, with the conversation it was made in');
         d.dispose();
         await c._server.request('fake/chatgpt', { config: { model: 'gpt-test', profile: 'work', profiles: { work: { service_tier: 'fast' } } } });
         const prof = await engine.serviceTiers({ sessionId: c.id });

@@ -209,6 +209,9 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   const model = await startModel();
   fs.mkdirSync(codexHome, { recursive: true });
   writeConfig(path.join(codexHome, 'config.toml'), model.url);
+  /* And the metrics exporter and the plugins feature off, which test/vscode/lib/codex-net-guard.js adds where they are
+     not set: a codex start otherwise fetches the curated plugins from GitHub. */
+  require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   const cases = casesOf({ cwd: folder, now });
   for (const c of cases) {
     c.officialId = c.rollouts[0].id;

@@ -18,10 +18,10 @@ const path = require('path');
 /* Kept for every window of this VS Code. */
 const GLOBAL = Object.freeze([
   /^agentTower\.timeZone$/, /^agentTower\.chat\.timeZone$/, /^agentTower\.chat\.sound$/, /^claude\.(thinkingLevel|lastPermissionMode)$/,
-  /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/,
+  /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/, /^agentTower\.chat\.closedBookmarks$/,
   /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
   /^agentTower\.chat\.(plusSettingsTaken|openCodeWanted|chromeExtensionNoticeDismissed)$/,
-  /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
+  /^agentTower\.chat\.(codexRecentModels|codexPromptHistory|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([

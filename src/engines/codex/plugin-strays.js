@@ -50,6 +50,21 @@
  *                    one with a plan that parses nowhere, with what parses copied. The time of the move is kept beside
  *                    the plans, and the link goes LINK_MS later unless config.toml registers that copy again
  *                    (dropOldLinks). Returns [{ id, copied: [thread id], linked }].
+ *   dropOldCaches(home, config, { now, starts })
+ *                    removes Codex's cache of the copies the extensions Agent Tower replaces installed (REPLACED_MARKETS),
+ *                    <home>/plugins/cache/<marketplace>, once no codex program can still run their hooks: their last
+ *                    releases take the registration out of config.toml and leave the cache, since a conversation that a
+ *                    codex program started before that still runs its hooks from there. While config.toml `config`
+ *                    names neither the marketplace nor a plugin of it (with `config` null, while the text of
+ *                    <home>/config.toml does not hold the marketplace's name at all, so that a window can look without
+ *                    starting Codex), the first time that is seen is written beside
+ *                    the plans (cacheLeftFile), as the time config.toml was last written then (the time of the call
+ *                    when that is later or cannot be read): a codex program started after it read a config.toml
+ *                    that names nothing of it. At a later call, once every codex program of the user then running
+ *                    started after that time (`starts()`, codex-starts.js), none of them loaded that copy, and the
+ *                    folder goes. When the starts cannot be told, it stays. While config.toml names it again, the
+ *                    record goes. A cache folder that is a link is left alone. Resolves to the marketplaces whose
+ *                    cache went.
  *   installedHere(id, home)     whether an editor on this machine holds a copy of extension `id` it has not marked for
  *                    deletion (chat/src/shared/installed-copies.js)
  */
@@ -59,6 +74,7 @@ const path = require('path');
 const copies = require('../../../chat/src/shared/installed-copies');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
+const { codexStarts } = require('./codex-starts');
 /* The extensions Agent Tower replaces, which keep no copy (kept()). */
 const REPLACED = require('../../old-extensions').IDS;
 
@@ -189,6 +205,52 @@ function dropOldLinks(home, config, { now = Date.now() } = {}) {
   return gone;
 }
 
+/* The marketplaces the extensions Agent Tower replaces registered their copies of the plugin from: Codex Plus's, and
+   the one of its earlier name (EARLIER). */
+const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
+/* Beside the plans, one for each of REPLACED_MARKETS whose cache config.toml no longer names: { at }. */
+const cacheLeftFile = (market) => `cache-left-${market}.json`;
+
+/* Whether config.toml names marketplace `market` or a plugin of it: from `config` (plugin.js readConfig), or with none
+   from the text of <home>/config.toml, any mention of the name counting; a file that cannot be read counts as one. */
+function namedIn(config, home, market) {
+  if (config) {
+    return (config.marketplaces[market] !== undefined && config.marketplaces[market] !== null)
+      || Object.keys(config.plugins).some((id) => registered(config, id) && marketOf(id) === market);
+  }
+  try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8').includes(market); } catch (e) { return !(e && e.code === 'ENOENT'); }
+}
+
+async function dropOldCaches(home, config, { now = Date.now(), starts = codexStarts } = {}) {
+  const gone = [];
+  const mine = names.planDir(home);
+  for (const market of REPLACED_MARKETS) {
+    const dir = path.join(home, 'plugins', 'cache', market);
+    const record = path.join(mine, cacheLeftFile(market));
+    const named = namedIn(config, home, market);
+    let st = null;
+    try { st = fs.lstatSync(dir); } catch (_) { st = null; }
+    if (named || !st || !st.isDirectory()) {
+      try { fs.unlinkSync(record); } catch (_) { /* none */ }
+      continue;
+    }
+    let at = 0;
+    try { at = Number(JSON.parse(fs.readFileSync(record, 'utf8')).at) || 0; } catch (_) { at = 0; }
+    if (!at) {
+      let written = now;
+      try { written = Math.min(now, fs.statSync(path.join(home, 'config.toml')).mtimeMs); } catch (_) { written = now; }
+      try { fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(record, `${JSON.stringify({ at: written })}\n`); } catch (_) { /* written next time */ }
+      continue;
+    }
+    const list = await starts();
+    if (!Array.isArray(list) || list.some((ms) => !(ms > at))) continue;
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { continue; }
+    try { fs.unlinkSync(record); } catch (_) { /* gone */ }
+    gone.push(market);
+  }
+  return gone;
+}
+
 /* Takes the [plugins."<id>"] entry of each of `ids` out of config.toml, with the [marketplaces.<name>] entry of each
    marketplace no other plugin in `before` comes from, and reads config.toml back: { dropped, left }. */
 async function takeOut(server, readConfig, before, ids) {
@@ -220,5 +282,5 @@ async function dropOffStrays({ server, installed = installedHere, readConfig }) 
   return ids.length ? takeOut(server, readConfig, before, ids) : { dropped: [], left: [] };
 }
 
-module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere,
+module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, dropOldCaches, REPLACED_MARKETS, cacheLeftFile, otherDataDirs, ownerOf, installedHere,
   LINK_MS, movedFile };
