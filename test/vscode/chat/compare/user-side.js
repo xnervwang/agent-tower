@@ -149,7 +149,8 @@ function cases({ cwd, now }) {
     ask(t, 'And the cap?', 'The cap is `MAX_BACKOFF_MS`, 8 s.');
   }, { ready: 'And the cap?', live: openWorked }, { dialect: 'legacy' });
   add('compact-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
-    { hold: true }, { send: '/compact' }, { wait: 'Compacting context' }, { picture: 'compacting' }, { release: true }, { requests: 1 }, { picture: 'compacted' }] });
+    { hold: true }, { send: '/compact' }, { wait: 'Compacting context' }, { picture: 'compacting' }, { release: true }, { requests: 1 },
+    { wait: { tower: 'Context compacted' } }, { picture: 'compacted' }] });
 
   /* The context Codex adds. */
   add('context-items', (t) => t.turn({ context: [
