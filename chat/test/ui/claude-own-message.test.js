@@ -6,8 +6,8 @@
 /*
  * The rules media/claude-own-message.css draws your message by on every agent's page: the box's fill and room, Show
  * more and Show less on the message's last line (own-message-fold-room.test.js measures where) and the opened box held
- * to two fifths of the window, the code in it, the button shown on pointing at it and the pinned copy's arrow, with the
- * sheet's place among the page's style sheets.
+ * to two fifths of the window, the code in it, the button shown on hover and the pinned copy's arrow, with the sheet's
+ * place among the page's style sheets.
  */
 const test = require('node:test');
 const assert = require('node:assert');

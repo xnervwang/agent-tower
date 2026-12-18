@@ -4,19 +4,20 @@
 
 'use strict';
 /*
- * The row under the message box and the page's frame as a Claude Code conversation of a conversation corpus opens, for
- * test/vscode/chat/run.js on a corpus (--corpus, test/vscode/lib/corpus.js), on the stand-in claude program. A
- * conversation of the corpus with subagents is opened with its page 393 pixels wide and as wide as the editor area:
+ * The row under the message box and the page's frame while a Claude Code conversation from a corpus opens, for
+ * test/vscode/chat/run.js run on a corpus (--corpus, test/vscode/lib/corpus.js) with the stand-in claude program. A
+ * conversation of the corpus with subagents is opened twice, with its page 393 pixels wide and as wide as the editor
+ * area:
  *   opening   from the first frame the page draws to 2.5 seconds after it is found, as the page's buffered layout shifts
- *             tell it, no part of the row and not the message box moves up or down: a part that comes into the row comes
- *             in on its line (chat/media/composer-fit.js fits the row before the frame is drawn). The one shift of the
- *             whole page while its styles are still loading, which the page draws while its frame is hidden, is left
- *             to the next check
+ *             tell it, neither the message box nor any part of the row moves up or down: a part that comes into the
+ *             row comes in on its line (chat/media/composer-fit.js fits the row before the frame is drawn). The one
+ *             shift of the whole page while its styles are still loading, which the page draws while its frame is
+ *             hidden, is left to the next check
  *   frame     each time the page's frame is made visible, its styles are in: the body has no padding of its own and the
  *             conversation's part starts at the page's left edge
  *   places    once it has settled, the agent map's pill is the last of the left-hand parts, next to the spacer, and the
  *             filter's pill the first of the right-hand ones
- *   filter    the filter set on a subagent, its pill showing that subagent's title as the corpus names it, and back to
+ *   filter    the filter set on a subagent, its pill showing the subagent's title from the corpus, and back to
  *             All: no other part of the row moves (within a page pixel)
  * Without a corpus it says so and runs nothing. The tabs are closed and the channel setting put back.
  */
@@ -52,10 +53,10 @@ function shiftsOf() {
   });
 }
 
-/* In the page, as soon as it is found: reads, on every frame after its layout and before it is painted (a 1px probe off
-   the page changes its width on each animation frame, read in its ResizeObserver), how many rows the log holds, the
-   message box's top, the top of each part of the row it shows, the model button's name and whether the log starts with
-   Show older messages, and keeps each reading that differs from the one before (window.__openRow.seen). */
+/* In the page, as soon as it is found: on every frame, after layout and before paint, reads how many rows the log
+   holds, the message box's top, the top of each part of the row it shows, the model button's name and whether the log
+   starts with Show older messages, and keeps each reading that differs from the one before (window.__openRow.seen).
+   The reads run in the ResizeObserver of a 1px probe off the page whose width changes on each animation frame. */
 function watchOpen() {
   if (window.__openRow) return true;
   const st = window.__openRow = { seen: [], last: '' };
@@ -86,9 +87,9 @@ function watchOpen() {
   return true;
 }
 
-/* The moves in `seen` (watchOpen's readings) that a reader sees: a part of the row drawn on one line and then on
-   another, the model button back at Loading models… once it named a model, and, once the log holds its rows, the
-   message box's top going up or down. */
+/* The visible moves in watchOpen's readings (`seen`): a part of the row drawn on one line and then on another, the
+   model button back at Loading models… after it named a model, and, once the log holds its rows, the message box's top
+   going up or down. */
 function openMoves(seen) {
   const out = [];
   const lineOf = new Map();
@@ -107,7 +108,7 @@ function openMoves(seen) {
   return out;
 }
 
-/* In a webview's outer frame: records, each time its page's frame is made visible, the page's body padding and where
+/* In a webview's outer frame: each time its page's frame is made visible, records the page's body padding and where
    its conversation's part starts (window.__frameShown). */
 function watchShown() {
   if (window.__frameShown) return true;
@@ -134,7 +135,7 @@ function watchShown() {
 async function run(t) {
   const { page, call, check, shot, until, sleep, corpus, home, folder } = t;
   if (!corpus) { console.log('  note  claude-corpus-row: no corpus, nothing run'); return; }
-  /* The corpus's Claude Code conversations with subagents, those of the window's folder first. */
+  /* The corpus's Claude Code conversations with subagents. */
   const man = corpus.manifest || {};
   const proj = path.join(home, '.claude', 'projects');
   const here = folder.replace(/[^A-Za-z0-9]/g, '-');
@@ -161,7 +162,7 @@ async function run(t) {
   const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
-  /* The editor groups' widths read the same three times in a row after a change of the layout. */
+  /* Waits until the editor groups' widths read the same three times in a row after a layout change. */
   const groupsSettled = () => {
     const reads = [];
     return until(async () => {
@@ -204,7 +205,6 @@ async function run(t) {
       await sleep(2500);
       const shifts = (await f.evaluate(shiftsOf).catch(() => null)) || [];
       const width = await f.evaluate(() => innerWidth).catch(() => 0);
-      /* The whole page's shift while its styles load (its frame hidden) is left to the frame check. */
       const loading = shifts.filter((s) => s.value > 0.5);
       const vertical = shifts.filter((s) => s.value <= 0.5 && (Math.abs(s.from[1] - s.to[1]) > 1 || Math.abs(s.from[3] - s.to[3]) > 1));
       console.log(`  note  ${label} (${width}px): ${shifts.length} shifts in the row or the box; ${loading.length} with the page's styles loading; ${JSON.stringify(shifts.slice(0, 10))}`);
@@ -212,13 +212,14 @@ async function run(t) {
       const moves = openMoves(seen);
       console.log(`  note  ${label}: frame by frame from ${seen.length ? seen[0].at : '-'} ms, ${JSON.stringify(seen.slice(0, 16))}`);
       if (o.watchOnly) {
-        /* Read, not judged: the shared opening's (Show older messages after the rows, the page's message gate). */
+        /* Logged, not checked: when the shared opening shows the rows and then Show older messages (the page's message
+           gate). */
         const rowsAt = (seen.find((r) => r.rows > 0) || {}).at, olderAt = (seen.find((r) => r.older) || {}).at;
         console.log(`  note  ${label}: the rows first in the log at ${rowsAt} ms, Show older messages at ${olderAt} ms; moves ${JSON.stringify(moves)}`);
         continue;
       }
-      check(seen.length > 0 && !moves.length, `${label}: as it opens no part of the row goes from one line to another and, once the log holds its rows, the message box's top stays (${moves.join(', ') || 'none'})`, { moves, seen: seen.slice(0, 40) });
-      check(!vertical.length, `${label}: no layout shift in the row or the box goes up or down as it opens (${vertical.map((s) => `${s.node} ${s.from[1]}->${s.to[1]} at ${s.at}`).join(', ') || 'none'})`, vertical);
+      check(seen.length > 0 && !moves.length, `${label}: as it opens no part of the row moves to another line, and once the log holds its rows the message box's top stays put (${moves.join(', ') || 'none'})`, { moves, seen: seen.slice(0, 40) });
+      check(!vertical.length, `${label}: no layout shift moves the row or the box up or down as it opens (${vertical.map((s) => `${s.node} ${s.from[1]}->${s.to[1]} at ${s.at}`).join(', ') || 'none'})`, vertical);
       await settled(f);
       const placed = await f.evaluate(() => {
         const tools = document.getElementById('tools');
@@ -228,9 +229,9 @@ async function run(t) {
         return { before: name(kids[i - 1]), after: name(kids[i + 1]), agents: !!document.getElementById('background') && !document.getElementById('background').hidden, filter: !document.getElementById('subBtn').hidden };
       }).catch(() => null);
       if (placed && placed.agents) check(placed.before === 'background', `${label}: the agent map's pill is the last of the left-hand parts, next to the spacer`, placed);
-      if (placed && placed.filter) check(placed.after === 'subBtn', `${label}: the filter's pill is the first of the right-hand ones`, placed);
+      if (placed && placed.filter) check(placed.after === 'subBtn', `${label}: the filter's pill is the first part on the right`, placed);
       if (!o.filter || !placed || !placed.filter) continue;
-      /* The filter on a subagent, as the corpus names it, and back to All. */
+      /* The filter set on a subagent, then back to All. */
       const first = await f.evaluate(readRow).catch(() => null);
       await f.click('#subBtn').catch(() => {});
       await sleep(400);
@@ -255,7 +256,7 @@ async function run(t) {
       const off = picked ? moved(first, picked) : ['not read'];
       check(!off.length, `${label}: with the filter on that subagent (${grow}px wider) no other part of the row moves (${off.join(', ') || 'none'})`, { first: first.parts, now: picked && picked.parts });
       await shot('claude-corpus-row-01', { features: ['claude-corpus-row'], part: EDITOR,
-        expect: 'A Claude Code chat tab as wide as the editor area on a conversation of the test corpus with subagents. In the row under the message box the agent map\'s pill comes right before the empty room in the middle, and after that room the filter\'s pill names one subagent, then the other buttons; all on one line inside the box.' });
+        expect: 'A Claude Code chat tab, as wide as the editor area, showing a conversation with subagents from the test corpus. In the row under the message box the agent map\'s pill sits just left of the empty space in the middle, and right of that space the filter\'s pill names one subagent, then the other buttons; all on one line inside the box.' });
       await f.evaluate(() => { const b = document.getElementById('subBtn'); b.click(); }).catch(() => {});
       await sleep(300);
       await f.evaluate(() => { const r = document.querySelector('#subMenu .menu-item.sub-view[data-view="all"]'); if (r) r.click(); }).catch(() => {});
@@ -263,7 +264,7 @@ async function run(t) {
     const shown = await shownAll();
     const bad = shown.filter((x) => x.agent && (x.pad !== '0px' || x.mid !== 0));
     console.log(`  note  claude-corpus-row: the page's frame made visible ${shown.length} times: ${JSON.stringify(shown.slice(0, 8))}`);
-    check(shown.length > 0 && !bad.length, 'claude-corpus-row: each time the page\'s frame is made visible its styles are in, the body with no padding and the conversation at the page\'s left edge', { shown, bad });
+    check(shown.length > 0 && !bad.length, 'claude-corpus-row: each time the page\'s frame is made visible its styles have loaded: the body has no padding and the conversation starts at the page\'s left edge', { shown, bad });
   } finally {
     await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat"); await vscode.window.tabGroups.close(t); return true;').catch(() => {});
     await c.close();

@@ -149,7 +149,7 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
 /*
  * deps:
  *   log(line)
- *   storageDir         the engine's storage folder
+ *   storageDir         the engine's folder for the machine
  *   homeOf(c)          the Claude Code folder of conversation `c`'s channel
  *   channels()         the engine's channels
  *   env                the extension's environment

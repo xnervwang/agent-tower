@@ -56,7 +56,8 @@ const SESSION_IN_SCRIPT = /\bsession_id["']?\s*:\s*["']?(\d+)/g;
 /* How long a record may say "working" or "blocked" with no process behind it before the session counts as dead: the
    daemon writes the record and its process record separately. */
 const DEAD_AFTER_MS = 2 * 60000;
-/* A session first found is told only if what it says happened after the last look, give or take this much. */
+/* A session found for the first time is told only if the change its record shows happened after the last look, give
+   or take this much. */
 const SEEN_SLACK_MS = 60000;
 const ENDED = new Set(['done', 'failed', 'stopped']);
 /* Longer fields are cut: the notice goes into the conversation's context. */
@@ -249,9 +250,9 @@ function signature(e, live, now) {
 }
 
 /*
- * When the change signature() names happened, as early as it may have: an end at its record's end time; a wait for an
- * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session otherwise,
- * or for a session not seen before at its start. 0 when not known.
+ * When the change signature() names happened, as early as it may have: an end at the record's `endedAt`; a wait for an
+ * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session in another
+ * state, or for a session not seen before at its start. 0 when not known.
  */
 function changedAt(e, { first = false, since = 0 } = {}) {
   if (ENDED.has(e.state) && e.endedAt > 0) return e.endedAt;

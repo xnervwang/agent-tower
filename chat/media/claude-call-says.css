@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A call auto mode refused (`auto-blocked`, chat.js fill), on a Claude Code page, as the Claude Code panel's new look
-   draws one: its dot in the panel's warning mark, Blocked at the right of its head in a pill of that mark, a quarter of
-   it over the page (15% in a light theme), its word in weight 500; and under its command "Auto mode:" in weight 600
-   before the classifier's words, which are in the reading ink rather than the error ink of a failed call's output. A
-   high contrast theme draws the pill as a ring of the mark around the word in that colour. */
+/* A call auto mode refused (`auto-blocked`, chat.js fill) on a Claude Code page, as the Claude Code panel's new look
+   draws one. Its dot is in the panel's warning colour, and Blocked at the right of its head sits in a pill of that
+   colour. Under its command, "Auto mode:" in weight 600 comes before the classifier's words, which are in the reading
+   ink; a failed call's output is in the error ink. A high contrast theme draws the pill as a ring of the warning
+   colour. */
 body[data-agent="Claude Code"] .tool.auto-blocked.tl::before {
   background: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
 }
@@ -35,12 +35,12 @@ body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out pre {
 body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out .auto-lead {
   font-weight: 600;
 }
-/* Its count on Focus view's line of the run ("1 blocked") is in that warning mark, as the panel's is. */
+/* Its count on Focus view's line of the run ("1 blocked") is in the warning colour too. */
 body[data-agent="Claude Code"] .focus-state.blocked {
   color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
 }
 /* A command that ran on in the background until a TaskStop stopped it (`bg-stop-word`, chat.js fill) says Stopped at
-   the right of its row in the pill of a call that ended so (claude-row-look.css), as the panel marks it. */
+   the right of its row, in the same pill as a call that ended Stopped (claude-row-look.css), as the panel marks it. */
 body[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
   padding-inline: .5em;
   border-radius: 1em;
@@ -60,12 +60,9 @@ body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head > .tool-s
   outline-color: var(--vscode-contrastBorder);
   background: none;
 }
-/* An MCP call's result that is a list of records (claude-call-says.js paintRecords), as the Claude Code panel's new
-   look draws one: a table in the chat's font and the reading ink, the list's field name over it in the quiet ink, the
-   columns' names in the strong ink at the secondary size and weight 600, a hairline over each row and a stronger one
-   under the head; a cell shows two lines at most and a name one, cut with an ellipsis, all of them once the table is
-   unfolded; a record's other fields under its row, set in, a name and a value a line; the button that unfolds it, and
-   the object's other fields, under the table. */
+/* An MCP call's result that is a list of records (claude-call-says.js paintRecords), drawn as a table. A cell shows at
+   most two lines until the table is unfolded. Each record's other fields sit under its row, set in, one name and value
+   per line. */
 body[data-agent="Claude Code"] .tool-out pre[data-records] {
   white-space: normal;
   font-family: var(--vscode-chat-font-family, var(--at-page-font));
@@ -141,8 +138,8 @@ body[data-agent="Claude Code"] .tool-out pre[data-records] > .rec-others {
   padding: 0;
   background: transparent;
 }
-/* A stopped task's id at the start of a TaskStop's words in the code font, and a wake-up's wait after its name while
-   it runs (" · 10m") in the quiet ink, as the panel writes them (claude-call-says.js paintHead). */
+/* A stopped task's id at the start of a TaskStop's words in the code font, and the wait shown after a running
+   wake-up's name (" · 10m") in the quiet ink, as the panel writes them (claude-call-says.js paintHead). */
 body[data-agent="Claude Code"] .tool-summary > .says-code {
   font-family: var(--mono);
   font-size: 0.9em;

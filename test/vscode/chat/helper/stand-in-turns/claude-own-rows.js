@@ -4,15 +4,18 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-own-rows]`, for the window test of
- * the rows Claude Code's panel names in words of its own (lib/claude-own-rows.js): it answers LINES.done, and writes
- * into the transcript, after its own records, as Claude Code keeps them: a /cost typed in a message with its figures
- * on two lines, a /model with the model it set; a turn with a todo list, an MCP call whose result is JSON, a wake-up
- * whose result says when it comes and one whose result does not, a recurring job, and a command auto mode refused; a
- * turn whose command was stopped while it ran; a turn that starts a command in the background and stops it with
- * TaskStop; a message a UserPromptSubmit hook blocked; and a turn that started a subagent in the background, which the
- * program later tells of as not finished before the session ended, an hour after the turn. They show once the
- * conversation is drawn again from its transcript. All words and ids are made up.
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-own-rows]`, used by the window test of
+ * the rows Claude Code's panel gives its own labels (lib/claude-own-rows.js). It answers LINES.done, then writes into
+ * the transcript:
+ *   - a /cost typed in a message, its figures on two lines, and a /model with the model it set;
+ *   - a turn with a todo list, an MCP call that returns JSON, two wake-ups (one result gives the time, the other does
+ *     not), a recurring job, and a command auto mode refused;
+ *   - a turn whose command was stopped while it ran;
+ *   - a turn that starts a command in the background and stops it with TaskStop;
+ *   - a message a UserPromptSubmit hook blocked;
+ *   - a turn that starts a subagent in the background; an hour later the program reports that the subagent had not
+ *     finished before the session ended.
+ * These turns show up when the conversation is redrawn from its transcript. All words and ids are made up.
  */
 const LINES = Object.freeze({
   done: 'Noted.',
@@ -68,13 +71,13 @@ function play(ctx) {
   const result = (id, content, { error = false, account, more = {} } = {}) => user([{ type: 'tool_result', tool_use_id: id, content, is_error: error }],
     { ...(account !== undefined ? { toolUseResult: account } : {}), ...more });
 
-  /* A /cost and a /model typed in messages, each with what the program printed in a record of its own. */
+  /* A /cost and a /model typed as messages. */
   user('<command-name>/cost</command-name>\n            <command-message>cost</command-message>\n            <command-args></command-args>');
   user(`<local-command-stdout>${LINES.cost}</local-command-stdout>`);
   user('<command-name>/model</command-name>\n            <command-message>model</command-message>\n            <command-args>sonnet</command-args>');
   user(`<local-command-stdout>Set model to ${LINES.model}</local-command-stdout>`);
 
-  /* A turn of calls Claude Code's panel names in words of its own. */
+  /* A turn of calls that Claude Code's panel gives its own labels. */
   user(LINES.plan);
   const todo = call('TodoWrite', { todos: LINES.todos });
   result(todo, 'Todos have been modified successfully.', { account: { oldTodos: [], newTodos: LINES.todos } });
@@ -108,12 +111,12 @@ function play(ctx) {
   result(stop, stopped, { account: JSON.parse(stopped) });
   said([{ type: 'text', text: LINES.slowSaid }]);
 
-  /* A message a UserPromptSubmit hook blocked, which the program keeps only as its line. */
+  /* A message a UserPromptSubmit hook blocked: the program keeps no user record for it, only a warning line. */
   ctx.keep({ type: 'system', subtype: 'informational', timestamp: next(), level: 'warning', isMeta: false,
     content: `UserPromptSubmit operation blocked by hook:\n- [python3 check-prompt.py]: ${LINES.hookReason}\n\n\nOriginal prompt: ${LINES.blockedPrompt}`,
     promptSubmitEnding: { ending: { kind: 'blocked_by_hook', reason: `- [python3 check-prompt.py]: ${LINES.hookReason}` }, promptKept: false } });
 
-  /* A subagent started in the background, which the program tells of an hour later as not finished. */
+  /* A subagent started in the background. */
   user(LINES.bgAsk);
   const agent = call('Agent', { description: LINES.bgTitle, prompt: 'Read notes/save.js.', subagent_type: 'general-purpose', run_in_background: true });
   result(agent, 'Async agent launched successfully.\nagentId: a9f8e7 (internal ID)', { account: { status: 'async_launched', agentId: 'a9f8e7', isAsync: true, description: LINES.bgTitle } });

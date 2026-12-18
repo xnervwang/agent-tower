@@ -18,8 +18,8 @@
  *                        kept in VS Code's global storage (noteChoice); '' when none was
  *   allowDangerouslySkipPermissions  agentTower.chat.claude.allowDangerouslySkipPermissions, which lets a conversation
  *                        switch to Bypass permissions; never in Restricted Mode
- *   thinkingLevel        'off' once Thinking was last turned off in a Claude Code conversation in any window, else
- *                        'default_on', kept in VS Code's global storage as Claude Code's panel keeps it (noteChoice)
+ *   thinkingLevel        'off' when Thinking was last turned off in a Claude Code conversation in any window, else
+ *                        'default_on'; like Claude Code's panel, it is kept in VS Code's global storage (noteChoice)
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
  *                        another window took a conversation over names the window it ran in (src/engines/claude/notices.js)
  *   promptSuggestions    agentTower.chat.promptSuggestions: false has the program make no prompt suggestions

@@ -6,7 +6,7 @@
    the shared page's (signin-page.css), which Codex's page keeps.
    - The first way in is the page's deeper orange (chat.css --cc-clay, the one the page's send button has; #c35422 where
      a high contrast theme leaves it unset) a shade darker, with white words, in every theme, and a high contrast theme
-     frames the card in its contrast border. Pointed at, it is a tenth darker, as the shared card is.
+     frames the card in its contrast border. On hover it is a tenth darker, as on the shared card.
    - The quiet ink, under the ways in and on Back and Cancel, is the foreground at a lightness of at least .79, mixed a
      fifth of the way into the page, held to at most .72, then a third of the way into the faint light that lifts a
      middling dark page; a light theme holds it near .5, a high contrast theme keeps its description colour. Under a way

@@ -55,14 +55,13 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.us
   padding-left: 11px;
 }
 
-/* The height of your message's lines, worked out on its box, for Show more and Show less, which lie on its last line. */
 @property --fold-line {
   syntax: "<length>";
   inherits: true;
   initial-value: 19.5px;
 }
-/* Show more and Show less take no row of their own: each lies at the right end of the last line it follows, a line and
-   1.5px high, its top 1.5px or more under that line's top, so that it stays clear of the words above however much of
+/* Show more and Show less take no row of their own: each sits at the right end of the line before it, a line and 1.5px
+   high, starting at least 1.5px below the top of that line, so that it stays clear of the words above however much of
    the line a fold cuts off (the time's box makes the first line up to 2px taller); in the text colour on the box's own
    fill (the bar's blue in it where agentTower.chat.userMessageEdge draws one), 3px out into the box's padding at its
    right. Folded, Show more is over the right end of the last line that shows, which fades out (chat.css), 4px into the
@@ -97,19 +96,18 @@ body[data-agent] .msg.user .fold-less {
   position: static;
   margin: calc(1.5px - var(--fold-line)) -3px -3px auto;
 }
-/* Where no line fades out under it, a high contrast theme's fold and one that hides only runs of blank lines (its
-   words all shown), Show more is on a row of its own under the words, a pixel over them, 24px high or the chat's line
-   and 3px, 3px out into the box's padding at its right and its foot, so that it covers none of them. */
+/* Where no line fades out under it (in a high contrast theme, and in a fold that hides only runs of blank lines, its
+   words all shown), Show more takes a row of its own under the words, so that it covers none of them. */
 body[data-agent] .msg.user .fold-clip.all-shown + .fold-more,
 body.vscode-high-contrast[data-agent] .msg.user .fold-more {
   position: static;
   min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
   margin: -1px -3px -3px auto;
 }
-/* Folded, a box only as wide as its words (another conversation's message is) stays at least as wide as Show more,
-   which no longer takes a row of the box: a box of no height under the words holds Show more's words in their size
-   with the rest of the button's width before them (the caret, its room and the button's padding, less the 3px the
-   button sits out into the box's padding). */
+/* Folded, a box only as wide as its words (another conversation's message is) stays at least as wide as Show more:
+   a box of no height under the words holds the text "Show more" at the button's size, with the rest of the button's
+   width before it (the caret, its room and the button's padding, less the 3px the button sits out into the box's
+   padding). */
 body[data-agent] .msg.user .fold:has(> .fold-clip.folded)::after {
   content: "Show more" / "";
   display: block;
@@ -121,10 +119,9 @@ body[data-agent] .msg.user .fold:has(> .fold-clip.folded)::after {
   white-space: nowrap;
   pointer-events: none;
 }
-/* Opened, the message's last line keeps room at its end for Show less and the fade to its left: a box of no height
-   holding Show less's words in their size, with the rest of the button's width and 28px more before them (the caret,
-   its room and the button's padding, less the 3px the button sits out into the box's padding). Where the line has no
-   such room left, the box goes to a line of its own. */
+/* Opened, the message's last line keeps room at its end for Show less and the fade to its left the same way: an empty
+   box after the words holds the text "Show less", with the rest of the button's width and 28px more before it. Where
+   the line has no such room left, the box goes to a line of its own. */
 body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) .bubble::after {
   content: "Show less" / "";
   display: inline-block;

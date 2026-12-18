@@ -11,9 +11,9 @@
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
  *       page's colour; the first row of the log, the one-line message, has its box 30px under the log's top;
  *   OM2 folded, the long one's Show more is over the right end of its last, faded line, taking no row of its own,
- *       its foot 4px under the words' foot, a line and 1.5px high, in the text colour on the box's own fill (the bar's
- *       blue in it), with the panel's 12px caret in lines turned down; opened, the words are at most two fifths of the
- *       window high and the box 16px more
+ *       its bottom 4px below the words' bottom, one line plus 1.5px tall, in the text colour on the box's own fill
+ *       (the bar's blue in it), with the panel's 12px caret in lines turned down; opened, the words are at most two
+ *       fifths of the window high and the box 16px more
  *       with its padding and edge, its words scrolling in it by a bar 8px wide with a 4px rounded thumb clear of the
  *       corners by 30px and 8px, Show less at its foot with the caret turned up; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at 9/10 of the words' size; OM4 pointed at, the one-line message shows Fork
@@ -132,7 +132,7 @@ async function run(t) {
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'absolute', `${tag}: Show more has its arrow, taking no row of its own`, l.more);
-      check(near(l.more.rect.bottom, l.clip.bottom + 4) && near(l.more.rect.height, l.line + 1.5), `${tag}: Show more is over the end of the last, faded line, its foot 4px under the words' foot, a line and 1.5px high`, { more: l.more.rect, clip: l.clip, line: l.line });
+      check(near(l.more.rect.bottom, l.clip.bottom + 4) && near(l.more.rect.height, l.line + 1.5), `${tag}: Show more is over the end of the last, faded line, its bottom 4px below the words' bottom, one line plus 1.5px tall`, { more: l.more.rect, clip: l.clip, line: l.line });
       check(l.more.arrowSides.join() === '1px,1px', `${tag}: Show more's arrow has a pixel at either side, as the panel's caret`, l.more.arrowSides);
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's blue in it`, { more: l.more, want: l.want, box: l.bg });
@@ -142,7 +142,7 @@ async function run(t) {
       // OM3. Code.
       check(!!l.code && l.code.color === l.want.color && near(l.code.size, l.code.words * 0.9), `${tag}: the code in it is in the strong ink ${l.want.color} at nine tenths of the words' size`, l.code);
       const look = { features: ['claude-own-message'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a blue bar at its left, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and at the right end of the last, faded line a small "Show more" button with a down arrow, the box ending just under that line. The button covers no words of the lines above the faded one, and there is no empty strip under the faded line; the code words in the message are in small code boxes.` };
+        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a blue bar at its left, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and at the right end of the last, faded line a small "Show more" button with a down arrow, the box ending just under that line. The button covers no words of the lines above the faded one, and there is no empty strip under the faded line. The code words in the message are in small code boxes.` };
       if (tag === 'dark') await shot('claude-own-message-01-folded-dark', look);
       else await shot('claude-own-message-02-folded-light', look);
       // OM2. Opened.

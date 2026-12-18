@@ -6,10 +6,10 @@
 /*
  * The header over a Claude Code or OpenCode conversation in a tab, as the Claude Code panel's new look draws its own:
  * the conversation's title as a button that renames it (media/claude-page-head.js), "Untitled" before it has one, with
- * a pencil after it under the pointer and with the keyboard's focus; then Bookmarks. The header has no button for the
- * folder's other conversations or for a new one: the conversation list and the tab's title bar have those. The mark is
- * drawn here in lines on a 16px square, as the panel's new look draws its own (media/claude-page-head.css sizes and
- * strokes it). The button keeps the id the page wires (media/chat.js).
+ * a pencil after it under the pointer and with the keyboard's focus, and then the Bookmarks button. The header has no
+ * button for the folder's other conversations or for a new one: the conversation list and the tab's title bar have
+ * those. Its mark is drawn here in lines on a 16px square (media/claude-page-head.css sizes and strokes it), and the
+ * button keeps the id media/chat.js wires.
  *
  * html(): the header's markup. With { sideBar: true } it is the header of a page in the sidebar, as the panel's new
  * look draws its own there: marked data-side-bar, with the same Bookmarks after the title (media/claude-side-head.css

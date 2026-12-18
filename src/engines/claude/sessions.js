@@ -11,13 +11,12 @@
  * characters is cut there and followed by a hash. projects/ is under CLAUDE_CONFIG_DIR when that is set, and under
  * ~/.claude otherwise.
  *
- * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
- * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the record of it
- * Claude Code keeps beside the transcript (sidecarTitleOf) names it, as Claude Code's own list reads it, and failing
- * that the transcript is read back from there for one (olderTitles), as Claude Code itself lets no generated title
- * replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
- * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
- * Its replay is history.js's.
+ * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave it
+ * (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the rename record
+ * Claude Code keeps beside the transcript (sidecarTitleOf) names it, and failing that the transcript is read back from
+ * the tail's start for one (olderTitles), as Claude Code itself lets no generated title replace a rename. Records of
+ * subagents (isSidechain), the ones Claude Code adds for the model only (isMeta) and the messages the user did not type
+ * (history.js originOf) are not prompts of the conversation. Its replay is history.js's.
  *
  * The list of a folder is read from the project folders of that folder and of the worktrees Claude Code makes in it
  * (folderProjects), not of the folders below it, under the name Claude Code gives the folder and under the one it gives
@@ -61,9 +60,9 @@
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
  * that a turn still at work does not count as answered before it ends, in the last turn that did not end with a quiet
- * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns only,
- * and one that holds no whole message, are read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply of
- * any kind.
+ * reply, a dash or [[quiet]] after its last tool call, which the page hides (quiet-reply.js). A tail of quiet turns
+ * only, and one that holds no whole message, are read again further back (LONG_TAIL_BYTES). `saidAt` is the last reply
+ * of any kind.
  */
 const fs = require('fs');
 const os = require('os');
@@ -220,10 +219,8 @@ function inside(dir, folder, platform = process.platform) {
  * that name and WORKTREES_NAME, for the folder and for its real path. The folders below it are not looked in: a folder
  * such as a home folder holds thousands of projects below it, which its window does not open. A name longer than
  * NAME_MAX is cut there and followed by a hash, which says nothing of what was cut, so for such a folder every project
- * folder whose name starts with the cut name and a dash comes, and the transcripts' own folder tells them apart
- * (`cut` true on those entries). With `below`, the project folders of the folders below it come too, by the same
- * test on a name with a dash after it in place of WORKTREES_NAME. [{ dir, folder, cut? }], `folder` the form of the
- * path its name is from.
+ * folder whose name starts with the cut name and a dash is taken, and the transcripts' own folder tells them apart
+ * (`cut` true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its name is from.
  */
 const WORKTREES_NAME = '--claude-worktrees-';
 function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
@@ -616,9 +613,9 @@ function titlesBack(fd, from, to) {
 }
 /*
  * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
- * again reads back only what a transcript gained since, not every long transcript again: the file is read once, at the
+ * again reads back only what each long transcript gained since: the file is read once, at the
  * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
- * meanwhile kept. While a file is named, the readings of up to OLDER_KEPT transcripts are kept, else of 500.
+ * meanwhile kept.
  */
 const OLDER_KEPT = 20000;
 const OLDER_SAVE_MS = 2000;
@@ -649,7 +646,6 @@ function saveOlder() {
     require('../../files').writeAtomic(older.file, JSON.stringify({ format: 1, files }));
   } catch (_) { /* read back again next time */ }
 }
-/* Writes what is kept now when a write is due, as the engine stops. */
 function flushOlder() {
   if (!older.timer) return;
   clearTimeout(older.timer);
@@ -680,8 +676,8 @@ function olderTitles(fd, file, end, st) {
   return out;
 }
 
-/* The rename Claude Code keeps in the folder beside transcript `file`, <id>/custom-title.json, { customTitle }, as its own
-   list reads it when the transcript's tail holds no rename; '' when there is none. */
+/* The rename Claude Code keeps in the folder beside transcript `file`, <id>/custom-title.json, { customTitle }, as its
+   own list reads it when the transcript's tail holds no rename; '' when there is none. */
 function sidecarTitleOf(file) {
   const id = path.basename(String(file || ''), '.jsonl');
   if (!SESSION_ID.test(id)) return '';
@@ -692,7 +688,7 @@ function sidecarTitleOf(file) {
 
 /* Reads a transcript's head and tail for its { id, title, titleFrom, prompt, createdAt, lastActiveAt, lastUserAt,
    lastReplyAt, saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a
-   rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` is that first prompt when
+   rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` holds it when
    the title is another, '' otherwise; `cwd` the folder its last message was written
    in and `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
    `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
@@ -708,7 +704,7 @@ function summarize(file) {
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
-    /* The session's kind, from the head read here rather than by a read of its own (kindOf). */
+    /* The session's kind (kindOf), from the head read here. */
     if (!kinds.has(file)) {
       const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
       const kind = kindOfLines(whole);
@@ -744,8 +740,8 @@ function summarize(file) {
     let tailLen = Math.min(size, TAIL_BYTES);
     let tail = tailOf(tailLen);
     scan(tail);
-    /* A tail that holds no whole message, as when the last one carries a large image, is read again at LONG_TAIL_BYTES,
-       as Claude Code Plus read it. */
+    /* A tail that holds no whole message, as when the last one carries a large image, is read again at
+       LONG_TAIL_BYTES. */
     if (!out.lastActiveAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
       tailLen = Math.min(size, LONG_TAIL_BYTES);
       tail = tailOf(tailLen);
@@ -761,8 +757,8 @@ function summarize(file) {
       if (len < size) more.shift();
       out.lastReplyAt = lastShownReplyAt(more);
     }
-    /* No rename in the tail: the record of it Claude Code keeps beside the transcript names the conversation, as its own
-       list reads it (sidecarTitleOf), else one before the tail. */
+    /* No rename in the tail: the conversation is named by the rename record Claude Code keeps beside the transcript
+       (sidecarTitleOf), else by a rename before the tail. */
     if (!custom) custom = sidecarTitleOf(file);
     if (!custom && tailLen < size) {
       const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
@@ -1411,7 +1407,7 @@ function jobNameOf(root, jobId) {
 /* The words for a process the Agent Tower background process (the conversation host) runs with no window of it
    showing the conversation, for placeOf(). */
 const TOWER_HOST_PLACE = 'the Agent Tower background process';
-/* The words for a process in another VS Code window, and how long a place's label may be (docs/protocol.md, Limits). */
+/* LABEL_MAX: docs/protocol.md, Limits. */
 const OTHER_WINDOW = 'another VS Code window';
 const LABEL_MAX = 80;
 /*
@@ -1446,8 +1442,7 @@ function placeOf(p, { drivenElsewhere = () => false, background = () => false, t
   if (e === 'claude-vscode') {
     const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
     if (pids.length && descends(p.pid, pids)) return { ...at('other', 'Claude Code\'s panel in this window'), pid: p.pid, official: 'claude', thisWindow: true };
-    /* The panel of another window is that window's, which the session list asks to bring the conversation forward, as
-       for Codex's panel there (src/engines/codex/holders.js placeOf): named by the folder its process runs in. */
+    /* As for Codex's panel in another window (src/engines/codex/holders.js placeOf). */
     const named = folder && `${OTHER_WINDOW} in ${folder}`.length <= LABEL_MAX ? `${OTHER_WINDOW} in ${folder}` : OTHER_WINDOW;
     const place = at('vscode', named);
     if (named !== OTHER_WINDOW) place.detail = place.detail.filter((d) => d !== `in ${folder}`);

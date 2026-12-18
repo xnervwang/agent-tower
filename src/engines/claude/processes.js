@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The claude processes the engine started, kept in a file of its storage folder so that the next extension host knows
- * them. A conversation does not stop with its window: when the extension host goes away (a window reloads or closes, a
- * remote connection drops), the claude process goes on with the turn it is in and exits at its end, its input being
- * closed. A window that opens the conversation meanwhile does not start a second process on it: settle() waits for that
- * one to finish, and the conversation goes on in a process of the new window after it.
+ * The claude processes the engine started, kept in a file of its folder for the machine so that the next extension host
+ * knows them. A conversation does not stop with its window: when the extension host goes away (a window reloads or
+ * closes, a remote connection drops), the claude process goes on with the turn it is in and exits at its end, its input
+ * being closed. A window that opens the conversation meanwhile does not start a second process on it: settle() waits
+ * for that one to finish, and the conversation goes on in a process of the new window after it.
  *
  * An entry is { pid, sessionId, host, start, domain, at, letGo? }: `host` is the pid of the extension host that started
  * it, or of the conversation host (src/agent-host/host.js) when the engine runs there, `start` the process's start time
@@ -406,15 +406,16 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
 }
 
 /*
- * The `claude --bg` sessions the conversations of this engine started, by job id, kept in a file of its storage folder
- * so that a conversation no window has open is known to have started them: neither the session's process nor its job
- * record names the conversation that started it, and only that conversation's transcript does, which a list does not
- * read. An entry is { [job id]: { session, at, pid, procStart, sessionId } }, `session` the id of the conversation that
- * started it, `at` when the entry was written, and, once its process was seen, the pid and start time of that process
- * with the session's own id: a message the session sends another conversation names only its process, whose record
- * (sessions/<pid>.json in the Claude Code folder) is gone once the session ends, and a replay finds the session here
- * (peerOf()). Only the newest LAUNCH_MAX are kept. The windows of one VS Code share the folder, so a change reads the
- * file again and replaces it whole; a read is kept while the file keeps its size and modification time.
+ * The `claude --bg` sessions the conversations of this engine started, by job id, kept in a file of its folder for the
+ * machine so that a conversation no window has open is known to have started them: neither the session's process nor
+ * its job record names the conversation that started it, and only that conversation's transcript does, which a list
+ * does not read. An entry is { [job id]: { session, at, pid, procStart, sessionId } }, `session` the id of the
+ * conversation that started it, `at` when the entry was written, and, once its process was seen, the pid and start time
+ * of that process with the session's own id: a message the session sends another conversation names only its process,
+ * whose record (sessions/<pid>.json in the Claude Code folder) is gone once the session ends, and a replay finds the
+ * session here (peerOf()). Only the newest LAUNCH_MAX are kept. The windows of one VS Code share the folder, so a
+ * change reads the file again and replaces it whole; a read is kept while the file keeps its size and modification
+ * time.
  */
 const LAUNCH_FILE = 'claude-bg-launches.json';
 const LAUNCH_MAX = 1000;
@@ -473,14 +474,14 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
     },
     /* Whether any job is noted. */
     any: () => Object.keys(read()).length > 0,
-    /* Every job noted: [{ jobId, session, sessionId }], `session` the conversation that started it and `sessionId` the
-       session's own id once its process was seen, else ''. */
+    /* Every job noted: [{ jobId, session, sessionId }], `sessionId` the session's own id once its process was seen,
+       else ''. */
     jobs: () => Object.entries(read()).filter(([k, e]) => JOB_ID.test(k) && e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')))
       .map(([jobId, e]) => ({ jobId, session: String(e.session), sessionId: SESSION_ID.test(String(e.sessionId || '')) ? String(e.sessionId) : '' })),
   };
 }
 
-/* The session id the record of `claude --bg` job `jobId` in the Claude Code folder `config` names
+/* The session id named by the record of `claude --bg` job `jobId` in Claude Code folder `config`
    (<config>/jobs/<id>/state.json), or ''. */
 function jobSessionOf(config, jobId) {
   if (!config || !JOB_ID.test(String(jobId || ''))) return '';

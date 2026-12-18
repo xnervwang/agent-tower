@@ -92,7 +92,7 @@ test('a Claude Code or OpenCode page gives each block of a reply Copy and Bookma
 test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page only, after chat.css, with the panel\'s numbers', () => {
   assert.ok(at('claude-reply-room.css') > at('chat.css'), 'loaded after chat.css');
   const ROOMED = `${CC}[data-acts-room]`;
-  /* The last reply keeps the room before it has the buttons, as it streams in. */
+  /* The last reply has the buttons' room while it streams in, before the buttons are added. */
   const KEPT = `${CC}:is([data-acts-room], .last-reply)`;
   /* Every block of a reply, its time line's row. */
   const ROW = `${CC}:not(.remark)`;
@@ -107,7 +107,7 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.equal(v(KEPT, '--acts-gap'), '3px');
   assert.equal(v(KEPT, '--acts-below'), '0px');
   assert.match(ROOM, /@property --acts-height \{\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 24px;\n\}/,
-    'the height a length worked out on the reply, so that the time line in its smaller type is as high as the buttons\' row');
+    'a registered length, so that the reply resolves max(24px, 1.2em) and the time line in its smaller type inherits that height');
   assert.equal(v(`${CC}[data-acts-room="last-later"]`, '--acts-below'), '5px', 'the last reply with a row after it: 5px under the row');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-height'), 'max(20px, 1.2em)', 'in-turn: 20px high');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');

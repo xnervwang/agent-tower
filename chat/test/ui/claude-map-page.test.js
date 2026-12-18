@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The page's side of a Claude Code conversation's agent map: the pill's words
- * and dot (media/composer.js), the second lines of the claude --bg sessions' and the scheduled prompts' cards, the
- * sections media/chat.js draws and the switch that leaves detached commands out; and the panel's side
+ * The page's side of a Claude Code conversation's agent map: the pill's words and dot (media/composer.js), the second
+ * lines of the claude --bg sessions' and the scheduled prompts' cards, the sections media/chat.js draws and the switch
+ * that leaves detached commands out; and the panel's side
  * (src/ui/chat-panel.js): what the map holds for a conversation with stopBackground, and Stop on its entries.
  */
 const test = require('node:test');
@@ -64,7 +64,7 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'stopped', endMs: 5, costUsd: 0.0557 }), ago), ['stopped', '3m ago', '$0.06', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null }), () => 'now'), ['done', 'just now', 'c00adc6b'], 'no cost until it is known');
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'c00adc6b'],
-    'while the engine still waits for the cost, the card writes none');
+    'no cost on the card while the engine waits for it');
   assert.deepEqual([C.spanText(26400), C.spanText(125000), C.spanText(3720000), C.spanText(-1)], ['26s', '2m05s', '1h02m', '']);
   assert.deepEqual(C.endedSubagentMeta({ status: 'done', startMs: 1000, endMs: 30000, tokens: 12100 }), ['Finished', '29s', '12.1k tokens'],
     'a subagent that ended: how, how long it ran and its tokens, as the Claude Code panel writes them');
@@ -160,7 +160,7 @@ const OWN_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("if (AGENT !== 'Codex') {"), SU
 
 test("a Claude Code or OpenCode conversation's own card says Main agent and the model's name, as the Claude Code panel's does", () => {
   assert.match(PAGE, /metaParts\(meta, \[\.\.\.\(AGENT !== 'Codex' \? \['Main agent'\] : \[\]\), \.\.\.\(bits\.length \? bits : \[ME_STATE\[me\.dot\] \|\| ''\]\)\]\);/);
-  assert.match(PAGE, /const model = AGENT !== 'Codex' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's keeps its own");
+  assert.match(PAGE, /const model = AGENT !== 'Codex' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's card names the model as its header does");
   assert.match(PAGE, /function mapModelName\(\) \{\n\s+const id = \(head && head\.model && head\.model\.id\) \|\| modelSel\.dataset\.current \|\| '';[\s\S]{0,400}return named \|\| \(known && listedName\(known\)\) \|\| \(AGENT === 'OpenCode' \? id : P\.modelLabel\(id\)\);/,
     'the model of the last reply, by the name the model button gives it (claude-map-model-name.test.js)');
   assert.equal(P.modelLabel('global.anthropic.claude-opus-5-5'), 'Opus 5.5', 'not the raw id');

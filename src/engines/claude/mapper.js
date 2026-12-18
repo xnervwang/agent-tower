@@ -386,7 +386,7 @@ const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdou
  * which Claude Code's panel draws it as a note), its outcome when the program gives one (`outcome`, its kind, such as
  * 'unavailable_headless'), and `plugin` true for a command a plugin started; status 'failed' for what it wrote to
  * stderr. `typed` marks the output a transcript keeps in a record of its own after a command typed in a message
- * (`commandResult`), which Claude Code's panel draws under the command as the command's result. null for none.
+ * (`commandResult`), which Claude Code's panel draws under the command. null for none.
  */
 const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
 function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at, typed = false } = {}) {
@@ -1704,8 +1704,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
-       work that ended, a scheduled prompt), before it gave anything of it: the turn's turnStart comes with its first
-       content. 0 when it said nothing so, or a turn runs. */
+       work that ended, a scheduled prompt), and has shown nothing of it yet: its turnStart comes with its first
+       content. 0 when it has said no such thing, or while a turn runs. */
     opening: () => (turn ? 0 : opening),
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
     startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; hidden = null; },

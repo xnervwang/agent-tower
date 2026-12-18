@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The newest reply's line after a compaction on a Claude Code page, the newest reply's figures kept
- * up to date until a newer reply shows: a finished compaction leaves its context share at "ctx 0%", and the cost the
+ * The newest reply's line after a compaction on a Claude Code page, its figures kept up to date until a newer reply
+ * shows: a finished compaction leaves its context share at "ctx 0%", and the cost the
  * program counts for the compaction goes on its cost; the time, the duration and the model stay as they were. A reply
  * that comes after it freezes the line at those figures (view-model emptiedFigures).
  */

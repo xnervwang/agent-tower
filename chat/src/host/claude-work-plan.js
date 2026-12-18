@@ -10,11 +10,11 @@
  * Claude Code stop loading the plugin, and the next mode load it again.
  *
  * Claude Code may load the plugin from another marketplace too. A copy no installed extension keeps, which an
- * extension's uninstall can leave behind, is disabled first (dropStrays()), and so is one of an extension Agent Tower
- * replaces, installed or not (src/claude-workplan kept()); this one is registered and loaded whatever else Claude Code
- * loads. A disabled copy is told once in a notice. A pass also runs a few seconds after an extension is installed or
- * uninstalled in this window, and after Claude Code's record of installed plugins changes (read every WATCH_MS), as it
- * does when another extension starting beside this one registers its copy.
+ * extension's uninstall can leave behind, is disabled first (dropStrays()), and so is the copy of an extension Agent
+ * Tower replaces, whether or not that extension is installed (src/claude-workplan kept()). Agent Tower's own copy is
+ * registered and loaded whatever else Claude Code loads. A pass also runs a few seconds after an extension is
+ * installed or uninstalled in this window, and after Claude Code's record of installed plugins changes (read every
+ * WATCH_MS), as it does when another extension starting beside this one registers its copy.
  *
  * While this copy is not loaded and another is, the plans are the other copy's: plansFrom() names its data folder
  * (src/claude-workplan dataDirOf()), which the window reads the plans from and never writes in, and
@@ -164,7 +164,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     log(python ? `Claude Code work plan Python: ${python.executable} (${python.version})` : 'Claude Code work plan Python: none found');
   }
 
-  /* The token mode. The plans are read from another copy Claude Code loads only while the mode keeps this one off. */
   async function followMode() {
     const r = await plan.follow({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), claude: program(), env, config });
     const mode = tokenMode.labelOf(tokenMode.modeNow(vscode));

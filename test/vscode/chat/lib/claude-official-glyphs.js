@@ -12,9 +12,9 @@
  * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
  * check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read, the
  * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
- * icon table word for word. In Dark 2026, a file written outside VS Code once the @ list has been read is in the list
- * within 10 seconds, and gone from it within 10 seconds once deleted, well before the 30 seconds the extension keeps a
- * list it read (chat/src/host/file-search.js).
+ * icon table word for word. In Dark 2026, a file written outside VS Code after the @ list has been read comes into
+ * the list, and leaves it once deleted, each within 10 seconds, well before the 30 seconds the extension keeps a list
+ * it read (chat/src/host/file-search.js).
  * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
  * step may leave at Auto; with none used last it starts in Auto once its channel's program has listed a model that runs
  * auto mode (src/engines/claude/index.js autoByDefault), which an earlier step's program on the same channel name may
@@ -36,7 +36,6 @@ const NEAR = 0.5;
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
 const FOLDER = 'glyph-folder';
 const FILE = 'glyph-file.txt';
-/* The file written once the @ list has been read. */
 const LATER = 'glyph-later.txt';
 /* The panel's icon table (webview/index.js of Claude Code 2.1.347), the parts each drawing must hold. */
 const OFFICIAL = Object.freeze({
@@ -192,9 +191,9 @@ async function look(t) {
       await page.keyboard.press('Escape');
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
-      /* The @ list: a folder's row and a file's row. The list an earlier step's @ list read may still be in use until
-         VS Code's file watcher reports the folder this step wrote, which it does a moment after the write: "@glyph" is
-         typed again (retyped), the list empty or not, until the rows show; typed once more when the list is closed. */
+      /* The @ list: a folder's row and a file's row. Until VS Code's file watcher reports the folder this step wrote, a
+         moment after the write, the @ list may still show what an earlier step read, so retyped() types "@glyph" again
+         until the rows show. */
       const retyped = (fn, ms) => until(async () => {
         const x = await c.f.evaluate(readFiles);
         if (x.open && fn(x)) return x;
@@ -216,15 +215,13 @@ async function look(t) {
             expect: `${name}. The list of files open over the message box for "@glyph": a row "${FOLDER}/" whose mark is a folder drawn in thin lines with a tab at its top left that slopes down to the body, and a row "${FILE}" with "${FOLDER}/" after it, whose mark is a page with its top right corner folded, both marks grey and the same size, in a column a little wider than the mark. No red error card.` });
         }
       }
-      /* With the list read, a file written outside VS Code, as an agent's own tools write one, is in it once VS Code's
-         file watcher reports it, and gone once deleted; each within 10 seconds, the list typed again meanwhile. */
       if (list && tag === 'dark') {
         const later = path.join(folder, FOLDER, LATER);
         const names = (x) => x.rows.map((r) => r.name);
         await c.f.fill('#input', '');
         fs.writeFileSync(later, 'Written once the @ list was read.\n');
         const made = await retyped((x) => names(x).includes(LATER), 10000);
-        check(!!made, `${name}: a file written outside VS Code once the @ list was read, ${LATER}, is in the list for "@glyph" within 10 seconds`, await c.f.evaluate(readFiles));
+        check(!!made, `${name}: ${LATER}, written outside VS Code after the @ list was read, is in the list for "@glyph" within 10 seconds`, await c.f.evaluate(readFiles));
         fs.unlinkSync(later);
         await c.f.fill('#input', '');
         const gone = await retyped((x) => names(x).includes(FILE) && !names(x).includes(LATER), 10000);

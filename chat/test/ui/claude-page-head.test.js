@@ -66,7 +66,7 @@ test('an OpenCode page in a tab has the Claude Code page\'s header: the title bu
   assert.doesNotMatch(header(html), /codicon|Open another conversation|page-title/);
 });
 
-test('the header is 35px high with its buttons 3px from its top, 2px apart, as large as the words make them', () => {
+test('the header is 35px high, its buttons 3px from its top and 2px apart, each sized to its contents', () => {
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const h = rule('body[data-agent] #pageHead.cc-head');
   for (const decl of ['--cc-head-button: max(28px, round(var(--vscode-chat-font-size, 13px) * 1.1 + 6px, 2px));',

@@ -4,17 +4,13 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-focus-text]`, for the window test of
- * Focus view with a reply between two runs of calls (lib/claude-focus-text.js): the model runs two commands, calls an
- * MCP tool and writes a file (FOCUS.first), then writes a long reply of several paragraphs (FOCUS.report) with one more
- * command after it (FOCUS.last), and ends the turn with a short line (FOCUS.done). Before the last command's result it
- * waits for the step's gate named by `gate=<name>` in the message (t7-bg-kit.js gate()), so that the step can read the
- * page while that command runs.
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-focus-text]`, used by the window test of
+ * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
+ * waits for the step's `gate=<name>` gate (t7-bg-kit.js), so that the step can read the page while that command runs.
  *
- * `[turn:claude-focus-text] notice` plays a turn of one short answer instead (FOCUS.started), and once it has ended
- * tells of a background command that finished, as Claude Code does between two turns: a task_notification, then a
- * result of no turn as the program takes up the notice without calling the model, and in the transcript the notice as
- * a user record of a task notification's origin.
+ * `[turn:claude-focus-text] notice` answers with one short line instead (FOCUS.started), and once that turn has ended
+ * reports a background command that finished, as Claude Code does between two turns: a task_notification, then a result
+ * with no turns (num_turns 0).
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');
@@ -50,11 +46,9 @@ const FOCUS = Object.freeze({
   notice: Object.freeze({ taskId: 'bstandin1', summary: 'Background command "Watch the build" completed (exit code 0)' }),
 });
 
-/* The notice of the background command's end, as Claude Code words it to the model. */
 const noticeText = () => ['<task-notification>', `<task-id>${FOCUS.notice.taskId}</task-id>`, '<status>completed</status>',
   `<summary>${FOCUS.notice.summary}</summary>`, '</task-notification>'].join('\n');
 
-/* The turn of `[turn:claude-focus-text] notice`, and the notice that follows it once the turn has ended. */
 function notice(ctx) {
   ctx.answer([{ type: 'text', text: FOCUS.started }], 'end_turn');
   ctx.end(FOCUS.started);

@@ -1177,10 +1177,9 @@ body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
   background: var(--vscode-button-foreground);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
 }
-/* A switch that is on, here and in the command menu, is filled as the effort slider beside it in the model menu is
-   (effort-slider.css): in the page's fill (chat.css --at-page-fill: the deeper orange of Agent Tower's icon on a Claude
-   Code page, OpenCode's blue on an OpenCode page) in a dark or a light theme, in the theme's colour for an active option
-   in a high contrast one. Ultracode's keeps Ultracode's colour (chat.css). */
+/* A switch that is on, here and in the command menu, has the effort slider's fill (effort-slider.css): chat.css
+   --at-page-fill, the deeper orange of Agent Tower's icon on a Claude Code page and OpenCode's blue on an OpenCode
+   page. The Ultracode switch keeps its own colour (chat.css). */
 body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
   background: var(--at-page-fill);
 }

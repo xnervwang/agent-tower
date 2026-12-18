@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * A chat page holds still sideways while a turn runs, for test/vscode/chat/run.js: the conversation's log and the
- * message box keep their left and right edges, and the page itself never scrolls. The page is read on every frame, from
- * the empty box before a message to a few seconds after its turn has ended, without touching the box (the message goes
- * in through the page's own form): the left and right edges of the log (#log) and of the box (#composer), what
+ * A chat page does not shift sideways while a turn runs, for test/vscode/chat/run.js: the conversation's log and the
+ * message box keep their left and right edges, and the page itself never scrolls. The page is read on every frame,
+ * from the empty box before a message to a few seconds after its turn has ended, without touching the box (the message
+ * goes in through the page's own form): the left and right edges of the log (#log) and of the box (#composer), what
  * document.scrollingElement reports (scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight),
- * innerWidth and documentElement.clientWidth, the width the page keeps for the log's scrollbar (--sb), the width of the
- * part the log's layout queries (#middle) and the page's side room (--page-side). Each edge moves by no more than a
- * page pixel (in a zoomed-out window, where a screen pixel is larger, by no more than one screen pixel) and both
- * scroll offsets stay 0. On a frame where anything moved or the page could be scrolled, the elements that reach past
- * the page's frame (selector and box) are kept with the reading and printed, which names the cause.
+ * innerWidth and documentElement.clientWidth, the width the page keeps for the log's scrollbar (--sb), the width of
+ * the part the log's layout queries (#middle) and the page's side margin (--page-side). Each edge moves by no more
+ * than a page pixel (a screen pixel in a zoomed-out window, where that is larger) and both scroll offsets stay 0. On a
+ * frame where anything moved or the page could be scrolled, the elements that reach past the page's frame (selector
+ * and box) are kept with the reading and printed, which names the cause.
  *
  * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet,
  * a reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
@@ -32,9 +32,9 @@
  * 393 pixels wide and as wide as the editor area, in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
- *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn the one
- *                          lib/cx-composer-steady.js drives
- *   opencode-page-steady   an OpenCode page on the fake backend, its turn a played script (lib/opencode-turns.js)
+ *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn driven
+ *                          by lib/cx-composer-steady.js
+ *   opencode-page-steady   an OpenCode page on the fake backend, its turn played from a script (lib/opencode-turns.js)
  * The theme, the layout and the channel settings go back as they were, and the tab closes.
  */
 const fs = require('fs');
@@ -54,15 +54,15 @@ const CX_CHANNEL = 'Page steady stand-in';
 /* The page widths read; 0 is the editor area's own width. */
 const WIDTHS = Object.freeze([393, 0]);
 const THEMES = Object.freeze([['Dark 2026', 'vscode-dark'], ['Light 2026', 'vscode-light']]);
-/* How long the page is read at rest before the message and after its turn, while the turn runs before its reply, and
-   while the status line comes and goes: a Claude Code page's retry is announced RETRY_MS ahead and is under way 2
-   seconds after that (chat/media/retry-note.js). */
+/* How long the page is read in each phase: at rest before the message and after the turn, while the turn runs before
+   any reply, and while the status line comes and goes. A Claude Code page's retry is announced RETRY_MS ahead and is
+   under way 2 seconds after that (chat/media/retry-note.js). */
 const REST_MS = 1500;
 const AFTER_MS = 3000;
 const RUNNING_MS = 1200;
 const RETRY_MS = 1000;
 const STATUS_MS = RETRY_MS + 2000 + 800;
-/* The phases in which pushPast()'s elements are past the frame and just taken away, judged on their own. */
+/* The phases while pushPast()'s elements are past the frame and just after they are removed. */
 const PAST = Object.freeze(['past the frame', 'taken away']);
 /* The phases from the message sent to a while after its turn, in which the log's last row keeps its place. */
 const TURN_PHASES = Object.freeze(['sending', 'running', 'streaming', 'status', 'ending', 'after']);
@@ -74,12 +74,12 @@ const OC_WORDS = 4;
 /* ---- read in the page ---- */
 
 /*
- * Starts reading the page on every frame: a 1px probe off the page changes its width on each animation frame, and its
- * ResizeObserver, which runs after the frame's layout and before it is painted, reads the page as that frame draws it.
- * The probe is fixed in place, outside the page's scrollable room. Each reading is kept with the phase the step last
+ * Starts reading the page on every frame. A 1px probe off the page changes its width on each animation frame, and its
+ * ResizeObserver runs after layout and before paint, so each reading sees the frame as it is drawn.
+ * The probe is fixed in place, outside the area the page can scroll. Each reading is kept with the phase the step last
  * named (window.__pageSteady.phase). The first reading is the one the others are measured from; where a reading's
  * edges are off it by more than `tol` pixels, or the page scrolls or could scroll, what reaches past the page's frame
- * is kept with it (`over`), for the first few such readings and for each change of the page's scrollable room.
+ * is kept with it (`over`), for the first few such readings and for each change in the area the page can scroll.
  */
 function startSteady() {
   if (window.__pageSteady && window.__pageSteady.on) window.__pageSteady.on = false;
@@ -89,9 +89,9 @@ function startSteady() {
   const r2 = (v) => Math.round(v * 100) / 100;
   const nameOf = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${[...e.classList].slice(0, 3).map((c) => `.${c}`).join('')}`;
   const pathOf = (e) => { const out = []; for (let n = e; n && n !== document.body && out.length < 4; n = n.parentElement) out.unshift(nameOf(n)); return out.join(' > '); };
-  /* Whether `s` (a computed style) keeps what is in its box from the page's scrollable room. */
+  /* Whether `s` (a computed style) keeps what is in its box from adding to the area the page can scroll. */
   const clips = (s) => s.overflowX !== 'visible' || s.overflowY !== 'visible' || /paint|strict|content/.test(s.contain);
-  /* The elements whose box reaches past the page's frame and adds to the room the page can scroll: none under a box
+  /* The elements whose box reaches past the page's frame and adds to the area the page can scroll: none under a box
      that clips what it holds, none placed fixed. At most 12. */
   function over() {
     const se = document.scrollingElement || document.documentElement;
@@ -178,7 +178,8 @@ function phaseIs(name) {
   if (window.__jw && window.__jw.on) window.__jw.markAt(name);
   return st.samples.length;
 }
-/* Stops reading and returns the readings, the ones kept with what reached past the frame, and the tolerance. */
+/* Stops reading and returns every reading, the readings kept together with what reached past the frame, and the
+   tolerance. */
 function stopSteady() {
   const st = window.__pageSteady;
   if (!st) return null;
@@ -195,10 +196,11 @@ function sendThroughForm(words) {
   return true;
 }
 /*
- * Puts two elements past the page's frame where a part of the page could put one: one beside the message box's dock
- * reaching past the page's right edge, one under the page's bottom edge, and asks the page to bring each into view, as
- * scrollIntoView() and a focus() without preventScroll do; the first takes the focus. Any part that reaches past the
- * frame for a while (a row of buttons wider than the box, a list or a note placed past the edge) makes the same room.
+ * Puts two elements past the page's frame, in places a real part of the page could reach: one beside the message box's
+ * dock reaching past the page's right edge, one under the page's bottom edge, and asks the page to bring each into
+ * view, as scrollIntoView() and a focus() without preventScroll do; the first takes the focus. Any part that reaches
+ * past the frame for a while (a row of buttons wider than the box, a list or a note placed past the edge) has the same
+ * effect.
  */
 function pushPast() {
   const dock = document.getElementById('dock') || document.body;
@@ -243,8 +245,8 @@ function settled(n) {
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /* The readings `got` summed up: how far each edge moved from the first reading, the most each scroll offset reached,
-   the most the page's room went past its frame, the values --sb, --page-side, #middle's width and the page's frame
-   took, and the readings per phase. */
+   how far at most the area the page can scroll reached past its frame, the values --sb, --page-side, #middle's width
+   and the page's frame took, and the readings per phase. */
 function summary(got, keep = () => true) {
   const base = got.samples[0] || {};
   const xs = got.samples.filter(keep);
@@ -263,22 +265,22 @@ function summary(got, keep = () => true) {
     kept: got.kept.filter(keep),
   };
 }
-/* Checks the readings `got` of a turn on page `label`, those `keep` takes, against the first, and prints what the notes
-   need. */
+/* Checks the readings `got` of a turn on page `label` against the first one, using only the readings `keep` accepts,
+   and prints the notes. */
 function judge(check, label, got, keep) {
   const sm = summary(got, keep);
   const tol = sm.tol;
   const m = sm.moved, sc = sm.scrolled;
-  console.log(`  note  ${label}: ${sm.frames} frames (${JSON.stringify(sm.phases)}); from the first, the log's left edge moved ${m.logL}px and its right ${m.logR}px, the box's left ${m.boxL}px and its right ${m.boxR}px; the page scrolled ${sc.left}px sideways and ${sc.top}px down; its room went past its frame by ${sm.past.x}px sideways and ${sm.past.y}px down`);
+  console.log(`  note  ${label}: ${sm.frames} frames (${JSON.stringify(sm.phases)}); from the first, the log's left edge moved ${m.logL}px and its right ${m.logR}px, the box's left ${m.boxL}px and its right ${m.boxR}px; the page scrolled ${sc.left}px sideways and ${sc.top}px down; the area it can scroll reached past its frame by ${sm.past.x}px sideways and ${sm.past.y}px down`);
   console.log(`  note  ${label}: innerWidth ${JSON.stringify(sm.widths.inner)}, documentElement.clientWidth ${JSON.stringify(sm.widths.doc)}, --sb ${JSON.stringify(sm.widths.sb)}, --page-side ${JSON.stringify(sm.widths.side)}, #middle ${JSON.stringify(sm.widths.middle)}; first reading ${JSON.stringify(sm.base)}`);
   for (const k of sm.kept.slice(0, 12)) {
     const { over, ...s } = k;
     console.log(`  note  ${label}: ${k.why} at ${s.at}ms (${s.phase}, ${s.status}): ${JSON.stringify(s)}; past the frame: ${over.length ? JSON.stringify(over) : 'nothing'}`);
   }
   const edges = Math.max(m.logL, m.logR, m.boxL, m.boxR);
-  check(sm.frames > 0 && edges <= tol, `${label}: the log's and the message box's left and right edges stay put from the page at rest before the message, through the turn, to a while after it (the most one moved: ${edges}px)`,
+  check(sm.frames > 0 && edges <= tol, `${label}: the log's and the message box's left and right edges stay put from before the message until a while after the turn (the most one moved: ${edges}px)`,
     { moved: m, tol, kept: sm.kept.filter((k) => k.why === 'moved').slice(0, 4) });
-  check(sm.frames > 0 && !sc.left && !sc.top && !sc.bodyLeft && !sc.bodyTop, `${label}: and the page itself never scrolls, sideways or down (it scrolled ${sc.left}px sideways, ${sc.top}px down)`,
+  check(sm.frames > 0 && !sc.left && !sc.top && !sc.bodyLeft && !sc.bodyTop, `${label}: the page itself never scrolls (it scrolled ${sc.left}px sideways, ${sc.top}px down)`,
     { scrolled: sc, past: sm.past, kept: sm.kept.slice(0, 4) });
   return sm;
 }
@@ -336,8 +338,8 @@ async function eachPage(t, d, name) {
   const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   const area = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR).catch(() => 0);
   /* Makes the page `want` pixels wide (0: the editor area's own width) by sizing its conversation's editor group beside
-     an empty one, reading the page's own width once each layout is done: the same width in four reads in a row, two
-     frames apart each. The width it got, or 0. */
+     an empty one. After each layout it reads the page's own width until four reads in a row, two frames apart, agree.
+     Returns the width it got, or 0. */
   const widthTo = async (want) => {
     const width = async () => {
       let last = -1, same = 0;
@@ -371,12 +373,12 @@ async function eachPage(t, d, name) {
     await setTheme(theme);
     await d.again();
     const themed = await until(() => d.f().evaluate((c) => (document.body.classList.contains(c) ? true : null), kind).catch(() => null), 15000);
-    if (!check(!!themed, `${name}: the page takes ${theme}`)) continue;
+    if (!check(!!themed, `${name}: the page is in ${theme}`)) continue;
     for (const want of WIDTHS) {
       const w = await widthTo(want);
       await d.again();
       const label = `${name}, ${theme}, ${want ? `${want}px` : `the editor area's width (${w}px)`}`;
-      if (!check(!!w && (!want || Math.abs(w - want) <= 3), `${label}: the page is as wide as asked`, w)) continue;
+      if (!check(!!w && (!want || Math.abs(w - want) <= 3), `${label}: the page has the width asked for`, w)) continue;
       await pointerAway(page, d.f(), until);
       check(!!(await d.f().evaluate(settled, 20).catch(() => false)), `${label}: the page has settled before the message`);
       k++;
@@ -407,7 +409,7 @@ async function eachPage(t, d, name) {
       await d.f().evaluate(takePast).catch(() => {});
       await sleep(500);
       const got = await d.f().evaluate(stopSteady).catch(() => null);
-      check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through its phases (at rest, running, a reply streaming, the status line, ended, at rest again)`, phases);
+      check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through all its phases`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
       lastRowStill(check, label, jw);
@@ -424,13 +426,13 @@ async function eachPage(t, d, name) {
   check(endsPinned > 0, `${name}: at least one turn ends with the log scrolled to its end, where the rows' place as the working line goes is read (${endsPinned} of ${k})`);
 }
 
-/* Puts back the theme and the layout as `was` had them. */
+/* Puts the theme back to `was` and the editor area back to a single group. */
 async function putBack(call, was) {
   await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', was).catch(() => {});
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 const themeNow = (call) => call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
-/* Waits for page `f()` to show turn status `test` ('busy' or 'idle'); true once it does. */
+/* Waits until page `f()` shows the turn status `test` ('busy' or 'idle'). */
 const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) => {
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
@@ -469,7 +471,7 @@ async function run(t) {
       working: (label) => shot('claude-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
         expect: `A Claude Code chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-m1.", and a line under them the working line, three dots and a verb ending in "…" with how long the turn has worked, its words clear of the faded strip over the message box and not touching the reply's words.` }),
       shot: (label) => shot('claude-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `A Claude Code chat tab (${label}) after a turn: your message "Hold steady, turn 1", then the reply's rows of words such as "word0 word1", ending with "done-m1.", and the empty message box under them; the log and the box start at the page's left side room and nothing is cut off at the page's right edge.` }),
+        expect: `A Claude Code chat tab (${label}) after a turn: your message "Hold steady, turn 1", then the reply's lines of text such as "word0 word1", ending with "done-m1.", and the empty message box under them; the log and the box start at the page's left margin and nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'claude-page-steady');
   } finally {
@@ -502,7 +504,7 @@ async function runCodex(t) {
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     if (!check(!!(await find()), 'cx-page-steady: a Codex page opens through the stand-in channel')) return;
-    /* A first turn, ended at once: the first message of a new conversation starts its thread and loads the page again. */
+    /* One short turn first: a new conversation's first message starts its thread and loads the page again. */
     await f.evaluate(sendThroughForm, 'Hold steady, first');
     await until(async () => ((await find()) && (await statusIs(until, () => f, 'busy', 2000)) ? true : null), 30000);
     await sleep(300);
@@ -533,7 +535,7 @@ async function runCodex(t) {
       working: (label) => shot('cx-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
         expect: `A Codex chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words ending with "done-m1.", a row for the command "npm test" that is still running, and under it the working line, its green dots and "Working…", its words clear of the faded strip over the message box.` }),
       shot: (label) => shot('cx-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `A Codex chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
+        expect: `A Codex chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'cx-page-steady');
   } finally {
@@ -555,7 +557,7 @@ async function runOpenCode(t) {
       again: () => c.again(),
       async turn(k, phase) {
         const id = `o${k}`;
-        /* The turn waits before its reply, streams it OC_WORDS words at a time and waits again before it ends. */
+        /* The played turn: a wait, the reply in deltas of OC_WORDS words, another wait, then the end. */
         const words = Array.from({ length: WORDS }, (_, i) => TURN.wordOf(id, i, WORDS));
         const steps = [{ wait: RUNNING_MS + 300 }];
         for (let i = 0; i < WORDS; i += OC_WORDS) steps.push({ type: 'text', delta: words.slice(i, i + OC_WORDS).join('') }, { wait: TURN.DELTA_MS * OC_WORDS });
@@ -572,7 +574,7 @@ async function runOpenCode(t) {
       working: (label) => shot('opencode-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
         expect: `An OpenCode chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words ending with "done-o1.", the reply's time line under them, and a line under that the working line, its blue dots and "Working…", its words clear of the faded strip over the message box and not touching the time line.` }),
       shot: (label) => shot('opencode-page-steady-01', { features: ['page-steady'], part: EDITOR,
-        expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
+        expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
     await eachPage(t, d, 'opencode-page-steady');
   } finally {

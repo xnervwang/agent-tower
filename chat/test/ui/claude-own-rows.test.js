@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view keeps
- * of them: what a command typed in a message printed, which a transcript keeps in a record of its own after it
- * (src/engines/claude/history.js, mapper.js localCommandOf, view-model.js, media/agent-own.js otherStyle); a todo list,
- * a wake-up, a scheduled job and an MCP call's result in JSON (media/claude-call-says.js); a call auto mode refused
- * (media/claude-extras.js blockOf, media/focus-view.js); a stopped command's run on Focus view's line; and the time of the
- * end of a background task the previous session left running (history.js, view-model.js). The transcripts are shaped as
- * Claude Code writes them; every word and id is made up.
+ * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view
+ * keeps of them: the output of a command typed in a message (src/engines/claude/history.js, mapper.js localCommandOf,
+ * view-model.js, media/agent-own.js otherStyle); a todo list, a wake-up, a scheduled job and an MCP call's result in
+ * JSON (media/claude-call-says.js); a call auto mode refused (media/claude-extras.js blockOf, media/focus-view.js); and
+ * a stopped command's run on Focus view's line. The transcripts are shaped as Claude Code writes them; every word and
+ * id is made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +46,7 @@ const view = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...e
 const COST = 'Total cost:            $0.42\nTotal duration (API):  1m 3s';
 const typed = (s, name, args) => user(s, `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`);
 
-test('what a command typed in a message printed is its result: a box of its lines, and the model /model set the switch line', async () => {
+test('a typed command\'s output is its result: a box of its lines, and the model that /model set is the switch line', async () => {
   const evs = await replay([typed(1, 'cost', ''), user(2, `<local-command-stdout>${COST}</local-command-stdout>`),
     typed(3, 'model', 'sonnet'), user(4, '<local-command-stdout>Set model to claude-sonnet-5-5</local-command-stdout>')]);
   const lines = evs.filter((e) => e.type === 'other' && e.kind === 'localCommand');
@@ -56,12 +55,12 @@ test('what a command typed in a message printed is its result: a box of its line
   const items = view(evs).items.filter((it) => it.kind === 'other');
   assert.deepEqual(items.map((it) => [O.otherStyle(it), it.switchedTo]), [['result', undefined], ['switch', 'claude-sonnet-5-5']],
     'the figures over two lines are a box; the model set is the line across the log');
-  /* One line of anything else is a line across the log too, and what a command wrote as an error a box. */
+  /* Any other one-line output is a line across the log too, and an error a command printed is a box. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Set effort level to high', state: 'done' }), 'switch');
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Unknown command', state: 'error' }), 'result');
-  /* A command's answer the program gives in a form of its own stays the note it was. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', noteForm: 'note', text: 'Session renamed to: x' }), 'line');
-  /* The page draws the box's lines as printed, and a line of words other than a model's with no short words. */
+  /* The page draws the box's lines as printed, and a switch line that names no model shows its whole text, without the
+     short "Switched model" label. */
   assert.match(PAGE, /if \(style === 'result'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'command-result'\);/);
   assert.match(PAGE, /if \(entry\.line === 'switch' && !item\.switchedTo\) \{ put\(entry\.lineFull \|\| entry\.lineLabel, String\(item\.text \|\| item\.title \|\| ''\)\.trim\(\)\); return; \}/);
   assert.match(PAGE, /if \(!\('said' in label\.dataset\)\) label\.append\(el\('span', 'switch-short', 'Switched model'\)\);/);
@@ -90,7 +89,7 @@ test('Focus view keeps what a command printed and the conversation\'s latest tod
   assert.ok(P.focusHidden([{ id: 'e', kind: 'tool', turn: 't', name: 'TodoWrite', state: 'done', todos: [] }]).has('e'));
 });
 
-test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with when and how many at the right', () => {
+test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with the time or the count at the row\'s right', () => {
   const todos = [{ content: 'a', status: 'completed' }, { content: 'b', status: 'pending' }];
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos }), { name: 'Update todos', summary: '', end: '1 of 2 done', fields: undefined, opens: false, listsResult: false });
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos: [{ content: 'a', status: 'pending' }] }).end, '', 'none done says nothing');
@@ -99,7 +98,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
     input: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.', reason: 'waiting for the slow test' }) });
   assert.deepEqual(wake('Next wakeup scheduled for 09:13:00 (in 600s).'), { name: 'Schedule wakeup', summary: 'waiting for the slow test', end: '10m · until 09:13',
     fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false, delay: '' }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
-  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'one that does not opens on its fields and result');
+  assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true]);
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
   const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result, input: JSON.stringify(input) });
@@ -108,10 +107,9 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   const once = 'Scheduled one-shot task t1 (0 15 18 12 *). Next run: Dec 18 at 3:00 PM. Persisted to .claude/scheduled_tasks.json. It will fire once then auto-delete.';
   assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }).end, 'Dec 18 at 3:00 PM', 'a one-shot task its next run');
   assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').end, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
-    'a result in other words lists the fields but the prompt');
+    'a result worded otherwise lists every field except the prompt');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
-  /* The page names the row so and puts the words at its right, its fields listed. */
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
   assert.match(PAGE, /else if \(own && own\.says && own\.says\.end\) entry\.state\.textContent = own\.says\.end;/);
   assert.match(PAGE, /HD\.fields\(entry\.inPre, own\.says\.fields, document,/);
@@ -119,7 +117,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
 
 test('an MCP call\'s result in JSON as the program writes it is listed field by field', () => {
   assert.equal(CS.jsonFields('{"version": 3, "entries": 12}'), '{"version":3,"entries":12}');
-  assert.equal(CS.jsonFields('[{"version": 3}]'), '{"version":3}', 'the one object of a list of one');
+  assert.equal(CS.jsonFields('[{"version": 3}]'), '{"version":3}', 'a list of one object gives that object');
   assert.equal(CS.jsonFields('[{"a": 1}, {"a": 2}]'), '', 'not a list of many');
   assert.equal(CS.jsonFields('{}'), '', 'nor an object with no field');
   assert.equal(CS.jsonFields('{"a": 1.0}'), '', 'nor JSON that does not read back the same');
@@ -135,8 +133,8 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
     said(4, [{ type: 'text', text: 'I will not deploy.' }])]);
   const call = view(evs).items.find((it) => it.kind === 'tool');
   assert.equal(call.refusedBy, 'auto_mode');
-  assert.equal(X.blockOf(call), 'Permission for this action has been denied. Reason: not asked for.', 'the transcript\'s refusal with other words shows them');
-  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'Exit code 1' }), null, 'a failure is no refusal');
+  assert.equal(X.blockOf(call), 'Permission for this action has been denied. Reason: not asked for.', 'a refusal the transcript marks as auto mode shows its own words');
+  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'Exit code 1' }), null, 'an ordinary failure is not a refusal');
   const blocked = (it) => !!X.blockOf(it);
   const calls = [{ id: 'a', name: 'Bash', state: 'error', result: 'Exit code 2' }, { ...call, id: 'b' }, { id: 'c', name: 'Bash', state: 'done' }];
   assert.equal(FV.lineWords(calls, { blocked, exitCode: (it) => /Exit code/.test(it.result || '') }).text, 'Ran 2 commands · 1 failed · 1 blocked', 'Focus view\'s line counts it as blocked, after the failures');
@@ -145,14 +143,14 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
   assert.match(PAGE, /entry\.el\.classList\.toggle\('auto-blocked', !!blocked\);/);
 });
 
-test('Focus view\'s line of a run whose command was stopped while it ran says what it tried', () => {
+test('Focus view\'s line for a command stopped while it ran says it tried to run it', () => {
   const words = (calls) => FV.lineWords(calls, {}).text;
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'aborted' }]), 'Tried to run a command · stopped');
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'error', outcome: 'interrupted' }, { id: 'b', name: 'Bash', state: 'done' }]), 'Ran a command · 1 stopped',
-    'with another command that ran, the command ran and the stop is counted');
+    'with another command that finished, the line says Ran and counts the stop');
 });
 
-test('the end of a background subagent the previous session left running has the time that session ended', async () => {
+test('a background subagent the previous session left running ends at the time that session ended', async () => {
   const notice = '<task-notification>\n<task-id>a9f8e7</task-id>\n<tool-use-id>tag1</tool-use-id>\n<status>stopped</status>\n<summary>Background agent "Check save path" didn\'t finish before the previous session ended</summary>\n<note>No completion record was found for it in the previous session.</note>\n</task-notification>';
   const evs = await replay([user(1, 'Check the save path in the background.'),
     said(2, [{ type: 'tool_use', id: 'tag1', name: 'Agent', input: { description: 'Check save path', prompt: 'Read save.js.', run_in_background: true } }], 'tool_use'),
@@ -166,7 +164,7 @@ test('the end of a background subagent the previous session left running has the
   const line = items.find((it) => it.kind === 'notice' && /previous session ended/.test(it.text || ''));
   assert.ok(line, 'its end is a line');
   assert.equal(line.at, Date.parse(at(4)), 'which has that time too');
-  /* Any other task's end keeps the time its notice came. */
+  /* The end of any other task is timed by its notice. */
   const other = view([{ type: 'turnStart', turnId: 't1', at: 1000 }, { type: 'userMessage', text: 'go', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 },
     { type: 'userMessage', synthetic: true, origin: 'task-notification', at: 9000, text: '<task-notification>\n<status>completed</status>\n<summary>Background command "x" completed (exit code 0)</summary>\n</task-notification>' }]);
   assert.equal(other.items.find((it) => it.kind === 'notice').at, 9000);
@@ -180,7 +178,7 @@ test('Focus view keeps the line that a hook blocked a message, so that the messa
   assert.ok(!P.focusHidden(items).has('b1'));
 });
 
-test('a TaskStop is "Stop task", the task and the words of the call that started it; that command says Stopped and the line counts it', () => {
+test('a TaskStop row reads "Stop task" with the task id and the title of the call that started it; that command\'s row says Stopped, and Focus view\'s line counts it', () => {
   const stop = { kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}',
     result: '{"message":"Successfully stopped task: bgslow7 (npm test -- slow)","task_id":"bgslow7","task_type":"local_bash"}' };
   const row = CS.rowOf(stop, { taskTitle: (id) => (id === 'bgslow7' ? 'Run the slow test' : '') });
@@ -197,7 +195,7 @@ test('a TaskStop is "Stop task", the task and the words of the call that started
   assert.match(PAGE, /const fieldsOut = listsOut && !recordsOut \? CSAY\.jsonFields\(result\) : '';/);
 });
 
-test('an MCP call\'s list of records is a table, its columns the keys while they are few, its first rows over a button for the rest', () => {
+test('an MCP call\'s list of records is a table: one column per key while there are few keys, and the first rows with a button for the rest', () => {
   const six = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title: `Note ${i + 1} of the loader work`, state: i % 2 ? 'closed' : 'open' }));
   const t = CS.records(JSON.stringify({ items: six, total: 6 }, null, 2));
   assert.deepEqual([t.name, t.columns, t.count, t.first, t.restKeys, t.others], ['items', ['id', 'title', 'state'], 6, 3, 0, [['total', 6]]]);
@@ -208,14 +206,14 @@ test('an MCP call\'s list of records is a table, its columns the keys while they
   assert.ok(wide.columns.length <= 3 && wide.columns.includes('id') && wide.columns.includes('title') && wide.columns.includes('state'), `the few columns that tell records apart: ${wide.columns}`);
   assert.ok(wide.restKeys > 0 && wide.rows[0].rest.length > 0, 'the other keys are each record\'s fields, counted');
   assert.equal(CS.records('{"version": 3}'), null, 'an object is fields, not a table');
-  assert.equal(CS.records('[1, 2, 3]'), null, 'a list of numbers is no table');
+  assert.equal(CS.records('[1, 2, 3]'), null, 'a list of numbers is not a table');
   assert.equal(CS.records('[{"a": [[1]]}, {"a": [[2]]}]'), null, 'nor one whose values are lists of lists');
   assert.equal(CS.records(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i })))), null, 'nor a short list of more than nine');
   assert.match(PAGE, /const recordsOut = listsOut \? CSAY\.records\(result\) : null;/);
   assert.match(PAGE, /if \(recordsOut\) CSAY\.paintRecords\(entry\.outPre, recordsOut,/);
 });
 
-test('a stopped task\'s id is in the code font, and a wake-up says how long it waits after its name while it runs', () => {
+test('a stopped task\'s id is in the code font, and a running wake-up shows how long it waits after its name', () => {
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}' }).code, 'bgslow7');
   const wake = (state, input) => CS.rowOf({ kind: 'tool', name: 'ScheduleWakeup', state, input: JSON.stringify(input) }).delay;
   assert.equal(wake('running', { delaySeconds: 600, reason: 'r' }), '10m');

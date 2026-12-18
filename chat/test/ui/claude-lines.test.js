@@ -197,7 +197,7 @@ test("a Claude Code conversation's modes are named as Claude Code names them, ea
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
+test("a Claude Code reply's figures: cost to three places below a dollar, the model without claude- or a prefix like global.anthropic., the effort as the engine gives it", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },

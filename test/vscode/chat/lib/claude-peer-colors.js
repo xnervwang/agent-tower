@@ -4,16 +4,17 @@
 
 'use strict';
 /*
- * The colours of the round marks of other conversations' senders on a Claude Code page, for test/vscode/chat/run.js on
- * the stand-in claude program (lib/t3-replies-common.js, the turn of helper/stand-in-turns/claude-peer-colors.js), with
- * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. Three senders
- * speak, the first twice, and a supervisor sends a message: the three marks take the palette's first three colours in
- * the order the senders first speak (chat.css [data-peer-slot]), the first sender's second message the same as its
- * first, the supervisor's message its purple bar; the same after a second reload, and in Dark Modern and Light Modern.
- * Then a long conversation, whose page draws only its latest turns first: the two senders there take the first two
- * colours, the same after another reload, since the machine keeps the order for the conversation; Show older messages
- * brings in the turns before them, where the first of them spoke earlier and another sender too, and the two keep their
- * colours while the earlier one takes the third. The settings and the theme go back as they were.
+ * The colours of the round sender marks on messages from other conversations, on a Claude Code page, for
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js and the turn
+ * helper/stand-in-turns/claude-peer-colors.js), with agentTower.chat.runInBackground off so that a reload draws the
+ * conversation again from its transcript. Three senders speak, the first twice, and a supervisor sends a message: the
+ * three marks take the palette's first three colours in the order the senders first speak (chat.css
+ * [data-peer-slot]), the first sender's second message has the same colour as its first, and the supervisor's message
+ * has its purple bar. All of this holds after a second reload, in Dark Modern and in Light Modern. Then a long
+ * conversation, whose page draws only its latest turns at first: the two senders there take the first two colours and
+ * keep them after another reload, since the machine keeps the order for the conversation. Show older messages brings
+ * in the earlier turns, where one of those two senders and one more sender spoke; the two keep their colours and the
+ * new sender takes the third. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
 const { PEERS } = require('../helper/stand-in-turns/claude-peer-colors');
@@ -21,7 +22,7 @@ const { PEERS } = require('../helper/stand-in-turns/claude-peer-colors');
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
 /* The palette's first three colours, as a canvas paints them. */
 const FIRST_THREE = ['rgb(31, 95, 191)', 'rgb(29, 122, 62)', 'rgb(181, 71, 8)'];
-/* The supervisor's purple bar: the light one in a light theme, the other in any other. */
+/* The supervisor's purple bar, by theme: `light` in a light theme, `dark` in any other. */
 const PURPLE = { dark: 'rgb(192, 132, 252)', light: 'rgb(124, 58, 237)' };
 
 /* In the page: each mark of another conversation's message, in order ({ name, letter, fill, ink }), the bar of the
@@ -89,10 +90,10 @@ async function steps(t, reloaded) {
       for (const [tag, name] of THEMES) {
         await theme(name);
         const r = await until(async () => { const v = await read(); return v && v.theme === tag && v.marks.length === 4 && v.sup ? v : null; }, 30000, 200);
-        check(right(r, tag), `${label}, ${tag}: the three senders' marks take the palette's first three colours in the order they first speak, the first sender's second message the same as its first, a white letter in each, and the supervisor's message its purple bar`, r);
+        check(right(r, tag), `${label}, ${tag}: the three senders' marks take the palette's first three colours in the order they first speak, the first sender's second message has the same colour as its first, each mark holds a white letter, and the supervisor's message has its purple bar`, r);
         if (round === 1) {
           if (tag === 'dark') await shot('claude-peer-colors-01-dark', { features: ['claude-peer-colors'], part: common.EDITOR, expect: 'A Claude Code page: messages from Alpha build, Bravo docs and Charlie tests, each with a round mark at its left holding the white first letter of its name, A on blue, B on green, C on orange, then Alpha build again with the same blue A; a box like the user\'s own with a purple bar and "Sent by Lead planner" under it. Not: two senders with the same colour, or grey marks.' });
-          else await shot('claude-peer-colors-02-light', { features: ['claude-peer-colors'], part: common.EDITOR, expect: 'The same page in a light theme: the marks A on blue, B on green, C on orange and A on blue again, their white letters plain to read; the supervisor\'s box with its purple bar.' });
+          else await shot('claude-peer-colors-02-light', { features: ['claude-peer-colors'], part: common.EDITOR, expect: 'The same page in a light theme: the marks A on blue, B on green, C on orange and A on blue again, their white letters easy to read; the supervisor\'s box with its purple bar.' });
         }
       }
     }
@@ -104,14 +105,14 @@ async function steps(t, reloaded) {
   return c;
 }
 
-/* In the page: presses Show older messages; whether there was one. */
+/* In the page: presses Show older messages. */
 function older() {
   const b = [...document.querySelectorAll('#log button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /Show older messages/.test(x.textContent || '')));
   if (b) b.click();
   return !!b;
 }
 
-/* The long conversation, in a tab of its own, its page found again by its id after each reload. */
+/* Runs the long conversation in a tab of its own, finding its page again by its id after each reload. */
 async function longOne(t, reloaded) {
   const { call, check, until } = t;
   const c = await common.open(t, 'peer-colors-long', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
@@ -137,7 +138,7 @@ async function longOne(t, reloaded) {
       const r = await until(async () => { const v = await read(); return v && v.marks.length >= 2 ? v : null; }, 30000, 200);
       check(late(r), `long conversation, ${label}: only the latest turns show, ${cc} and then ${a}, in the palette's first two colours; ${b} is not drawn yet`, r);
     }
-    /* Show older messages until the turns where the first two senders spoke are in. */
+    /* Presses Show older messages until the turns of the first two senders have come in. */
     let r = null;
     for (let i = 0; i < 8; i++) {
       await c.f.evaluate(older).catch(() => false);

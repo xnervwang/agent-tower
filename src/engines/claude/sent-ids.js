@@ -14,8 +14,8 @@
  * nothing else of having been written here, and a conversation left out of the file would be listed as a background
  * run, hidden and no longer kept from Claude Code's cleanup. An entry is about 55 bytes, so ten thousand conversations
  * make a file of about half a megabyte; a conversation deleted here leaves it (drop()). The windows of one VS Code
- * share the folder, so every change reads the file again and replaces it whole, and a reading is kept while the file
- * keeps its size and modification time.
+ * share the folder, so every change reads the file again and replaces it whole; what was read stays cached while the
+ * file keeps its size and modification time.
  */
 const fs = require('fs');
 const path = require('path');
