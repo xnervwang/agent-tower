@@ -172,7 +172,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     return ids;
   };
   {
-    /* 250 transcripts dated later than now, as a copied folder or a clock set ahead produces: a conversation started
+    /* 250 transcripts dated later than now, as a copied folder or a clock set ahead leaves them: a conversation started
        now still comes into the list at once. */
     const t = setup('ahead');
     const folder = path.join(t.work, 'app');
@@ -201,8 +201,6 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       'all 250 moved transcripts and the one started now are listed');
   }
   {
-    /* A listing that runs out of time answers with what it has read; it reads the rest afterwards and tells the list that
-       it changed, so the next listing has every conversation. */
     const t = setup('later', { listReadMs: 0 });
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });

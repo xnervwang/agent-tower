@@ -814,8 +814,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
     const result = tagOf(text, 'result');
     const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
-    /* One the program tells of, once the conversation is taken up again, as not finished before the previous session
-       ended, ended with that session: at `prior`, the time of the record before the notice. */
+    /* A subagent the program reports, once the conversation is taken up again, as not finished before the previous
+       session ended is given `prior`, the time of the record before the notice, as its end: it ended with that session.
+       */
     const left = prior > 0 && LEFT_RUNNING.test(summary);
     const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(left ? prior : timeOf(r) || lastAt) };
     if (report) ev.summary = report;
@@ -893,7 +894,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
-  /* The input of each WebSearch call by its id, for the query the call asked for (web-search-hits.js webSearchOf()). */
+  /* The input of each WebSearch call by its id (web-search-hits.js webSearchOf()). */
   const searchInputs = new Map();
   /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
      ended }; and those whose result named their task, by the task's id. */
@@ -1364,9 +1365,9 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 async function subagentEvents(file, priced, seen = () => {}) {
   const out = [];
   let lastAt = 0;
-  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()), and the input of each
-     WebSearch call (webSearchOf()). */
+  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
   const tools = new Map();
+  /* WebSearch inputs by call id (webSearchOf()). */
   const searchInputs = new Map();
   for (const r of await subagentRecords(file)) {
     const at = timeOf(r) || lastAt;

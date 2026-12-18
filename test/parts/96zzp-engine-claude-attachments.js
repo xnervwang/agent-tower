@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const sel = C.contentOf('Why?', { files: [{ path: '/w/b.js', name: 'b.js', text: 'x = 1', startLine: 3, endLine: 4 }, { path: '/w/c.js', name: 'c.js', text: 'y', startLine: 7 }] });
     eq(sel.attachments, [{ kind: 'selection', name: 'b.js', path: '/w/b.js', startLine: 3, endLine: 4, text: '/w/b.js:3-4:\n```\nx = 1\n```' },
       { kind: 'selection', name: 'c.js', path: '/w/c.js', startLine: 7, endLine: 7, text: '/w/c.js:7:\n```\ny\n```' }],
-      'lines of a file the words do not name carry the lines they are, and the text that went for them after the words');
+      'lines of a file the words do not name carry the lines they are, and the text sent for them after the words');
   }
 
   /* ---------- live: what the program gets and what the page shows ---------- */

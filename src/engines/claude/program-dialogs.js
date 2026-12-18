@@ -288,7 +288,7 @@ function settled(state, { shown, unconfirmed }, what) {
 const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] || 'Set by a higher-priority configuration' : '');
 
 /*
- * The row of the program's model list `models` that Claude Code's panel uses for model `model`: Default's for '' or
+ * The row of the program's model list `models` that Claude Code's panel uses for `model`: Default's for '' or
  * 'default', else the row whose value is `model` or `model` without its 1M context mark, else the row that resolves to
  * either; undefined when none does.
  */

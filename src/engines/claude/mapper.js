@@ -183,8 +183,8 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
-/* The text an <ide_selection> block `text` sent, without its tags, as Claude Code's panel shows the text that was sent
-   for a selection. */
+/* An <ide_selection> block `text` without its tags, as Claude Code's panel shows the text that was sent for a
+   selection. */
 const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
 
 /*
@@ -296,8 +296,8 @@ function transcriptResultMeta(r) {
 const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
 
 /* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
-   panel reads it: its sources are a list of at least one, each of INPUT_CHANGERS. The program writes only that list
-   there; anything else says no change. */
+   panel reads it: its sources are a non-empty list, and every entry is one of INPUT_CHANGERS. The program writes only
+   that list there; anything else says no change. */
 function inputChangedOf(x) {
   const sources = x !== undefined && x !== null ? Object(x).sources : undefined;
   return Array.isArray(sources) && sources.length > 0 && sources.every((s) => INPUT_CHANGERS.has(s));
@@ -1108,7 +1108,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* The input of each WebSearch call by its id, for the query the call asked for (webSearchOf()). */
+  /* The input of each WebSearch call by its id (webSearchOf()). */
   const searchInputs = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();

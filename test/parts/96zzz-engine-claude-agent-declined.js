@@ -6,7 +6,7 @@
 /*
  * How a Claude Code conversation's subagent ends when its Agent call is declined or cut short: one the user declined,
  * and one stopped by an interruption, ends 'stopped', as the Claude Code panel's agent map counts them; only one whose
- * call failed of itself ends 'failed', the only kind the pill's "N agents failed" counts. While the conversation runs
+ * call itself failed ends 'failed', the only kind the pill's "N agents failed" counts. While the conversation runs
  * (mapper.js) and in a replay of its transcript (history.js). The messages and records are shaped like those of Claude
  * Code 2.1.352, with made-up ids.
  */

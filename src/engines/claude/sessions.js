@@ -1292,8 +1292,7 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
  * process up from a fresh table, else null, having started a run without waiting for it; onTable(fn) hears when a run
  * brought a table, so that a list that said only "a terminal" is read again. parentOf(pid) also answers at once. It
  * gives the parent from a fresh table that has the process (0 for none), undefined while a run that may bring it is
- * under way, and 0 when no run starts because one failed less than WIN_TABLE_MS ago. A process started since the table
- * was read is not in it.
+ * under way, and 0 when no run starts. A process started since the table was read is not in it.
  */
 const WIN_TABLE_MS = 60000;
 const MAX_ANCESTORS = 32;

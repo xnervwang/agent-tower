@@ -151,7 +151,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([declined.response.interrupt, cancelled.response.interrupt, declined.response.message, cancelled.response.message], [true, true, C.DENIED, C.DENIED],
     'a question declined or cancelled on its card gets the answer the Claude Code panel gives, which asks the program to interrupt');
   eq([declined, cancelled].map((r) => (r.evs.filter((e) => e.type === 'turnEnd').pop() || {}).reason), ['endTurn', 'endTurn'],
-    'and a program that goes on after it ends the turn as any other, with no Interrupted row of the conversation\'s own');
+    'and a program that goes on after the denial ends the turn normally, with no Interrupted row added');
   /* The question's row of a page drawn from a turn's events: what it says became of it, and what it ticks. */
   const rowOf = (evs, toolId) => {
     const s = page(evs);

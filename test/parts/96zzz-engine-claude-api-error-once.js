@@ -55,7 +55,7 @@ module.exports = async ({ eq, tmp, root }) => {
     stop_sequence: '', type: 'message', usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: 'text', text: words }] },
   parent_tool_use_id: null, session_id: SID, uuid: `fu-${n}`, timestamp: iso(1), error, is_api_error_message: true, ...(status ? { api_error_status: status } : {}) });
   const stream = (id, event) => ({ type: 'stream_event', event, parent_tool_use_id: null, session_id: SID, uuid: `se-${++n}`, api_message_id: id });
-  /* A reply of the model, streamed and then sent whole: one the program does not mark as a failure. */
+  /* A model reply, streamed and then sent whole, that the program does not mark as a failure. */
   const said = (words, s = 1) => {
     const id = `msg_fake_${++n}`;
     const whole = { type: 'assistant', message: { model: 'claude-fake-1', id, type: 'message', role: 'assistant', content: [{ type: 'text', text: words }] },
@@ -77,7 +77,6 @@ module.exports = async ({ eq, tmp, root }) => {
   const goodResult = (words) => ({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', num_turns: 1, total_cost_usd: 0.01,
     result: words, usage: { input_tokens: 2, output_tokens: 9 }, modelUsage: {}, session_id: SID, uuid: `rs-${++n}` });
 
-  /* A transcript's records. */
   const ID = (k) => `00000000-7777-4777-8777-${String(k).padStart(12, '0')}`;
   const rec = (o) => `${JSON.stringify({ isSidechain: false, userType: 'external', entrypoint: 'sdk-cli', cwd: '/w', sessionId: SID, version: '2.1.352', gitBranch: 'HEAD', ...o })}\n`;
   const typed = (uuid, parent, text, s) => rec({ parentUuid: parent, type: 'user', message: { role: 'user', content: text }, uuid, timestamp: iso(s), permissionMode: 'default', promptSource: 'sdk' });

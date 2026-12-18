@@ -75,8 +75,8 @@ const UNFINISHED_HEADS = Object.freeze([INTERRUPTED_HEAD, '[Request interrupted:
   '[Agent call interrupted: ', '[Tool call did not complete: ', '[Tool call interrupted: ', '[Tool call result not in this copy: ']);
 
 /* Whether the error result `text` of an Agent call says its subagent was stopped rather than that it failed: the user
-   declined the call, or the call did not get to its end (UNFINISHED_HEADS). The Claude Code panel's agent map counts
-   such a subagent stopped, and its pill's "N agents failed" leaves it out. */
+   declined the call, or the call was cut short (UNFINISHED_HEADS). The Claude Code panel's agent map counts such a
+   subagent stopped, and its pill's "N agents failed" leaves it out. */
 function agentStopped(text) {
   const t = String(text || '');
   return t.startsWith(DECLINED_HEAD) || UNFINISHED_HEADS.some((h) => t.startsWith(h));

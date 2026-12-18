@@ -812,13 +812,13 @@ function createEngine(ctx = {}) {
   };
   /*
    * Auto mode is the mode a new conversation starts in while nothing names another, as in Claude Code's panel: the
-   * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation), and
-   * no permissions.defaultMode of Claude Code's settings applies to the folder. The panel's program falls back to auto
-   * mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in manual
-   * mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A program
-   * that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the mode
-   * would not start with it. Nor is one whose row for the conversation's model does not run it (autoOnStart(), and
-   * extras.js autoMode() once the program has answered).
+   * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation),
+   * and no permissions.defaultMode of Claude Code's settings applies to the folder. The panel's program falls back to
+   * auto mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in
+   * manual mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A
+   * program that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the
+   * mode would not start with it. Nor is a program whose row for the conversation's model does not run auto mode
+   * (autoOnStart(), and extras.js autoMode() once the program has answered).
    */
   const autoByDefault = (cwd, channelName) => {
     let s = null;

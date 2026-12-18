@@ -55,7 +55,7 @@ async function heldPart(h) {
     await until(() => evs.some((e) => e.type === 'userMessage' && e.held));
     const ends = await Promise.all([first, second].map((p) => Promise.race([p, wait(12000).then(() => 'timeout')])));
     eq(ends.map((e) => (e && e.type === 'turnEnd' ? e.reason : String(e && e.type || e))), ['endTurn', 'endTurn'],
-      'the turn and the next one, started by a message sent during it, both run to their end');
+      'the turn and the turn its queued message starts both run to their end');
     eq(await until(() => !c.running()), true, 'once both have ended, the process is let go');
     eq([s.said(STOPPED), s.said(KILLED), evs.some((e) => e.type === 'turnEnd' && e.reason === 'error')], [true, false, false],
       'the log gives the channel change as the reason, nothing is killed, and no turn ends in an error');
@@ -155,9 +155,9 @@ async function samePart(h) {
 }
 
 
-/* A command left running in the background ends, and the program starts its own turn for it; the turn's first content
-   comes well after relaunchSettleMs, the wait before a stop: the program has said it started that turn, so the turn
-   runs to its end before the process goes. */
+/* A command left running in the background ends, and the program starts its own turn for it. The turn's first content
+   comes well after relaunchSettleMs (the wait before a stop), but the program has already said it started that turn,
+   so the turn runs to its end before the process goes. */
 async function ownTurnPart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'own', { env: { FAKE_OWN_MS: '1500' } });

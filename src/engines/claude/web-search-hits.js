@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The pages a Claude Code WebSearch call found, for the count at the right of its row and the list that count folds
- * under the row on a Claude Code page (chat/media/claude-search-count.js), as the Claude Code panel's new look lists
- * them. They come from the program's account of the call (tool_use_result while it runs, toolUseResult in a
- * transcript), not from its text: the account's `results` hold a block for each search the call ran, `content` the
- * pages it found ({ title, url }), and after them the words the program wrote about them.
+ * The pages a Claude Code WebSearch call found, for the count at the right of its row and for the list of pages that a
+ * click on the count shows or hides under the row on a Claude Code page (chat/media/claude-search-count.js), as the
+ * Claude Code panel's new look lists them. They come from the program's account of the call (tool_use_result while it
+ * runs, toolUseResult in a transcript), not from its text: the account's `results` hold a block for each search the
+ * call ran, `content` the pages it found ({ title, url }), and after them the words the program wrote about them.
  *
  * No page is listed when none of the account's results is a page, or when its results say a search failed (a string
  * that starts "Web search error"): the row then shows what the call gave the model in its box, as the panel's does. As
@@ -26,10 +26,10 @@
  *   failed   a result not marked an error whose text ends on the program's line for a search that failed,
  *            "Web search error: <code>", after an empty line, with no Links line (failedByWords()); the panel draws
  *            such a call as failed, and the engine marks its toolResult `failed`.
- *   query    the query the account says the call ran, for the page to take the result's first line to name it
- *            (chat/media/claude-web-search.js bodyText): only for a call of the conversation's own, not a subagent's,
- *            where no plugin rewrote the result and the account is one the panel reads as the program ran it (no
- *            mayBeRewritten), at most QUERY_MOST characters; '' for none.
+ *   query    the query the account says the call ran; the page leaves out the result's first line as the program's own
+ *            when that line names this query (chat/media/claude-web-search.js bodyText): only for a call of the
+ *            conversation's own, not a subagent's, where no plugin rewrote the result and the account is one the panel
+ *            reads as the program ran it (no mayBeRewritten), at most QUERY_MOST characters; '' for none.
  *
  * replayedAccount() is the account as the panel has it once it reads the conversation from its transcript: its own
  * history reader keeps the pages unless a plugin rewrote the result, marks them mayBeMasked unless the transcript says
@@ -64,7 +64,6 @@ function hitsOf(meta) {
 const escaped = (q) => q.replace(BIDI, (c) => `\\u${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
 /* The entries of tool_result_meta `entries` (a list, or one entry). */
 const entriesOf = (entries) => [entries].flat().filter(isObject);
-/* The query of the call's input `input`, or undefined. */
 const askedOf = (input) => (isObject(input) ? input.query : undefined);
 
 /* Whether result `text` holds every page of `hits` as the program writes it: each title and address JSON-escaped. */
@@ -96,8 +95,8 @@ function webSearchCount(meta, o = {}) {
    QUERY_MOST. */
 const ranQuery = (meta) => (isObject(meta) && typeof meta.query === 'string' && meta.query.length <= QUERY_MOST ? meta.query : undefined);
 
-/* Whether result `text` of a WebSearch call with input `input` and account `meta` says the search failed, as the
-   program writes it (ERROR_END), once the query is taken out of it, and lists no page (LINKS). */
+/* Whether result `text` of a WebSearch call with input `input` and account `meta` says the search failed: with the
+   query taken out, it ends on the program's error line (ERROR_END) and has no Links line (LINKS). */
 function failedByWords(text, meta, input) {
   if (typeof text !== 'string') return false;
   const q = ranQuery(meta);

@@ -9,7 +9,7 @@
  * suggests something to keep (permission_suggestions) and does not ask to leave that answer out. The question event
  * then carries the grant (src/engines/claude/conversation.js askPermission, mapper.js grantOffer), the page's question
  * item keeps it (chat/src/ui/view-model.js), the host passes the answer on with whatever answers were given so far,
- * even none (chat/src/ui/chat-panel.js answerQuestion), and the program is told what the panel's card tells it: allow,
+ * even none (chat/src/ui/chat-panel.js answerQuestion), and the program gets the answer the panel's card gives: allow,
  * the call's input with the answers (or as it was, with none), and the suggestions as the permission updates, without a
  * switch of mode when rules are suggested and kept where the card says. The program is a stand-in in this process, with
  * made-up ids.
@@ -110,7 +110,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ---------- the stand-in's suggestion: the card's second answer names nothing ---------- */
   {
     const r = await askTurn({ permission_suggestions: UNNAMED }, { action: 'accept', content: picked, always: true });
-    eq(r.grant, {}, 'a question whose request suggests something to keep carries a grant, empty for one that names nothing');
+    eq(r.grant, {}, 'a question whose request suggests a permission carries a grant; the grant is empty when the suggestion names nothing');
     const q = itemOf(r.evs);
     eq(q && q.grant, {}, 'and the page\'s question item keeps it, for the card to draw its second answer');
     eq(r.response, { behavior: 'allow', updatedInput: answered, updatedPermissions: UNNAMED },

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Which calls Focus view keeps on a Claude Code page, as Claude Code's panel keeps them: the panel draws each message
+ * Which calls stay in view in Focus view on a Claude Code page, as in Claude Code's panel: the panel draws each message
  * the program sends (each record of a transcript) as one row, and Focus view keeps a row whole when it holds words of
  * the model's, with each call in it, and folds the rows that hold none. The program sends each block of a model call as
  * a message of its own, so a call stays in view only when a message holds both (src/engines/contract.js toolCall
@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* What a page keeps of them in Focus view. */
   const items = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...replayed], null, undefined).items;
   const tool = (id) => items.find((it) => it.kind === 'tool' && it.toolId === id);
-  eq([tool('toolu_fake_edit').besideWords, tool('toolu_fake_read').besideWords], [true, undefined], 'the page\'s row of a call beside words says so');
+  eq([tool('toolu_fake_edit').besideWords, tool('toolu_fake_read').besideWords], [true, undefined], 'the page\'s row for such a call carries besideWords too');
   const hidden = P.focusHidden(items);
   eq([hidden.has(tool('toolu_fake_edit').id), hidden.has(tool('toolu_fake_read').id)], [false, true],
     'Focus view keeps the edit written beside the model\'s words, card and all, and folds the read in a message of its own');
@@ -90,9 +90,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const one = (o) => !P.focusHidden([{ id: 'x', kind: 'tool', turn: 't', state: 'done', ...o }]).has('x');
   eq([one({ name: 'SendUserFile' }), one({ name: 'SendUserFile', state: 'running' }), one({ name: 'mcp__claude-vscode__suggestSession', state: 'running' })], [true, true, true],
     'a file sent to you and a suggested session stay in view, also while they run');
-  eq([one({ name: 'mcp__easel__chart' }), one({ name: 'mcp__easel__chart', state: 'error' })], [true, false], 'a chart drawn stays, one that failed folds');
+  eq([one({ name: 'mcp__easel__chart' }), one({ name: 'mcp__easel__chart', state: 'error' })], [true, false], 'a drawn chart stays; a failed one folds');
   const findings = { findings: [], display: { written_findings: [] } };
   eq([one({ name: 'ReportFindings', input: JSON.stringify(findings) }), one({ name: 'ReportFindings', input: JSON.stringify({ findings: [] }) }),
     one({ name: 'ReportFindings', state: 'error', input: JSON.stringify(findings) })], [true, false, false], 'reported findings with something to show stay; findings with nothing to show, or a failed report, fold');
-  eq([one({ name: 'Edit' }), one({ name: 'Bash' }), one({ name: 'mcp__tracker__get_issue' })], [false, false, false], 'any other call of its own message folds');
+  eq([one({ name: 'Edit' }), one({ name: 'Bash' }), one({ name: 'mcp__tracker__get_issue' })], [false, false, false], 'any other call in a message of its own folds');
 };

@@ -6,7 +6,7 @@
 /*
  * A Claude Code question (AskUserQuestion) the user cancels or declines on its card (src/engines/claude/conversation.js
  * respondQuestion): the program is answered as Claude Code's own panel answers it, a denial with the panel's words, an
- * interrupt and the user's rejection, and nothing else is sent; how the turn then ends is the program's to say, so a
+ * interrupt and the user's rejection, and nothing else is sent; the program decides how the turn then ends, so a
  * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops there ends
  * it once as stopped. A page redrawn from the transcript shows the turn's end as it was shown while the conversation
  * ran. One question and two; cancelled and declined. The program is a stand-in in this process, with made-up ids.
@@ -70,8 +70,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
   const page = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => Date.parse('2026-12-16T12:00:00.000Z'));
-  /* What a page drawn from `evs` ends the turn with: the reason of its figures (the page adds an Interrupted row for
-     'aborted'), the decision on the question's row, and the words of the replies. */
+  /* What a page drawn from `evs` ends the turn with: the reason on its figures row (the page adds an Interrupted row
+     for 'aborted'), the decision on the question's row, and the words of the replies. */
   const drawn = (evs) => {
     const s = page(evs);
     const figures = s.items.filter((it) => it.kind === 'figures');
@@ -146,7 +146,7 @@ module.exports = async ({ eq, tmp, root }) => {
       const stops = await askTurn(questions, { action }, 'stops');
       eq([goes.response, stops.response], [told, told],
         `${qname}, ${action}: the program gets the panel's answer: a denial in the panel's words, an interrupt, and the user's rejection`);
-      eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: and no interrupt request is sent besides, as the panel sends none`);
+      eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: no separate interrupt request is sent, as the panel sends none`);
       eq([goes.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action), stops.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action)],
         [[action], [action]], `${qname}, ${action}: the question settles as the page answered it`);
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
