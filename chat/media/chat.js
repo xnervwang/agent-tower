@@ -5236,8 +5236,9 @@
   }
   function showOutput(entry, result) {
     const it = entry.item || {};
-    /* A WebSearch's text without the program's first line and its reminder to the model (claude-web-search.js). */
-    if (WS && it.name === 'WebSearch') result = WS.shownText(it, result);
+    /* A WebSearch's text without the program's first line and its reminder to the model (claude-web-search.js; WS is
+       undeclared where a check runs this on its own). */
+    if (typeof WS !== 'undefined' && WS && it.name === 'WebSearch') result = WS.shownText(it, result);
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
@@ -5785,17 +5786,18 @@
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. A folded command's box
        opens whatever it shows (CFD). */
-    /* A WebSearch's box of what it gave the model opens it however much shows, as the panel's does (WS.boxOpens). */
-    const cut = () => (part === 'output' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
-      || !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
+    const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
-    box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
+    /* A WebSearch's box of what it gave the model opens it however much shows, as the panel's does (WS.boxOpens; WS is
+       undeclared where a check runs this on its own). */
+    const opens = () => (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list')) || cut();
+    box.addEventListener('mouseenter', () => { const on = opens(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
       /* A button in the box is its own: the count and Open in editor in the row of a fold (ClaudeOutLines.dock). */
       if (e.target.closest && e.target.closest('button')) return;
-      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
+      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !opens()) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
       /* A folded command's box opens the command itself, as its Open in editor does (CFD). */
@@ -8884,8 +8886,9 @@
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
         /* Nor a WebSearch's, whose query is in its head; its count's sites and its limits go under the head, and one that
-           lists no page opens on what it gave the model, once, as the panel shows it (claude-web-search.js). */
-        if (WS && item.name === 'WebSearch') {
+           lists no page opens on what it gave the model, once, as the panel shows it (claude-web-search.js; WS is
+           undeclared where a check runs this on its own). */
+        if (typeof WS !== 'undefined' && WS && item.name === 'WebSearch') {
           entry.inBox.hidden = true;
           WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
           if (!entry.shownOnce && prompt == null && WS.opensAtOnce(item, { listed, declined: !!declined })) { entry.shownOnce = true; setOpen(entry, true); }

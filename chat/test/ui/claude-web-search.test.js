@@ -255,10 +255,12 @@ test('a search\'s row: no input box, a list or its text from the start, the site
 
 test('the page wires a search\'s row on a Claude Code page, and the page\'s own list of pages is gone', () => {
   assert.match(PAGE, /const WS = AGENT === 'Claude Code' && window\.ClaudeWebSearch \? window\.ClaudeWebSearch : null;/);
-  assert.match(PAGE, /if \(WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
+  assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
-  assert.match(PAGE, /if \(WS && it\.name === 'WebSearch'\) result = WS\.shownText\(it, result\);/, 'the box shows what the search said without its first line');
-  assert.match(PAGE, /\(part === 'output' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\)/, 'its box opens the whole text in an editor');
+  assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && it\.name === 'WebSearch'\) result = WS\.shownText\(it, result\);/, 'the box shows what the search said without its first line');
+  assert.match(PAGE, /const opens = \(\) => \(part === 'output' && typeof WS !== 'undefined' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\) \|\| cut\(\);/,
+    'its box opens the whole text in an editor');
+  assert.match(PAGE, /e\.offsetY > pre\.clientHeight \|\| !opens\(\)\) return;/);
   assert.doesNotMatch(PAGE, /function paintHits\(|function searchHits\(|tool-hits/, 'no list of its own read from the text');
   assert.doesNotMatch(CHAT_SHEET, /\.tool-hits|\.tool-hit\b/);
   assert.ok(at('claude-web-search.css') > at('claude-search-count.css'), 'the sheet after the search list\'s, whose rows it adds to');
