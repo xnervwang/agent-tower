@@ -73,8 +73,13 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are the agents'
-   source ids. */
+   source ids. The New bar's menu, the title bar's filter, Account & usage, the problems and notices above the list and
+   Show Status's lines of the sources (src/views.js) name the agents in this order too, any other source after them in
+   the registry's order. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
+/* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
+const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
 /* Sources whose conversations the chat pages can also open. */
 const CHAT_SOURCES = ['claude-code', 'codex'];
 /* Account & usage links whose dialog the list draws in place: the link's command, and the one that gives the dialog's
@@ -1080,9 +1085,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const can = srcs.filter((x) => (x.create || []).length);
     const chosen = can.find((x) => sourceIds.same(x.id, chosenNew));
     if (chosen) return chosen.id;
-    const rank = (x) => { const i = NEW_ORDER.indexOf(x.id); return i < 0 ? NEW_ORDER.length : i; };
-    const first = can.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])[0];
-    return first ? first[0].id : (srcs[0] || {}).id || '';
+    const first = byAgent(can)[0];
+    return first ? first.id : (srcs[0] || {}).id || '';
   }
 
   async function rename(key, title) {
@@ -1497,10 +1501,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, deleting) : undefined),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
-    const srcs = entries().map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
+    const shown = byAgent(entries());
+    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
       temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
     const accounts = [];
-    for (const e of entries()) {
+    for (const e of shown) {
       const info = accountRaw(e);
       if (info && typeof info === 'object') accounts.push({ id: e.id, label: sources.labelOf(e.source), info: accountOf(info) });
     }
@@ -1508,8 +1513,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return {
       sections, counts: rules.counts(visible), groups: groups.map((g) => ({ id: g.id, name: g.name })), sources: srcs, accounts,
       newSource: newSourceOf(srcs), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
-      problems: entries().map((e) => ({ id: e.id, label: sources.labelOf(e.source), text: (lists.get(e.id) || {}).problem || '' })).filter((p) => p.text),
-      notices: entries().map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
+      problems: shown.map((e) => ({ id: e.id, label: sources.labelOf(e.source), text: (lists.get(e.id) || {}).problem || '' })).filter((p) => p.text),
+      notices: shown.map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       front: look.front, restricted: !!(host.trusted && !host.trusted()), menu: menuItems(),
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
       /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
@@ -1802,4 +1807,4 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 }
 
 module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
-  NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };
+  NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

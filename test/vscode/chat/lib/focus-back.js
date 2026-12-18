@@ -10,6 +10,17 @@
  * starts; a listener put after the page's starts one too, which runs after it, and that is what is waited for. Given
  * back also by a click on the log's empty room, as the agents' panels' lists of messages take one, and a click there
  * with the page keeping the focus.
+ *
+ * VS Code puts the focus into a webview in two parts: it focuses the webview's outer frame at once, and 50 ms later,
+ * if it still counts the webview as focused, tells that frame to focus the page in it; nothing else passes the focus
+ * on to the page. The outer frame looks every 250 ms whether it has the focus and tells VS Code when that changed.
+ * With the editor group focused again sooner than that after the Explorer took the focus, the outer frame's word that
+ * it lost the focus can come within those 50 ms: VS Code then no longer counts the webview as focused, does not tell
+ * the outer frame to focus the page, and the outer frame keeps the focus while the page gets none. The page has no part
+ * in it. awayAndBack tells that case by what it leaves, the outer frame with the focus and the page without it, and
+ * focuses the editor group once more, once: the outer frame then has the focus and has said so, so nothing cuts the
+ * second hand-off short. A click on the log's empty room gives the page the focus itself, with no hand-off, so
+ * awayAndBackByLog has none to make good.
  */
 
 /* In the page: counts each time the page has the focus back, once the page's own handling of it has run. Put once. */
@@ -86,17 +97,34 @@ async function awayAndBackByLog({ call, until }, frame) {
   return { left: !!left, clicked: !!spot, back: !!back, ...(await frame.evaluate(where)) };
 }
 
+/* Whether VS Code kept the focus on the outer frame of the webview the page in `frame` is in, without passing it on to
+   the page (above): the outer frame has the focus, the page has none. */
+async function handOffDropped(frame) {
+  const outer = frame.parentFrame();
+  if (!outer) return false;
+  if (await frame.evaluate(() => document.hasFocus()).catch(() => true)) return false;
+  return !!(await outer.evaluate(() => document.hasFocus()).catch(() => false));
+}
+
 /* Takes the focus out of the page in `frame` and gives it back: { left, back, at, hasFocus }, `left` and `back` saying
-   whether the page lost the focus and had it back, `at` where the focus is once the page's own handling has run. */
+   whether the page lost the focus and had it back, `at` where the focus is once the page's own handling has run. Not
+   back once the wait is over and VS Code having kept the focus on the webview's outer frame (handOffDropped), the
+   editor group is focused a second time, with a note saying so; still not back after that, `back` is false. */
 async function awayAndBack({ call, until }, frame) {
   const exec = (command) => call(`await vscode.commands.executeCommand(${JSON.stringify(command)}); return true;`);
   await frame.evaluate(counter);
   const before = await frame.evaluate(() => window.__focusBacks);
   await exec('workbench.view.explorer');
   const left = await until(async () => (!(await frame.evaluate(() => document.hasFocus())) ? true : null), 5000, 100);
+  const backed = async () => ((await frame.evaluate(() => window.__focusBacks)) > before ? true : null);
   await exec('workbench.action.focusActiveEditorGroup');
-  const back = await until(async () => ((await frame.evaluate(() => window.__focusBacks)) > before ? true : null), 5000, 100);
+  let back = await until(backed, 5000, 100);
+  if (!back && (await handOffDropped(frame))) {
+    console.log("  note  focus back: VS Code kept the focus on the webview's outer frame and did not pass it on to the page; the editor group is focused once more");
+    await exec('workbench.action.focusActiveEditorGroup');
+    back = await until(backed, 5000, 100);
+  }
   return { left: !!left, back: !!back, ...(await frame.evaluate(where)) };
 }
 
-module.exports = { awayAndBack, awayAndBackByLog, clickLog, blankOfLog, where, counter };
+module.exports = { awayAndBack, awayAndBackByLog, clickLog, blankOfLog, where, counter, handOffDropped };
