@@ -34,12 +34,12 @@
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
  * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
  * runs only that conversation. A conversation that has had no message, and was never handed one, is closed at once when
- * the last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and one opened again
- * starts as a new conversation under the same id, as after the idle close. The host uses the `pending` list alone to check for work: Claude Code starts MCP
- * servers on stdio at startup, and counting them would keep the conversation open forever because their input closes
- * only when Claude Code ends. With no runner and no window for idleHostMs the host exits; stop() stops each turn that
- * runs and the commands each conversation left running in the background, waits a few seconds for them to end, and
- * then closes everything at once.
+ * the last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens
+ * it again has its engine open it as after the idle close. The host uses the `pending` list alone to check for work:
+ * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
+ * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
+ * stop() stops each turn that runs and the commands each conversation left running in the background, waits a few
+ * seconds for them to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
