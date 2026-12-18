@@ -514,6 +514,11 @@ const NEEDS = {
   'claude-output-style-menu': [],
   'model-name-steady': [],
   'cx-composer-steady': [],
+  'corpus-windows': [],
+  'corpus-list-time': ['corpus-windows'],
+  'corpus-empty-rows': ['corpus-windows'],
+  'corpus-switch': [],
+  'corpus-closed-carry': ['corpus-switch'],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
