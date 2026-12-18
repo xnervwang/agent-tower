@@ -426,6 +426,8 @@ const STYLES = Object.freeze([
      ring, and the second line of a row in the agent map, after chat.css, claude-row-look.css, claude-footer-marks.css and
      agent-map-detail.css, whose rules for them it replaces. */
   ['media', 'claude-sub-rows.css'],
+  /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
+  ['media', 'page-shown.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

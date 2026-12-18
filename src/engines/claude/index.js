@@ -1252,6 +1252,8 @@ function createEngine(ctx = {}) {
         const row = { id: s.id, title: s.title, cwd: cwd || rowFolder(t, s), createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
+        /* Its first prompt, when the title is a rename or Claude Code's: the history list's search finds it by that too. */
+        if (s.prompt) row.prompt = s.prompt;
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
         if (s.branch) row.branch = s.branch;
         if (worktree) row.worktree = worktree;

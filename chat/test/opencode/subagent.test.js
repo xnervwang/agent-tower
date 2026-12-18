@@ -212,6 +212,8 @@ test('2.x: a retry OpenCode schedules becomes a retry event, cleared when the ne
   assert.equal(retries[0].attempt, 2);
   assert.equal(retries[0].error.kind, 'unavailable');
   assert.match(retries[0].error.message, /overloaded/);
+  assert.equal(retries[0].reason, 'serverError', 'its status of 503 is a server\'s failure, as the Claude Code panel names it');
+  assert.equal('cause' in retries[0], false);
   assert.ok(retries[0].waitMs >= 0);
   assert.equal(retries[1].attempt, 0);
   const at = (i) => types(events).indexOf(i);
@@ -221,6 +223,7 @@ test('2.x: a retry OpenCode schedules becomes a retry event, cleared when the ne
   for (const ev of events.slice(0, events.indexOf(retries[0]) + 1)) st = vm.reduce(st, ev, 10);
   assert.equal(st.retry.attempt, 2);
   assert.match(st.retry.error, /Model unavailable: The fake upstream is overloaded/);
+  assert.equal(st.retry.reason, 'serverError');
   st = vm.reduce(st, retries[1], 11);
   assert.equal(st.retry, null);
 });
