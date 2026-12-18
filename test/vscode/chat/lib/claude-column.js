@@ -13,7 +13,7 @@
  * and 1920 pixels wide (the chat's editor group a share of the editor area for the narrow ones, the window zoomed out
  * for the wide ones). At each width the log's column, your message, the Edit's box, the reply and the pinned message
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
- * and the scrollbar from the right, as Claude Code Plus keeps beside the panel's; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
+ * and the scrollbar from the right; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
  * theme at every width and in a light and a high contrast theme at two, the pinned message's words in the page's strong
  * ink, as the panel writes a message, with no drop shadow, the page's background over the strip above it and beside it,
  * a 12px fade under it (none in a high contrast theme) and, in a high contrast theme, its arrow 24px square framed 1px

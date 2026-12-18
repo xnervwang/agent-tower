@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Four things of a Claude Code page's rows, each as Claude Code Plus or the Claude Code panel's new look has it:
+ * Four things of a Claude Code page's rows:
  *   - the time line of a reply's row and of a call's: its parts in one inline box (media/chat.js metaRow, .stamp), in the
  *     stamp's type and 1.5 of it per line, on the baseline of a line of the row's words, 0.7 of its type clear of the
  *     words after it, a reply's first on its first line in any width (media/claude-time-line.css);
@@ -57,7 +57,7 @@ test('metaRow puts the time in a stamp of its own only when asked to on a Claude
   assert.match(place, /const line = host\.stamp \|\| host\.meta;\s*if \(entry\.el\.parentElement !== line\) line\.appendChild\(entry\.el\);/);
 });
 
-test('claude-time-line.css lays the stamp out as Claude Code Plus writes it, after chat.css, on a Claude Code page', () => {
+test('claude-time-line.css lays the stamp out, after chat.css, on a Claude Code page', () => {
   assert.ok(at('claude-time-line.css') > at('chat.css'), 'after chat.css');
   const CC = 'body[data-agent="Claude Code"]';
   const reply = `${CC} .msg.reply.tl > .meta`;

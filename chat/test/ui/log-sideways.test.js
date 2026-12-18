@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The log of a Claude Code or OpenCode page never scrolls sideways, as the Claude Code panel's message list does not,
- * so no scrollbar under it takes its height; and a row's time line, which Claude Code Plus writes with the figures of
+ * so no scrollbar under it takes its height; and a row's time line, written with the figures of
  * each call, wraps between its parts in a narrow log on every agent's page rather than run past the column.
  */
 const test = require('node:test');
@@ -29,7 +29,7 @@ test("a Claude Code or OpenCode page's log hides what would run past its sides, 
 
 test("a row's time line wraps between its time, its delay and its figures, each part whole, on every agent's page", () => {
   assert.match(rule(CSS, '.meta > .call-figures'), /white-space: normal;\n\s*overflow-wrap: anywhere;/, 'it may wrap, a part longer than the line breaking');
-  assert.match(rule(CSS, '.meta > .call-figures > :is(.fig, .dur)'), /display: inline-block;\n\s*max-width: 100%;/, 'between its parts, as Claude Code Plus keeps "opus-5-5" whole');
+  assert.match(rule(CSS, '.meta > .call-figures > :is(.fig, .dur)'), /display: inline-block;\n\s*max-width: 100%;/, 'between its parts, "opus-5-5" kept whole');
   const own = rule(CSS, '.call-figures');
   assert.match(own, /white-space: nowrap;/, 'outside a row\'s time line (a thinking row has its own wrapping) it keeps to one line');
   assert.ok(CSS.indexOf('\n.meta > .call-figures {') > CSS.indexOf('\n.call-figures {'), 'and the time line\'s rule comes after it');

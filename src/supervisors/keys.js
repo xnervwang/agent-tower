@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How the supervisors table (src/supervisors/table.js) and the relay (src/supervisors/relay.js) name a conversation, a
- * managed one and a supervisor alike, as Claude Code Plus's src/steward-keys.js does. A Claude Code conversation is its session id in lower case, as every build has written it; a
+ * managed one and a supervisor alike. A Claude Code conversation is its session id in lower case, as every build has written it; a
  * conversation of another agent that registers with Agent Tower is `<source id>:<session id>`, the session id unchanged,
  * since OpenCode's ids are case sensitive. hooks/steward_table.py checks keys with the same pattern.
  *

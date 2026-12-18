@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Messages between conversations through Agent Tower's own core (its src/messages.js), with this extension's source and
- * stand-ins for Claude Code Plus and Codex Plus registered as Agent Tower docs/protocol.md describes them: the Claude
+ * stand-ins for Claude Code and Codex sources registered as Agent Tower docs/protocol.md describes them: the Claude
  * Code one has its SendMessage channel as well as Agent Tower's, the Codex one only Agent Tower's. Each pair of agents
  * that includes this one is tried in both directions. A message sent from this extension's side goes through the
  * plugin's real message-tool.py.
@@ -104,16 +104,16 @@ async function machine(t, { bypass = false } = {}) {
       draft: async (id, text) => { drafts.push({ id, text }); return { outcome: 'drafted' }; },
     },
   });
-  const cc = standIn('claude-code', 'Claude Code Plus', [{ id: SEND, send: true, receive: true, reach: 'machine' }]);
-  const codex = standIn('codex', 'Codex Plus', []);
+  const cc = standIn('claude-code', 'Claude Code', [{ id: SEND, send: true, receive: true, reach: 'machine' }]);
+  const codex = standIn('codex', 'Codex', []);
   const sources = { 'opencode-plus': oc.source, 'claude-code': cc.source, codex: codex.source };
   /* The members of Agent Tower's registry (src/sources.js) that src/messages.js reads. */
   const registry = { get: (id) => sources[id] || null, entry: (id) => (sources[id] ? { id, source: sources[id] } : null) };
   let rows = [];
   const index = async () => {
     const own = (await oc.source.listConversations()).map((c) => ({ sourceId: 'opencode-plus', label: 'OpenCode', open: true, ...c }));
-    rows = [...own, { sourceId: 'claude-code', sessionId: CC, title: 'Release work', label: 'Claude Code Plus', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 },
-      { sourceId: 'codex', sessionId: CX, title: 'Docs pass', label: 'Codex Plus', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 }];
+    rows = [...own, { sourceId: 'claude-code', sessionId: CC, title: 'Release work', label: 'Claude Code', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 },
+      { sourceId: 'codex', sessionId: CX, title: 'Docs pass', label: 'Codex', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 }];
   };
   await index();
   let n = 0;

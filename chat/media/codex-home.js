@@ -241,7 +241,7 @@
     const m = /^\/([^\s/]*)$/.exec(t.slice(0, at));
     return m ? { start: 0, end: at, query: m[1] } : null;
   }
-  /* The information button's box on the home page, where no conversation is started yet, in Claude Code Plus's words. */
+  /* The information button's box on the home page, where no conversation is started yet. */
   const INFO_ROWS = Object.freeze([Object.freeze({ label: 'Session', value: 'no session id yet' })]);
   /* The information and chime buttons' names, and the box's place and its copied value, as on a conversation's page
      (media/composer.js INFO_TITLE, chimeTitle, infoPlace and INFO_COPIED_MS, which this page does not load). */

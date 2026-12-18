@@ -9,7 +9,7 @@
  * the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did; widthTo()
  * follows a page that is built again while it lays it out, starts from a share it is given, lays out with a step's own
  * layout and gives back the share that left the width; laidOut() reads the width a step's own layout leaves only once
- * it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*, Codex Plus's steps): every one that
+ * it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that
  * opens a conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout
  * as soon as it differs from the width before, as soon as it is near the share the group was given, or after a sleep.
  */

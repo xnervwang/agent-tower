@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The cost on the time line of a Claude Code call row, as Claude Code Plus writes it there: the conversation's cost so
+ * The cost on the time line of a Claude Code call row: the conversation's cost so
  * far while the call's reply is the newest. The program's count read as a request of the turn is answered becomes a
  * usage event with only a cost (src/engines/claude/mapper.js costReport(), conversation.js readCost()), which the
  * result's usage then leaves out; and the chat page puts it, and the turn's own cost when the turn ends at the calls,

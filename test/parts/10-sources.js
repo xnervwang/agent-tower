@@ -5,7 +5,6 @@
 'use strict';
 /*
  * src/sources.js: what a source must have to register, how its members are read, and which conversation is in front.
- * Adapted from the "source registry" checks in vscode-claude-code-plus' test/check.js.
  */
 const path = require('path');
 

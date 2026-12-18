@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The information box's rows (src/host/info-rows.js), the six Claude Code Plus's box has: Session, Process, Project,
+ * The information box's rows (src/host/info-rows.js), six of them: Session, Process, Project,
  * Transcripts, On disk and Token mode, a row with nothing to say left out. An OpenCode conversation's box also has a
- * Version row after Process, as OpenCode Agent Plus's box named the OpenCode running.
+ * Version row after Process, naming the OpenCode running.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
