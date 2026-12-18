@@ -1704,4 +1704,6 @@
 ,{ "id": "stop-codex-relaunch", "what": "A Codex conversation whose channel changes how it starts Codex while a command it left running goes on in a background terminal stays in the app-server started before, the command not stopped, and goes on in one started as the settings now say once the command has ended; with nothing running it moves at once",
   "steps": ["stop-codex-relaunch"], "looks": ["stop-codex-relaunch-01-after"], "settings": ["agentTower.chat.codex.channels"],
   "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "claude-peer-colors", "what": "The round marks of other conversations' senders: the first letter of the sender's name in white on a colour of a fixed palette, taken in turn by each sender in the order it first speaks in the conversation, the same sender always the same colour; a supervisor's message keeps its purple; after the window reloads the conversation drawn again from its transcript, and after a second reload, the same; in a dark and a light theme",
+  "steps": ["claude-peer-colors"], "looks": ["claude-peer-colors-01-dark", "claude-peer-colors-02-light"], "settings": ["agentTower.chat.claude.channels", "agentTower.chat.runInBackground"], "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

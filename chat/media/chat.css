@@ -885,6 +885,20 @@ body.vscode-high-contrast-light .msg.user.peer, body.vscode-high-contrast-light 
 /* The theme has no chart colours for these two. */
 [data-peer-color="pink"] { --peer-bar: var(--vscode-terminal-ansiBrightMagenta, var(--vscode-descriptionForeground)); }
 [data-peer-color="cyan"] { --peer-bar: var(--vscode-terminal-ansiCyan, var(--vscode-descriptionForeground)); }
+/* The colours another conversation's senders take in turn in a conversation (chat.js slotOf), after the title colours
+   so that they are the ones drawn: each dark enough that the white letter in a sender's round mark is at least 4.5 times
+   as bright as it, in every theme. A supervisor's purple (peer-sup) is none of them. */
+[data-peer-slot="0"] { --peer-bar: #1f5fbf; }
+[data-peer-slot="1"] { --peer-bar: #1d7a3e; }
+[data-peer-slot="2"] { --peer-bar: #b54708; }
+[data-peer-slot="3"] { --peer-bar: #0e7490; }
+[data-peer-slot="4"] { --peer-bar: #b3176b; }
+[data-peer-slot="5"] { --peer-bar: #b42318; }
+[data-peer-slot="6"] { --peer-bar: #8a5a00; }
+[data-peer-slot="7"] { --peer-bar: #475467; }
+#log .msg.user.peer[data-peer-slot] > .peer-mark {
+  color: #fff;
+}
 .msg.user.peer.peer-sup, .chip.chip-peer.peer-sup, #pinned.peer.peer-sup {
   --peer-bar: #c084fc;
 }

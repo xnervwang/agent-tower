@@ -7,7 +7,8 @@
  * The parts of a chat page's saved state that are about its conversation: the list of the user's messages left open
  * (outline), the subagent filter (hideSubagents, subagentView), the folded permission requests (foldedRequests), the
  * bookmarks, the plans Implement this plan? was answered for (planAnswered), and the comments on the plans of open plan
- * requests as the panel last gave them (planNotes, which a page loaded again with the window gives back). A tab shows one conversation, but the
+ * requests as the panel last gave them (planNotes, which a page loaded again with the window gives back), and the senders
+ * of other conversations' messages in the order their marks were given colours (peerOrder). A tab shows one conversation, but the
  * sidebar shows one at a time in one webview view, and VS Code keeps one saved state for the view, whichever
  * conversation it shows. So each conversation's parts are kept under its id (`views`), and a page reads and writes only
  * those of its own conversation, the one its body names (media/chat.js), as its draft is kept with the conversation it is
@@ -27,7 +28,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ViewState = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const KEYS = Object.freeze(['outline', 'hideSubagents', 'subagentView', 'foldedRequests', 'bookmarks', 'planAnswered', 'planNotes']);
+  const KEYS = Object.freeze(['outline', 'hideSubagents', 'subagentView', 'foldedRequests', 'bookmarks', 'planAnswered', 'planNotes', 'peerOrder']);
   const MAX = 20;
   /* The parts a page of each agent does not keep. */
   const UNKEPT = Object.freeze({ Codex: Object.freeze(['outline']) });

@@ -119,6 +119,12 @@ async function steps(t, reloaded) {
     await toggle();
     const folded = await when((r) => r.focus && placed(r, ASK).mine.length === 1 && placed(r, ASK).notices.length === 1, 10000);
     check(!!folded, 'with Focus view on, your message and the notice still show in the turn', placed(await read(), ASK));
+    /* As the Claude Code panel draws it: the calls before the messages and the call after them each folded into a line
+       of their own, the messages between them. */
+    const shape = async () => { const r = await read(); const rows = r ? r.rows : []; const at = rows.findIndex((x) => x.k === 'user' && x.text.includes(ASK));
+      return at < 0 ? [] : rows.slice(at).map((x) => (x.text.includes(MINE) ? 'mine' : x.text.includes(NOTICE_WORDS) ? 'notice' : x.k)); };
+    const runs = await until(async () => { const k = await shape(); return JSON.stringify(k.slice(0, 6)) === JSON.stringify(['user', 'line', 'mine', 'notice', 'line', 'reply']) ? k : null; }, 10000, 200);
+    check(!!runs, 'with Focus view on, the two commands before the messages fold into one line, the messages come after it, and the command after them into a line of its own before the reply', runs || await shape());
     await toggle();
     await when((r) => !r.focus, 10000);
 

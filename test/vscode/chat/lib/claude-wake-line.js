@@ -38,7 +38,7 @@ function readLines() {
     return { kind: r.dataset.line || '', label: (r.querySelector('.line-label') || {}).textContent || '', preview: pv ? pv.textContent : '',
       cut: !!words && words.scrollWidth > words.clientWidth + 1, height: head ? head.getBoundingClientRect().height : 0, rowHeight: rect.height,
       inColumn: rect.left >= lr.left - 1 && rect.right <= lr.right + 1, fill: getComputedStyle(r).backgroundColor, headFill: head ? getComputedStyle(head).backgroundColor : '',
-      boxShown: shown(box), open: r.classList.contains('line-open'), expanded: head ? head.getAttribute('aria-expanded') : '',
+      boxShown: shown(box), open: r.classList.contains('line-open'), tip: head ? head.title : '', expanded: head ? head.getAttribute('aria-expanded') : '',
       words: bubble && shown(bubble) ? bubble.innerText : '', selectable: bubble ? getComputedStyle(bubble).userSelect !== 'none' : false };
   });
   const sys = [...document.querySelectorAll('#log details.aside.sys-line, #log details.aside.tower-notice')].filter(shown).map((d) => ({ tower: d.classList.contains('tower-notice'),
@@ -116,6 +116,9 @@ async function steps(t, reloaded) {
       check(!!long && long.label === 'Scheduled wake-up' && long.cut && long.rowHeight <= r.lineHeight * 1.3 && long.inColumn && clear(long.fill) && clear(long.headFill) && !long.boxShown && long.expanded === 'false',
         `${tag}: a long wake-up prompt is one line as tall as a line of the reply (${r ? r.lineHeight : '?'}px), in the column, "Scheduled wake-up" and its first words cut with an ellipsis, with no box`, r && { long, lineHeight: r.lineHeight });
       check(!!short && !short.cut, `${tag}: a short wake-up prompt is not cut`, short || all);
+      const cron = wakes.find((x) => x.preview === LINES.cron);
+      check(!!cron && cron.label === 'Scheduled wake-up' && /^Scheduled task started/.test(cron.tip) && !cron.boxShown,
+        `${tag}: a CronCreate task's prompt that fired is such a line too, what fired it in its hover`, cron || wakes);
       check(!!peer && peer.label === `Message from ${LINES.peerName}` && peer.preview === LINES.peer && !peer.boxShown,
         `${tag}: another conversation's message is the line "Message from ${LINES.peerName}: …" with no box`, peer || all);
       check(!!r && r.sys.some((x) => x.tower && /Agent Tower/.test(x.label) && /"Release notes" finished its turn/.test(x.label)) && !r.peers.some((p) => /Agent Tower/.test(p)) && !all.some((x) => /Agent Tower/.test(x.label)),

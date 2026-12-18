@@ -822,6 +822,11 @@
 
   /* The title colours Agent Tower's list may give a conversation. */
   const SENDER_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
+  /* The colours a sender's round mark takes in turn (chat.css [data-peer-slot]), and the key that tells one sender of
+     a conversation from another: its conversation, else what it is and its name. */
+  const PEER_SLOTS = 8;
+  const peerKey = (s) => (s && s.sessionId ? `${s.sourceId || ''}:${String(s.sessionId).toLowerCase()}`
+    : `${(s && s.kind) || 'peer'}:${String((s && s.title) || '').replace(/\s+/g, ' ').trim().toLowerCase()}`);
   /* The label on a message from another conversation, in `lang` (chosen as for the supervisor's badge): `pre` and
      `post` go on either side of `name`, the sender's title; `full` is the whole label. With `supervisor` set, the
      label says the message is not the user's. */
@@ -2756,7 +2761,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -7890,6 +7895,29 @@
     node.classList.toggle('peer-sup', sup);
     const color = sup ? '' : colorOf(s);
     if (color) node.dataset.peerColor = color; else delete node.dataset.peerColor;
+    if (sup) delete node.dataset.peerSlot; else node.dataset.peerSlot = String(slotOf(s));
+  }
+  /* The colour of sender `s`'s mark in this conversation: the next of the palette's PEER_SLOTS for each sender in the
+     order its mark is first drawn, which is the order the senders first speak in the conversation as it is drawn, and
+     kept with the conversation (ViewState peerOrder), so that a sender keeps its colour when the page is drawn again,
+     with only the latest turns or with the earlier ones put in above. A supervisor keeps its purple (markSender). */
+  let peerOrder = null;
+  let peerFor = null;
+  function slotOf(s) {
+    const conv = document.body.dataset.conversation || '';
+    if (peerOrder === null || peerFor !== conv) {
+      const own = window.ViewState ? window.ViewState.own(api.getState(), conv, AGENT) : {};
+      peerOrder = Array.isArray(own.peerOrder) ? own.peerOrder.filter((k) => typeof k === 'string').slice(0, 200) : [];
+      peerFor = conv;
+    }
+    const key = P.peerKey(s);
+    let i = peerOrder.indexOf(key);
+    if (i < 0) {
+      peerOrder.push(key);
+      i = peerOrder.length - 1;
+      if (peerOrder.length <= 200) keep({ peerOrder: peerOrder.slice() });
+    }
+    return i % P.PEER_SLOTS;
   }
   /* A message someone other than the user sent, as one member's message in a group chat: a round mark with the first
      letter of the sender's name in its colour, then above the words the name, what the sender is to this conversation
