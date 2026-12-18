@@ -258,7 +258,17 @@ On Windows, Codex sets up a sandbox before a conversation can create files, edit
 
 **Continue** starts setup that asks Windows for an administrator's approval, unless your administrator requires setup to run without administrator access. If setup with administrator access fails, click **Continue without administrator access** to try again without it.
 
-Until the sandbox is ready, sending a message in a conversation that does not run read-only opens a dialog with `Unable to send message` and `Set up Agent sandbox to continue`. Your text stays in the message box. In a conversation with a read-only sandbox and no network, you can send as usual except while setup runs, when all messages wait. Turns that Agent Tower starts on its own, such as notices, also wait until the sandbox is ready.
+While Codex reports that the sandbox needs its first setup or an update, Agent Tower uses Codex's read-only mode for each Codex conversation on this computer, regardless of the mode you chose. Codex's chat page does the same. Read-only mode uses a read-only sandbox, approvals on request and no network. The approval mode button shows `Ask for approval`, the name Codex's page uses for read-only mode. You can send messages as usual, and turns Agent Tower starts on its own, such as notices, also run read-only.
+
+If you choose a mode from the menu, the button keeps showing `Ask for approval` until the sandbox is ready. After setup succeeds, a conversation that ran read-only switches to the mode you last chose in any conversation. If you haven't chosen one, it stays read-only until you choose a mode from the menu.
+
+In the cases below, Agent Tower holds back your messages and turns it starts on its own, such as notices, as Codex's page does. If you try to send a message, your text stays in the message box and a dialog opens with `Unable to send message` followed by the reason.
+
+| When | The dialog says |
+| --- | --- |
+| Requirements rule out read-only mode, or require automatic review for the conversation's model; the conversation keeps its own mode | `Set up Agent sandbox to continue`, or `Update Agent sandbox to continue` when the sandbox needs an update |
+| Setup is running, in any mode | `Set up Agent sandbox to continue` |
+| The banner says `Couldn’t check Windows setup` and the conversation doesn't run read-only | `Couldn't check Agent sandbox status` |
 
 When setup succeeds, it writes the kind of sandbox to `windows.sandbox` in `config.toml`. Codex reads `config.toml` again without restarting, so other conversations on the same `codex app-server` keep going.
 

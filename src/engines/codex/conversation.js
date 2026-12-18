@@ -194,11 +194,12 @@ function isUpgrade(from, to) {
   const tb = tier(to);
   return !!ta && !!tb && TIERS.indexOf(tb) > TIERS.indexOf(ta);
 }
-/* The settings a mode gives, as a policy (policyOf in index.js). */
-const policyOfMode = (m) => {
-  const s = MODE_SETTINGS[m];
-  return s ? { approvalPolicy: s.approvalPolicy, sandbox: { ...PROFILE_SANDBOX[s.permissions] }, approvalsReviewer: s.approvalsReviewer, profile: s.permissions } : null;
-};
+/* Settings as Codex's panel sends them ({ permissions, approvalPolicy, approvalsReviewer }), as a policy (policyOf in
+   index.js); and the settings a mode gives, so. */
+const policyOfSettings = (s) => (s ? { approvalPolicy: s.approvalPolicy, sandbox: { ...PROFILE_SANDBOX[s.permissions] }, approvalsReviewer: s.approvalsReviewer, profile: s.permissions } : null);
+const policyOfMode = (m) => policyOfSettings(MODE_SETTINGS[m]);
+/* Codex's Read only mode, as its composer sends it for a turn while the Windows sandbox is not set up. */
+const SANDBOX_READ_ONLY = Object.freeze({ permissions: ':read-only', approvalPolicy: 'on-request', approvalsReviewer: 'user' });
 /* Codex's modes (permission-picks.js agentModeOf) as the modes here: its read-only, default and granular modes are
    Ask for approval, as Codex's menu names them. */
 const TOWER_MODE = Object.freeze({ 'read-only': 'ask', auto: 'ask', granular: 'ask', 'guardian-approvals': 'auto-review', 'full-access': 'full-access', custom: 'custom' });
@@ -463,15 +464,33 @@ function createConversation(opts) {
   let picks = null;
   const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
   /*
+   * Read only while Codex's Windows sandbox is not set up or must be updated, which windows-sandbox.js says with
+   * _sandboxReadOnly (sandboxWants): Codex's composer then has a conversation on this computer run in its Read only
+   * mode, whatever mode it is in, the mode's button naming it Ask for approval as for Codex's other asking modes, and
+   * each turn carries Read only's settings, so that its messages go. Not where the requirements leave Read only out or
+   * make the model run with automatic review: the conversation then keeps its mode, and windows-sandbox.js keeps its
+   * messages back. Codex keeps a turn's settings for the turns after it, so a conversation that ran so is in Read only
+   * from then on (sandboxLeft), and once the sandbox is set up the mode picked last on this machine stands in for that
+   * (keptOver), as Codex's composer gives the mode picked last in place of a thread's Read only.
+   */
+  let sandboxWants = false;
+  let sandboxLeft = false;
+  const sandboxReadOnly = (menu = menuNow()) => sandboxWants && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
+  const readOnlyNow = () => !!policy && permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user',
+    sandbox: policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null }) === 'read-only';
+  /*
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
    * conversation's that the menu lets it be in, with no automatic review required; not Full access over a workspace
    * sandbox given without a profile; and not where both are among ASKING_MODES, which Codex's composer leaves as the
-   * conversation has it. The next turn then carries its settings (turnStart). '' otherwise.
+   * conversation has it. A conversation in Read only since its turns ran so while the Windows sandbox was not set up
+   * (sandboxLeft) takes it whatever it is. The next turn then carries its settings (turnStart). '' otherwise.
    */
   function keptOver(menu) {
     const kept = typeof opts.keptMode === 'function' ? String(opts.keptMode() || '') : '';
-    if (!menu || menu.required || !mode || !MODE_SETTINGS[kept] || kept === mode || !menu.modes.includes(kept)) return '';
+    if (!MODE_SETTINGS[kept] || (menu && (menu.required || !menu.modes.includes(kept)))) return '';
+    if (sandboxLeft && readOnlyNow()) return kept;
+    if (!menu || !mode || kept === mode) return '';
     if (ASKING_MODES.has(kept) && ASKING_MODES.has(mode)) return '';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return '';
@@ -485,9 +504,10 @@ function createConversation(opts) {
      picked last on this machine where it stands in (keptOver); and Custom for a mode of Ask for approval's where the
      requirements leave Ask for approval out. */
   function modeNow() {
+    const menu = menuNow();
+    if (sandboxReadOnly(menu)) return menu && !menu.defaultOk ? 'custom' : 'ask';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
-    const menu = menuNow();
     const m = keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
@@ -1195,9 +1215,11 @@ function createConversation(opts) {
     /* The mode picked last on this machine, where it stands in for the conversation's own (keptOver), goes with the
        turn, as Codex's composer sends it; the conversation is in it from then on. */
     const menu = menuNow();
-    const kept = keptOver(menu);
+    /* Read only's settings while the Windows sandbox is not set up (sandboxReadOnly), in place of any mode's. */
+    const readOnly = sandboxReadOnly(menu);
+    const kept = readOnly ? '' : keptOver(menu);
     const params = { threadId: id, input, ...(model && !(plan && collab === 'plan') ? { model } : {}), ...(effort && !(plan && collab === 'plan') ? { effort } : {}),
-      ...(turnSettings || {}), ...(kept ? settingsOf(kept, menu) : {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
+      ...(turnSettings || {}), ...(readOnly ? SANDBOX_READ_ONLY : kept ? settingsOf(kept, menu) : {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -1237,7 +1259,8 @@ function createConversation(opts) {
       }
       starting--;
       persisted = true;
-      if (kept && keptOver(menuNow()) === kept) { policy = policyOfMode(kept); mode = kept; if (kept !== 'ask') nudgeOpen = false; }
+      if (readOnly) { policy = policyOfSettings(SANDBOX_READ_ONLY); mode = modeOf(policy); sandboxLeft = true; }
+      else if (kept && keptOver(menuNow()) === kept) { policy = policyOfMode(kept); mode = kept; sandboxLeft = false; if (kept !== 'ask') nudgeOpen = false; }
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
       if (started) lastStart = { id: started, input, more };
@@ -2257,6 +2280,7 @@ function createConversation(opts) {
     if (!settingsKept) turnSettings = { ...want };
     policy = target;
     mode = m;
+    sandboxLeft = false;
     if (m !== 'ask') nudgeOpen = false;
     return true;
   }
@@ -2277,6 +2301,7 @@ function createConversation(opts) {
     }
     policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
     mode = modeOf(policy);
+    sandboxLeft = false;
     return true;
   }
 
@@ -2300,6 +2325,7 @@ function createConversation(opts) {
     }
     policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
     mode = modeOf(policy);
+    sandboxLeft = false;
     turnSettings = null;
     if (mode !== 'ask') nudgeOpen = false;
     return true;
@@ -2414,6 +2440,7 @@ function createConversation(opts) {
        Full access or in settings or a profile of its own, whoever reviews approvals; null
        while Codex has reported no settings. */
     runsUnasked() {
+      if (sandboxReadOnly()) return false;
       if (!policy) return null;
       const full = (policy.sandbox && policy.sandbox.type === 'dangerFullAccess') || policy.profile === ':danger-full-access';
       return policy.approvalPolicy === 'never' && !!full;
@@ -2422,8 +2449,10 @@ function createConversation(opts) {
        A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
     hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
-       profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
+       profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. Read
+       only's while the Windows sandbox is not set up (sandboxReadOnly). */
     policy() {
+      if (sandboxReadOnly()) return policyOfSettings(SANDBOX_READ_ONLY);
       return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox ? { ...policy.sandbox } : null, approvalsReviewer: policy.approvalsReviewer || 'user',
         ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
@@ -2498,6 +2527,15 @@ function createConversation(opts) {
     _loadPicks: () => loadPicks(),
     /* For the engine (index.js): the mode picked last on this machine changed, which the menu may show (keptOver). */
     _keptModeChanged: () => { if (!disposed) emit({ type: 'options', options: options() }); },
+    /* For windows-sandbox.js: whether the conversation's channel has Codex's Windows sandbox to set up or update now
+       (sandboxReadOnly). The options say the mode again where that changes what its button names. */
+    _sandboxReadOnly: (on) => {
+      const v = on === true;
+      if (disposed || v === sandboxWants) return;
+      const was = modeNow();
+      sandboxWants = v;
+      if (modeNow() !== was) emit({ type: 'options', options: options() });
+    },
     backgroundWork: () => [...left.values()]
       .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) }))
       .concat(family ? family.list() : []).sort((a, b) => a.startedMs - b.startedMs),
