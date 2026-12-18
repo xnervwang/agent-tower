@@ -298,6 +298,12 @@ async function menu(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, 1); return; }
 
+  /* Read with the menu shut once the page has given the log its room under the bottom bar for the bar as it is now
+     (chat.js floatH: the bar's offsetHeight as the log's padding), which it does a moment after the bar changes. */
+  await until(() => chat.evaluate(() => {
+    const log = document.getElementById('log'), bar = document.getElementById('bottom');
+    return log && bar && log.style.paddingBottom === `${bar.offsetHeight}px` ? true : null;
+  }).catch(() => null), 10000);
   const shut = await chat.evaluate(readFloat, 'menu');
   const all = await slash(t, chat, '');
   if (all) checkFloat(check, shut, await chat.evaluate(readFloat, 'menu'), { name: 'the "/" menu', gap: 7, left: true });

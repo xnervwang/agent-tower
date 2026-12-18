@@ -31,6 +31,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { fromNpm } = require(path.join(ROOT, 'test', 'codex-against-latest.js'));
+const { sideLeftAsFound } = require('./editor-room');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'codex-protocol.json'), 'utf8')).codex;
 
 const PROVIDER = 'askstand';
@@ -284,4 +285,6 @@ async function ask(t, model, chat, where, n) {
   check(!!after && !after.broken, `${where}: the turn goes on to the reply to the answer, the card gone from over the message box`, end);
 }
 
-module.exports = { run, startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };
+/* The step opens its second conversation in the secondary side bar: the side bar is left as the step found it, so that
+   the steps after it have the editor area's room (lib/editor-room.js). */
+module.exports = { run: sideLeftAsFound(run), startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };
