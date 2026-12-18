@@ -124,7 +124,7 @@ function rowProblems(s) {
   if (!s.send) { bad.push('no send button'); return bad; }
   const [sx, sy, sw, sh] = s.send;
   const at = sy + sh / 2;
-  /* The part the send button is in (its .send-group, with the mode) is on its line by itself. */
+  /* The send button's part (its .send-group, with the mode) sits on a line of its own. */
   const holds = (p) => p[1] <= sx + SAME && end(p) >= sx + sw - SAME && p[2] <= sy + SAME && p[2] + p[4] >= sy + sh - SAME;
   const others = s.parts.filter((p) => !holds(p));
   const below = others.filter((p) => mid(p) - at > 8).map((p) => p[0]);
@@ -511,7 +511,7 @@ async function run(t) {
       check(!flowOf(s).length, 'nothing overlaps or leaves the page while the request waits and after it is answered', flowOf(s).slice(0, 3));
     });
 
-    // OG5. A thinking row: its head as its words change, and as a click opens and closes it.
+    // OG5. A thinking row: where its head is while its label changes and while a click opens and closes it.
     await part('OG5', async () => {
       await toEnd(a.f);
       await watch(a.f, withParts(thinkNow));

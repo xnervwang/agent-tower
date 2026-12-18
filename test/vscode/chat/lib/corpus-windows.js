@@ -109,9 +109,8 @@ async function run(t) {
   const seen = (id) => rows.find((x) => x.id === id) || { rows: rows.length, id };
   check(!!openRow, 'corpus-windows: window A\'s session list has the conversation open in window B, dimmed as open in another window', openRow || seen(side.open));
   check(!!bgRow, 'corpus-windows: window A\'s list also has the conversation working in the conversation host with no tab, with the working dot', bgRow || seen(side.background));
-  /* Pinned from window B's list, the conversation has its pin there at once. Window A is another project: B opens the
-     folder through a workspace file of its own, and the list keeps pins, groups and colours for each project
-     (src/session-store.js projectOf), so A's row of it has no pin. */
+  /* Window A is another project: B opens the folder through a workspace file of its own, and the list keeps pins,
+     groups and colours for each project (src/session-store.js projectOf), so A's row of it has no pin. */
   if (side.open && side.b) {
     const hb = sessionList.create({ page: side.b.page, call: side.b.call, until, sleep });
     const rowIn = async (h) => ((await h.rows().catch(() => null)) || []).find((x) => x.id === side.open && x.section !== 'closed');

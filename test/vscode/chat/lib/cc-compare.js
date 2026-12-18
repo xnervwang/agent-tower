@@ -79,7 +79,7 @@ const PLACES = Object.freeze({
   wide: { label: 'editor tab, 1200px or more', where: 'tab', width: 0 },
 });
 const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'steer', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
-/* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
+/* The heading of the latest conversations on a new conversation's page, and how long to wait for it. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
 const QUEUED = 'Also update the changelog once the build is done.';
