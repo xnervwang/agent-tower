@@ -5816,9 +5816,6 @@ async function main() {
        a turn, its cards, a sub-agent, a goal, the model popup, attachments, typing, widths, the side bar, the theme and
        the conversations it opens, on the stand-in app-server (lib/cx-jumps.js, lib/jump-watch.js). */
     if (!real && step('cx-jumps')) await require('./lib/cx-jumps').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
-    /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
-       conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). */
-    if (!real && step('cx-jumps-compare')) await jumpsCompare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5828,6 +5825,10 @@ async function main() {
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
        <out>/compare (lib/cx-compare.js). */
     if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
+       conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). After cx-compare: its live cases
+       send turns into the long conversation, which cx-compare pictures as it was written. */
+    if (!real && step('cx-jumps-compare')) await jumpsCompare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
