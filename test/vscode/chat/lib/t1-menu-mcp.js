@@ -22,8 +22,11 @@
  * each, the contents start 16px inside the border at either side, as in the panel's dialogs. The first three keep room
  * for their scroll bar whether or not they scroll; Plugins starts 7px under its title and keeps its tabs at the top.
  * The working folder's row ends 8px below its content, a rule's Remove is 24px high, Memory's chevrons sit 6px from a
- * row's edge and its switch is 32px by 18px, and Add hook is 24.2px high. The channel setting and the tab are put back
- * as they were.
+ * row's edge and its switch is 32px by 18px, and Add hook is 24.2px high. Last, in a second conversation whose program
+ * does not answer mcp_status (profile t1-menu-picks), /mcp says Couldn't load servers: with the program's words and Try
+ * again, with Add server in the title bar and Learn more about MCP, the panel's page on MCP, at the end, as the panel's
+ * dialog has them; Add server opens the form with the focus in its Name box, and its back button goes back to the
+ * failure. The channel setting and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, startsIn, EDITOR } = require('./t1-menu');
@@ -113,7 +116,23 @@ function readForm() {
     transports: transport ? [...transport.options].map((o) => o.textContent) : [],
     footLink: foot && foot.querySelector('.cl-link') ? foot.querySelector('.cl-link').textContent : '',
     footGap: acts && foot ? foot.getBoundingClientRect().top - acts.getBoundingClientRect().bottom : null,
+    nameFocused: !!document.activeElement && document.activeElement.id === 'cl-hook-field-mcp-name',
     dark: document.body.classList.contains('vscode-dark'), wellDark: /\/ 0\.19\)|0\.19\)$/.test(fill) };
+}
+
+/* Runs in the page; reads the MCP servers dialog whose servers could not be read: its failure's words and Try again,
+   Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is open. */
+function readUnread() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
+  if (!box) return { open: false };
+  const failed = box.querySelector('.cl-mcp-failed');
+  const add = box.querySelector('.cl-dialog-head-slot .cl-hook-add');
+  const content = box.querySelector('.cl-dialog-content');
+  const foot = content ? content.lastElementChild : null;
+  const link = foot && foot.classList.contains('cl-hook-foot') ? foot.querySelector('.cl-link') : null;
+  return { open: true, failed: failed ? text(failed.querySelector('span')) : '', retry: !!(failed && failed.querySelector('.cl-mcp-retry')),
+    add: add && add.getClientRects().length ? add.title : '', link: text(link), href: link ? link.getAttribute('href') : '', form: !!box.querySelector('.cl-step-title') };
 }
 
 /* Runs in the page; reads the Customize dialog that is open (Hooks, Permission rules, Memory or Plugins): how far its
@@ -305,6 +324,34 @@ async function run(t) {
       }
       await f.evaluate(() => { const b = document.querySelector('.cl-cover > .cl-dialog-box .cl-dialog-head [aria-label="Close"]'); if (b) b.click(); });
       check(!!await until(async () => !(await f.evaluate(readCustomize)).open || null, 5000, 100), `${cmd}: the close button closes it`, null);
+    }
+
+    // TC6. Servers the program does not list: Couldn't load servers: with Try again, Add server in the title bar and
+    // Learn more about MCP at the end, as the panel's dialog has them.
+    await k.close(id);
+    id = '';
+    const unread = path.join(root, 't1-menu-mcp-unread.jsonl');
+    await k.standIn('Stand-in MCP unread', 't1-menu-picks', unread);
+    const c2 = await k.open();
+    id = c2.id;
+    if (check(!!c2.f, 'a second conversation opens, on a program that does not answer mcp_status', c2.id)) {
+      const g = c2.f;
+      check(!!await until(() => (startsIn(unread).length ? true : null), 30000), 'its stand-in program starts once the page is up', startsIn(unread));
+      await g.fill('#input', '/mcp');
+      await g.press('#input', 'Enter');
+      const failed = await until(async () => { const x = await g.evaluate(readUnread); return x.open && x.failed ? x : null; }, 30000, 300);
+      if (check(!!failed && failed.failed === 'Couldn’t load servers: Unsupported: mcp_status' && failed.retry, '/mcp says Couldn\'t load servers: with the program\'s words, and Try again',
+        failed || await g.evaluate(readUnread))) {
+        check(failed.add === 'Add server', 'Add server is in the title bar beside the failure', failed);
+        check(failed.link === 'Learn more about MCP' && failed.href === 'https://code.claude.com/docs/en/mcp', 'Learn more about MCP, the panel\'s page on MCP, ends the dialog', failed);
+        await g.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
+        const form = await until(async () => { const x = await g.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
+        check(!!form && form.title === 'Add MCP server' && form.nameFocused, 'Add server opens the Add MCP server form with the focus in its Name box', form || await g.evaluate(readForm));
+        await g.locator('.cl-step-back').first().click({ timeout: 5000 });
+        const again = await until(async () => { const x = await g.evaluate(readUnread); return x.open && !x.form && x.failed && x.add ? x : null; }, 5000);
+        check(!!again, 'its back button goes back to the failure, Add server still in the title bar', again || await g.evaluate(readUnread));
+      }
+      await t.page.keyboard.press('Escape');
     }
   } finally {
     if (id) await k.close(id);

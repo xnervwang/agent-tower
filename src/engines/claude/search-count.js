@@ -27,7 +27,12 @@
  * the panel shows that list under the row in place of opening the result (listOf()): the words are then a button that
  * folds it, and `opens` is false. `files` are the text's lines as the program wrote them, a path each, relative to
  * `folder`, the folder the program searched from (the account's cwd).
+ *
+ * A WebSearch's words count the pages it found, "N results", with those pages, `hits`, which they fold under the row
+ * in the same way (web-search-hits.js); they come from the account alone, so a failed call or an account that lists no
+ * page has none.
  */
+const { webSearchCount } = require('./web-search-hits');
 const TIMED_OUT = 'The search stopped before it finished, most likely at its time limit, so these results are incomplete: more matches may exist. Search a more specific path or pattern.';
 const PAGED = String.raw`(limit: \d+(, offset: \d+)?|offset: \d+)`;
 const FOUND_FILES = new RegExp(String.raw`^Found ([1-9]\d*) files?( ${PAGED})?$`);
@@ -114,6 +119,7 @@ function grepCount(text, meta) {
 }
 
 function searchCountOf(tool, text, meta, isError) {
+  if (tool === 'WebSearch') return isError === true ? null : webSearchCount(meta);
   if ((tool !== 'Grep' && tool !== 'Glob') || isError === true || typeof text !== 'string' || !text.trim()) return null;
   return tool === 'Glob' ? globCount(text, meta) : grepCount(text, meta);
 }

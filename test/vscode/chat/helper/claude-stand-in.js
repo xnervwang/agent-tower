@@ -158,8 +158,9 @@ function main() {
   };
 
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
-     program sends them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started it) is sent
-     whole only. */
+     program sends them, and kept in the transcript a record each, the message's id on each and its stop reason on the
+     last, as the program writes them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started
+     it) is sent whole only. */
   const answer = (blocks, stop, parent = null) => {
     const msgId = id('msg');
     const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
@@ -181,7 +182,8 @@ function main() {
     });
     stream({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage });
     stream({ type: 'message_stop' });
-    keep({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: blocks, stop_reason: stop, stop_sequence: null, usage } });
+    blocks.forEach((b, i) => keep({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [b],
+      stop_reason: i === blocks.length - 1 ? stop : null, stop_sequence: null, usage } }));
   };
   /* The result of call `toolId`, as the user message the program sends with it. */
   const result = (toolId, content, toolUseResult) => {
