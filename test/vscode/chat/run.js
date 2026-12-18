@@ -3988,6 +3988,9 @@ async function main() {
        notices set each way, again after a window reload, and a session started while one is open that then ends, on the
        stand-in claude program: opening starts no turn, and an end is told once (lib/claude-old-bg-open.js). */
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
+    /* A long Claude Code conversation shows its last reply soon after it is opened, as Claude Code's panel shows one
+       (lib/claude-long-open.js). */
+    if (!real && step('claude-long-open')) await require('./lib/claude-long-open').run({ page, call, check, shot, until, folder: p.folder, home: p.home, out: OUT });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
