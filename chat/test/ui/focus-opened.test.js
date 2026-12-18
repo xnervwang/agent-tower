@@ -17,7 +17,7 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'
 
 test('the button marks opened calls and says what a click does then', () => {
   assert.match(PAGE, /const opened = view\.focus && focusOpen\.size > 0;[\s\S]{0,200}focusBtn\.classList\.toggle\('opened', opened\);/);
-  assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';/, "in the words of media/focus-view.js");
+  assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';/, "with the wording from media/focus-view.js");
   assert.match(CSS, /#focusBtn\[aria-pressed="true"\]\.opened \.fold-in \{\s*display: none;\s*\}\s*#focusBtn\[aria-pressed="true"\]\.opened \.fold-out \{\s*display: block;\s*\}/);
 });
 

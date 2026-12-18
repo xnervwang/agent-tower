@@ -42,6 +42,14 @@
  *                    waits, a row "Question" with the ringed dot of a row waiting for an answer over its card, as the
  *                    Claude Code panel keeps one
  *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
+ *   cx-tl-live       a turn the stand-in runs live (LIVE): its thinking row open while the model thinks, its summary in
+ *                    sight, folded once it is done, with no seconds after the message beside "Thought for"; a web search
+ *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call's
+ *                    result with no empty band under it; two messages in a row two replies; a link to a file whose
+ *                    icon stays on the line of the file's name at every width; the turn's change card in a side bar's
+ *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
+ *                    files; an answered question's time with no seconds after the message beside its two times; and a
+ *                    conversation opened again from its id whose page is not seen before its rows are drawn
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
@@ -63,6 +71,19 @@ const SP = require('./screen-px');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
+/* The message cx-tl-live sends, which handle() answers with a turn of each kind of row it looks at; its thinking goes
+   on for LIVE_THINK_MS. */
+const LIVE = 'Search the web, then change two files.';
+const LIVE_THINK_MS = 3500;
+const LIVE_SEARCH = 'RFC 4180 CSV format';
+/* The conversation cx-tl-live opens again, whose reading the stand-in answers SLOW_READ_MS late, as Codex takes a while
+   to read a conversation's history: its page has its first frames before its rows come. */
+const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
+const SLOW_READ_MS = 1500;
+const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,3 +1,3 @@', ' # demo-project', ' ',
+  '-A small project for the report command.', '+A small project for the report and export commands.',
+  'diff --git a/src/export.js b/src/export.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/export.js', '@@ -0,0 +1 @@',
+  '+module.exports = (rows) => rows.map((r) => r.join(",")).join("\\n");', ''].join('\n');
 
 /*
  * The stand-in app-server's extra answers (test/fake-codex-app-server.js FAKE_CODEX_EXTRA): no conversations of its
@@ -71,6 +92,15 @@ const THINK_PAUSE_MS = 4000;
  * words streamed THINK_PAUSE_MS later, then the reply.
  */
 function handle(method, params, fake) {
+  if ((method === 'thread/resume' || method === 'thread/read') && params.threadId === SLOW_ID) {
+    const t = fake.thread(SLOW_ID, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
+      items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
+    fake.threads.set(SLOW_ID, t);
+    const shown = method === 'thread/read' ? (params.includeTurns ? t : { ...t, turns: [] }) : (params.excludeTurns ? { ...t, turns: [] } : t);
+    setTimeout(() => fake.reply(method === 'thread/read' ? { thread: shown }
+      : { thread: shown, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high', approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } }), SLOW_READ_MS);
+    return true;
+  }
   if (method === 'thread/list') {
     fake.reply({ data: [], nextCursor: null });
     return true;
@@ -82,6 +112,7 @@ function handle(method, params, fake) {
   if (method !== 'turn/start') return false;
   if (galleryRun.handle(method, params, fake)) return true;
   const text = ((params.input || []).find((c) => c && c.type === 'text') || {}).text || '';
+  if (text === LIVE) return liveTurn(params, fake);
   if (text !== THINK) return false;
   const threadId = params.threadId;
   const turnId = `turn-think-${fake.uuid()}`;
@@ -98,6 +129,37 @@ function handle(method, params, fake) {
       n('item/completed', { item: { type: 'agentMessage', id: 'm-think', text: 'Round each line, then add them up.' }, completedAtMs: Date.now() });
       n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     }, THINK_PAUSE_MS);
+  });
+  return true;
+}
+
+/* The turn of LIVE: thinking whose summary streams in two parts LIVE_THINK_MS apart, a web search started with no query
+   and completed with it, an MCP call, two messages in a row (the second with a link to a file), the turn's changes to
+   two files, and its end. */
+function liveTurn(params, fake) {
+  const threadId = params.threadId;
+  const turnId = `turn-live-${fake.uuid()}`;
+  fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
+  const at = () => Date.now();
+  setImmediate(() => {
+    n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    n('item/started', { item: { type: 'reasoning', id: 'r-live', summary: [], content: [] }, startedAtMs: at() });
+    n('item/reasoning/summaryPartAdded', { itemId: 'r-live', summaryIndex: 0 });
+    n('item/reasoning/summaryTextDelta', { itemId: 'r-live', delta: 'Reading the exporter before I change it', summaryIndex: 0 });
+    setTimeout(() => {
+      n('item/reasoning/summaryTextDelta', { itemId: 'r-live', delta: ', so the CSV output stays the same.', summaryIndex: 0 });
+      n('item/completed', { item: { type: 'reasoning', id: 'r-live', summary: ['Reading the exporter before I change it, so the CSV output stays the same.'], content: [] }, completedAtMs: at() });
+      n('item/started', { item: { type: 'webSearch', id: 'ws-live', query: '', action: null }, startedAtMs: at() });
+      n('item/completed', { item: { type: 'webSearch', id: 'ws-live', query: LIVE_SEARCH, action: { type: 'search', query: LIVE_SEARCH, queries: [LIVE_SEARCH] } }, completedAtMs: at() });
+      const mcp = { type: 'mcpToolCall', id: 'mcp-live', server: 'demo', tool: 'echo', arguments: { text: 'hello' }, status: 'inProgress', result: null, error: null, durationMs: null };
+      n('item/started', { item: mcp, startedAtMs: at() });
+      n('item/completed', { item: { ...mcp, status: 'completed', result: { content: [{ type: 'text', text: 'echo: hello' }], structuredContent: null }, durationMs: 4 }, completedAtMs: at() });
+      n('item/completed', { item: { type: 'agentMessage', id: 'm-live-1', text: 'First part of the answer.' }, completedAtMs: at() });
+      n('item/completed', { item: { type: 'agentMessage', id: 'm-live-2', text: 'Second part of the answer, which changes [sum.js](/w/src/sum.js) and the exporter.' }, completedAtMs: at() });
+      n('turn/diff/updated', { diff: LIVE_DIFF });
+      n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+    }, LIVE_THINK_MS);
   });
   return true;
 }
@@ -952,14 +1014,16 @@ async function cards(t) {
   const undoArrow = drawnOver.undo && { ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo'), ...drawnOver.undo };
   check(!!undoArrow && undoArrow.glyph === 'codicon-discard' && undoArrow.same && undoArrow.content === '""' && square(undoArrow) && !!look.undo && parseFloat(undoArrow.height) <= look.undo.at.h,
     'Undo\'s arrow is Codex\'s, turning back to the left, square and no taller than Undo', undoArrow && { ...undoArrow, mask: undefined });
-  /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
-     than folded onto a second line: at 192px (a 262px page) and at 276px (346) the head keeps its height and the words
-     do not run under the buttons, and at 276px the title still shows, cut short. */
+  /* Narrow, the head goes onto two lines as on Codex's page: the icon and the title with its counts on the first, Undo
+     and View changes at the right of the second, so that the title keeps its words and the buttons stay inside the
+     card, at 192px (a 262px page) and at 276px (346); wide enough for all of it, at 520px, the head is one line as
+     high as before. */
   const narrowCard = async (w) => chat.evaluate((width) => {
     const c = document.querySelector('#log .changes-card');
     const box = c.querySelector('.changes-box');
     box.style.width = `${width}px`;
     const words = c.querySelector('.changes-words');
+    const title = c.querySelector('.changes-title');
     const add = c.querySelector('.changes-counts .n-add');
     const del = c.querySelector('.changes-counts .n-del');
     const view = c.querySelector('.changes-view');
@@ -967,19 +1031,26 @@ async function cards(t) {
     view.hidden = false;
     const b = box.getBoundingClientRect();
     const undo = c.querySelector('.changes-undo:not([hidden])');
-    const out = { words: Math.round(words.getBoundingClientRect().width), oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
-      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), viewIn: view.getBoundingClientRect().left < b.right, undo: !!undo,
-      wordsRight: words.getBoundingClientRect().right, buttonsLeft: (undo || view).getBoundingClientRect().left };
+    const buttons = [undo, view].filter(Boolean).map((x) => x.getBoundingClientRect());
+    const wr = words.getBoundingClientRect();
+    const out = { words: Math.round(wr.width), titleWhole: title.scrollWidth <= title.clientWidth + 1 && title.getBoundingClientRect().width > 0,
+      oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
+      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), undo: !!undo,
+      below: buttons.every((r) => r.top >= wr.bottom - 0.5), beside: buttons.every((r) => r.left >= wr.right - 0.5),
+      inside: buttons.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5) };
     box.style.width = '';
     view.hidden = wasHidden;
     return out;
   }, w);
   const n262 = await narrowCard(192);
   const n346 = await narrowCard(276);
-  check(n262.oneLine && Math.abs(n262.head - look.head) <= 1 && n262.wordsRight <= n262.buttonsLeft + 0.5 && n262.viewIn,
-    'on a 192px card the title and the counts are not folded and the head keeps its height, the words end before the buttons, and View changes still starts inside the card', { n262, head: look.head });
-  check(n346.words > 0 && n346.oneLine && Math.abs(n346.head - look.head) <= 1 && n346.wordsRight <= n346.buttonsLeft + 0.5,
-    'on a 276px card the title is cut short, the counts stay on one line, the head keeps its height and the words end before the buttons', { n346, head: look.head });
+  const wide = await narrowCard(520);
+  check(n262.titleWhole && n262.oneLine && n262.below && n262.inside,
+    'on a 192px card the title keeps its words, the counts stay on one line, and Undo and View changes go under them, inside the card', { n262, head: look.head });
+  check(n346.titleWhole && n346.oneLine && n346.below && n346.inside,
+    'on a 276px card the title keeps its words, the counts stay on one line, and Undo and View changes go under them, inside the card', { n346, head: look.head });
+  check(wide.titleWhole && wide.beside && wide.inside && Math.abs(wide.head - look.head) <= 1,
+    'on a 520px card the title, Undo and View changes are on one line and the head keeps its height', { wide, head: look.head });
   /* The line it was forked with (1005). */
   await pointerAway(chat);
   const fork = await chat.evaluate(() => {
@@ -1664,6 +1735,201 @@ async function thinking(t) {
   await dropStandIn(call);
 }
 
+/* ---------- cx-tl-live ---------- */
+
+/* In the page: the last thinking row (open, its label, the words in its body, and whether the seconds after the
+   message are drawn on its line), and the rows of the last turn after it. */
+function readLive() {
+  const seen = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  const think = [...document.querySelectorAll('#log details.reasoning')].pop();
+  const after = think ? think.querySelector(':scope > summary > .elapsed') : null;
+  const tools = [...document.querySelectorAll('#log .tool.tl')].filter(seen).map((r) => ({ text: r.innerText.replace(/\s+/g, ' ').trim().slice(0, 200),
+    mcp: !!r.querySelector('.cx-mcp-out') }));
+  const replies = [...document.querySelectorAll('#log .msg.reply')].filter(seen).map((r) => (r.querySelector('.md') || r).innerText.replace(/\s+/g, ' ').trim());
+  const card = document.querySelector('#log .changes-card .changes-box');
+  return { think: think ? { open: think.open, label: (think.querySelector('.label') || {}).textContent || '', words: ((think.querySelector('.md') || {}).innerText || '').trim(),
+    delayShown: !!after && seen(after), delay: after ? after.textContent : null } : null, tools, replies, card: !!card };
+}
+
+/* In the page: the room under an MCP call's result, from the bottom of its last block to the bottom of the result. */
+function readMcpRoom() {
+  const out = document.querySelector('#log .cx-mcp-out');
+  if (!out || !out.getClientRects().length) return null;
+  const kids = [...out.children].filter((k) => !k.classList.contains('cx-mcp-raw') && k.getClientRects().length);
+  const last = kids[kids.length - 1];
+  const raw = out.querySelector('.cx-mcp-raw');
+  return last ? { room: Math.round(out.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom), raw: !!raw,
+    rawInside: !!raw && raw.getBoundingClientRect().bottom <= out.getBoundingClientRect().bottom + 0.5 } : null;
+}
+
+/* In the page: the reply's link to a file at each width of its words from 400 down to 120 pixels, the widths at which
+   the link's icon and the first line of its file's name are not on one line. */
+function readLinkLines() {
+  const a = document.querySelector('#log .msg.reply .md a.cx-file');
+  if (!a) return null;
+  const md = a.closest('.md');
+  const icon = a.querySelector('.codicon');
+  const name = a.querySelector('.cx-file-name');
+  if (!md || !icon || !name) return { link: true, icon: !!icon, name: !!name };
+  const was = md.style.width;
+  const apart = [];
+  let tried = 0;
+  for (let w = 400; w >= 120; w -= 2) {
+    md.style.width = `${w}px`;
+    tried++;
+    const r = document.createRange();
+    r.selectNodeContents(name);
+    const first = r.getClientRects()[0];
+    const i = icon.getBoundingClientRect();
+    if (first && Math.abs((i.top + i.bottom) / 2 - (first.top + first.bottom) / 2) > first.height / 2) apart.push(w);
+  }
+  md.style.width = was;
+  return { link: true, tried, apart };
+}
+
+/* In the page: the turn's change card at `width` pixels: whether its title shows its words whole and its buttons are
+   inside the card. */
+function readCardAt(width) {
+  const box = document.querySelector('#log .changes-card .changes-box');
+  if (!box) return null;
+  const was = box.style.width;
+  box.style.width = `${width}px`;
+  const b = box.getBoundingClientRect();
+  const title = box.querySelector('.changes-title');
+  const buttons = [...box.querySelectorAll('.changes-head > .changes-undo, .changes-head > .changes-view')].filter((x) => x.getClientRects().length);
+  const t = title ? title.getBoundingClientRect() : null;
+  const out = { width: Math.round(b.width), title: title ? title.textContent : '', titleWidth: t ? Math.round(t.width) : 0,
+    titleWhole: !!title && title.scrollWidth <= title.clientWidth + 1 && t.width > 0,
+    buttons: buttons.map((x) => { const r = x.getBoundingClientRect(); return { text: x.textContent.trim(), left: Math.round(r.left - b.left), right: Math.round(b.right - r.right), whole: x.scrollWidth <= x.clientWidth + 1 }; }) };
+  box.style.width = was;
+  return out;
+}
+
+/* In the page: watches each frame of the page from now on for 5 s, as window.__cxFrames: whether the page is in sight
+   (its body shown and the log's part of it not see-through), and how many rows the log has. */
+function watchFrames() {
+  if (window.__cxFrames) return true;
+  const out = [];
+  window.__cxFrames = out;
+  const t0 = performance.now();
+  const seen = (n) => { if (!n) return false; const c = getComputedStyle(n); return c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > 0; };
+  const tick = () => {
+    const log = document.getElementById('log');
+    out.push({ ms: Math.round(performance.now() - t0), body: !!document.body && getComputedStyle(document.body).visibility !== 'hidden',
+      middle: seen(document.getElementById('middle')), rows: log ? log.querySelectorAll('.msg').length : 0, opening: (document.body && document.body.dataset.opening) || '' });
+    if (performance.now() - t0 < 5000 && out.length < 600) requestAnimationFrame(tick);
+  };
+  tick();
+  return true;
+}
+
+async function live(t) {
+  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a turn it runs live')) return;
+  await opened.chat.fill('#input', LIVE);
+  await opened.chat.press('#input', 'Enter');
+  /* The first message starts the conversation in place of the one that waited for it: its page may be another, and
+     other steps' Codex pages may still be open. The page is the one whose log has LIVE as your message. */
+  const frameOf = async () => {
+    for (const f of page.frames()) {
+      try {
+        if (await f.evaluate((w) => !!document.getElementById('log') && [...document.querySelectorAll('#log .msg.user')].some((u) => u.textContent.includes(w)), LIVE)) return f;
+      } catch (_) { /* a frame going away */ }
+    }
+    return null;
+  };
+  const thinking = await until(async () => {
+    const f = await frameOf();
+    const r = f ? await f.evaluate(readLive) : null;
+    return r && r.think && r.think.open && /Reading the exporter/.test(r.think.words) ? { f, r } : null;
+  }, LIVE_THINK_MS - 500, 100);
+  check(!!thinking, 'while the model thinks, its thinking row is open, the summary streaming in sight as Codex\'s page writes it',
+    thinking ? thinking.r.think : await (await frameOf() || { evaluate: async () => null }).evaluate(readLive).catch(() => null));
+  const done = await until(async () => {
+    const f = await frameOf();
+    const r = f ? await f.evaluate(readLive) : null;
+    return r && r.card && r.replies.some((x) => /^Second part/.test(x)) ? { f, r } : null;
+  }, 30000, 250);
+  if (!check(!!done, 'the stand-in\'s live turn draws its rows and its change card', done ? done.r : null)) { await dropStandIn(call); return; }
+  const chat = done.f;
+  await sleep(500);
+  const r = await chat.evaluate(readLive);
+  check(!!r.think && !r.think.open && /^Thought for \d+s$/.test(r.think.label) && !r.think.delayShown,
+    'once the model is done, the thinking row is folded with "Thought for Ns", and no seconds after the message beside it', r.think);
+  const search = r.tools.filter((x) => /Web search|Searched/.test(x.text));
+  check(search.length === 1 && search[0].text.includes(LIVE_SEARCH) && !/[{}]|"query"/.test(search[0].text),
+    `a web search Codex started before it had its query is one row naming the query, "${LIVE_SEARCH}", not its input as JSON`, r.tools);
+  check(r.replies.length >= 2 && r.replies[r.replies.length - 2] === 'First part of the answer.' && /^Second part of the answer/.test(r.replies[r.replies.length - 1]),
+    'two messages of the model in a row are two replies, not one paragraph run together', r.replies);
+  /* The MCP call's result, open. */
+  if (!(await chat.evaluate(() => !!document.querySelector('#log .cx-mcp-out') && document.querySelector('#log .cx-mcp-out').getClientRects().length > 0))) {
+    await clickOn(chat, '#log .tool.tl:has(.cx-mcp-out) .tool-head', 5000);
+  }
+  const mcp = await until(() => chat.evaluate(readMcpRoom), 5000, 200);
+  check(!!mcp && mcp.room <= 6 && mcp.rawInside, 'an MCP call\'s result has no empty band under its last block (the raw output\'s button takes no line of its own)', mcp);
+  const link = await chat.evaluate(readLinkLines);
+  check(!!link && link.tried > 0 && Array.isArray(link.apart) && link.apart.length === 0,
+    'a reply\'s link to a file keeps its icon on the line of the file\'s name at every width of the reply from 400 to 120 pixels', link);
+  const card = await chat.evaluate(readCardAt, 300);
+  check(!!card && card.titleWhole && card.buttons.length > 0 && card.buttons.every((x) => x.left >= 0 && x.right >= 0 && x.whole),
+    'the turn\'s change card 300 pixels wide shows its title whole and Undo and View changes inside it', card);
+  /* A file of the card opens the diff of the turn's files, not the file. */
+  await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
+  const clicked = await clickOn(chat, '#log .changes-card .changes-file', 5000);
+  const tab = await until(() => call(`const t = vscode.window.tabGroups.activeTabGroup.activeTab; if (!t) return null;
+    return { label: t.label, multi: typeof vscode.TabInputTextMultiDiff === "function" && t.input instanceof vscode.TabInputTextMultiDiff,
+      text: t.input instanceof vscode.TabInputText ? t.input.uri.toString() : "" };`).then((x) => (x && (x.multi || x.text) ? x : null)), 10000, 250);
+  check(clicked && !!tab && tab.multi, 'a click on a file of the turn\'s change card opens the diff of the turn\'s files, as Codex\'s page opens its diff, not the file itself', { clicked, tab });
+  if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-live', { features: ['codex-live-rows'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation after "${LIVE}": a folded "Thought for Ns", a row naming the search "${LIVE_SEARCH}", the echo tool's row, the replies "First part of the answer." and "Second part of the answer, which changes sum.js and the exporter." as two paragraphs, and the turn's change card "Edited 2 files".` });
+
+  /* An answered question: its time is when it was asked and when it was answered, with no seconds after the message. */
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Pick one for me.', at: at(1) },
+    { type: 'turnStart', turnId: 'q1', at: at(1) },
+    { type: 'question', requestId: 'ask:q1:c1', message: 'Which colour?', schema: { type: 'object', properties: { color: { type: 'string', title: 'Colour', description: 'Which colour?', enum: ['red', 'blue'] } } }, settled: 'accept', answer: { color: 'red' }, at: at(2) },
+    { type: 'questionSettled', requestId: 'ask:q1:c1', action: 'accept', answer: { color: 'red' }, at: at(18) },
+    { type: 'text', delta: 'Red it is.', at: at(19) },
+    { type: 'turnEnd', turnId: 'q1', reason: 'endTurn', at: at(20) },
+  ], now));
+  const asked = await until(() => chat.evaluate(() => {
+    const q = [...document.querySelectorAll('#log .question, #log .permission')].pop();
+    if (!q) return null;
+    const time = q.querySelector('.meta > .time');
+    const after = time && time.nextElementSibling && time.nextElementSibling.classList.contains('elapsed') ? time.nextElementSibling : null;
+    return time && /→/.test(time.textContent) ? { time: time.textContent, delay: after ? after.textContent : null, delayShown: !!after && after.getClientRects().length > 0 && getComputedStyle(after).display !== 'none' } : null;
+  }), 8000, 200);
+  check(!!asked && !asked.delayShown, 'an answered question\'s time is when it was asked and when it was answered, with no seconds after the message beside them', asked);
+  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+
+  /* A conversation opened again from its id, whose reading takes a while: no frame of its page is in sight before its
+     rows are drawn. */
+  const id = SLOW_ID;
+  await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
+  const own = `body[data-conversation="${id}"]`;
+  const watching = await until(async () => {
+    for (const f of page.frames()) {
+      try { if (await f.$(own)) { await f.evaluate(watchFrames); return f; } } catch (_) { /* a frame going away */ }
+    }
+    return null;
+  }, 30000, 20);
+  if (!check(!!watching, 'a Codex conversation opened again from its id opens in a tab, for its first frames')) { await dropStandIn(call); return; }
+  await sleep(5500);
+  const frames = await watching.evaluate(() => window.__cxFrames || []).catch(() => []);
+  const half = frames.filter((f) => f.body && f.middle && f.rows === 0);
+  const whole = frames.find((f) => f.body && f.middle && f.rows > 0);
+  check(frames.length > 0 && half.length === 0 && !!whole, 'a conversation opened again shows no frame of its page before its rows are drawn, and then shows them',
+    { frames: frames.length, half: half.slice(0, 5), firstWhole: whole || null, first: frames.slice(0, 4) });
+  await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await dropStandIn(call);
+}
+
 /* ---------- cx-tl-gallery-live ---------- */
 
 /* The rows the looks of the last turn are drawn in (each with the photo icon a look's row has): its words, whether it is
@@ -1779,4 +2045,4 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+module.exports = { plan, cards, commands, requests, thinking, live, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

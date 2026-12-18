@@ -123,18 +123,36 @@ async function run(t) {
       list: !!sl, engine: await rowOf(P).then((r) => r && { title: r.title, cwd: r.cwd, elsewhere: r.elsewhere, procs: r.procs }).catch(() => null),
       rows: sl ? await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => [r.dataset.key, (r.querySelector('.sl-title') || {}).textContent,
         (r.closest('.sl-section') || { dataset: {} }).dataset.key])).catch((e) => String(e)) : null })) return;
+    const hoverText = () => sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; }).catch(() => '');
+    /* What the engine and the list have of the row, and the row under the pointer, for a list or a hover that does not
+       say what it should. */
+    let hoveredAt = null;
+    const seen = async () => ({ hover: await hoverText(), hoveredAt, runP: { pid: runP.pid, alive: alive(runP.pid) }, programs: programsOf(P).map((pid) => [pid, alive(pid)]), tabs: await tabs(w).catch(() => null),
+      engine: await rowOf(P).then((r) => r && { live: r.live, status: r.status, elsewhere: r.elsewhere, procs: r.procs }).catch((e) => String(e)),
+      list: await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => { const b = r.getBoundingClientRect();
+        return [(r.closest('.sl-section') || { dataset: {} }).dataset.key, r.dataset.key, (r.querySelector('.sl-title') || {}).textContent, Math.round(b.top), Math.round(b.height), r.className, r.matches(':hover')]; })).catch((e) => String(e)) });
+    /* The row was listed while its tab was open. The tab's closing and the claude -p run reach the list in a later
+       listing, which on a loaded machine comes seconds later: Recently closed, hidden while it is empty, shows above
+       Ungrouped with the row in it, and the row there is drawn open elsewhere. A pointer put on the row before that is
+       left on the row below it once Recently closed moves the rows down, so the pointer goes to the row once the list
+       draws both. */
+    const settled = await until(() => sl.evaluate((s) => (!!document.querySelector(`.sl-section[data-key="closed"]:not(.sl-hidden) ${s}`)
+      && [...document.querySelectorAll(`.sl-section:not([data-key="closed"]) ${s}`)].some((r) => r.classList.contains('sl-elsewhere'))) || null, rowSel).catch(() => null), 30000, 250);
+    if (!check(!!settled, 'claude-other-process: the session list puts Parser summary under Recently closed and draws its row open elsewhere', settled ? {} : await seen())) return;
     /* The row outside Recently closed, its section opened when it is folded. */
     const target = sl.locator(`.sl-section:not([data-key="closed"]) ${rowSel}`).first();
     const folded = await target.evaluate((r) => { const s = r.closest('.sl-section'); return s && !s.classList.contains('sl-open') ? s.dataset.key : ''; }).catch(() => '');
     if (folded) await sl.locator(`.sl-section[data-key="${folded}"] > .sl-head`).first().click();
     await target.hover();
-    const hoverText = () => sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; }).catch(() => '');
+    hoveredAt = await target.boundingBox().catch(() => null);
     const first = await until(async () => { const h = await hoverText(); return /Runs in a claude -p run/.test(h) && secondsOf(h) >= 0 ? h : null; }, 20000, 250);
     check(!!first && new RegExp(`pid ${runP.pid}, running for \\d+s`).test(first), 'claude-other-process: Parser summary\'s hover says a claude -p run has it, with its pid and how long it has run',
-      { hover: first });
+      first ? { hover: first } : await seen());
     /* With the pointer left on the row, the time goes on as the list is drawn again (its tick every 30 s), before the
-       engine lists the row again, which it does a minute after it last did. */
-    const later = await until(async () => { const h = await hoverText(); return secondsOf(h) >= 20 ? h : null; }, Math.max(1000, 55000 - (Date.now() - from)), 500);
+       engine lists the row again, which it does a minute after it last did: to 20 s at least, and past what the hover
+       first said. */
+    const floor = Math.max(20, secondsOf(first) + 1);
+    const later = await until(async () => { const h = await hoverText(); return secondsOf(h) >= floor ? h : null; }, Math.max(1000, 55000 - (Date.now() - from)), 500);
     const firstSeconds = secondsOf(first), laterSeconds = secondsOf(later);
     check(!!later && laterSeconds > firstSeconds && laterSeconds <= Math.round((Date.now() - from) / 1000) + 2,
       'claude-other-process: with the pointer left on the row, the hover\'s "running for" goes on with the time, within the minute before the engine lists the row again',

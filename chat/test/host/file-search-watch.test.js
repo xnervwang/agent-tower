@@ -7,7 +7,7 @@
  * The @ list keeping up with files made, deleted or renamed outside VS Code (src/host/file-search.js clearOnFileChanges,
  * wired in index.js): once VS Code's file watcher reports a file created or deleted, or a workspace folder comes or
  * goes, the next search reads the workspace again rather than keeping the list it read for its 30 seconds; a change to
- * a file's contents leaves the list alone. A read under way when the list is cleared is neither kept nor read twice over.
+ * a file's contents leaves the list alone.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +65,7 @@ function diskWorkspace() {
 }
 const filesOf = (items) => items.filter((x) => !x.folder).map((x) => x.rel).sort();
 
-test('a file made or deleted outside VS Code is in the @ list, or gone from it, at the next search once the watcher reports it', async (t) => {
+test('once the watcher reports a file made or deleted outside VS Code, the next search adds it to the @ list or drops it', async (t) => {
   const root = folderWith(t, ['a.txt', 'src/main.js']);
   control.setFolders([root]);
   const disk = diskWorkspace();
@@ -73,13 +73,13 @@ test('a file made or deleted outside VS Code is in the @ list, or gone from it, 
   const watching = clearOnFileChanges({ vscode, files });
   const w = control.state.watchers.filter((x) => !x.disposed).pop();
   assert.ok(w, 'it watches the workspace');
-  assert.equal(w.pattern, '**/*', 'with a glob of its own, which VS Code serves from the watcher it runs on the workspace folders');
+  assert.equal(w.pattern, '**/*', 'with its own glob, which VS Code answers from the watcher it already runs on the workspace folders');
   assert.deepEqual(w.ignores, { create: false, change: true, delete: false }, 'for files made and deleted, not for changes to their contents');
   const search = async () => filesOf(await files.search('', 100));
 
   assert.deepEqual(await search(), ['a.txt', 'src/main.js']);
   fs.writeFileSync(path.join(root, 'notes.md'), 'n');
-  assert.deepEqual(await search(), ['a.txt', 'src/main.js'], 'with no word from the watcher, the list read is kept');
+  assert.deepEqual(await search(), ['a.txt', 'src/main.js'], 'until the watcher reports it, the search keeps the list it read');
   control.fileEvent('create', vscode.Uri.file(path.join(root, 'notes.md')));
   assert.deepEqual(await search(), ['a.txt', 'notes.md', 'src/main.js'], 'once the watcher reports the file, the next search lists it');
 
@@ -90,27 +90,27 @@ test('a file made or deleted outside VS Code is in the @ list, or gone from it, 
 
   fs.unlinkSync(path.join(root, 'a.txt'));
   control.fileEvent('delete', vscode.Uri.file(path.join(root, 'a.txt')));
-  assert.deepEqual(await search(), ['notes.md', 'src/main.js'], 'a file deleted is gone at the next search');
+  assert.deepEqual(await search(), ['notes.md', 'src/main.js'], 'a deleted file is gone at the next search');
 
   fs.renameSync(path.join(root, 'notes.md'), path.join(root, 'kept.md'));
   control.fileEvent('delete', vscode.Uri.file(path.join(root, 'notes.md')));
   control.fileEvent('create', vscode.Uri.file(path.join(root, 'kept.md')));
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a rename, a delete and a create to the watcher, lists the new name alone');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a rename, which the watcher reports as a delete and a create, lists only the new name');
 
   const other = folderWith(t, ['other.txt']);
   control.setFolders([root, other]);
-  assert.deepEqual(await search(), ['kept.md', 'other.txt', 'src/main.js'], 'a workspace folder added is read at the next search');
+  assert.deepEqual(await search(), ['kept.md', 'other.txt', 'src/main.js'], 'an added workspace folder is read at the next search');
   control.setFolders([root]);
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'and one taken away is gone from it');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a removed workspace folder is gone from it');
 
   watching.dispose();
   assert.equal(w.disposed, true, 'disposing it lets the watcher go');
   fs.writeFileSync(path.join(root, 'late.txt'), 'l');
   control.fileEvent('create', vscode.Uri.file(path.join(root, 'late.txt')));
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'after which the list waits out its time again');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'the list is kept for its 30 seconds again');
 });
 
-test('a read under way when the list is cleared is not kept, and the next read waits for it rather than running beside it', async (t) => {
+test('a read under way when the list is cleared is not kept, and the next read starts only after it ends', async (t) => {
   const root = folderWith(t, ['a.txt']);
   control.setFolders([root]);
   const disk = diskWorkspace();
@@ -131,10 +131,10 @@ test('a read under way when the list is cleared is not kept, and the next read w
   disk.gate = null;
   open();
   await first;
-  assert.deepEqual(filesOf(await second), ['a.txt', 'b.txt'], 'a search after the clear gets a list read after it');
+  assert.deepEqual(filesOf(await second), ['a.txt', 'b.txt'], 'a search after the clear gets a new read, with b.txt');
   assert.deepEqual(filesOf(await third), ['a.txt', 'b.txt']);
   assert.equal(disk.reads, 2, 'read once more for both of them');
-  assert.deepEqual(filesOf(await files.search('', 100)), ['a.txt', 'b.txt'], 'and that list is the one kept');
+  assert.deepEqual(filesOf(await files.search('', 100)), ['a.txt', 'b.txt'], 'the list from that read is the one kept');
   assert.equal(disk.reads, 2);
 });
 

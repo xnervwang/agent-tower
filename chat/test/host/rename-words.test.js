@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * What Rename Conversation says when the agent refuses: a Codex conversation in words naming Codex, the others in the
- * chat pages' own (chat/index.js renameConversation).
+ * What Rename Conversation says when the agent refuses: for a Codex conversation it names Codex, for the others it uses
+ * the chat pages' own wording (chat/index.js renameConversation).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

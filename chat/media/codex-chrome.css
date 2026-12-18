@@ -885,6 +885,16 @@ body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
 }
+/* A model Codex does not list is named by its own name (codex-chrome.js pillName), which is cut short with an ellipsis
+   past 200px so that the effort after it stays in sight, the pill being 260px at most; the pill's hover names it whole. */
+body.cx-chrome #model .model-name[data-cx-own] {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
 /* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button and a Claude Code
    page has it (claude-model-pill.css), over chat.css's grey. */
 body[data-agent="Codex"] #tools .model-pill #model .model-effort {
@@ -1801,6 +1811,30 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
 }
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
+}
+/* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
+   with them (src/ui/chat-panel.js data-opening "rows", media/chat.js opened): Codex's mark in its middle meanwhile, as
+   Codex's page opens one, and then the whole page at once. Kept from sight, not from layout or the focus. */
+#cxOpening {
+  display: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vscode-foreground);
+  opacity: 0.5;
+  pointer-events: none;
+}
+body[data-agent="Codex"][data-opening~="rows"] > #cxOpening svg {
+  width: 40px;
+  height: 40px;
+}
+body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening) {
+  opacity: 0;
 }
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
