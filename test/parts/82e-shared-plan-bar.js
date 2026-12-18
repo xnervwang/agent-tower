@@ -162,7 +162,7 @@ module.exports = async ({ eq, root, wait }) => {
     'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing');
   eq([b.el.childNodes[0] === front(), front().getAttribute('data-key'), front().childNodes.map((c) => c.className), b.el.getAttribute('tabindex'),
     front().getAttribute('tabindex'), front().getAttribute('role')], [true, '', ['apb-icon', 'apb-name'], '0', null, null],
-  'the list icon and Plan are one part at the bar\'s start, under the key of the list of open rows; the bar alone takes the keyboard focus');
+  'the list icon and Plan form one part at the bar\'s start, with the empty data-key that opens the list of open rows; only the bar takes keyboard focus');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev'),
     front().childNodes.map((c) => c.className)],
@@ -203,7 +203,7 @@ module.exports = async ({ eq, root, wait }) => {
   const list = doc.body.childNodes[1];
   eq([list && list.getAttribute(bar.MARK + '-list'), texts().slice(0, 4), list && list.childNodes[3].style.paddingLeft, list.style.left, list.style.top],
     ['1', ['3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
-    'hovering the list icon draws the list of the current row\'s title, the count of rows not done and the open rows, a child row indented 12 px, just above the bar at its left edge');
+    'hovering the list icon draws the list just above the bar at its left edge: the current row\'s title, the count of rows not done and the open rows, with a child row indented 12 px');
   bubbles()[1].fire('mouseover');
   eq(texts(), ['2 waiting', '5 Report', '6 Fonts'], 'moved onto a bubble while a list shows, the list switches at once to that state\'s rows');
   b.el.find('apb-q').childNodes[1].fire('mouseover');
@@ -220,7 +220,7 @@ module.exports = async ({ eq, root, wait }) => {
       quiet.push(doc.body.childNodes.length);
       b.el.fire('mouseleave');
     }
-    eq(quiet, [1, 1, 1], 'the rest of the bar opens no list: its own room, the room between its parts and the arrow');
+    eq(quiet, [1, 1, 1], 'the rest of the bar opens no list: not its padding, the gaps between its parts, or the arrow');
     b.el.find('apb-name').fire('mouseover');
     await wait(bar.HOVER_MS + 50);
     const onName = texts() && texts()[1];
@@ -228,7 +228,7 @@ module.exports = async ({ eq, root, wait }) => {
     const offName = doc.body.childNodes.length;
     bubbles()[0].fire('mouseover');
     eq([onName, offName, texts()], ['10 rows not done', 1, ['2 doing', '3 CLI', '3.2 CLI: budget subcommand']],
-      'the word Plan opens the same list; moved off it onto the rest of the bar the list goes at once, and moved on onto a bubble that bubble\'s list shows at once');
+      'the word Plan opens the same list; moving off it onto the rest of the bar closes the list at once, and moving onto a bubble shows that bubble\'s list at once');
     b.el.fire('mouseleave');
     bubbles()[0].fire('mouseover');
     const cold = doc.body.childNodes.length;
@@ -238,7 +238,7 @@ module.exports = async ({ eq, root, wait }) => {
     bubbles()[1].fire('mouseover');
     b.el.find('apb-gap').fire('mouseover');
     await wait(bar.HOVER_MS + 50);
-    eq(doc.body.childNodes.length, 1, 'a list about to show does not once the pointer moves off its part');
+    eq(doc.body.childNodes.length, 1, 'a list about to show is cancelled once the pointer moves off its part');
     b.el.fire('mouseleave');
     b.fit(narrow);
     front().fire('mouseover');
@@ -248,7 +248,7 @@ module.exports = async ({ eq, root, wait }) => {
     b.el.find('apb-gap').fire('mouseover');
     await wait(bar.HOVER_MS + 50);
     eq([...small, doc.body.childNodes.length], ['1', ['apb-icon'], '10 rows not done', 1],
-      'on a compact bar the list icon alone opens the list of open rows, and the rest of the bar still none');
+      'on a compact bar only the list icon opens the list of open rows');
     b.el.fire('mouseleave');
     b.fit(wide);
   }

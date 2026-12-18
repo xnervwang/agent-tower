@@ -1,0 +1,1208 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Probes beside the comparison of lib/cc-compare.js: each does the same thing on Claude Code's own panel and on Agent
+ * Tower's Claude Code page, in the same window, and keeps what came of it on each: pictures cut to where the page is
+ * (with the window's whole picture and the page's text beside each), the page's controls and its focused element as
+ * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
+ * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
+ * animation frame of the page. The two pictures of each moment are joined as cc-compare joins them. They show what a
+ * picture of a state alone cannot: what a click, a key or a turn does on each page. The probes judge nothing; their
+ * pictures are read by the one who judges the checklist they serve (its items are each probe's `items`).
+ *
+ * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
+ * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
+ * they do (cc-compare.js prepare(): the stand-in on both pages, the conversations with history, a corpus).
+ * AGENT_TOWER_CHAT_CC_PROBE names the probes to take, comma separated, all of them when unset:
+ *
+ *   AGENT_TOWER_CHAT_UI_STEPS='^cc-probe$' AGENT_TOWER_CHAT_CC_PROBE=stop,models node test/vscode/chat/run.js --vsix <vsix>
+ *
+ * The probes (PROBES), each on a conversation of cc-compare's states, in an editor tab about 700px wide unless it says
+ * the side bar:
+ *   longmsg       a message of 30 lines sent, hovered and opened if it folds                         C1.01
+ *   image         an image pasted into the message box, opened, closed with Escape, sent             C1.02 C6.02
+ *   attach        a text file attached with the Add menu, then sent: on Agent Tower's page through    C1.03 C3.04
+ *                 VS Code's simple file dialog; on Claude Code's panel, whose Attach file opens the
+ *                 system's file dialog from a file input of its page, by setting that input's file
+ *                 as the dialog would
+ *   selection     three lines selected in an editor beside the page, shown on the page, then sent    C1.04
+ *   chips         the image and the selection a sent message carries, opened from the message       C1.02 C1.04
+ *   thinking      the thinking row opened and closed by its word, recorded                          C1.12 C2.02
+ *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
+ *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
+ *   slashes       slash commands that open a dialog or a menu, typed and taken                      C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
+ *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
+ *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
+ *                 each page draws the line after a stopped turn
+ *   compact       a compaction in progress and once done, live                                       C1.27
+ *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
+ *   bookmark      a reply's Bookmark clicked at the button's middle, the bookmarks listed and the     C1.31 C4.02
+ *                 entry opened
+ *   boxheight     the message box grown a line at a time to six and cleared, recorded               C2.03
+ *   openlong      the first frames of the long conversation opening, recorded                       C2.04 C8.01
+ *   rename        the title as the first message goes, recorded; then the tab renamed with each      C2.05 C4.01
+ *                 extension's Rename Session Tab, recorded
+ *   todo          the task list's bar as it comes and as it changes, recorded                       C2.06
+ *   width         the side bar dragged from 300 to 700 and back                                      C2.07 (side bar)
+ *   modes         the mode control opened in each theme, Shift+Tab through the modes, Auto picked    C3.01 C7.10
+ *   models        with two models on offer, each with efforts, the model menu; the other model      C3.01 C3.02 C3.03 C7.12
+ *                 picked between two turns, and the line the switch leaves (the profile
+ *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
+ *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
+ *   at            "@" typed three ways (its own key, typed with the words, inserted), then READ      C3.06
+ *   window        Focus view in one conversation and a draft in another, then both opened in a      C5.01 C5.03 C8.02
+ *                 second window of the same VS Code
+ *   memory        Focus view, a draft and a scroll set in three conversations, each looked at again  C5.01 C5.03 C5.04 C6.06
+ *   memory-reload  after memory (taken first when it is not named): the window reloaded, each      C5.01 C5.03 C5.04
+ *                 looked at again
+ *   keep          a draft and a scroll position kept when the page goes and comes back               C5.03 C5.04
+ *   tabwalk       Tab from the message box twelve times on three states, the focus at each stop     C6.01 C6.03
+ *   escask        Escape on a question card                                                          C6.02
+ *   keys          Ctrl+Escape and Meta+Escape to an editor and back, Ctrl+N and Meta+N on a tab      C6.04 C6.05
+ *   keys-side     Ctrl+Escape and Meta+Escape with the page in the side bar                          C6.04 (side bar)
+ *   focusview     Ctrl+Alt+F on the page, twice                                                      C6.06 C8.02
+ *   find          find in the long conversation                                                      C7.01
+ *   suggest       the prompt suggestion after a reply                                                C7.02
+ *   signin        the sign-in page Claude Code's panel shows with its login prompt on                C7.03
+ *   ring          Agent Tower's context ring opened, and /context on both                            C7.04
+ *   fork          the Fork or rewind button of the last message of yours, its menu                  C7.13
+ *   ctxmenu       the context menu of a reply                                                        C7.13 C7.16
+ *   pin           the long conversation scrolled up by a turn, then three: the message pinned        C7.14
+ *   up            Up in the empty message box of a conversation with history                         C7.15
+ *   diff          an Edit's change opened from its card: Claude Code's line counts or file link,     C7.17 C1.16
+ *                 Agent Tower's Open diff once the card is hovered
+ *   replies       a message a hook blocked, a reply with tables and a Mermaid chart, a turn that     C7.19 C7.20 C7.21
+ *                 enters a worktree
+ *   clear         /clear on a conversation with history                                              C7.24
+ *   btw           /btw while a turn runs                                                             C7.26
+ * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
+ *
+ * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
+ * page's title over its header, is not taken for a button's name. A page is scrolled by its log's own scroll position
+ * (lib/cc-scroll.js), never by scrollIntoView(). The stand-in's turns of the probes are helper/stand-in-turns/cc-probe.js
+ * and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another, `profile`).
+ *
+ * Output: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what was opened, which control
+ * a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and <label>.png joined, and for a
+ * recording <side>-<label>-frames/ (with INDEX.txt, the frames' names: <three digits>-<ms from its start>ms.jpg) and
+ * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken with their items, labels and pictures joined;
+ * <out>/cc-probe/contributes.json, the commands, keys and settings each extension contributes.
+ */
+const fs = require('fs');
+const path = require('path');
+const cc = require('./cc-compare');
+const cx = require('./cx-compare');
+const shotPlace = require('./shot-place');
+const scroll = require('./cc-scroll');
+const { until, sleep } = require('./window');
+const { LIVE } = require('../helper/stand-in-turns/cc-compare');
+const TURNS = require('../helper/stand-in-turns/cc-probe');
+
+const I = cc.internals;
+const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable'];
+/* The longest one side of a probe may take. */
+const PROBE_MS = 240000;
+/* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
+const PROFILE = 'cc-probe';
+const PNG_4x4 = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFklEQVR4nGP4z8DwnxLMMGrAqAHDBQAAwvlU7Mg/6jUAAAAASUVORK5CYII=';
+
+/* ── in the page ── */
+
+/* The page's controls that can be clicked, focused or typed in, and the focused element. */
+function outline() {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const items = [];
+  const sel = 'button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="combobox"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="slider"], [aria-haspopup], [aria-expanded], a[href], input, textarea, select, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), summary';
+  for (const e of document.querySelectorAll(sel)) {
+    if (!vis(e)) continue;
+    const r = e.getBoundingClientRect();
+    items.push({ tag: e.tagName.toLowerCase(), id: e.id || undefined, cls: String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '').slice(0, 90) || undefined,
+      role: e.getAttribute('role') || undefined, label: e.getAttribute('aria-label') || undefined, title: e.getAttribute('title') || undefined,
+      expanded: e.getAttribute('aria-expanded') || undefined, text: String(e.innerText || e.value || '').replace(/\s+/g, ' ').trim().slice(0, 90) || undefined,
+      x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
+  }
+  const a = document.activeElement;
+  const desc = (e) => (e ? { tag: e.tagName.toLowerCase(), id: e.id || undefined, cls: String(e.className || '').slice(0, 90) || undefined, role: e.getAttribute('role') || undefined,
+    label: e.getAttribute('aria-label') || undefined, title: e.getAttribute('title') || undefined, text: String(e.innerText || e.value || '').replace(/\s+/g, ' ').trim().slice(0, 90) || undefined,
+    rect: (() => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })() } : null);
+  return { focused: document.hasFocus(), active: desc(a), items, view: [innerWidth, innerHeight] };
+}
+
+/* Marks with data-ccp-hit the visible control whose name, title or text matches `re` and resolves to what it is:
+   `prefer` 'lowest' takes the one lowest on the page, 'highest' the one highest, else the first in the page's order. */
+function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = false, sel: only = '', near = null }) {
+  const rx = re ? new RegExp(re, flags) : null;
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const sel = only || kinds || 'button, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="combobox"], [role="tab"], [role="switch"], [aria-haspopup], a, summary, [tabindex]:not([tabindex="-1"])';
+  const found = [];
+  for (const e of document.querySelectorAll(sel)) {
+    if (!vis(e)) continue;
+    const text = String(e.innerText || '').replace(/\s+/g, ' ').trim();
+    /* A container's text is not a control's name: only short text counts. */
+    const words = [e.getAttribute('aria-label'), e.getAttribute('title'), text.length <= 60 ? text : ''].filter(Boolean);
+    if (rx && !words.some((w) => (exact ? rx.test(w) && w.length < 60 : rx.test(w)))) continue;
+    found.push({ e, r: e.getBoundingClientRect(), words: words.length ? words : [text.slice(0, 60)] });
+  }
+  if (!found.length) return null;
+  if (near) found.sort((a, b) => Math.hypot(a.r.x + a.r.width / 2 - near[0], a.r.y + a.r.height / 2 - near[1]) - Math.hypot(b.r.x + b.r.width / 2 - near[0], b.r.y + b.r.height / 2 - near[1]));
+  else if (prefer === 'lowest') found.sort((a, b) => b.r.bottom - a.r.bottom);
+  else if (prefer === 'highest') found.sort((a, b) => a.r.top - b.r.top);
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  found[0].e.setAttribute('data-ccp-hit', '');
+  return { words: found[0].words, count: found.length, rect: [Math.round(found[0].r.x), Math.round(found[0].r.y), Math.round(found[0].r.width), Math.round(found[0].r.height)] };
+}
+
+/* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
+   it, outside Agent Tower's copy of a pinned message, its list of your messages and its jump buttons; resolves to its
+   box. It scrolls nothing: the probe scrolls the log to the text first (lib/cc-scroll.js), which moves the log alone. */
+function findText({ text, up = '', last = false, exact = false }) {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let hit = null;
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!(exact ? n.nodeValue.trim() === text : n.nodeValue.includes(text)) || !n.parentElement || !n.parentElement.getClientRects().length) continue;
+    if (n.parentElement.closest('#pinned, #outline, #rail')) continue;
+    hit = n.parentElement;
+    if (!last) break;
+  }
+  if (!hit) return null;
+  const el = (up && hit.closest(up)) || hit;
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  el.setAttribute('data-ccp-hit', '');
+  const r = el.getBoundingClientRect();
+  return { tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 90), rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+}
+
+/* Marks the page's message box, the editable element lowest on the page, with data-ccp-box. */
+function markBox() {
+  const all = [...document.querySelectorAll('#input, [contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+  all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  for (const e of document.querySelectorAll('[data-ccp-box]')) e.removeAttribute('data-ccp-box');
+  if (all[0]) all[0].setAttribute('data-ccp-box', '');
+  return !!all[0];
+}
+
+/* From now on, on every animation frame: where the message box is, the log's scroll, and the top of the element that
+   shows `anchor`, into window.__ccp. */
+function sampler(anchor) {
+  const box = () => {
+    const all = [...document.querySelectorAll('#input, [contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+    all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+    return all[0] || null;
+  };
+  const scroller = () => {
+    let best = null, h = 0;
+    for (const e of document.querySelectorAll('div, main, section, ol, ul')) {
+      if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.clientHeight > h) { best = e; h = e.clientHeight; }
+    }
+    return best;
+  };
+  const textEl = () => {
+    if (!anchor) return null;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let hit = null;
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.includes(anchor) && n.parentElement && n.parentElement.getClientRects().length) hit = n.parentElement;
+    return hit;
+  };
+  const S = window.__ccp = { origin: performance.timeOrigin, samples: [], stop: false };
+  let sc = scroller(), an = textEl(), b = box(), found = performance.now();
+  const tick = () => {
+    const now = performance.now();
+    if (now - found > 400) { sc = scroller() || sc; if (!an || !an.isConnected) an = textEl(); if (!b || !b.isConnected) b = box(); found = now; }
+    const br = b && b.isConnected ? b.getBoundingClientRect() : null;
+    const ar = an && an.isConnected ? an.getBoundingClientRect() : null;
+    S.samples.push({ t: Math.round(now), box: br ? [Math.round(br.top), Math.round(br.height)] : null,
+      sc: sc ? [Math.round(sc.scrollTop), sc.scrollHeight, sc.clientHeight] : null, an: ar ? [Math.round(ar.top), Math.round(ar.left)] : null });
+    if (!S.stop && S.samples.length < 3000) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return true;
+}
+
+/* ── in the test ── */
+
+const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
+const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(${JSON.stringify(command)}, ...arg); return true;`, a);
+const withTimeout = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new Error(`${what} took over ${ms / 1000} s`); })]);
+
+/* Where the window's focus is: the workbench's focused element, and whether it is in an editor, a webview or elsewhere. */
+const workbenchFocus = (page) => page.evaluate(() => {
+  const a = document.activeElement;
+  if (!a) return { where: 'none' };
+  const where = a.closest('.monaco-editor') ? 'text editor' : a.tagName === 'IFRAME' || a.closest('.webview') ? 'webview' : a.closest('.part.sidebar') ? 'primary side bar'
+    : a.closest('.part.auxiliarybar') ? 'secondary side bar' : a.closest('.tabs-container, .tab') ? 'editor tabs' : a.closest('.quick-input-widget') ? 'quick input' : a.closest('.part.panel') ? 'panel' : 'workbench';
+  return { where, tag: a.tagName.toLowerCase(), cls: String(a.className || '').slice(0, 90), label: a.getAttribute('aria-label') || '' };
+}).catch((e) => ({ where: `not read: ${e.message}` }));
+
+/* The probe's handle on one side: its page frame and region once opened, and what it does there. */
+function sideOf(t, prep, side, placeKey, dir, log) {
+  const place = I.PLACES[placeKey];
+  const P = { t, prep, side, place, placeKey, dir, frame: null, region: null, shots: [], log };
+  const note = (what, x = {}) => { const e = { at: new Date().toISOString(), side, what, ...x }; log.push(e); console.log(`  note  cc-probe ${path.basename(dir)} ${side}: ${what} ${JSON.stringify(x).slice(0, 300)}`); return e; };
+  P.note = note;
+  P.open = async (state) => {
+    for (const g of GATES) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
+    await I.layout(t, place);
+    const o = await I.open(t, prep, side, place, state);
+    P.frame = o.frame;
+    P.region = o.region;
+    P.state = state;
+    if (o.frame) {
+      P.width = await I.fit(t, place, o.frame);
+      await cx.settled(o.frame);
+      P.region = await I.pictureRegion(t, place, o.frame);
+    }
+    note('open', { state, ok: !!o.frame, why: o.why || '', width: P.width });
+    return !!o.frame && !o.why;
+  };
+  /* The page again after something may have rebuilt it. */
+  P.refind = async (text = '', ms = 15000) => {
+    P.region.box = (await t.page.locator(P.region.sel).first().boundingBox().catch(() => null)) || P.region.box;
+    const region = await I.regionOf(t, place);
+    const f = await I.shown(t, side, region, text, ms);
+    if (f) { P.frame = f; P.region = await I.pictureRegion(t, place, f); }
+    return f;
+  };
+  P.snap = async (label, { window: whole = false } = {}) => {
+    if (!P.frame) return null;
+    const file = path.join(dir, `${side}-${label}.png`);
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      P.region = await I.pictureRegion(t, place, P.frame);
+      await shotPlace.overlayScroll(t.page);
+      const full = file.replace(/\.png$/, '-window.png');
+      await t.page.screenshot({ path: full });
+      const el = whole ? null : await t.page.$(P.region.sel);
+      const cut = el ? await shotPlace.cutPart(t.page, el, file, { full }) : { image: null };
+      if (!cut.image) fs.copyFileSync(full, file);
+      fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await P.frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+      const o = await P.frame.evaluate(outline).catch((e) => ({ error: e.message }));
+      o.workbench = await workbenchFocus(t.page);
+      fs.writeFileSync(file.replace(/\.png$/, '.json'), JSON.stringify(o, null, 1));
+      P.shots.push(label);
+      return o;
+    } catch (e) { note('snap failed', { label, error: e.message }); return null; }
+  };
+  P.box = async () => {
+    if (!P.frame) return false;
+    const ok = await P.frame.evaluate(markBox).catch(() => false);
+    if (ok) await P.frame.click('[data-ccp-box]', { timeout: 8000 }).catch((e) => note('box click failed', { error: e.message }));
+    return ok;
+  };
+  P.type = (words, delay = 8) => t.page.keyboard.type(words, { delay });
+  P.key = (k) => t.page.keyboard.press(k);
+  P.clear = async () => { await P.box(); await P.key('Control+a'); await P.key('Backspace'); };
+  P.send = (words) => I.send(t, P.frame, side, words);
+  P.control = async (spec) => (P.frame ? P.frame.evaluate(findControl, spec).catch((e) => ({ error: e.message })) : null);
+  P.click = async (spec, { button = 'left', hover = false } = {}) => {
+    const hit = await P.control(spec);
+    note(hover ? 'hover control' : 'click control', { spec, hit });
+    if (!hit || hit.error) return null;
+    if (hover) await P.frame.hover('[data-ccp-hit]', { timeout: 5000 }).catch((e) => note('hover failed', { error: e.message }));
+    else await P.frame.click('[data-ccp-hit]', { timeout: 5000, button }).catch((e) => note('click failed', { error: e.message }));
+    return hit;
+  };
+  /* The element that shows spec.text, the log scrolled to it first unless spec.stay. */
+  P.textAt = async ({ stay = false, ...spec }) => {
+    if (!P.frame) return null;
+    if (!stay) await scroll.toText(t, P.frame, spec.text);
+    return P.frame.evaluate(findText, spec).catch((e) => ({ error: e.message }));
+  };
+  P.clickText = async (spec, { button = 'left', hover = false } = {}) => {
+    const hit = await P.textAt(spec);
+    note(hover ? 'hover text' : 'click text', { spec, hit });
+    if (!hit || hit.error) return null;
+    await sleep(250);
+    if (hover) await P.frame.hover('[data-ccp-hit]', { timeout: 5000 }).catch((e) => note('hover failed', { error: e.message }));
+    else await P.frame.click('[data-ccp-hit]', { timeout: 5000, button }).catch((e) => note('click failed', { error: e.message }));
+    return hit;
+  };
+  /* The log scrolled to `text` by its own scroll position (lib/cc-scroll.js), no box around the text scrolled. */
+  P.scrollTo = (text, opts) => scroll.toText(t, P.frame, text, opts);
+  P.gate = (name) => fs.writeFileSync(path.join(prep.gates[side], name), 'go');
+  P.waitText = (text, ms = 15000) => until(() => P.frame.evaluate((x) => document.body.innerText.includes(x), text).catch(() => false), ms, 200);
+  /* The control spec names (findControl()), once it is there: a page can draw it a moment after what came before. */
+  P.waitControl = (spec, ms = 5000) => until(() => P.control(spec).then((h) => (h && !h.error ? h : null)), ms, 200);
+  P.settle = (ms = 5000) => (P.frame ? cx.settled(P.frame, ms) : null);
+  P.focus = async () => {
+    const inPage = P.frame ? await P.frame.evaluate(() => { const a = document.activeElement; return { has: document.hasFocus(), tag: a ? a.tagName.toLowerCase() : '', id: a ? a.id : '', label: a ? a.getAttribute('aria-label') || '' : '',
+      text: a ? String(a.innerText || a.value || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '', cls: a ? String(a.className || '').slice(0, 80) : '' }; }).catch((e) => ({ error: e.message })) : null;
+    return { page: inPage, workbench: await workbenchFocus(t.page) };
+  };
+  /* Records the window while `fn` runs and until `ms` have gone from its start: every frame Chrome's screencast gives,
+     as JPEG files in <side>-<label>-frames/, and the page's trace (sampler()) in <side>-<label>-trace.json. */
+  P.record = async (label, fn, { ms = 3000, anchor = '', frameAfter = false } = {}) => {
+    const cdp = await t.page.context().newCDPSession(t.page);
+    const frames = [];
+    cdp.on('Page.screencastFrame', (f) => { frames.push({ at: Date.now(), data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+    if (P.frame && !frameAfter) await P.frame.evaluate(sampler, anchor).catch(() => {});
+    const t0 = Date.now();
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 75, everyNthFrame: 1 });
+    let err = '';
+    try { await fn(); } catch (e) { err = e.message; }
+    if (frameAfter && P.frame) await P.frame.evaluate(sampler, anchor).catch(() => {});
+    const left = ms - (Date.now() - t0);
+    if (left > 0) await sleep(left);
+    await cdp.send('Page.stopScreencast').catch(() => {});
+    await cdp.detach().catch(() => {});
+    const trace = P.frame ? await P.frame.evaluate(() => { const S = window.__ccp; if (S) S.stop = true; return S ? S.samples : null; }).catch(() => null) : null;
+    const fdir = path.join(dir, `${side}-${label}-frames`);
+    fs.mkdirSync(fdir, { recursive: true });
+    const names = frames.map((f, i) => `${String(i).padStart(3, '0')}-${f.at - t0}ms.jpg`);
+    frames.forEach((f, i) => fs.writeFileSync(path.join(fdir, names[i]), Buffer.from(f.data, 'base64')));
+    /* The frames' names, for a reader that can open a file but not list a folder. */
+    fs.writeFileSync(path.join(fdir, 'INDEX.txt'), `${names.join('\n')}\n`);
+    fs.writeFileSync(path.join(dir, `${side}-${label}-trace.json`), JSON.stringify({ t0, error: err, frames: frames.map((f) => f.at - t0), region: P.region ? P.region.box : null, trace }, null, 0));
+    note('recorded', { label, frames: frames.length, samples: trace ? trace.length : 0, error: err });
+    return { frames: frames.length, error: err };
+  };
+  /* Ends what the probe left running: the state's own turn, and a stoppable turn nobody stopped. */
+  P.finish = async () => { P.gate('stoppable'); await I.finish(t, prep, side, place, P.state, P.frame).catch(() => {}); };
+  return P;
+}
+
+/* The box of P's page frame in the window. */
+async function outerBoxOf(P) {
+  let top = P.frame;
+  while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+  const el = top.parentFrame() ? await top.frameElement().catch(() => null) : null;
+  const outer = el ? await el.boundingBox().catch(() => null) : null;
+  if (!outer || top === P.frame) return outer;
+  const inner = await P.frame.frameElement().then((e) => e.boundingBox()).catch(() => null);
+  return inner || outer;
+}
+
+/* The stand-in's profile for the pages started from now on: the wrapper's for Claude Code's panel, the channel's for
+   Agent Tower's. A page started before keeps the profile it was started with, so a probe with a profile of its own
+   opens a new conversation. */
+async function useProfile(t, prep, name) {
+  const text = fs.readFileSync(prep.wrapper, 'utf8').replace(/CLAUDE_STAND_IN_PROFILE=('[^']*'|"[^"]*"|[^ ;]*)/, `CLAUDE_STAND_IN_PROFILE='${name}'`);
+  fs.writeFileSync(prep.wrapper, text);
+  await setting(t, 'agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+    env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: name } }]);
+}
+
+/* Types `lines` lines into the message box, Shift+Enter between them. */
+async function typeLines(P, lines) {
+  for (let i = 0; i < lines.length; i++) {
+    if (i) await P.key('Shift+Enter');
+    await P.type(lines[i], 2);
+  }
+}
+
+/* A synthetic paste of a 4×4 PNG into the page's message box. */
+const pasteImage = (P) => P.frame.evaluate((b64) => {
+  const all = [...document.querySelectorAll('#input, [contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+  all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  const box = all[0];
+  if (!box) return 'no box';
+  box.focus();
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const file = new File([bytes], 'profile.png', { type: 'image/png' });
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  const ok = box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  return ok ? 'pasted, not taken' : 'pasted, taken';
+}, PNG_4x4).catch((e) => `failed: ${e.message}`);
+
+/* The words of the mode control on each page, and the official panel's control as its title or its words give it: its
+   title, which names Shift+Tab, goes once its menu has been opened. */
+const OFFICIAL_MODE = { sel: 'button', re: '\\(Shift\\+Tab\\)|^(Manual|Accept edits|Plan|Plan mode|Auto|Bypass permissions)$', exact: true, prefer: 'lowest' };
+const TOWER_MODE = { sel: '.mode-pick, #mode' };
+const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"], li, button, .menu-item, div[tabindex]';
+/* A file the message box and the editor work on. */
+const SEL_FILE = (prep) => {
+  const file = path.join(prep.folder, 'sel.js');
+  fs.writeFileSync(file, Array.from({ length: 10 }, (_, i) => `const part${i + 1} = text.split("\\n");`).join('\n') + '\n');
+  return file;
+};
+const tabsNow = (t) => t.call('return vscode.window.tabGroups.all.map((g) => g.tabs.map((x) => ({ label: x.label, active: x.isActive, view: (x.input && x.input.viewType) || "", kind: x.input ? x.input.constructor.name : "" })));').catch((e) => String(e));
+const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector('#input') || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].pop(); return e ? (e.value !== undefined ? e.value : e.innerText) : null; }).catch((e) => e.message);
+
+/*
+ * The probes. Each runs `run(P)` on Claude Code's panel and then on Agent Tower's page, at `place` (a key of
+ * cc-compare's PLACES), each side its own P (sideOf()), and joins the pictures the two took under the same label;
+ * `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile for it.
+ */
+const PROBES = {
+  longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    await typeLines(P, Array.from({ length: 30 }, (_, i) => (i === 29 ? 'Line 30. Reply with the single word Done.' : `Line ${String(i + 1).padStart(2, '0')} of a long message that checks how a sent message folds.`)));
+    await P.snap('typed');
+    await P.key('Enter');
+    await P.waitText('Done', 15000);
+    await P.settle();
+    await P.snap('sent');
+    await P.clickText({ text: 'Line 01 of a long message' }, { hover: true });
+    await sleep(500);
+    await P.snap('sent-hover');
+    const more = await P.click({ re: '^(show more|show all|more|expand|see more|show full|…)$', kinds: 'button, [role="button"], a, span, div[tabindex]', exact: true });
+    if (!more) await P.clickText({ text: 'Line 01 of a long message', stay: true });
+    await P.settle(3000);
+    await P.snap('opened');
+  } },
+  image: { place: 'mid', items: ['C1.02', 'C6.02'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    P.note('paste', { result: await pasteImage(P) });
+    await P.settle(3000);
+    await P.snap('card');
+    const img = await P.click({ re: '^(profile\\.png|image|picture|attachment|preview)$', kinds: 'img, button, [role="button"], [tabindex]', exact: true });
+    await sleep(900);
+    await P.snap('opened', { window: true });
+    await P.key('Escape');
+    await sleep(700);
+    await P.snap('escaped', { window: true });
+    P.note('image control', { img });
+    await P.box();
+    await P.type('Here is the profile. Reply with the single word Seen.');
+    await P.key('Enter');
+    await P.waitText('Seen', 15000);
+    await P.settle();
+    await P.snap('sent');
+  } },
+  attach: { place: 'mid', items: ['C1.03', 'C3.04'], before: async (t, prep) => {
+    fs.writeFileSync(path.join(prep.folder, 'notes.txt'), 'The parser splits each file twice.\nFiles over 5 MB should stream.\n');
+    await setting(t, 'files.simpleDialog.enable', true);
+  }, run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    const file = path.join(P.prep.folder, 'notes.txt');
+    await P.click({ sel: 'button[title="Add"]' });
+    await sleep(1200);
+    await P.snap('menu', { window: true });
+    if (P.side === 'official') {
+      /* Its Attach file clicks a file input of the page, which opens the system's file dialog; the input takes the
+         file as that dialog would give it. */
+      await P.key('Escape');
+      await sleep(400);
+      const set = await P.frame.setInputFiles('input[type="file"]', file).then(() => 'set', (e) => `failed: ${e.message}`);
+      P.note('file input', { set });
+    } else {
+      const item = await P.click({ re: '^Attach file', kinds: MENU_ITEMS, exact: true });
+      if (item) { await sleep(1200); await P.snap('menu-picked', { window: true }); }
+      const quick = P.t.page.locator('.quick-input-widget').first();
+      if (await quick.isVisible().catch(() => false)) {
+        await P.t.page.keyboard.press('Control+a');
+        await P.t.page.keyboard.type(file, { delay: 5 });
+        await sleep(400);
+        await P.t.page.keyboard.press('Enter');
+        P.note('picked in the simple dialog', {});
+      } else P.note('no file dialog', {});
+    }
+    await P.waitText('notes.txt', 8000);
+    await P.settle(3000);
+    await P.snap('attached');
+    await P.box();
+    await P.type('See the notes. Reply with the single word Read.');
+    await P.key('Enter');
+    await P.waitText('Read', 15000);
+    await P.settle();
+    await P.snap('sent');
+  }, after: async (t) => { await setting(t, 'files.simpleDialog.enable', undefined).catch(() => {}); } },
+  selection: { place: 'mid', items: ['C1.04'], before: async (t, prep) => { SEL_FILE(prep); }, run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.t.call('const d = await vscode.workspace.openTextDocument(arg); const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preserveFocus: false }); e.selection = new vscode.Selection(2, 0, 5, 0); return true;',
+      path.join(P.prep.folder, 'sel.js')).catch((e) => P.note('editor failed', { error: e.message }));
+    await sleep(1200);
+    await P.snap('editor-focused', { window: true });
+    await P.box();
+    await P.settle(3000);
+    await P.snap('chip');
+    await P.snap('chip-window', { window: true });
+    await P.type('Fix these three lines. Reply with the single word Fixed.');
+    await P.key('Enter');
+    await P.waitText('Fixed', 15000);
+    await P.settle();
+    await P.snap('sent');
+  } },
+  chips: { place: 'mid', items: ['C1.02', 'C1.04'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.scrollTo('Here is the profile I took');
+    const img = await P.click({ re: '^(image|profile.*\\.png|.*\\.png)$', kinds: 'button, [role="button"], img, a, span[tabindex], div[tabindex]', exact: true });
+    P.note('image chip', { img });
+    await sleep(1200);
+    await P.snap('image-opened', { window: true });
+    await P.key('Escape');
+    await sleep(600);
+    await P.scrollTo('Fix these three lines');
+    await P.snap('selection');
+    const sel = await P.click({ re: '^(parse\\.js#.*|Show the text|\\d+ lines? selected|selection|parse\\.js)$', kinds: 'button, [role="button"], a, span[tabindex], div[tabindex]', exact: true });
+    P.note('selection chip', { sel });
+    await sleep(1500);
+    await P.snap('selection-opened', { window: true });
+    await P.key('Escape');
+  } },
+  thinking: { place: 'mid', items: ['C1.12', 'C2.02'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    if (!(await P.scrollTo('I will read the parser first.'))) P.note('no mark', {});
+    await P.snap('closed');
+    const toggle = async () => (await P.clickText({ text: 'Thought', exact: true, stay: true })) || P.clickText({ text: 'Thinking', exact: true, stay: true });
+    await P.record('open', toggle, { ms: 1800, anchor: 'I will read the parser first.' });
+    await P.snap('open');
+    await P.record('close', toggle, { ms: 1800, anchor: 'I will read the parser first.' });
+    await P.snap('closed2');
+  } },
+  folds: { place: 'mid', items: ['C2.02'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    for (const [name, mark] of [['bash', 'Run the parser tests'], ['agent', 'Find other slow readers']]) {
+      if (!(await P.scrollTo(mark))) { P.note('no mark', { mark }); continue; }
+      await P.snap(`${name}-closed`);
+      const open = () => P.clickText({ text: mark, stay: true });
+      await P.record(`${name}-open`, open, { ms: 1800, anchor: mark });
+      await P.snap(`${name}-open`);
+      await P.record(`${name}-close`, open, { ms: 1800, anchor: mark });
+      await P.snap(`${name}-closed2`);
+    }
+  } },
+  stream: { place: 'mid', items: ['C1.18', 'C2.01'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    await P.record('slow-reply', async () => { await P.send('[turn:cc-probe] stream'); }, { ms: 6500, anchor: '[turn:cc-probe] stream' });
+    await P.snap('slow-reply-end');
+    await P.box();
+    await P.record('running', async () => { await P.send('[turn:cc-compare] running'); }, { ms: 3500, anchor: '[turn:cc-compare] running' });
+    await P.record('running-end', async () => { P.gate('running'); }, { ms: 2500, anchor: '[turn:cc-compare] running' });
+    await P.snap('running-end');
+    await P.box();
+    await P.record('calls', async () => { await P.send('[turn:cc-compare] calls'); }, { ms: 3500, anchor: '[turn:cc-compare] calls' });
+    await P.record('calls-end', async () => { P.gate('calls'); }, { ms: 2500, anchor: '[turn:cc-compare] calls' });
+    await P.snap('calls-end');
+  } },
+  slashes: { place: 'mid', items: ['C1.19', 'C3.05', 'C7.05', 'C7.06', 'C7.07', 'C7.08', 'C7.18'], run: async (P) => {
+    for (const cmd of ['status', 'usage', 'sandbox', 'mcp', 'output-style', 'model', 'export', 'tasks', 'agents']) {
+      if (!(await P.open('empty'))) return;
+      await P.box();
+      await P.type(`/${cmd}`, 20);
+      await sleep(1200);
+      await P.snap(`${cmd}-menu`);
+      await P.key('Enter');
+      await sleep(2500);
+      await P.snap(`${cmd}-taken`, { window: true });
+      await P.key('Escape');
+      await sleep(400);
+    }
+  } },
+  stop: { place: 'mid', items: ['C1.26', 'C3.07', 'C6.02'], run: async (P) => {
+    const start = async () => {
+      if (!(await P.open('empty'))) return false;
+      await P.send('[turn:cc-probe] stoppable');
+      return !!(await P.waitText(TURNS.STOPPABLE.opening, 15000));
+    };
+    if (!(await start())) { P.note('no stoppable turn', {}); return; }
+    await P.settle(3000);
+    await P.snap('running');
+    const stop = await P.waitControl({ sel: 'button[title^="Stop"], button[aria-label^="Stop"], #send.stop, .stop-btn', prefer: 'lowest' });
+    P.note('stop button', { stop });
+    await P.record('stop', async () => { if (stop) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message })); }, { ms: 2500, anchor: TURNS.STOPPABLE.opening });
+    await P.settle();
+    await P.snap('stopped');
+    await sleep(1500);
+    await P.snap('stopped-later');
+    /* Escape with words in the box, then Escape in the empty box. */
+    if (!(await start())) return;
+    await P.box();
+    await P.type('half typed', 20);
+    await P.key('Escape');
+    await P.settle(3000);
+    await P.snap('esc-with-words');
+    P.note('focus after Escape with words', { ...(await P.focus()), box: await boxText(P) });
+    await P.box();
+    await P.clear();
+    await P.record('esc', async () => { await P.key('Escape'); }, { ms: 2500, anchor: TURNS.STOPPABLE.opening });
+    await P.settle();
+    await P.snap('esc-empty');
+    P.note('focus after Escape in the empty box', { ...(await P.focus()), box: await boxText(P) });
+  } },
+  compact: { place: 'mid', items: ['C1.27'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send('[turn:cc-probe] compact');
+    await sleep(2500);
+    await P.settle(3000);
+    await P.snap('compacting');
+    P.gate('compact');
+    await sleep(2500);
+    await P.settle();
+    await P.snap('compacted');
+  } },
+  subagent: { place: 'mid', items: ['C1.28', 'C7.08'], run: async (P) => {
+    if (!(await P.open('subagent'))) return;
+    if (P.side === 'tower') {
+      await P.click({ sel: '#subBtn' });
+      await sleep(800);
+      const pick = await P.frame.evaluate(() => { const rows = [...document.querySelectorAll('#subMenu .menu-item.sub-view')]; const r = rows[rows.length - 1]; if (!r) return null; r.click(); return (r.textContent || '').trim(); }).catch((e) => e.message);
+      P.note('filter pick', { pick });
+      await P.settle(3000);
+      await P.snap('filtered');
+    }
+    await P.click({ sel: 'button[title*="agent map"], summary[title*="agent map"]' });
+    await sleep(1500);
+    await P.snap('map', { window: true });
+    await P.key('Escape');
+  } },
+  bookmark: { place: 'mid', items: ['C1.31', 'C4.02'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    const at = await P.textAt({ text: 'Yes: the tall bar in your profile' });
+    if (!at || at.error) { P.note('no reply', {}); return; }
+    await P.frame.hover('[data-ccp-hit]').catch(() => {});
+    await sleep(600);
+    const hit = await P.frame.evaluate((near) => {
+      const all = [...document.querySelectorAll('button[aria-label="Bookmark response"], button[title="Bookmark response"]')].filter((e) => e.getClientRects().length);
+      all.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return Math.hypot(ra.x - near[0], ra.y - near[1]) - Math.hypot(rb.x - near[0], rb.y - near[1]); });
+      const b = all[0]; if (!b) return null;
+      const r = b.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { x, y, top: top ? `${top.tagName.toLowerCase()}.${String(top.className).replace(/\s+/g, '.')}` : null, isButton: !!top && (top === b || b.contains(top)), pressed: b.getAttribute('aria-pressed') };
+    }, [at.rect[0], at.rect[1] + at.rect[3]]).catch((e) => ({ error: e.message }));
+    P.note('bookmark point', { hit });
+    await P.snap('hover');
+    if (hit && !hit.error) {
+      const box = await outerBoxOf(P);
+      if (box) await P.t.page.mouse.click(box.x + hit.x, box.y + hit.y);
+    }
+    await sleep(900);
+    const after = await P.frame.evaluate(() => [...document.querySelectorAll('button[aria-label="Remove bookmark"], button[title="Remove bookmark"], button[aria-pressed="true"]')].length).catch(() => -1);
+    P.note('marked after the mouse click', { after });
+    await P.snap('marked');
+    await P.click({ sel: 'button[title="Bookmarks"], button[aria-label="Bookmarks"]', prefer: 'highest' });
+    await sleep(1000);
+    await P.snap('listed', { window: true });
+    const item = await P.click({ re: 'tall bar', kinds: 'button, [role="button"], [role="menuitem"], [role="option"], li, a, div[tabindex], .menu-item', exact: true });
+    await sleep(1500);
+    await P.snap('opened');
+    P.note('bookmark opened', { item });
+  } },
+  boxheight: { place: 'mid', items: ['C2.03'], run: async (P) => {
+    if (!(await P.open('history'))) return;
+    await P.box();
+    await P.snap('h0');
+    const lines = ['First line of a draft', 'second line', 'third line', 'fourth line', 'fifth line', 'sixth line'];
+    await P.record('grow', async () => {
+      for (let i = 0; i < lines.length; i++) {
+        if (i) await P.key('Shift+Enter');
+        await P.type(lines[i], 4);
+        await sleep(350);
+      }
+    }, { ms: 6000, anchor: '' });
+    await P.snap('h6');
+    await P.record('shrink', async () => { await P.key('Control+a'); await P.key('Backspace'); }, { ms: 1500 });
+    await P.snap('cleared');
+  } },
+  openlong: { place: 'mid', items: ['C2.04', 'C8.01'], run: async (P) => {
+    await I.layout(P.t, P.place);
+    let ok = false;
+    await P.record('open', async () => { ok = await P.open('long'); }, { ms: 4000, frameAfter: true });
+    if (ok) await P.snap('opened');
+  } },
+  rename: { place: 'mid', items: ['C2.05', 'C4.01'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.record('first', async () => { await P.send('Name this conversation. Reply with the single word Named.'); }, { ms: 5000 });
+    await P.waitText('Named', 15000);
+    await P.settle(3000);
+    await P.snap('titled', { window: true });
+    const cmd = P.side === 'tower' ? 'agentTower.chat.renameSessionTab' : 'claude-vscode.renameSessionTab';
+    await P.record('rename', async () => {
+      P.t.call(`setTimeout(() => vscode.commands.executeCommand(${JSON.stringify(cmd)}).then(() => {}, () => {}), 50); return true;`).catch(() => {});
+      const quick = P.t.page.locator('.quick-input-widget').first();
+      const shown = await until(() => quick.isVisible().catch(() => false), 3000, 100);
+      if (shown) {
+        await P.snap('rename-box', { window: true });
+        await P.t.page.keyboard.press('Control+a');
+        await P.t.page.keyboard.type('Renamed by the probe', { delay: 10 });
+        await P.t.page.keyboard.press('Enter');
+      } else P.note('no rename box', { cmd });
+    }, { ms: 4000 });
+    await P.snap('renamed', { window: true });
+  } },
+  todo: { place: 'mid', items: ['C2.06'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    await P.record('appears', async () => { await P.send('[turn:cc-probe] todo'); }, { ms: 3500, anchor: '[turn:cc-probe] todo' });
+    await P.snap('list');
+    await P.record('updates', async () => { P.gate('todo'); }, { ms: 3000, anchor: '[turn:cc-probe] todo' });
+    await P.snap('list-updated');
+  } },
+  width: { place: 'side', items: ['C2.07'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.scrollTo('Why it is slow');
+    await P.snap('w300');
+    await P.record('to700', async () => { await I.sideWidth(P.t, 700); }, { ms: 2500, anchor: 'Why it is slow' });
+    await P.snap('w700');
+    await P.record('to300', async () => { await I.sideWidth(P.t, 300); }, { ms: 2500, anchor: 'Why it is slow' });
+    await P.snap('w300-again');
+  } },
+  modes: { place: 'mid', items: ['C3.01', 'C7.10'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    const ctl = P.side === 'tower' ? TOWER_MODE : OFFICIAL_MODE;
+    for (const theme of ['dark', 'light', 'hc', 'hcl']) {
+      await I.inTheme(P.t, P.frame, theme);
+      await P.box();
+      const hit = await P.waitControl(ctl);
+      P.note('mode control', { theme, hit });
+      if (hit) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message }));
+      await sleep(900);
+      await P.snap(`menu-${theme}`, { window: true });
+      await P.key('Escape');
+      await sleep(400);
+    }
+    await I.inTheme(P.t, P.frame, 'dark');
+    await P.box();
+    for (let i = 1; i <= 4; i++) { await P.key('Shift+Tab'); await sleep(700); await P.snap(`shift-tab-${i}`); }
+    if (P.side === 'tower') {
+      const ok = await P.frame.selectOption('#mode', { label: 'Auto' }).then(() => true).catch((e) => e.message);
+      P.note('select Auto', { ok });
+    } else {
+      const hit = await P.waitControl(ctl);
+      if (hit) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {});
+      await sleep(700);
+      const auto = await P.click({ re: '^auto', kinds: MENU_ITEMS, exact: true });
+      P.note('pick Auto', { auto });
+    }
+    await sleep(1200);
+    await P.snap('auto');
+  } },
+  models: { place: 'mid', items: ['C3.01', 'C3.02', 'C3.03', 'C7.12'], profile: 'cc-probe-models', run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send('First turn. Reply with the single word One.');
+    await P.waitText('One', 15000);
+    await P.settle(3000);
+    const ctl = { sel: '[role="combobox"][title^="Switch model"]' };
+    const before = await P.waitControl(ctl);
+    P.note('model control before', { before });
+    if (before) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {});
+    await sleep(1000);
+    await P.snap('menu', { window: true });
+    const pick = await P.click({ re: '^Stand-in 2', kinds: MENU_ITEMS });
+    P.note('pick model', { pick });
+    await sleep(1200);
+    if (await P.frame.evaluate(() => !!document.querySelector('[role="menu"]:not([hidden]), [role="listbox"]:not([hidden]), #modelMenu:not([hidden])')).catch(() => false)) await P.key('Escape');
+    await sleep(400);
+    const after = await P.waitControl(ctl);
+    P.note('model control after', { after });
+    await P.snap('picked');
+    await P.send('Second turn. Reply with the single word Two.');
+    await P.waitText('Two', 15000);
+    await P.settle();
+    await P.snap('switched');
+    const line = await P.frame.evaluate(() => {
+      const own = [...document.querySelectorAll('#log .switch-line')].map((e) => e.textContent.trim());
+      const words = [...document.body.innerText.split('\n')].filter((l) => /switched to|set model to|model changed/i.test(l));
+      return { own, words };
+    }).catch((e) => ({ error: e.message }));
+    P.note('switch line', line);
+  } },
+  menus: { place: 'mid', items: ['C3.05', 'C6.02'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    await P.type('/');
+    await sleep(1200);
+    await P.snap('slash');
+    await P.key('Escape');
+    await sleep(500);
+    await P.snap('slash-escaped');
+    await P.clear();
+    await P.type('@READ');
+    await sleep(1800);
+    await P.snap('at');
+    await P.key('Escape');
+    await sleep(500);
+    await P.snap('at-escaped');
+    await P.clear();
+  } },
+  at: { place: 'mid', items: ['C3.06'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    const ways = [['press', async () => { await P.key('Shift+Digit2'); await sleep(900); await P.snap('press-at'); await P.type('READ', 60); }],
+      ['type', async () => { await P.type('@READ', 60); }],
+      ['insert', async () => { await P.t.page.keyboard.insertText('@'); await sleep(900); await P.snap('insert-at'); await P.type('READ', 60); }]];
+    for (const [name, go] of ways) {
+      await P.clear();
+      await sleep(500);
+      await go();
+      await sleep(1500);
+      P.note('box holds', { way: name, box: await boxText(P) });
+      await P.snap(`${name}-list`, { window: true });
+      await P.key('Enter');
+      await sleep(1200);
+      P.note('box after Enter', { way: name, after: await boxText(P) });
+      await P.snap(`${name}-picked`);
+      await P.key('Escape');
+    }
+  } },
+  window: { place: 'mid', items: ['C5.01', 'C5.03', 'C8.02'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    await P.snap('set-focusview');
+    if (await P.open('history')) { await P.box(); await P.type('half a draft for the other window', 10); await sleep(800); await P.snap('set-draft'); }
+    if (!P.t.openWindow) { P.note('no second window', {}); return; }
+    if (!P.prep.window2) P.prep.window2 = await P.t.openWindow({ name: 'ccprobe2' }).catch((e) => { P.note('second window failed', { error: e.message }); return null; });
+    const w2 = P.prep.window2;
+    if (!w2) return;
+    const t2 = { ...P.t, page: w2.page, call: w2.call };
+    for (const st of ['entries', 'history']) {
+      await I.layout(t2, P.place).catch(() => {});
+      const o = await I.open(t2, P.prep, P.side, P.place, st).catch((e) => ({ frame: null, why: e.message }));
+      P.note('window two open', { st, ok: !!o.frame, why: o.why || '' });
+      if (o.frame) await cx.settled(o.frame, 5000);
+      await w2.page.screenshot({ path: path.join(P.dir, `${P.side}-w2-${st}-window.png`) }).catch(() => {});
+      if (o.frame) {
+        fs.writeFileSync(path.join(P.dir, `${P.side}-w2-${st}.txt`), String(await o.frame.evaluate(() => document.body.innerText).catch((e) => e.message)));
+        const box = await o.frame.evaluate(() => { const e = document.querySelector('#input') || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].pop(); return e ? (e.value !== undefined ? e.value : e.innerText) : null; }).catch(() => null);
+        P.note('window two box', { st, box, focusView: await o.frame.evaluate(() => document.body.classList.contains('focus-view')).catch(() => null) });
+      }
+    }
+    await t2.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  } },
+  memory: { place: 'mid', items: ['C5.01', 'C5.03', 'C5.04', 'C6.06'], run: async (P) => {
+    const mid = P.prep.shapes[P.prep.sources.long].middle;
+    if (!(await P.open('entries'))) return;
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    await P.snap('set-entries-focusview');
+    if (await P.open('history')) { await P.box(); await P.type('half a draft about the parser', 10); await sleep(600); await P.snap('set-history-draft'); }
+    if (await P.open('long')) { await P.scrollTo(mid); await P.snap('set-long-scrolled'); }
+    for (const st of ['entries', 'tools', 'history', 'long']) { if (await P.open(st)) { await P.settle(3000); await P.snap(`back-${st}`); } }
+  } },
+  'memory-reload': { place: 'mid', items: ['C5.01', 'C5.03', 'C5.04'], run: async (P) => {
+    /* The window is reloaded once, before Claude Code's panel is looked at; both pages' conversations were set by
+       memory before it. */
+    if (P.side === 'official' && P.t.reload) {
+      P.note('reloading', {});
+      await P.t.reload().catch((e) => P.note('reload failed', { error: e.message }));
+      await until(() => P.t.call('return !!vscode.extensions.getExtension("xnervwang.agent-tower");').catch(() => false), 30000, 500);
+    }
+    for (const st of ['entries', 'tools', 'history', 'long']) { if (await P.open(st)) { await P.settle(3000); await P.snap(`reloaded-${st}`); } }
+  } },
+  keep: { place: 'mid', items: ['C5.03', 'C5.04'], run: async (P) => {
+    if (!(await P.open('history'))) return;
+    await P.box();
+    await P.type('half a draft about the parser', 10);
+    await sleep(600);
+    await P.snap('draft');
+    if (!(await P.open('entries'))) return;
+    if (!(await P.open('history'))) return;
+    await P.settle(3000);
+    await P.snap('draft-back');
+    if (!(await P.open('long'))) return;
+    await P.scrollTo(P.prep.shapes[P.prep.sources.long].middle);
+    await P.snap('scrolled');
+    if (!(await P.open('entries'))) return;
+    if (!(await P.open('long'))) return;
+    await P.settle(3000);
+    await P.snap('scrolled-back');
+  } },
+  tabwalk: { place: 'mid', items: ['C6.01', 'C6.03'], run: async (P) => {
+    for (const state of ['empty', 'approval', 'question']) {
+      if (!(await P.open(state))) continue;
+      await P.box();
+      const stops = [];
+      for (let i = 1; i <= 12; i++) {
+        await P.key('Tab');
+        await sleep(250);
+        stops.push(await P.focus());
+        await P.snap(`${state}-tab${String(i).padStart(2, '0')}`);
+      }
+      fs.writeFileSync(path.join(P.dir, `${P.side}-${state}-stops.json`), JSON.stringify(stops, null, 1));
+      await P.finish();
+    }
+  } },
+  escask: { place: 'mid', items: ['C6.02'], run: async (P) => {
+    if (!(await P.open('question'))) return;
+    await P.snap('asked');
+    await P.box();
+    await P.key('Escape');
+    await P.settle(3000);
+    await P.snap('escaped');
+  } },
+  keys: { place: 'mid', items: ['C6.04', 'C6.05'], before: async (t, prep) => { SEL_FILE(prep); }, run: async (P) => {
+    const seen = [];
+    for (const key of ['Control+Escape', 'Meta+Escape']) {
+      if (!(await P.open('empty'))) return;
+      await P.t.call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preserveFocus: true }); return true;', path.join(P.prep.folder, 'sel.js')).catch(() => {});
+      await sleep(800);
+      await P.box();
+      seen.push({ key, at: 'box', ...(await P.focus()) });
+      await P.key(key); await sleep(900);
+      seen.push({ key, at: 'after one', ...(await P.focus()) });
+      await P.snap(`${key.replace('+', '-')}-1`, { window: true });
+      await P.key(key); await sleep(900);
+      seen.push({ key, at: 'after two', ...(await P.focus()) });
+      await P.snap(`${key.replace('+', '-')}-2`, { window: true });
+    }
+    for (const key of ['Control+n', 'Meta+n']) {
+      if (!(await P.open('history'))) return;
+      await P.t.page.locator('.editor-group-container .tab.active').first().click().catch(() => {});
+      await sleep(500);
+      await P.key(key); await sleep(2500);
+      seen.push({ key, tabs: await tabsNow(P.t) });
+      await P.snap(`${key.replace('+', '-')}`, { window: true });
+    }
+    fs.writeFileSync(path.join(P.dir, `${P.side}-keys.json`), JSON.stringify(seen, null, 1));
+  } },
+  'keys-side': { place: 'side', items: ['C6.04'], before: async (t, prep) => { SEL_FILE(prep); }, run: async (P) => {
+    const seen = [];
+    for (const key of ['Control+Escape', 'Meta+Escape']) {
+      if (!(await P.open('empty'))) return;
+      await P.t.call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.One, preserveFocus: true }); return true;', path.join(P.prep.folder, 'sel.js')).catch(() => {});
+      await sleep(800);
+      await P.box();
+      seen.push({ key, at: 'box', ...(await P.focus()) });
+      await P.key(key); await sleep(800);
+      seen.push({ key, at: 'after one', ...(await P.focus()) });
+      await P.snap(`${key.replace('+', '-')}-1`, { window: true });
+      await P.key(key); await sleep(800);
+      seen.push({ key, at: 'after two', ...(await P.focus()) });
+      await P.snap(`${key.replace('+', '-')}-2`, { window: true });
+      await P.finish();
+    }
+    fs.writeFileSync(path.join(P.dir, `${P.side}-focus.json`), JSON.stringify(seen, null, 1));
+  } },
+  focusview: { place: 'mid', items: ['C6.06', 'C8.02'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.snap('before');
+    await P.box();
+    await P.key('Control+Alt+f');
+    await P.settle(3000);
+    await P.snap('on');
+    await P.key('Control+Alt+f');
+    await P.settle(3000);
+    await P.snap('off');
+  } },
+  find: { place: 'mid', items: ['C7.01'], run: async (P) => {
+    if (!(await P.open('long'))) return;
+    await P.box();
+    await P.key('Control+f');
+    await sleep(800);
+    await P.snap('find-open');
+    await P.type('the', 30);
+    await sleep(1200);
+    await P.snap('find-typed');
+    await P.key('Enter');
+    await sleep(900);
+    await P.snap('find-next');
+    await P.key('Escape');
+    await sleep(500);
+    await P.snap('find-closed');
+  } },
+  suggest: { place: 'mid', items: ['C7.02'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send('[turn:claude-suggestion-boxes] reply');
+    await P.waitText('Mango', 15000);
+    await P.settle();
+    await P.snap('suggested');
+  } },
+  signin: { place: 'mid', items: ['C7.03'], before: async (t) => { await setting(t, 'claudeCode.disableLoginPrompt', false); }, run: async (P) => {
+    if (P.side === 'tower') return;
+    await I.layout(P.t, P.place);
+    await exec(P.t, 'claude-vscode.editor.open').catch(() => {});
+    const region = await I.regionOf(P.t, P.place);
+    P.frame = await I.shown(P.t, 'official', region, '', 15000) || await I.frameIn(P.t, 'official', region);
+    P.region = region;
+    if (P.frame) { P.state = 'empty'; await P.settle(5000); await P.snap('signin'); } else { P.note('no page', {}); await P.t.page.screenshot({ path: path.join(P.dir, 'official-signin-window.png') }); }
+  }, after: async (t) => { await setting(t, 'claudeCode.disableLoginPrompt', true).catch(() => {}); } },
+  ring: { place: 'mid', items: ['C7.04'], profile: 't4-context-models', run: async (P) => {
+    if (!(await P.open('long'))) return;
+    if (P.side === 'tower') { await P.click({ sel: '#ring' }); await sleep(1200); await P.snap('ring', { window: true }); await P.key('Escape'); await sleep(500); }
+    await P.box();
+    await P.type('/context', 20);
+    await sleep(900);
+    await P.snap('context-menu');
+    await P.key('Enter');
+    await sleep(2500);
+    await P.snap('context-taken', { window: true });
+    await P.key('Escape');
+  } },
+  fork: { place: 'mid', items: ['C7.13'], run: async (P) => {
+    if (!(await P.open('history'))) return;
+    /* The button by its title alone: a pattern of words would also take the conversation's title for it. */
+    const ok = await P.frame.evaluate(() => {
+      const b = [...document.querySelectorAll('button[title="Fork or rewind"], button[aria-label="Fork or rewind"]')].pop();
+      if (!b) return false;
+      for (const x of document.querySelectorAll('[data-ccp-hit], [data-ccp-msg]')) { x.removeAttribute('data-ccp-hit'); x.removeAttribute('data-ccp-msg'); }
+      b.setAttribute('data-ccp-hit', '');
+      const m = b.closest('.msg, [class*="message"], [class*="Message"]') || b.parentElement;
+      m.setAttribute('data-ccp-msg', '');
+      return (b.textContent || b.getAttribute('title') || '').trim();
+    }).catch(() => false);
+    P.note('fork button', { ok });
+    if (!ok) return;
+    const words = await P.frame.evaluate(() => String((document.querySelector('[data-ccp-msg]') || {}).innerText || '').split('\n').map((l) => l.trim()).filter((l) => l.length > 12)[0] || '').catch(() => '');
+    if (words) await P.scrollTo(words.slice(0, 30));
+    await P.frame.hover('[data-ccp-msg]').catch(() => {});
+    await sleep(600);
+    await P.snap('hover');
+    await P.frame.click('[data-ccp-hit]', { timeout: 5000, force: true }).catch((e) => P.note('click failed', { error: e.message }));
+    await sleep(1200);
+    await P.snap('menu', { window: true });
+    await P.key('Escape');
+  } },
+  ctxmenu: { place: 'mid', items: ['C7.13', 'C7.16'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.scrollTo('Why it is slow');
+    await P.clickText({ text: 'The parser splits the text', stay: true }, { button: 'right' });
+    await sleep(1000);
+    await P.snap('menu', { window: true });
+    await P.key('Escape');
+  } },
+  pin: { place: 'mid', items: ['C7.14'], run: async (P) => {
+    if (!(await P.open('long'))) return;
+    await P.snap('end');
+    const box = P.region.box;
+    await P.t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
+    for (const [label, dy] of [['up600', -600], ['up1800', -1200]]) {
+      await P.t.page.mouse.wheel(0, dy);
+      await P.settle(3000);
+      await P.snap(label);
+    }
+  } },
+  up: { place: 'mid', items: ['C7.15'], run: async (P) => {
+    if (!(await P.open('history'))) return;
+    await P.box();
+    await P.key('ArrowUp');
+    await sleep(800);
+    await P.snap('up');
+  } },
+  diff: { place: 'mid', items: ['C7.17', 'C1.16'], run: async (P) => {
+    if (!(await P.open('entries'))) return;
+    await P.scrollTo('I will reuse the lines');
+    await P.snap('card');
+    let hit;
+    if (P.side === 'tower') {
+      await P.clickText({ text: 'I will reuse the lines', stay: true }, { hover: true });
+      const card = await P.frame.evaluate(() => { const b = document.querySelector('.tool-open-diff, button[title="Open diff"]'); if (!b) return null; const c = b.closest('.tool, .call, [class*="tool"]') || b.parentElement; c.setAttribute('data-ccp-card', ''); return true; }).catch(() => null);
+      if (card) await P.frame.hover('[data-ccp-card]').catch(() => {});
+      await sleep(500);
+      hit = await P.click({ sel: '.tool-open-diff, button[title="Open diff"]' });
+    } else {
+      hit = (await P.click({ re: '^\\+1\\s*[−-]1$', kinds: 'button, [role="button"], a, span[tabindex]', exact: true })) || await P.click({ re: '^parse\\.js$', kinds: 'a, button, [role="button"]', exact: true, prefer: 'highest' });
+    }
+    P.note('diff control', { hit });
+    await sleep(2500);
+    await P.snap('opened', { window: true });
+    fs.writeFileSync(path.join(P.dir, `${P.side}-tabs.json`), JSON.stringify(await tabsNow(P.t), null, 1));
+  } },
+  replies: { place: 'mid', items: ['C7.19', 'C7.20', 'C7.21'], run: async (P) => {
+    for (const [name, words, wait] of [['hook', '[turn:claude-hook-blocked] my token is 1234', 'blocked'], ['mermaid', '[turn:t3-replies-markdown] tables', 'Totals by runner'],
+      ['worktree', '[turn:claude-worktree-follow] enter', 'Now working in the worktree.']]) {
+      if (!(await P.open('empty'))) return;
+      await P.send(words);
+      await P.waitText(wait, 15000);
+      await P.settle();
+      await P.snap(name);
+      if (name === 'mermaid') { await P.scrollTo('T3-END'); await P.snap('mermaid-chart'); }
+    }
+  } },
+  clear: { place: 'mid', items: ['C7.24'], run: async (P) => {
+    if (!(await P.open('history'))) return;
+    await P.box();
+    await P.type('/clear', 20);
+    await sleep(900);
+    await P.snap('typed');
+    await P.key('Enter');
+    await sleep(2500);
+    await P.snap('cleared', { window: true });
+  } },
+  btw: { place: 'mid', items: ['C7.26'], run: async (P) => {
+    if (!(await P.open('running'))) return;
+    await P.box();
+    await P.type('/btw', 20);
+    await sleep(900);
+    await P.snap('menu');
+    await P.type(' what does the build do?', 10);
+    await P.key('Enter');
+    await sleep(3000);
+    await P.snap('asked');
+  } },
+};
+
+/* After both sides of a probe: each label both took, joined (left Claude Code's panel, right Agent Tower's page). */
+function joinShots(dir, labels) {
+  const out = [];
+  for (const l of labels) {
+    const a = path.join(dir, `official-${l}.png`), b = path.join(dir, `tower-${l}.png`);
+    if (fs.existsSync(a) && fs.existsSync(b)) { try { out.push(path.basename(cc.join(a, b, path.join(dir, `${l}.png`)))); } catch (_) { /* odd sizes */ } }
+  }
+  return out;
+}
+
+/* The probes AGENT_TOWER_CHAT_CC_PROBE names (all when unset), in PROBES' order, memory before memory-reload. Names
+   that are not probes are given back as `unknown`. */
+function picked(env = process.env) {
+  const want = String(env.AGENT_TOWER_CHAT_CC_PROBE || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const names = new Set(want.length ? want.filter((n) => PROBES[n]) : Object.keys(PROBES));
+  if (names.has('memory-reload')) names.add('memory');
+  return { names: Object.keys(PROBES).filter((n) => names.has(n)), unknown: want.filter((n) => !PROBES[n]) };
+}
+
+/* Takes the probes picked(). t: { page, call, check, shot, out, prepared, reload, openWindow } */
+async function run(t) {
+  const { check, out, prepared: prep } = t;
+  if (!prep) { console.log('  note  cc-probe is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code\'s extension from the marketplace'); return; }
+  const { names, unknown } = picked();
+  if (!check(unknown.length === 0, 'cc-probe: AGENT_TOWER_CHAT_CC_PROBE names only probes there are', unknown)) return;
+  const installed = await t.call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
+  if (!check(!!installed, 'cc-probe: Claude Code\'s own extension is installed beside Agent Tower', installed)) return;
+  const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+    return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
+  check(trust === true, 'cc-probe: the folder is trusted for Claude Code as Claude Code records it, so that its panel does not ask', trust);
+  const was = {
+    channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
+    theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),
+  };
+  await useProfile(t, prep, PROFILE);
+  await setting(t, 'workbench.colorTheme', 'Default Dark Modern');
+  const root = path.join(out, 'cc-probe');
+  fs.mkdirSync(root, { recursive: true });
+  /* What each extension contributes: its commands and keys, for the probes' notes. */
+  const contrib = await t.call(`const pick = (id) => { const e = vscode.extensions.getExtension(id); const c = (e && e.packageJSON.contributes) || {};
+    return { version: e && e.packageJSON.version, commands: (c.commands || []).map((x) => [x.command, x.title]), keybindings: c.keybindings || [], configuration: Object.keys(((Array.isArray(c.configuration) ? c.configuration[0] : c.configuration) || {}).properties || {}) }; };
+    return { official: pick("anthropic.claude-code"), tower: pick("xnervwang.agent-tower") };`).catch((e) => ({ error: String(e) }));
+  fs.writeFileSync(path.join(root, 'contributes.json'), JSON.stringify(contrib, null, 1));
+  const index = { official: installed, probes: {} };
+  console.log(`  note  cc-probe: Claude Code ${installed}; probes ${names.join(', ')}`);
+  try {
+    for (const name of names) {
+      const probe = PROBES[name];
+      const dir = path.join(root, name);
+      fs.mkdirSync(dir, { recursive: true });
+      const log = [];
+      const labels = new Set();
+      const t0 = Date.now();
+      if (probe.before) await probe.before(t, prep).catch((e) => log.push({ what: 'before failed', error: e.message }));
+      if (probe.profile) await useProfile(t, prep, probe.profile);
+      const failed = [];
+      for (const side of ['official', 'tower']) {
+        const P = sideOf(t, prep, side, probe.place, dir, log);
+        try { await withTimeout(probe.run(P), PROBE_MS, `${name} on ${side}`); } catch (e) { failed.push(`${side}: ${e.message}`); P.note('probe failed', { error: e.message }); await I.keepWhy(t, path.join(dir, `${side}-failed`)).catch(() => {}); }
+        for (const l of P.shots) labels.add(l);
+        await P.finish();
+        await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+      }
+      if (probe.after) await probe.after(t, prep).catch(() => {});
+      if (probe.profile) await useProfile(t, prep, PROFILE);
+      const joined = joinShots(dir, [...labels]);
+      fs.writeFileSync(path.join(dir, 'log.json'), JSON.stringify(log, null, 1));
+      index.probes[name] = { items: probe.items, place: probe.place, joined, labels: [...labels], failed, ms: Date.now() - t0 };
+      fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index, null, 1));
+      console.log(`  note  cc-probe ${name}: ${joined.length} joined of ${labels.size} labels in ${Math.round((Date.now() - t0) / 1000)} s${failed.length ? `; failed: ${failed.join(' | ')}` : ''}`);
+    }
+  } finally {
+    await setting(t, 'agentTower.chat.claude.channels', was.channels).catch(() => {});
+    await setting(t, 'workbench.colorTheme', was.theme).catch(() => {});
+    if (prep.window2) await prep.window2.close().catch(() => {});
+    await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+  }
+  const ran = Object.keys(index.probes);
+  check(ran.length === names.length, `cc-probe: every probe picked ran (${ran.length} of ${names.length})`, names.filter((n) => !index.probes[n]));
+  const broke = ran.filter((n) => index.probes[n].failed.length).map((n) => ({ probe: n, failed: index.probes[n].failed }));
+  check(broke.length === 0, 'cc-probe: no probe broke off on either page', broke);
+  await t.shot('cc-probe-last', { features: ['claude-probe'], part: '#workbench\\.parts\\.editor',
+    expect: 'The editor area after the last probe closed its tabs: no editor open, the window otherwise as the step found it.' });
+}
+
+module.exports = { run, picked, PROBES, PROFILE };

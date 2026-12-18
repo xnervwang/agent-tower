@@ -76,14 +76,14 @@ test('the list is asked for each time, since OpenCode learns context windows as 
   assert.strictEqual(s.calls(), 2);
 });
 
-test("the first message's pick, unless agentTower.chat.engine is opencode, is kept for the next new OpenCode conversations and leaves agentTower.chat.model as it was", async () => {
+test("unless agentTower.chat.engine is opencode, the first message's pick is kept for later new OpenCode conversations and agentTower.chat.model is left as it was", async () => {
   for (const engine of [undefined, 'auto', 'claude', 'codex']) {
     const memo = memento();
     const s = setup({ memo });
     s.control.state.config['agentTower.chat.engine'] = engine;
     s.control.state.pickAnswer = (list) => list.filter((i) => i.model)[1];
     assert.strictEqual(await s.m.pick(undefined, FIRST), KIMI);
-    assert.deepStrictEqual(modelWrites(s), [], `engine ${engine}: the setting, which would make New Conversation start OpenCode at auto, is not written`);
+    assert.deepStrictEqual(modelWrites(s), [], `engine ${engine}: the model setting is not written (at auto it would make New Conversation start OpenCode)`);
     assert.strictEqual(memo.map.get(KEPT_KEY), 'amazon-bedrock/moonshotai.kimi-k2.5');
     assert.strictEqual(s.m.keptListed(), KIMI, `engine ${engine}: a new OpenCode conversation starts with it, without asking`);
 
@@ -114,7 +114,7 @@ test('Choose Model for New Conversations still sets agentTower.chat.model; an Op
   s.control.state.pickAnswer = (list) => list.find((i) => i.model === GROK);
   assert.strictEqual(await s.m.pick(), GROK);
   assert.deepStrictEqual(modelWrites(s), [['agentTower.chat.model', 'amazon-bedrock/us.xai.grok-4.7', s.vscode.ConfigurationTarget.Global]]);
-  assert.strictEqual(s.m.keptListed(), null, 'the setting names an OpenCode model: new OpenCode conversations take it, not the kept one');
+  assert.strictEqual(s.m.keptListed(), null, 'the OpenCode model in the setting comes first');
   assert.strictEqual(memo.map.get(KEPT_KEY), 'amazon-bedrock/us.xai.grok-4.7', 'the OpenCode model picked last is the one kept');
 
   s.control.state.pickAnswer = (list) => list.find((i) => i.model === SONNET);

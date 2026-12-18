@@ -82,6 +82,7 @@
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-label', WORDS.title);
+      box.tabIndex = -1;
       const rows = el('div', 'cx-hk-rows');
       const error = el('div', 'cx-hk-error');
       error.setAttribute('role', 'alert');
@@ -186,7 +187,10 @@
       paint();
       const d = doc();
       if (d && d.body) d.body.append(cover);
-      if (typeof allow.focus === 'function') allow.focus();
+      /* The focus goes into the dialog, on its first hook's box, so that Esc and the keys reach it: Allow selected, the
+         dialog's main button, cannot take it while no hook is picked. */
+      const first = [allow, ...[...rows.children].map((r) => r.tick)].find((b) => b && !b.disabled && typeof b.focus === 'function');
+      (first || box).focus();
     }
 
     return {

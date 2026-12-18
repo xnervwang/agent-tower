@@ -8,9 +8,8 @@
  * keeps the page hidden until the last of its style sheets (media/page-shown.css) has applied, so that it is never
  * seen laid out without them; it holds back the message box's row of buttons until the models come, and the log
  * until the worktree bar has been asked for (where the conversation's folder is not the workspace's) and the read-only
- * banner is in its place (data-opening, chat.css); and it writes the empty, idle box's words as the page writes them
- * once it runs. The page (media/chat.js `opening`) shows each part once its message is drawn, and all of them after a
- * while whatever came.
+ * banner is in its place (data-opening, chat.css); and it gives the empty box the placeholder the page shows once it
+ * runs. The `opening` block in media/chat.js shows the parts it held.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,7 +34,7 @@ function htmlOf(engine, extra = {}) {
 }
 const opening = (html) => { const m = /<body [^>]*data-opening="([^"]*)"/.exec(html); return m ? m[1].split(' ').filter(Boolean) : null; };
 
-test('the page is hidden until its last style sheet shows it, which is listed after every other', () => {
+test('the page stays hidden until page-shown.css, the last style sheet listed, shows it', () => {
   const html = htmlOf('opencode');
   const gate = html.indexOf('<style>body { visibility: hidden; }</style>');
   const firstSheet = html.indexOf('<link rel="stylesheet"');
@@ -57,7 +56,7 @@ test("the row of buttons is held on every page; the log too where a worktree bar
   assert.match(CSS, /body:is\(\[data-opening~="worktree"\], \[data-opening~="held"\]\) #middle \{\s*visibility: hidden;\s*\}/);
 });
 
-test("a new conversation's empty page holds its hint back until its latest conversations come, which may take its place", () => {
+test("on a new conversation's empty page the hint waits until the latest conversations arrive, since they may replace it", () => {
   const recent = async () => [];
   assert.deepEqual(opening(htmlOf('opencode', { recent })), ['tools', 'recent'], 'a new conversation with the latest ones to show');
   const said = (role, text, at) => ({ kind: 'message', at, message: { role, content: [{ type: 'text', text }] } });
@@ -74,11 +73,11 @@ test('with Focus view on, the log is held until the page has it on, so that the 
   assert.match(PAGE.slice(i, PAGE.indexOf('} else if (m.type', i + 10)), /renderStatus\(\);\s*opened\('view'\);/);
 });
 
-test('a row you open or close with a click keeps its head in place: the log does not keep the row after it in place then', () => {
+test('a row you open or close with a click keeps its head in place, as the log stops anchoring on the row after it for two frames', () => {
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => \{\n\s*log\.style\.overflowAnchor = 'none';\n\s*requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ log\.style\.overflowAnchor = ''; \}\)\);\n\s*\}, true\);/);
 });
 
-test("the message box's words are the idle box's from the start", () => {
+test("the message box has the idle placeholder from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
   assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
@@ -107,11 +106,11 @@ function openingBlock(parts, window) {
   const timers = [];
   const body = { dataset: { opening: parts } };
   const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }), ...(window ? { window } : {}) };
-  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.OPENING_MS = OPENING_MS;`, sandbox);
+  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.rowsDrawn = rowsDrawn; this.OPENING_MS = OPENING_MS;`, sandbox);
   return { ...sandbox, body, timers };
 }
 
-test('the row of buttons shows on the first frame after one with no fitting of it asked for', () => {
+test('the row of buttons shows after the first frame in which no fitting of the row was asked for', () => {
   const frames = [];
   const fit = { fits: 3 };
   const win = { ComposerFit: fit, requestAnimationFrame: (f) => frames.push(f) };
@@ -122,12 +121,12 @@ test('the row of buttons shows on the first frame after one with no fitting of i
   p.opened('tools');
   assert.equal(frames.length, 1, 'asked again meanwhile, it waits for the same frame');
   frame();
-  assert.equal(p.body.dataset.opening, 'held', 'a frame with no fitting asked for shows it');
+  assert.equal(p.body.dataset.opening, 'held', 'a frame in which no fitting was asked for shows the row');
   const q = openingBlock('tools', win);
   q.opened('tools');
   fit.fits += 1;
   frame();
-  assert.equal(q.body.dataset.opening, 'tools', 'a fitting asked for after the models holds it a frame more');
+  assert.equal(q.body.dataset.opening, 'tools', 'a fitting asked for after the models came holds it back one more frame');
   frame();
   assert.equal('opening' in q.body.dataset, false);
   const r = openingBlock('tools', win);
@@ -158,10 +157,38 @@ test('each held part shows once its message is drawn, and all of them after a wh
   assert.equal(w.timers.length, 2, 'the worktree bar has a timer of its own');
   const [bar, rest] = w.timers[0].ms > w.timers[1].ms ? w.timers : [w.timers[1], w.timers[0]];
   rest.f();
-  assert.equal(w.body.dataset.opening, 'worktree', 'the log waits longer for the bar than the rest for theirs');
+  assert.equal(w.body.dataset.opening, 'worktree', 'the log waits longer for the worktree bar than the other parts wait for theirs');
   assert.ok(bar.ms <= 10000, 'and shows within a few seconds even so');
   bar.f();
   assert.equal('opening' in w.body.dataset, false);
+});
+
+test('a Codex page that opens on messages holds the whole page back, Codex\'s mark in its middle, until they are drawn with the row of buttons', () => {
+  const html = htmlOf('codex', { opensOnMessages: true });
+  assert.deepEqual(opening(html), ['tools', 'rows']);
+  assert.match(html, /<body [^>]*>\s*<div id="cxOpening" aria-hidden="true"><svg/, 'the mark is the first thing in the page');
+  for (const engine of ['claude', 'opencode']) assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} holds no more than it did`);
+  assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'nor does a new Codex conversation');
+  assert.doesNotMatch(htmlOf('codex'), /id="cxOpening"/);
+  const css = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening\) \{\s*opacity: 0;\s*\}/, 'kept from sight, not from the focus');
+  assert.match(css, /#cxOpening \{\s*display: none;\s*\}/, 'the mark is drawn only while the page is held');
+
+  const p = openingBlock('tools rows');
+  p.opened('rows');
+  assert.equal(p.body.dataset.opening, 'tools rows', 'not before the rows are drawn');
+  p.rowsDrawn();
+  assert.equal(p.body.dataset.opening, 'tools rows', 'nor while the row of buttons is held');
+  p.opened('tools');
+  assert.equal('opening' in p.body.dataset, false, 'then with the row of buttons');
+  const q = openingBlock('tools rows');
+  q.opened('tools');
+  assert.equal(q.body.dataset.opening, 'rows', 'the row of buttons before the rows');
+  q.rowsDrawn();
+  assert.equal('opening' in q.body.dataset, false, 'shows the page once they are drawn');
+  const r = openingBlock('tools rows');
+  r.timers[0].f();
+  assert.equal('opening' in r.body.dataset, false, 'rows that never come leave the page held only a few seconds');
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

@@ -278,6 +278,11 @@ test("a hook's feedback folds to one dim line on the right that a click opens an
 test('a notice Agent Tower sent is folded the same way, on the right, its lines on its one line', () => {
   const text = 'Conversations you manage changed:\n- Build (codex:01234567-89ab-cdef-0123-456789abcdef) is idle\n\n- Tests finished';
   assert.equal(CT.asideFold({ label: 'Agent Tower notice', text }), 'Agent Tower notice: Conversations you manage changed: · Build is idle · Tests finished');
+  assert.equal(CT.asideFold({ label: 'Supervisor notice from Agent Tower', text: '"Release checks" (codex:01234567-89ab-cdef-0123-456789abcdef) finished its turn.\n  Now: idle' }),
+    'Supervisor notice from Agent Tower: "Release checks" finished its turn. · Now: idle', 'a supervisor notice is folded as that one is, named after its sender');
+  assert.equal(CT.asideFold({ label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended' }),
+    'Codex Plus notice: work this conversation left running has ended. · npm run build (pid 31337) ended', 'and so is a notice Codex Plus left in the conversation');
+  assert.equal(CT.asideFold({ label: 'Release checks', text: 'x' }), null, 'a sender of another kind is not a notice');
   const body = el('div', 'aside-text', text);
   const entry = { el: el('details', 'reasoning aside tl'), body, item: { kind: 'aside', id: 'a2', label: 'Agent Tower notice', text } };
   entry.el.append(el('summary'), body);

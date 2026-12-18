@@ -378,9 +378,9 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
         commandRun: { command: 'model', args: 'haiku', form: 'note' } }),
     ];
     fs.writeFileSync(path.join(proj, `${R}.jsonl`), lines.join('\n') + '\n');
-    /* A short transcript opens whole, its compaction in it, as Claude Code's panel opens one. */
+    /* A short transcript is opened whole, compaction included, as Claude Code's panel does. */
     const h = await H.historyOf(path.join(proj, `${R}.jsonl`));
-    eq(h[0] && h[0].type, 'turnStart', 'the short replay opens whole, with no earlierHistory event');
+    eq(h[0] && h[0].type, 'turnStart', 'the short replay begins with its first turn, not an earlierHistory event');
     const shape = h.filter((e) => !['usage', 'text', 'reasoning'].includes(e.type)).map((e) => {
       if (e.type === 'userMessage') return `user:${e.text}`;
       if (e.type === 'other') return `${e.kind}:${e.kind === 'plan' ? e.id : e.title}`;

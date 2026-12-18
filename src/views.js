@@ -1299,9 +1299,9 @@ function create(host, opts = {}) {
   let mailbox = null, mailWatch = null, mailPoll = 0, mailSoon = 0;
   const mailPollMs = Number.isFinite(opts.messagePollMs) ? opts.messagePollMs : MESSAGE_POLL_MS;
   const mailHome = () => opts.home || sharedHome();
-  const maxInARow = () => {
-    const v = cfg().get('messages.maxInARow', messages.DEFAULT_MAX);
-    return Number.isInteger(v) && v >= 1 ? v : messages.DEFAULT_MAX;
+  const maxPerTenMinutes = () => {
+    const v = cfg().get('messages.maxPerTenMinutes', messages.DEFAULT_MAX);
+    return Number.isInteger(v) && v >= 0 && v <= messages.MAX_LIMIT ? v : messages.DEFAULT_MAX;
   };
   const takesMessages = () => registry.all().some((s) => sources.supports(s, 'messages'));
   /* Every conversation this window knows of on this machine: its sources' lists, the machine-wide ones among them, and
@@ -1310,13 +1310,12 @@ function create(host, opts = {}) {
     const out = new Map();
     const add = (sourceId, label, c, here) => {
       const key = keyOfPair({ sourceId, sessionId: c.sessionId });
-      const it = out.get(key) || { sourceId, sessionId: c.sessionId, title: '', label: '', open: false, running: false, lastActiveAt: 0, lastUserAt: 0 };
+      const it = out.get(key) || { sourceId, sessionId: c.sessionId, title: '', label: '', open: false, running: false, lastActiveAt: 0 };
       if (!it.title && typeof c.title === 'string') it.title = c.title;
       if (!it.label && label) it.label = label;
       it.open = it.open || here === true;
       it.running = it.running || c.running !== false;
       it.lastActiveAt = Math.max(it.lastActiveAt, Number(c.lastActiveAt) || 0);
-      it.lastUserAt = Math.max(it.lastUserAt, Number(c.lastUserAt) || 0);
       out.set(key, it);
     };
     for (const l of attentionLists) for (const c of l.conversations || []) add(l.sourceId, l.label, c, false);
@@ -1343,14 +1342,14 @@ function create(host, opts = {}) {
   };
   const sayMax = () => {
     if (!mailbox) return;
-    messages.writeMax(mailHome(), maxInARow()).catch((e) => say('messages: the limit could not be written: ' + ((e && e.message) || e)));
+    messages.writeMax(mailHome(), maxPerTenMinutes()).catch((e) => say('messages: the limit could not be written: ' + ((e && e.message) || e)));
   };
   const tuneMail = () => {
     const want = !closing && trusted() && takesMessages();
     if (want && !mailbox) {
       mailbox = messages.createMessages({ home: mailHome(), registry, deliver: (t) => deliver(t, { message: true }), index: messageIndex,
-        showsSender: showsHere, max: maxInARow, claiming: () => trusted() && !closing && !hostTakesMail(), say,
-        claimLaterMs: opts.messageClaimLaterMs, verifyMs: opts.messageVerifyMs });
+        showsSender: showsHere, max: maxPerTenMinutes, claiming: () => trusted() && !closing && !hostTakesMail(), say,
+        claimLaterMs: opts.messageClaimLaterMs, verifyMs: opts.messageVerifyMs, countNow: opts.messageNow });
       try { privateDir(mailbox.dir); mailbox.sweep(); } catch (e) { say('messages folder: ' + ((e && e.message) || e)); }
       sayMax();
     }
@@ -1655,7 +1654,7 @@ function create(host, opts = {}) {
     },
     statusLines: () => [
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
-      `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no extension here supports messages between conversations'})`,
+      `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, ${maxPerTenMinutes() ? `at most ${maxPerTenMinutes()} between two conversations in 10 minutes` : 'with no limit between two conversations'}` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
       ...require('./session-list').byAgent(registry.list()).map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
         + `plans in ${sources.planDirOf(e.source) || '(none given)'}${sources.planReadDirsOf(e.source).length ? `, read from ${sources.planReadDirsOf(e.source).join(', ')}` : ''}`),

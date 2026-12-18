@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * A row the chat page cannot draw, for test/vscode/chat/run.js. Rows are posted to a new conversation's page the way the
- * extension posts them, and the page is made to throw while it draws one reply (its innerHTML throws for one word): that
- * reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, a box with
- * Something went wrong, Couldn't show this part., Show logs and the error, with the rows before and after it drawn as
- * usual, and the extension's log has the error, which Show logs opens. The page is an OpenCode one, whose reply's
+ * A row the chat page cannot draw, for test/vscode/chat/run.js. Rows are posted to a new conversation's page the way
+ * the extension posts them, and the page is made to throw while it draws one reply (its innerHTML throws for one word):
+ * that reply alone gives way to the card the Claude Code panel's new look draws for a part it could not show, a box
+ * with Something went wrong, Couldn't show this part., Show logs and the error, with the rows before and after it drawn
+ * as usual, and the extension's log has the error, which Show logs opens. The page is an OpenCode one, whose reply's
  * one-line text before a call stays a reply, so the card is a box at the column's edge, off the line of the calls. The
- * same reply posted again with words that draw is drawn in its place and the card goes. Reloaded, the page shows the
- * conversation as the extension has it. Then, on a new Claude Code conversation's page and a new OpenCode one's, three
- * turns whose remark throws come in the orders a real conversation can bring them, update by update as the extension
- * posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and the call
- * in the same moment as the remark, before its words are drawn. On both pages, whose replies' one-line texts before a call
- * stay replies, each card is a box at the column's edge, drawn the same in all three.
+ * same reply, posted again with words that render, is drawn in place of the card. Reloaded, the page shows the
+ * conversation as the extension has it. Then, on the pages of a new Claude Code conversation and a new OpenCode one,
+ * three turns whose remark throws arrive in each order a real conversation can bring them in, update by update as the
+ * extension posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and
+ * the call in the same moment as the remark, before its words are drawn. On both pages, whose replies' one-line texts
+ * before a call stay replies, each card is a box at the column's edge, drawn the same in all three.
  */
 const fs = require('fs');
 const path = require('path');
@@ -93,7 +93,7 @@ async function run(t) {
   /* The hidden reply's one line before the call after it stays a reply on an OpenCode page: its card is a box at the
      column's edge, not a step of the turn's line. */
   check(!!card && !card.step && !card.steps && card.indent < 15,
-    "in place of an OpenCode reply's one line before a call the card is a box at the column's edge, off the line of the calls", card);
+    "an OpenCode reply's one-line text before a call is replaced by a card at the column's edge, not on the calls' line", card);
   /* The extension's log, as Show Logs opens it, has the error once. VS Code writes its logs with the system's line
      ends, \r\n on Windows. */
   const chatLog = () => {
@@ -127,7 +127,7 @@ async function run(t) {
     return !r.some((x) => x.card) && r.filter((x) => x.id && x.shown).length === 5 && r[2].text.includes('The second reply is drawn now.') ? r : null;
   }, 10000, 100);
   check(!!redrawn && ids(redrawn) === 'pb1 pb2 pb3 pb4 pb5' && redrawn[2].text.includes('The second reply is drawn now.'),
-    'posted again with words that draw, the reply is drawn in its place and the card goes', { rows: redrawn || await rows() });
+    'posted again with words that render, the reply replaces the card', { rows: redrawn || await rows() });
   if (redrawn) {
     /* Show logs left the pointer over the row that came up under it, and the Output panel took the focus. */
     await chat.hover('#input').catch(() => {});
@@ -251,14 +251,14 @@ async function arrival(t, agent, take) {
       }
       if (go.includes('boom') && !also.length && names.length === 1) {
         const alone = await until(async () => { const c = await cards(); return c.length > before ? c[c.length - 1] : null; }, 10000, 100);
-        check(!!alone && !alone.step && !alone.steps, `${agent}, ${order.name}: while the remark is the turn's last row, no call after it yet, its card is a box at the column's edge`, alone);
+        check(!!alone && !alone.step && !alone.steps, `${agent}, ${order.name}: while the remark is the turn's last row, its card is a box at the column's edge`, alone);
         await sleep(300);
       }
     }
-    /* A reply's text stays a reply when its call comes, on either page: its card stays the box it was. */
+    /* On either page, a reply's text stays a reply when its call arrives, and its card stays the same box. */
     const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && /echo after/.test(last.call) ? last : null; }, 10000, 100);
     check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
-      `${agent}, ${order.name}: the card stays a box at the column's edge once its call comes, off the call's line`, got || (await cards()).slice(before));
+      `${agent}, ${order.name}: the card is still a box at the column's edge after its call arrives, not on the call's line`, got || (await cards()).slice(before));
   }
   const all = await cards();
   const same = (c) => JSON.stringify({ ...c, call: undefined });

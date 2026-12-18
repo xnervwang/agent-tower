@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The switchover's gather into the engines' folders for the whole machine (src/switchover/gather.js mergeMachine,
- * gatherChoices): what Agent Plus kept for the Claude and Codex engines in its storage folders of the VS Code profiles,
- * the model and effort Claude Code Plus kept for each conversation, and the conversation host's engine folders of
- * Agent Plus go straight into <home>/.agent-tower/engines/<engine>, which the engines read and write as they run. The
- * engine has started already here and brought in its own storage folders, as when Agent Tower's window starts before
- * the gather runs; nothing the folder holds is replaced, and Agent Tower's storage folders get no engine files.
+ * How the switchover gathers into the engines' machine-wide folders (src/switchover/gather.js mergeMachine,
+ * gatherChoices): what Agent Plus kept for the Claude and Codex engines in the VS Code profiles' storage folders, the
+ * model and effort Claude Code Plus kept for each conversation, and the conversation host's engine folders of Agent
+ * Plus go straight into <home>/.agent-tower/engines/<engine>, which the engines read and write as they run. The engine
+ * has already started here and brought in its own storage folders, as when Agent Tower's window starts before the
+ * gather runs; nothing the folder holds is replaced, and Agent Tower's storage folders get no engine files.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,8 +31,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const claude = path.join(home, '.agent-tower', 'engines', 'claude');
   const codex = path.join(home, '.agent-tower', 'engines', 'codex');
 
-  /* The Claude engine started in a window first: its folder for the machine holds what it keeps, and its merge of the
-     profiles' storage folders is done. */
+  /* The Claude engine started in a window first: its machine-wide folder already has its own files, and it has merged
+     the profiles' storage folders. */
   write(path.join(claude, 'claude-choices.json'), { [A]: { model: 'opus', at: 100 } });
   write(path.join(claude, 'claude-sent.json'), { [A]: 5 });
   write(path.join(claude, 'claude-processes.json'), [{ pid: 1, start: 'a' }]);
@@ -40,7 +40,7 @@ module.exports = async ({ eq, tmp, root }) => {
   write(path.join(claude, '.merged-from.json'), { format: 1, merged: [path.join(towerStorage, 'claude')] });
   write(path.join(codex, 'codex-mode.json'), { mode: 'auto' });
 
-  /* Agent Plus's storage folders, of the default profile and of profile p1. */
+  /* Agent Plus's storage folders in the default profile and in profile p1. */
   write(path.join(ap, 'claude', 'claude-choices.json'), { [A]: { model: 'haiku', at: 999 }, [B]: { model: 'sonnet', at: 50 } });
   write(path.join(ap, 'claude', 'claude-sent.json'), { [A]: 1, [B]: 2 });
   write(path.join(ap, 'claude', 'claude-processes.json'), [{ pid: 2, start: 'b' }]);
@@ -53,30 +53,30 @@ module.exports = async ({ eq, tmp, root }) => {
   /* Claude Code Plus's picks beside them. */
   write(path.join(user, 'globalStorage', 'xnervwang.claude-code-plus', 'models', `${D}.json`), { v: 1, model: 'opus', at: 20 });
   write(path.join(user, 'globalStorage', 'xnervwang.claude-code-plus', 'effort-levels', `${A}.json`), { v: 1, effort: 'max', at: 30 });
-  /* Agent Plus's conversation host's engine folders: an entry for a conversation Agent Tower has one for, one it has
-     not, and a file Agent Tower has a copy of already, older. */
+  /* The engine folders of Agent Plus's conversation host: entries for a conversation Agent Tower also has an entry for
+     and for one it has not, and an older copy of a file Agent Tower already has. */
   write(path.join(home, '.agent-plus', 'engines', 'claude', 'claude-choices.json'), { [A]: { model: 'x', at: 5000 }, [E]: { model: 'e', at: 1 } });
   write(path.join(home, '.agent-plus', 'engines', 'claude', 'note.json'), { mine: false });
   fs.utimesSync(path.join(claude, 'note.json'), new Date(1000), new Date(1000));
 
   const r = await R.gatherHere({ userDir: user, extensionsDir: '', installed: [], local: true }, { home, env: {} });
-  eq([r.outcome, r.problems], ['gathered', 0], 'the gather runs with nothing it calls a problem');
+  eq([r.outcome, r.problems], ['gathered', 0], 'the gather finishes with no problems');
   const ch = json(path.join(claude, 'claude-choices.json')) || {};
   eq([ch[A], ch[B] && ch[B].model, ch[C] && ch[C].effort, ch[D] && ch[D].model, ch[E] && ch[E].model],
     [{ model: 'opus', at: 100, effort: 'max' }, 'sonnet-new', 'high', 'opus', 'e'],
-    'the model and effort of each conversation are in the Claude engine\'s folder for the machine: Agent Tower\'s entry kept as it was, with only the effort Claude Code Plus kept added, and of the others the one written last');
+    'each conversation\'s model and effort land in the Claude engine\'s machine-wide folder: Agent Tower\'s own entry stays as it was except for the effort Claude Code Plus kept, and for the other conversations the newest entry wins');
   eq([json(path.join(claude, 'claude-sent.json')), json(path.join(claude, 'claude-processes.json')), fs.existsSync(path.join(claude, 'reply-figures', `${B}.json`)),
     json(path.join(claude, 'note.json')), json(path.join(claude, '.merged-from.json')).merged],
   [{ [A]: 5, [B]: 2 }, [{ pid: 1, start: 'a' }, { pid: 2, start: 'b' }], true, { mine: true }, [path.join(towerStorage, 'claude')]],
-  'the engine\'s other files get the entries they lack and the files it lacks; a file it has stays, newer copies elsewhere or not, and its merge record is its own');
+  'the engine\'s other files gain only missing entries, and missing files are copied in; a file the engine already has stays even when a copy elsewhere is newer');
   eq([json(path.join(codex, 'codex-mode.json')), json(path.join(codex, 'unsent.json'))], [{ mode: 'auto' }, { t1: { at: 7 } }],
-    'the Codex engine\'s folder keeps the mode it has and gets the conversations it lacks');
+    'the Codex engine\'s folder keeps its own mode and gains the missing conversations');
   eq([fs.existsSync(path.join(towerStorage, 'claude')), fs.existsSync(path.join(towerStorage, 'codex')), !!json(path.join(towerStorage, 'session-pins.json'))], [false, false, true],
     'Agent Tower\'s storage folder gets the rest of Agent Plus\'s, and no engine files');
   const read = createChoices({ dir: claude, plus: '' });
   eq([read.get(A).model, read.get(A).effort, read.get(D).model], ['opus', 'max', 'opus'], 'the Claude engine reads them from its folder');
 
-  /* A second gather, as finish runs one after the uninstalls with Claude Code Plus's storage gone, changes nothing. */
+  /* A second gather changes nothing; finish runs one after the uninstalls, when Claude Code Plus's storage is gone. */
   fs.rmSync(path.join(user, 'globalStorage', 'xnervwang.claude-code-plus'), { recursive: true, force: true });
   const before = fs.readFileSync(path.join(claude, 'claude-choices.json'), 'utf8');
   const c = G.discover({ vscodeUser: [user] }, { home, env: {} });
@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([fs.readFileSync(path.join(claude, 'claude-choices.json'), 'utf8') === before, run.counts.choices || 0, run.problems], [true, 0, []],
     'and gathering again leaves the file as it is');
 
-  /* A file of the machine folder that is not what it should hold is left as it is, and named. */
+  /* A file in the machine folder that does not hold what it should is left alone and reported. */
   const bad = fs.realpathSync(tmp('engine-folders-bad'));
   write(path.join(bad, '.agent-tower', 'engines', 'claude', 'claude-sent.json'), '[1, 2]');
   write(path.join(bad, '.agent-plus', 'engines', 'claude', 'claude-sent.json'), { [A]: 1 });
@@ -94,5 +94,5 @@ module.exports = async ({ eq, tmp, root }) => {
   const rb = G.makeRun(cb, 'gather', true);
   G.gatherEngines(rb);
   eq([fs.readFileSync(path.join(bad, '.agent-tower', 'engines', 'claude', 'claude-sent.json'), 'utf8'), rb.problems.length], ['[1, 2]', 1],
-    'one that does not hold a JSON object is not written over');
+    'a file whose content is not a JSON object is not overwritten');
 };

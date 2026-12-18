@@ -9,10 +9,10 @@
  *
  *   the approval mode's button   the size of Codex's permissions button: 28px tall and round, 6px in from a 1px
  *                                clear edge, its name in 12px words, and 30px wide when it shows only its icon
- *   one line or two              the row stays on one line only while its two groups (either side of its spacer) keep
- *                                at least the official panel's 8px between them (its ROW_KEEP), and otherwise takes
- *                                the line under it. A page 566 pixels wide, whose row fits every part whole with less
- *                                than 8px to spare, so takes two lines, as the official footer does
+ *   one line or two              the row fits on one line only while its two groups (either side of its spacer) keep
+ *                                at least the official panel's 8px between them (its ROW_KEEP): with less, Codex's
+ *                                own buttons give up their words on that line, and only where even that leaves less
+ *                                does the row take the line under it
  *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
  *                                room for them beside the approval mode's 30px icon; IDE context's words depend on
  *                                the row's own width, with no rule keyed to the window's width
@@ -192,7 +192,7 @@ test("codex-chrome.css: the approval mode's button has the size of Codex's permi
 
 /* ---- one line, or the line under it ---- */
 
-test("codex-chrome.js: the row stays on one line only while its groups keep the official panel's 8px between them, and otherwise takes the line under it", () => {
+test("codex-chrome.js: the row stays on one line with every word only while its groups keep the official panel's 8px between them, and otherwise gives up words on that line before it takes the line under it", () => {
   assert.equal(CH.ROW_KEEP, 8, "the official panel's ROW_KEEP");
   assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
@@ -201,18 +201,21 @@ test("codex-chrome.js: the row stays on one line only while its groups keep the 
   assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/,
     'the 8px, but none while the models load and the name is not known, when the loading bar gives up its room instead (codex-model-pill-first-frame.test.js)');
   /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
-     Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), and 410.7px with the
-     line under it. `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button
-     `narrower` pixels narrower than Codex's 111.9px. */
-  const lay = (row, narrower = 0) => CH.rowLayout((line) => (line ? 410.7 - narrower <= row : row - (522.8 - narrower) >= CH.ROW_KEEP));
-  assert.deepEqual(lay(521), { line: true, off: [] }, 'a page 566 pixels wide in an editor tab (a 521px row): the line under it, as the official footer');
-  assert.deepEqual(lay(519), { line: true, off: [] }, 'a side bar 566 pixels wide (a 519px row): the same');
-  assert.deepEqual(lay(741), { line: false, off: [] }, 'a page 786 pixels wide: one line, as the official footer');
-  assert.deepEqual(lay(530), { line: true, off: [] }, '7.2px to spare: still the line under it');
-  assert.deepEqual(lay(531), { line: false, off: [] }, '8.2px to spare: one line');
+     Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), 67.9px less with IDE
+     context's words given up and 81.9px less with the approval mode's, and 410.7px with the line under it.
+     `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button `narrower` pixels narrower
+     than Codex's 111.9px. */
+  const oneLine = (narrower, off) => 522.8 - narrower - (off.includes('ide') ? 67.9 : 0) - (off.includes('mode') ? 81.9 : 0);
+  const lay = (row, narrower = 0) => CH.rowLayout((line, off) => (line ? 410.7 - narrower <= row : row - oneLine(narrower, off) >= CH.ROW_KEEP), (w) => w !== 'plan');
+  assert.deepEqual(lay(521), { line: false, off: ['ide'] }, 'a page 566 pixels wide in an editor tab (a 521px row): one line, IDE context its icon');
+  assert.deepEqual(lay(519), { line: false, off: ['ide'] }, 'a side bar 566 pixels wide (a 519px row): the same');
+  assert.deepEqual(lay(741), { line: false, off: [] }, 'a page 786 pixels wide: one line, every word');
+  assert.deepEqual(lay(530), { line: false, off: ['ide'] }, '7.2px to spare with every word: IDE context gives up its words');
+  assert.deepEqual(lay(531), { line: false, off: [] }, '8.2px to spare: one line, every word');
   /* With the button 5.9px narrower (its words in the row's smaller type, with the row's padding), a 566px page has
-     4.1px to spare, under the 8px, so the row still takes the line under it. */
-  assert.deepEqual(lay(521, 5.9), { line: true, off: [] }, 'a narrower button does not put the 566px page on one line');
+     4.1px to spare with every word, under the 8px, so IDE context still gives up its words. */
+  assert.deepEqual(lay(521, 5.9), { line: false, off: ['ide'] }, 'a narrower button does not keep every word on the 566px page');
+  assert.deepEqual(lay(360), { line: true, off: ['ide', 'mode'] }, 'a row of 360px, with no room on one line for even their icons: the line under it');
 });
 
 /* ---- the narrow side bar ---- */

@@ -26,7 +26,7 @@ function files(t) {
   return { dir, noise, big, text: path.join(dir, 'notes.txt'), gone: path.join(dir, 'gone.png') };
 }
 
-test("on a Claude Code page three of the reasons use the Claude Code page's words", async (t) => {
+test("on a Claude Code page, three of the reasons have that page's own wording", async (t) => {
   const f = files(t);
   const opts = { engine: 'claude' };
   assert.deepEqual(await loadImage(f.text, opts), { ok: false, reason: 'This is not a PNG, JPEG, GIF, WebP or SVG image file.' });
@@ -37,7 +37,7 @@ test("on a Claude Code page three of the reasons use the Claude Code page's word
   assert.deepEqual(await loadImage('picture.png', opts), { ok: false, reason: 'Only an absolute path or a file:// address is shown as an image.' });
 });
 
-test("on an OpenCode or Codex page, or one with no engine, the three reasons use the shared wording", async (t) => {
+test("on an OpenCode or Codex page, or a page with no engine, the three reasons have the shared wording", async (t) => {
   const f = files(t);
   for (const engine of ['opencode', 'codex', '', undefined]) {
     const opts = engine === undefined ? undefined : { engine };

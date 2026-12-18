@@ -25,8 +25,9 @@
  *                conversation of window A, nor of window B's
  *   usage banner a usage banner dismissed on one page stays away there when Codex sends it again, and shows on another
  *                conversation's page of either window
- *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
- *                then that one
+ *   meter        with neither agentTower.chat.contextMeter nor agentTower.chat.codex.contextMeter set, a Codex page
+ *                has no context meter, as Codex's own page in a new setup; Codex pages follow the shared one where it
+ *                is set, until agentTower.chat.codex.contextMeter is set, and then that one
  *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
@@ -274,14 +275,22 @@ async function run(t) {
     }
 
     // 1d. The context meter of Codex pages.
+    const meterWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("contextMeter"); return i && i.globalValue !== undefined ? i.globalValue : null;');
+    await setting('agentTower.chat.codex.contextMeter', undefined);
+    await setting('agentTower.chat.contextMeter', undefined);
+    const freshOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
+    check(!!freshOff, 'cx-scope: with neither agentTower.chat.contextMeter nor agentTower.chat.codex.contextMeter set, a Codex page has no context meter, as Codex\'s own page in a new setup',
+      { now: await look(x.f) });
+    await setting('agentTower.chat.contextMeter', true);
+    const sharedOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.contextMeter', false);
     const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.codex.contextMeter', true);
     const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
-    check(!!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and then that one',
-      { sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
+    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter where it is set, until agentTower.chat.codex.contextMeter is set, and then that one',
+      { sharedOn: !!sharedOn, sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
     await setting('agentTower.chat.codex.contextMeter', undefined);
-    await setting('agentTower.chat.contextMeter', undefined);
+    await setting('agentTower.chat.contextMeter', meterWas === null ? undefined : meterWas);
 
     // 2. The IDE context switch.
     const ideA = await until(async () => { const r = await look(x.f); return r && r.ide ? r : null; }, 10000);

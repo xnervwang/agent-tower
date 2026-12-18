@@ -256,6 +256,10 @@ The notice suggests starting one background command that exits when the wait is 
 
 For a conversation that isn't on any chat page, Agent Tower sends the idle notice only when the agent's program reports the conversation's background work.
 
+### When two conversations message each other too often
+
+Two conversations can send each other at most `agentTower.messages.maxPerTenMinutes` messages in any 10 minutes. When a pair reaches that limit and Agent Tower refuses the next message, the lead of each of the two gets a notice. It names both conversations, says how many messages they sent, which one was refused and when they can message each other again. A supervisor that leads both gets one line about them. The supervisors of a pair get at most one such notice in 10 minutes. See [Limit messages between two conversations](messages.md#limit-messages-between-two-conversations).
+
 ## Limits
 
 You need Python 3.7 or later on the machine where the agent runs. Agent Tower's work plan plugin supplies the tools for every supervisor and needs Python to run. An OpenCode supervisor also needs OpenCode 2. Without OpenCode 2 or Python, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.

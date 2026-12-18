@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * The Codex rows whose reading has not come yet (src/engines/codex/session-list.js): a listing reads the turns of the
- * newest SYNC_READS conversations before it answers and the rest after it, and a row of those has `detail: false`, so
- * that the session list draws no dot and counts no reply unread for it, Codex's last write of it as its last activity,
- * and no time the user last wrote, which the start of its last turn would only guess and which the list's unarchiving
- * reads. Once the rest are read, the list is told, and the next listing gives them read. The shared session source
- * (chat/src/host/engine-source.js toSession) passes `detail: false` to the list unless this window or the conversation
- * host says what the conversation is doing, or the row itself runs or waits, whose dot the list keeps. The app-server is test/fake-codex-app-server.js with
+ * Codex rows that are not read yet (src/engines/codex/session-list.js): a listing reads the turns of the newest
+ * SYNC_READS conversations before it answers and the rest after it, and a row of the rest has `detail: false`, so that
+ * the session list draws no dot and counts no unread reply for it, takes Codex's last write of it as its last activity,
+ * and gives no time the user last wrote, which the start of its last turn could only approximate and which the list's
+ * unarchiving reads. Once the rest are read the list is told, and the next listing gives them with their details. The
+ * shared session source (chat/src/host/engine-source.js toSession) passes `detail: false` on to the list unless this
+ * window or the conversation host says what the conversation is doing, or the row itself is running or waiting; the
+ * list then keeps its dot. The app-server is test/fake-codex-app-server.js with
  * test/fake-codex/session-list.js.
  */
 const fs = require('fs');
@@ -54,16 +55,16 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const first = byN(await engine.listSessions({ folders: [proj] }));
     const notRead = [...first].filter(([, r]) => r.detail === false).map(([n]) => n).sort((a, b) => a - b);
     eq(notRead, Array.from({ length: N - SYNC_READS }, (_, i) => i + 1),
-      'a listing gives `detail: false` to the rows it reads after it answers, the oldest, and to none of those it read first');
+      'a listing marks `detail: false` on the oldest rows, which it reads after it answers');
     const old = first.get(1), recent = first.get(N);
     eq([old.lastActiveAt, 'lastUserAt' in old, old.lastReplyAt || 0], [ms(BASE + 100), false, 0],
       'such a row has Codex\'s last write of it as its last activity and no time the user last wrote');
     eq([recent.detail, recent.lastActiveAt, recent.lastUserAt], [undefined, ms(BASE + 100 * N), ms(BASE + 100 * N - 20)],
-      'a row read before the listing answered has when its last turn ended, and when the user last wrote, as before');
+      'a row read before the listing answered still has its last turn\'s end and the time the user last wrote');
     const told = await until(() => heard.some((ev) => ev && !ev.sessionId));
     const again = byN(await engine.listSessions({ folders: [proj] }));
     eq([told, [...again.values()].filter((r) => r.detail === false).length, again.get(1).lastUserAt], [true, 0, ms(BASE + 80)],
-      'once the rest are read the list is told, and the next listing gives every row read');
+      'the list hears when the rest have been read, and the next listing has details for every row');
   } catch (e) { bad(`rows not read yet: ${(e && e.stack) || e}`); }
   try { await engine.dispose(); } catch (_) { /* gone */ }
 
@@ -77,6 +78,6 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const waiting = toSession({ ...row, status: 'waiting', waitingFor: { kind: 'question' } }, null);
     const working = toSession({ ...row, status: 'working' }, null);
     eq([waiting.detail, waiting.activity, working.detail, working.activity], [undefined, 'waiting', undefined, 'working'],
-      'nor for one Codex\'s own list or its marks say runs or waits: it keeps the dot that shows it');
+      'nor for one that Codex\'s list or its marks show running or waiting, which keeps its dot');
   } catch (e) { bad(`toSession detail: ${(e && e.stack) || e}`); }
 };

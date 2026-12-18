@@ -5,8 +5,8 @@
 'use strict';
 /*
  * sessionHistory, how the history list of Agent Tower's own chat pages reads this window's session list: its rows as
- * one list, most recently active first, without what the list hides and with the archived ones apart, with what a
- * waiting one waits for; and opening, archiving or unarchiving a row as the row menu does.
+ * one list, most recently active first, leaving out the rows the list hides and keeping the archived ones separate,
+ * with what each waiting one waits for. It also covers opening, archiving and unarchiving a row, as the row menu does.
  */
 const { boot } = require('../boot');
 
@@ -51,7 +51,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a row has the list\'s relative time, its source, whether the chat pages open it, and only what the history draws');
     eq([by.old.createdAt, by.run.createdAt], [now - 5 * 3600e3, 0], 'a row says when its conversation was started, 0 when its agent does not');
     eq([by.old.prompt, 'prompt' in by.run, 'prompt' in by.ask], ['Sketch the import of bank statements', false, false],
-      'a row has the first message its source gives beside a title that is not it, for the search, and none otherwise');
+      'a row whose title is not its first message carries that message too, for the search');
     eq(Object.keys(h.logos), ['codex'], 'each source has its logo, or null');
     eq(fired > 0, true, 'the history follows the list\'s changes');
 
@@ -67,8 +67,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([after.rows.map((r) => r.id), after.total], [['ask', 'run', 'qst'], 3], 'an archived conversation leaves the rows');
     const gone = after.archived[0] || {};
     eq([after.archived.map((r) => r.id), after.archivedTotal, gone.archived, gone.key, gone.title, gone.prompt, gone.s, gone.chatOpen, gone.depth],
-      [['old'], 1, true, by.old.key, 'Old idea', 'Sketch the import of bank statements', 'codex', true, 0], 'and is among the archived ones, marked so, a row as the others are');
-    eq([await b.api.sessionHistory.unarchive(by.old.key), await b.api.sessionHistory.unarchive('')], ['done', 'gone'], 'unarchive() does what the row menu\'s Unarchive does');
+      [['old'], 1, true, by.old.key, 'Old idea', 'Sketch the import of bank statements', 'codex', true, 0], 'and is listed with the archived ones, with the same fields as any other row');
+    eq([await b.api.sessionHistory.unarchive(by.old.key), await b.api.sessionHistory.unarchive('')], ['done', 'gone'], 'unarchive() works like the row menu\'s Unarchive');
     await wait(400);
     const back = b.api.sessionHistory.snapshot();
     eq([back.rows.map((r) => r.id), back.archived.length], [['ask', 'run', 'qst', 'old'], 0], 'unarchived, it is among the others again');

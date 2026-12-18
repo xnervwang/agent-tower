@@ -97,11 +97,11 @@ async function run(t) {
       { head: work && work.head, intro: list.intro });
     check(!!bgs && /claude --bg/.test(bgs.head) && bgs.cards.length === 1 && bgs.cards[0].name === MAP.session.name,
       'and the claude --bg session under claude --bg sessions, by its name', bgs);
-    /* While the session runs, its card's dot has the green of the background task's row, the map's working mark for
+    /* While the session runs, its card's dot is the same green as the background task's row, the map's working mark for
        everything that runs in it, and not the page's other green. */
     const dots = list.dots || {};
     check(!!dots.session && /\bdot-working\b/.test(dots.session.cls) && !!dots.task && dots.session.fill === dots.task.fill && dots.session.fill === list.mark,
-      `while the claude --bg session runs, its card's dot has the green of the background task's row, the map's working mark ${list.mark}`, { dots, mark: list.mark });
+      `while the claude --bg session runs, its card's dot is the same green as the background task's row, the map's working mark ${list.mark}`, { dots, mark: list.mark });
     await shot('t7-bg-map-02-list', { features: ['claude-agent-map-work'], part: kit.EDITOR,
       expect: `The Agent map near the top of the chat tab: this conversation's row with its "Main agent" line and no heading over it; under a thin line the quiet words "1 background task" and one row "${MAP.description}" over "shell", a running time at its right and a chevron; a section headed "claude --bg sessions" with the badge 1 and one card "${MAP.session.name}" with a green dot, the same bright green as the mark of the command's row above it. The command menu is closed. Not: the card's dot in a paler, greyer green than that mark.` });
 

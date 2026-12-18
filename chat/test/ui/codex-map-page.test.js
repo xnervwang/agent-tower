@@ -114,8 +114,11 @@ test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, n
   assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUB-AGENTS');
   assert.match(PAGE, /const SUBS_NOTE = AGENT === 'Codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "the section's note");
   assert.ok(CODEX_CARD.length > 0);
-  assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(el\('span', 'map-env', \(agentMap && agentMap\.envelope\) \|\| '\\u\{1F4E9\}'\)\);/,
-    'the envelope after the name, the one the panel sent for the theme');
+  assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(mapEnvelope\(\)\);/, 'the envelope after the name');
+  const ENV = PAGE.slice(PAGE.indexOf('function mapEnvelope()'), PAGE.indexOf('\n  }\n', PAGE.indexOf('function mapEnvelope()')));
+  assert.match(ENV, /createElementNS\(SVG_NS, 'svg'\)/, 'drawn as an SVG');
+  assert.doesNotMatch(PAGE.slice(PAGE.indexOf('const UNSEEN_NOTE'), PAGE.indexOf('const UNSEEN_NOTE') + 4000), /\\u\{1F4E9\}|\\u2709/,
+    'not the emoji, which a machine without a colour emoji font shows as a box');
   assert.match(CODEX_CARD, /e\.unseen \? UNSEEN_NOTE : ''/);
   assert.match(PAGE, /const UNSEEN_NOTE = 'Has a reply you have not read\.';/);
   assert.doesNotMatch(CODEX_CARD, /withStop|stopButton/, 'no Stop');
@@ -124,6 +127,7 @@ test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, n
     'a click closes the map and opens the sub-agent in a tab');
   assert.match(CSS, /\.map-card\[data-item\], \.map-card\[data-detail\], \.map-card\[data-session\] \{\n\s+cursor: pointer;/);
   assert.match(CSS, /\.map-env \{\n\s+flex-shrink: 0;\n\s+line-height: 1;/);
+  assert.match(CSS, /\.map-env svg \{\n\s+width: 14px;\n\s+height: 14px;\n\s+fill: none;\n\s+stroke: currentColor;/, 'in the colour of the card\'s words');
 });
 
 test('a Codex conversation\'s map: its words, its red dot, its colours and corners, its hovers, its cards', () => {

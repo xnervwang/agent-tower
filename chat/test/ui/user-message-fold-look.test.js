@@ -88,7 +88,7 @@ test('the first line has a box of no width in the time\'s type before the time a
   assert.match(CSS, /\.time, \.figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--at-stamp-size\);/);
 });
 
-test('a folded message fades out over its last 1.2em, as the panel draws its fold, with no rule here giving Show more a row of its own', () => {
+test('a folded message fades out over its last 1.2em', () => {
   const fade = block('body .msg.user .fold-clip.folded');
   assert.match(fade, /-webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - 1\.2em\), transparent\);/);
   assert.match(fade, /\n\s*mask-image: linear-gradient\(to bottom, #000 calc\(100% - 1\.2em\), transparent\);/);

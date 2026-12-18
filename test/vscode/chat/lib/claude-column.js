@@ -142,7 +142,8 @@ function columnAs(check, v, tag) {
 }
 
 /* The pinned message, drawn as the panel draws its sticky message: no drop shadow, the page's background above and
-   beside it only, and under it 4px of that background, then a 14px fade of it, as the gap-page step reads it too. In a
+   beside it, over its round corners and 5px under it, and under it 4px of that background, then a 14px fade of it, as
+   the gap-page step reads it too. In a
    high contrast theme nothing fades under it, and its arrow is 24px square in the text's colour, framed 1px inside in
    the contrast border. */
 function pinLookAs(check, v, tag) {
@@ -150,8 +151,8 @@ function pinLookAs(check, v, tag) {
   if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;
   const same = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
   const hc = /\bvscode-high-contrast\b/.test(v.body);
-  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
-    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it and beside it, not under it`, L);
+  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px, (rgba?|oklab|oklch|color)\([^)]*\) 0px 0px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
+    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it, beside it and over its round corners, reaching 5px under it`, L);
   if (hc) check(L.band.image === 'none', `${tag}: nothing fades under the pinned message in a high contrast theme`, L.band);
   else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && /\b4px\b/.test(L.band.image) && near(parseFloat(L.band.height), 18),
     `${tag}: under the pinned message 4px of the page's background, then the rows fade out over 14px`, L.band);

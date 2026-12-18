@@ -7,8 +7,9 @@
  * The commands a Codex conversation's running turn runs, counted for the background pill with no row of their own
  * (src/engines/codex/conversation.js, the runningInTurn event): the turn's unified exec commands from their item/started
  * to their item/completed, each change of that number one event, and 0 just before the turnEnd, with those still
- * running then given as background events; a stopped turn's too; a command of another source is not counted, nor a
- * sub-agent's, which is a background event of its own. Against the stand-in app-server with test/fake-codex/in-turn.js
+ * running then given as background events; a stopped turn's too; a command of another source is not counted, nor is it
+ * background work once its turn is stopped, as Codex runs on only those of its unified exec; nor is a sub-agent's,
+ * which is a background event of its own. Against the stand-in app-server with test/fake-codex/in-turn.js
  * and test/fake-codex/subagent-work.js, and a /proc folder of the check's own.
  */
 const fs = require('fs');
@@ -97,6 +98,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await c.conv.stopAllBackground();
     await until(() => c.events.some((e) => e.type === 'background' && e.status === 'done'));
     eq(counts(c.events), [1, 0], 'stopping it after the turn counts nothing');
+
+    /* ── a command of another source still running as the user stops the turn ── */
+    const o = await open('in turn');
+    await ask(o, 'test/turnCommand', { item: 'o1', source: 'agent' });
+    await until(() => o.events.some((e) => e.type === 'toolCall' && e.id === 'o1'));
+    const stopO = o.events.length;
+    await o.conv.abort();
+    await within(o.sent);
+    await settle(o);
+    eq([tail(o.events, stopO), o.conv.backgroundWork()], [['turnEnd aborted'], []],
+      'a stopped turn\'s command that Codex\'s unified exec did not start is not background work: nothing counts it as a terminal after the turn');
+    await ask(o, 'test/turnCommandEnd', { item: 'o1' });
+    await until(() => o.events.some((e) => e.type === 'toolResult' && e.id === 'o1'));
+    await settle(o);
+    eq(tail(o.events, stopO), ['turnEnd aborted'], 'and its end after the turn gives its row its result, with no background event');
 
     /* ── a turn with no unified exec command ── */
     const d = await engine.createSession('/w', {});

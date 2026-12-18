@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * From Agent Tower 1.1.0 beside full releases of two of the extensions it replaces, Keep Them for Now picked, to this
- * build with those two updated to their last releases, which depend on Agent Tower alone and contribute only their
- * settings (src/old-extensions.js): this build warns about them once, though 1.1.0 kept them quiet, without the second
- * conversation list the full releases drew, and Don't Show Again keeps the next window quiet. In a VS Code of its own on
- * a home of its own (run.js instance()), with no Marketplace, so that nothing puts a release from there in place of the
- * stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
+ * An upgrade from Agent Tower 1.1.0, installed beside full releases of two of the extensions it replaces with Keep Them
+ * for Now picked, to this build. The upgrade also updates those two to their last releases, which depend on Agent Tower
+ * alone and contribute only their settings (src/old-extensions.js). This build warns about them once (1.1.0 had stayed
+ * silent about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next
+ * window quiet. In a separate VS Code with its own home folder (run.js instance()), with no Marketplace, so that
+ * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
  *
  * Then, on another home, 1.1.0 beside the full releases records in the workspace that it asked about the official
  * panels' tabs (it does so with none open), and the full releases are uninstalled before this build first starts: this
@@ -39,13 +39,13 @@ const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.not
   text: (n.querySelector('.notification-list-item-message') || n).innerText.replace(/\s+/g, ' ').trim(),
   buttons: [...n.querySelectorAll('.monaco-button')].map((b) => b.innerText.trim()).filter(Boolean),
 }))).catch(() => []);
-/* Clicks button `label` of the notification whose text `match` matches. */
+/* Clicks the `label` button on the notification whose text matches `match`. */
 async function press(page, match, label) {
   const item = page.locator('.notification-list-item').filter({ hasText: match }).first();
   await item.locator('.monaco-button', { hasText: label }).first().click().catch(() => {});
 }
 
-/* t: run.js's corpus steps' fields (corpusT). */
+/* t: the fields run.js gives its corpus steps (corpusT). */
 async function run(t) {
   const { check, until, sleep, root } = t;
   const dir = path.join(root, 'shells-upgrade');
@@ -82,10 +82,10 @@ async function run(t) {
   try {
     const asked = await until(async () => (await toasts(a.page)).find((x) => ASK.test(x.text)) || null, 120000, 1000);
     keep('asked-110', { asked, record: readRecord() });
-    check(!!asked && asked.buttons.includes('Keep Them for Now'), 'shells-upgrade: Agent Tower 1.1.0 beside the full releases asks, with Keep Them for Now', asked || await toasts(a.page));
+    check(!!asked && asked.buttons.includes('Keep Them for Now'), 'shells-upgrade: installed beside the full releases, Agent Tower 1.1.0 asks its question, offering Keep Them for Now', asked || await toasts(a.page));
     if (asked) await press(a.page, ASK, 'Keep Them for Now');
     const kept = await until(() => { const d = readRecord(); return d && d.answer && d.answer.pick === 'keep' ? d : null; }, 20000, 500);
-    check(!!kept, 'shells-upgrade: Keep Them for Now is kept in the machine\'s record', readRecord());
+    check(!!kept, 'shells-upgrade: the machine\'s record stores the choice Keep Them for Now', readRecord());
   } finally { await a.close().catch(() => {}); }
 
   /* 2. This build, with the two updated to their last releases. */
@@ -93,16 +93,16 @@ async function run(t) {
   try {
     const listed = a.code(['--list-extensions', '--show-versions']).out;
     keep('installed', listed.split('\n'));
-    check(/xnervwang\.agent-plus@1\.99\.0/i.test(listed) && /xnervwang\.claude-code-plus@1\.99\.0/i.test(listed), 'shells-upgrade: the two are their last releases now, beside this build', listed);
+    check(/xnervwang\.agent-plus@1\.99\.0/i.test(listed) && /xnervwang\.claude-code-plus@1\.99\.0/i.test(listed), 'shells-upgrade: both old extensions are now at their last releases, installed beside this build', listed);
     await until(async () => { const l = (await toasts(a.page)).filter((x) => WARN.test(x.text)); return l.length ? l : null; }, 60000, 1000);
     await sleep(5000);
     const all = await toasts(a.page);
     keep('warned', { all, record: readRecord() });
     const said = all.filter((x) => WARN.test(x.text));
     check(said.length === 1 && !all.some((x) => ASK.test(x.text)),
-      'shells-upgrade: this build warns about them once, though 1.1.0 kept them quiet, and does not ask its question about what came over again', all);
+      'shells-upgrade: one warning about the two old extensions, and no second question about what was carried over', all);
     check(said.length === 1 && !/second conversation list/.test(said[0].text) && said[0].buttons.join('|') === 'Uninstall Them|Don\'t Show Again',
-      'shells-upgrade: the warning names them without the second conversation list, which their last releases do not draw, with Uninstall Them and Don\'t Show Again', said);
+      'shells-upgrade: the warning names them, with Uninstall Them and Don\'t Show Again, and no second conversation list appears', said);
     await t.shot('shells-upgrade-01-warned', { on: a.page, features: ['shells-upgrade'],
       expect: 'A warning at the bottom right that Claude Code Plus and Agent Plus are installed beside Agent Tower, which replaces them, with Uninstall Them and Don\'t Show Again. No second conversation list in the activity bar; no other notice about what came over.' });
     if (said.length) await press(a.page, WARN, 'Don\'t Show Again');
@@ -131,7 +131,7 @@ async function run(t) {
   let b = await t.instance('shells-tabs', { home: home2, folder: folder2, extra: extra2, install: [...full, first], tower: false, settings: NO_MARKETPLACE });
   try {
     const g = await until(() => (gathers().some((x) => x.final === false) ? gathers() : null), 120000, 1000);
-    check(!!g, 'shells-upgrade: 1.1.0\'s first start beside the full releases gathers their data, not for the last time', gathers());
+    check(!!g, 'shells-upgrade: 1.1.0\'s first start beside the full releases gathers their data, and the record says the gathering is not final', gathers());
     /* 1.1.0 offers to move the official tabs 4 seconds after it starts, and with none open records that it asked. */
     await sleep(10000);
   } finally { await b.close().catch(() => {}); }
@@ -144,7 +144,7 @@ async function run(t) {
     const said = await until(() => { logs.length = 0; walk(path.join(b.profile.user, 'logs')); return logs.some((f) => /asked by an earlier release while the extensions Agent Tower replaces were on this machine/.test(fs.readFileSync(f, 'utf8'))) || null; }, 60000, 1000);
     keep('tabs', { state: st, said: !!said, logs, gathers: gathers() });
     check(!!st && st.asked && !st.oldSeen && !!said,
-      'shells-upgrade: this build, first started after the full releases went, takes 1.1.0\'s record of the official tabs question for one made beside them and asks once more (with no tab open, asked at once)', { st, said: !!said, logs });
+      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
   } finally { await b.close().catch(() => {}); }
 }
 

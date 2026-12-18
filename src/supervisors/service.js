@@ -27,6 +27,7 @@
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
+ *   limits()             optional: the pairs of conversations refused a message at their limit, as notices.js takes them
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -309,6 +310,7 @@ function create(deps) {
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
+    limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. */
     started: (k) => {

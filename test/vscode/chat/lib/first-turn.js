@@ -9,9 +9,9 @@
  * retitleTab): the page's performance.timeOrigin is the one it had before the turn, and words typed in its box while
  * the turn ran are still there. The tab's resource keeps the name it was opened under, which names the tab after a
  * reload while it is behind another and not shown, until the window names it by the conversation's title a moment after
- * its start (chat/src/host/restored-names.js, whose own step is restored-reveal); once shown, its page is new, and the
- * tab is opened again under the conversation's title, which its resource then carries, whether it is shown before that
- * naming, during it or after it.
+ * its start (chat/src/host/restored-names.js, whose own step is restored-reveal); once shown, it keeps that tab and
+ * builds its page once: it is not opened again under the conversation's title (chat/index.js retitleTab), which built
+ * the page twice and showed two tabs of it for a moment.
  */
 const WORDS = 'Words typed while the first turn runs.';
 const ASK = 'Reply with only the word delta.';
@@ -77,7 +77,7 @@ async function run(t) {
       expect: `A chat tab named "${onTab(ASK)}" in front; its page shows that message and the fake reply under it, and the message box at the bottom holds "${WORDS}".` });
     await g.fill('#input', '').catch(() => {});
 
-    // F2. Behind another tab across a reload, then shown: opened again under its title.
+    // F2. Behind another tab across a reload, then shown: the tab VS Code brought back keeps its page.
     other = await open();
     check(!!other, 'another new conversation opens in front of it');
     const behind = await tabOf(id);
@@ -96,10 +96,17 @@ async function run(t) {
       { before: behind, after: restored });
     await ext('return api.test.retitleTabs(true);');
     await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return true;', id);
-    const renamed = await until(async () => { const x = await tabOf(id); return x && x.active && x.name === onTab(title) && x.label.includes(onTab(title)) ? x : null; }, 30000);
-    const back = renamed ? await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000) : null;
-    check(!!renamed && !!back, "shown, its new page has the conversation so far, and the tab is opened again under the conversation's title, which its resource now carries",
-      { renamed, now: await tabOf(id), page: !!back });
+    const shown = await until(async () => { const x = await tabOf(id); return x && x.active ? x : null; }, 30000);
+    const back = shown ? await until(async () => { const h = await pageOf(id); return h && await h.evaluate((w) => document.getElementById('log').textContent.includes(w), ASK).catch(() => false) ? h : null; }, 30000) : null;
+    const originShown = back ? await back.evaluate(() => performance.timeOrigin).catch(() => 0) : 0;
+    /* The tab would be opened again 300 ms after it was shown, and its new page loaded well within this. */
+    await sleep(3000);
+    const mine = ((await tabs()) || []).filter((x) => x.id === id);
+    const still = await pageOf(id);
+    const originLater = still ? await still.evaluate(() => performance.timeOrigin).catch(() => 0) : 0;
+    check(!!back && mine.length === 1 && mine[0].active && [behind.name, onTab(title)].includes(mine[0].name) && mine[0].label.includes(onTab(title)) && !!originShown && originLater === originShown,
+      "shown, its page has the conversation so far, in one tab named by the conversation's title: the tab is not opened again under its title once shown, and its page is built once",
+      { shown, mine, page: !!back, originShown, originLater });
   } finally {
     await ext('return api.test.retitleTabs(false);').catch(() => {});
     await close([id, other].filter(Boolean));

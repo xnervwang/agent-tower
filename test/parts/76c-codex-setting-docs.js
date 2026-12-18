@@ -31,7 +31,7 @@ module.exports = async ({ eq, root }) => {
     const said = props['agentTower.chat.codex.detachedEndNotices'].markdownDescription;
     eq([/codex exec/.test(said), /claude --bg` session it started finishes, fails, stops, dies or waits for an answer/.test(said), /waits up to a day/.test(said),
       /while the conversation is closed is not told when you open it again/.test(said)],
-    [false, true, false, true], 'the notice setting names what the engine tells of: a detached command and a claude --bg session, not a codex exec, and nothing that happened while the conversation was closed');
+    [false, true, false, true], 'the notice setting says the engine tells of a detached command or a claude --bg session, not of a codex exec');
     const row = rowOf(doc('token-costs.md'), '| Detached-command notices (Codex conversations) |');
     eq(/claude --bg/.test(row), true, 'and so does the token chapter\'s row');
     eq([/open in this window/.test(said), /#agentTower\.chat\.runInBackground#/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)],
