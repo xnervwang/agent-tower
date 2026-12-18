@@ -13,7 +13,7 @@ const { conversation } = require(path.join(__dirname, '..', '..', '..', 'corpus'
 
 const DAY = 86400000;
 /* Case ids: made up, one per case, in the form Codex gives its threads. */
-const idOf = (n) => `019b2b00-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const idOf = (n) => `019b2c00-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 const para = (seed, n) => `${Array.from({ length: n }, (_, i) => WORDS[(seed * 7 + i * 3) % WORDS.length]).join(' ')}.`;
 /* A long reply: a paragraph, a list, a code block and another paragraph. */
