@@ -6,9 +6,9 @@
 /*
  * Files and selections sent with a Codex message, against the stand-in app-server with test/fake-codex/conv.js: they go
  * as Codex's own panel writes them, a "# Files mentioned by the user:" list of each file's name, path and lines before
- * the user's words under "## My request:" (Codex gives the model nothing for a file mention item), and the message
- * comes back, live, replayed, queued and taken back, as the user's words with a card for each file or selection. A
- * message Codex's own page wrote, with "## My request for Codex:" and the IDE's context before the files, comes back
+ * the user's words under "## My request:" (Codex gives the model nothing for a file mention item), and the message is
+ * shown back as the user's words with a card for each file or selection, whether live, replayed, queued or taken back.
+ * A message Codex's own page wrote, with "## My request for Codex:" and the IDE's context before the files, comes back
  * the same way, the IDE's context left out.
  */
 const fs = require('fs');

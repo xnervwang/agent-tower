@@ -42,13 +42,13 @@ An idle conversation starts a turn with the message. A conversation already in t
 
 ## Message limit
 
-Two conversations can send each other at most `agentTower.messages.maxPerTenMinutes` messages in any 10 minutes. The default is 30, and 0 means no limit. Messages in both directions count, including SendMessage messages between two Claude Code conversations. Once a pair reaches the limit, the next message between them is refused until the earliest of those messages is 10 minutes old, and a supervisor that leads either conversation is told.
+Two conversations can send each other at most `agentTower.messages.maxPerTenMinutes` messages in any 10 minutes. The default is 30, and 0 means no limit. Messages in both directions count, including SendMessage messages between two Claude Code conversations. Once a pair reaches the limit, the next message between them is refused until the earliest of those messages is 10 minutes old. A supervisor that leads either conversation is told.
 
 ## What the answer means
 
 "Sent" means the other conversation has the message. If the answer is "Not sent yet", the message is waiting in the other conversation's input box for its user. Do not send it again.
 
-If "Not sent" gives another way to reach the conversation, send the message that way. If you reached the limit, the answer gives the count, names the setting and says how long until the two conversations can message each other again. Stop messaging that conversation: that many messages in 10 minutes usually means the two of you keep answering each other. Do not retry or reword the message to get it through, and do not wait or set an alarm to send it once the time is up. If you cannot continue the task until the other conversation gets the message, include its text in your reply so that the user, or a supervisor conversation if one looks after this one, can pass it on.
+If "Not sent" gives another way to reach the conversation, send the message that way. If you reach the limit, the answer says how long it will be before the two conversations can message each other again. Stop messaging that conversation: that many messages in 10 minutes usually means the two of you keep answering each other. Do not try again, even with different wording. Do not wait for that time or set an alarm for it. If you cannot continue the task until the other conversation gets the message, include its text in your reply so that the user, or a supervisor conversation if one looks after this one, can pass it on.
 
 If "Not sent" says the message is empty or too long, fix the text. If the key is wrong, list the conversations again and use the correct key. In either case, retry once. If the other conversation is waiting for its user to approve a tool or answer a question, it does not receive the message and the answer says why. For this or any other refusal, tell the user the reason.
 

@@ -237,15 +237,23 @@ async function run(t) {
   // N2. A style alone widens the model's name, as a theme or the editor's font does: the row is worked out again, and
   // once the style is gone it is the two lines with "3 lines selected" whole again.
   if (narrow) {
-    /* Wide enough that the model's name and the whole pill no longer fit on their line. */
+    /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word: the
+       row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a line
+       of its own. When those widths could not be read, wide enough that the pill has no room on its line at all. */
     const room = n.composer - (n.pill.right - n.model.left);
-    const wider = Math.max(40, room + 40);
+    const fitAt = await chat.evaluate(() => {
+      const tools = document.getElementById('tools'), s = getComputedStyle(tools), pill = document.getElementById('ctxPill');
+      const word = document.querySelector('#addSelection .sel-word');
+      const edge = tools.getBoundingClientRect().right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+      return { free: edge - pill.getBoundingClientRect().right, word: word ? word.getBoundingClientRect().width : 0 };
+    }).catch(() => null);
+    const wider = fitAt && fitAt.word > 8 ? Math.max(1, Math.round(fitAt.free + fitAt.word / 2)) : Math.max(40, room + 40);
     const held = await chat.evaluate(widenModel, wider).catch(() => null);
     await chat.evaluate(refitRow).catch(() => null);
     const afresh = await rowNow().catch(() => null);
     check(held !== null && !!afresh && held === afresh.lowered && afresh.lowered !== n.lowered,
       'with the model\'s name made wider by a style alone, the row is worked out again: it takes what working it out afresh takes, which is not what it took before',
-      { wider, held, afresh: afresh && afresh.lowered, before: n.lowered, words: afresh && afresh.words });
+      { wider, fitAt, held, afresh: afresh && afresh.lowered, before: n.lowered, words: afresh && afresh.words });
     await chat.evaluate(widenModel, 0).catch(() => null);
     const back = await until(async () => { const r = await rowNow(); return r.lowered === n.lowered && r.whole && /^3 lines selected$/.test(r.words) && r.lines === 2 ? r : null; }, 5000);
     check(!!back, 'with that style gone, the row is again the two lines with "3 lines selected" whole after the model\'s name', back || await rowNow().catch(() => null));

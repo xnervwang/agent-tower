@@ -128,7 +128,7 @@ test('2.x: images and files go with a message as image, resource_link and resour
   assert.deepEqual(sel[1], { type: 'resource', resource: { uri: `${fileUrl('/work/project/colors.js')}#L2`, mimeType: 'text/plain', text: '// The colour of the day is MAGENTA.' } });
   const user = events.find((e) => e.type === 'userMessage');
   assert.deepEqual(user.attachments, [{ kind: 'selection', name: 'colors.js:2', path: abs('/work/project/colors.js'), text: '// The colour of the day is MAGENTA.' }],
-    'the selection\'s card carries the text that went for it, the resource\'s');
+    'the selection\'s card carries the text that was sent, read from the resource');
   s.send('old form', [{ mediaType: 'image/png', data: 'AAAA' }]);
   await until(() => prompts(agents[0]).length === 4);
   assert.equal(prompts(agents[0])[3][1].type, 'image', 'an array is still taken as the images');
@@ -176,7 +176,7 @@ test('a selection goes as text when OpenCode takes no embedded context; a file l
   const w = fileUrl('/w');
   const inline = fileBlocks([{ path: a, text: 'x = 1', startLine: 3, endLine: 5 }], false);
   assert.deepEqual(inline.prompt, [{ type: 'text', text: `[${a}:3]\nx = 1` }]);
-  assert.deepEqual(inline.shown, [{ kind: 'selection', name: 'a.js:3-5', path: a, text: `[${a}:3]\nx = 1` }], 'its card carries the text as it went');
+  assert.deepEqual(inline.shown, [{ kind: 'selection', name: 'a.js:3-5', path: a, text: `[${a}:3]\nx = 1` }], 'its card carries the text as it was sent');
   const embedded = fileBlocks([{ path: a, text: 'x = 1', startLine: 3, endLine: 5 }], true);
   assert.equal(embedded.prompt[0].resource.uri, `${w}/a.js#L3-L5`);
   assert.deepEqual(fileBlocks([{ path: abs('/w/shot.PNG') }, { path: 'relative.txt' }, null], true).prompt, [{ type: 'resource_link', uri: `${w}/shot.PNG`, name: 'shot.PNG', mimeType: 'image/png' }]);
@@ -198,7 +198,7 @@ test('2.x: a replayed message keeps its image and file, and the selection OpenCo
   assert.deepEqual(users[1].attachments, [{ kind: 'file', name: 'notes.txt', path: abs('/work/project/notes.txt') }]);
   assert.equal(users[2].text, 'What colour of the day does the attached selection name? One word, no tools.');
   assert.deepEqual(users[2].attachments, [{ kind: 'selection', name: 'colors.js:2', path: '/work/project/colors.js', text: '[/work/project/colors.js:2]\n// The colour of the day is MAGENTA.' }],
-    'with the text that went for it: its line naming the file and its line, and the selected line');
+    'with the text that was sent: a line naming the file and line number, then the selected line');
 });
 
 test('only a replay is read for selections: text the user sends that looks like one stays as it is', () => {

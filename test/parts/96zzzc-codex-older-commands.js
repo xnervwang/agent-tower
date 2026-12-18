@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A Codex conversation an older Codex wrote, replayed: each of the model's messages is a reply of its own, so that two
- * in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
+ * A Codex conversation written by an older Codex, replayed: each of the model's messages is a reply of its own, so that
+ * two in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
  * that Codex recorded only as the model's calls and thread/read leaves out, are read from the rollout
- * (src/engines/codex/older-calls.js) and drawn where they ran as the commands thread/read gives are. A turn a newer
+ * (src/engines/codex/older-calls.js) and drawn where they ran, like the commands thread/read gives. A turn a newer
  * Codex wrote has its commands from thread/read alone, each once.
  */
 const fs = require('fs');
@@ -34,8 +34,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const seq = (evs) => evs.filter((e) => ['userMessage', 'text', 'reasoning', 'toolCall'].includes(e.type))
     .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'toolCall' ? `C:${e.input.command}` : e.type === 'reasoning' ? `R:${e.delta}` : 'U'));
 
-  /* A turn of four messages with three commands between them, the last two messages with nothing between them but a
-     call of apply_patch whose patch names no file, which is no file change. */
+  /* A turn of four messages with three commands between them. Between the last two messages there is only an
+     apply_patch call whose patch names no file, so it gives no file change. */
   await section('an older Codex\'s turn', async () => {
     const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], ...turnHead('t1', 'Current card grid code store pause handle.'),
       ...think(1000, 'Looking first.'),
@@ -60,20 +60,20 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const evs = mapper.historyEvents(thread);
     eq(seq(evs), ['U', 'R:Looking first.', 'T:Green probe result build import part simple.', "C:bash -lc 'sed -n '\\''1,200p'\\'' src/a.js'", 'T:Simple context minor detail.',
       'R:Now the search.', "C:bash -lc 'rg -n grid src'", 'T:Flat add trigger inside safe query.', 'T:Alter store grid total watch.', "C:bash -lc 'ls -la'"],
-    'each command comes where it ran: after the message and the reasoning before it, before the message after it');
+    'each command sits where it ran, after the reasoning and message before it and before the message after it');
     eq(evs.filter((e) => e.type === 'text').map((e) => e.replyId), ['item-3', 'item-4', 'item-6', 'item-7'], 'each of the model\'s messages is a reply of its own, by its item');
     const calls = evs.filter((e) => e.type === 'toolCall');
     eq(calls.map((c) => [c.id, c.name, c.input.cwd, c.at]), [['call_a', 'shell', '/w', T0 + 3000], ['call_b', 'shell', '/w', T0 + 5000], ['call_c', 'shell', '/w', T0 + 8000]],
-      'a command is a shell call with its folder, at the time the model called it, as a command thread/read gives is');
+      'a command is a shell call with its folder and the time the model called it, the same as a command from thread/read');
     const results = evs.filter((e) => e.type === 'toolResult');
     eq(results.map((r) => [r.id, r.content, r.isError, r.display.exitCode, r.display.durationMs]), [['call_a', 'line one\n', false, 0, 400],
       ['call_b', 'nothing found\n\nExit code 1', true, 1, 200], ['call_c', '', false, null, null]],
-    'its output, exit code and how long it ran as the tool wrote them, none for one the rollout has no output for');
+    'its output, exit code and how long it ran as the tool wrote them, and none for a command the rollout has no output for');
 
     const s = vm.reduceAll(evs, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
     const rows = s.items.filter((it) => it.kind === 'text' || it.kind === 'tool').map((it) => (it.kind === 'tool' ? `tool:${it.name}` : it.text));
     eq(rows, ['Green probe result build import part simple.', 'tool:shell', 'Simple context minor detail.', 'tool:shell', 'Flat add trigger inside safe query.',
-      'Alter store grid total watch.', 'tool:shell'], 'on the page each message is a row of its own, the two in a row too, and each command a call\'s row between them');
+      'Alter store grid total watch.', 'tool:shell'], 'on the page each message is a row of its own, including the two in a row, and each command is a call\'s row between them');
     const glued = s.items.filter((it) => it.kind === 'text' && /[.!?][A-Z]/.test(it.text)).map((it) => it.text);
     eq(glued, [], 'no message runs into the next: no row has a sentence\'s end with the next one\'s first word glued on');
   });
@@ -84,7 +84,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ...think(2500, 'b'), ...say(3000, 'Two.')]);
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'item-1', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'item-2', text: 'One.' }, { type: 'reasoning', id: 'item-3', summary: ['a', 'b'], content: [] }, { type: 'agentMessage', id: 'item-4', text: 'Two.' }] }] });
-    eq(seq(evs), ['U', 'T:One.', 'R:a\n\nb', "C:bash -lc make", 'T:Two.'], 'the command still comes between the two messages it ran between');
+    eq(seq(evs), ['U', 'T:One.', 'R:a\n\nb', "C:bash -lc make", 'T:Two.'], 'the command stays where it ran, between the two messages');
   });
 
   await section('a turn a newer Codex wrote', async () => {
@@ -96,7 +96,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [2030, 'response_item', { type: 'function_call_output', call_id: 'call_n', output: 'Process exited with code 0\nOutput:\nclean\n' }],
       [2500, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'sleep 9' }), call_id: 'call_r' }],
       ...say(3000, 'Clean.')]);
-    eq(older.callsOf(file).size, 0, 'the rollout gives no command of its own for a turn it wrote items for, not even one whose item is not written yet');
+    eq(older.callsOf(file).size, 0, 'the rollout adds no command of its own to a turn that has items, not even a command whose item is not written yet');
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'm1', text: 'Checking.' }, item, { type: 'agentMessage', id: 'm2', text: 'Clean.' }] }] });
     eq(seq(evs), ['U', 'T:Checking.', "C:/bin/bash -lc 'git status'", 'T:Clean.'], 'its command is drawn once, from thread/read');
@@ -128,6 +128,6 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'm1', text: 'part simple.' } });
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'm2', text: 'Simple context.' } });
     const s = vm.reduceAll(got, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
-    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.text), ['part simple.', 'Simple context.'], 'live, two messages in a row are two rows as well');
+    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.text), ['part simple.', 'Simple context.'], 'live, two messages in a row also give two rows');
   });
 };

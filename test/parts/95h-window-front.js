@@ -20,9 +20,9 @@ module.exports = async ({ eq, root }) => {
     eq([said, raised, asked], ['raised', 1, 0], 'off Windows, front() raises the page once and does not ask whether the window has the focus');
   }
   const odd = SCRIPT('4242; Stop-Computer');
-  eq([/Get-Process -Id NaN\)/.test(odd), /Stop-Computer/.test(odd)], [true, false], 'the script takes the process by its number alone');
+  eq([/Get-Process -Id NaN\)/.test(odd), /Stop-Computer/.test(odd)], [true, false], 'the script uses only the process number, so other text in the id does not run');
   const s = SCRIPT(4242);
   const join = s.indexOf('AttachThreadInput(mine, theirs, true)');
   eq([/Get-Process -Id 4242\)/.test(s), join > 0, s.indexOf('SetForegroundWindow(h)', join) > join, s.indexOf('AttachThreadInput(mine, theirs, false)', join) > join],
-    [true, true, true, true], 'the script joins the input of the window in front, calls SetForegroundWindow, and lets go after');
+    [true, true, true, true], 'the script attaches to the input of the window in front, calls SetForegroundWindow, and detaches afterwards');
 };

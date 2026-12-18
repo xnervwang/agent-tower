@@ -165,7 +165,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'an input request that is not isBlocking is answered with no answers after 90 s, as Codex\'s panel answers it; a blocking one waits');
     eq([n.questionWaitOf('item/tool/requestUserInput', { isBlocking: false, autoResolutionMs: null, questions: [] }).autoResolveMs,
       n.questionWaitOf('item/tool/requestUserInput', { isBlocking: false, autoResolutionMs: 30000, questions: [] }).autoResolveMs],
-    [undefined, 30000], 'only a countdown Codex gives is one the page counts down: without autoResolutionMs the request has none');
+    [undefined, 30000], 'the page counts down only when Codex gives a countdown: without autoResolutionMs the request has none');
       const conv = await engine.createSession('/w');
       const evs = watch(conv);
       const end = conv.send('countdown');

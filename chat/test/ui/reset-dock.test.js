@@ -190,7 +190,7 @@ function dockOf(kids) {
   return dock;
 }
 
-test('as a reset comes, each question card docked over the box leaves it, letting go of its room and its figure; the rest of the dock stays', () => {
+test('when a reset comes, each question card docked over the box leaves the dock and gives up its room and its figure; the rest of the dock stays', () => {
   const R = resetDock();
   const dock = dockOf(['question cc-ask docked q-folded', 'cl-trust-line', 'question docked']);
   const [ask, line, codexForm] = dock.children;

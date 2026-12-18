@@ -81,7 +81,7 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   for (const b of buttons) {
     /* Allow in This Project only where the diff is not a Claude Code conversation's, whose diff has Accept and Reject. */
     /* Allow Once and Deny not on a Claude Code request's diff either, which has Accept and Reject Proposed Changes. */
-    /* An OpenCode request's diff has the same three as a Codex request's, the words of its card. */
+    /* An OpenCode request's diff has the same three buttons as a Codex request's, worded as on its card. */
     assert.equal(b.when, `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${b.command === 'agentTower.chat.diffAllowInProject' ? 'grantDiffs' : 'openDiffs && resourcePath not in agentTower.chat.proposedDiffs'}`);
     assert.match(DIFF_SCHEME, /^agenttowerchat-diff$/i, "the condition names the scheme the diffs are opened under");
     assert.match(b.group, /^navigation@/);

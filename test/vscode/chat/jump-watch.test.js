@@ -103,3 +103,19 @@ test('crossing a width and coming back gives one shape per width', () => {
   assert.deepStrictEqual(JW.shapes(got), []);
   assert.deepStrictEqual(JW.shapes({ ...got, sizes: undefined }), [], 'a watch without the page\'s sizes reads none');
 });
+
+test('pixel(): a move of one screen pixel is no move where page pixels are smaller than screen pixels', () => {
+  assert.strictEqual(JW.pixel({ px: 1 }), JW.EPS);
+  assert.strictEqual(JW.pixel({ px: 0.5 }), JW.EPS, 'a screen pixel smaller than a page pixel leaves EPS as it is');
+  assert.strictEqual(JW.pixel({}), JW.EPS, 'a watch that did not say its pixel ratio');
+  assert.strictEqual(JW.pixel(null), JW.EPS);
+  /* A window zoomed out to 0.694 screen pixels per page pixel: the box's bottom edge rounds to the screen pixel above
+     and comes back, and the row moves by two screen pixels and comes back. */
+  const zoomed = { ...watch(100, [[1, 'box.bottom', 846.56], [20, 'box.bottom', 845.12], [30, 'box.bottom', 846.56],
+    [1, 'row.top', 810.7], [40, 'row.top', 807.82], [50, 'row.top', 810.7]], [[20, ['log']], [30, ['log']], [40, ['log']], [50, ['log']]]), px: 1.44 };
+  assert.strictEqual(JW.pixel(zoomed), 1.44);
+  assert.deepStrictEqual(JW.jumps(zoomed).map((j) => j.key), ['box.bottom', 'row.top'], 'EPS takes both for jumps');
+  assert.deepStrictEqual(JW.jumps(zoomed, { eps: JW.pixel(zoomed) }).map((j) => j.key), ['row.top']);
+  assert.deepStrictEqual(JW.moved(zoomed, ['start'], ['box.bottom'], JW.pixel(zoomed)), []);
+  assert.deepStrictEqual(JW.moved(zoomed, ['start'], ['row.top'], JW.pixel(zoomed)), [{ key: 'row.top', min: 807.82, max: 810.7 }]);
+});

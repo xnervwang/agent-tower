@@ -98,17 +98,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     for (let i = 0; i < 31; i++) n.push(await messages.countMessage(home, 'codex:a', 'claude-code:b', T + i * 1000, titles));
     eq([messages.DEFAULT_MAX, n.slice(0, 30).every((x, i) => x.counted && x.n === i + 1), [n[30].counted, n[30].n, n[30].max, n[30].retryAt]],
       [30, true, [false, 30, 30, T + W]],
-      'with the default limit of 30, thirty messages in ten minutes are counted and the 31st is refused, with the time the first of them is ten minutes old');
+      'with the default limit of 30, thirty messages in ten minutes are counted and the 31st is refused, with the time when the first of them turns ten minutes old');
     const back = await messages.countMessage(home, 'claude-code:b', 'codex:a', T + 60000);
-    eq([back.counted, back.retryAt], [false, T + W], 'messages in both directions count toward the same pair, which is the same in either order');
+    eq([back.counted, back.retryAt], [false, T + W], 'messages in both directions count toward the same pair');
     eq((await messages.countMessage(home, 'codex:a', 'codex:c', T + 60000)).counted, true, 'another pair is counted on its own');
     const later = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + W);
-    eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one goes, and the ten minutes hold thirty again');
+    eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one is sent, and the last ten minutes again hold thirty');
     const again = await messages.countMessage(home, 'claude-code:b', 'codex:a', T + W + 500);
-    eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the one after it waits for the second message to be ten minutes old');
+    eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the message after it waits until the second message is ten minutes old');
     eq(messages.limitNotices(home), [{ id: 'claude-code:b codex:a', a: 'codex:a', b: 'claude-code:b', at: T + 30000, n: 30, until: T + W, from: 'codex:a',
       titles: { 'codex:a': 'Alpha', 'claude-code:b': 'Beta' } }],
-    'the first refusal leaves a record of the pair, when, how many, when it can send again, who sent and the two titles; the later ones within ten minutes of it leave none');
+    'the first refusal leaves a record (the pair, the time, the count, when it can send again, the sender and both titles); later refusals within ten minutes leave none');
     {
       const two = tmp('pairs-two');
       await messages.writeMax(two, 2);
@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const got = [await at(0), await at(1), await at(2), await at(5, 'codex:b', 'codex:a'), messages.limitNotices(two).map((x) => [x.at - T, x.from])];
       const later = [await at(W + 2), await at(W + 3), await at(W + 4, 'codex:b', 'codex:a'), messages.limitNotices(two).map((x) => [x.at - T, x.from])];
       eq([got, later], [[true, true, false, false, [[2, 'codex:a']]], [true, true, false, [[W + 4, 'codex:b']]]],
-        'a pair told of once is not told again within ten minutes of it; its first refusal after that leaves a new record in its place');
+        'once a pair is reported it is not reported again for ten minutes; its first refusal after that replaces the record');
     }
     const quiet = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + 3 * W);
     eq([quiet.counted, quiet.n, messages.limitNotices(home)], [true, 1, []], 'with no message in the last ten minutes the pair starts again, and the old record is gone');
@@ -145,7 +145,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([messages.moveClock(5000), (() => { const was = process.env.AGENT_TOWER_CHAT_TEST_CONTROL; process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
       try { const moved = messages.moveClock(60000); const ahead = messages.clock() - Date.now(); messages.moveClock(0); return [moved, ahead >= 59000 && ahead <= 60000]; }
       finally { if (was === undefined) delete process.env.AGENT_TOWER_CHAT_TEST_CONTROL; else process.env.AGENT_TOWER_CHAT_TEST_CONTROL = was; } })()],
-    [false, [true, true]], 'the clock the pairs go by moves ahead only for the window tests');
+    [false, [true, true]], 'the clock used for the pairs is moved ahead only in the window tests');
   }
 
   /* ── Requests, through a window ── */
@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     canDeliver: (id) => id === 'ses_B1', deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
   const sourceOld = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o1', 'Old one')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
-  /* The clock the window counts the pairs' messages by. */
+  /* The clock the window uses to count the pairs' messages. */
   let clockAt = 1.9e12;
   const b = boot(root, tmp, { viewOptions: Object.assign({ messageNow: () => clockAt }, viewOptions), config: { 'agentTower.messages.maxPerTenMinutes': 2 } });
   b.api.registerSource(sourceA());
@@ -199,9 +199,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([r2 && r2.outcome, r3 && r3.outcome, r3 && r3.reason, r3 && [r3.count, r3.max, r3.retryAt], typed.length],
     ['submitted', 'refused', 'this conversation and "Receiver \'B\'" have sent each other 2 messages in the last 10 minutes, the most the '
       + 'agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes', [2, 2, clockAt + messages.WINDOW_MS], 2],
-    'with the setting at 2, the third message in ten minutes is refused with the count, the setting and when the two can message each other again, and not typed');
+    'with the setting at 2, the third message in ten minutes is refused, giving the count, the setting and when the two can message each other again, and is not typed');
   eq(messages.limitNotices(b.home).map((x) => [x.from, x.titles]), [['codex:ses-a', { 'codex:ses-a': 'Sender', 'opencode-plus:ses_B1': "Receiver 'B'" }]],
-    'the refusal leaves the record its supervisors are told from, with the titles the window has');
+    'the refusal leaves the record its supervisors are notified from, with the titles the window has');
   clockAt += messages.WINDOW_MS;
   const r4 = await send('ses-a', 'opencode-plus:ses_B1', 'Ten minutes later.');
   eq([r4 && r4.outcome, r4 && r4.count], ['submitted', 1], 'ten minutes later the two can message each other again, without the user writing in either');

@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * dock-reset: what stands at the message box or right above it on a Claude Code and an OpenCode page, once the page is
- * sent its whole view again ('reset'), for test/vscode/chat/run.js. A made-up conversation of TURNS turns, long enough
- * that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its last turn waiting
- * on a request: on a Claude Code page a question (which waits in the message box's place), a command's approval, a
- * change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and a question. While it
- * waits, the page shows that one card and no part of the rail (the strip of buttons left of the scrollbar) over it.
- * Then the page is sent a whole view again:
+ * dock-reset: what stands at the message box or right above it on a Claude Code and an OpenCode page, once the
+ * extension sends the page its whole view again ('reset'), for test/vscode/chat/run.js. A made-up conversation of TURNS
+ * turns, long enough that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its
+ * last turn waiting on a request: on a Claude Code page a question (which waits in the message box's place), a
+ * command's approval, a change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and
+ * a question. While it waits, the page shows that one card and no part of the rail (the strip of buttons left of the
+ * scrollbar) over it. Then the page is sent a whole view again:
  *   - none: the same conversation, its last turn ended with no request;
  *   - settled: the same conversation, the request answered;
  *   - waiting: the same view again, the request still waiting;
  *   - other: another conversation, with no request;
  *   - other waiting: another conversation whose own request of the same kind waits;
  *   - opened: on a Claude Code page, the card folded and opened again with its fold button (in the message box's place,
- *     the box out of the page), then none.
+ *     with the box taken out of the page), then none.
  * With no request waiting the page shows no request card, nothing is left above the message box (no question card, no
  * orange figure on a card), the message box is there with no words of a request on it, the page keeps no room for a
  * card, the rail shows at the scrollbar's left and is not kept off a card, and the status line under the log does not
@@ -165,7 +165,7 @@ function clear(r) {
   return !!r && !r.open.length && !r.docked && !r.perch && r.composer && !r.covered && !r.boxWords && !r.underFold && !r.held && !r.holdsCard
     && r.rail.shown && !r.rail.by && !r.rail.askTop && !r.rail.barBy && !/^Waiting for/.test(r.status);
 }
-/* What of reading `r` is left of a request, for a failed check. */
+/* What reading `r` still shows of a request, for a failed check's details. */
 const leftOf = (r) => r && { open: r.open.map((c) => ({ in: c.in, kind: c.kind, state: c.state, text: c.text.slice(0, 60) })), docked: r.docked, perch: r.perch, composer: r.composer,
   covered: r.covered, boxWords: r.boxWords, underFold: r.underFold, held: r.held, holdsCard: r.holdsCard, rail: r.rail, status: r.status };
 
@@ -179,9 +179,9 @@ async function run(t) {
   const navWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("conversationNavigation").globalValue;');
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
-  /* The window `h` page pixels high, or with h null its own size again, its width and its scale kept (screen-px.js
-     sizer: page.setViewportSize would set the scale to 1); first its own size and scale, which a step before this one
-     may have left otherwise. */
+  /* Sizes the window to `h` page pixels high, or with h null back to its own size, keeping its width and scale
+     (screen-px.js sizer: page.setViewportSize would set the scale to 1); first its own size and scale, which a step
+     before this one may have left otherwise. */
   const size = await SP.sizer(page, check);
   await size.back();
   const heightTo = async (h) => {
@@ -247,7 +247,7 @@ async function run(t) {
             const tag = `dr-${++seq}`;
             const waiting = await post(viewOf(engine, 'a', kind, 'waiting', tag, Date.now()), tag, (r) => r.open.length === 1);
             const mine = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS.a);
-            if (!check(mine(waiting) && !waiting.rail.overCard, `${name}, ${kind} (${c}): the request waits, the page shows its one card and no part of the rail over it`, leftOf(waiting))) continue;
+            if (!check(mine(waiting) && !waiting.rail.overCard, `${name}, ${kind} (${c}): while the request waits, the page shows its one card with no part of the rail over it`, leftOf(waiting))) continue;
             if (c === 'opened') {
               /* The fold button folds the card, then opens it again in the message box's place. */
               const fold = kind === 'question' ? '#dock > .question:not(.settled) .q-card-fold' : '#log > .permission:not(.settled) .perm-fold';
@@ -278,7 +278,7 @@ async function run(t) {
             }
             if (kind === 'question' && c === 'none' && name === 'Claude Code') {
               await shot('dock-reset-claude-01-question-gone', { features: ['dock-reset'], part: common.EDITOR,
-                expect: `A Claude Code conversation about ${WIDE} pixels wide in a short window, scrolled to its end: its last message "Run the alpha checks" and the reply "The alpha checks are done." right above the message box, nothing between them and the box, and the strip of five buttons at the right, left of the scrollbar. Not: a card asking "Which alpha tests should run first?" above the box, a small orange figure over the box, or no strip of buttons.` });
+                expect: `A Claude Code conversation about ${WIDE} pixels wide in a short window, scrolled to its end: its last message "Run the alpha checks" and the reply "The alpha checks are done." right above the message box with nothing between, and the strip of five buttons at the right, left of the scrollbar. Not: a card asking "Which alpha tests should run first?" above the box, a small orange figure over the box, or no strip of buttons.` });
             }
           }
         }

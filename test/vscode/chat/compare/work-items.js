@@ -277,16 +277,19 @@ function cases({ cwd, now }) {
         : tower('a running command shows its output as it comes, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
-    /* On Agent Tower's page the check waits for what it reads: the reply's words can show before the turn's end marks
-       the command as left running and the pill counts it (as on Windows, where the command holds no terminal while
-       the turn runs). */
+    /* On Agent Tower's page the check waits until what it reads is there: the reply's words can show before the turn's
+       end marks the command as left running and the pill counts it (as on Windows, where the command holds no terminal
+       while the turn runs). */
     { official: 'running in the background', tower: 'Started in the background' }, { allow: true, ...afterEnd('running in the background'),
       checks: [{ wait: { tower: '1 terminal' } }, tower('a command still running when its turn ends is marked as started in the background', ['Started in the background', '1 terminal'])] });
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
     'Sentence 3 of', checked(tower('a reply shows as it streams', ['Sentence 3 of'])));
+  /* The summary and the reply in one answer: Codex ends a turn on an answer that makes no call, so a reply given as an
+     answer of its own after the summary would never be asked for. */
   liveCase('live-thinking', 30, 'Think about it first.',
-    [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
+    [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null },
+      ...reply('The regex it is.').items] }],
     { official: 'Think about it first.', tower: 'Think about it first.' }, afterEnd('The regex it is.', [tower('a streamed reasoning summary ends as a Thought row with how long it took', ['Thought for'])]));
   liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
     [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],

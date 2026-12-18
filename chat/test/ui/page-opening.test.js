@@ -81,8 +81,8 @@ test("the message box has the idle placeholder from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
   assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
-  /* A Codex page's are Codex's composer's: a new conversation's, Codex's home page's in the sidebar, and a follow-up's
-     on a page that opens on messages. */
+  /* A Codex page uses the placeholders of Codex's composer: one for a new conversation, one for Codex's home page in
+     the sidebar, and a follow-up one on a page that opens on messages. */
   assert.equal(words(htmlOf('codex')), 'Ask Codex anything. @ to use plugins or mention files');
   const sidePanel = () => Object.assign(createFakePanel(), { inSidebar: true });
   const sideHtml = (extra = {}) => {
@@ -167,28 +167,28 @@ test('a Codex page that opens on messages holds the whole page back, Codex\'s ma
   const html = htmlOf('codex', { opensOnMessages: true });
   assert.deepEqual(opening(html), ['tools', 'rows']);
   assert.match(html, /<body [^>]*>\s*<div id="cxOpening" aria-hidden="true"><svg/, 'the mark is the first thing in the page');
-  for (const engine of ['claude', 'opencode']) assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} holds no more than it did`);
-  assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'nor does a new Codex conversation');
+  for (const engine of ['claude', 'opencode']) assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} holds back only the row of buttons`);
+  assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'a new Codex conversation holds back only the row of buttons');
   assert.doesNotMatch(htmlOf('codex'), /id="cxOpening"/);
   const css = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening\) \{\s*opacity: 0;\s*\}/, 'kept from sight, not from the focus');
+  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus');
   assert.match(css, /#cxOpening \{\s*display: none;\s*\}/, 'the mark is drawn only while the page is held');
 
   const p = openingBlock('tools rows');
   p.opened('rows');
   assert.equal(p.body.dataset.opening, 'tools rows', 'not before the rows are drawn');
   p.rowsDrawn();
-  assert.equal(p.body.dataset.opening, 'tools rows', 'nor while the row of buttons is held');
+  assert.equal(p.body.dataset.opening, 'tools rows', 'and not while the row of buttons is still held');
   p.opened('tools');
-  assert.equal('opening' in p.body.dataset, false, 'then with the row of buttons');
+  assert.equal('opening' in p.body.dataset, false, 'and the page is released once the row of buttons is drawn too');
   const q = openingBlock('tools rows');
   q.opened('tools');
-  assert.equal(q.body.dataset.opening, 'rows', 'the row of buttons before the rows');
+  assert.equal(q.body.dataset.opening, 'rows', 'with the row of buttons drawn before the rows, the page still waits for the rows');
   q.rowsDrawn();
   assert.equal('opening' in q.body.dataset, false, 'shows the page once they are drawn');
   const r = openingBlock('tools rows');
   r.timers[0].f();
-  assert.equal('opening' in r.body.dataset, false, 'rows that never come leave the page held only a few seconds');
+  assert.equal('opening' in r.body.dataset, false, 'if the rows never come, the page is held only a few seconds');
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

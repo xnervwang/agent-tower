@@ -176,6 +176,6 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(told.map(([, a]) => a), [{ action: 'accept', content: {}, always: true, destination: 'session' }, { action: 'accept', content: { q0: 'todo.txt' }, always: true }],
       'the second answer is passed on with whatever answers were given so far, even none, and with `destination` only when it is one of the places (\'session\' here, not \'elsewhere\')');
     eq(posted.map((m) => m.type), ['questionErrors', 'questionErrors'],
-      'Submit answer with a question unanswered still says what is missing, and so does a second answer on a question that offers none');
+      'Submit answer with a question left unanswered still lists what is missing, and so does the second answer on a question that does not offer it');
   }
 };

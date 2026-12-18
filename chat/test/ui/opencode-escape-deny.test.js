@@ -5,12 +5,12 @@
 'use strict';
 /*
  * Esc on an OpenCode request card that waits denies the request, and OpenCode is told reject, wherever the focus on
- * the card is (its answers, the card itself as the keyboard puts it there, its box for other words):
+ * the card is (on an answer, on the card itself where the keyboard can put it, or in its box for other words):
  *   - the page: the card's Esc (escapeFromDeny) answers deny without the box's words, and the message the page posts
  *     is a plain deny, with no words and nothing that says Esc, on an OpenCode page;
  *   - the panel and the engine: that message, handed to the chat panel of an OpenCode conversation the way the
  *     window wires it (index.js respond, host/model-choice.js), gives OpenCode 1.19.6 and 2.4.1 the reject they
- *     offer; so does a deny that says Esc, as a Claude Code page's would, and one with the box's words.
+ *     offer; so does a deny that mentions Esc, as a Claude Code page sends, and one with the box's words.
  * The page's own code is run on stand-in elements; OpenCode is played from recordings (test/opencode/fake-agent.js).
  */
 const nodeTest = require('node:test');
@@ -51,7 +51,7 @@ function escapeOnOpenCodeCard(words) {
   return { took, posted, input: input.value };
 }
 
-test('Esc on an OpenCode card posts a plain deny: no words, nothing that says Esc', () => {
+test('Esc on an OpenCode card posts a plain deny, with no words and no mention of Esc', () => {
   const empty = escapeOnOpenCodeCard('');
   assert.deepEqual([empty.took, empty.posted], [true, [{ type: 'permission', requestId: 'r1', decision: 'deny' }]], 'the card takes the key and denies the request');
   const worded = escapeOnOpenCodeCard('use the other file');
@@ -87,7 +87,7 @@ async function answerFromPage(t, version, script, fromPage) {
   const s = await oc.createSession('/work/project', version.major >= 2 ? { model: 'amazon-bedrock/us.xai.grok-4.7' } : {});
   const conv = withModelChoice(s, { needsChoice: false, choose: async () => null, tell: () => {} });
   const panel = createFakePanel();
-  /* index.js: a deny goes to the conversation with what the page gave with it. */
+  /* index.js: a deny goes to the conversation with whatever the page sent along with it. */
   const chat = new P.ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [],
     respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : conv.respond(requestId, decision)) });
   t.after(() => chat.dispose());
@@ -101,16 +101,16 @@ async function answerFromPage(t, version, script, fromPage) {
   return { asked: !!asked, sent };
 }
 
-test('the deny Esc on an OpenCode card gives reaches OpenCode as its reject, through the panel', async (t) => {
+test('through the panel, the deny that Esc gives on an OpenCode card reaches OpenCode as reject', async (t) => {
   const reject = { outcome: 'selected', optionId: 'reject' };
   for (const [version, script] of VERSIONS) {
     const plain = await answerFromPage(t, version, script, { decision: 'deny' });
     assert.ok(plain.asked, `${version.text}: the turn asks`);
     assert.deepEqual(plain.sent, [reject], `${version.text}: the page's Esc deny gives OpenCode reject`);
     const said = await answerFromPage(t, version, script, { decision: 'deny', byEscape: true });
-    assert.deepEqual(said.sent, [reject], `${version.text}: a deny that says Esc, as a Claude Code page's would, gives reject too`);
+    assert.deepEqual(said.sent, [reject], `${version.text}: a deny that mentions Esc, as a Claude Code page sends, also gives reject`);
     const worded = await answerFromPage(t, version, script, { decision: 'deny', message: 'Use the other folder.' });
-    assert.deepEqual(worded.sent, [reject], `${version.text}: and so does a deny with the box's words`);
+    assert.deepEqual(worded.sent, [reject], `${version.text}: a deny with the box's words also gives reject`);
   }
 });
 

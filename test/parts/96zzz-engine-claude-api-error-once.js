@@ -88,7 +88,7 @@ module.exports = async ({ eq, tmp, root }) => {
   for (const [what, words, error, status] of FAILURES) {
     /* As the program gives it while the turn runs. */
     const live = pageOf(mapped([requesting(), marked(words, error, status), failedResult(words, status)]));
-    eq(rows(live, words), ['failed'], `${what}: the failed call the program marks shows its words once, as the turn's failed row`);
+    eq(rows(live, words), ['failed'], `${what}: the failure the program marks shows its words once, in the turn's failed row`);
 
     /* A reply the program does not mark, then the turn's error with the same words. */
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
@@ -99,7 +99,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /* Replayed, from the record the program keeps of the failed call. */
     const kept = { isApiErrorMessage: true, error, ...(status ? { apiErrorStatus: status } : {}) };
     const replayed = pageOf(await historyOf(transcript(`api-once-${error}-${status}`, [typed(ID(1), null, 'Say hello.', 0), keptFailure(ID(2), ID(1), words, 1, kept)])));
-    eq(rows(replayed, words), ['failed'], `${what}: replayed, the failed call shows its words once, as the turn's failed row`);
+    eq(rows(replayed, words), ['failed'], `${what}: replayed, the failed call shows its words once, in the turn's failed row`);
   }
 
   /* What stays. */

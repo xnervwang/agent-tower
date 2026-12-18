@@ -149,7 +149,7 @@ module.exports = async ({ eq, tmp, root }) => {
         `${qname}, ${action}: the program gets the panel's answer: a denial in the panel's words, an interrupt, and the user's rejection`);
       eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: no separate interrupt request is sent, as the panel sends none`);
       eq([goes.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action), stops.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action)],
-        [[action], [action]], `${qname}, ${action}: the question settles as the page answered it`);
+        [[action], [action]], `${qname}, ${action}: the question settles with the page's answer`);
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
         `${qname}, ${action}: a program that goes on after the denial ends the turn normally, not as stopped`);
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },

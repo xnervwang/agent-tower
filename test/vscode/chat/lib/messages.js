@@ -286,7 +286,7 @@ async function run(t) {
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];
   check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 2 && !!r6 && r6.name === 'Docs pass' && r6.body === 'Check the docs once this turn is over.',
-    "once the turn is over, the queued message is drawn as from Docs pass, counted as its second to Fix CI in ten minutes, the user's own message between them starting no count again", { fromQueue, r6 });
+    "once the turn is over, the queued message is drawn as from Docs pass, counted as its second to Fix CI in ten minutes; the user's own message between them does not restart the count", { fromQueue, r6 });
 
   // M9. The counts Agent Tower keeps in pairs.json.
   let pairs = {};

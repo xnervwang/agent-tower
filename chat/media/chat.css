@@ -4931,18 +4931,6 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .chip-act .codicon {
   font-size: 14px;
 }
-/* A message of Codex's own queue being edited in its box (chat.js paintAgentQueue): a text box as wide as the box. */
-.chip-edit {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: 0 4px;
-  font: inherit;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-focusBorder);
-  border-radius: 6px;
-}
 /* Edit goal (chat.js openGoalEdit): a box over the dimmed page. */
 .goal-edit-cover {
   position: fixed;
@@ -9845,6 +9833,17 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
+/* A thinking row with no time to show, one opened from history that came without its time or one with the times
+   turned off, keeps no room for it: its model starts at the row's left edge, where its words start once the row wraps,
+   so that its two lines start at one edge. The time's 6px and the space before the model are there only after a time
+   that shows. */
+details.reasoning:not(.aside) > summary > .time:empty {
+  display: none;
+}
+details.reasoning:not(.aside) > summary > .time:empty + .call-figures::before,
+body[data-off~="timestamps"] details.reasoning:not(.aside) > summary > .call-figures::before {
+  content: none;
+}
 /* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
    (chat.js thoughtModelInto), break after the "·" that follows each part too. */
 details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
@@ -10201,15 +10200,17 @@ body .notice.level-error.turn-error.tl > .meta {
   background: var(--at-fill-hover);
 }
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look offers them under the latest reply only: under
-   a failed row other than the latest (.last-fail, chat.js markLines) Copy shows while the pointer or the focus is on
-   the row, keeping its place, and the way on not at all. */
+   a failed row other than the latest (.last-fail, chat.js markLines) Copy and Bookmark show while the pointer or the
+   focus is on the row, keeping their place, or at rest once the row is bookmarked, as under a reply; the way on not at
+   all. */
 body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-way {
   display: none;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark) {
   opacity: 0;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) .error-copy {
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark) {
   opacity: 1;
 }
 
@@ -10892,7 +10893,8 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
    Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
    and sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts
-   its chip there: whole where the line has room, cut short down to 52px where it has not. The mode and the send button
+   its chip there: whole where the line has room; where it has not, on a Claude Code or OpenCode page it takes a line of
+   its own (below), and elsewhere it is cut short down to 52px. The mode and the send button
    stay at the end of the buttons' line, as the panel keeps its mode there: the mode's words whole where the line has
    room, cut short where it has not, down to its icon and the send button (54px). A box wider than 400px whose row has
    no room on one line even squeezed (composer-fit.js), as with a long mode and the selection's pill, takes these lines
@@ -10937,7 +10939,7 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
    mode keeps them whole and the buttons their order. The lines are then drawn from the bottom, the buttons' line
    lowest, so that what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps
    its words before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the
-   line. */
+   line, except on a Claude Code or OpenCode page, where it keeps its words whole on a line of its own (below). */
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools[data-lowered] {
     flex-wrap: wrap-reverse;
@@ -10994,10 +10996,13 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     height: 4px;
     margin-bottom: calc(-1 * var(--tools-row-gap));
   }
-  /* On a Claude Code or OpenCode page a file's pill keeps its name whole: where the line it would share has no room for
-     all of it, it moves to a line of its own, and is cut short only if that line is too narrow too. A selection's pill
-     gives up its last word there instead (composer-fit.js). */
-  body:not([data-agent="Codex"]) #tools .ctx-pill.ctx-file {
+  /* On a Claude Code or OpenCode page the pill keeps its words whole, a file's name or a selection's lines: where the
+     line it would share has no room for all of them, it moves to a line of its own, and is cut short only if that line
+     is too narrow too. The panel's chip is cut short down to 52px instead, but its line holds only the model's name
+     and its readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …"
+     where the panel's has its words whole. A selection's pill that has a line of its own gives up its last word where
+     that brings it back after the model's name (composer-fit.js). */
+  body:not([data-agent="Codex"]) #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
     flex: 0 1 auto;
   }
 }

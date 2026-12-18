@@ -77,8 +77,8 @@ test('the page of a tab clicked after its kept message was answered writes the a
   await new Promise((r) => setTimeout(r, 400));
   const shownAt = Date.now();
   const provider = control.state.editors['agentTower.chat.chat'].provider;
-  /* The restored tab, its resource without the conversation's title, is put under one that carries it before its page
-     is made (src/host/restored-front.js): VS Code opens that tab in its place and resolves it. */
+  /* The restored tab's resource lacks the conversation's title, so it is reopened under one that has the title before
+     its page is made (src/host/restored-front.js): VS Code opens that tab in its place and resolves it. */
   const panels = [];
   control.state.handlers['_workbench.openWith'] = (uri, viewType, [, opts]) => {
     const g = control.groups[0];
