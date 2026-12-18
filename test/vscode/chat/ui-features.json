@@ -1688,4 +1688,6 @@
   "steps": ["host-window-settings"], "looks": ["host-window-settings-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "state-stores", "what": "What Agent Tower keeps in VS Code's global and workspace state: every key in the store the table of states gives it, the Amazon Bedrock key in neither, and the work plan plugin's copies in one folder for the whole machine",
   "steps": ["state-stores"], "looks": ["state-stores-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "shells-upgrade", "what": "From Agent Tower 1.1.0 beside full releases of Agent Plus and Claude Code Plus, with Keep Them for Now picked, to this build with the two updated to their last releases, which depend on Agent Tower alone and keep only their settings: one warning names them, without a second conversation list, with Uninstall Them and Don't Show Again, and no question about what came over is asked again; after Don't Show Again the next window says nothing more about them",
+  "steps": ["shells-upgrade"], "looks": ["shells-upgrade-01-warned"], "settings": [], "commands": [], "views": [] }
 ]

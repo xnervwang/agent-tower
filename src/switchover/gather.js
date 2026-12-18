@@ -1615,7 +1615,54 @@ function gatherStorage(run) {
   if (!any) run.say('  no storage of Agent Plus or Claude Code Plus in VS Code here');
 }
 
-/* Steps 8 and 9: the paths in the JSON files of Agent Tower's places (and, from finish, of the shared folder), then
+/*
+ * Step 9: Agent Plus's commands in the key bindings of VS Code's User folders on this machine (the default profile's and
+ * each profile's keybindings.json), renamed to Agent Tower's: every string of a binding that names agentPlus.<x> (its
+ * command, its when clause, its arguments) gets agentTower.<x>, as each of Agent Plus's commands and context keys has
+ * one of that name in Agent Tower. Comments and everything else stay as they are; a file with no such binding, or
+ * that does not parse, is not touched. The backup holds each file as it was (backupRoots lists every settings file).
+ * Counts the bindings changed as `keys`.
+ */
+const OLD_PREFIX = 'agentPlus.';
+function keyEdits(text) {
+  let root;
+  try { root = parseJsonc(text); } catch (_) { return null; }
+  if (!root || root.type !== 'arr') return null;
+  const edits = [];
+  let bindings = 0;
+  for (const item of root.items) {
+    const named = stringValues(item).filter((x) => x.value.includes(OLD_PREFIX));
+    if (!named.length) continue;
+    bindings++;
+    for (const x of named) edits.push({ s: x.s, e: x.e, text: JSON.stringify(x.value.split(OLD_PREFIX).join('agentTower.')) });
+  }
+  return { edits, bindings };
+}
+function gatherKeys(run) {
+  const { c } = run;
+  let n = 0;
+  for (const s of c.settings.filter((x) => x.kind === 'keybindings')) {
+    const text = readText(s.file);
+    if (!text.includes(OLD_PREFIX)) continue;
+    const r = keyEdits(text);
+    if (!r) { run.say(`  ${s.file}: does not parse, so its key bindings are left as they are`); continue; }
+    if (!r.bindings) continue;
+    run.say(`  ${s.file}: ${plural(r.bindings, 'key binding')} of Agent Plus's commands to rename to Agent Tower's`);
+    n += r.bindings;
+    if (run.apply) {
+      /* Key bindings are JSON with comments, which the check of the written JSON files (verifyGather) would not take, so
+         the file is read back here. */
+      try {
+        writeAtomic(s.file, applyEdits(text, r.edits), statOr(s.file), false);
+        if (!keyEdits(readText(s.file))) run.problem(`${s.file} does not parse after its key bindings were renamed`);
+      } catch (e) { run.problem(`renaming the key bindings in ${s.file}: ${msgOf(e)}`); }
+    }
+  }
+  if (!n) run.say('  no key binding of Agent Plus\'s commands');
+  run.count('keys', n);
+}
+
+/* Steps 8 and 10: the paths in the JSON files of Agent Tower's places (and, from finish, of the shared folder), then
    whether everything written parses and every target has what its sources had. */
 function gatherPaths(run, shared) {
   const { c } = run;
@@ -1699,8 +1746,10 @@ async function gatherSteps(run, { shared }) {
   run.say('8. Paths');
   gatherPaths(run, shared);
   run.stop('paths');
+  run.say('9. Key bindings');
+  gatherKeys(run);
   if (run.apply) {
-    run.say('9. Check');
+    run.say('10. Check');
     verifyGather(run);
     writeAtomic(path.join(run.stampDir, 'gather.json'), `${JSON.stringify({ format: 1, at: new Date().toISOString(), expects: run.expects }, null, 1)}\n`);
   }
@@ -1829,7 +1878,7 @@ async function gatherAll(run, { shared = false } = {}) {
 
 module.exports = {
   TOWER_ID, OLD_ID, OLD_EXTENSIONS, PLUGIN, TOWER_DATA, CLAUDE_OLD, CODEX_OLD, RESCUE, CHOICES, PLUS_STORAGE, ORPHAN_MARK, SYNC_KEYS,
-  Blocked, makeRun, discover, oldPlaces, gatherAll, doGather, gatherSteps, gatherPaths, lastGather, missingOf, goneClaudePlans,
+  Blocked, makeRun, discover, oldPlaces, gatherAll, doGather, gatherSteps, gatherPaths, gatherKeys, keyEdits, newStampDir, lastGather, missingOf, goneClaudePlans,
   backupRoots, backup, heldAsIs, putBack, heldPath, takeLock, stamps, towerPlaces, storagePairs, rescues, isTempWrite, syncState, sshDefaults,
   homeForms, rewritePath, rewriteText, parseJsonc, plainOf, parseLoose, stringValues, applyEdits, removeMember, settingsObject,
   groupOf, copyInto, moveInto, moveAside, walk, sha256, writeAtomic, aliveHere, readChoices, switchState, recordsIn, mergeTables, plural, listOf, relList,
