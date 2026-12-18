@@ -47,7 +47,9 @@
  *   cx-tl-live       a turn the stand-in runs live (LIVE): its thinking row open while the model thinks, its summary in
  *                    sight, folded once it is done, with no seconds after the message beside "Thought for"; a web search
  *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call's
- *                    result with no empty band under it; two messages in a row two replies; a link to a file whose
+ *                    result with no empty band under it, its raw output a dialog that keeps the focus, closes on Esc
+ *                    with the focus on none of its controls and gives the focus back to its button; two messages in a
+ *                    row two replies; a link to a file whose
  *                    icon stays on the line of the file's name at every width; the turn's change card in a side bar's
  *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
  *                    files; an answered question's time with no seconds after the message beside its two times; and a
@@ -2037,6 +2039,23 @@ async function live(t) {
   }
   const mcp = await until(() => chat.evaluate(readMcpRoom), 5000, 200);
   check(!!mcp && mcp.room <= 6 && mcp.rawInside, 'an MCP call\'s result has no empty band under its last block (the raw output\'s button takes no line of its own)', mcp);
+  /* Its raw output, a dialog as Codex's: the focus kept on its controls, Esc closing it with the focus on none of them,
+     and the focus back on the button that opened it (lib/cx-cx101menu.js boxKeys). */
+  const FA = require('./cx-cx101menu');
+  const RAW = '.cx-raw[role="dialog"]';
+  if (await clickOn(chat, '#log .cx-mcp-out .cx-mcp-raw', 5000)) {
+    const open = await until(() => chat.evaluate((s) => { const d = document.querySelector(s); return d && !d.hidden ? true : null; }, RAW), 5000);
+    if (check(!!open, 'the raw output\'s button opens it over the page')) {
+      const on = await FA.boxKeys({ page, until }, chat, RAW, 'Tab', 4);
+      const back = await FA.boxKeys({ page, until }, chat, RAW, 'Shift+Tab', 4);
+      check(FA.wentRound(on) && FA.wentRound(back), 'in it Tab and Shift+Tab keep the focus on its controls, as in Codex\'s dialog', { on, back });
+      await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+      await page.keyboard.press('Escape');
+      const shut = await until(() => chat.evaluate((s) => { const d = document.querySelector(s); return !d || d.hidden ? true : null; }, RAW), 3000);
+      const onButton = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-mcp-raw'); });
+      check(!!shut && onButton, 'Esc, with the focus on none of its controls, closes it, and the focus goes back to the button that opened it, as on Codex\'s page', { shut, onButton });
+    }
+  } else check(false, 'the MCP call\'s result has its raw output\'s button to press');
   const link = await chat.evaluate(readLinkLines);
   check(!!link && link.tried > 0 && Array.isArray(link.apart) && link.apart.length === 0,
     'a reply\'s link to a file keeps its icon on the line of the file\'s name at every width of the reply from 400 to 120 pixels', link);

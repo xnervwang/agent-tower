@@ -7,8 +7,8 @@
  * What a Codex page draws over and around its message box as Codex's own page does (media/codex-composer.js): the
  * banners of a retiring model, of the account's usage and of a turn stopped for a safety reason; the rows of the
  * suggestion of Approve for me and of a reply Codex holds back for a safety check; the suggestion card; the Status
- * dialog of /status, /approve's list while one is approved, Persistent mode's list, the Chat memories box, and the
- * box the Share feedback dialog turns into once sent.
+ * dialog of /status, /approve's list while one is approved, Persistent mode's list, the Chat memories box, which keeps
+ * the focus while it is open as Codex's dialog does, and the box the Share feedback dialog turns into once sent.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,7 +51,17 @@ function fakeEl(tag = 'div') {
     removeAttribute(k) { delete this.attrs[k]; },
     addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
     click() { if (!this.disabled) for (const fn of this.listeners.click || []) fn({ target: this, preventDefault() {}, stopPropagation() {} }); },
-    focus() { this.focused++; },
+    /* The focus comes to it, as the page's document hears it. */
+    focus() {
+      this.focused++;
+      const d = global.document;
+      if (!d) return;
+      d.activeElement = this;
+      for (const fn of [...((d.listeners && d.listeners.focusin) || [])]) fn({ type: 'focusin', target: this });
+    },
+    contains(x) { for (let p = x; p; p = p.parent) if (p === this) return true; return false; },
+    /* The controls in it, the only selector the dialogs' keys ask for (codex-chrome.js focusables). */
+    querySelectorAll() { return this.all((c) => ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)); },
     find(pred) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) return c; const f = c.find(pred); if (f) return f; } return null; },
     all(pred, out = []) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) out.push(c); c.all(pred, out); } return out; },
   };
@@ -350,6 +360,41 @@ test('the Chat memories box: Use memories fixed once the chat started, Generate 
   first.click();
   assert.deepEqual(posted.filter((m) => m.type === 'codexMemoryMode').pop(), { type: 'codexMemoryMode', use: false });
   byText(fresh, 'Done').click();
+});
+
+test('the Chat memories box keeps the focus among its switches and Done while it is open, as Codex\'s dialog does, and Esc closes it wherever the focus is', () => {
+  const was = global.document;
+  const doc = { body: BODY, createElement: (tag) => fakeEl(tag), activeElement: null, listeners: {} };
+  doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
+  global.document = doc;
+  /* A key pressed where the focus is, as the page's document hears it. */
+  const press = (key, shiftKey = false) => {
+    const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+    for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
+    return ev;
+  };
+  try {
+    const { part, input } = makePart();
+    const had = { keydown: (doc.listeners.keydown || []).length, focusin: (doc.listeners.focusin || []).length };
+    part.onMessage({ type: 'codexMemoriesOpen', use: true, generate: false, started: false });
+    const box = BODY.find((c) => c.classList.contains('cx-mem'));
+    const [use, gen] = box.all((c) => c.classList.contains('cx-switch'));
+    const done = byText(box, 'Done');
+    const names = new Map([[use, 'Use memories'], [gen, 'Generate memories'], [done, 'Done']]);
+    const went = (shift) => { const ev = press('Tab', shift); return [names.get(doc.activeElement) || 'outside', ev.defaultPrevented]; };
+    assert.equal(doc.activeElement, done, 'Done has the focus as it opens');
+    assert.deepEqual([went(false), went(false), went(false), went(false)], [['Use memories', true], ['Generate memories', true], ['Done', true], ['Use memories', true]],
+      'Tab goes round its two switches and Done, from Done back to the first');
+    assert.deepEqual([went(true), went(true), went(true), went(true)], [['Done', true], ['Generate memories', true], ['Use memories', true], ['Done', true]], 'and Shift+Tab back round them');
+    input.focus();
+    assert.equal(doc.activeElement, done, 'a focus that comes to rest outside it is brought back to the control that had it');
+    doc.activeElement = BODY;
+    press('Escape');
+    assert.equal(BODY.find((c) => c.classList.contains('cx-mem')), null, 'Esc closes it with the focus on none of its controls');
+    assert.equal(doc.activeElement, input, 'and the message box has the focus');
+    assert.deepEqual([(doc.listeners.keydown || []).length, (doc.listeners.focusin || []).length], [had.keydown, had.focusin], 'it lets go of the page\'s keys and focus');
+  } finally { global.document = was; }
 });
 
 test('the usage banner Codex\'s backend gives: its title with the reset time, its links and buttons, and × when it may be dismissed', () => {

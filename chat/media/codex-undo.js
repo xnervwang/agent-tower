@@ -12,7 +12,8 @@
  * changes are too large; the engine answers the same whether or not a turn runs, as Codex's card waits on none) and
  * while one press is under way, with a spinner in place of its icon. A refusal is shown as the panel's dialog: its
  * title, the line under it, the files in each group (its heading in the group's colour, each file opening it, its link
- * mark on hover) and Close; any other failure as the panel's red toast "Failed to revert changes", whose time is held
+ * mark on hover) and Close, the focus kept in it until it closes and Esc closing it wherever the focus is, as the
+ * panel's dialog; any other failure as the panel's red toast "Failed to revert changes", whose time is held
  * while the pointer is on it. Toasts stay TOAST_MS.
  *
  * Logic and drawing for chat/media/codex-composer.js, which makes it with its own deps (api, el, icon) and
@@ -20,10 +21,14 @@
  * codex-composer.js.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  if (node) module.exports = api;
   else root.CodexUndo = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (chromeOf) => {
+  /* The keys and the focus of the refusal's dialog while it is open (codex-chrome.js holdDialog, which the page loads
+     after this file). Returns the function that lets them go. */
+  const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   /* Codex's panel's words. */
   const WORDS = Object.freeze({
     undo: 'Undo', reapply: 'Reapply', close: 'Close',
@@ -133,7 +138,13 @@
     const paintAll = () => { for (const e of cards) paint(e); };
 
     let dialog = null;
-    function closeDialog() { if (dialog) dialog.remove(); dialog = null; }
+    let release = null;
+    function closeDialog() {
+      if (release) release();
+      release = null;
+      if (dialog) dialog.remove();
+      dialog = null;
+    }
     function openDialog(d) {
       closeDialog();
       const cover = el('div', 'cx-cover');
@@ -183,10 +194,10 @@
       box.append(foot);
       cover.append(box);
       cover.addEventListener('click', (e) => { if (e.target === cover) closeDialog(); });
-      cover.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDialog(); } });
       document.body.append(cover);
       dialog = cover;
       close.focus();
+      release = holdDialog(document, box, { dismiss: closeDialog });
     }
 
     return {
