@@ -5,13 +5,12 @@
 'use strict';
 /*
  * A message to a Codex conversation, the one its page sends included, waits for the window's first pass to list the
- * work plan hooks (src/host/codex-work-plan.js beforeConversation), as after an update when that pass installs the
- * new plugin, and then for the dialog that asks to trust them. Its page says so the whole time: while the pass runs,
- * that the message waits for the work plan plugin to be set up in Codex; once the pass asks, the dialog's question,
- * with no blank between the two; once the dialog is answered, nothing, and the message goes. Nothing is said while no
+ * work plan hooks (src/host/codex-work-plan.js beforeTurn), as after an update when that pass installs the new
+ * plugin, and for nothing after it: once the pass has listed the hooks the Codex pages ask to trust the ones waiting
+ * (src/host/codex-trust-ask.js), and the message goes without waiting for the answer. Its page says it waits for the
+ * work plan plugin to be set up in Codex while the pass runs, and nothing once it ends. Nothing is said while no
  * message waits, nor for a message sent after the hooks were listed. As the line goes the page has the hooks read
- * again, so that Review hooks by its box says the ones the dialog left untrusted. The pass is held by its look for
- * Python, and the dialog is a stand-in that answers only when the check says so.
+ * again, so that Review hooks by its box says the ones left untrusted. The pass is held by its look for Python.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,13 +21,13 @@ const fake = require('../host/fake-vscode');
 const { fakeEngine, PY, HOOK } = require('../host/fake-codex-engine');
 const { createCodexWorkPlan, COMMANDS } = require('../../src/host/codex-work-plan');
 const gate = require('../../src/host/codex-turn-gate');
+const trustAsk = require('../../src/host/codex-trust-ask');
 const { createCodexHooks } = require('../../src/host/codex-hooks');
 
 const QUESTION = 'Trust the work plan hooks in Codex?';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-cx-hookwait-')));
 const later = () => { let resolve; const p = new Promise((a) => { resolve = a; }); return { p, resolve }; };
 const tick = () => new Promise((r) => setImmediate(r));
-const next = (event) => new Promise((r) => { const d = event((v) => { d.dispose(); r(v); }); });
 /* Lets the event loop turn until `cond()` holds, at most `turns` times: the stand-ins answer once released, so this
    waits for no clock. */
 async function until(cond, turns = 200) { for (let i = 0; i < turns && !cond(); i++) await tick(); assert.ok(cond(), 'what was waited for came'); }
@@ -36,7 +35,7 @@ async function until(cond, turns = 200) { for (let i = 0; i < turns && !cond(); 
 /*
  * The window as chat/index.js wires it, with its first pass held: the work plan, whose look for Python waits for
  * `pass.resolve()`; Codex's reading of config.toml after a trust (`reloaded()`); the turn gate on a stand-in
- * conversation; and the trust wait that tells its page.
+ * conversation; and the trust wait and the ask that tell its page.
  */
 function make() {
   const { vscode, control } = fake.create();
@@ -54,84 +53,77 @@ function make() {
   const from = wait.from(plan);
   const conv = (name) => {
     const c = { name, sent: [], send: async (text) => { c.sent.push(text); return 'sent'; } };
-    gate.gateTurns(c, async () => { await plan.beforeConversation(); await trustReload.settled(); }, wait);
+    gate.gateTurns(c, async () => { await plan.beforeTurn(); await trustReload.settled(); }, wait);
     return c;
   };
   const page = (c) => {
     const heard = new fake.EventEmitter();
     const p = { posted: [], say: (m) => heard.fire(m) };
-    p.stop = wait.page(c, { post: (m) => p.posted.push(m), webview: { onDidReceiveMessage: heard.event } });
-    /* What the page was told, in order: the question, or 'checking' while it waits for the pass. */
-    p.told = () => p.posted.filter((m) => m.type === 'codexTrustWait').map((m) => (m.checking === true ? 'checking' : m.question));
+    const post = (m) => p.posted.push(m);
+    const webview = { onDidReceiveMessage: heard.event };
+    const stops = [wait.page(c, { post, webview }), trustAsk.page(plan, { post, webview })];
+    p.stop = () => stops.forEach((s) => s());
+    /* What the page was told, in order: 'checking' while it waits for the pass, '' once it need not; 'ask' when the
+       pages ask to trust the hooks, 'busy' while a trust is written, 'asked' once they need not. */
+    p.told = () => p.posted.map((m) => (m.type === 'codexTrustWait' ? (m.checking === true ? 'checking' : '')
+      : m.type === 'codexTrustAsk' ? (!m.ask ? 'asked' : m.ask.busy ? 'busy' : 'ask') : m.type));
     return p;
   };
   const end = () => { from.dispose(); plan.dispose(); };
   return { vscode, control, f, plan, wait, conv, page, pass, reloaded: () => reloading.resolve(), end };
 }
-/* An answer for the dialog that asks `match`, given when the check resolves it. */
-function answerFor(t, match = QUESTION) { const d = later(); t.control.state.answers.push([match, d.p]); return d; }
 
-test('a message sent while the first pass has not listed the hooks: its page says it waits for the plugin, then names the dialog that pass asks with no blank between, and once answered says nothing and the message goes', async () => {
+test('a message sent while the first pass has not listed the hooks: its page says it waits for the plugin; once the pass lists them the line goes, the pages ask to trust them, and the message goes unanswered', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
-  const answer = answerFor(t);
   const c = t.conv('first');
   const p = t.page(c);
   const started = t.plan.start();
   await tick();
   await tick();
   assert.deepEqual([t.plan.checking(), p.told()], [false, []], 'a pass is under way, and nothing is said while no message waits');
-  const opened = t.plan.beforeConversation();
-  assert.deepEqual([t.plan.checking(), p.told()], [true, []], 'a conversation opening waits for it, and its page still says nothing');
 
   const sending = c.send('hello from the page');
   assert.deepEqual(p.told(), ['checking'], 'the message waits for the pass, and the page says so at once');
-  assert.deepEqual(t.wait.state(c), { question: '', checking: true });
-  assert.equal(t.wait.line(c), '', 'no dialog is named yet');
+  assert.deepEqual(t.wait.state(c), { checking: true });
   await tick();
   assert.deepEqual(c.sent, [], 'the message waits');
 
-  const asked = next(t.plan.onDidChangeAsking);
   t.pass.resolve();
-  assert.equal(await asked, QUESTION, 'the pass installs the plugin and asks about its hooks in a dialog');
-  await tick();
-  await tick();
-  assert.equal(t.plan.checking(), false, 'the pass has listed the hooks');
-  assert.deepEqual([p.told(), c.sent], [['checking', QUESTION], []], 'from the plugin straight to the dialog\'s question, the message still waiting');
-
-  const answered = next(t.plan.onDidChangeAsking);
-  answer.resolve('Trust them');
-  assert.equal(await answered, '');
-  assert.deepEqual(p.told(), ['checking', QUESTION, ''], 'the line goes once the dialog is answered');
   t.reloaded();
-  assert.equal(await sending, 'sent');
+  assert.equal(await sending, 'sent', 'once the pass has listed the hooks, the message goes without the trust');
   assert.deepEqual(c.sent, ['hello from the page']);
-  await opened;
+  await until(() => p.told().includes(''));
+  assert.equal(t.plan.checking(), false, 'the pass has listed the hooks');
+  assert.deepEqual(p.told(), ['checking', 'ask', ''], 'the page asks to trust them as the line goes, with nothing between');
+  assert.deepEqual([t.control.state.said.filter((s) => s.message.includes(QUESTION)).length, t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length], [0, 0],
+    'no dialog, and nothing trusted');
+  p.say({ type: 'codexTrustAnswer', pick: 'trust' });
+  await until(() => p.told().includes('asked'));
   await started;
   await t.plan.whenIdle();
-  assert.equal(t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length, 1, 'the hooks were trusted');
+  assert.equal(t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length, 1, 'Trust them on the page trusts the hooks');
   await tick();
-  assert.deepEqual(p.told(), ['checking', QUESTION, ''], 'and nothing more is said');
+  assert.deepEqual(p.told(), ['checking', 'ask', '', 'busy', 'asked'], 'the ask waits while the trust is written, goes, and nothing more is said');
   t.end();
 });
 
-test('declined, the dialog says nothing more and the message goes on without the hooks, the row above the plan offering to trust them', async () => {
+test('Not now on the page: the message went already, without the hooks, and the row above the plan offers to trust them', async () => {
   const t = make();
   t.f.st.review = [HOOK(0)];
-  const answer = answerFor(t);
   const c = t.conv('first');
   const p = t.page(c);
   t.plan.start();
   const sending = c.send('hello');
-  const asked = next(t.plan.onDidChangeAsking);
   t.pass.resolve();
-  await asked;
-  await until(() => p.told().length === 2);
-  answer.resolve(undefined);
-  assert.equal(await sending, 'sent', 'Cancel, or the dialog closed, lets the message go');
+  assert.equal(await sending, 'sent');
+  await until(() => p.told().includes('ask'));
+  p.say({ type: 'codexTrustAnswer', pick: 'later' });
+  await until(() => p.told().includes('asked'));
   await t.plan.whenIdle();
-  assert.deepEqual([p.told(), c.sent, t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length, (t.plan.planNotice() || {}).command],
-    [['checking', QUESTION, ''], ['hello'], 0, COMMANDS.trust], 'nothing trusted, the message sent, the line gone, and the row offers Trust');
+  await c.send('again');
+  assert.deepEqual([p.told().filter((x) => x === 'ask').length, c.sent, t.f.calls.filter((x) => x[0] === 'trustPluginHooks').length, (t.plan.planNotice() || {}).command],
+    [1, ['hello', 'again'], 0, COMMANDS.trust], 'nothing trusted, both messages sent, the ask not up again, and the row offers Trust');
   t.end();
 });
 
@@ -144,29 +136,31 @@ test('a page made while its message waits for the pass is told at once and again
   assert.deepEqual(p.told(), ['checking'], 'told at once');
   p.posted.length = 0;
   p.say({ type: 'codexReady' });
-  assert.deepEqual(p.told(), ['checking'], 'and again once it has loaded');
+  assert.deepEqual(p.told(), ['checking', 'asked'], 'and again once it has loaded, the ask saying it asks nothing');
+  p.posted.length = 0;
   t.reloaded();
   t.pass.resolve();
   assert.equal(await sending, 'sent', 'with every hook trusted, the message goes once the pass has listed them');
   await t.plan.whenIdle();
-  await until(() => p.told().length === 2);
-  assert.deepEqual(p.told(), ['checking', ''], 'the line goes, no dialog having been asked');
+  await until(() => p.told().length === 1);
+  assert.deepEqual(p.told(), [''], 'the line goes, nothing having been asked');
 
   const other = t.page(t.conv('other'));
   await c.send('later');
   await tick();
-  assert.deepEqual([c.sent, p.told(), other.told()], [['early', 'later'], ['checking', ''], []], 'once the hooks are listed, a message goes with nothing said');
+  assert.deepEqual([c.sent, p.told(), other.told()], [['early', 'later'], [''], []], 'once the hooks are listed, a message goes with nothing said');
   t.end();
 });
 
-test('a trust wait whose work plan cannot say whether a pass runs names only the dialog', () => {
+test('a trust wait whose work plan cannot say whether a pass runs says nothing', () => {
   const wait = gate.createTrustWait();
   const c = {};
   const posted = [];
   const stop = wait.page(c, { post: (m) => posted.push(m) });
-  const from = wait.from({ asking: () => '', onDidChangeAsking: () => ({ dispose() {} }) });
+  const from = wait.from({});
   const end = wait.hold(c);
-  assert.deepEqual([wait.state(c), posted], [{ question: '' }, []]);
+  assert.deepEqual([wait.state(c), posted], [{ checking: false }, []]);
+  end();
   end();
   from.dispose();
   stop();
@@ -206,7 +200,7 @@ function fakeEl(tag = 'div') {
   return e;
 }
 
-test('the page says it waits for the plugin over its message box with the spinner of its running line, then the question with the dot, in one line', () => {
+test('the page says it waits for the plugin over its message box with the spinner of its running line, and puts it away when told', () => {
   const BODY = fakeEl('body');
   global.document = { body: BODY, createElement: (tag) => fakeEl(tag), addEventListener() {}, removeEventListener() {} };
   global.self = global;
@@ -220,25 +214,27 @@ test('the page says it waits for the plugin over its message box with the spinne
   const part = CX.create({ api: { postMessage: (m) => sent.push(m), getState: () => ({}), setState() {} }, input: el('textarea'), dock, form, el,
     icon: (name) => el('span', `codicon codicon-${name}`), matchName: (lead, n) => el('span', 'menu-name', `${lead}${n}`), showNote() {},
     stamp: () => '12:00:00', images: () => false, attachImages() {}, refresh() {}, openMenu() {} });
+  assert.equal(part.handles('codexTrustWait'), true);
   const lines = () => dock.children.filter((c) => c && c.classList && c.classList.contains('cx-trust-wait'));
   const order = () => dock.children.map((c) => (c && c.classList && c.classList.contains('cx-trust-wait') ? 'line' : c.className));
 
-  part.onMessage({ type: 'codexTrustWait', question: '', checking: true });
+  part.onMessage({ type: 'codexTrustWait', checking: true });
   assert.equal(lines().length, 1, 'a line is drawn');
   const l = lines()[0];
   assert.deepEqual([l.textContent, l.classList.contains('checking'), l.getAttribute('role'), l.getAttribute('aria-live'), order()],
     ['Waiting for the work plan plugin to be set up in Codex', true, 'status', 'polite', ['line', 'cx-where', 'form']],
     'it waits for the plugin, over Work locally joined to the box');
-  part.onMessage({ type: 'codexTrustWait', question: QUESTION });
-  assert.deepEqual([lines().length, lines()[0].textContent, lines()[0].classList.contains('checking'), order()],
-    [1, 'Waiting for your answer to \u201cTrust the work plan hooks in Codex?\u201d', false, ['line', 'cx-where', 'form']], 'then the question, in the same place');
+  part.onMessage({ type: 'codexTrustWait', checking: true });
+  assert.deepEqual([lines().length, order()], [1, ['line', 'cx-where', 'form']], 'told again, one line in the same place');
   assert.deepEqual(sent.filter((m) => m.type === 'codexHooksRead'), [], 'the hooks are not read again while it shows');
-  part.onMessage({ type: 'codexTrustWait', question: '' });
-  assert.equal(lines().length, 0, 'put away once the dialog is answered');
+  part.onMessage({ type: 'codexTrustWait', checking: false });
+  assert.equal(lines().length, 0, 'put away once the pass has listed the hooks');
   assert.deepEqual(sent.filter((m) => m.type === 'codexHooksRead'), [{ type: 'codexHooksRead' }], 'and the hooks are read again, once');
-  part.onMessage({ type: 'codexTrustWait', question: '', checking: 'yes' });
-  part.onMessage({ type: 'codexTrustWait', question: '' });
-  assert.deepEqual([lines().length, sent.filter((m) => m.type === 'codexHooksRead').length], [0, 1], 'checking that is not true, or nothing to put away, says nothing and reads nothing');
+  part.onMessage({ type: 'codexTrustWait', checking: 'yes' });
+  part.onMessage({ type: 'codexTrustWait', question: QUESTION });
+  part.onMessage({ type: 'codexTrustWait' });
+  assert.deepEqual([lines().length, sent.filter((m) => m.type === 'codexHooksRead').length], [0, 1],
+    'checking that is not true, a question, or nothing to put away, says nothing and reads nothing');
 
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : ''; };
@@ -246,9 +242,9 @@ test('the page says it waits for the plugin over its message box with the spinne
   const status = /\n#status::before \{([^}]*)\}/.exec(chat)[1];
   for (const want of [/content: '\\eb19';/, /animation: spin 1\.4s linear infinite;/, /color: var\(--vscode-progressBar-background\);/]) {
     assert.match(status, want, 'the page\'s running line has it');
-    assert.match(rule('.cx-trust-wait.checking::before'), want, 'and so does the line while it waits for the plugin');
+    assert.match(rule('.cx-trust-wait::before'), want, 'and so does the line while it waits for the plugin');
   }
-  assert.match(rule('.cx-trust-wait::before'), /content: '\\ea71';/, 'the dialog\'s line keeps the dot');
+  assert.match(rule('.cx-trust-wait'), /color: var\(--muted\);/, 'its words in the muted colour');
 });
 
 test('the host reads the hooks again when the page asks, and Review hooks then counts the ones left untrusted', async () => {

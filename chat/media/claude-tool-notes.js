@@ -89,7 +89,7 @@
     if (!sentence) {
       entry.el.classList.remove('cn-empty');
       /* A failed file row keeps its words above its change (claude-edit-failure.js paint). */
-      const own = entry.el.classList.contains('ef-failed');
+      const own = entry.el.classList.contains('ef-failed') && FILE_ROWS.has(String((item && item.name) || ''));
       if (!own && entry.inBox && entry.inBox.parentNode === box && entry.inBox.nextSibling !== entry.outBox) box.insertBefore(entry.outBox, entry.inBox.nextSibling);
       return;
     }
