@@ -103,10 +103,30 @@ const extsOf = (call, ids) => call(`const out = {};
     for (const id of arg) { const e = vscode.extensions.getExtension(id); out[id] = e ? { version: e.packageJSON.version, active: e.isActive } : null; }
     return out;`, ids).catch((e) => ({ error: String(e.message) }));
 
-/* Agent Tower's warning that some of the extensions it replaces are installed beside it (src/old-extensions.js wording). */
-const WARN = /installed beside Agent Tower, which replaces/;
-/* How long window S-A's notices are watched after the newest releases come, for the warning and for a second one. */
+/* A notice of Agent Tower that offers to uninstall the extensions it replaces: its warning that they are installed
+   beside it (src/old-extensions.js wording), or the notice that their data came over, which says it instead. */
+const ASKS = /^Uninstall (Them|It)$/;
+/* How long window S-A's notices are watched after the newest releases come, for that notice and for a second one. */
 const WARN_WATCH_MS = 60000;
+/* Every notice of window `call`'s notification center, where a toast goes once it hides: [{ text, buttons }]. */
+async function centerOf(page, call) {
+  await call('await vscode.commands.executeCommand("notifications.showList"); return true;').catch(() => {});
+  await new Promise((r) => setTimeout(r, 1000));
+  const got = await page.evaluate(() => [...document.querySelectorAll('.notifications-center .notification-list-item')].map((n) => ({
+    text: (n.querySelector('.notification-list-item-message') || n).innerText.replace(/\s+/g, ' ').trim(),
+    buttons: [...n.querySelectorAll('.monaco-button')].map((b) => b.innerText.trim()).filter(Boolean),
+  }))).catch(() => []);
+  return got;
+}
+/* Clicks button `label` of the first notice that has it, a toast or one of the notification center; whether it did. */
+async function pressAsk(page, call) {
+  for (const center of [false, true]) {
+    if (center) await call('await vscode.commands.executeCommand("notifications.showList"); return true;').catch(() => {});
+    const button = page.locator('.notification-list-item .monaco-button', { hasText: ASKS }).first();
+    if (await button.isVisible().catch(() => false)) { await button.click().catch(() => {}); return center ? 'notification center' : 'toast'; }
+  }
+  return '';
+}
 /* The notifications on window `page`: [{ text, buttons }]. */
 const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].map((n) => ({
   text: (n.querySelector('.notification-list-item-message') || n).innerText.replace(/\s+/g, ' ').trim(),
@@ -241,28 +261,38 @@ async function run(t, { shells = false } = {}) {
     keep('updated', { newest, installs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
     check(installs.every((x) => x.status === 0), 'corpus-switch: Agent Tower and the newest release of each old extension install with VS Code\'s command line', installs);
     await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((x) => x.catch(() => null)));
+    /* Every toast of S-A from now on, read each second while Agent Tower starts and gathers: one hides into the
+       notification center after a while. */
+    const seen = new Map();
+    let most = 0, watching = true;
+    const watcher = (async () => {
+      while (watching) {
+        const asking = (await toasts(a.page)).filter((x) => x.buttons.some((label) => ASKS.test(label)));
+        most = Math.max(most, asking.length);
+        for (const x of asking) if (!seen.has(x.text)) seen.set(x.text, x);
+        const d = await dialogAway(a.page, MOVE);
+        if (d) old.dialogs.push(d);
+        await sleep(1000);
+      }
+    })();
     const at = await until(async () => {
       const x = await extsOf(a.call, [TOWER, ...oldExt.IDS]);
       return x[TOWER] && x[TOWER].active && oldExt.IDS.every((id) => x[id] && x[id].version === newest.versions[id]) ? x : null;
     }, 90000) || await extsOf(a.call, [TOWER, ...oldExt.IDS]);
     const gathered = await until(() => { try { const d = JSON.parse(fs.readFileSync(recordFile, 'utf8')); return d.gathers && d.gathers.length ? d : null; } catch (_) { return null; } }, 180000, 1000);
-    /* Every notice of the window, watched for a while: the warning comes once, in one notice. */
-    const seen = [];
-    let most = 0;
-    for (const end = Date.now() + WARN_WATCH_MS; Date.now() < end;) {
-      const warned = (await toasts(a.page)).filter((x) => WARN.test(x.text));
-      most = Math.max(most, warned.length);
-      for (const x of warned) if (!seen.some((y) => y.text === x.text)) seen.push(x);
-      const d = await dialogAway(a.page, MOVE);
-      if (d) old.dialogs.push(d);
-      await sleep(2000);
-    }
-    keep('tower', { exts: at, switchover: gathered, warned: seen, most, all: await toasts(a.page) });
+    /* The watch goes on a while after the gather, for a second notice; then the notification center has every one. */
+    await sleep(WARN_WATCH_MS);
+    watching = false;
+    await watcher;
+    const center = await centerOf(a.page, a.call);
+    const asked = [...new Map([...seen.values(), ...center.filter((x) => x.buttons.some((label) => ASKS.test(label)))].map((x) => [x.text, x])).values()];
+    const inCenter = center.filter((x) => x.buttons.some((label) => ASKS.test(label))).length;
+    keep('tower', { exts: at, switchover: gathered, asked, most, inCenter, center, toasts: await toasts(a.page) });
     check(!!(at[TOWER] && at[TOWER].active) && oldExt.IDS.every((id) => at[id] && at[id].version === newest.versions[id]),
       'corpus-switch: after a reload each old extension is at its newest release and Agent Tower runs beside them', at);
     check(!!gathered, 'corpus-switch: Agent Tower\'s first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
-    check(seen.length === 1 && most === 1 && /^Uninstall (Them|It)$/.test(seen[0].buttons[0] || ''),
-      'corpus-switch: window S-A says once, in one notice, that the old extensions are installed beside Agent Tower, with its button to uninstall them', { seen, most });
+    check(asked.length === 1 && most <= 1 && inCenter <= 1,
+      'corpus-switch: window S-A offers once, in one notice, to uninstall the old extensions (Uninstall Them), as a toast or in the notification center', { asked, most, inCenter });
     await t.shot('corpus-switch-shells-01-warned', { on: a.page, features: ['corpus-switch-shells'],
       expect: 'Window S-A after the old extensions were updated to their newest releases beside Agent Tower and the window reloaded: one warning at the bottom right that they are installed beside Agent Tower, which replaces them, with Uninstall Them. Not: two such warnings, Agent Plus\'s conversation list in the side bar, an error.' });
   } else {
@@ -293,12 +323,8 @@ async function run(t, { shells = false } = {}) {
      question about the conversations open in the official panels is answered as it asks, Move to Agent Tower. */
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
-  const clicked = await (async () => {
-    const item = a.page.locator('.notification-list-item').filter({ hasText: /Uninstall Them|Uninstall It/ }).first();
-    if (!await item.isVisible().catch(() => false)) return false;
-    await item.locator('.monaco-button', { hasText: /^Uninstall (Them|It)$/ }).first().click().catch(() => {});
-    return true;
-  })();
+  /* The notice may have hidden into the notification center by now: its button is clicked there then. */
+  const clicked = await pressAsk(a.page, a.call);
   if (!clicked) {
     await a.call(`for (const id of arg) { try { await vscode.commands.executeCommand("workbench.extensions.uninstallExtension", id); } catch (_) { /* not installed */ } } return true;`,
       ['xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus', 'xnervwang.agent-plus'], 120000).catch(() => {});
@@ -310,7 +336,7 @@ async function run(t, { shells = false } = {}) {
   /* 6 (corpus-switch-shells: 5). Both windows reloaded. */
   await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
   const left = await until(async () => { const x = await extsOf(a.call, oldExt.IDS); return oldExt.IDS.every((id) => x[id] === null) ? x : null; }, 60000) || await extsOf(a.call, oldExt.IDS);
-  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ' (uninstalled with the button of Agent Tower\'s notice)' : ' (Agent Tower\'s notice had no button to click: uninstalled through the uninstall command)'}`, { left, said, dialogs: old.dialogs });
+  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ` (uninstalled with the button of Agent Tower\'s notice, from the ${clicked})` : ' (Agent Tower\'s notice had no button to click: uninstalled through the uninstall command)'}`, { left, said, dialogs: old.dialogs });
   const up = await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
   await a.call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
   const towerList = await until(() => listOf(a.page, TOWER), 60000);
