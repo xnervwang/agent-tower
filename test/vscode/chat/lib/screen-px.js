@@ -15,6 +15,18 @@
  *                        is more than a page pixel
  *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least
  *   isEdge(v, w, px)     whether a computed width v (a number, or a length such as '1.44px') is an edge of w pixels
+ *   sizer(page)          sizes the window of page (the workbench's) with its scale kept: { to(w, h), back(), close() }
+ *
+ * page.setViewportSize does not keep a window's scale: it sets the window's metrics with Playwright's device scale
+ * factor, which is 1 for a page Playwright did not open, so a window drawn at another scale (AGENT_TOWER_UI_SCALE,
+ * --force-device-scale-factor) is drawn at 1 from the first time a step sizes it, a third larger and with a page pixel
+ * to each screen pixel. sizer sets the same metrics with the scale left as it is (deviceScaleFactor 0). They are in the
+ * window's own pixels: a page pixel each at no zoom, whatever the screen's scale, and more than one in a window zoomed
+ * out (window.zoomLevel below 0); so a size is asked for at the ratio the page last drew, and once more at the one it
+ * then drew where that was off.
+ *   to(w, h)   the page w by h pixels (w null for the width it has); gives [innerWidth, innerHeight] as it then draws
+ *   back()     the window's own size and scale, as it was before a step sized it; gives the same
+ *   close()    back() and the session ended
  */
 
 async function screenPx(f) {
@@ -36,4 +48,47 @@ function isEdge(v, w, px = 1) {
   return Number.isFinite(n) && Math.abs(n - edge(w, px)) <= 0.02;
 }
 
-module.exports = { screenPx, near, edge, isEdge };
+async function sizer(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const drawn = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  /* The page's size once it fits [w, h] within 2 pixels, or has not changed for 300 ms, or after `ms`. */
+  const settle = async (w, h, ms) => {
+    const end = Date.now() + ms;
+    let r = await drawn(), same = 0;
+    for (;;) {
+      if (w !== null && Math.abs(r[0] - w) <= 2 && Math.abs(r[1] - h) <= 2) return r;
+      if (Date.now() >= end || same >= 3) return r;
+      await wait(100);
+      const n = await drawn();
+      same = n[0] === r[0] && n[1] === r[1] ? same + 1 : 0;
+      r = n;
+    }
+  };
+  /* The window's pixels per page pixel, across and down, as last read back. */
+  let per = [1, 1];
+  async function to(w, h) {
+    const want = [w === null || w === undefined ? (await drawn())[0] : w, h];
+    let r = null;
+    for (let i = 0; i < 3; i++) {
+      const vp = { width: Math.round(want[0] * per[0]), height: Math.round(want[1] * per[1]) };
+      await cdp.send('Emulation.setDeviceMetricsOverride', { ...vp, deviceScaleFactor: 0, mobile: false });
+      r = await settle(want[0], want[1], 5000);
+      if (Math.abs(r[0] - want[0]) <= 2 && Math.abs(r[1] - want[1]) <= 2) break;
+      if (r[0] > 0 && r[1] > 0) per = [vp.width / r[0], vp.height / r[1]];
+    }
+    return r;
+  }
+  async function back() {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    return settle(null, null, 1500);
+  }
+  async function close() {
+    const r = await back().catch(() => null);
+    await cdp.detach().catch(() => {});
+    return r;
+  }
+  return { to, back, close };
+}
+
+module.exports = { screenPx, near, edge, isEdge, sizer };
