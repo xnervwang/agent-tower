@@ -106,7 +106,7 @@ test('while the window tests leave it off, a message puts nothing up, and withou
   assert.deepEqual([c.raised, p.asks()], [0, []], 'with raises() false the core is not told');
   on = true;
   p.say({ type: 'send', text: 'hello' });
-  assert.equal(c.raised, 1, 'once on it is');
+  assert.equal(c.raised, 1, 'once raises() is true, the core is told');
   p.stop();
   const none = [];
   const stop = tokenAsk.page(null, { post: (m) => none.push(m), webview: { onDidReceiveMessage: () => ({ dispose() {} }) } });
