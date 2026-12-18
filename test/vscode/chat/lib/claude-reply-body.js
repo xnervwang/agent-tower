@@ -129,7 +129,7 @@ function readStopped(words) {
     return {
       room: r.dataset.actsRoom || '', last: r.classList.contains('last-reply'), acts: !!acts, buttons: buttons.length,
       shown: buttons.map((b) => getComputedStyle(b).opacity), height: acts ? acts.getBoundingClientRect().height : null,
-      marginTop: s && s.marginTop, top: s && s.top, marginBottom: s && s.marginBottom,
+      under: acts && md ? acts.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null, marginBottom: s && s.marginBottom,
       next: next ? next.className : '', nextUnder: next && md ? next.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null,
     };
   });
@@ -229,10 +229,10 @@ async function run(t) {
     const [early, late] = rows.length === 2 ? rows : [null, rows[0] || null];
     check(!!late && late.acts && late.buttons === 2, 'the last stopped turn\'s reply has Copy and Bookmark under it', late);
     check(!!late && late.room === 'last-later' && late.last && late.shown.every((o) => o === '1'), 'they show at rest under it, as under the resting turn\'s last reply that a row follows', late);
-    check(!!late && near(late.height, 24) && late.marginTop === '3px' && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
+    check(!!late && near(late.height, 24) && near(late.under, 3) && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
       'their row is 24px high, 3px under the words, and its Interrupted row 5px under it', late);
     check(!!early && early.acts && early.room === 'in-turn' && !early.last && early.shown.every((o) => o === '0'), 'an earlier stopped turn\'s reply has them too, hidden at rest', early);
-    check(!!early && near(early.height, 20) && early.top === '-3px' && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
+    check(!!early && near(early.height, 20) && near(early.under, -3) && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
       'there their row is 20px high, 3px into the words\' line, and its Interrupted row 3px under it', early);
     await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .interrupted-row')].pop(); if (r) r.scrollIntoView({ block: 'end' }); });
     await pointerAway(page, c.f, until);
