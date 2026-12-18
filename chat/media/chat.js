@@ -2930,7 +2930,7 @@
      message box's row of buttons, until the models come, which the host sends after what else the row shows (the
      options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
      read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
-     that may take its place come. Each shows once its message has been drawn, and all of them after
+     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows. Each shows once its message has been drawn, and all of them after
      OPENING_MS whatever came, so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
@@ -17058,6 +17058,7 @@
       paintFocus();
       renderSide();
       renderStatus();
+      opened('view');
     } else if (m.type === 'menuOf') {
       menuSession = typeof m.id === 'string' ? m.id : '';
     } else if (m.type === 'quote') {

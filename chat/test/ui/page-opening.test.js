@@ -66,6 +66,14 @@ test("a new conversation's empty page holds its hint back until its latest conve
   assert.match(CSS, /body\[data-opening~="recent"\] #welcome :is\(\.welcome-words > p, #recent\) \{\s*visibility: hidden;\s*\}/, 'the wordmark shows meanwhile');
 });
 
+test('with Focus view on, the log is held until the page has it on, so that the rows it hides never show first', () => {
+  assert.deepEqual(opening(htmlOf('opencode', { view: { focus: () => true } })), ['tools', 'view']);
+  assert.deepEqual(opening(htmlOf('opencode', { view: { focus: () => false } })), ['tools']);
+  assert.match(CSS, /body\[data-opening~="view"\] #log \{\s*visibility: hidden;\s*\}/);
+  const i = PAGE.indexOf("} else if (m.type === 'view') {");
+  assert.match(PAGE.slice(i, PAGE.indexOf('} else if (m.type', i + 10)), /renderStatus\(\);\s*opened\('view'\);/);
+});
+
 test('a row you open or close with a click keeps its head in place: the log does not keep the row after it in place then', () => {
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => \{\n\s*log\.style\.overflowAnchor = 'none';\n\s*requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ log\.style\.overflowAnchor = ''; \}\)\);\n\s*\}, true\);/);
 });

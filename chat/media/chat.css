@@ -345,6 +345,9 @@ body[data-opening~="tools"] #tools {
 body:is([data-opening~="worktree"], [data-opening~="held"]) #middle {
   visibility: hidden;
 }
+body[data-opening~="view"] #log {
+  visibility: hidden;
+}
 body[data-opening~="recent"] #welcome :is(.welcome-words > p, #recent) {
   visibility: hidden;
 }
