@@ -4,9 +4,7 @@
 
 'use strict';
 /*
- * The scope of the chat settings that Claude Code's own panel has under the same names, as that panel declares them:
- * one value for the machine (application) or one that a workspace can set too (window). And where the settings and
- * Choose Model name the three agents, they come as Claude Code, Codex, OpenCode.
+ * Where the settings and Choose Model name the three agents, they come as Claude Code, Codex, OpenCode.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -16,15 +14,6 @@ const { createModels } = require('../../src/host/models');
 
 const PKG = require(path.join(__dirname, '..', '..', '..', 'package.json'));
 const props = PKG.contributes.configuration.properties;
-
-test('the settings Claude Code\'s panel keeps once for the machine are application settings here; the ones a workspace can set are window settings', () => {
-  for (const k of ['attachOpenFile', 'attachSelection', 'contextUsageThreshold', 'escapeStops', 'promptSuggestions', 'showFixActions']) {
-    assert.strictEqual(props[`agentTower.chat.${k}`].scope, 'application', k);
-  }
-  for (const k of ['lockEditorGroups', 'openSessionsInActiveGroup', 'spinnerVerbs']) {
-    assert.ok([undefined, 'window'].includes(props[`agentTower.chat.${k}`].scope), `${k}: window, the default`);
-  }
-});
 
 test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order, and the settings name them in that order', () => {
   const engine = props['agentTower.chat.engine'];

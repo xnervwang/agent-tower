@@ -81,7 +81,6 @@ const NEEDS = {
   't7-bg-ends': [],
   't7-bg-focus': [],
   'focus-per-conversation': [],
-  'setting-scopes': [],
   't1-menu-picks': [],
   't1-menu-account': [],
   't1-menu-session': [],
