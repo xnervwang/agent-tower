@@ -63,7 +63,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations. A tick marks the current agent.
+Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
 Your choice applies in every VS Code window and stays selected after a reload. Until you choose, the bar uses the first agent that can start a conversation, in this order: Claude Code, Codex, OpenCode.
 
@@ -232,7 +232,7 @@ Click the × button (**Clear search**) or press Escape to empty the box. Press E
 
 ### Show only some agents
 
-To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload.
+To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex and OpenCode in that order.
 
 When the search or agent filter leaves no rows, you see `No conversations match`.
 
@@ -274,9 +274,9 @@ By default, the list archives a conversation after 14 days without a message. [A
 
 ## Account & usage
 
-You see one block in `Account & usage` for each agent that reports account and usage information. The section is hidden when no agent reports it.
+You see one block in `Account & usage` for each agent that reports account and usage information, in the order Claude Code, Codex, OpenCode. The section is hidden when no agent reports it.
 
-![The Account & usage section of the Conversations sidebar, with the account details of OpenCode, Claude Code and Codex](../images/shots/account-usage.png)
+![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
 Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%.
 
