@@ -222,9 +222,13 @@ function cases({ cwd, now }) {
   /* The sub-agent spawn_agent started, from its output in the request that follows it. */
   const spawned = (body) => { const m = /\\?"agent_id\\?"\s*:\s*\\?"([0-9a-f-]{36})/.exec(String(body)); return m ? m[1] : ''; };
   const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
+  /* With `more.allow`, a case about a command that runs, not about its approval: each command Codex asks before it runs
+     is allowed once on both pages (live() allowing), as it asks on Windows until its sandbox is set up. */
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
-  }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
+  }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
+  /* The folder a request names as Codex shows it: on Windows a path from the root is on the current drive. */
+  const folder = (p) => (process.platform === 'win32' ? path.win32.resolve(p) : p);
   /* Once the turn has ended, Codex's fold of its work opened and the page pictured again (live-open). */
   const afterEnd = (text, checks = []) => ({ after: [{ wait: text }, ...checks, { expandAll: { official: true } }, { picture: 'live-open' }] });
   const checked = (...checks) => ({ checks });
@@ -252,7 +256,7 @@ function cases({ cwd, now }) {
     'Download the dependency list', checked(tower('a request for network access waits with why', ['Allow Codex to connect to the internet?', 'Download the dependency list from the registry'])));
   liveCase('live-permission-files', 24, 'Write the cache.',
     [{ items: [search('permissions request file system write')] }, { items: [call('request_permissions', { reason: 'Write the build cache', permissions: { file_system: { write: ['/tmp/cxp-cache'] } } }, 'permissions')] }, reply('Cached.')],
-    'Write the build cache', checked(tower('a request to write a folder waits with the folder and why', ['/tmp/cxp-cache', 'Write the build cache'])));
+    'Write the build cache', checked(tower('a request to write a folder waits with the folder and why', [folder('/tmp/cxp-cache'), 'Write the build cache'])));
   liveCase('live-mcp-form', 25, 'Clear the old orders.',
     [{ items: [search('demo delete rows')] }, { items: [call('delete_rows', { table: 'orders', where: 'id < 10' }, 'mcp__demo')] }, reply('Cleared.')],
     'delete_rows', checked(tower('an MCP tool\'s approval form waits with the tool and its arguments', ['delete_rows', 'orders', 'id < 10'])));
@@ -260,12 +264,15 @@ function cases({ cwd, now }) {
     [{ items: [search('ask user question input')] }, { items: [call('request_user_input', { questions: [{ id: 'target', header: 'Target', question: 'Which target should the build use?',
       options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] }] }, 'message_user')] }, reply('Built.')],
     'Which target should the build use?', checked(tower('the model\'s question, not blocking as Codex sends it, is a card to answer with its options', ['Which target should the build use?', 'Release (Recommended)', 'Debug', 'Submit answer'], ["Couldn't show this part", 'Something went wrong'])));
+  /* Codex runs a command with PowerShell on Windows, with bash elsewhere: the same sixty lines, one each half second. */
+  const slowTests = process.platform === 'win32' ? '1..60 | ForEach-Object { "slow test $_ passed"; Start-Sleep -Milliseconds 500 }'
+    : 'for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done';
   liveCase('live-command-running', 27, 'Run the slow tests.',
-    [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' }, { ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
+    [{ items: [exec(slowTests, { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
+    { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
-    'running in the background', { ...afterEnd('running in the background'), ...checked(tower('a command left running as its turn ends says it runs in the background', ['Started in the background', '1 terminal'])) });
+    'running in the background', { allow: true, ...afterEnd('running in the background'), ...checked(tower('a command left running as its turn ends says it runs in the background', ['Started in the background', '1 terminal'])) });
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
     'Sentence 3 of', checked(tower('a reply shows as it streams', ['Sentence 3 of'])));

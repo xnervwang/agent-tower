@@ -468,6 +468,9 @@ async function boxOf(frame, side) {
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } names it on each page
+ *   { allowing: true }     from here on, while a wait goes on, a button whose words begin with Allow once is clicked
+ *                          as it shows: for a case about a command that runs, where Codex asks before it runs one (on
+ *                          Windows, until its sandbox is set up), on both pages
  *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
  *                          last such on the page; { click: { official, tower } } names its words on each page, and
  *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
@@ -488,7 +491,9 @@ async function boxOf(frame, side) {
 async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
+  let allowing = false;
   for (const s of steps) {
+    if (s.allowing) allowing = true;
     /* The conversation the entries are for is the first that asks once they are queued, on this page. */
     if (s.respond) { model.state.first = ''; model.state.queue.push(...s.respond); }
     if (s.hold) model.hold();
@@ -501,7 +506,14 @@ async function live(t, frame, side, steps, dir, got) {
       for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
     }
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
-    if (waitFor && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), waitFor), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+    if (waitFor && !(await until(() => frame.evaluate(([x, allow]) => {
+      if (document.body.innerText.includes(x)) return true;
+      if (allow) {
+        const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
+        if (b) b.click();
+      }
+      return false;
+    }, [waitFor, allowing]), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
     const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
     if (every) {
       await frame.evaluate((w) => {
