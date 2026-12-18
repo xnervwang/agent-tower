@@ -6,12 +6,12 @@
 /*
  * Outside the chat tabs Agent Tower draws each agent with the official logo it packs, whether or not Claude Code's and
  * Codex's official extensions are installed: beside each conversation in the session list, its New bar and menus, the
- * Conversations view and the chat pages' history list (src/host/logo.js logoFiles, the sources' logo), and in an empty
- * page's wordmark and the rows of its latest conversations (src/ui/chat-panel.js AGENT_MARKS). On a Claude Code page
- * the wordmark is Claude Code's official one, packed beside the logos (images/claude-code-wordmark.svg, chat-panel.js
- * wordmarkOf). The editor title bar's Codex buttons draw Codex's logo in a single colour for each theme, as the title
- * bar's icons are drawn; its Agent Tower: Open button draws the figure in the middle of Agent Tower's Marketplace icon,
- * and Open the Chat Sidebar the views' icon.
+ * Conversations view and the chat pages' history list (src/host/logo.js logoFiles, and each source's logo), and in an
+ * empty page's wordmark and the rows of its latest conversations (src/ui/chat-panel.js AGENT_MARKS). On a Claude Code
+ * page the wordmark is Claude Code's official one, packed beside the logos (images/claude-code-wordmark.svg,
+ * chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw Codex's logo in a single colour for each theme,
+ * as the title bar's icons are drawn; its Agent Tower: Open button draws the figure in the middle of Agent Tower's
+ * Marketplace icon, and Open the Chat Sidebar the views' icon.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

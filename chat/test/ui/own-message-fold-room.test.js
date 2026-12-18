@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Show more and Show less of a long message of yours take no row of their own on any agent's page
+ * On every agent's page, the Show more and Show less buttons of your long messages add no row to the message
  * (media/claude-own-message.css, chat.js foldButton): folded, Show more lies over the right end of the last line that
  * shows, which fades out, clear of the line above even when the fold cuts part of that line; opened, Show less lies at
  * the end of the message's last line, which keeps room for it, so that the box ends where the words end. Where no line
@@ -47,7 +47,7 @@ test('Show more and Show less are sized by the message box\'s line height, worke
   assert.equal(both['box-sizing'], 'border-box');
 });
 
-test('folded, Show more lies over the end of the last line that shows, clear of the line above, inside the box\'s room', () => {
+test('folded, Show more sits over the end of the last visible line, clear of the line above, inside the box\'s padding', () => {
   const more = of(OWN, `${P} .fold-more`);
   assert.equal(more.position, 'absolute');
   assert.equal(more.margin, '0');
@@ -145,7 +145,7 @@ test('where no line fades under it Show more keeps a row of its own under the wo
   assert.match(PAGE, /entry\.clip\.classList\.toggle\('all-shown', /);
 });
 
-test('chat.css keeps no rule that puts Show more on a row of its own on every page', () => {
+test('chat.css has no rule that puts Show more on its own row on every page', () => {
   assert.equal(CHAT.some((r) => r.selector === 'body .msg.user .fold-more'), false);
   assert.equal(of(CHAT, '.msg.user .fold-more').position, 'absolute');
 });

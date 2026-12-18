@@ -22,7 +22,7 @@ test("the 'commands' message names the sent commands drawn before it and leaves 
   const handler = PAGE.slice(at, PAGE.indexOf('} else if (m.type', at + 10));
   assert.match(handler, /programVersion = typeof m\.version === 'string' \? m\.version : '';\n\s*nameSentCommands\(\);/, 'once the lists are in place');
   const fn = PAGE.slice(PAGE.indexOf('function nameSentCommands('), PAGE.indexOf('function userWords('));
-  assert.match(fn, /if \(AGENT === 'Codex'\) return;/, "a Codex page draws its own");
+  assert.match(fn, /if \(AGENT === 'Codex'\) return;/, "a Codex page draws its own command names");
   assert.match(fn, /it\.kind !== 'user' \|\| it\.supervisor/, 'your own messages, not a supervisor\'s');
   assert.match(fn, /e\.body\.querySelector\(':scope > \.sent-cmd'\)/, 'a command already named is skipped');
   assert.match(fn, /e\.body\.replaceChildren\(\.\.\.userWords\(it\.text, true, it\.command === true\)\);/, 'with the same userWords() call that draws a user row');

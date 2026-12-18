@@ -333,15 +333,15 @@ test('a retry gives the reason as the Claude Code panel does, a rate limit or a 
   const why = (error) => { const ev = r(error); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
   assert.equal(r({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }).waitMs, 4000);
   assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }), ['reason', 'overloaded']);
-  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit by its words, with no status');
+  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit recognised from the message, with no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded'], 'the status the panel names overloaded');
   assert.deepEqual(why({ type: 'provider.internal', message: 'The fake upstream is overloaded, try again', status: 503 }), ['reason', 'serverError'], 'as recorded on 2.4.1');
   assert.deepEqual(why({ type: 'provider.internal', message: 'Bad request to the upstream', status: 500 }), ['reason', 'serverError'], 'a status of 500 or above, whatever the words');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error of no particular kind and no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Provider returned an unexpected answer', status: 404 }), ['cause', 'Provider returned an unexpected answer'],
-    'one with a status under 500 is no server\'s failure');
+    'an error with a status under 500 is not a server failure');
   assert.deepEqual(why({ type: 'provider.transport', message: 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com' }),
-    ['cause', 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com'], 'a provider OpenCode could not reach is no server\'s error');
+    ['cause', 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com'], 'a provider OpenCode could not reach is not a server error');
   assert.deepEqual(why({ type: 'provider.auth', message: 'The security token included in the request is expired', status: 403 }),
     ['cause', 'The security token included in the request is expired']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'The provided model identifier is invalid.', status: 400 }), ['cause', 'The provided model identifier is invalid.']);

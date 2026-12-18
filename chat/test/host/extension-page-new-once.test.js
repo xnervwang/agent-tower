@@ -62,13 +62,13 @@ test("a page's New session clicked again while its new conversation is starting 
   assert.ok(await until(() => opened.length > 1), 'the new conversation opens');
   assert.deepStrictEqual([opened.length, sessions().length], [2, before + 1], 'the two clicks start one conversation');
 
-  /* A click once it has started: another. */
+  /* One more click after it has started opens another. */
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   assert.ok(await until(() => opened.length > 2), 'another opens');
   assert.deepStrictEqual([opened.length, sessions().length], [3, before + 2], 'two new conversations in all');
   assert.notStrictEqual(opened[2], opened[1]);
 
-  /* The Command Palette's command run twice: two new conversations, each asked for on its own. */
+  /* The Command Palette's command, run twice, makes two new conversations. */
   await Promise.all([control.state.handlers['agentTower.chat.newOpenCodeConversation'](), control.state.handlers['agentTower.chat.newOpenCodeConversation']()]);
   assert.deepStrictEqual([opened.length, sessions().length], [5, before + 4]);
 });

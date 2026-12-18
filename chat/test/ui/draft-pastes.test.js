@@ -31,5 +31,5 @@ test('a page reloaded with its draft restores its Pasted text cards, up to 20 of
   const restore = PAGE.slice(PAGE.indexOf('function restorePastes(list) {'), PAGE.indexOf('/* The base64 of `bytes`'));
   assert.match(restore, /filter\(\(t\) => typeof t === 'string' && t\)\.slice\(0, 20\)/);
   assert.match(restore, /documents\.push\(\{ id: \+\+attSeq, kind: 'text', name: C\.PASTE_NAME, mediaType: 'text\/plain', data: base64Of\(utf8\), size: utf8\.length, pasted: true, text \}\);/,
-    'each as the paste made it, so it goes with the message the same way');
+    'each one as the paste made it, so it is sent with the message in the same way');
 });

@@ -8,7 +8,7 @@
  * buttons' hover text and how a muted ♪ looks, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy
  * all, and a value that briefly shows "copied" after a click copies it.
  *
- * The box's part of the page (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
+ * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
  * elements.
  */
 const test = require('node:test');

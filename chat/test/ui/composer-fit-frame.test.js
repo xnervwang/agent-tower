@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * When media/composer-fit.js fits the row under the message box, run in a stand-in page: it fits the row in the frame
- * that shows a change, not on the frame after it. A change to the row's parts or the page's looks (its mutation
- * observers) is fitted at once, in the microtask after it, even when the page makes the change while drawing in an
- * animation frame, as chat.js does when it shows the sub-agent filter; fitting it in a later animation frame would show
- * the change a frame late. A new width, as the page resizes with its tab or the side bar, is fitted in the resize
- * event's frame: the event requests an animation frame callback, which runs before that frame is laid out,
- * while the box's ResizeObserver reports the width only after the frame was laid out with the old one; the observer
- * then fits nothing more for that width. A new width the observer reports with no resize still gets its fitting on the
- * next frame. The window step narrow-row-frames reads the row on every frame on each agent's page.
+ * When media/composer-fit.js fits the row under the message box, run here in a stand-in page: the row is fitted in the
+ * same frame that shows a change. A change to the row's parts or the page's looks (its mutation observers) is fitted at
+ * once, in the microtask after it, even when the page makes the change while drawing in an animation frame, as chat.js
+ * does when it shows the sub-agent filter; fitting it in a later animation frame would show the change a frame late. A
+ * new width, as the page resizes with its tab or the side bar, is fitted in the resize event's frame: the event
+ * requests an animation frame callback, which runs before that frame is laid out, while the box's ResizeObserver
+ * reports the width only after the frame was laid out with the old one; the observer then fits nothing more for that
+ * width. A new width the observer reports with no resize still gets its fitting on the next frame. The window step
+ * narrow-row-frames reads the row on every frame on each agent's page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -73,7 +73,7 @@ test('a change to the row\'s parts is fitted at once, with no animation frame as
 
 test('a new width is fitted in the resize event\'s frame, and the box\'s observer then fits nothing more for it', () => {
   const p = page('OpenCode');
-  assert.equal(p.resized.length, 1, 'the page\'s resize is listened to');
+  assert.equal(p.resized.length, 1, 'the page listens for resize');
   p.composer.clientWidth = 262;
   p.composer.dataset.fit = 'probe';
   p.resize();

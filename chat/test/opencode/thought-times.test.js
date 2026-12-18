@@ -42,7 +42,7 @@ const drawn = (feed) => {
 };
 const thoughtsOf = (s) => s.items.filter((it) => it.kind === 'reasoning').map((it) => [it.text, it.durationMs, P.thoughtLabel(false, it.durationMs)]);
 
-test('live: a thought is timed from its first chunk to the words after it, and keeps its time when the page is drawn again', () => {
+test('live: a thought is timed from its first chunk to the text that follows it, and the time survives a redraw of the page', () => {
   const feed = live([[1000, think('msg_a1:reasoning:0', 'Let me look.')], [6000, think('msg_a1:reasoning:0', ' Still looking.')], [13000, say('msg_a1', 'Here it is.')], [14000, 'end']]);
   const timed = feed.map((x) => x.ev).filter((e) => e.type === 'reasoning' && !e.delta);
   assert.deepEqual(timed.map((e) => [e.durationMs, e.replyId]), [[12000, 'msg_a1']], 'one event, before the words');
@@ -71,7 +71,7 @@ test('live: a call, the next reply\'s thinking or the turn\'s end ends a thought
   assert.deepEqual(thoughtsOf(drawn(feed)).map((r) => r[2]), ['Thought for 4s', 'Thought for 2s', 'Thought for 11s']);
 });
 
-test('a thought still open when its host hands the conversation on is timed by the next host', () => {
+test('a thought still open when one host hands the conversation to another is timed by the second host', () => {
   let t = T0;
   const a = createMapper({ now: () => t });
   a.begin('t1', 'Think.', T0);

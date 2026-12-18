@@ -6,9 +6,9 @@
 /*
  * The room under an open call's box on a Claude Code or OpenCode page (media/chat.css), and where a folded message's
  * Show more sits (media/claude-own-message.css), as the Claude Code panel's new look draws them: the next call's dot
- * 24px below the box, as a thinking row's is, when nothing is written over the call's name; Show more over the right
- * end of the last faded line, 3px into the space to the box's right and 4px into the space below it. A Codex page keeps its own
- * room.
+ * 24px below the box, the same as a thinking row's, when the call's name has no text over it; Show more over the right
+ * end of the last faded line, 3px into the space to the box's right and 4px into the space below it. A Codex page keeps
+ * its own room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,7 +48,7 @@ test('the room wins over every page\'s, which a Codex page keeps', () => {
 test('a folded message\'s Show more is over its last faded line, 3px out at the box\'s right and 4px at its foot', () => {
   const more = of(OWN, 'body[data-agent] .msg.user .fold-more');
   assert.equal(more.margin, '0');
-  assert.equal(more.position, 'absolute', 'over the end of the last line, with no row of its own');
+  assert.equal(more.position, 'absolute', 'it lies over the end of the last line and takes no row of its own');
   /* The box's edge and room it reaches into: 1px and 11px at the right, 1px and 7px at the foot, so 9px and 4px. */
   assert.equal(of(OWN, 'body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')['border-width'], '1px 1px 1px 3px');
   const pad = of(OWN, 'body[data-agent] .msg.user .user-box').padding.split(' ').map(px);

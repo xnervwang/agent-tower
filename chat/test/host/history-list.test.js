@@ -6,7 +6,7 @@
 /*
  * The host's side of the history list (src/host/history-list.js): which rows a pick opens as the chat pages do and
  * which the session list opens, a request to show the list made before the page or its script has loaded, the rows
- * sent while the list is open and again when they change, archiving, and the archived rows with their Unarchive.
+ * sent while the list is open and again when they change, and archiving and unarchiving a row.
  */
 const test = require('node:test');
 const assert = require('node:assert');

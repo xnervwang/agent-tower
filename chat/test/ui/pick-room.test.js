@@ -64,7 +64,7 @@ test('each picker in the row has its --pick-room set again whenever its choice c
 test('chat.css makes the room the picker\'s left margin outside the narrow box\'s lines, and the page loads the script after chat.js', () => {
   const rule = '\nbody:not([data-agent="Codex"]) #tools .mode-pick {\n  margin-left: var(--pick-room, 0px);\n}';
   const narrow = CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
-  assert.ok(CSS.includes(rule) && CSS.indexOf(rule) < narrow, 'the room kept on the row');
+  assert.ok(CSS.includes(rule) && CSS.indexOf(rule) < narrow, 'the margin rule is outside, and before, the narrow box\'s block');
   assert.match(CSS.slice(narrow), /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick \{\n\s*margin-left: 0;/, 'and none on the narrow box\'s lines, a later rule of the same weight');
   assert.ok(pageAt('pick-room.js') > pageAt('chat.js'), 'after the page has built the row');
 });

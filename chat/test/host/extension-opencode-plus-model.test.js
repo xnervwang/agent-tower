@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend, the first start after OpenCode Agent Plus: its model
- * (opencodeAgentPlus.model) is carried over as the OpenCode model new OpenCode conversations start with
+ * (opencodeAgentPlus.model) is carried over as the model new OpenCode conversations start with
  * (src/host/plus-settings.js), and agentTower.chat.model is not written. So at agentTower.chat.engine auto New
  * Conversation starts the same agent as before the carry-over (here Claude Code, as the test's channel points at a
  * program), and a new OpenCode conversation starts on the carried model without asking for one.

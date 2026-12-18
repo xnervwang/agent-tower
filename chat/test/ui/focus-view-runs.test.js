@@ -6,8 +6,8 @@
 /*
  * Focus view keeps every text in view and folds each run of calls between two kept rows into a single line, as
  * the Claude Code panel does (chat.js focusHidden, focusLines, focusRuns; media/focus-view.js rows()): a long reply
- * between two runs stays in view with a line over each run, a line goes only in front of its own run, never over a
- * message, and a click opens that run alone.
+ * between two runs stays in view with a line over each run; each line sits only in front of its own run, never over a
+ * message; and a click opens only that run.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,7 +41,7 @@ test('both texts stay in view, and each of the two runs of calls gets its own li
   const lines = P.focusLines(TURN, hidden);
   assert.deepEqual([...lines.keys()], ['c1', 'c5'], 'one line for each run, by its first row');
   const [a, b] = [lines.get('c1'), lines.get('c5')];
-  assert.deepEqual([a.before, a.last, a.calls, a.ids], ['c1', 'c4', 4, ['c1', 'c2', 'c3', 'c4']], 'the first line in front of the first call, for the four before the reply');
+  assert.deepEqual([a.before, a.last, a.calls, a.ids], ['c1', 'c4', 4, ['c1', 'c2', 'c3', 'c4']], 'the first line in front of c1, for the four calls before the reply');
   assert.deepEqual([b.before, b.last, b.calls, b.ids], ['c5', 'c5', 1, ['c5']], 'the second line in front of c5, for that call alone');
   assert.deepEqual([a.turn, b.turn], ['t1', 't1']);
 });
@@ -109,7 +109,7 @@ test("on a Codex page every answer stays; its narration folds into the run, exce
   assert.deepEqual([...lines.values()].map((l) => l.ids), [['c1'], ['c2'], ['c3']]);
 });
 
-test('a notice sent into the conversation while a turn runs stays in view, between the runs of calls around it', () => {
+test('a notice sent into the conversation during a turn stays in view between the runs of calls on either side', () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't' },
     { id: 'a', kind: 'tool', turn: 't', state: 'done' },
@@ -138,12 +138,12 @@ function stand(open) {
   return { log, lines, toggled, order: () => log.children.map((c) => c.className.split(' ')[0]) };
 }
 
-test("each run's line goes in front of its own run and opens it alone", () => {
+test("each run's line sits in front of that run, and a click on it opens only that run", () => {
   const map = P.focusLines(TURN, P.focusHidden(TURN));
   const s = stand(new Set(['c5']));
   s.lines.place(map);
   assert.deepEqual(s.order(), ['row-u1', 'focus-line', 'focus-bg', 'row-c1', 'row-c2', 'row-c3', 'row-c4', 'row-x1', 'focus-line', 'focus-bg', 'row-c5', 'focus-end', 'row-x2'],
-    'the second run opened has its Collapse row; the first stays folded');
+    'opening the second run gives it a Collapse row; the first stays folded');
   const [first, second] = s.log.children.filter((c) => c.className.startsWith('focus-line'));
   assert.deepEqual([first.getAttribute('aria-expanded'), second.getAttribute('aria-expanded')], ['false', 'true']);
   second.click();

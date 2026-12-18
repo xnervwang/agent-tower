@@ -122,11 +122,11 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
   const p = emptyPage(welcome);
   assert.equal(p.shown(), false, 'hidden as the page starts with no row in its log');
   p.paintWelcome();
-  assert.equal(p.shown(), false, 'and as its log changes before the first reset is drawn');
+  assert.equal(p.shown(), false, 'it stays hidden while its log changes before the first reset is drawn');
   p.row();
   p.paintWelcome();
   p.letWelcomeShow();
-  assert.equal(welcome.hidden, false, 'no longer held once the first reset is drawn');
+  assert.equal(welcome.hidden, false, 'released once the first reset is drawn');
   assert.equal('data-held' in welcome.attrs, false);
   assert.equal(p.shown(), false, 'and it stays hidden while the log has rows');
 
@@ -135,7 +135,7 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
   none.attrs['data-held'] = '';
   const q = emptyPage(none);
   q.letWelcomeShow();
-  assert.equal(q.shown(), true, 'a held page whose first reset has no row shows its empty page');
+  assert.equal(q.shown(), true, 'a held page shows its empty page when its first reset has no rows');
 
   const fresh = el('welcome');
   const r = emptyPage(fresh);

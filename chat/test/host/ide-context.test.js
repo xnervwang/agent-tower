@@ -55,7 +55,7 @@ test('a switch another window changed reaches this window\'s pages when it comes
   let tick = null;
   const vscode = { window: { state: { focused: false }, onDidChangeWindowState: (fn) => { onState = fn; return { dispose() {} }; } } };
   const every = (fn) => { tick = fn; return 1; };
-  /* One global state for both windows, as VS Code keeps it; only the window that writes hears its own change. */
+  /* One global state for both windows, as VS Code keeps it; only the window that writes is told of its own change. */
   const store = new Map();
   const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
   const here = createIdeContext({ vscode, memo, every, stop: () => {} });
@@ -67,7 +67,7 @@ test('a switch another window changed reaches this window\'s pages when it comes
   onState({ focused: false });
   assert.deepEqual(told, [], 'losing the focus sends the pages nothing');
   onState({ focused: true });
-  assert.deepEqual(told, [false], 'coming to the front, the pages here are told the switch is off');
+  assert.deepEqual(told, [false], 'when the window comes to the front, its pages are told the switch is off');
   onState({ focused: true });
   assert.deepEqual(told, [false], 'only once, while the switch stays the same');
   await here.set(true);

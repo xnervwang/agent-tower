@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The page's side of the history list (media/history-list.js): the search, the line of counts, the label on a row
- * that waits or runs, the archived rows under their heading, the keys that move along the rows, and how the box keeps
- * the page's own keys and clicks.
+ * The page's side of the history list (media/history-list.js): searching, the count line, the label on a waiting or
+ * running row, the archived rows under their heading, moving along the rows with the keys, and how the box keeps the
+ * page's own keys and clicks.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -83,7 +83,7 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
     'Esc is taken in the capture phase while the box is open');
   assert.match(PAGE, /box\.addEventListener\('keydown', \(e\) => \{\n[^\n]*\n    e\.stopPropagation\(\);/, 'a key in the box does not reach the page');
   assert.match(PAGE, /e\.key === 'Enter'\) \{ e\.preventDefault\(\); pick\(rowsShown\(\)\[at >= 0 \? at : 0\]\); \}/, 'Enter opens the row marked, or the first');
-  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box is left to the button, which closes the list');
+  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box is left to the button');
   assert.match(PAGE, /input\.focus\(\);\n    input\.select\(\);/, 'the search field has the focus once the box opens');
   assert.match(PAGE, /acts: \['archive', 'unarchive'\],\n    draggable: false,/, 'a row has only an Archive button, or Unarchive when archived, and cannot be dragged');
   assert.match(PAGE, /window\.ChatVsCodeApi/, 'the page\'s VS Code API is shared, as a page may acquire it only once');
@@ -192,11 +192,11 @@ test('archived conversations are listed last, under an Archived sessions heading
   assert.match(CSS, /\.hl-root \.hl-arch\.hl-folded svg\.hl-arch-chev \{ transform: none; \}/, 'its chevron points right while they are folded');
 });
 
-test('Codex\'s Recent chats has no heading: a search matches the archived Codex conversations too, after the others, each saying Archived', () => {
+test('Codex\'s Recent chats has no heading: a search also finds archived Codex conversations, listed after the others and each marked Archived', () => {
   const arch = { self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: 'Fresh panel' }], archived: [{ id: 'c9', key: 'z', s: 'codex', title: 'Panel pixel', archived: true },
     { id: 'x', key: 'y', s: 'claude-code', title: 'Panel notes', archived: true }], sources: [{ id: 'codex', label: 'Codex' }] };
   assert.deepEqual(L.archivedPart(arch, '', true), { rows: [], head: null }, 'nothing typed, none');
-  assert.deepEqual(L.archivedPart(arch, 'panel', true).rows.map((r) => r.key), ['z'], 'typed, the archived Codex ones that match, by title');
+  assert.deepEqual(L.archivedPart(arch, 'panel', true).rows.map((r) => r.key), ['z'], 'with a query, the matching archived Codex rows, by title');
   assert.deepEqual(L.archivedPart(arch, 'codex', true).rows, [], 'the agent\'s name is not matched there');
   assert.deepEqual(L.archivedPart({ ...arch, rows: [], self: 'c9' }, 'panel', true).rows.map((r) => r.key), ['z'], 'with the page\'s own conversation archived, the page\'s agent is still known from it');
   assert.deepEqual(L.labelOf(arch.archived[0], true), { text: 'Archived', kind: 'archived' });
