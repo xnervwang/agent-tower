@@ -12131,6 +12131,17 @@
   const SUBS_NOTE = AGENT === 'Codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
+  /* The envelope after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
+     rather than as the emoji, which a machine without a colour emoji font shows as a box. */
+  function mapEnvelope() {
+    const box = el('span', 'map-env');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    box.append(svg);
+    return box;
+  }
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
   /* A Codex conversation's in words of its own, but for the background terminals, which have their own section. */
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
@@ -12478,7 +12489,7 @@
     const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
     const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
     if (e.source) c.type = 'button';
-    if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
+    if (e.unseen) c.querySelector('.map-line').append(mapEnvelope());
     if (e.source) {
       c.dataset.source = e.source;
       c.dataset.session = e.id;

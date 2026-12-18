@@ -6019,6 +6019,9 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
+    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+       (lib/cc-probe.js). */
+    if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

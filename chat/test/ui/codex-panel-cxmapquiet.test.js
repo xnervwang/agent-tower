@@ -57,14 +57,16 @@ function mapPage(agent) {
   bgList.querySelectorAll = (sel) => metasUnder(bgList, /data-lead/.test(sel) ? 'lead' : 'ticked');
   const KIT = { age: (ms, now) => { const m = Math.floor((now - ms) / 60000); return m < 1 ? 'now' : `${m}m`; } };
   const parts = ['  function metaParts(', '  function cardTitle(', '  function tickMap(', '  function tipAgain(', '  function mapCard(',
-    '  function asRow(', '  function subItem(', '  function tickedMeta('].map(fnOf);
+    '  function asRow(', '  function subItem(', '  function tickedMeta(', '  function mapEnvelope('].map(fnOf);
+  /* mapEnvelope() draws an SVG, which the made-up elements stand in for. */
+  const document = { createElementNS: (ns, tag) => mk(tag) };
   const make = new Function('el', 'icon', 'hoverOn', 'bgList', 'C', 'MX', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'UNSEEN_NOTE',
-    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML',
+    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML', 'document', 'SVG_NS',
     `${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
   const page = make(el, icon, (node, text) => { node.dataset.tip = text || ''; }, bgList, C, MX, KIT, () => clock.now, agent,
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, 'Has a reply you have not read.', 'Click to read its report.', null, () => '',
     () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'),
-    agent !== 'Codex' ? require('../../media/claude-map-look.js') : null);
+    agent !== 'Codex' ? require('../../media/claude-map-look.js') : null, document, 'http://www.w3.org/2000/svg');
   return { ...page, bgList, at: (ms) => { clock.now = ms; } };
 }
 const nbsp = (t) => String(t || '').replace(/\u00a0/g, ' ');

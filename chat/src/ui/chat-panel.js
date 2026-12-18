@@ -212,7 +212,6 @@ const noticeTime = require('../shared/notice-time');
    it passed on, and on the plan bar's supervisor label. */
 const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
 const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
-const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
@@ -1858,9 +1857,7 @@ ${files.scripts}
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
   mapToSend() {
-    const built = this.buildMap();
-    /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
-    const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
+    const map = this.buildMap();
     const key = JSON.stringify(map);
     if (key === this.mapKey) return null;
     this.mapKey = key;
@@ -2859,6 +2856,9 @@ ${files.scripts}
        (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
+    /* While a model picked in the page is being set, the conversation's choice is still the one from before the pick: the
+       list checks the pick (setModel). */
+    if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
     this.pickResolves(selection);
   }
@@ -3475,10 +3475,19 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
+        /* The model the list checks until the pick is set, the latest pick's (postModels). */
+        this.pickingModel = model.id;
+        const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
-          () => { this.settingModel--; this.dispatch({ type: 'ui.model', model }); },
+          () => {
+            settled();
+            this.dispatch({ type: 'ui.model', model });
+            /* A Claude Code page's list checks the conversation's choice as it is once the pick is set, rather than the
+               pick a list given meanwhile checked. */
+            if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
+          },
           (err) => {
-            this.settingModel--;
+            settled();
             this.showError(err);
             this.postModels();
             /* The program went on with another model than the one asked for (followModel). */
