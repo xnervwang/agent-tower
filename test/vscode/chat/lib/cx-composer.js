@@ -420,7 +420,7 @@ async function modelRing(t, chat) {
   }), 5000);
   check(!!ring && ring.style !== 'none' && ring.width >= ring.two - 0.01 && (ring.inside || !ring.clip),
     'the model button under the message box, given the keyboard\'s focus, shows a focus ring 2px wide that the pill around it does not hide', ring);
-  await t.shot('cx-composer-model-ring', { features: ['codex model focus ring'], part: EDITOR,
+  await t.shot('cx-composer-model-ring', { features: ['codex-model-focus-ring'], part: EDITOR,
     expect: 'A new Codex conversation\'s message box; under it the model button ("GPT Test" or the model\'s name with its effort) has a 2px ring in the theme\'s focus colour around its rounded box, fully visible, inside the row of buttons.' });
   await chat.evaluate(() => { const m = document.getElementById('model'); if (m) m.blur(); });
 }
