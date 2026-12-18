@@ -798,10 +798,15 @@ async function run(t) {
         say(`cmd c${k}`);
         ok.push(['running', await phase('running', { shows: `npm test -- c${k}` })]);
         await chat.evaluate(JW.mark, 'esc once');
-        /* The background pill's words at each change, not only on the frames read (pillSaid). */
+        /* The background pill's words at each change, not only on the frames read (pillSaid): its summary's, the agent
+           map it opens being under it too, and while the turn runs commands the whole of them (chat.js .cx-pill-all). */
         await chat.evaluate(() => {
           const tools = document.getElementById('tools');
-          const words = () => { const el = document.getElementById('background'); return el && !el.hidden ? el.textContent.trim() : ''; };
+          const words = () => {
+            const el = document.getElementById('background');
+            const sum = el && !el.hidden ? el.querySelector('summary') : null;
+            return sum ? (sum.querySelector('.cx-pill-all') || sum).textContent.trim() : '';
+          };
           const said = [words()];
           const mo = new MutationObserver(() => { const w = words(); if (w !== said[said.length - 1]) said.push(w); });
           if (tools) mo.observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
@@ -825,6 +830,7 @@ async function run(t) {
         const pillSaid = await chat.evaluate(() => { const x = window.__cxPillSaid; window.__cxPillSaid = null; if (!x) return null; x.mo.disconnect(); return x.said; }).catch(() => null);
         const terms = (w) => { const m = /(\d+) terminals?\b/.exec(String(w || '')); return m ? Number(m[1]) : 0; };
         if (check(!!pillSaid, `${label}: the background pill's words are read at each change`)) {
+          console.log(`  note  ${label}: the background pill said ${JSON.stringify(pillSaid.slice(0, 10))}`);
           check(pillSaid.every((w) => terms(w) <= terms(pillSaid[0])), `${label}: from the first Esc on, the background pill counts no more terminals than before it`, { said: pillSaid.slice(0, 10) });
         }
       }
