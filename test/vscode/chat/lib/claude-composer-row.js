@@ -134,6 +134,16 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
+    /* Whether the page has the focus, the editor group focused again where it has not, once more where VS Code kept the
+       focus on the webview's outer frame. */
+    const pageFocused = async () => {
+      const has = () => f.evaluate(() => document.hasFocus()).catch(() => false);
+      for (let i = 0; i < 3; i++) {
+        if (i) await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
+        if (await until(async () => ((await has()) ? true : null), i ? 5000 : 300, 100)) return true;
+      }
+      return false;
+    };
     const tip = await f.evaluate(tips);
     check(tip.slash === 'Show command menu (/)', 'the / button\'s tooltip is "Show command menu (/)", as the panel\'s', tip);
     if (tip.recent) check(tip.recent.row === null && tip.recent.time === null && !!tip.recent.title, 'a recent session has a tooltip on its title only, not on its row or its time', tip.recent);
@@ -147,7 +157,12 @@ async function run(t) {
         check(s.shown && s.fill === s.wantFill && s.ink === s.wantInk && s.arrow === s.wantInk && s.fill !== s.manual,
           `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and its drawn arrow the mode's colour, as the panel's, not Manual's orange`, s);
       }
-      const ring = await f.evaluate(modeRing);
+      /* The keyboard can be on the mode's list only while the page has the focus: VS Code hands the focus to a webview in
+         two parts and now and then drops the second, leaving it on the webview's outer frame (lib/focus-back.js), so the
+         editor group is focused again until the page has it, twice at most. */
+      const focused = await pageFocused();
+      check(focused, `(${name}) the page has the focus before the keyboard goes on the mode's list`, await f.evaluate(() => document.hasFocus()).catch(() => null));
+      const ring = focused ? await f.evaluate(modeRing) : null;
       if (ring) check(ring.focused && ring.pick[0] === 'solid' && oneDevicePixel(ring.pick[1], ring.dpr) && ring.select === 'none',
         `(${name}) with the keyboard on the mode's list the whole mode button is ringed, not the list in it`, ring);
       if (name === 'dark') {

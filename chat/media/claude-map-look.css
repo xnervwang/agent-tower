@@ -18,11 +18,14 @@ body[data-agent="Claude Code"] #background > summary > .bg-mark {
   }
   /* Right after the model's name: what else went up (chat.css) comes after it. */
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn),
-  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > #subBtn {
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 4;
   }
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) .ctx-pill {
+    order: 5;
+  }
+  /* Last of all, after the selection's pill, as chat.css puts it: its words change with what it shows. */
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > #subBtn {
     order: 5;
   }
 }

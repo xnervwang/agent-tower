@@ -1655,7 +1655,7 @@
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
 
     /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
-       title; on a page with no header, after the spacer at the start of the message box's right-hand buttons. */
+       title; on a page with no header, among the message box's right-hand buttons, after the subagent filter's pill. */
     const headActs = deps.headActs || (typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('#pageHead .page-acts') : null);
     const reviewBtn = el('button', 'cl-review');
@@ -1679,7 +1679,18 @@
     clock.addEventListener('mouseleave', () => { clockTip.hidden = true; });
     const below = headActs ? [clock] : [reviewBtn, clock];
     if (headActs) headActs.insertBefore(reviewBtn, headActs.childNodes[0] || null);
-    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(...below);
+    /* What comes and goes or changes its width goes on the outer side of its group, next to the spacer, so that it moves
+       none of the buttons that stay: the agent map's pill last of the left-hand parts, and the channel picker after the
+       subagent filter's pill, which leads the right-hand ones (chat-panel.js); the changes button and the clock after
+       them. Done as the page is built, before it is first drawn. */
+    const spacer = deps.spacer && deps.spacer.parentNode ? deps.spacer : null;
+    const own = (sel) => (spacer ? [...(spacer.parentNode.children || [])].find((e) => typeof e.matches === 'function' && e.matches(sel)) || null : null);
+    const mapPill = own('#background');
+    if (mapPill) spacer.before(mapPill);
+    let lead = spacer && spacer.nextElementSibling && spacer.nextElementSibling.id === 'subBtn' ? spacer.nextElementSibling : spacer;
+    const channelPick = own('.channel-pick');
+    if (channelPick && lead) { lead.after(channelPick); lead = channelPick; }
+    if (lead) lead.after(...below);
     else if (deps.tools) deps.tools.append(...below);
 
     function paintChanges(t) {

@@ -216,6 +216,7 @@ const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 const keptMarks = require('./kept-marks');
+const viewsCarry = require('./views-carry');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -1012,6 +1013,10 @@ class ChatPanel {
        takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
     this.pageMarks = [];
     this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
+    /* What the page keeps for its conversation in its saved state, as it last reported it ('viewsKept'), for a page that
+       opens in its place; and what the page before this one kept, which this page starts from (views-carry.js). */
+    this.pageViews = null;
+    this.givenViews = viewsCarry.take(this.conversation && this.conversation.id);
     /* The ids of those given to the page that it has not reported back yet. */
     this.sentMarks = [];
 
@@ -1143,9 +1148,11 @@ class ChatPanel {
     /* The message box is named for a screen reader as the Claude Code panel names its own, Message input, on every page
        but a Codex one, which keeps its box as Codex's own has it. */
     /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
-       the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
-       (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
-       approval mode's button where the mode is (codex-chrome.js). */
+       the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), then at the
+       right the subagent filter's pill, ℹ and ♪ (chat.js puts Focus view between them), then the mode and the send
+       button. The filter's pill comes first of the right-hand buttons, right after the spacer, so that its words, which
+       change with what it shows, take room from the spacer and move no other button. A Codex page puts its approval
+       mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
@@ -1177,8 +1184,8 @@ class ChatPanel {
        empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
        Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
     let focusOn = false;
-    const focusOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(focusOf) === true; } catch (_) { focusOn = false; }
+    /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
@@ -1203,7 +1210,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -1242,8 +1249,8 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
-        <span class="spacer"></span>${infoSound}
-        <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        ${infoSound}
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
         <button id="send" class="send-btn empty" type="submit" title="Send message" aria-label="Send message">${icon('arrow-up')}</button></span>
@@ -2038,7 +2045,6 @@ ${files.scripts}
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
   }
 
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). */
   /* The order the conversation's other senders first spoke in, as the machine keeps it (this.peerOrder). */
   postPeerOrder() {
     if (!this.peerOrder || !this.conversation) return;
@@ -2046,8 +2052,14 @@ ${files.scripts}
     try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
     this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
   }
+  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+     page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
+     after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
+     later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). */
   sendReset(shift = 0) {
     this.posted = this.state;
+    this.mapKey = '';
+    this.postMap();
     this.postPeerOrder();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
@@ -2066,8 +2078,6 @@ ${files.scripts}
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
-    this.mapKey = '';
-    this.postMap();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
     this.postKeptMarks();
@@ -2901,6 +2911,9 @@ ${files.scripts}
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         if (this.keptDraft.trim()) this.startTyped();
+        break;
+      case 'viewsKept':
+        this.pageViews = viewsCarry.clean(msg.views);
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);

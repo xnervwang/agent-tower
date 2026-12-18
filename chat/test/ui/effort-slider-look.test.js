@@ -131,11 +131,10 @@ test("the knob, the fill and the marks are at the level's share of the knob's tr
   assert.ok(RULES.some((r) => r.selector === `${S} > .effort-step:is(:hover, .current, .filled, :first-child)`), "chat.css's lit and filled steps drawn as any mark");
 });
 
-test("its colours are the panel's: the fill of the accent, the marks in the menu's quiet ink or the button's text colour under the fill, the knob in a ring of the page", () => {
-  assert.equal(TRACK['--effort-fill'], 'color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1))',
-    "a tenth of the theme's active option over the accent held to a lightness of at most .66");
+test("its colours: the fill in the page's fill, the marks in the menu's quiet ink or the button's text colour under the fill, the knob in a ring of the page", () => {
+  assert.equal(TRACK['--effort-fill'], 'var(--at-page-fill)', "the page's fill (chat.css), as a switch that is on beside it, in a dark and a light theme alike");
   assert.equal(of(`${S} > .effort-fill`).background, 'var(--effort-fill)');
-  assert.equal(of(LIGHT)['--effort-fill'], 'oklab(from var(--at-accent) min(l, .66) a b / 1)', 'the accent alone in a light theme');
+  assert.equal(of(LIGHT)['--effort-fill'], undefined, 'no fill of its own in a light theme');
   assert.equal(of(`${S} > .effort-step`).background, 'color-mix(in srgb, var(--cc-menu-quiet) 40%, transparent)');
   assert.equal(of(`${S} > .effort-step[data-passed]`).background, 'color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent)');
   const thumb = of(`${S} > .effort-thumb`);
