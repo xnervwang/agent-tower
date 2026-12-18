@@ -364,7 +364,8 @@ async function main() {
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
   /* With a corpus, its copy is the home folder, Claude Code's, Codex's and Agent Tower's folders in it, and the window
      opens the first folder its conversations were started in. */
-  /* The cc-compare steps run on a corpus: given none, they make the test corpus's default one (lib/cc-compare.js). */
+  /* The cc-compare steps run on a corpus: given none, they make one with the test corpus's generator
+     (lib/cc-compare.js makeCorpus()). */
   const corpusDir = CORPUS || (ccCompare.wanted(picked) ? ccCompare.makeCorpus(root) : '');
   const corpus = corpusDir ? corpusHome.install(corpusDir, p.home) : null;
   if (corpus) {
