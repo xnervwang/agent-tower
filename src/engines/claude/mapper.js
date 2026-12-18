@@ -182,10 +182,15 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
+/* The words of an <ide_selection> block `text`, as Claude Code's panel shows the text that was sent for a selection:
+   what is between its tags, the lines it says were selected among them. */
+const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
+
 /*
  * The editor's own blocks of a message (IDE_BLOCK) as the attachments a page draws for them: { kind 'file', name, path,
- * opened: true } for the file open in the editor, { kind 'selection', name, path, startLine, endLine, opened: true } for
- * selected lines (no lines when the block names none). [] for a message without such a block.
+ * opened: true } for the file open in the editor, { kind 'selection', name, path, startLine, endLine, opened: true,
+ * text } for selected lines (no lines when the block names none), `text` the words the block sent (selectionSaid). []
+ * for a message without such a block.
  */
 function ideContextOf(content) {
   const out = [];
@@ -197,7 +202,7 @@ function ideContextOf(content) {
     if (!file) continue;
     const name = file.split(/[\\/]/).pop() || file;
     if (o) out.push({ kind: 'file', name, path: file, opened: true });
-    else out.push({ kind: 'selection', name, path: file, ...(s[1] ? { startLine: Number(s[1]), endLine: Number(s[2]) } : {}), opened: true });
+    else out.push({ kind: 'selection', name, path: file, ...(s[1] ? { startLine: Number(s[1]), endLine: Number(s[2]) } : {}), opened: true, text: selectionSaid(t) });
   }
   return out;
 }
@@ -1795,5 +1800,5 @@ function commandsOf(list) {
 }
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

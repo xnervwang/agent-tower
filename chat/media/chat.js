@@ -10161,6 +10161,29 @@
       drawAttImage(img);
     } else card.append(icon(c.icon));
     card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
+    /* A selection that came with the text that went for it has the Claude Code panel's eye at its end, Show the text
+       that was sent, which opens that text in an editor named Attachment, as the panel's does (openPasted); the card
+       itself still opens the file. */
+    if (a.kind === 'selection' && typeof a.text === 'string' && a.text) {
+      const eye = el('button', 'att-sent');
+      eye.type = 'button';
+      eye.title = 'Show the text that was sent';
+      eye.setAttribute('aria-label', 'Show the text that was sent');
+      eye.append(icon('eye'));
+      eye.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openPasted', text: a.text }); });
+      eye.addEventListener('keydown', (e) => e.stopPropagation());
+      card.append(eye);
+    }
+    /* A card that opens a file opens it by Enter or Space too, a button as the panel's chip is. */
+    if (c.path && !(a.kind === 'document' && typeof a.text === 'string' && a.text)) {
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.addEventListener('keydown', (e) => {
+        if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        api.postMessage({ type: 'openFile', path: c.path, line: c.line || 0, col: 0 });
+      });
+    }
     /* A picture's card is a button that opens the picture in the page's viewer, by a click (the log's) or Enter or
        Space, as the Claude Code panel's chip of a sent picture opens its preview. */
     if (c.dataUrl || c.thumb) {

@@ -3990,6 +3990,30 @@ body.vscode-high-contrast .msg.user .att-card {
 .msg.user .att-card .att-name {
   font-size: inherit;
 }
+/* A sent selection's Show the text that was sent (chat.js attachmentEl): the panel's eye at the card's end, a small
+   button in the card's icon ink, the text's while pointed at or focused. */
+.att-card .att-sent {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(100% - 4px);
+  min-width: 18px;
+  margin-inline: 1px -4px;
+  padding: 0 2px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.att-card .att-sent:is(:hover, :focus-visible) {
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+.att-card .att-sent:is(:hover, :focus-visible) .codicon {
+  color: var(--vscode-foreground);
+}
+.att-card .att-sent .codicon {
+  font-size: 14px;
+}
 /* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
    panel draws a mention in your message. */
 .msg.user .mention-chip {

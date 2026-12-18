@@ -136,8 +136,8 @@ function commandList(list) {
 }
 
 /* The ACP blocks of the files sent with a message, and what the page shows for them. A file with `text` is a selection
-   sent with its text (embedded, when OpenCode takes embedded context; inline text otherwise); one without is a link
-   OpenCode reads itself. */
+   sent with its text (embedded, when OpenCode takes embedded context; inline text otherwise), which its attachment
+   carries as it went; one without is a link OpenCode reads itself. */
 function fileBlocks(files, embedded) {
   const prompt = [];
   const shown = [];
@@ -150,9 +150,11 @@ function fileBlocks(files, embedded) {
       const from = Number(f.startLine) > 0 ? Math.floor(Number(f.startLine)) : 0;
       const to = Number(f.endLine) > from ? Math.floor(Number(f.endLine)) : from;
       const label = from ? `${name}:${from}${to > from ? `-${to}` : ''}` : name;
+      const inline = `[${f.path}${from ? `:${from}` : ''}]\n${f.text}`;
       if (embedded) prompt.push({ type: 'resource', resource: { uri: from ? `${uri}#L${from}${to > from ? `-L${to}` : ''}` : uri, mimeType: f.mimeType || 'text/plain', text: f.text } });
-      else prompt.push({ type: 'text', text: `[${f.path}${from ? `:${from}` : ''}]\n${f.text}` });
-      shown.push({ kind: 'selection', name: label, path: f.path });
+      else prompt.push({ type: 'text', text: inline });
+      /* What went for it, for its card's Show the text that was sent. */
+      shown.push({ kind: 'selection', name: label, path: f.path, text: embedded ? f.text : inline });
     } else {
       const mime = f.mimeType || MIME[path.extname(f.path).slice(1).toLowerCase()];
       prompt.push({ type: 'resource_link', uri, name, ...(mime ? { mimeType: mime } : {}) });

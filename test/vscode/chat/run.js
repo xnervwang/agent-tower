@@ -2485,6 +2485,23 @@ async function main() {
             const dayChips = await lastUserChips();
             check(/magenta/i.test(dayColour) && dayChips.some((c) => c.kind === 'selection' && c.name === 'colours.txt' && /(^|· )2$/.test(c.type)),
               'the model answers from the selection sent with the message, and the message shows it had colours.txt line 2', { dayColour, dayChips });
+            /* The sent selection's card has the Claude Code panel's eye, Show the text that was sent, which opens the text
+               that went for it in an editor named Attachment, and not the file. */
+            const eye = await chat.evaluate(() => {
+              const u = [...document.querySelectorAll('#log .msg.user')].pop();
+              const card = u ? u.querySelector('.att-card.att-selection') : null;
+              const e = card ? card.querySelector('.att-sent') : null;
+              return e ? { title: e.title, label: e.getAttribute('aria-label'), shown: e.getClientRects().length > 0, inCard: card.getBoundingClientRect().right + 0.5 >= e.getBoundingClientRect().right,
+                card: { role: card.getAttribute('role'), tab: card.tabIndex } } : null;
+            });
+            const attachmentTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => /^Attachment/.test(t.label) && t.input instanceof vscode.TabInputText)
+              .map((t) => { const d = vscode.workspace.textDocuments.find((x) => x.uri.toString() === t.input.uri.toString()); return { label: t.label, text: d ? d.getText() : '' }; });`).then((x) => x || [], () => []);
+            await chat.click('#log .msg.user >> nth=-1 >> .att-card.att-selection .att-sent', { timeout: 8000 }).catch(() => {});
+            const sentShown = await until(async () => { const x = await attachmentTabs(); return x.some((d) => /MAGENTA/.test(d.text)) ? x : null; }, 10000) || await attachmentTabs();
+            check(!!eye && eye.title === 'Show the text that was sent' && eye.label === 'Show the text that was sent' && eye.shown && eye.inCard && eye.card.role === 'button' && eye.card.tab === 0
+              && sentShown.some((d) => /^Attachment/.test(d.label) && /The colour of the day is MAGENTA\./.test(d.text)),
+              "the sent selection's card, a button, has the eye at its end, Show the text that was sent, which opens the text that went for it in an editor named Attachment", { eye, sentShown });
+            await call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => /^Attachment/.test(t.label))); return true;`).catch(() => {});
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(${JSON.stringify(colours)}).toString());
               await vscode.window.tabGroups.close(tabs); return true;`).catch(() => {});
 

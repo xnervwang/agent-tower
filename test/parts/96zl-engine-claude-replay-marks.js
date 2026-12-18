@@ -36,8 +36,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const users = evs.filter((e) => e.type === 'userMessage');
   eq(users.map((u) => [u.text, u.attachments]), [
     ['What does it do?', [{ kind: 'file', name: 'cli.py', path: '/w/src/cli.py', opened: true }]],
-    ['And these lines?', [{ kind: 'selection', name: 'README.md', path: '/w/README.md', startLine: 3, endLine: 5, opened: true }]],
-  ], 'a replayed message gives the file open in the editor, or the lines selected in it, as its first attachment, and not as its words');
+    ['And these lines?', [{ kind: 'selection', name: 'README.md', path: '/w/README.md', startLine: 3, endLine: 5, opened: true,
+      text: 'The user selected the lines 3 to 5 from /w/README.md:\nline three\n\nThis may or may not be related to the current task.' }]],
+  ], 'a replayed message gives the file open in the editor, or the lines selected in it with the words their block sent, as its first attachment, and not as its words');
   eq(evs.filter((e) => e.type === 'toolResult').map((e) => [e.id, e.fetched]), [['toolu_fake_f1', true], ['toolu_fake_f2', false]],
     'a replayed WebFetch result says whether it got the page, by the HTTP status the transcript keeps');
 };

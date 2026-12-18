@@ -1146,6 +1146,10 @@
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
+ * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
+ * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
+ * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
+ * panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
