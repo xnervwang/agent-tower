@@ -4454,6 +4454,10 @@
       entry.time.parentNode.appendChild(entry.callFigures);
     }
     P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
+    /* A reply's, on its one time line, has its words in its hover: in a narrow log the line leaves out the cost and the
+       model (chat.css). */
+    const tip = item && item.kind === 'text' ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
+    if (entry.callFigures.title !== tip) entry.callFigures.title = tip;
   }
 
   /* The tag on a request or tool that came from a subagent. */
@@ -9439,8 +9443,9 @@
         const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
         if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        /* A Codex page's figures have no hover. */
-        entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
+        /* Every page's figures have it, a Codex page's too: in a narrow log the line leaves out the cost and the model
+           (chat.css), and the hover still names them. */
+        entry.el.title = parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();

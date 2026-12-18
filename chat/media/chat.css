@@ -9969,6 +9969,17 @@ body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
 body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
   white-space: nowrap;
 }
+/* In a narrow log, on every agent's page, the time line keeps the time, the turn's duration and the share of the
+   context, each whole: the cost and the model are left out, with the "·" before each, rather than cut short with an
+   ellipsis, and the figures' hover names them all (chat.js, the figures' title). A reply's figures over its call row
+   with none of those kept are left out, their "·" with them. */
+@container (max-width: 600px) {
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig-sep, .dur-sep):has(+ :is(.fig.cost, .fig.modelName)),
+  body .msg.reply.tl:not(.remark) > .meta .call-figures:not(:has(> .fig.contextShare)) {
+    display: none;
+  }
+}
 /* A remark's time line, one line high so that the second line of its words starts at the edge again; anything but a
    paragraph or a heading of words starts under it. In a narrow log it takes a line of its own, as the times of the
    other rows do, its lines as far apart as a call's on a Claude Code or OpenCode page. */
