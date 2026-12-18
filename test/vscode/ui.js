@@ -3971,6 +3971,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => !e.icon && e.key === 'ungrouped') && edges.some((e) => !e.icon && e.key === 'archived'),
       'the label of each section header starts at the same place, after a group\'s folder icon and after a blank of the same width on Ungrouped and Archived', edges);
     await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the filter button and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED below that; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    /* A conversation of the group closed in this window is in Recently closed too, and its row in the group has the grey
+       stripe of one closed here lately. */
+    await openConv('sl-perm');
+    await frontIs(SLT.perm);
+    await src('return src.close(arg);', 'sl-perm');
+    const closedInGroup = await slWait((r) => !!slFind(r, SLT.perm, 'closed') && (slFind(r, SLT.perm, slGroup) || {}).stripe === 'closed' && !slFind(r, SLT.perm, 'ungrouped'));
+    check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group with the grey stripe',
+      closedInGroup ? closedInGroup.filter((r) => r.title === SLT.perm) : await slRows().catch(() => null));
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -4248,6 +4256,18 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-live-hc-light', { expect: `The same close view in a high contrast light theme, on white: ${SLT.quiet} has ${short}, of a muted blue, plainly visible, and told at a glance from the full-height dark blue stripe of a conversation open in this window where one is in view, and from the full-height grey stripes of closed rows.` },
       await box());
     await slTheme(THEMES.dark);
+    /* Pinned while it runs with no tab open, its row keeps the short bar and has the pin at its end as well. */
+    await slAct(SLT.quiet, 'pin', 'ungrouped');
+    const pinnedLive = await slWait((r) => { const x = slFind(r, SLT.quiet, 'ungrouped'); return !!x && x.stripe === 'live' && x.pinned && !slFind(r, SLT.quiet, 'closed'); });
+    check(!!pinnedLive, 'pinned while its agent runs it with no tab open, its row keeps the short bar and has the purple pin, still out of Recently closed',
+      pinnedLive ? pinnedLive.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
+    await slAct(SLT.quiet, 'unpin', 'ungrouped');
+    /* Once the agent keeps it idle, it counts as closed from when its tab closed: in Recently closed, the grey stripe on
+       its own row. */
+    await patch('sl-quiet', { live: true, state: 'idle', activity: 'stopped', running: false });
+    const idle = await slWait((r) => !!slFind(r, SLT.quiet, 'closed') && (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'closed');
+    check(!!idle, 'once its agent keeps it idle, it is in Recently closed and its own row has the grey stripe of one closed here lately',
+      idle ? idle.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
     const before = (await calls('codex')).length;
     await slRowLoc(SLT.quiet).click();
     const front = await frontIs(SLT.quiet);
@@ -4268,7 +4288,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const HELD = 'Held by the background process';
     const held = conv('cc-bg', HELD, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 30e3,
       elsewhere: [{ kind: 'other', label: BG, detail: ['pid 4194305, running for 2m'], running: false, background: true }] });
-    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held]]);
+    /* And one Claude Code's own panel in this window has open, as Claude Code's engine names that place: drawn open
+       somewhere else, its icon at the end naming the panel and the usual pointer over it, since a click brings that
+       panel's tab to the front. */
+    const PANEL = "Claude Code's panel in this window";
+    const IN_PANEL = 'Open in the official panel';
+    const inPanel = conv('cc-panel', IN_PANEL, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 40e3,
+      elsewhere: [{ kind: 'other', label: PANEL, detail: [], running: false, official: 'claude', thisWindow: true, pid: 4194306 }] });
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held, inPanel]]);
     try {
       await showSessions('agentTower.sessions');
       await exec('notifications.clearAll');
@@ -4287,6 +4314,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }, HELD);
       check(!!drawn && drawn.away === 'background' && drawn.shown && drawn.drawing && drawn.tip === `Open in ${BG}` && drawn.cursor === 'pointer',
         'its row ends in the terminal drawing, named Open in the Agent Tower background process, and the pointer over it is the usual hand, not the not-allowed one', drawn);
+      const panelRow = slFind(await slWait((r) => !!slFind(r, IN_PANEL, 'ungrouped')), IN_PANEL, 'ungrouped');
+      const panelEnd = await sl.evaluate((t) => {
+        const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+        const a = r && r.querySelector('.sl-away');
+        return r ? { away: r.dataset.away, shown: !!a && !a.classList.contains('sl-hidden') && !!a.querySelector('svg'), tip: a ? a.title : '', cursor: getComputedStyle(r).cursor } : null;
+      }, IN_PANEL);
+      check(!!panelRow && panelRow.stripe === 'elsewhere' && panelRow.dim && !!panelEnd && panelEnd.away === 'panel' && panelEnd.shown && panelEnd.tip === `Open in ${PANEL}`
+        && panelEnd.cursor === 'pointer',
+      'a conversation Claude Code\'s own panel in this window has open is drawn open somewhere else, its icon at the end named for that panel, not for a terminal, with the usual pointer over it',
+      { row: panelRow, end: panelEnd });
       const at = await slRowLoc(HELD, 'ungrouped').boundingBox().catch(() => null);
       await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small terminal icon (a box with a prompt and a line). No row is hovered, and nothing covers the row.` },
         at ? { x: at.x, y: Math.max(0, at.y - 2 * at.height), width: at.width, height: at.height * 5 } : sidebarBox());

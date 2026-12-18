@@ -1484,6 +1484,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
+      /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
+      ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
@@ -1501,11 +1503,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
   };
 
-  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'background' for the
+  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'panel' for the official
+     Claude Code or Codex panel in this window, whose tab a click brings to the front (opening()), 'background' for the
      agent's own background process alone, 'terminal' for anything else (a terminal, a command-line run, a desktop app),
      '' for nowhere. */
+  const panelHere = (places) => places.find((x) => x.thisWindow === true && !!x.official) || null;
   const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window'
-    : places.every((x) => x.background === true) ? 'background' : 'terminal');
+    : panelHere(places) ? 'panel' : places.every((x) => x.background === true) ? 'background' : 'terminal');
   function stampOf(ms) {
     if (!ms) return '?';
     const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
