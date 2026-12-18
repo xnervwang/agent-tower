@@ -186,11 +186,13 @@ async function run(t) {
       turn: async (steps, turns = 1, ms) => k.done(await k.send(steps), turns, ms),
       /* Stops the turn that runs, as the Stop button does. */
       stop: () => c.f.click('#stop'),
-      /* Opens the conversation again in a tab of its own, from the history the backend kept. */
+      /* Opens the conversation again in a tab of its own, from the history the backend kept: the page drawn after the
+         one closed. */
       reopen: async () => {
+        await c.mark();
         await c.close();
         await t.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', c.id);
-        return c.again();
+        return c.again(30000, { fresh: true });
       },
     };
     return k;
@@ -278,9 +280,11 @@ async function run(t) {
         && !unmapped.log.includes(OWN_LINE) && unmapped.replies.some((r) => r.text === 'A helper has finished too.'),
       "updates the engine does not map (a plan, a mode change, a step, a patch, a snapshot, an agent) draw nothing, and a reply after the turn's reply, as OpenCode gives back a turn of its own with the turn before it, has no line saying OpenCode started a turn", { rows: (await k.tools()).length - rowsBefore, notices: unmapped.notices.length - noticesBefore });
 
-      // The page drawn again while the conversation stays open, as a reload of its webview draws it from the events.
+      // The page drawn again while the conversation stays open, as a reload of its webview draws it from the events:
+      // the page read is the one drawn after the reload, not the one before it, which stays a while among the frames.
+      await c.mark();
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
-      const reloaded = await c.again();
+      const reloaded = await c.again(30000, { fresh: true });
       const reviewReloaded = reloaded ? await until(async () => { const u = await k.users().catch(() => []); return u.some((x) => x.text.includes('Plan the change')) ? k.userStarting('/review') : null; }, 30000) : null;
       check(!!reviewReloaded && !!reviewReloaded.cmd && reviewReloaded.cmd.text === '/review' && reviewReloaded.cmd.font === reviewReloaded.cmd.editorFont,
         'once the page is drawn again, as after a reload of its webview, the slash command still starts the message in its font', { reloaded: !!reloaded, reviewReloaded });
