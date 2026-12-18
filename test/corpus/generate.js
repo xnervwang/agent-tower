@@ -22,9 +22,10 @@
  *                        Node that has it behind a flag the script runs itself again with --experimental-sqlite
  *   --mix <agent>:<shape>=<share>,...   the share of a shape among an agent's conversations, in place of its default
  *                        (plan.js SHAPES); shapes not named keep theirs, and the shares are taken relative to their sum
- *   --folder <abs dir>   a folder of the window (repeatable; default <out>-work/alpha and <out>-work/beta, beside the
- *                        home rather than in it, so that a copy of the home moved elsewhere keeps the folders' paths,
- *                        which the list state's file names and opencode.db hold). It is made when missing. Most
+ *   --folder <abs dir>   a folder of the window (repeatable; default work-<name>/alpha and work-<name>/beta beside the
+ *                        home <name>, rather than in it, so that a copy of the home moved elsewhere keeps the folders'
+ *                        paths, which the list state's file names and opencode.db hold; a folder whose path begins
+ *                        with the home's without being in it is refused, as a move would rewrite it). It is made when missing. Most
  *                        conversations start in one of these (--in-folders), some in a folder below one or in a Claude
  *                        Code worktree of one
  *   --others <n>         other folders conversations start in, not opened by the window (default 30, other-NN beside
@@ -42,7 +43,7 @@
  * user who has worked there), .codex/ (CODEX_HOME), .local/share/opencode/opencode.db (OpenCode's
  * XDG_DATA_HOME is <out>/.local/share), .agent-work-plan/ (Agent Tower's and Agent Plus's shared folder), .agent-tower/
  * and .agent-tower-chat/ (Agent Tower's own, empty), .config/Code (a VS Code user data folder with what the extensions
- * keep there as files), work/ (the folders), and:
+ * keep there as files), and:
  *
  *   manifest.json         what test/vscode/lib/corpus.js reads: { format: 1, home, folders, seed, counts: { claude,
  *                         codex, opencode }, shapes: { <shape>: { claude: [id], codex: [id], opencode: [id] } }, listed:
@@ -160,8 +161,15 @@ function main(argv) {
   const seconds = (from) => Math.round(Number(process.hrtime.bigint() - from) / 1e6) / 1000;
   const now = o.now !== null ? o.now : Math.floor(Date.now() / 60000) * 60000;
   prepare(o.out, o.force);
-  const work = `${o.out}-work`;
+  /* Beside the home, under a name that does not begin with the home's path: a copy of the home moved elsewhere has the
+     home's path replaced as text (test/vscode/lib/corpus.js relocate()), which would take such a folder along. */
+  const work = path.join(path.dirname(o.out), `work-${path.basename(o.out)}`);
   const folders = o.folders.length ? o.folders : [path.join(work, 'alpha'), path.join(work, 'beta')];
+  for (const f of folders) {
+    if (f !== o.out && !f.startsWith(o.out + path.sep) && f.startsWith(o.out)) {
+      throw new Error(`--folder ${f} begins with the home's path ${o.out} without being in it; a copy of the home moved elsewhere would move its paths too. Give a folder in the home, or one whose path does not begin with the home's`);
+    }
+  }
   const others = [];
   for (let i = 0; i < o.others; i++) others.push(path.join(path.dirname(folders[0]), `other-${String(i + 1).padStart(2, '0')}`));
   for (const f of folders) {
