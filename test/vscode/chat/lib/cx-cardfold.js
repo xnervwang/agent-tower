@@ -12,6 +12,7 @@
  * extension posts one.
  */
 const cx = require('./cx-timeline-rows');
+const { sideBarAway } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTHS = [262, 400];
@@ -66,6 +67,9 @@ function readCard() {
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  /* A step before this one can leave the secondary side bar shown, a column beside the editor area that leaves it too
+     narrow for the widths here; it is closed for the step and shown again after it. */
+  const putSide = await sideBarAway(t);
   try {
     const opened = await cx.codexPage(t);
     if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
@@ -113,6 +117,7 @@ async function run(t) {
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
+    await putSide();
   }
 }
 
