@@ -68,7 +68,7 @@ On each ticked row, **Lead** or **Observer** shows the current supervisor's role
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
 
-When the panel is 420 pixels wide or narrower, a ticked row's words go on a line of their own under its title. So do **Lead it from here** (see [Take the lead](#take-the-lead)) and the `a supervisor` after the title of a conversation that is itself a supervisor.
+When the panel is 420 pixels wide or narrower, a ticked row's words go on a line of their own under its title. So do **Lead it from here** (see [Take the lead](#take-the-lead)) and `a supervisor`.
 
 ## Make a conversation a supervisor
 
