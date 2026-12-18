@@ -5686,10 +5686,12 @@
      as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
      right, each block of them paired row by row, an unchanged line on both sides. */
   /* The name a call's row starts with when nothing names it otherwise: the tool's name, and for a Codex call the
-     name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent). */
+     name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent); a
+     Claude Code call of a tool's older name has the tool's present name (TN.toolName: Task is Agent). */
   const CODEX_CALL_NAMES = Object.freeze({ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search', read: 'Read', task: 'Agent',
     imageGeneration: 'Image', sleep: 'Sleep' });
-  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name] : item.name);
+  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name]
+    : TN ? TN.toolName(item.name) : item.name);
   /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
   const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\((?:Bash|PowerShell) completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
@@ -5729,6 +5731,9 @@
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
     if (cloud) return cloud;
+    /* A SendUserFile's row, "Send" and the names of the files it sends (TN.sendRow). */
+    const sent = TN ? TN.sendRow(item) : null;
+    if (sent) return sent;
     /* Any other call of a tool the panel names in words of its own: "Send message", "Create task" (TN.rowName). */
     const named = TN ? TN.rowName(item.name) : '';
     return named ? { name: named, summary: String(item.summary || '') } : null;
@@ -9030,6 +9035,8 @@
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
         if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
         if (NBR && named && named.notebook) NBR.cellPart(entry.summary, named.notebook.cell, document);
+        /* A SendUserFile's file names link the files the panel opens from its row (TN.paintSent). */
+        if (TN && own && own.files) TN.paintSent(entry.summary, own);
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
@@ -12704,7 +12711,7 @@
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
        of its calls named as the panel names that call's row (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
-      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN ? TN.stepName(tool, O.mcpHead) : tool) });
+      render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool) });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
