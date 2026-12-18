@@ -96,8 +96,10 @@
  * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
  * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
- * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
- * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js).
+ * no conversation without a message listed (lib/corpus-empty-rows.js), the sidebar's Session History finding a renamed
+ * Codex conversation with a sub-agent, archived on its own, by its name and its first message (lib/corpus-history.js),
+ * the switch from the extensions Agent Tower replaces (lib/corpus-switch.js) and their Recently closed after it
+ * (lib/corpus-closed-carry.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -5690,7 +5692,8 @@ async function main() {
      * Tower's settings as a user has them (the conversation host on), as a user's VS Code with several windows:
      * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
      * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
-     * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
+     * after it look at those windows. corpus-history opens Session History in the sidebar of a VS Code with Codex's
+     * extension and searches it (lib/corpus-history.js). corpus-switch goes from the replaced extensions, installed from the marketplaces
      * at their last full releases with their data written by themselves, to Agent Tower, on a copy of the corpus of its
      * own (lib/corpus-switch.js), and corpus-closed-carry looks at what came over; corpus-switch-shells goes the same
      * way with the old extensions updated to their newest releases, the shells, before Agent Tower starts, and looks at
@@ -5728,6 +5731,7 @@ async function main() {
       if (!real && step('corpus-list-time')) await require('./lib/corpus-list-time').run({ ...corpusT, side });
       if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
     } finally { if (side) await side.close().catch(() => {}); }
+    if (!real && step('corpus-history')) await require('./lib/corpus-history').run(corpusT);
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });

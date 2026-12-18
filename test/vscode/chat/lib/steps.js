@@ -531,6 +531,7 @@ const NEEDS = {
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
+  'corpus-history': [],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
   'corpus-switch-shells': [],
