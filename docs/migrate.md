@@ -64,7 +64,7 @@ Select **Don't Show Again** to stop the warning for those extensions in this pro
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
-Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`.
+Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting, with [two exceptions](opencode.md#your-opencode-agent-plus-settings), goes to the setting of the same name under `agentTower.chat`.
 
 Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermissions`, `opencode.environment`, `bedrock.profile` and `bedrock.region`. In a Remote - SSH window, Agent Tower copies the OpenCode Agent Plus values to the matching `agentTower.chat` settings once per machine. Both sets of settings are in the remote machine's Remote settings. It copies these values from your local user settings only in a local window.
 

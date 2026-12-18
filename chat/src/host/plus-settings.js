@@ -31,12 +31,16 @@
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  *
- * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but loadRestoredTabs, which Agent Tower has
- * no setting for, is carried to Agent Tower's of the same name under agentTower.chat (OPENCODE_TAKEN). A page setting
- * more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and OpenCode Agent Plus that
- * set it: with OpenCode Agent Plus last, a user whose other settings were carried before its own were looked for ends
- * with the same values as one who starts now. Its model is carried only as an OpenCode model (ACCEPTS): a Claude Code or
- * Codex one there would start that agent.
+ * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but two is carried to Agent Tower's of the
+ * same name under agentTower.chat (OPENCODE_TAKEN): not loadRestoredTabs, which Agent Tower has no setting for, nor its
+ * model. A page setting more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and
+ * OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other settings were carried before its own
+ * were looked for ends with the same values as one who starts now. Its model, the one its new conversations started
+ * with, is carried as the OpenCode model picked last, which only new OpenCode conversations take (OPENCODE_MODEL,
+ * src/host/models.js KEPT_KEY), not to agentTower.chat.model: there, with agentTower.chat.engine at auto, an OpenCode
+ * model would make New Conversation start OpenCode (src/host/new-engine.js chosen). It is carried only as an OpenCode
+ * model, only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names
+ * none of OpenCode's), and once, kept in KEPT under that key.
  *
  * Agent Tower's machine settings (the OpenCode path, the permission switch, the environment, the Bedrock profile and
  * Region) are, in a remote window, read from the remote machine's settings and written there, never to or from the local
@@ -48,6 +52,7 @@
  */
 const os = require('os');
 const { engineOfModel } = require('../../../src/engines/index');
+const { KEPT_KEY: OPENCODE_MODEL_KEY } = require('./models');
 
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
@@ -125,13 +130,13 @@ const OPENCODE_PREFIX = 'opencodeAgentPlus.';
 const OPENCODE_ID = 'xnervwang.opencode-agent-plus';
 
 /* Agent Tower's setting for each of OpenCode Agent Plus's, by the name after its prefix. */
-const OPENCODE_TAKEN = Object.freeze(Object.fromEntries(['model', 'openCodeModels', 'autosave', 'attachOpenFile', 'attachSelection',
+const OPENCODE_TAKEN = Object.freeze(Object.fromEntries(['openCodeModels', 'autosave', 'attachOpenFile', 'attachSelection',
   'useCtrlEnterToSend', 'showFixActions', 'opencode.path', 'opencode.askPermissions', 'opencode.environment', 'todoList', 'bedrock.profile',
   'bedrock.region', 'workPlan', 'planBar', 'conversationLinks', 'supervisorBadgeLanguage', 'foldedMessageLines', 'focusView', 'pinPrompt',
   'conversationBrief', 'tellOpenCodeYourTimeZone'].map((name) => [name, `agentTower.chat.${name}`])));
 
-/* Values a setting here takes by its type but would read otherwise, by the setting. */
-const ACCEPTS = Object.freeze({ 'agentTower.chat.model': (v) => engineOfModel(v) === 'opencode' });
+/* OpenCode Agent Plus's model, by the name after its prefix; carried to the global state's OPENCODE_MODEL_KEY. */
+const OPENCODE_MODEL = 'model';
 
 const MACHINE = new Set(['machine', 'machine-overridable']);
 
@@ -179,8 +184,9 @@ function propsOf(vscode, id = SELF) {
 }
 
 /**
- * Carries the settings over. `state` is the extension's global state (get, update). Resolves to the chat pages'
- * settings it set, as [[from, to, value]]; never rejects.
+ * Carries the settings over. `state` is the extension's global state (get, update). Resolves to what it set, as
+ * [[from, to, value]], `to` a setting of Agent Tower's or, for OpenCode Agent Plus's model, OPENCODE_MODEL_KEY in the
+ * global state; never rejects.
  */
 async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf(vscode), host = os.hostname() }) {
   const done = [];
@@ -211,7 +217,7 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
       const now = conf.inspect(to);
       kept.add(as);
       if (now && now.globalValue !== undefined) continue;
-      if (!fits(found.value, props[to]) || (ACCEPTS[to] && !ACCEPTS[to](found.value))) {
+      if (!fits(found.value, props[to])) {
         log(`not carried over: ${found.key} is ${JSON.stringify(found.value)}, which ${to} does not take`);
         continue;
       }
@@ -219,6 +225,24 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
         await conf.update(to, found.value, vscode.ConfigurationTarget.Global);
         done.push([found.key, to, found.value]);
       } catch (e) { kept.delete(as); log(`carrying ${found.key} over to ${to} failed: ${(e && e.message) || e}`); }
+    }
+    /* OpenCode Agent Plus's model, as the OpenCode model picked last (above). */
+    const ocModel = OPENCODE_PREFIX + OPENCODE_MODEL;
+    const ocInspect = kept.has(OPENCODE_MODEL_KEY) ? null : conf.inspect(ocModel);
+    if (ocInspect && ocInspect.globalValue !== undefined) {
+      const v = ocInspect.globalValue;
+      const name = typeof v === 'string' ? v.trim() : '';
+      const picked = state.get(OPENCODE_MODEL_KEY);
+      const setting = String(conf.get('agentTower.chat.model') || '').trim();
+      kept.add(OPENCODE_MODEL_KEY);
+      if ((typeof picked === 'string' && picked.trim()) || (setting && engineOfModel(setting) === 'opencode')) { /* Agent Tower's own stays */ }
+      else if (!name || engineOfModel(name) !== 'opencode') log(`not carried over: ${ocModel} is ${JSON.stringify(v)}, which is not an OpenCode model`);
+      else {
+        try {
+          await state.update(OPENCODE_MODEL_KEY, name);
+          done.push([ocModel, OPENCODE_MODEL_KEY, name]);
+        } catch (e) { kept.delete(OPENCODE_MODEL_KEY); log(`carrying ${ocModel} over failed: ${(e && e.message) || e}`); }
+      }
     }
     const days = CODEX_PREFIXES.map((p) => { const i = conf.inspect(p + CODEX_DELETE_DAYS); return { key: p + CODEX_DELETE_DAYS, value: i ? i.globalValue : undefined }; })
       .find((o) => o.value !== undefined);
@@ -242,4 +266,4 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
 }
 
 module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX,
-  OPENCODE_PREFIX, OPENCODE_ID, KEPT };
+  OPENCODE_PREFIX, OPENCODE_ID, OPENCODE_MODEL, KEPT };

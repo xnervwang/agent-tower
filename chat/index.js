@@ -1072,6 +1072,11 @@ function start(context, log, gate, channel, core) {
     /* The folder its worktree bar is asked for (worktreeOf below): when it is not the workspace's, the conversation may
        be in a worktree, and the page holds its log back until git has said. */
     const barFolder = (conv.engine === 'claude' && claudeFolderNow(entry.id, conv.cwd)) || conv.cwd;
+    /* The new conversation this page asked for (/new, a Codex page's new chat) while it is
+       being started. Asked for again meanwhile, as by a double click, it starts no second one, which would open in
+       front of the first and leave the first empty: the page gets the first. Once it has started, New starts another.
+       Not in newConversationId, which a supervisor asking for several new conversations at once calls once for each. */
+    let newFromPage = null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -1140,7 +1145,10 @@ function start(context, log, gate, channel, core) {
         return list;
       },
       runPageCommand: (name, text) => {
-        if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode', waits: true });
+        if (name === 'new') {
+          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true }).finally(() => { newFromPage = null; });
+          return newFromPage;
+        }
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
