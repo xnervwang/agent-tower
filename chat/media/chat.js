@@ -8626,8 +8626,6 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
-        /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
-        entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
         /* A Monitor's name has "Monitor" as its hover, as the panel's does; the page draws it only where the name is
            cut (claude-page-tip.js). */
         if (own && own.monitor && !asking) entry.name.title = 'Monitor';
@@ -8711,6 +8709,8 @@
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
+        /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
+        entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
