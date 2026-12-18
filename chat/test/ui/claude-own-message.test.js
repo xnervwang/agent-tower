@@ -83,7 +83,7 @@ test('the pinned copy leaves 35px on its right for a 24px arrow in the text colo
      with the page's background. */
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8'), /\nbody:not\(\[data-agent="Codex"\]\) #pinned \{\n  top: 10px;/);
   const place = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8');
-  assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -10px;\n  height: 10px;\n\}/);
+  assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n  height: 11px;\n\}/);
   assert.match(place, /\nbody\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n\}/);
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });

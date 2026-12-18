@@ -5822,11 +5822,12 @@
      message's first line cut at the top of its box and its start and time out of sight. Such a scroll opens the
      message instead, as the page's own find opens one for a match past its fold (claude-find.js reveal), and the words
      it went to stay where it brought them: the opened box, which scrolls when it is taller than its room, then the log
-     move by what opening it moved them. The scroll comes as an event of its own before the frame is drawn, so the
-     fold is never drawn scrolled. */
-  log.addEventListener('scroll', (e) => {
-    const clip = e.target;
-    if (clip === log || !clip.classList || !clip.classList.contains('fold-clip') || !clip.classList.contains('folded')) return;
+     move by what opening it moved them. A script's scroll comes as a scroll event of the fold; VS Code's find box
+     selects its match and scrolls the fold with none, so the folds are also looked at when the log scrolls and when
+     the selection changes. A scroll event comes before the frame is drawn, the selection's change at most a frame
+     after it. The folds of the messages folded now are kept in foldedClips (applyFold). */
+  const foldedClips = new Set();
+  function openScrolledFold(clip) {
     const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
     const by = clip.scrollTop;
     if (!entry || entry.clip !== clip || by <= 0) return;
@@ -5842,7 +5843,19 @@
       off -= box.scrollTop - from;
     }
     if (Math.abs(off) >= 0.5) log.scrollTop += off;
+  }
+  function openScrolledFolds() {
+    for (const clip of foldedClips) {
+      if (!clip.isConnected || !clip.classList.contains('folded')) foldedClips.delete(clip);
+      else if (clip.scrollTop > 0) openScrolledFold(clip);
+    }
+  }
+  log.addEventListener('scroll', (e) => {
+    const clip = e.target;
+    if (clip === log) { if (foldedClips.size) openScrolledFolds(); return; }
+    if (clip.classList && clip.classList.contains('fold-clip') && clip.classList.contains('folded')) openScrolledFold(clip);
   }, true);
+  document.addEventListener('selectionchange', () => { if (foldedClips.size) openScrolledFolds(); });
   /* Show more or Show less, its words and the Claude Code panel's caret in lines (thoughtCaret), turned up on Show less
      (claude-own-message.css), on every page. */
   function foldButton(entry, cls, text) {
@@ -5890,6 +5903,7 @@
     const long = P.folds(full, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
+    if (folded) foldedClips.add(entry.clip); else foldedClips.delete(entry.clip);
     entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
     const max = folded ? `${foldAt * line}px` : '';
     if (entry.clip.style.maxHeight !== max) entry.clip.style.maxHeight = max;
@@ -16837,14 +16851,15 @@
      and the observer above reports nothing while the page is hidden. So a log that followed its end goes back to it
      as soon as the frame is resized, and the scroll event that comes after finds it at endTop and keeps following. */
   window.addEventListener('resize', () => { if (stick) scrollEnd(); });
-  /* A change of theme or of the page's fonts (VS Code's classes and theme on the body, its variables on the page's
-     root) lays the rows out again with no scroll and no change of the log's size: a log at its end stays there, and the
-     pinned message is placed again, as after a resize, so that it is not left showing a message whose turn is no longer
-     the one under it. An image that comes in lays them out again too. */
+  /* A change of theme or of the page's fonts (VS Code's theme on the body, its variables on the page's root) lays the
+     rows out again with no scroll and no change of the log's size: a log at its end stays there, and the pinned message
+     is placed again, as after a resize, so that it is not left showing a message whose turn is no longer the one under
+     it. The page's own classes on the body are left out: what toggles them (Focus view, the subagent filter) keeps the
+     log's place itself. An image that comes in lays the rows out again too. */
   if (typeof MutationObserver === 'function') {
     const looks = new MutationObserver(() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); }));
-    looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
-    looks.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-vscode-theme-id', 'data-vscode-theme-kind'] });
+    looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    looks.observe(document.body, { attributes: true, attributeFilter: ['data-vscode-theme-id', 'data-vscode-theme-kind'] });
   }
   log.addEventListener('load', schedulePin, true);
 

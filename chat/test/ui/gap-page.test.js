@@ -585,8 +585,9 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   const looks = /if \(typeof MutationObserver === 'function'\) \{\n\s*const looks = new MutationObserver\(([^\n]*)\);\n([^\n]*)\n([^\n]*)\n\s*\}/.exec(PAGE);
   assert.ok(looks, 'an observer of the theme and fonts');
   assert.equal(looks[1], '() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); })', 'a log at its end stays there and the pin is placed again, once laid out');
-  assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style', 'class'\] \}\);/);
-  assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class', 'data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/);
+  assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style'\] \}\);/);
+  assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/,
+    "VS Code's theme on the body, not the page's own classes, whose toggles keep the log's place themselves");
   assert.match(PAGE, /log\.addEventListener\('load', schedulePin, true\);/, 'an image that comes in');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);/, 'a row opened or closed');
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
@@ -595,8 +596,13 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
 test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in place", () => {
   const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
   assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
-  const body = guard[1];
-  assert.match(body, /if \(clip === log \|\| !clip\.classList \|\| !clip\.classList\.contains\('fold-clip'\) \|\| !clip\.classList\.contains\('folded'\)\) return;/, 'only a folded message\'s fold');
+  assert.match(guard[1], /if \(clip === log\) \{ if \(foldedClips\.size\) openScrolledFolds\(\); return; \}/, 'the log\'s own scroll looks at every fold');
+  assert.match(guard[1], /if \(clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
+  assert.match(PAGE, /document\.addEventListener\('selectionchange', \(\) => \{ if \(foldedClips\.size\) openScrolledFolds\(\); \}\);/,
+    "and a change of the selection, as VS Code's find box selects its match and scrolls the fold with no scroll event");
+  assert.match(PAGE, /if \(folded\) foldedClips\.add\(entry\.clip\); else foldedClips\.delete\(entry\.clip\);/, 'the folds of the messages folded now');
+  const body = /function openScrolledFold\(clip\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(body, /if \(!entry \|\| entry\.clip !== clip \|\| by <= 0\) return;/, 'only a fold that is scrolled');
   assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*entry\.unfolded = true;\s*paintFold\(entry\);\s*clip\.scrollTop = 0;/, 'opened as Show more opens it');
   assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
   assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'the opened box scrolls first, when it scrolls');
