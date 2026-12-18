@@ -40,7 +40,7 @@ test('a remark is one line of at most 240 characters that starts no block, as th
   assert.equal(P.remarkShape(null), false);
 });
 
-test("a reply's text would be a remark once a call of its turn follows it, as the panel reads one; on no agent's page is it made one", () => {
+test("remarkRows() would make a reply's text a remark once a call of its turn follows it, as the panel does", () => {
   const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 1400);
   assert.ok(fn.startsWith('function remarkRows('), 'the page finds them');
   assert.match(fn, /call: n\.matches\('\.tool, \.question'\), reply: \(item && item\.replyId\) \|\| '', turn: item \? item\.turn : undefined,/, 'calls and questions, with their reply and turn');
@@ -49,7 +49,7 @@ test("a reply's text would be a remark once a call of its turn follows it, as th
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
   assert.match(PAGE, /const remarks = AGENT === 'Codex' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Claude Code' \? new Set\(\) : remarkRows\(shown\);/,
-    "a Codex page's timeline is its own, and a Claude Code or OpenCode page's replies stay replies, so that a call coming after one moves none of its words");
+    "a Codex page's timeline is its own, and a Claude Code or OpenCode page keeps its replies as replies, so a call that follows one does not move its text");
   assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
   assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
     'it joins the steps the line runs through, where any other reply ends them');

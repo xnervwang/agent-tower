@@ -87,7 +87,7 @@ module.exports = async ({ eq, root, wait }) => {
   const crossing = !!list();
   await wait(bar.LINGER_MS + 50);
   eq([kept, reached, crossing, !!list()], [true, true, true, false],
-    'moved off its part onto the rest of the bar, a list with links stays for LINGER_MS so that the pointer can reach it, and goes after that');
+    'when the pointer moves off its part onto the rest of the bar, a list with links stays for LINGER_MS so that the pointer can reach it');
   b.el.fire('mouseleave');
   b.el.fire('click');
   eq(calls.splice(0), [['open', undefined]], 'a click elsewhere on the bar calls onOpen with no argument');
