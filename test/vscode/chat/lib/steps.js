@@ -377,6 +377,7 @@ const NEEDS = {
   'claude-diff-copy': [],
   'claude-shell-frame': [],
   'opencode-request-escape': [],
+  'opencode-request-escape-focus': [],
   'cx-replyimg': [],
   'replyimg-keys': [],
   'composer-image-view': [],

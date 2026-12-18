@@ -5116,6 +5116,10 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* Esc on an OpenCode request card the mouse gave the focus to, by a click on its title, by a press on an answer let
+       go off it, and by a click on its box for other words, as by the keyboard on its first answer: the request is
+       denied and its command not run, on the fake backend (lib/opencode-request-escape-focus.js). */
+    if (!real && step('opencode-request-escape-focus')) await require('./lib/opencode-request-escape-focus').run({ page, call, check, shot, until });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
