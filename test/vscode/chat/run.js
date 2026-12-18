@@ -4436,6 +4436,11 @@ async function main() {
        with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
        channel left, on the stand-in app-server (lib/cx-channel-options.js). */
     if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    /* How far a Codex page's switches and what it remembers reach, in this window and a second one opened beside it on the
+       same folder, each running its own engine as this run's settings have it: a model picked in one conversation, the
+       IDE context switch, the approval mode picked last, a draft left in a closed conversation and the place a
+       conversation the sidebar shows again was read at, on the stand-in app-server (lib/cx-scope.js). */
+    if (!real && step('cx-scope')) await require('./lib/cx-scope').run({ page, call, ext, win: w, check, shot, until, sleep, out: OUT });
     /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
        own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
        open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation

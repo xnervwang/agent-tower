@@ -246,6 +246,7 @@ const NEEDS = {
   'claude-focus-ring': [],
   'claude-menu-switch-ring': [],
   'cx-channel-options': [],
+  'cx-scope': [],
   'claude-column': [],
   'claude-row-dot': [],
   'claude-row-waits': [],
