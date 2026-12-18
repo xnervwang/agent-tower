@@ -28,6 +28,7 @@ const fs = require('fs');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { sideBarAway } = require('./editor-room');
+const SP = require('./screen-px');
 const { OUTSIDE, NOTE_LINES, SKILL, DONE } = require('../helper/stand-in-turns/claude-own-cards');
 
 const TAG = '[turn:claude-own-cards]';
@@ -108,6 +109,7 @@ async function run(t) {
      (cx-chrome-signin opens the chat view there); it is closed while they are read and shown again after. */
   const putSide = await sideBarAway(t);
   const c = await common.open(t, 'own-cards');
+  const PX = await SP.screenPx(page);
   if (!c) { await putSide().catch(() => {}); await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
@@ -172,7 +174,10 @@ async function run(t) {
         && near(end.rect.x, card.box.rect.x + 9, 0.5), `${key}: the note's last line under them in the box's font and size and the text colour, 8px in`, end && { end, box: card.box, fg: x.vars.fg });
       check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && row.border === x.vars.boxBorder,
         `${key}: the row meets the box, the box's foot without corners, the row's sides in the box edge's colour`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
-      check(!!row && near(row.rect.h, 1 + 22.44 + card.box.line + 6, 1), `${key}: the row as high as a line of the button plus a line of the note`, row && row.rect);
+      /* Its 1px edges at top and foot, the button's line of 21.44px, then the note's line with 1px over it and 5px under:
+         a zoomed-out window draws each edge on whole screen pixels and may put a length one screen pixel off. */
+      check(!!row && SP.near(row.rect.h, 2 * SP.edge(1, PX) + 21.44 + card.box.line + 6, PX, 1), `${key}: the row as high as a line of the button plus a line of the note`,
+        row && { row: row.rect, line: card.box.line, more: row.moreRect, label: row.label && row.label.rect, ends: row.ends.map((e) => [e.rect.y, e.rect.h, e.line]), px: PX });
       if (key === 'dark') {
         await shot('claude-own-cards-03-note-row-dark', { features: ['claude-own-cards'], part: common.EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern with the card "Allow MCP tool note from ledger?" and a dark box of "title Q3" and the note\'s lines, cut off by a row under it: "N more lines" with a down arrow at its left, grey "End of text" at its right, and under them "line 60 of the quarterly note" in the box\'s monospace. Not wanted: the box scrolling with nothing under it.' });
