@@ -66,7 +66,7 @@ function readRows() {
   const code = [...log.querySelectorAll('.tool-summary > .says-code')].filter(shown).map((n) => ({ text: text(n), font: getComputedStyle(n).fontFamily, body: getComputedStyle(n.parentElement).fontFamily }));
   /* The figures lines of the turns that are only a command typed in a message. */
   const users = [...log.querySelectorAll('.msg.user')].filter(shown);
-  const cmdFigures = users.filter((u) => /(^|\s)\/(cost|model)\b/.test(text(u)) && !/\[turn:/.test(text(u))).map((u) => {
+  const cmdFigures = users.filter((u) => /\/(cost|model)\b/.test(text(u)) && !/\[turn:/.test(text(u))).map((u) => {
     let n = u.nextElementSibling; const seen = [];
     while (n && !n.classList.contains('msg')) { if (shown(n) && n.classList.contains('figures-row')) seen.push(text(n)); n = n.nextElementSibling; }
     return { said: text(u).slice(0, 60), figures: seen };
