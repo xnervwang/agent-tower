@@ -186,7 +186,7 @@ On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how 
 
 If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
-Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows.
+Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. While it shows all rows, the filter reads **Agents** and the number of subagents, such as `Agents · 2`.
 
 #### When something goes wrong
 
