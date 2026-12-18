@@ -17,14 +17,17 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 
-const WORD = 'ready';
+/* The word each window's conversation is asked to say, which tells its program apart in the stand-in's log. */
+const WORDS = Object.freeze({ on: 'readyon', off: 'readyoff' });
 
-/* The promptSuggestions field of the initialize request in a stand-in log, or undefined. */
-function initializeOf(file) {
-  let lines = [];
-  try { lines = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return undefined; }
-  const r = lines.map((l) => l.received).find((m) => m && m.type === 'control_request' && m.request && m.request.subtype === 'initialize');
-  return r ? r.request.promptSuggestions : undefined;
+const linesOf = (file) => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+
+/* The promptSuggestions the program that read `word` was started with: the stand-in's log (`log`) names the program
+   by its pid, the profile's (`starts`) gives each program's initialize; undefined while either is missing. */
+function initializeOf(log, starts, word) {
+  const read = linesOf(log).find((l) => typeof l.received === 'string' && l.received.includes(word));
+  const start = read ? linesOf(starts).find((l) => l.pid === read.pid) : null;
+  return start ? start.promptSuggestions : undefined;
 }
 
 /* t: { check, until, second, folder, root } where second(settings, name) opens another window on the same home. */
@@ -35,16 +38,21 @@ async function run(t) {
   const opened = [];
   try {
     const tOf = (w) => ({ page: w.page, call: w.call, check, until, folder: t.folder, root: t.root });
-    const ca = await common.open(tOf(on), 'hws-on', {});
-    const cb = await common.open(tOf(off), 'hws-off', {});
+    /* One channel for both windows, as the host takes the channels of the window that configured last: the same
+       stand-in, profile and logs. */
+    const log = path.join(t.root, 'host-window-settings-stand-in.jsonl');
+    const starts = path.join(t.root, 'host-window-settings-initialize.jsonl');
+    const channel = { CLAUDE_STAND_IN_PROFILE: 'host-window-settings', CLAUDE_STAND_IN_LOG: log, HOST_WINDOW_SETTINGS_LOG: starts };
+    const ca = await common.open(tOf(on), 'hws-on', channel);
+    const cb = await common.open(tOf(off), 'hws-off', channel);
     for (const c of [ca, cb]) if (c) opened.push(c);
     if (!ca || !cb) return;
-    await ca.send(`Say the single word ${WORD}`);
-    await cb.send(`Say the single word ${WORD}`);
-    check(!!(await ca.ended(WORD)) && !!(await cb.ended(WORD)), 'both conversations answer, each in its own window');
-    const said = [await until(() => initializeOf(ca.log), 10000), await until(() => initializeOf(cb.log), 10000)];
+    await ca.send(`Say the single word ${WORDS.on}`);
+    await cb.send(`Say the single word ${WORDS.off}`);
+    check(!!(await ca.ended(WORDS.on)) && !!(await cb.ended(WORDS.off)), 'both conversations answer, each in its own window');
+    const said = [await until(() => initializeOf(log, starts, WORDS.on), 10000), await until(() => initializeOf(log, starts, WORDS.off), 10000)];
     check(said[0] === true && said[1] === false,
-      "each conversation's program starts with prompt suggestions as its own window has them, on in the one and off in the other", said);
+      "each conversation's program starts with prompt suggestions as its own window has them, on in the one and off in the other", { said, read: linesOf(log).slice(-6), starts: linesOf(starts) });
     const dirs = await Promise.all([on, off].map((w) => w.call(`const e = vscode.extensions.getExtension('xnervwang.agent-tower');
       return require(require('path').join(e.extensionPath, 'src', 'engines', 'data-dir.js')).dataDirOf('claude');`).catch(() => null)));
     check(!!dirs[0] && dirs[0] === dirs[1], "the engine's folder for the whole machine is the same in both windows", dirs);
