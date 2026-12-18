@@ -139,28 +139,43 @@ async function run(t) {
     await sleep(500);
     const box = await long.locator('#log').boundingBox();
     const lane = await long.evaluate(readTrack);
-    const img = pixels.decode(await page.screenshot());
-    const s = img.width / (await page.evaluate(() => innerWidth));
-    const r = box ? box.width / lane.width : 1;
-    const px = (x, y) => { const i = (Math.round(y * s) * img.width + Math.round(x * s)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
-    const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
     if (check(!!box && lane.sb > 0, 'the log and its scrollbar lane are on the screen', { box, lane })) {
-      /* The lane's columns, a screen pixel in from each side; the ground is the lane at the top of its track, where the
-         thumb of a log scrolled to its end is not. Each row of the lane that has a pixel apart from the ground is one
-         the thumb is drawn on. */
-      const x0 = box.x + (lane.width - lane.sb) * r + 1 / s, x1 = box.x + lane.width * r - 1 / s;
-      const barTop = box.y + (lane.barTop - lane.top) * r, foot = box.y + lane.height * r;
-      const ground = px((x0 + x1) / 2, box.y + 4 * r);
-      const drawn = (y) => { for (let x = x0; x <= x1; x += 1 / s) if (apart(px(x, y), ground) > 24) return true; return false; };
-      const over = [], beside = [];
-      for (let y = box.y + 8 * r; y < barTop; y += 1 / s) if (drawn(y)) over.push(Math.round(y));
-      for (let y = barTop + 4 * r; y < foot - 4 * r; y += 1 / s) if (drawn(y)) beside.push(Math.round(y));
-      const lowest = over.length ? over[over.length - 1] : null;
-      const where = { ground, lane: [x0, x1].map((v) => Math.round(v * 10) / 10), sb: lane.sb, r: Math.round(r * 1000) / 1000, s: Math.round(s * 1000) / 1000,
-        barTop: Math.round(barTop), foot: Math.round(foot), thumb: over.length ? [over[0], lowest] : null };
-      check(lowest !== null && lowest >= barTop - 8 * r, 'the scrollbar thumb shows in the lane over the bottom bar, down to just over the bar', where);
-      check(beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s ground, as Codex\'s scrollbar stops over its message box',
-        { ...where, beside: beside.length ? [beside[0], beside[beside.length - 1], beside.length] : [] });
+      const r = box.width / lane.width;
+      const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+      /* One picture of the window read: the lane's columns, a screen pixel in from each side; the ground is the lane at
+         the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
+         apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
+      const read = async () => {
+        const img = pixels.decode(await page.screenshot());
+        const s = img.width / (await page.evaluate(() => innerWidth));
+        const px = (x, y) => { const i = (Math.round(y * s) * img.width + Math.round(x * s)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+        const x0 = box.x + (lane.width - lane.sb) * r + 1 / s, x1 = box.x + lane.width * r - 1 / s;
+        const barTop = box.y + (lane.barTop - lane.top) * r, foot = box.y + lane.height * r;
+        const ground = px((x0 + x1) / 2, box.y + 4 * r);
+        const drawn = (y) => { for (let x = x0; x <= x1; x += 1 / s) if (apart(px(x, y), ground) > 24) return true; return false; };
+        const over = [], beside = [];
+        for (let y = box.y + 8 * r; y < barTop; y += 1 / s) if (drawn(y)) over.push(Math.round(y));
+        for (let y = barTop + 4 * r; y < foot - 4 * r; y += 1 / s) if (drawn(y)) beside.push(Math.round(y));
+        return { ground, lane: [x0, x1].map((v) => Math.round(v * 10) / 10), sb: lane.sb, r: Math.round(r * 1000) / 1000, s: Math.round(s * 1000) / 1000,
+          barTop: Math.round(barTop), foot: Math.round(foot), over, beside, lowest: over.length ? over[over.length - 1] : null, rawBarTop: barTop };
+      };
+      /* Where the system draws the thumb only a while after the log was scrolled, or only once the pointer is on the lane
+         (seen on macOS), it is waited for, then brought up by the pointer on the lane's top, where it is not: ten more
+         pictures at most, the first three with the pointer away. The checks read the picture that has it. */
+      let seen = await read();
+      let tries = 0, pointed = false;
+      while (seen.lowest === null && tries < 10) {
+        tries++;
+        if (tries > 3 && !pointed) { await page.mouse.move((seen.lane[0] + seen.lane[1]) / 2, box.y + 20 * r); pointed = true; }
+        await sleep(300);
+        seen = await read();
+      }
+      const where = { ground: seen.ground, lane: seen.lane, sb: seen.sb, r: seen.r, s: seen.s, barTop: seen.barTop, foot: seen.foot,
+        thumb: seen.over.length ? [seen.over[0], seen.lowest] : null, tries, pointed };
+      check(seen.lowest !== null && seen.lowest >= seen.rawBarTop - 8 * r, 'the scrollbar thumb shows in the lane over the bottom bar, down to just over the bar', where);
+      check(seen.lowest !== null && seen.beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s ground, as Codex\'s scrollbar stops over its message box',
+        { ...where, beside: seen.beside.length ? [seen.beside[0], seen.beside[seen.beside.length - 1], seen.beside.length] : [] });
+      await CTR.pointerAway(long);
     }
     await shot('cx-frame-track', { features: ['codex-log-scrollbar'], part: EDITOR,
       expect: 'A Codex conversation scrolled to its end: the last turns "What does part 30 of the parser do?" and their answers above the message box. At the right edge the scrollbar thumb ends just above the area of the message box; beside the message box the scrollbar\'s lane is empty, the page\'s plain background.' });
