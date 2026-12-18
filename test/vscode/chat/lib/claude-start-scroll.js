@@ -142,7 +142,11 @@ async function run(t) {
       if (x1 < 0) return { found: false, box: b, clip };
       const s = PX > 1 ? 1 / PX : drawn.width / clip.width;
       const cx = Math.floor((x0 + x1) / 2), cy = Math.floor((y0 + y1) / 2);
-      return { found: true, clip, width: (x1 - x0 + 1) / s, right: (drawn.width - 1 - x1) / s, top: y0 / s, bottom: (drawn.height - 1 - y1) / s,
+      /* The thumb's edges in page pixels, from where the picture starts (cutOut's dx and dy, how far the clip is in from
+         it), and their distance from the empty page's own edges: the clip is laid on whole page pixels and the page's
+         box need not be, which in a zoomed-out window is more than a screen pixel at its foot. */
+      const ox = clip.x - (drawn.dx || 0), oy = clip.y - (drawn.dy || 0);
+      return { found: true, clip, width: (x1 - x0 + 1) / s, right: right - (ox + (x1 + 1) / s), top: oy + y0 / s - top, bottom: top + b.h - (oy + (y1 + 1) / s),
         pixel: px(drawn, cx, cy), ground: px(bare, cx, cy) };
     };
     const pictures = { dark: (o) => shot('claude-start-scroll-01-dark', o), light: (o) => shot('claude-start-scroll-02-light-end', o) };

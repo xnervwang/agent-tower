@@ -54,18 +54,32 @@ async function sizer(page, check) {
   const scale = () => page.evaluate(() => window.devicePixelRatio);
   const drawn = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  /* The page's size once it fits [w, h] within 2 pixels, or has not changed for 300 ms, or after `ms`. */
+  /* The sizes of the window's frames, a webview's too: the window's new size reaches a webview's page later than the
+     window's own, and a page that closes its menus as it is resized (a chat page's mode menu) would close one opened
+     before its own size had changed. */
+  const frames = () => Promise.all(page.frames().map((f) => f.evaluate(() => `${window.innerWidth}x${window.innerHeight}`).catch(() => '')));
+  /* The page's size once it fits [w, h] within 2 pixels, or has not changed for 300 ms, or after `ms`; then once its
+     frames' sizes hold for 300 ms (2 s at most). */
   const settle = async (w, h, ms) => {
     const end = Date.now() + ms;
     let r = await drawn(), same = 0;
     for (;;) {
-      if (w !== null && Math.abs(r[0] - w) <= 2 && Math.abs(r[1] - h) <= 2) return r;
-      if (Date.now() >= end || same >= 3) return r;
+      if (w !== null && Math.abs(r[0] - w) <= 2 && Math.abs(r[1] - h) <= 2) break;
+      if (Date.now() >= end || same >= 3) break;
       await wait(100);
       const n = await drawn();
       same = n[0] === r[0] && n[1] === r[1] ? same + 1 : 0;
       r = n;
     }
+    const held = Date.now() + 2000;
+    let was = (await frames()).join(), steady = 0;
+    while (steady < 3 && Date.now() < held) {
+      await wait(100);
+      const now = (await frames()).join();
+      steady = now === was ? steady + 1 : 0;
+      was = now;
+    }
+    return drawn();
   };
   /* The window's pixels per page pixel, across and down, as last read back. */
   let per = [1, 1];
