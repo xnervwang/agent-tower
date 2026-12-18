@@ -22,8 +22,8 @@
  *                         none in high contrast
  *   the box at rest       the page's mark 30% into the box's raised surface
  *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: the deeper orange,
- *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it keeps
- *                         the theme's button colour, on which its words can be read
+ *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it a
+ *                         fill its words read on at 4.5 to 1 or more: #c35422, the green, #2a78cc
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
  * The words of your message are read against its fill, at 4.5 to 1 at least. What keeps the theme's own colour is read
@@ -51,6 +51,8 @@ const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-cont
 const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
 const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
 const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
+/* A main button with words on it: a fill its words read on at 4.5 to 1 or more. */
+const WORDS = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#2a78cc', light: '#2a78cc' } };
 /* The mark of a theme: a light one's, high contrast light included, is the deeper one. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
 
@@ -185,9 +187,10 @@ function readColors(want) {
   put('checkbox', over(cs(q.querySelector('input[type=checkbox]')).backgroundColor), want.mark);
   put('radio', over(cs(q.querySelector('input[type=radio]')).borderTopColor), want.mark);
   const primary = add(document.body, '<button class="primary">Go</button>');
-  put('primary', over(cs(primary).backgroundColor), want.agent === 'Codex' ? undefined : over(resolve(document.body, 'var(--vscode-button-background)')));
+  put('primary', over(cs(primary).backgroundColor), want.words);
+  put('primaryInk', paint(cs(primary).color, over(cs(primary).backgroundColor)));
   const perm = add(log, '<div class="permission"><div class="perm-actions"><button class="primary">Allow</button></div></div>');
-  put('permPrimary', over(cs(perm.querySelector('button')).backgroundColor), want.agent === 'Codex' ? undefined : over(resolve(document.body, 'var(--vscode-button-background)')));
+  put('permPrimary', over(cs(perm.querySelector('button')).backgroundColor), want.words);
   const sw = add(document.body, '<span class="switch-track on"><span class="switch-thumb"></span></span>');
   put('switchOn', over(cs(sw).backgroundColor), want.agent === 'Claude Code' ? undefined : want.fill);
   const steps = add(document.body, '<div class="model-effort-steps"><span class="effort-step filled"></span><span class="effort-step current"></span></div>');
@@ -335,13 +338,17 @@ async function run(t) {
         const rest = await f.evaluate(() => getComputedStyle(document.getElementById('composer')).borderTopColor).catch(() => '');
         await f.focus('#input').catch(() => {});
         await sleep(300);
-        const want = { agent: NAMES[agent], mark: markOf(agent, which), bright: MARK[agent].dark, logo: LOGO[agent], fill: FILL[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'], rest };
+        const want = { agent: NAMES[agent], mark: markOf(agent, which), bright: MARK[agent].dark, logo: LOGO[agent], fill: FILL[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'], words: WORDS[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'], rest };
         const r = await f.evaluate(readColors, want).catch((e) => ({ error: String(e) }));
         seen[`${agent} ${which}`] = r;
         if (!check(!!r && !r.error && !!r.got, `agent colours (${where}): the page's colours are read`, r)) continue;
         /* Every colour with a wanted value: equal to it, a channel off by two at most. */
         for (const [key, wanted] of Object.entries(r.want)) {
           check(near(r.got[key], wanted), `agent colours (${where}): ${key} is ${wanted}`, { got: r.got[key], want: wanted });
+        }
+        if (r.got.primaryInk && r.got.primary) {
+          const ratio = contrast(r.got.primaryInk, r.got.primary);
+          check(ratio >= 4.5, `agent colours (${where}): a main button's words are at least 4.5 to 1 against its fill`, { ink: r.got.primaryInk, fill: r.got.primary, ratio: Math.round(ratio * 100) / 100 });
         }
         if (r.got.ownInk && r.got.ownFill) {
           const ratio = contrast(r.got.ownInk, r.got.ownFill);

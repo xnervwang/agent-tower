@@ -266,7 +266,9 @@ body.vscode-high-contrast[data-agent="Codex"] {
    --at-page-mark  an edge or a mark: the icon's colour in a dark theme, a deeper one that reads on a pale page in a
                    light theme (#c35422, #147f4e, #2a78cc, each at least 4.5 to 1 on white), in a high contrast theme too
    --at-page-logo  the icon's own colour, which tints your message's fill
-   --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme
+   --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
+                   button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
+                   4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, at the end of this sheet)
    --at-theme-focus the theme's own focus colour, worked out on the root, where a Codex page has not yet pointed the
                    theme's colours at its green (a Codex page's accent, at the end of this sheet), and --at-theme-accent the accent the
                    keyboard's focus ring takes from it on every page, as --at-accent is worked out on a Claude Code page */
@@ -307,6 +309,9 @@ body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="OpenCode"] {
 }
 body[data-agent="Claude Code"]:is(.vscode-dark, .vscode-light) {
   --at-page-fill: #c35422;
+  --at-main-button-fill: #c35422;
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, #c35422 88%, black);
 }
 body[data-agent="Codex"]:is(.vscode-dark, .vscode-light) {
   --at-page-fill: #3dd68c;
@@ -316,6 +321,9 @@ body[data-agent="Codex"].vscode-light {
 }
 body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
   --at-page-fill: #3f94ed;
+  --at-main-button-fill: #2a78cc;
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, #2a78cc 88%, black);
 }
 body[data-agent="OpenCode"].vscode-light {
   --at-page-fill: #2a78cc;

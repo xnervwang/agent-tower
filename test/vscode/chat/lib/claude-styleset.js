@@ -60,7 +60,8 @@ const EXPECT = Object.freeze({
     raised: 'oklab(from $G max(l + .05, .195) a b / 1)',
     well: 'rgba(0, 0, 0, .24)',
     hairline: 'color-mix(in srgb, $P 19%, transparent)',
-    fill: 'var(--vscode-button-background)',
+    /* A main button's fill on a Claude Code page: its deeper orange, with white words at 4.57 to 1. */
+    fill: '#c35422',
     shadow: 'rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgba(0, 0, 0, 0.2) 0px 6px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)',
     edge: '#ff8a5b',
@@ -75,7 +76,8 @@ const EXPECT = Object.freeze({
     raised: 'color-mix(in srgb, white 40%, var(--vscode-editor-background))',
     well: 'rgba(0, 0, 0, .03)',
     hairline: 'color-mix(in srgb, $P 19%, transparent)',
-    fill: 'var(--vscode-button-background)',
+    /* A main button's fill on a Claude Code page: its deeper orange, with white words at 4.57 to 1. */
+    fill: '#c35422',
     shadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(0, 0, 0, 0.06) 0px 4px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)',
     edge: '#c35422',
