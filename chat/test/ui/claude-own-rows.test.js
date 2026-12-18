@@ -164,7 +164,7 @@ test('a background subagent the previous session left running ends at the time t
   const line = items.find((it) => it.kind === 'notice' && /previous session ended/.test(it.text || ''));
   assert.ok(line, 'its end is a line');
   assert.equal(line.at, Date.parse(at(4)), 'which has that time too');
-  /* Any other task's end keeps the time its notice came. */
+  /* The end of any other task is timed by its notice. */
   const other = view([{ type: 'turnStart', turnId: 't1', at: 1000 }, { type: 'userMessage', text: 'go', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 },
     { type: 'userMessage', synthetic: true, origin: 'task-notification', at: 9000, text: '<task-notification>\n<status>completed</status>\n<summary>Background command "x" completed (exit code 0)</summary>\n</task-notification>' }]);
   assert.equal(other.items.find((it) => it.kind === 'notice').at, 9000);
