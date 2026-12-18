@@ -64,9 +64,11 @@ test("a call's row counts no lines, the date goes only where the day changes, an
     'the host passes the lines on');
 });
 
-test('a turn that only compacted, or whose message a hook blocked, has no figures line, on every agent\'s page', () => {
+test('a turn that only compacted, whose message a hook blocked, or that holds nothing but your message, has no figures line, on every agent\'s page', () => {
   const only = /function notesOnly\(turn\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(only, /if \(turn == null\) return false;/, 'a Codex page\'s too');
   assert.match(only, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true\)\)\)\)\) return false;/);
   assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
+  assert.match(only, /\n    \}\n    return true;$/, 'nor one of nothing but your message, as a /compact reopened from its record, its compaction after the turn');
+  assert.doesNotMatch(only, /said/, 'no line of what happened needed for that');
 });

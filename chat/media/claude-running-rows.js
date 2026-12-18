@@ -14,8 +14,9 @@
  *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
  *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
  *                         took once it finished, a pill for one that failed or was stopped), then the icon that opens
- *                         its details on the agent map when the map lists it. Its start and end times are under the
- *                         line.
+ *                         its details on the agent map when the map lists it. Its start and end times are kept in a
+ *                         box under the line that the page does not draw (claude-running-rows.css), as the panel's new
+ *                         look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()).
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
@@ -161,7 +162,9 @@
     const words = end ? end.words : '';
     if (p.words.textContent !== words) p.words.textContent = words;
     p.end.hidden = !words;
-    p.end.classList.toggle('pill', !!end && end.pill);
+    /* Not the class `pill`: the page's pills (chat.css .pill) are boxes of their own, which would make the row's right a
+       grey box of its own as wide as a pill may be, its words at its left. */
+    p.end.classList.toggle('outcome-pill', !!end && end.pill);
     p.end.classList.toggle('failed', !!end && end.failed);
     if (end && end.tip) p.end.title = end.tip; else p.end.removeAttribute('title');
     p.show = show;

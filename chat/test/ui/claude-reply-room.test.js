@@ -88,23 +88,30 @@ test('a Claude Code or OpenCode page marks that room as it marks the last replie
 test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page only, after chat.css, with the panel\'s numbers', () => {
   assert.ok(at('claude-reply-room.css') > at('chat.css'), 'loaded after chat.css');
   const ROOMED = `${CC}[data-acts-room]`;
+  /* The last reply keeps the room before it has the buttons, as it streams in. */
+  const KEPT = `${CC}:is([data-acts-room], .last-reply)`;
   const v = (sel, prop) => value(ROOM, sel, prop);
-  assert.equal(v(ROOMED, 'padding-bottom'), '0', 'the room ends with the row and what is under it');
-  assert.equal(v(ROOMED, '--acts-height'), 'max(24px, 1.2em)', 'a row 24px high, as the panel\'s --actions-height');
-  assert.equal(v(ROOMED, '--acts-gap'), '3px');
-  assert.equal(v(ROOMED, '--acts-below'), '0px');
+  assert.equal(v(KEPT, 'padding-bottom'), '0', 'the room ends with the row and what is under it');
+  assert.equal(v(KEPT, '--acts-height'), 'max(24px, 1.2em)', 'a row 24px high, as the panel\'s --actions-height');
+  assert.equal(v(KEPT, '--acts-gap'), '3px');
+  assert.equal(v(KEPT, '--acts-below'), '0px');
+  assert.equal(v(KEPT, '--meta-start'), '49px', 'the time line 6px after the two buttons, which start 5px out of the words\' edge');
+  assert.match(ROOM, /@property --acts-height \{\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 24px;\n\}/,
+    'the height a length worked out on the reply, so that the time line in its smaller type is as high as the buttons\' row');
   assert.equal(v(`${CC}[data-acts-room="last-later"]`, '--acts-below'), '5px', 'the last reply with a row after it: 5px under the row');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-height'), 'max(20px, 1.2em)', 'in-turn: 20px high');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-below'), '3px');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px', 'the row in its place, 5px out of the words\' left edge');
+  assert.equal(v(`${KEPT} > .meta`, 'height'), 'var(--acts-height)', 'the time line is the row: as high as it');
+  assert.equal(v(`${KEPT} > .meta`, 'line-height'), 'var(--acts-height)');
+  assert.equal(v(`${KEPT} > .meta`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))', 'in the row\'s place under the words, the room under it');
+  assert.equal(v(`${KEPT} > .meta`, 'padding-left'), 'var(--meta-start)', 'after the buttons');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px',
+    'the buttons drawn back up onto the time line, which comes before them, 5px out of the words\' left edge, the same room under them');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons, so that the time line beside them is not under them');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
-  const IN = `${CC}[data-acts-room="in-turn"] > .reply-acts`;
-  assert.equal(v(IN, 'position'), 'relative', 'in-turn: drawn up into the words\' line, which a floating time line\'s foot would stop a margin at');
-  assert.equal(v(IN, 'top'), 'var(--acts-gap)');
-  assert.equal(v(IN, 'margin-top'), '0');
-  assert.equal(v(IN, 'margin-bottom'), 'calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px))', 'the same room under it: 20px under the words');
+  assert.ok(!ROOM.includes('[data-acts-room="in-turn"] > .reply-acts'), 'in-turn the buttons go up 3px into the words\' line with the time line, which nothing floats beside');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
@@ -120,7 +127,8 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.equal(3 + 24 + 5 + switchTop, 34, 'last-later: the switch line 34px under the words, as on the panel');
 
   for (const [sel] of rules(ROOM)) {
-    for (const one of sel.split(',')) {
+    if (sel.startsWith('@property')) continue;
+    for (const one of sel.replace(/:is\(\[data-acts-room\], \.last-reply\)/g, '[data-acts-room]').split(',')) {
       assert.ok(one.trim().startsWith(`${CC}[data-acts-room`), `${one.trim()}: a Claude Code or OpenCode reply's room`);
       assert.doesNotMatch(one, /:hover|:focus|\.on\b|reply-mark/, `${one.trim()}: the same room at rest, under the pointer, with the focus and bookmarked`);
     }
