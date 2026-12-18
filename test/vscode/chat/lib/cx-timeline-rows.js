@@ -265,9 +265,11 @@ async function plan(t) {
   if (!check(!!asked && asked.name === 'Codex’s plan' && asked.link === 'Import refunds' && asked.question,
     'the plan is the row "Codex’s plan Import refunds", and Implement this plan? asks about it', asked || await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
   const ring = await chat.evaluate(styleOf, ringOf('#log .plan-row[data-asked]'));
-  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  /* The dot and its ring in the theme's own focus colour, worked out on the root (chat.css --at-theme-focus), as every
+     row that waits for your answer on a Codex page has them, not in the page's green. */
+  const blue = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   const layers = ring ? ring['box-shadow'].split(/,(?![^(]*\))/).length : 0;
-  check(!!ring && layers === 2 && ring['box-shadow'].includes(blue.replace(/^rgb\(/, '').replace(/\)$/, '').split(',')[0]) && ring['background-color'] !== 'rgba(0, 0, 0, 0)',
+  check(!!ring && layers === 2 && ring['box-shadow'].includes(blue) && ring['background-color'] === blue,
     'while it asks, the plan\'s row has the blue ringed dot of a row that waits for your answer', { ring, blue });
   const beside = await until(async () => { const w = await call(TABS); return planTabs(w).length ? w : null; }, 10000);
   check(!!beside && planTabs(beside).length === 1 && planTabs(beside)[0].label === 'Import refunds' && !planTabs(beside)[0].active
@@ -1613,7 +1615,7 @@ async function requests(t) {
     const cs = getComputedStyle(r, '::before');
     return { cls: r.className, bg: cs.backgroundColor, shadow: cs.boxShadow };
   });
-  const blue = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  const blue = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   check(!!waiting && waiting.shadow.split(/,(?![^(]*\))/).length === 2 && waiting.shadow !== 'none',
     'its call\'s row waits for the answer with the blue ringed dot', { waiting, blue });
   await pointerAway(chat);
@@ -1643,7 +1645,8 @@ async function requests(t) {
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
      page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
      Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
-     (the page's focus colour, Codex's green on this page, as the MCP call's dot above), over its card. */
+     (the theme's own focus colour, worked out on the root, chat.css --at-theme-focus, not the page's green), over its
+     card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
@@ -1660,7 +1663,7 @@ async function requests(t) {
       names: rows.map((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim()), card: outside.length > 0 };
   };
   const asking = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return r.row && r.card ? r : null; }, 8000);
-  const focusInk = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  const focusInk = await chat.evaluate(paintOf, 'var(--at-theme-focus, var(--vscode-focusBorder))');
   check(!!asking && asking.row.asking && asking.row.bg === focusInk && asking.row.shadow !== 'none' && asking.row.shadow.split(/,(?![^(]*\))/).length === 2
     && asking.row.shadow.includes(focusInk),
     'while a question of Codex\'s model waits, the log has a row "Question" with the ringed dot of a row that waits for your answer, over the question\'s card, as the Claude Code panel has one',
