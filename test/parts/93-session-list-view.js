@@ -148,6 +148,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         ['No active conversations', 'No conversations match the filter', 'No conversations match the filter', 'No conversations match the filter'],
         'when the filter leaves nothing, the list says No active conversations for Active alone with no search, and No conversations match the filter otherwise');
       }
+      {
+        /* The rows of a section while the pointer holds them: the order they are drawn in, a new row where the model puts
+           it, and a row that opened or closed since it was drawn at its place among the rows of its kind, the others
+           left where they are. */
+        const rowsOf = (spec) => spec.split(' ').map((k) => ({ key: k.replace(/^-/, ''), depth: k.startsWith('-') ? 1 : 0 }));
+        const held = (drawn, model, moving) => page.heldOrder(drawn.split(' '), rowsOf(model), moving).map((r) => (r.depth ? '-' : '') + r.key).join(' ');
+        eq([held('a b c d', 'b a n c d'), held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', ['o2']), held('o1 c1 c2 c3', 'c3 o1 c1 c2', ['c3']),
+          held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', []), held('a -a1 b -b1', 'b -b1 a -a1 n'), held('b -b1 a -a1', 'a -a1 b -b1', ['b'])],
+        ['a b n c d', 'o1 c1 o2 c2 c3', 'c3 o1 c1 c2', 'o1 o2 c1 c2 c3', 'a -a1 b -b1 n', 'a -a1 b -b1'],
+        'held, the rows keep the order they are drawn in and a new one goes where the model puts it; one that closed goes among the closed rows, and one that opened among the open ones, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+      }
       const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       const dimmed = (fg, bg, least) => {
         const p = page.dimShare(hex(fg), hex(bg), least);

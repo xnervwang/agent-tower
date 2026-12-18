@@ -15,14 +15,17 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { assertIsolated } = require('../../lib/real-home');
+const { proxyFlags } = require('./proxy-flags');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 const SECRETS = ['--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* The flags @vscode/test-electron passes, plus secrets kept in memory: HOME is a temporary folder with no keychain or
-   keyring. Workspace trust is left on only for a window that asks for it. */
-const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes', '--no-cached-data', ...SECRETS];
+   keyring. Workspace trust is left on only for a window that asks for it. With AGENT_TOWER_UI_PROXY_SERVER set, VS
+   Code's own network goes through that proxy (proxy-flags.js). */
+const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--skip-welcome', '--skip-release-notes', '--no-cached-data', ...SECRETS,
+  ...proxyFlags(process.env)];
 
 async function until(test, ms, every = 250) {
   const end = Date.now() + ms;
@@ -175,4 +178,4 @@ function channel(control) {
   return { call, hostUp };
 }
 
-module.exports = { open, until, sleep, every, SECRETS };
+module.exports = { open, until, sleep, every, SECRETS, FLAGS };

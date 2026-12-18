@@ -7,7 +7,7 @@
  * A Codex conversation an older Codex wrote, replayed: each of the model's messages is a reply of its own, so that two
  * in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
  * that Codex recorded only as the model's calls and thread/read leaves out, are read from the rollout
- * (src/engines/codex/older-commands.js) and drawn where they ran as the commands thread/read gives are. A turn a newer
+ * (src/engines/codex/older-calls.js) and drawn where they ran as the commands thread/read gives are. A turn a newer
  * Codex wrote has its commands from thread/read alone, each once.
  */
 const fs = require('fs');
@@ -15,7 +15,7 @@ const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
   const mapper = require(path.join(root, 'src', 'engines', 'codex', 'mapper.js'));
-  const older = require(path.join(root, 'src', 'engines', 'codex', 'older-commands.js'));
+  const older = require(path.join(root, 'src', 'engines', 'codex', 'older-calls.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const T0 = Date.UTC(2026, 11, 8, 21, 21, 0);
@@ -35,7 +35,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'toolCall' ? `C:${e.input.command}` : e.type === 'reasoning' ? `R:${e.delta}` : 'U'));
 
   /* A turn of four messages with three commands between them, the last two messages with nothing between them but a
-     file change thread/read leaves out too. */
+     call of apply_patch whose patch names no file, which is no file change. */
   await section('an older Codex\'s turn', async () => {
     const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], ...turnHead('t1', 'Current card grid code store pause handle.'),
       ...think(1000, 'Looking first.'),
@@ -96,7 +96,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [2030, 'response_item', { type: 'function_call_output', call_id: 'call_n', output: 'Process exited with code 0\nOutput:\nclean\n' }],
       [2500, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'sleep 9' }), call_id: 'call_r' }],
       ...say(3000, 'Clean.')]);
-    eq(older.commandsOf(file).size, 0, 'the rollout gives no command of its own for a turn it wrote items for, not even one whose item is not written yet');
+    eq(older.callsOf(file).size, 0, 'the rollout gives no command of its own for a turn it wrote items for, not even one whose item is not written yet');
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'm1', text: 'Checking.' }, item, { type: 'agentMessage', id: 'm2', text: 'Clean.' }] }] });
     eq(seq(evs), ['U', 'T:Checking.', "C:/bin/bash -lc 'git status'", 'T:Clean.'], 'its command is drawn once, from thread/read');
@@ -114,7 +114,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [450, 'response_item', { type: 'function_call_output', call_id: 'call_c', output: { content: 'it\'s\n', success: true } }],
       [500, 'response_item', { type: 'function_call', name: 'shell', namespace: 'some_server', arguments: '{}', call_id: 'call_m' }],
       [600, 'response_item', { type: 'function_call', name: 'update_plan', arguments: '{}', call_id: 'call_u' }]]);
-    const got = (older.commandsOf(file).get('t1') || []).map((c) => [c.item.id, c.item.command, c.item.cwd, c.item.status, c.item.exitCode, c.item.durationMs, c.item.aggregatedOutput]);
+    const got = (older.callsOf(file).get('t1') || []).map((c) => [c.item.id, c.item.command, c.item.cwd, c.item.status, c.item.exitCode, c.item.durationMs, c.item.aggregatedOutput]);
     eq(got, [['call_l', "ls -la 'a b'", '/x', 'completed', 0, 1250, 'ok\n'], ['call_s', 'npm test', '/y', 'failed', 2, 3500, 'failed\n'],
       ['call_e', 'cargo build', '/w', 'completed', 0, 50, 'done\n'], ['call_c', "echo 'it'\\''s'", '/w', 'completed', null, 50, 'it\'s\n']],
     'local_shell_call, shell_command, exec_command and container.exec are read, a word quoted where a shell needs it; another server\'s tool and update_plan are not');

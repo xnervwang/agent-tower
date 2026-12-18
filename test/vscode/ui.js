@@ -3492,7 +3492,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-order-held', { pointer: true, expect: 'The list, scrolled to show Nothing going on, the row under the pointer: it is highlighted, with its buttons in place of its time (a hover box may show beside it). Near the end of UNGROUPED, Quiet for three weeks shows the time now at its right, yet it is still in its old place under Claude Code, stopped, rather than at the top of the rows without a stripe. The first rows of UNGROUPED may be scrolled out of view.' },
       sidebarBox());
     /* A conversation that opens or closes while the rows are held moves at once to the open rows or the closed ones:
-       held, its stripe would change where it stands. */
+       held, its stripe would change where it stands. The other rows stay where they are held, Quiet for three weeks
+       among them, whose new message would put it at the top of the rows without a stripe. */
+    const others = (u) => u.map((r) => r.title).filter((t) => t !== SLT.perm);
+    const heldOthers = (withNew || []).filter((t) => t !== SLT.perm);
     await slRowLoc(SLT.quiet).hover();
     otherWindow(['sl-other', 'sl-perm']);
     await patch('sl-perm', {});
@@ -3500,12 +3503,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return i >= 0 && isOpen(u[i]) && u.slice(0, i).every(isOpen) ? u : null; }, 10000, 300);
     check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the open rows at once',
       (openedHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
+    check(!!openedHeld && sameList(others(openedHeld), heldOthers), 'and the other rows keep the places they are held in',
+      { held: heldOthers, now: others(openedHeld || await ungrouped()) });
     otherWindow(['sl-other']);
     await patch('sl-perm', {});
     const shutHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
       return i >= 0 && !isOpen(u[i]) && !u.slice(i).some(isOpen) ? u : null; }, 10000, 300);
     check(!!shutHeld, 'and closed there again, it moves back down among the closed rows at once, the pointer still on the list',
       (shutHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
+    check(!!shutHeld && sameList(others(shutHeld), heldOthers), 'with the other rows still where they are held',
+      { held: heldOthers, now: others(shutHeld || await ungrouped()) });
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());
@@ -6890,29 +6897,63 @@ exports.handle = (method, p, fake) => {
       const b = await sidebarBox().boundingBox().catch(() => null);
       if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
     };
-    /* Scrolls the log of page `f` until its folded line whose words include `words` is in the middle of the log's view:
-       true then, else what was found of the line and its ancestors up to the log. */
+    /* Scrolls the log of page `f` so that its folded line whose words include `words` is at the top of the part of the
+       log that shows, and reads { ok, line, view }: ok when the whole line is in that part. That part is from under the
+       pinned message and the band under it, when one shows, to the top of the message box's panel (#dock): the bottom
+       bar floats over the log's foot (chat.css #bottom), so a row scrolled under it is hidden there. */
     const cxScrollToAside = async (f, words) => {
       let last = null;
       for (let i = 0; i < 3; i++) {
         last = await f.evaluate(async (w) => {
           const log = document.getElementById('log');
+          const dock = document.getElementById('dock');
+          const pin = document.getElementById('pinned');
           /* The line itself: Codex's page draws a notice as one folded line and hides its summary. */
           const el = [...document.querySelectorAll('#log details.aside')].find((n) => n.textContent.includes(w));
-          if (!el || !log) return { found: !!el, log: !!log };
-          el.scrollIntoView({ block: 'center' });
+          if (!el || !log || !dock) return { found: !!el, log: !!log, dock: !!dock };
+          const view = () => {
+            const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
+            return { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
+          };
+          log.scrollTop += el.getBoundingClientRect().top - view().top - 4;
           await new Promise((r) => setTimeout(r, 400));
-          const x = el.getBoundingClientRect(), y = log.getBoundingClientRect();
-          if (x.height > 0 && x.top >= y.top + 40 && x.bottom <= y.bottom - 40) return true;
-          const up = [];
-          for (let n = el; n && n !== log; n = n.parentElement) { const c = getComputedStyle(n); up.push(`${n.tagName.toLowerCase()}.${[...n.classList].join('.')} ${c.display}/${c.visibility} h${Math.round(n.getBoundingClientRect().height)}`); }
-          return { rect: [Math.round(x.top), Math.round(x.height)], log: [Math.round(y.top), Math.round(y.height), log.scrollTop, log.scrollHeight], up };
+          const v = view();
+          const r = el.getBoundingClientRect();
+          return { ok: r.top >= v.top - 0.5 && r.bottom <= v.bottom + 0.5, line: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(v.top), Math.round(v.bottom)],
+            scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
         }, words).catch((e) => ({ error: String(e) }));
-        if (last === true) return true;
+        if (last && last.ok) return last;
         await sleep(500);
       }
       return last;
     };
+    /* Scrolls the log of page `f` so that its last innermost element whose words start with `words` (a row's head, such
+       as a turn's Edited a.txt) ends at the foot of the part of the log that shows, as cxScrollToAside reads it, and
+       reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is the log's (the
+       row's own, or the card's that holds it), no part of the bottom bar over it. */
+    const cxRowAtFoot = (f, words) => f.evaluate(async (w) => {
+      const log = document.getElementById('log');
+      const dock = document.getElementById('dock');
+      const pin = document.getElementById('pinned');
+      if (!log || !dock) return { log: !!log, dock: !!dock };
+      const view = () => {
+        const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
+        return { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
+      };
+      const shown = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
+      const rows = [...log.querySelectorAll('*')].filter((n) => shown(n) && (n.textContent || '').replace(/\s+/g, ' ').trim().startsWith(w));
+      /* The innermost such element: the row's head, not the reply round it. */
+      const el = rows.filter((n) => !rows.some((m) => m !== n && n.contains(m))).pop();
+      if (!el) return { found: false };
+      log.scrollTop += el.getBoundingClientRect().bottom - (view().bottom - 8);
+      await new Promise((r) => setTimeout(r, 400));
+      const v = view();
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint((r.left + Math.min(r.right, r.left + 80)) / 2, (r.top + r.bottom) / 2);
+      const own = !!hit && log.contains(hit) && !hit.closest('#bottom');
+      return { ok: r.bottom <= v.bottom + 0.5 && r.top >= v.top - 0.5 && own, row: [Math.round(r.top), Math.round(r.bottom)], words: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
+        view: [Math.round(v.top), Math.round(v.bottom)], at: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
+    }, words).catch((e) => ({ error: String(e) }));
     const dialogPress = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${escapeRe(label)}$`) }).first().click({ timeout: 10000 });
     const dialogWith = (text, ms = 15000) => until(async () => { const d = await dialog(); return d && d.text.includes(text) ? d : null; }, ms, 250);
     const wakeupFile = (id, suffix = wakeups.SUFFIX) => path.join(WAKEUPS, `${id}${suffix}`);
@@ -6955,7 +6996,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the blue Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the white Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -6964,10 +7005,13 @@ exports.handle = (method, p, fake) => {
       const rowsBefore = (await cxRows()).filter((r) => r.s === 'codex').map((r) => r.id);
       await exec('agentTower.chat.openCodexSidebar');
       const f = await cxPage('side');
-      const fresh = f && await f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
+      const readFresh = () => f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
         text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
-      /* Codex's new chat page: its words, or the project's recent sessions where it has some. */
-      check(!!fresh && fresh.agent === 'Codex' && !fresh.messages && (fresh.text.includes(NEW_PAGE) || fresh.text.includes('Recent sessions')),
+      /* Codex's new chat page: its words, or the project's recent sessions where it has some, which come once the session
+         list has read the project's conversations (a home with thousands of them takes some seconds). */
+      const newPage = (x) => !!x && x.agent === 'Codex' && !x.messages && (x.text.includes(NEW_PAGE) || x.text.includes('Recent sessions'));
+      const fresh = f && (await until(async () => { const x = await readFresh(); return newPage(x) ? x : null; }, 20000, 300) || await readFresh());
+      check(newPage(fresh),
         'with New Conversation starting OpenCode, Open Codex Sidebar shows a new Codex conversation\'s page in the chat sidebar, with no message', fresh);
       if (!f) return;
       const standby = await f.evaluate(() => document.body.dataset.conversation || '');
@@ -6989,7 +7033,7 @@ exports.handle = (method, p, fake) => {
       const readThere = id && await cxRowWait(id, (r) => !r.unread && !r.envelope, 6000);
       check(!!readThere, 'and its reply, shown in the chat sidebar the message was sent from, is read: no envelope on its row', readThere || await cxRow(id));
       check(!!listed && !(await cxRows()).some((r) => r.id === standby), 'and the session list now has its row, and none for the page it took over', { listed, standby });
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the blue Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation: the message Reply from the sidebar at the top of its log (kept there while the log scrolls) and, under it, the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 
@@ -7045,7 +7089,7 @@ exports.handle = (method, p, fake) => {
       await cxRest();
       const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };
       check(!shown.away.length && !shown.hover, 'the ARCHIVED SESSIONS band and the archived row are in view for the picture, with no hover box over the list', shown);
-      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
+      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the white Codex logo.' }, sidebarBox());
     });
 
     await step('cx-quiet-reply', async () => {
@@ -7068,7 +7112,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (blue Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (white Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7089,7 +7133,7 @@ exports.handle = (method, p, fake) => {
       const shown = { away: await slOutOfView([], QUIET), hover: await slHoverUp(),
         cut: await sl.evaluate((ts) => [...document.querySelectorAll('.sl-row .sl-title')].filter((t) => ts.includes(t.textContent) && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent), QUIET).catch((e) => [String(e)]) };
       check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is about are in view, their titles whole, with no hover box over the list', shown);
-      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the blue Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the white Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
       if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     });
 
@@ -7127,9 +7171,35 @@ exports.handle = (method, p, fake) => {
       f = await cxPage('editor', id);
       const after = f && await f.evaluate((t) => { const c = document.querySelector(`[aria-label="${t}"]`); const w = document.querySelector('#log .wake-badge');
         return { card: !!c && !!c.offsetParent, badge: w ? w.textContent.trim() : '' }; }, NUDGE);
-      check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still above the message box', after);
+      check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still in the message box\'s place', after);
       await f.evaluate(() => { const b = document.querySelector('#log .wake-badge'); const m = b && (b.closest('.msg') || b); if (m) m.scrollIntoView({ block: 'center' }); }).catch(() => {});
-      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. Above the message box, the card ${NUDGE} with Keep manual approvals and Approve for me, still there after the wake-up.` },
+      /* The rail on the right of the log beside the suggestion, which takes the message box's place as Codex's card does
+         (its composer draws the card instead of the box): rail-over.js counts the card as a request there, so the rail
+         stands over the bar with each of its buttons whole, or where it has no room there is hidden (rail-by), as over
+         a request in the box's place on every agent's page; never half behind Work locally and the card. Each of the
+         card's buttons has the point in its middle to itself. */
+      const railBeside = () => f.evaluate((t) => {
+        const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        const named = (e) => (e ? `${e.tagName.toLowerCase()}${[...e.classList].map((c) => `.${c}`).join('')}` : null);
+        const middle = (e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          return { what: e.id || (e.textContent || '').trim().slice(0, 30), top: Math.round(r.top), bottom: Math.round(r.bottom), own: !!at && (at === e || e.contains(at)), at: named(at) }; };
+        const rail = document.getElementById('rail');
+        const card = document.querySelector(`[aria-label="${t}"]`);
+        const bar = document.getElementById('bottom');
+        const form = document.getElementById('composer');
+        if (!rail || !shown(card)) return { rail: !!rail, card: shown(card) };
+        const railOn = shown(rail);
+        const buttons = railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shown).map(middle) : [];
+        const answers = [...card.querySelectorAll('button, a[href]')].filter(shown).map(middle);
+        const railBy = rail.classList.contains('rail-by');
+        return { card: true, railOn, railBy, barBy: !!bar && bar.classList.contains('rail-by'), buttons, answers, covered: [...buttons, ...answers].filter((x) => !x.own),
+          railBottom: railOn ? Math.round(rail.getBoundingClientRect().bottom) : null, barTop: bar ? Math.round(bar.getBoundingClientRect().top) : null, box: !!form && shown(form) };
+      }, NUDGE).catch((e) => ({ error: String(e) }));
+      const clear = (r) => !!r && r.card && r.answers.length > 0 && !r.covered.length && (r.railOn ? r.buttons.length > 0 : r.railBy);
+      const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
+      check(clear(beside), 'with the suggestion in the message box\'s place, each of its buttons has the point in its middle to itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
+      check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
     });
@@ -7171,9 +7241,11 @@ exports.handle = (method, p, fake) => {
         const f = await cxPage('editor', id);
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
+        const foot = f ? await cxRowAtFoot(f, 'Edited a.txt') : null;
+        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle the log\'s and not the bottom bar\'s', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
-        if (placed !== true) note(`cx-notice-batch: the notice line could not be scrolled into the middle of the log for the picture: ${JSON.stringify(placed)}`);
-        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled to one line in small grey words: Agent Tower notice: 2 commands this conversation left running detached are no longer running. Under it Codex's reply to the notice (Thought, ${REPLIED}, Edited a.txt); above it the end of the turn before, its plan card under the pinned message Start the build watch. Only one such notice line.` },
+        check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, its Edited a.txt among it, is scrolled under the bottom bar's fading top and the bar, which stand over the log's foot. Only one such notice line.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
         left.forEach(stop);
@@ -7281,8 +7353,14 @@ exports.handle = (method, p, fake) => {
       if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the envelope', await cxRow(id))) return;
       const before = told.label;
       /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
-         threads written to its file, this one with its latest reply now. */
+         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own,
+         which the engine compares before it gives a window the listing it made last instead of reading Codex again
+         (src/engines/codex/index.js QUIET_LIST_MS): where Codex's home has its name index, session_index.jsonl, as a
+         corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Left as it was, the
+         listing made before the reload, when the stand-in did not list this conversation, would be given again. */
       writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
+      const nameIndex = path.join(CODEX_HOME, 'session_index.jsonl');
+      if (fs.existsSync(nameIndex)) fs.appendFileSync(nameIndex, `${JSON.stringify({ id, thread_name: name, updated_at: new Date().toISOString() })}\n`);
       const records = () => {
         const ws = path.join(profile.user, 'User', 'workspaceStorage');
         return (fs.existsSync(ws) ? fs.readdirSync(ws) : []).map((d) => path.join(ws, d, 'xnervwang.agent-tower', 'chat-tabs.json')).filter((f) => fs.existsSync(f));
@@ -7307,6 +7385,7 @@ exports.handle = (method, p, fake) => {
       fs.renameSync(`${file}.tmp`, file);
       await sleep(1000);
       if (!check(holds(file), 'set up: the record is back as it was, with the tab VS Code will not bring back', fs.readFileSync(file, 'utf8'))) return;
+      const logAt = cxRequests().length;
       await cxReload();
       const pages = () => chatTest('return t.chatPages();').catch(() => []);
       const labels = [];
@@ -7320,6 +7399,12 @@ exports.handle = (method, p, fake) => {
       await showSessions('agentTower.sessions');
       const row = await cxRowWait(id, (r) => r.unread && r.envelope, 20000);
       check(!!row, 'its row in the session list is still unread, with the envelope', await cxRow(id));
+      if (!row) {
+        /* What tells a listing given again from one that was read afresh: the rows on the list's page, and whether the
+           stand-in was asked for the window's folder since the reload. */
+        const lists = cxRequests().slice(logAt).filter((r) => r.method === 'thread/list').map((r) => (r.params && r.params.cwd ? 'folder' : 'other'));
+        note(`cx-dropped-envelope: the list's rows: ${JSON.stringify(await cxRows())}; thread/list since the reload: ${lists.filter((x) => x === 'folder').length} for the window's folder, ${lists.filter((x) => x === 'other').length} others`);
+      }
       await look('cx-dropped-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and behind it a tab titled ${before}, with the envelope after its title, that Agent Tower opened again.` });
       await page.locator('.tabs-container .tab', { hasText: name }).first().click();
       const clicked = await until(async () => { const x = await cxTab(id); return x && x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);

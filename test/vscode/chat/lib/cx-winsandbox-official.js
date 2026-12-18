@@ -6,7 +6,7 @@
 /*
  * Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's Codex page, for test/vscode/chat/run.js
  * (step cx-winsandbox-official), on Windows only: elsewhere Codex has no such sandbox and the step notes that it is
- * skipped. Both run Codex's own codex (the one the openai.chatgpt extension ships, OFFICIAL; on Windows the guard of
+ * skipped. Both run Codex's own codex (the one the openai.chatgpt extension ships, official() below; on Windows the guard of
  * test/vscode/lib/codex-net-guard.js checks its config.toml before it starts and gives it the guard's proxy) against a
  * model stand-in on 127.0.0.1 that answers at once. A machine where the sandbox was never set up, as a test machine of
  * the pool is, has codex report it notConfigured.
@@ -24,7 +24,9 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+/* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
+   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+const { official } = require('./cx-compare');
 const MESSAGE = 'Sandbox check: explain what this folder holds';
 const CHANNEL = 'Codex sandbox check';
 const BANNER = 'Finish Windows setup to continue';
@@ -155,7 +157,7 @@ async function run(t) {
   try {
     // Codex's own page; where it cannot be looked at, Agent Tower's still is.
     official: try {
-      v = await instance('cx-winsandbox-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || OFFICIAL], tower: false, extra: { CODEX_HOME: offHome } });
+      v = await instance('cx-winsandbox-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || official()], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
         const got = [];
         for (const f of v.page.frames()) {

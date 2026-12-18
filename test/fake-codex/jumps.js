@@ -4,39 +4,42 @@
 
 'use strict';
 /*
- * The part of the stand-in app-server (test/fake-codex-app-server.js, FAKE_CODEX_EXTRA) for the window step that watches
- * a Codex page for parts that jump (test/vscode/chat/lib/cx-jumps.js), in the shapes of Codex 0.177.4.
+ * The stand-in app-server (test/fake-codex-app-server.js) loads this add-on through FAKE_CODEX_EXTRA to send messages
+ * in Codex 0.177.4 formats for the window step (test/vscode/chat/lib/cx-jumps.js) that watches for parts of a Codex
+ * page that move as the page updates.
  *
- * A turn whose message starts with WORD starts and stays in progress, and does what each line the step adds to the
- * file FAKE_CODEX_JUMPS names says, one line at a time, in order (the lines in the file when the turn starts are an
- * earlier turn's):
- *   think <id>            a thinking item, its summary in two parts, and its end
- *   stream <id> <n>       a reply item whose words come in as n deltas, 40ms apart, then its end
- *   cmd <id>              a command starts and runs; cmdend <id> ends it
+ * A turn whose message begins with WORD stays in progress and skips lines already in the file named by FAKE_CODEX_JUMPS
+ * because they belong to an earlier turn; as the step appends command lines, the turn carries out each new line in
+ * order, finishing one before it reads the next:
+ *   think <id>            a thinking item with a two-part summary, then completed
+ *   stream <id> <n>       a reply item streamed in n deltas, 40ms apart, then completed
+ *   cmd <id>              a command that starts and keeps running; cmdend <id> ends it
  *   slow <id> <ms>        a command that runs `ms` milliseconds and ends
  *   quick <id> <n> <ms>   n commands, one after the other, each running `ms` milliseconds
  *   exec <id>             a command run through Codex's unified exec, counted among the turn's terminals; execend <id>
+ *                         ends it
  *   approve <id>          a command that asks for approval, and runs once it is allowed; the next line waits for it
- *   ask <id>              a question of the model's (request_user_input); the next line waits for the answer
+ *   ask <id>              a question from the model (request_user_input); the next line waits for the answer
  *   agent <id>            a sub-agent spawned and working; agentdone <id> ends it
  *   keep <id>             a command through unified exec that runs on after the turn's end, listed by
  *                         thread/backgroundTerminals/list, as Codex runs a command the model stopped waiting on;
- *                         bgend <id> ends it, its item/completed naming the turn it started in
+ *                         bgend <id> ends it; its item/completed carries the turn it started in
  *   plan <n>              the plan, with step n in progress
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
- *                         app-server on a slow machine can, its message given back meanwhile
+ *                         app-server on a slow machine can, while turn/start itself is answered at once
  *   slowlist <ms>         the next thread/backgroundTerminals/list is answered `ms` milliseconds late, as on a slow
  *                         machine
  *   end                   the turn ends
- * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines. Each such turn, once it has
- * counted the lines already in the file, adds its id as a line to the file of the same name with ".started" after it,
- * so that the step writes the lines for the turn after that.
+ * turn/interrupt ends such a turn at once with status interrupted and stops reading its lines; a line already under
+ * way (a stream, say) still sends the rest of its messages. Each such turn, once it has counted the lines already in
+ * the file, adds its id as a line to the file of the same name with ".started" after it, so that the step writes the
+ * lines for the turn after that.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
- * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress,
- * its reply going on in deltas once the conversation is resumed. thread/turns/list pages them newest first as Codex
- * 0.177 does (test/fake-codex/longhist.js).
+ * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
+ * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages their turns as Codex 0.177
+ * does, newest first with sortDirection 'desc' and oldest first otherwise (test/fake-codex/longhist.js).
  */
 const fs = require('fs');
 
@@ -49,7 +52,7 @@ const THREADS = Object.freeze({
   RUNNING: '01a2b0b0-0000-7000-8000-000000000008',
 });
 
-/* Deterministic words: the n-th paragraph of a reply. */
+/* Fixed words for replies; para(seed, n) is a paragraph of n of them. */
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 function para(seed, n) {
   const out = [];
@@ -64,7 +67,8 @@ const userMsg = (id, text) => ({ type: 'userMessage', id, content: [{ type: 'tex
 const command = (id, title, status = 'completed') => ({ type: 'commandExecution', id, command: title, cwd: '/w', status, commandActions: [{ type: 'unknown', command: title }],
   aggregatedOutput: status === 'completed' ? 'ok\n' : null, exitCode: status === 'completed' ? 0 : null, durationMs: status === 'completed' ? 800 : null, processId: null, source: 'agent' });
 
-/* The turns of conversation `id`, oldest first, each with its place in the rollout. */
+/* Conversation `id`'s turns, oldest first; `place` is a turn's position in the rollout, which thread/turns/list uses
+   for paging. */
 function turnsOf(id) {
   const n = id === THREADS.SHORT ? 3 : id === THREADS.LONG ? 60 : id === THREADS.COMPACT ? 30 : id === THREADS.RUNNING ? 8 : 0;
   const out = [];
@@ -93,7 +97,8 @@ function threadOf(id, turns) {
     historyMode: 'paginated', turns };
 }
 
-/* A conversation's turns read: the running one goes on once it is resumed. */
+/* thread/resume, thread/read and thread/turns/list for the THREADS conversations; resuming RUNNING streams the rest of
+   its last reply. */
 const goingOn = new Set();
 function openThread(method, params, fake) {
   const id = params && params.threadId;
@@ -135,19 +140,19 @@ function openThread(method, params, fake) {
   return false;
 }
 
-/* The sub-agents spawned, by the line's id: { child, turnId, threadId }. */
+/* Sub-agents started by `agent <id>` lines. */
 const agents = new Map();
-/* The turns under way, by turn id: the function that stops reading their lines. */
 const live = new Map();
-/* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
+/* Commands from `keep <id>` lines, which run on after their turn. */
 const kept = new Map();
 /* How late the next turn to start says it started (slowstart), and how late the next list of background terminals is
    answered (slowlist), in milliseconds. */
 let startLag = 0;
 let listLag = 0;
-/* The stand-in's models with the names Codex lists its own by: a model's id written in capitals, as GPT-5.6-Sol for
-   gpt-5.6-sol, from which the page tells the name a conversation's model will have before the list comes
-   (chat/media/codex-chrome.js guessWidth). The stand-in's own list names them otherwise (GPT Test for gpt-test). */
+/* For model/list, MODELS uses the same display name pattern that Codex uses for its own models: the id with its parts
+   capitalized, as in GPT-5.6-Sol for gpt-5.6-sol. Before the model list arrives, guessWidth in
+   chat/media/codex-chrome.js uses that pattern to predict the model pill's display name from the conversation's model
+   id. For gpt-test, MODELS uses GPT-Test and the base list in test/fake-codex-app-server.js uses GPT Test. */
 const MODELS = Object.freeze([
   { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT-Test', isDefault: true, hidden: false, inputModalities: ['text', 'image'], defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: [{ reasoningEffort: 'low', description: 'Fast' }, { reasoningEffort: 'medium', description: '' }, { reasoningEffort: 'high', description: '' }] },

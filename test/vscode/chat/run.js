@@ -5560,8 +5560,9 @@ async function main() {
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
-       while Codex has not answered the reads of the folder's settings (lib/cx-modelstart.js). */
-    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, check, shot, until, sleep, frameWith });
+       while Codex has not answered the reads of the folder's settings; the chat sidebar's home page's model button for
+       such a model (lib/cx-modelstart.js). */
+    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
        whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
@@ -5801,6 +5802,16 @@ async function main() {
        page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
        stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
+       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
+       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
+       program (lib/claude-web-search-marks.js). */
+    if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
+       selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
+    if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
@@ -6129,7 +6140,8 @@ async function main() {
       if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
     } finally { if (cxList) await cxList.close().catch(() => {}); }
     /* The log of a conversation an older Codex wrote on Agent Tower's Codex page, read with OpenAI's codex program: its
-       replies apart, the commands between them, your message's first line and its fenced code (lib/corpus-cx-log.js). */
+       replies apart, the commands and file changes between them, your message's first line and its fenced code
+       (lib/corpus-cx-log.js). */
     if (!real && step('corpus-cx-log')) await require('./lib/corpus-cx-log').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));

@@ -106,8 +106,16 @@ async function openCodex(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
   const id = await until(async () => ((await ext('return api.test.chatPages();')) || []).find((x) => !before.has(x)) || null, 20000);
   const chat = id ? await frameWith(page, 'body[data-agent="Codex"] #input', 20000, id) : null;
-  /* The model pill names Codex's model once the page has the stand-in's list. */
-  if (chat) await until(() => chat.evaluate(() => !/Loading/.test(document.getElementById('model').textContent)), 15000);
+  /* The page as it stays once it has opened: the model button named for the stand-in's list, its loading bar (which
+     has no words) gone and the model's name drawn (codex-chrome.js paintModel); the row of buttons no longer held back
+     (body data-opening "tools", chat.js opened()); the placeholder's words drawn over the empty box (paintHint). */
+  if (chat) await until(() => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    const name = m ? m.querySelector('.model-name') : null;
+    const hint = document.querySelector('#input + .cx-input-hint');
+    return m && !m.dataset.cxModelState && m.getAttribute('aria-label') === 'Switch model or effort' && name && name.textContent.trim()
+      && !String(document.body.dataset.opening || '').split(' ').includes('tools') && hint && hint.textContent.trim() ? true : null;
+  }).catch(() => null), 20000);
   return { id, chat };
 }
 
@@ -288,6 +296,12 @@ async function menu(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, 1); return; }
 
+  /* Read with the menu shut once the page has given the log its room under the bottom bar for the bar as it is now
+     (chat.js floatH: the bar's offsetHeight as the log's padding), which it does a moment after the bar changes. */
+  await until(() => chat.evaluate(() => {
+    const log = document.getElementById('log'), bar = document.getElementById('bottom');
+    return log && bar && log.style.paddingBottom === `${bar.offsetHeight}px` ? true : null;
+  }).catch(() => null), 10000);
   const shut = await chat.evaluate(readFloat, 'menu');
   const all = await slash(t, chat, '');
   if (all) checkFloat(check, shut, await chat.evaluate(readFloat, 'menu'), { name: 'the "/" menu', gap: 7, left: true });
@@ -420,7 +434,7 @@ async function modelRing(t, chat) {
   }), 5000);
   check(!!ring && ring.style !== 'none' && ring.width >= ring.two - 0.01 && (ring.inside || !ring.clip),
     'the model button under the message box, given the keyboard\'s focus, shows a focus ring 2px wide that the pill around it does not hide', ring);
-  await t.shot('cx-composer-model-ring', { features: ['codex model focus ring'], part: EDITOR,
+  await t.shot('cx-composer-model-ring', { features: ['codex-model-focus-ring'], part: EDITOR,
     expect: 'A new Codex conversation\'s message box; under it the model button ("GPT Test" or the model\'s name with its effort) has a 2px ring in the theme\'s focus colour around its rounded box, fully visible, inside the row of buttons.' });
   await chat.evaluate(() => { const m = document.getElementById('model'); if (m) m.blur(); });
 }

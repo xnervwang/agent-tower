@@ -122,6 +122,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
+const { webSearchOf, replayedAccount } = require('./web-search-hits');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
@@ -887,6 +888,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
+  /* The input of each WebSearch call, by its id, for what its result says (web-search-hits.js webSearchOf()). */
+  const searchInputs = new Map();
   /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
      ended }; and those whose result named their task, by the task's id. */
   const taskCalls = new Map();
@@ -1129,6 +1132,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));
+          if (b.name === 'WebSearch') searchInputs.set(String(b.id), input);
           if (TASK_TOOLS[b.name]) {
             const command = typeof input.command === 'string' ? input.command : '';
             taskCalls.set(String(b.id), { kind: TASK_TOOLS[b.name], title: label(typeof input.description === 'string' && input.description.trim() ? input.description : command),
@@ -1172,6 +1176,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (why) Object.assign(ev, why);
         /* A call that ran with input other than its own, failed or not, as while it ran (mapper.js). */
         if (entry && entry.input_changed === true) ev.inputChanged = true;
+        /* What a WebSearch's result says beyond its words, as while it ran (mapper.js), from its account as the Claude Code
+           panel reads it from the transcript (web-search-hits.js replayedAccount()). */
+        const web = tools.get(id) === 'WebSearch'
+          ? webSearchOf({ text: ev.content, meta: single ? replayedAccount(r) : null, input: searchInputs.get(id), entries: entry, isError: ev.isError })
+          : null;
+        if (web && web.failed) ev.failed = true;
         /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
            account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
            says it may have been rewritten. */
@@ -1185,9 +1195,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The lines a Read gave, as while it ran (read-lines.js). */
         const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
-        /* What a Grep or a Glob found, as while it ran (search-count.js). */
-        const search = searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
+        /* What a Grep or a Glob found, as while it ran (search-count.js), and the pages a WebSearch found, with the query
+           its first line names. */
+        const search = web ? web.search : searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
+        if (web && web.query) ev.display = { ...ev.display, query: web.query };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
         const ask = asks.get(id);
@@ -1346,8 +1358,10 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 async function subagentEvents(file, priced, seen = () => {}) {
   const out = [];
   let lastAt = 0;
-  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
+  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()), and the input of each
+     WebSearch call (webSearchOf()). */
   const tools = new Map();
+  const searchInputs = new Map();
   for (const r of await subagentRecords(file)) {
     const at = timeOf(r) || lastAt;
     lastAt = at;
@@ -1364,6 +1378,7 @@ async function subagentEvents(file, priced, seen = () => {}) {
         else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
+          if (b.name === 'WebSearch') searchInputs.set(String(b.id), b.input && typeof b.input === 'object' ? b.input : {});
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at, ...reply });
         }
       }
@@ -1375,7 +1390,12 @@ async function subagentEvents(file, priced, seen = () => {}) {
         if (patch) ev.display = { patch };
         const lines = readLinesOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
-        const search = searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
+        /* A WebSearch's, as the conversation's own (webSearchOf()), but for the query its first line names, which the
+           Claude Code panel reads only of the conversation's own calls. */
+        const web = tools.get(ev.id) === 'WebSearch' ? webSearchOf({ text: ev.content, meta: results.length === 1 ? replayedAccount(r) : null,
+          input: searchInputs.get(ev.id), entries: results.length === 1 ? transcriptResultMeta(r) : null, own: false, isError: ev.isError }) : null;
+        if (web && web.failed) ev.failed = true;
+        const search = web ? web.search : searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
         out.push(ev);
       }

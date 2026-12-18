@@ -84,7 +84,8 @@ function standsOut(a, b) {
 }
 
 /* In the page: the Goal achieved line under the reply, the row of buttons it sits in, the line's colours, whether its
-   rule is drawn, and the background they are drawn on (the first visible fill of the line or of an element it is in). */
+   rule is drawn, and the background its words and rule are drawn on (the first visible fill of the line or of an
+   element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');
   if (!line) return { there: false };
@@ -199,12 +200,12 @@ async function run(t) {
       'Goal achieved stands out from the background it is drawn on, with no rule before it', a);
     for (const [w, x] of [[541, a], [262, at[262]]]) {
       check(x.there && x.top >= x.lastBottom - 0.5 && near(x.left, x.rowLeft) && !x.cut,
-        `${w}px: it is on a line of its own under the reply's row of buttons and time, from the row's start, whole`, x);
+        `${w}px: Goal achieved is on a line of its own under the reply's row of buttons and time, from the row's start, whole`, x);
     }
     await chat.evaluate(widen, 262);
     await page.mouse.move(2, 450);
     await shot('cxg2-1-achieved-262', { features: ['codex goal rail'], part: EDITOR,
-      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is one line with its small grey buttons (copy, bookmark, …) at the left and the time and figures in small grey type after them, and under that line, on a line of its own starting where the buttons start, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right, with no rule before it.' });
+      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is one line with its small grey buttons (copy, bookmark, …) at the left and the time and figures in small grey type after them, and under it, on a line of its own that starts where the buttons do, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right, with no rule before it.' });
 
     /* ── a new goal takes it away ── */
     /* The achieved goal is cleared first, as Codex's panel does, so the new goal does not replace one. */

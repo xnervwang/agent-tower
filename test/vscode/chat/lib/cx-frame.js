@@ -16,6 +16,10 @@
  *                     too. On the stand-in app-server's "four" (test/fake-codex/approvals.js), whose reply says how each
  *                     of its four commands was answered, and which asks for each after the first only once the step
  *                     lets it (CC.letAsk), so that each comes after what the step checks before it
+ *   the suggestion    Codex's suggestion of Approve for me, which comes in the message box's place after the third
+ *                     request allowed by hand, takes the focus onto Approve for me as an approval does, but not from
+ *                     the Find in session bar's field, where Enter would choose it; waited for before the fourth request
+ *                     is let come, so that it comes while the keyboard is in that field on every system
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
  *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
@@ -41,15 +45,16 @@ const LONG_TITLE = ['Ask me which config to change before the release goes out, 
   'then list the settings each of them reads, which of those the release changes, and what a user who set one by hand',
   'sees once the new defaults are in, with the files to look at for each'].join(' ');
 
-/* In the page: where the keyboard is, the open request cards' commands and first answers, the box's placeholder and
-   whether a turn works. */
+/* In the page: where the keyboard is, the open request cards' commands and first answers, the box's placeholder,
+   whether a turn works and whether the suggestion of Approve for me shows in the dock. */
 function readPage() {
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const a = document.activeElement;
   const card = a && typeof a.closest === 'function' ? a.closest('.permission') : null;
   const bar = document.getElementById('claudeFind');
   const stop = document.getElementById('stop');
-  return { has: document.hasFocus(), placeholder: document.getElementById('input').placeholder, value: document.getElementById('input').value,
+  const nudge = document.querySelector('#dock .cx-nudge-card');
+  return { has: document.hasFocus(), suggest: !!nudge && nudge.getClientRects().length > 0, placeholder: document.getElementById('input').placeholder, value: document.getElementById('input').value,
     working: !!stop && !stop.hidden && stop.getClientRects().length > 0, log: t(document.getElementById('log')).slice(-400),
     focus: { box: a === document.getElementById('input'), answer: a && a.dataset ? a.dataset.decision || '' : '', text: t(a && a.tagName === 'BUTTON' ? a : null),
       card: card ? (/echo \d/.exec(t(card)) || [''])[0] : '', find: !!bar && !!a && bar.contains(a), tag: a ? a.tagName : '' },
@@ -66,6 +71,12 @@ function pressFirst(cmd) {
 /* In the page: resolves `n` animation frames later. */
 function frames(n) {
   return new Promise((resolve) => { let i = 0; const f = () => (++i >= n ? resolve(true) : requestAnimationFrame(f)); requestAnimationFrame(f); });
+}
+/* In the page: resolves once a task queued now has run, and so every task the page queued before it, such as the one in
+   which the suggestion of Approve for me, once drawn, takes the focus (media/codex-composer.js); then a frame and one
+   more task later, for a timer of the page's the browser holds back a few milliseconds. */
+function afterTask() {
+  return new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => setTimeout(() => resolve(true), 0)), 0));
 }
 /* In the page: the message sent from the box with the keyboard put on the log first, as after a click in the log, and
    whether the keyboard is on the log once it has gone. */
@@ -158,6 +169,16 @@ async function run(t) {
     const finding = await until(() => chat.evaluate(readPage).then((r) => (r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
     check(finding.focus.find, `${FIND_KEY} opens the page's Find in session bar with the keyboard in its field`, finding);
     await chat.evaluate(pressFirst, 'echo 3');
+    /* That is the third request allowed by hand, after which Codex's suggestion of Approve for me comes in the message
+       box's place (src/engines/codex/approvals.js NUDGE_AFTER). It is waited for before the next request is let come,
+       so that it comes while the keyboard is in the Find bar whichever of the two would reach the page first, and the
+       task in which it takes the focus once drawn has run: the keyboard stays in the field, where the Enter that ends
+       a search would otherwise choose Approve for me. */
+    const suggested = await until(() => chat.evaluate(readPage).then((r) => (r.suggest ? r : null)), 15000);
+    await chat.evaluate(afterTask);
+    const stayed = await chat.evaluate(readPage);
+    check(!!suggested && stayed.suggest && stayed.focus.find,
+      'Codex\'s suggestion of Approve for me comes after the third request allowed, while the keyboard is in the Find in session bar, and leaves it in its field', stayed);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 4' ? r : null)), 15000) || await chat.evaluate(readPage);
     await chat.evaluate(frames, ASK_FRAMES);

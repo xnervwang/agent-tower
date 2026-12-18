@@ -158,8 +158,8 @@ function readClear(where) {
   const message = document.getElementById('composer');
   const bottom = document.getElementById('bottom');
   return {
-    agent: document.body.dataset.agent || '', page: innerWidth, height: innerHeight, sb, scrolls: log.scrollHeight > log.clientHeight + 1, scrollTop: Math.round(log.scrollTop),
-    log: lb, column, rail: rb, railOn, railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railH: rail ? rail.offsetHeight : 0,
+    agent: document.body.dataset.agent || '', page: innerWidth, height: innerHeight, dpr: devicePixelRatio, sb, scrolls: log.scrollHeight > log.clientHeight + 1, scrollTop: Math.round(log.scrollTop),
+    log: lb, column, rail: rb, railOn, railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railH: rail ? r1(rail.getBoundingClientRect().height) : 0,
     midTop: mid ? r1(mid.getBoundingClientRect().top) : 0, railButtons, railCovered: railButtons.filter((b) => !b.own),
     bar: barAt ? { at: named(barAt), log: barAt === log } : null,
     card: cb, cardIn: card && card.parentElement ? card.parentElement.id : null, by: !!card && card.classList.contains('rail-by'),
@@ -197,14 +197,22 @@ async function run(t) {
   const navWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("conversationNavigation").globalValue;');
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
-  /* The window's size, read back as the page draws it: a viewport of `h` page pixels high (screen-px.js for a zoomed
-     window). */
-  const sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  /* The window `h` page pixels high, or with h null its own size again, its width and its scale kept (screen-px.js
+     sizer: a window drawn at another scale keeps it, which page.setViewportSize would take away). Each time the page's
+     height is read back: the window its own size again is as high as it was before it was made short. */
+  const size = await SP.sizer(page);
+  await size.back();
+  let tall = null;
   const heightTo = async (h) => {
-    const k = PX > 1 ? PX : 1;
-    await page.setViewportSize({ width: Math.round(sized[0] / k), height: Math.round(h / k) });
-    await until(async () => { const y = await page.evaluate(() => window.innerHeight); return SP.near(y, h, PX, 2) ? y : null; }, 5000, 100);
+    const was = await page.evaluate(() => [window.innerWidth, window.innerHeight, window.devicePixelRatio]);
+    if (h !== null && !tall) tall = was;
+    const got = h === null ? await size.back() : await size.to(null, h);
     await sleep(500);
+    const now = await page.evaluate(() => [window.innerWidth, window.innerHeight, window.devicePixelRatio]);
+    const want = h === null ? (tall ? tall[1] : now[1]) : h;
+    if (h === null) tall = null;
+    check(!!got && Math.abs(now[1] - want) <= 2 && Math.abs(now[0] - was[0]) <= 2 && now[2] === was[2],
+      `the window is brought ${h === null ? 'back to its own size' : `to ${h} pixels high`}, as wide as it was and drawn at its scale`, { want, was, now });
   };
   const readings = [];
   let reopen = null;
@@ -319,7 +327,7 @@ async function run(t) {
               await measure(ask, want, vw, true);
             }
             /* The window tall again with the request still waiting: the rail back over it. */
-            await heightTo(sized[1]);
+            await heightTo(null);
             short = false;
             const grown = await until(async () => { const x = await f.evaluate(readClear, 'end').catch(() => null); return x && x.railOn && x.card ? x : null; }, 5000, 250)
               || await f.evaluate(readClear, 'end').catch(() => null);
@@ -336,7 +344,7 @@ async function run(t) {
             check(!!answered && !answered.card && answered.railOn && !answered.railBy, `${kind}, ${ask}: in the short window, the request answered, the rail comes back`,
               answered && { card: answered.card, railOn: answered.railOn, railBy: answered.railBy, height: answered.height });
           } finally {
-            if (short) await heightTo(sized[1]);
+            if (short) await heightTo(null);
             short = false;
           }
         }
@@ -363,10 +371,11 @@ async function run(t) {
       return f && { id, f, close: () => call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");') };
     }, 'opencode', ['approval', 'question']);
     console.log(`  note  rail-clear readings ${JSON.stringify(readings.map((x) => ({ kind: x.kind, ask: x.ask, want: x.want, low: x.low, where: x.where,
-      page: x.r && x.r.page, height: x.r && x.r.height, sb: x.r && x.r.sb, railOn: x.r && x.r.railOn, railHidden: x.r && x.r.railHidden, railH: x.r && x.r.railH, midTop: x.r && x.r.midTop,
+      page: x.r && x.r.page, height: x.r && x.r.height, dpr: x.r && x.r.dpr, sb: x.r && x.r.sb, railOn: x.r && x.r.railOn, railHidden: x.r && x.r.railHidden, railH: x.r && x.r.railH, midTop: x.r && x.r.midTop,
       card: x.r && x.r.card, cardIn: x.r && x.r.cardIn, top: x.r && x.r.top, rail: x.r && x.r.rail, column: x.r && x.r.column, message: x.r && x.r.message, overlap: x.r && x.r.overlap, cut: x.r && x.r.cut, under: x.r && x.r.under })))}`);
   } finally {
-    if (short) await heightTo(sized[1]).catch(() => {});
+    if (short) await heightTo(null).catch(() => {});
+    await size.close();
     await layout(0).catch(() => {});
     await update('window', 'zoomLevel', zoomWas).catch(() => {});
     await setting('agentTower.chat.conversationNavigation', navWas === undefined ? null : navWas).catch(() => {});

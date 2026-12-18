@@ -118,7 +118,11 @@ function stopReasonOf(turn) {
 }
 
 const KIND_WORD = { add: 'Add', delete: 'Delete', update: 'Update' };
+/* What Codex writes after a moved file's hunks ("Moved to: <its new path>"), which is not a line of the patch. */
+const MOVED_NOTE = /\n+Moved to: [^\n]*\n?$/;
 
+/* The patch text of a fileChange item's `changes`, as Codex's apply_patch writes it. Codex gives an added file's diff
+   and a deleted file's diff as the file's text, without hunks: its lines are the lines added and the lines removed. */
 function patchTextOf(changes) {
   const out = ['*** Begin Patch'];
   for (const c of Array.isArray(changes) ? changes : []) {
@@ -126,10 +130,14 @@ function patchTextOf(changes) {
     const type = (c.kind && c.kind.type) || 'update';
     out.push(`*** ${KIND_WORD[type] || 'Update'} File: ${c.path}`);
     if (type === 'update' && c.kind.move_path) out.push(`*** Move to: ${c.kind.move_path}`);
-    const diff = String(c.diff || '');
+    let diff = String(c.diff || '');
+    if (type === 'update' && c.kind.move_path) diff = diff.replace(MOVED_NOTE, '\n');
+    const whole = (type === 'add' || type === 'delete') && !/^@@/m.test(diff);
     for (const line of diff.split('\n')) {
       if (/^(diff --git |index |--- |\+\+\+ )/.test(line)) continue;
-      if (type === 'add' && line && !/^[+@]/.test(line)) out.push(`+${line}`); else if (line !== '') out.push(line);
+      if (whole && line) out.push(`${type === 'add' ? '+' : '-'}${line}`);
+      else if (type === 'add' && line && !/^[+@]/.test(line)) out.push(`+${line}`);
+      else if (line !== '') out.push(line);
     }
   }
   out.push('*** End Patch');
@@ -626,7 +634,7 @@ function usageOf(tokenUsage) {
 
 /* The figures behind the context meter and the rollout's per-turn figures (src/engines/codex/page-info.js). */
 const page = require('./page-info');
-const olderCommands = require('./older-commands');
+const olderCalls = require('./older-calls');
 
 /* A Stop hook's prompt, which keeps Codex going: text for the model, marked as a hook's so the page can show it folded. */
 const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
@@ -896,12 +904,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
- * rollout has them, as a question answered live ends then. The commands an older Codex recorded only as the model's
- * calls (older-commands.js) come as the commands thread/read gives are drawn, each where it ran among the turn's
- * messages: before the message that came after it, and after the reasoning that came before it when the turn's
- * reasoning between each two messages is the rollout's, as thread/read gives it in order. Each of the model's messages
- * is a reply of its own (`replyId`, its item's id), as each was a message of its own, so that two in a row are drawn
- * apart.
+ * rollout has them, as a question answered live ends then. The commands and file changes an older Codex recorded only
+ * as the model's calls (older-calls.js) come as the commands and file changes thread/read gives are drawn, each where
+ * it ran among the turn's messages: before the message that came after it, and after the reasoning that came before it
+ * when the turn's reasoning between each two messages is the rollout's, as thread/read gives it in order. Such a file
+ * change gives its turn no turn/diff/updated row: that row's diff opens each file at the lines the change touched and
+ * its Undo puts back the changes Codex keeps of the turn, and an older Codex's patch gives neither the lines' numbers
+ * nor a change Codex keeps. Each of the model's messages is a reply of its own (`replyId`, its item's id), as each was
+ * a message of its own, so that two in a row are drawn apart.
  */
 function historyEvents(thread) {
   const out = [];
@@ -911,8 +921,8 @@ function historyEvents(thread) {
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
   const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
   const plans = turns.length ? items.planUpdatesOf(thread && thread.path) : new Map();
-  /* A fork's turns taken over from its source have their commands in the source's rollout, as their figures do. */
-  const older = turns.length ? new Map([...olderCommands.commandsOf(thread && thread.sourcePath), ...olderCommands.commandsOf(thread && thread.path)]) : new Map();
+  /* A fork's turns taken over from its source have their calls in the source's rollout, as their figures do. */
+  const older = turns.length ? new Map([...olderCalls.callsOf(thread && thread.sourcePath), ...olderCalls.callsOf(thread && thread.path)]) : new Map();
   const cwd = String((thread && thread.cwd) || '');
   const threadId = thread && thread.id;
   const ids = new Set(turns.map((t) => String(t.id || '')));
@@ -1069,8 +1079,8 @@ function historyEvents(thread) {
       nestedDone = true;
       for (const item of nestedItems) if (item && item.type !== 'userMessage') replay(item);
     };
-    /* The older commands: each before the message after it, and after the reasoning before it where the turn's
-       reasoning between each two messages is the rollout's. */
+    /* The older calls: each before the message after it, and after the reasoning before it where the turn's reasoning
+       between each two messages is the rollout's. */
     const shape = (list) => list.reduce((seg, i) => { if (i && i.type === 'agentMessage') seg.push(0); else if (i && i.type === 'reasoning') seg[seg.length - 1]++; return seg; }, [0]).join(',');
     const exact = pending.length > 0 && shape(own) === (olderOwn.segments || [0]).join(',');
     let said = 0;

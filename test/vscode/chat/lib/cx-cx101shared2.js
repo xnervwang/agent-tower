@@ -8,14 +8,13 @@
  * Claude Code page does, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the
  * stand-in app-server (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared2  a stopped turn's Interrupted fits on its line, its ring level with the word; a patch row's
- *                    change in one column in a box narrower than the side-by-side width, whatever it removes; your
- *                    long message folded with Show more over the right end of its last, faded line, taking no row of
- *                    its own, its words in the strong ink and its time at the start of its first line in a narrow tab;
- *                    and, for
- *                    the record, a read row's file name, a command row's box and a small table's width; a turn's
- *                    change card right under the reply's words, and the reply's Copy and the buttons after it under the
- *                    card, as Codex's page closes a turn
+ *   cx-cx101shared2  a stopped turn's Interrupted fits on its line, its ring level with the word; a patch row's change
+ *                    in one column in a box narrower than the side-by-side width (WIDE), whatever it removes; your long
+ *                    message folded with Show more drawn over the right end of its last, faded line, its words in the
+ *                    strong ink and its time at the start of its first line in a narrow tab; and, for the record, a
+ *                    read row's file name, a command row's box and a small table's width; a turn's change card right
+ *                    under the reply's words, and the reply's Copy and the buttons after it under the card, as Codex's
+ *                    own page closes a turn
  */
 const fs = require('fs');
 const os = require('os');
@@ -195,7 +194,7 @@ async function run(t) {
     ], Date.now()));
     const user = await until(async () => { const u = await chat.evaluate(readUser); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readUser);
     check(!!user && user.folded && !!user.more && user.more.position === 'absolute' && user.more.top < user.clipBottom && user.more.top + user.more.h > user.clipBottom,
-      'your long message is folded with Show more over the end of its last, faded line, taking no row of its own, as on a Claude Code page', user);
+      'your long message is folded, with Show more drawn over the end of its last, faded line and no extra row under it', user);
     check(!!user && user.ink === user.strong, "its text is in the strong ink of the panel's new look, as on a Claude Code page", user && { ink: user.ink, strong: user.strong });
     check(!!user && user.timeTop != null && user.firstTop != null && user.timeTop < user.firstBottom && user.timeBottom > user.firstTop,
       'in a tab about half the window wide its time is at the start of its first line, not on a line of its own', user);
@@ -207,7 +206,7 @@ async function run(t) {
     console.log(`  note  Codex read rows ${JSON.stringify(reads)}; command row ${JSON.stringify(shell)}; tables ${JSON.stringify(tables)}; message ${JSON.stringify(user)}`);
     await cx.pointerAway(chat);
     await shot('cxs2-3-long-message', { features: ['codex user message fold'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" at the right end of that faded line and the box ending just under it, not on an empty strip of its own; the time is at the start of the first line. Under it a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
+      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" at the right end of that faded line and the box ending just under it, with no empty strip below; the time is at the start of the first line. Under the message a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
 
     /* A turn that changed files: its card right under the reply's words, the reply's actions under the card. */
     const diff = ['diff --git a/budget.py b/budget.py', '--- a/budget.py', '+++ b/budget.py', '@@ -1 +1,2 @@', ' def total(rows):', '+    return round(sum(rows), 2)'].join('\n');
@@ -221,7 +220,7 @@ async function run(t) {
     await cx.pointerAway(chat);
     const card = await until(async () => { const c = await chat.evaluate(readCard); return c && c.acts && c.box ? c : null; }, 8000) || await chat.evaluate(readCard);
     check(!!card && card.inReply && card.beforeLine && !!card.meta && card.meta.top >= card.card.bottom - 0.5 && card.acts.top >= card.card.bottom - 0.5,
-      "a turn's change card is under the reply's words and the reply's time line, with Copy and the buttons after it on that line, under the card, as Codex's page closes a turn", card);
+      "a turn's change card sits right under the reply's words, and the reply's time line, with Copy and the other buttons on it, comes after the card, as on Codex's own page", card);
     check(!!card && !!card.words && card.box.top >= card.words.bottom + 0.5 && card.dot === 'none',
       "the card's box starts below the reply's words, with no dot of its own", card);
     const relReads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);

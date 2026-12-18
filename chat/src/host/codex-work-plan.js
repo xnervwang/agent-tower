@@ -29,11 +29,12 @@
  * trust and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
- * plugin.js otherCopies). A copy no installed extension keeps, and one of an extension Agent Tower replaces, installed
- * or not, has its registration taken out first (codex-strays.js). This copy is installed and loaded whatever is left;
- * while another copy is still loaded beside it, a conversation runs both copies' hooks, and the row above the plan says
- * so and names it. While Codex does not load this copy (the user stopped it, or the token mode) and loads another, the
- * plans are the other copy's: plansFrom() names its data folder in Codex's home
+ * plugin.js otherCopies). config.toml's entry for a copy that no installed extension keeps is removed first
+ * (codex-strays.js), and so is the entry for a copy of an extension Agent Tower replaces (src/old-extensions.js),
+ * whether or not that extension is still installed. This copy is installed and loaded whatever is left; while another
+ * copy is still loaded beside it, a conversation runs both copies' hooks, and the row above the plan (planNotice(),
+ * below) says so and names the other copy. While Codex loads another copy and not this one (because the user or the
+ * token mode stopped this one), the plans are the other copy's: plansFrom() names its data folder in Codex's home
  * (<home>/plugins/data/<plugin>-<marketplace>, src/engines/codex/plugin-names.js), which the window reads the plans
  * from and never writes in, and onDidChangePlansFrom fires when that changes.
  *
@@ -304,7 +305,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const hooksListed = new vscode.EventEmitter();
   subs.push(hooksListed);
   const hooksKey = () => review.map((h) => `${h && h.key}\u0000${h && h.currentHash}\u0000${h && h.trustStatus}`).sort().join('\n');
-  /* The other copies of the plugin Codex loaded at the last look, and whether it loaded this one too. */
+  /* What the last look found (besides(), below). */
   let others = [];
   let oursLoaded = true;
   let lastSaid = '';
@@ -346,7 +347,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) return null;
     return problems.others || problems.install || problems.python || problems.trust || null;
   }
-  /* The other copies' data folders the plans are read from while Codex loads them and not this one; empty otherwise. */
+  /* The other copies' data folders the plans are read from while Codex loads them and not this one. */
   function plansFrom() {
     if (oursLoaded || !others.length) return [];
     const home = codexHome || names.codexHomeIn(env);
@@ -408,8 +409,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { const st = fs.statSync(path.join(codexHome, 'config.toml')); return `${st.mtimeMs}:${st.size}`; } catch (_) { return 'none'; }
   };
 
-  /* Codex loads other copies of the plugin, `ids` (none: the row has nothing to say about them), and this one too when
-     `loaded`. */
+  /* Takes in what a look found, `ids` and `loaded` as for othersDetail(). */
   function besides(ids, loaded) {
     others = Array.isArray(ids) ? ids.slice() : [];
     oursLoaded = loaded !== false;
@@ -558,9 +558,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * earlier pass found is kept and nothing it went by has changed, that is taken up; otherwise Codex is looked at, and
    * what is found kept when no step failed and nothing it goes by changed while it was looked at.
    */
-  /* Codex's cache of the copies the extensions Agent Tower replaces installed, looked at from config.toml's text in
-     CODEX_HOME `at`, so that it goes once nothing runs it even while nothing here starts Codex (plugin-strays.js
-     dropOldCaches): on every pass, and on every tick, since a codex program started before may end only after a pass. */
+  /* The copies of the plugin that the extensions Agent Tower replaces installed are left in Codex's cache;
+     plugin-strays.js dropOldCaches removes their cache folders once no codex program can still run those copies,
+     reading the text of config.toml in CODEX_HOME `at`, so that this works even when nothing here starts Codex. It runs
+     on every pass, and on every tick, since a codex program started earlier may end only after a pass. */
   function lookAtOldCaches(at) {
     if (!at) return;
     require('../../../src/engines/codex/plugin-strays').dropOldCaches(at, null, { starts: cacheStarts }).catch(() => { /* again on the next look */ });
@@ -791,8 +792,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return false;
   }
 
-  /* Looks at Codex again whatever the last look found, and installs the plugin loaded. With no Python, where python.org
-     has a build for this machine, it first offers to download one. */
+  /* Looks at Codex again, whatever the last look found, and installs the plugin and has Codex load it. With no Python,
+     where python.org has a build for this machine, it first offers to download one. */
   async function installCommand() {
     if (restricted()) return false;
     await locate();

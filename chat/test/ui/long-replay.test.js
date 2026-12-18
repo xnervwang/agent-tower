@@ -205,7 +205,7 @@ test('chat.js makes a reset\'s rows with makeRows and takes the extension\'s mes
   assert.doesNotMatch(branch, /for \(const item of m\.items \|\| \[\]\) upsert\(item\)/, 'no loop that makes every row in one go');
   assert.match(branch, /makeRows\(m\.items \|\| \[\], \(\) => \{\n\s*log\.replaceChildren\(\);/, 'the rows shown go only once the new ones are made');
   assert.ok(branch.indexOf('log.replaceChildren();') > branch.indexOf('makeRows('), 'the log is not emptied before the rows are made');
-  for (const x of ['applyHead(m.head)', 'noteAsks();', 'holdRow(at, reading.offset)', 'showStaged(performance.now() + SLICE_MS);', 'scrollEnd();', 'drawnOnce = true;']) {
+  for (const x of ['applyHead(m.head)', 'noteAsks();', 'holdRow(at, reading.offset)', 'showLatest();', 'scrollEnd();', 'drawnOnce = true;']) {
     assert.ok(branch.indexOf(x) > branch.indexOf('makeRows('), `${x} comes after the rows are made`);
   }
   assert.match(PAGE, /window\.addEventListener\('message', \(e\) => gate\.put\(e\.data \|\| \{\}\)\);\n\s*function takeMessage\(m\) \{/, 'every message goes through the gate');

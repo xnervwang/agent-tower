@@ -29,8 +29,8 @@
  * time. `interval`, `lateInterval`, `slowInterval`, `shown`, `lateMax` and `max` are there for checks.
  *
  * A page draws a command's output as text, so a terminal's colour and cursor codes in it (ESC [ ... letter, ESC ] ...
- * BEL or ESC \, ESC ( B) would be boxes and bracket codes between the words: plainOutput(text) leaves them out, and an event
- * leaves them out too, holding back a code its wait got only the start of until the rest of it comes.
+ * BEL or ESC \, ESC ( B) would be boxes and bracket codes between the words: plainOutput(text) leaves them out, and so
+ * does each event, holding back a code cut off at the end of its wait until the rest comes (CODE_BEGUN).
  */
 const INTERVAL_MS = 50;
 const LATE_INTERVAL_MS = 1000;
@@ -40,7 +40,7 @@ const LATE_MAX = 1000000;
 const MAX = 4000000;
 
 const TERMINAL_CODES = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[ -\/]*[0-~]/g;
-/* The start of a code at the end of a piece, the rest of which is still to come. */
+/* A code cut off at the end of a piece. */
 const CODE_BEGUN = /\u001b(?:\[[0-9;?]*[ -\/]*|\][^\u0007\u001b]*\u001b?|[ -\/]+)?$/;
 const plainOutput = (text) => String(text).replace(TERMINAL_CODES, '');
 

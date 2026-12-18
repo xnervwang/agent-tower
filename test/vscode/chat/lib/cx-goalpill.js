@@ -10,15 +10,15 @@
  * pill: on pages 440 to 566 pixels wide every part is on one line where it fits once IDE context and the approval mode
  * show their icons alone, as the row gives up those words before it takes a line under it (media/codex-chrome.js
  * rowLayout), and where it does not, at widths the system's font decides, the row keeps +, /, the model's name, IDE
- * context, the approval mode and the send button, and a line under it
- * holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right
- * end; 786 pixels wide every part is on one line with every word; on one line the pill is at the end of its left part, right
- * before the information button, so that no part moves aside as it comes and goes; in the narrow box (262 to 393) the model's name has a line of
- * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
- * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
- * context ring has gone up to that line too, the pill has a line of its own over the model's line, at its right end, the
- * buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's; on
- * the line under a wider row the ring ends it, its right edge level with the send button's.
+ * context, the approval mode and the send button, and a line under it holds the information, Focus view and sound
+ * buttons at its left and the pill then the context ring at its right end; 786 pixels wide every part is on one line
+ * with every word; on one line the pill is at the end of its left part, right before the information button, so that no
+ * part moves aside as the pill comes and goes; in the narrow box (262 to 393) the model's name has a line of its own
+ * over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and 393
+ * pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
+ * context ring has gone up to that line too, the pill sits at the right end of a line of its own over the model's line,
+ * the buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line, its
+ * right edge is level with the send button's, and so is the ring's where the ring ends the line under a wider row.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
  * and its words from 393, except on a row on one line short of room for every word, where each shows its words whole
@@ -150,7 +150,8 @@ function placed(m) {
     && last.includes('send') && atEnd;
 }
 /* In the narrow box the pill's right edge within 3px of the send button's: the pill's round end a couple of pixels in
-   from the button's corner still reads as level. On the line under a wider row the ring ends the line, level so. */
+   from the button's corner still reads as level. On the line under a wider row the ring ends the line, held to the same
+   3px. */
 const pillLevel = (m) => !!m && (m.layout === 'row' || (m.layout === 'line'
   ? m.ringRight >= 0 && Math.abs(m.ringRight - m.sendRight) <= Math.max(3, m.px || 1)
   : m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(3, m.px || 1)));
@@ -229,7 +230,7 @@ async function run(t) {
         check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         if (m.layout !== 'row') {
-          check(pillLevel(m), `${w}px, ${word}: the right edge of what ends the pill's line (the pill, or the ring on the line under a wider row) is level with the send button's`,
+          check(pillLevel(m), `${w}px, ${word}: the right edge of the part that ends the pill's line is level with the send button's`,
             { pillRight: m.pillRight, ringRight: m.ringRight, sendRight: m.sendRight, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);

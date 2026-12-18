@@ -9,7 +9,7 @@
  * to the line's right end, if the line still has room for the whole pill. The row then keeps two lines, as Codex's
  * composer footer keeps its pill on a line with its other parts (media/composer-fit.js marks #tools data-map-up,
  * media/codex-chrome.css draws it). Where that line has no room for it, as in a side bar 262 pixels wide, the pill
- * keeps a line of its own over the model's line, so that the buttons' line stays at the box's foot. Claude Code and
+ * goes on a line of its own above the model's name, and the buttons stay on the bottom line. Claude Code and
  * OpenCode pages are not marked, and chat.css has no rule for the mark.
  *
  * The window step cx-goalpill checks the same row in a window at 262, 346 and 393 pixels.
@@ -53,7 +53,7 @@ test('the pill goes up only where the model\'s line has room for all of it', () 
      (about 182px). */
   assert.equal(F.mapFits(92, 289 - 142), true, '346px: room for the pill on the model\'s line');
   assert.equal(F.mapFits(92, 326 - 210), true, '393px: room for the pill on the model\'s line');
-  assert.equal(F.mapFits(92, 205 - 182), false, '262px: no room, the pill keeps its line under the buttons');
+  assert.equal(F.mapFits(92, 205 - 182), false, '262px: no room, the pill keeps a line of its own above the model\'s name');
   assert.equal(F.mapFits(92, 92), true, 'room to the pixel is room');
   assert.equal(F.mapFits(92, 91.5), false, 'half a pixel short is not');
   assert.equal(F.mapFits(0, 200), false, 'no pill shown, nothing goes up');

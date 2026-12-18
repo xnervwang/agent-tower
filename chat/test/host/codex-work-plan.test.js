@@ -6,9 +6,9 @@
 /*
  * The window's side of the work plan plugin in Codex (src/host/codex-work-plan.js), against stand-in engine methods that
  * keep a little state of what Codex holds: what a pass does, the trust dialog, the commands, the row above the plan,
- * and that while Codex loads the same plugin from another marketplace nothing is written and the row says why. The last
- * checks run the window's own opener against the stand-in app-server (test/fake-codex-app-server.js), with no real
- * Codex.
+ * and that while Codex loads the same plugin from another marketplace Agent Tower's copy is installed beside it and the
+ * row says both run. A few checks run the window's own opener (localOpener) against the stand-in app-server
+ * (test/fake-codex-app-server.js), with no real Codex.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -108,18 +108,18 @@ test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.
   await t.plan.start();
   await t.plan.whenIdle();
   const at = JSON.parse(fs.readFileSync(record, 'utf8')).at;
-  assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass writes down when it found nothing in config.toml naming it, and leaves the cache');
+  assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass records when it found no entry for Codex Plus\'s copy in config.toml, and leaves the cache');
   starts = [at - 1, at + 1];
   await t.plan.sync();
-  assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program started before that time runs');
+  assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program that started before that time is still running');
   starts = [at + 1];
   await t.plan.sync();
   for (let i = 0; i < 50 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.equal(fs.existsSync(path.join(t.codexHome, 'plugins', 'cache', 'codex-plus')), false, 'and removes it once every one running started after it');
+  assert.equal(fs.existsSync(path.join(t.codexHome, 'plugins', 'cache', 'codex-plus')), false, 'and removes it once every codex program running started after that time');
   t.plan.dispose();
 });
 
-test('a codex program that started before and ends after the pass: the next tick removes the cached copy, with no pass between', async () => {
+test('a codex program that started before and ends after the pass: the next timer tick removes the cached copy, with no pass between', async () => {
   let starts = [];
   const t = make({ cacheStarts: async () => starts, timing: { everyMs: 50 } });
   const cache = path.join(t.codexHome, 'plugins', 'cache', 'codex-plus');
@@ -133,7 +133,7 @@ test('a codex program that started before and ends after the pass: the next tick
   const opens = t.f.opens;
   starts = [2000];
   for (let i = 0; i < 100 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'a tick removes it once that program has ended, starting no Codex');
+  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'once that program has ended, a tick removes it without starting Codex');
   t.plan.dispose();
 });
 
@@ -167,12 +167,12 @@ test('while Codex loads the plugin from another marketplace, a pass installs and
     [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row names the other copy and says both copies\' hooks run');
   assert.deepEqual(t.plan.plansFrom(), [], 'the plans are this copy\'s');
   assert.equal(await t.control.state.handlers[COMMANDS.install](), true, 'Install goes ahead beside the other copy');
-  assert.equal(said(t, 'is not ready in Codex').length, 0, 'and does not say the plugin is not ready');
+  assert.equal(said(t, 'is not ready in Codex').length, 0, 'and no "not ready" message appears');
   t.f.st.others = [];
   touchConfig(t, '');
   await t.plan.sync();
   await t.plan.whenIdle();
-  assert.equal(t.plan.planNotice(), null, 'once Codex loads no other copy, the row has nothing to say');
+  assert.equal(t.plan.planNotice(), null, 'once Codex loads no other copy, the row is gone');
   t.plan.dispose();
 });
 
@@ -231,11 +231,11 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, said(t, 'work plan hook').length, (t.plan.planNotice() || {}).command],
     [0, 0, COMMANDS.trust], 'no dialog and no notification; the row above a Codex plan says the hooks wait');
   assert.deepEqual(['offerTrust', 'beforeConversation', 'asking'].filter((k) => k in t.plan), [], 'there is nothing a conversation that opens could ask with');
-  assert.equal(t.plan.trustAsk(), null, 'and the pages ask nothing before a turn');
+  assert.equal(t.plan.trustAsk(), null, 'and the window\'s Codex pages ask nothing before a turn');
   t.plan.dispose();
 });
 
-test('before a turn the pages ask to trust the hooks waiting for it, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
+test('before a turn the pages ask to trust the hooks waiting for trust, and the turn does not wait for the answer; only what the ask named is trusted, and a list that changed is asked about again', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
@@ -270,7 +270,7 @@ test('before a turn the pages ask to trust the hooks waiting for it, and the tur
   t.f.st.review = [HOOK(5)];
   await t.control.state.handlers[COMMANDS.install]();
   await t.plan.whenIdle();
-  assert.deepEqual([t.plan.planNotice().command, said(t, 'Trust the work plan hooks in Codex?').length], [COMMANDS.trust, 1], 'the Install command asks in its dialog; declined, the row offers it');
+  assert.deepEqual([t.plan.planNotice().command, said(t, 'Trust the work plan hooks in Codex?').length], [COMMANDS.trust, 1], 'the Install command asks in its dialog; declined, the row offers the Trust command');
   await t.plan.beforeTurn();
   assert.match((t.plan.trustAsk() || {}).detail || '', /^One work plan hook needs your trust/, 'a command\'s dialog left unanswered: the next turn has the pages ask');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the hooks'], ['listed in', 'Trust them']);
@@ -463,7 +463,7 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
   assert.deepEqual(r.methods, METHODS.slice().sort(), 'the engine gives these methods and no others');
   assert.deepEqual([r.before, r.after, r.st.others, r.st.home, r.hooks.review, r.install.skipped, fs.existsSync(path.join(home, 'marketplace'))],
     [0, 1, [OTHER_ID], codexHome, [], undefined, true],
-    'one app-server for the session; the copy Codex loads from another marketplace is named, the stopped one is not, and the install goes ahead beside it');
+    'one app-server for the session; the copy Codex loads from another marketplace is named, the stopped one is not, and the install goes ahead beside the one Codex loads');
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
 
@@ -558,7 +558,7 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   t.f.st.others = [];
   /* The watch compares config.toml with the file as it was at its first look, which happens a moment after start()
      returns, with nothing to tell when; a change made before that look is not a change to it. So the file is written
-     again, dated later each time, until a pass has looked again: any write after that look is one the watch sees.
+     again, dated later each time, until a pass has looked again: the watch sees every write made after its first look.
      The bound only ends a run that hangs. */
   const looks = () => t.f.names().filter((n) => n === 'pluginStatus').length;
   const first = looks();
@@ -568,7 +568,7 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
     await new Promise((r) => setTimeout(r, 50));
   }
   await t.plan.whenIdle();
-  assert.deepEqual([looks() > first, t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, a pass looks again at once and the row goes');
+  assert.deepEqual([looks() > first, t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, a pass runs again at once and the row disappears');
   t.plan.dispose();
 });
 
@@ -586,11 +586,11 @@ test('a change to config.toml made before the watch has taken its first look sti
     const first = t.f.names().filter((n) => n === 'pluginStatus').length;
     t.f.st.others = [];
     touchConfig(t, '', 5000);
-    /* Waits for the next look; the bound only ends a run that hangs. */
+    /* Waits for the next pass to look at Codex. */
     const end = Date.now() + 10000;
     while (t.f.names().filter((n) => n === 'pluginStatus').length === first && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
     await t.plan.whenIdle();
-    assert.equal(t.plan.planNotice(), null, 'the change before the watch looked is seen, and a pass looks again');
+    assert.equal(t.plan.planNotice(), null, 'the change made before the watch\'s first look still starts a pass, which clears the row');
     t.plan.dispose();
   } finally { fs.watchFile = realWatch; }
 });
@@ -660,7 +660,7 @@ test('when Codex\'s home changes while the trust dialog is open, nothing is trus
   t.plan.dispose();
 });
 
-test('when Codex\'s home changes while the pages ask, Trust them writes nothing there and the ask names the hooks of the new home', async () => {
+test('when Codex\'s home changes while the pages ask, Trust them writes nothing and the ask names the hooks of the new home', async () => {
   const t = make();
   t.f.st.review = [HOOK(0)];
   await t.plan.start();
@@ -700,7 +700,7 @@ test('"Work plan hooks" lists the hooks from the plugin, and says what run-event
     + 'one after another and sends their combined output to Codex.');
   assert.match(a.text, /If Agent Tower's setting for images in replies is on, they tell the model that the chat page shows images and how to link one\./);
   assert.match(a.text, /\nAfter compaction, they repeat the time-zone and reply-image notes that compaction dropped\.\n\nYou can also trust them in Codex: Settings > Hooks\.\n$/);
-  assert.equal(a.shown, 1, 'it is opened');
+  assert.equal(a.shown, 1, 'the document is opened');
   const b = await docOf([{ ...HOOK(0), command: 'python3 "/x/hooks/guard-work-plan.py" "/x/data"' }], true);
   assert.equal(/run-event\.py, which runs/.test(b.text), false, 'without a hook that calls run-event.py there is no note');
   assert.equal(b.shown, 1, 'the dialog\'s Show the hooks opens the same document');

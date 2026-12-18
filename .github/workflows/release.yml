@@ -91,9 +91,18 @@ jobs:
       - name: Install the page libraries
         run: npm ci --ignore-scripts
 
+      # The checks run with the public model endpoints blocked, as in check.yml; a block not in place fails the job
+      # before they run. Packing and the uploads after them reach the network as usual: the block is taken out first.
+      - name: Block the model endpoints
+        run: node test/netblock/block.js
+
       # The checks build/pack.sh runs before it packs.
       - name: node test/check.js
         run: node test/check.js
+
+      - name: Take the block out
+        if: always()
+        run: node test/netblock/block.js --remove
 
       # vsce packs what is in the checkout, so the chat page's bundle that build/pack.sh adds to its package
       # (build/pack-stage.js) is made into the checkout first.

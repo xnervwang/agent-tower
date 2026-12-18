@@ -219,22 +219,29 @@ const deepFreeze = (o) => {
 };
 /*
  * The file's text and what read() and state() make of it are kept per directory while the file has the same inode, size
- * and modification time: a window reads the table many times in a pass, and a write replaces the file (writeLocked), so
- * its inode changes. Only a file that parsed is kept. Every caller gets the same objects, so they are frozen.
+ * and modification time: a window reads the table many times in a pass (the session list asks for each row's
+ * supervisors), and a write replaces the file (writeLocked), so its inode changes. Only a file that parsed is kept, and
+ * no file at all, which is then checked with one stat a call rather than read again and its lock looked for: a window
+ * with no supervisors yet would otherwise try to read the file and look for its lock for each row. A file that turns
+ * up has a key again and is read.
  */
 const SNAPSHOTS_MAX = 50;
+const NO_FILE = 'none';
 const snapshots = new Map();
 function snapshot(dir) {
   let st = null;
-  try { st = fs.statSync(path.join(dir, FILE)); } catch (_) { st = null; }
-  const key = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : '';
-  const hit = key ? snapshots.get(dir) : null;
-  if (hit && hit.key === key) return hit;
+  try { st = fs.statSync(path.join(dir, FILE), { throwIfNoEntry: false }) || null; } catch (_) { st = null; }
+  const seen = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : NO_FILE;
+  const hit = snapshots.get(dir);
+  if (hit && hit.key === seen) return hit;
   const d = parse(dir);
+  /* What is kept: a file read under its key, or no file under NO_FILE; a file that came between the stat and the read is
+     not kept, and is read again by its key next time. */
+  const key = st ? (d ? seen : '') : d ? '' : NO_FILE;
   const table = deepFreeze(versioned(settle(entriesOf(d)), d));
   const out = { key, d: deepFreeze(d), table,
     state: deepFreeze({ table, leads: leadsOf.leadsOf(d), tickets: leadsOf.ticketsOf(d), former: withFormer(formerIn(d), table), version: d && d.version }) };
-  if (key && d) {
+  if (key) {
     if (snapshots.size >= SNAPSHOTS_MAX && !snapshots.has(dir)) snapshots.clear();
     snapshots.set(dir, out);
   } else snapshots.delete(dir);

@@ -8,9 +8,11 @@
  * since, for test/vscode/chat/run.js, against the stand-in app-server (test/fake-codex-app-server.js with
  * test/fake-codex/session-list.js) as the only Codex channel. As Codex does for such a conversation, the stand-in dates
  * its record a minute ago and gives none of its turns; its rollout says its last turn ended four days and two hours
- * ago. A new Codex conversation's empty page lists it under Recent sessions as 4d, the session list's row says 4d and
- * the row's hover has its Last active at that turn's end, as Codex's own panel dates the conversation days back, not a
- * minute ago (src/engines/codex/session-list.js readReplies). The channel setting goes back as it was and the tab closes.
+ * ago. The listing dates it at that turn's end, as Codex's own panel dates the conversation days back, not a minute ago
+ * (src/engines/codex/session-list.js readReplies). A new Codex conversation's empty page lists the folder's three newest
+ * conversations under Recent sessions, by that date: it lists this one as 4d, or, in a folder with three newer ones (a
+ * corpus home's), leaves it out for them. The session list's row says 4d and the row's hover has its Last active at
+ * that turn's end. The channel setting goes back as it was and the tab closes.
  */
 const fs = require('fs');
 const path = require('path');
@@ -59,7 +61,7 @@ function seed(dir, folder, ended, took) {
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith, folder, root } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith, folder, root } = t;
   const { setting } = require('./window').helpers(call);
   const real = fs.realpathSync.native(folder);
   const now = Math.floor(Date.now() / 1000);
@@ -77,22 +79,36 @@ async function run(t) {
       return now2.find((u) => u && !before.has(u)) || null;
     }, 30000) || '';
 
-    // RT1. The empty page's Recent sessions: the conversation's row ends with 4d, its hover the day its last turn ended.
+    // RT1. The listing the empty page ranks the folder's conversations by dates the conversation at its last turn's end,
+    // and Recent sessions, the three newest, places it by that date: its row ends with 4d, or, with three conversations
+    // of the folder newer than it, it is not among the rows and each row is newer.
     const empty = await frameWith(page, '#recent .recent-row', 30000);
     if (!check(!!empty, 'cx-rowtime: a new Codex conversation\'s empty page lists the folder\'s recent conversations')) return;
+    const dated = async () => {
+      const rows = await ext('return api.test.sessions();').catch(() => null);
+      const r = Array.isArray(rows) ? rows.find((x) => x && x.id === THREAD) : null;
+      return r ? { lastActiveAt: r.lastActiveAt, fromTurnEnd: Math.round((Number(r.lastActiveAt) - ended * 1000) / 1000) } : null;
+    };
+    const listing = await until(async () => { const d = await dated(); return d && Math.abs(d.fromTurnEnd) < 60 ? d : null; }, 20000) || await dated();
     const readRecent = () => empty.evaluate((title) => {
       const rows = [...document.querySelectorAll('#recent .recent-row')];
       const row = rows.find((r) => ((r.querySelector('.recent-title') || {}).textContent || '') === title);
       const meta = row && row.querySelector('.recent-meta');
       return { agent: document.body.dataset.agent || '', found: !!row, meta: meta ? meta.textContent : '', hover: meta ? meta.title || '' : '',
+        metas: rows.map((r) => (r.querySelector('.recent-meta') || {}).textContent || ''),
         rows: rows.map((r) => `${(r.querySelector('.recent-title') || {}).textContent || ''} | ${(r.querySelector('.recent-meta') || {}).textContent || ''}`) };
     }, TITLE);
-    const recent = await until(async () => { const r = await readRecent().catch(() => null); return r && r.found && r.meta === '4d' ? r : null; }, 20000) || await readRecent().catch(() => null);
-    check(!!recent && recent.agent === 'Codex' && recent.meta === '4d',
-      'cx-rowtime: under a new Codex page\'s Recent sessions a conversation Codex took in a minute ago, whose last turn ended four days ago, ends with 4d, as Codex\'s panel dates it', recent);
+    /* How long ago a row's time says, in days, as the page writes it (shared/page/kit.js age); a time it does not write
+       so counts as older than any. */
+    const UNIT = { m: 1 / 1440, h: 1 / 24, d: 1, mo: 30, y: 365 };
+    const daysOf = (meta) => { if (meta === 'now') return 0; const m = /^(\d+)(mo|m|h|d|y)$/.exec(String(meta).trim()); return m ? Number(m[1]) * UNIT[m[2]] : Infinity; };
+    const placed = (r) => !!r && r.agent === 'Codex' && (r.found ? r.meta === '4d' : r.metas.length >= 3 && r.metas.every((m) => daysOf(m) <= 4));
+    const recent = await until(async () => { const r = await readRecent().catch(() => null); return placed(r) ? r : null; }, 20000) || await readRecent().catch(() => null);
+    check(!!listing && Math.abs(listing.fromTurnEnd) < 60 && placed(recent),
+      'cx-rowtime: a conversation Codex took in a minute ago, whose last turn ended four days ago, is dated at that turn\'s end, and under a new Codex page\'s Recent sessions ends with 4d, as Codex\'s panel dates it, or is left out for three newer conversations of the folder', { listing, recent });
     await page.mouse.move(2, 450);
     await shot('cx-rowtime-1-recent', { features: ['codex row time'], part: EDITOR,
-      expect: `A new Codex conversation's empty chat tab: the Codex wordmark in the middle, and under Recent sessions a row "${TITLE}" ending with "4d" (not "1m" or "now"). The message box is at the bottom, empty.` });
+      expect: `A new Codex conversation's empty chat tab: the Codex wordmark in the middle, and under Recent sessions either a row "${TITLE}" ending with "4d" (not "1m" or "now"), or, in a folder with newer conversations, three rows of those, none of them "${TITLE}", each ending with a time of 4d or less. The message box is at the bottom, empty.` });
 
     // RT2. The session list's row says 4d, and its hover's Last active is the time the last turn ended.
     await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
