@@ -5920,6 +5920,10 @@ async function main() {
     /* What Codex's own page shows of a few of its switches, in a VS Code of its own with only that extension, for the
        comparison with Agent Tower's Codex pages (lib/cx-scope-official.js). */
     if (!real && step('cx-scope-official')) await require('./lib/cx-scope-official').run(corpusT);
+    /* Windows only: Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's, both on the codex of
+       Codex's extension (lib/cx-winsandbox-official.js). */
+    if (!real && step('cx-winsandbox-official')) await require('./lib/cx-winsandbox-official').run({ ...corpusT, page, call,
+      codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } });
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });

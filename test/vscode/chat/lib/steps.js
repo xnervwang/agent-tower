@@ -569,6 +569,7 @@ const NEEDS = {
   'corpus-empty-rows': ['corpus-windows'],
   'corpus-history': [],
   'cx-scope-official': [],
+  'cx-winsandbox-official': [],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
   'corpus-switch-shells': [],
