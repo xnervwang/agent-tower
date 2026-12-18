@@ -2498,8 +2498,8 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place, the request at the log's column where it
-       has no room there (rail-over.js, as on every agent's page). */
+       page stays over its message box with the approval in the box's place, and is hidden where it has no room there,
+       the request keeping its width (rail-over.js, claude-row-look.css, as on every agent's page). */
     const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
       if (railOver) railOver.request(entry);
