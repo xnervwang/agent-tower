@@ -696,7 +696,7 @@ test('the ring takes the latest window the usage events report while the model l
   assert.equal(vm.head(after).contextWindow, 448400, 'and a usage event does not replace it');
 });
 
-test('a Codex reply\'s figures name its model with only the openai. taken off, and a turn under a second says 0s, as Codex Plus writes them', () => {
+test('a Codex reply\'s figures name its model with only the openai. taken off, and a turn under a second says 0s', () => {
   const figs = (engine, id, ms) => {
     let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
     s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000, modelId: id, effort: 'high' }, 1000);

@@ -6,7 +6,7 @@
 /*
  * Tests for the line of text a reply says before its calls on a Claude Code or OpenCode page, drawn as the Claude Code
  * panel's new look draws such a remark: a grey dot at its time, its words where a call's are, on the line that joins the
- * calls; and the model with its effort after the time of each row of text, as Claude Code Plus writes them.
+ * calls; and the model with its effort after the time of each row of text.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -73,7 +73,7 @@ test("a row of text has the turn's model with its effort, the row right after th
   st = vm.reduceAll([...start, { type: 'text', delta: 'Checking', at: 1100 }, { type: 'text', delta: ' now.', at: 1150 }], vm.initialState(), 1200);
   assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'taken once');
   st = vm.reduceAll([...start, { type: 'reasoning', delta: 'Let me see.', at: 1050 }, { type: 'text', delta: 'Done.', at: 1100 }], vm.initialState(), 1200);
-  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'as Claude Code Plus writes it on each row of the panel');
+  assert.equal(st.items.find((it) => it.kind === 'text').rowModel, 'opus-5-5 medium', 'on each row');
   const oc = [{ type: 'ui.agent', engine: 'opencode' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0', effort: 'high' }];
   const said = vm.reduceAll([...oc, { type: 'text', delta: 'Reading it.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'text');
   const thought = vm.reduceAll([...oc, { type: 'reasoning', delta: 'Hm.', at: 1100 }], vm.initialState(), 1200).items.find((it) => it.kind === 'reasoning');

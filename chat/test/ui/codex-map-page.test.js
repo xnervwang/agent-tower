@@ -22,7 +22,7 @@ const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objecti
 
 test("the pill counts codex exec runs and timers after the other work, and ends with the goal's word", () => {
   assert.equal(C.mapSummary(map({ codexExec: [{}] })), '1 codex exec');
-  assert.equal(C.mapSummary(map({ codexExec: [{}, {}] })), '2 codex exec', 'as Codex Plus writes it');
+  assert.equal(C.mapSummary(map({ codexExec: [{}, {}] })), '2 codex exec', 'codex exec has no plural');
   assert.equal(C.mapSummary(map({ wakeups: [wake()] })), '1 timer');
   assert.equal(C.mapSummary(map({ goal: goal() })), 'goal');
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], background: [{}], codexExec: [{}], wakeups: [wake()], goal: goal({ status: 'paused' }) })),
@@ -63,7 +63,7 @@ test('the page draws the wake-up and goal sections only from their fields, with 
   assert.match(PAGE, /if \(wakes\.length\) body\.append\(mapSection\('map-wakeups', 'Wake-ups', wakes\.length, WAKE_NOTE, wakes\.map\(wakeupItem\)\)\);/);
   assert.match(PAGE, /if \(m\.goal && typeof m\.goal === 'object'\) body\.append\(mapSection\('map-goal', 'Goal', 1, GOAL_NOTE, \[goalItem\(m\.goal\)\]\)\);/);
   assert.ok(PAGE.indexOf("'map-work', 'Work left running'") < PAGE.indexOf("'map-wakeups', 'Wake-ups'")
-    && PAGE.indexOf("'map-wakeups', 'Wake-ups'") < PAGE.indexOf("'map-goal', 'Goal'"), "in Codex Plus's order: work, wake-ups, goal");
+    && PAGE.indexOf("'map-wakeups', 'Wake-ups'") < PAGE.indexOf("'map-goal', 'Goal'"), "in this order: work, wake-ups, goal");
   assert.match(PAGE, /const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done\. Click it to read the goal\.';/);
   assert.match(PAGE, /const WAKE_NOTE = 'Sent when the conversation is idle\. Click one to read its prompt\.';/);
   assert.match(PAGE, /foldCard\('wakeup', w\.paused \? 'idle' : 'timer'/, 'a wake-up that will be sent has the orange dot, a paused one the grey');
@@ -108,17 +108,17 @@ test("the new dots, the pill's two new colours and the opened card use the theme
 const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
 const CODEX_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
 
-test("a Codex conversation's sub-agents are drawn as Codex Plus draws them: SUB-AGENTS, an envelope while unread, no Stop, and a click opens one in a tab", () => {
+test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, no Stop, and a click opens one in a tab", () => {
   assert.match(PAGE, /const SUBS_LABEL = AGENT === 'Codex' \? 'Sub-agents' : 'Subagents';/);
   assert.match(PAGE, /mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)/);
   assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUB-AGENTS');
-  assert.match(PAGE, /const SUBS_NOTE = AGENT === 'Codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "Codex Plus's words");
+  assert.match(PAGE, /const SUBS_NOTE = AGENT === 'Codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "the section's note");
   assert.ok(CODEX_CARD.length > 0);
   assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(el\('span', 'map-env', \(agentMap && agentMap\.envelope\) \|\| '\\u\{1F4E9\}'\)\);/,
     'the envelope after the name, the one the panel sent for the theme');
   assert.match(CODEX_CARD, /e\.unseen \? UNSEEN_NOTE : ''/);
   assert.match(PAGE, /const UNSEEN_NOTE = 'Has a reply you have not read\.';/);
-  assert.doesNotMatch(CODEX_CARD, /withStop|stopButton/, 'no Stop: Codex Plus draws none');
+  assert.doesNotMatch(CODEX_CARD, /withStop|stopButton/, 'no Stop');
   assert.match(CODEX_CARD, /if \(e\.source\) \{\n\s+c\.dataset\.source = e\.source;\n\s+c\.dataset\.session = e\.id;\n\s+\} else if \(row\) c\.dataset\.item = row;/);
   assert.match(PAGE, /if \(card && card\.dataset\.session\) \{\n\s+bgEl\.open = false;\n\s+api\.postMessage\(\{ type: 'openConversation', sourceId: card\.dataset\.source \|\| '', sessionId: card\.dataset\.session \}\);/,
     'a click closes the map and opens the sub-agent in a tab');
@@ -126,7 +126,7 @@ test("a Codex conversation's sub-agents are drawn as Codex Plus draws them: SUB-
   assert.match(CSS, /\.map-env \{\n\s+flex-shrink: 0;\n\s+line-height: 1;/);
 });
 
-test('a Codex conversation\'s map as Codex Plus has it: its words, its red dot, its colours and corners, its hovers, its cards', () => {
+test('a Codex conversation\'s map: its words, its red dot, its colours and corners, its hovers, its cards', () => {
   const map = (x) => ({ type: 'agentMap', shown: true, me: { dot: 'working' }, background: [], detached: [], runs: [], subagents: [], ...x });
   assert.equal(C.mapDot(map({ me: { dot: 'waiting' }, wakeups: [{ paused: false }] }), 0, 0, 'Codex'), 'timer', 'not red while only the conversation waits');
   assert.equal(C.mapDot(map({ subagents: [{ dot: 'waiting' }] }), 0, 0, 'Codex'), 'waiting', 'red while a sub-agent\'s card waits');
@@ -141,7 +141,7 @@ test('a Codex conversation\'s map as Codex Plus has it: its words, its red dot, 
   assert.match(rule('body[data-agent="Codex"] :is(.map-card, .map-act, .map-close)'), /border-radius: 4px;/);
   assert.match(rule('body[data-agent="Codex"] .map-full-wrap'), /margin: 6px 0 2px;\n\s*padding-left: 14px;/);
   assert.match(rule('body[data-agent="Codex"] .map-full-wrap > .map-full'), /margin: 0;\n\s*border-radius: 4px;/);
-  assert.match(PAGE, /const hoverOn = \(node, text\) => \{ if \(CT\) CT\.pillTip\(node, text \|\| ''\); else node\.title = text \|\| ''; \};/, 'cards and headings hover with Codex Plus\'s own box');
+  assert.match(PAGE, /const hoverOn = \(node, text\) => \{ if \(CT\) CT\.pillTip\(node, text \|\| ''\); else node\.title = text \|\| ''; \};/, 'cards and headings hover with the page\'s own box');
   assert.match(PAGE, /if \(note\) hoverOn\(hd, note\);/);
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) shut\.title = 'Close';/, 'no hover on Close');
   assert.match(PAGE, /if \(AGENT !== 'Codex'\) b\.title = ACT_TIPS\[a\];/, 'nor on Remove, Pause, Resume and Clear');

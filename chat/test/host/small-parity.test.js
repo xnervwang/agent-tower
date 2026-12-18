@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Small things made as Claude Code and Claude Code Plus have them: Claude Code Plus's reopenDroppedTabs carried over;
+ * Small things: Claude Code Plus's reopenDroppedTabs carried over;
  * Rename and Mark as Unread not in a link's context menu; the day lines hidden with the times; Toggle Focus View in
  * the sidebar too.
  */
