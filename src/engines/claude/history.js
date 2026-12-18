@@ -125,7 +125,7 @@ const { searchCountOf } = require('./search-count');
 const { webSearchOf, replayedAccount } = require('./web-search-hits');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
-const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, addedFilesOf, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
@@ -250,8 +250,14 @@ function documentsOf(rec) {
   return documentAttachmentsOf(shownContentOf(rec));
 }
 
-/* Whether a typed record starts a turn: it shows text, an image or a document. */
-const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0;
+/* The files and lines of files that went after the words of a user record, as the cards the message showed them as while
+   it ran (attachments.js addedFilesOf()). */
+function addedOf(rec) {
+  return addedFilesOf(userText(shownContentOf(rec))).added;
+}
+
+/* Whether a typed record starts a turn: it shows text, an image, a document or a file that went with it. */
+const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0 || addedOf(rec).length > 0;
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
@@ -271,9 +277,9 @@ function sentWhileRunning(rec, q) {
 /*
  * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
  * shownMessage()): what it shows (shownText(), without the pastes shownContentOf() makes documents of), with the file
- * open in the editor or the lines selected in it that it carried (mapper.js ideContextOf), then its images and then
- * its documents as its attachments, as they came while it ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one
- * nobody typed.
+ * open in the editor or the lines selected in it that it carried (mapper.js ideContextOf), then its images, its
+ * documents and the files and lines of files that went after its words (addedOf()) as its attachments, as they came
+ * while it ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
  */
 function typedMessage(rec, at) {
   const said = userText(shownContentOf(rec));
@@ -283,7 +289,7 @@ function typedMessage(rec, at) {
   /* A slash command the program recorded as one it ran (<command-name>): the page draws its name as a command's even
      before it knows the program's commands, as Claude Code's panel goes by the record first. */
   else if (shown.startsWith('/') && commandRunOf(said)) ev.command = true;
-  const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec)];
+  const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec), ...addedFilesOf(said).added];
   if (attached.length) ev.attachments = attached;
   return ev;
 }
@@ -1041,7 +1047,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const said = userText(contentOf(r));
       const shown = shownText(said);
       if (shown.trim()) typedCommand = (commandRunOf(said) || {}).command || '';
-      if (!shown.trim() && !imagesOf(r).length && !documentsOf(r).length) {
+      if (!shown.trim() && !imagesOf(r).length && !documentsOf(r).length && !addedOf(r).length) {
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
           flushCompaction();

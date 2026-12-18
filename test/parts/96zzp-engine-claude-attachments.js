@@ -86,8 +86,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([textOf(elsewhere), elsewhere.shown, elsewhere.attachments], ['Look at @lib/x.js\n\n@/other/lib/x.js', 'Look at @lib/x.js', []],
       'a file mentioned from a folder other than the one the program runs in still gets its line, which the message does not show');
     const plain = C.contentOf('Look.', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' });
-    eq([textOf(plain), plain.shown, plain.attachments], ['Look.\n\n@/w/a.js', 'Look.\n\n@/w/a.js', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
-      'a file the words do not name goes as before: its mention after the words, and a card');
+    eq([textOf(plain), plain.shown, plain.attachments], ['Look.\n\n@/w/a.js', 'Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
+      'a file the words do not name goes as before, its mention after the words, and shows as a card beside the words alone');
     eq(textOf(C.contentOf('Fix it (@a.js)', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' })), 'Fix it (@a.js)\n\n@/w/a.js',
       'an @ right after a bracket is not one the program reads');
   }
@@ -155,9 +155,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const shown = events.filter((e) => e.type === 'userMessage');
     eq(shown.map((e) => [e.text, e.attachments || []]), [
       ['What is this?', [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: PNG }]],
-      ['Why is @expenses/report.py slow?', []], ['What does @b.js#L3-4 do?', []], ['Look.\n\n@/w/a.js', []],
-    ], 'a replayed image carries its media type and data as it did live, and a message shows without the line or the lines of a file its words mention');
-    eq((await H.userMessagesOf(file)).map((m) => m.text), ['What is this?', 'Why is @expenses/report.py slow?', 'What does @b.js#L3-4 do?', 'Look.\n\n@/w/a.js'],
+      ['Why is @expenses/report.py slow?', []], ['What does @b.js#L3-4 do?', []], ['Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
+    ], 'a replayed image carries its media type and data as it did live, and a message shows without the line or the lines of a file its words mention, and a file they do not as a card');
+    eq((await H.userMessagesOf(file)).map((m) => m.text), ['What is this?', 'Why is @expenses/report.py slow?', 'What does @b.js#L3-4 do?', 'Look.'],
       'the list of messages to go back to shows them so too');
   }
 

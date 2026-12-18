@@ -460,8 +460,8 @@ function readFromText(text, f, cwd) {
  * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
  * document with its name, media type and size and none of the file, but a paste with its whole text, and a file, or
  * lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the
- * message's words as a page shows them, without the line of a file the text mentions (withoutNamedFiles()), as a
- * replay shows them.
+ * message's words as a page shows them: as typed, without the lines and blocks that went after them for its files
+ * (withoutNamedFiles()), which show as the cards alone, as on Claude Code's panel and as a replay shows them.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};

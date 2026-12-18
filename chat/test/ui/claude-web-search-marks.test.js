@@ -161,9 +161,11 @@ test('while it runs, a row lists no page where a plugin may have screened the re
 test('opened again, the row reads the account as the panel\'s history reader keeps it', async () => {
   assert.equal(countOf(await replayed({ extra: NEW })), '2 results');
   assert.equal(countOf(await replayed({ extra: { ...NEW, toolResultRewritten: true } })), null, 'a plugin rewrote the result');
-  assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { ...NEW, executedInput: { query: QUERY } } })), null, 'the call ran a query other than its input\'s');
-  assert.equal(countOf(await replayed({ extra: { ...NEW, executedInput: { query: QUERY } } })), '2 results', 'its input changed, but not its query');
-  assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { version: '2.1.300', executedInput: { query: QUERY } } })), '2 results',
+  assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { ...NEW, executedInput: { sources: ['settings-hook'] } } })), null, 'the call ran a query other than its input\'s');
+  assert.equal(countOf(await replayed({ extra: { ...NEW, executedInput: { sources: ['settings-hook'] } } })), '2 results', 'its input changed, but not its query');
+  assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { ...NEW, executedInput: { sources: ['plugin-hook'] } } })), '2 results',
+    'the transcript names no source of a change the panel knows');
+  assert.equal(countOf(await replayed({ input: { query: 'harbour cranes' }, extra: { version: '2.1.300', executedInput: { sources: ['settings-hook'] } } })), '2 results',
     'a transcript of an older program keeps no query to compare');
   assert.equal(countOf(await replayed({ text: BARE, extra: NEW })), null, 'the transcript does not say no plugin screened it, and its text lacks the pages');
   assert.equal(countOf(await replayed({ text: BARE, extra: { ...NEW, toolResultScreened: false } })), '2 results', 'it says none did');

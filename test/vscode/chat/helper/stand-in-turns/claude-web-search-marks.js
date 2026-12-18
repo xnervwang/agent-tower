@@ -6,7 +6,7 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-web-search-marks]`, for the window
  * test of what a Claude Code WebSearch call's row takes from the program beside its result's words
- * (lib/claude-web-search-marks.js): the model searches five times, then ends its turn. Each result goes out as the
+ * (lib/claude-web-search-marks.js): the model searches six times, then ends its turn. Each result goes out as the
  * program sends it, with its account (tool_use_result) and its entry in tool_result_meta, and into the transcript with
  * what the program keeps of that entry there.
  *   coded      a result not marked an error that ends on the program's "Web search error: <code>" line
@@ -14,7 +14,9 @@
  *   changed    a call whose query a hook changed before it ran, whose account lists two pages
  *   screened   a result a plugin screened that no longer carries the pages its account lists
  *   carried    a result a plugin screened that still carries them
- * The pages, sites and words are made up.
+ *   unnamed    a call whose transcript record says the input changed only by a source Claude Code's panel 2.1.352 does
+ *              not know (executedInput's sources), whose account lists two pages for a query other than its input's
+ * The program keeps what changed the input of a call as executedInput's sources. The pages, sites and words are made up.
  */
 const REMINDER = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
 const PAGES = Object.freeze([
@@ -29,7 +31,8 @@ const LIST = Object.freeze({
   changed: Object.freeze({ query: 'berth fees', ran: 'berth fees 2027', said: 'The fees rise in spring.' }),
   screened: Object.freeze({ query: 'pilot boarding times', said: 'The pilots board at dawn.' }),
   carried: Object.freeze({ query: 'lock gate levels', said: 'The gates open at high water.' }),
-  done: 'The five searches are done.',
+  unnamed: Object.freeze({ query: 'mooring buoys', ran: 'mooring buoys north', said: 'Two buoys are free.', source: 'plugin-hook' }),
+  done: 'The six searches are done.',
   PAGES,
   REMINDER,
 });
@@ -51,11 +54,13 @@ async function play(ctx) {
   const r = LIST.rewritten;
   give(ctx, call({ query: r.query }), r.text, pages(r.query), { rewritten_by_plugin: true }, { toolResultRewritten: true });
   const g = LIST.changed;
-  give(ctx, call({ query: g.query }), textOf(g.ran, g.said), pages(g.ran), { input_changed: true }, { executedInput: { query: g.ran }, toolResultScreened: false });
+  give(ctx, call({ query: g.query }), textOf(g.ran, g.said), pages(g.ran), { input_changed: true }, { executedInput: { sources: ['settings-hook'] }, toolResultScreened: false });
   const s = LIST.screened;
   give(ctx, call({ query: s.query }), `Web search results for query: "${s.query}"\n\n${s.said}\n\n${REMINDER}`, pages(s.query), { screened_by_plugin: true }, { toolResultScreened: true });
   const k = LIST.carried;
   give(ctx, call({ query: k.query }), textOf(k.query, k.said), pages(k.query), { screened_by_plugin: true }, { toolResultScreened: true });
+  const u = LIST.unnamed;
+  give(ctx, call({ query: u.query }), textOf(u.ran, u.said), pages(u.ran), null, { executedInput: { sources: [u.source] }, toolResultScreened: false });
   ctx.answer([{ type: 'text', text: LIST.done }], 'end_turn');
   ctx.end(LIST.done);
 }
