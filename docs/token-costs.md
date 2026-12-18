@@ -36,7 +36,7 @@ A notice appears about 4 seconds after Agent Tower first starts in a trusted win
 - **Choose a Mode...**: Shows the list of modes. Picking **Custom** also opens the per-feature settings.
 - **Learn More**: Opens this chapter on GitHub in your browser.
 
-Closing the notice or leaving the list without choosing a mode keeps **All features** selected. The notice appears only once, in just one window if several start together. It does not appear if your user settings already have `agentTower.tokenMode`, for example after Agent Tower copied `agentPlus.tokenMode` from Agent Plus.
+Closing the notice or leaving the list without choosing a mode keeps **All features** selected. The notice appears once, in only one window if several start together, and not at all if your user settings already have `agentTower.tokenMode`, for example after Agent Tower copied `agentPlus.tokenMode` from Agent Plus.
 
 ## Custom: each feature's own setting
 
