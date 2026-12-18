@@ -4,9 +4,11 @@
 
 /* An MCP server's form on a Claude Code page (claude-extras.js fillMcp), as the Claude Code panel's new look draws it:
    the server's words in the read ink, not the grey of a request's note, and Send and Decline side by side at the left;
-   Send in the main button's colours, Decline in the quiet button's text colour on a control's fill inside the quiet
-   button's 1px edge (the strong hairline; the contrast border in a high contrast theme). After claude-look.css and
-   claude-extras.css, whose rules for a request card's note and answers it replaces on this card. */
+   Send in the main button's colours (chat.css --at-main-button-*: the page's deeper orange with white words on a
+   Claude Code page outside a high contrast theme, the theme's button colours in one), Decline in the quiet button's
+   text colour on a control's fill inside the quiet button's 1px edge (the strong hairline; the contrast border in a
+   high contrast theme). After claude-look.css and claude-extras.css, whose rules for a request card's note and answers
+   it replaces on this card. */
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-dialog-body > .cl-mcp-message {
   color: var(--cc-ink-read);
 }
@@ -31,16 +33,16 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .per
   background: var(--at-fill-control);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border-color: var(--vscode-button-background);
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
+  border-color: var(--at-main-button-fill);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button:hover:not(:disabled) {
   background: var(--at-fill-hover);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
-  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
-  border-color: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+  background: var(--at-main-button-hover);
+  border-color: var(--at-main-button-hover);
 }
 /* A field's name in the primary ink at a weight of 500, a pixel under the chat's text, and "(optional)" after it in the
    quiet ink at the regular weight, as on the panel's new look, in place of claude-extras.css's small grey bold name. */

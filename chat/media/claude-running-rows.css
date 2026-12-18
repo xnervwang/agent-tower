@@ -6,19 +6,20 @@
    page, as the Claude Code panel's new look draws them (claude-running-rows.js), after chat.css, claude-row-look.css
    and claude-look.css, whose rules for these rows it replaces; it uses their inks.
 
-   --cc-working-mark   the colour that marks running work: Claude's orange, mixed with the page's lift where it has one
-                       (none in the themes the panel ships), its clay in a light theme; the orange in a dark high
-                       contrast theme and the clay in a light one, as the panel's spinner is there
+   --cc-working-mark   the colour that marks running work: the page's orange (chat.css --cc-edge, the orange of Agent
+                       Tower's icon), mixed with the page's lift where it has one (none in the themes the panel ships),
+                       its deeper orange in a light theme; in a high contrast theme, where chat.css leaves it unset, the
+                       page's mark written out, the icon's orange in a dark one and the deeper orange in a light one
    --cc-row-small      the size of the words at a row's right and of a task's end: 12/13 of the chat's text size */
 body[data-agent="Claude Code"] {
-  --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #d97757), var(--cc-lift, transparent)) r g b / 1);
+  --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #ff8a5b), var(--cc-lift, transparent)) r g b / 1);
   --cc-row-small: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 body.vscode-high-contrast[data-agent="Claude Code"] {
-  --cc-working-mark: #d97757;
+  --cc-working-mark: #ff8a5b;
 }
 body.vscode-high-contrast-light[data-agent="Claude Code"] {
-  --cc-working-mark: #c6613f;
+  --cc-working-mark: #c35422;
 }
 
 /* ---------- a background command ---------- */

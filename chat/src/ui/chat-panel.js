@@ -216,6 +216,7 @@ const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 const keptMarks = require('./kept-marks');
+const viewsCarry = require('./views-carry');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -1008,6 +1009,10 @@ class ChatPanel {
        takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
     this.pageMarks = [];
     this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
+    /* What the page keeps for its conversation in its saved state, as it last reported it ('viewsKept'), for a page that
+       opens in its place; and what the page before this one kept, which this page starts from (views-carry.js). */
+    this.pageViews = null;
+    this.givenViews = viewsCarry.take(this.conversation && this.conversation.id);
     /* The ids of those given to the page that it has not reported back yet. */
     this.sentMarks = [];
 
@@ -1175,8 +1180,8 @@ class ChatPanel {
        empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
        Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
     let focusOn = false;
-    const focusOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(focusOf) === true; } catch (_) { focusOn = false; }
+    /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
@@ -1201,7 +1206,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2894,6 +2899,9 @@ ${files.scripts}
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         if (this.keptDraft.trim()) this.startTyped();
+        break;
+      case 'viewsKept':
+        this.pageViews = viewsCarry.clean(msg.views);
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);

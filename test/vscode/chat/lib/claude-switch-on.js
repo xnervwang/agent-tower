@@ -4,16 +4,13 @@
 
 'use strict';
 /*
- * The track of a switch that is on, on a Claude Code page, as the Claude Code panel's new look fills its switches,
- * measured in the window for test/vscode/chat/run.js on the stand-in claude program with the profile that offers
- * Thinking and Ultracode, both on (helper/stand-in-profiles/claude-switch-on.js), in Dark Modern, Light Modern,
- * Default High Contrast and Default High Contrast Light. Each track's colour, once its change of colour has finished,
- * is compared with the panel's fill worked out in the page from the theme's colours apart from the page's CSS, a
- * channel off by one at most:
+ * The track of a switch that is on, on a Claude Code page, measured in the window for test/vscode/chat/run.js on the
+ * stand-in claude program with the profile that offers Thinking and Ultracode, both on
+ * (helper/stand-in-profiles/claude-switch-on.js), in Dark Modern, Light Modern, Default High Contrast and Default High
+ * Contrast Light. Each track's colour, once its change of colour has finished, is compared with the fill worked out in
+ * the page apart from the page's CSS, a channel off by one at most:
  *
- *   dark             the theme's focus border at a lightness of .64 to .8, then of at most .66, with a tenth of the
- *                    theme's colour for an active option mixed in
- *   light            the focus border at a lightness of .4 to .56, then of at most .66
+ *   dark, light      the page's fill, the deeper orange of Agent Tower's icon, #c35422
  *   high contrast    the theme's colour for an active option
  *   Ultracode's      the theme's purple chart colour
  *
@@ -28,13 +25,11 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id and the class VS Code puts on the page's body for it. */
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['hc', 'Default High Contrast', 'vscode-high-contrast'], ['hc-light', 'Default High Contrast Light', 'vscode-high-contrast-light']]);
-/* The panel's fill of a switch that is on, from the theme's colours alone: its accent is the focus border (else the
-   button's colour) held to a lightness band and made opaque, its fill colour the colour for an active option. */
-const ACCENT = { dark: 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(.64, l, .8) a b / 1)',
-  light: 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(.4, l, .56) a b / 1)' };
+/* The fill of a switch that is on: the page's fill in a dark or a light theme (chat.css --at-page-fill, the deeper
+   orange of Agent Tower's icon, #c35422), the theme's colour for an active option in a high contrast one. */
 const FILL = Object.freeze({
-  dark: `color-mix(in oklab, var(--vscode-inputOption-activeBorder) 10%, oklab(from ${ACCENT.dark} min(l, .66) a b))`,
-  light: `oklab(from ${ACCENT.light} min(l, .66) a b)`,
+  dark: '#c35422',
+  light: '#c35422',
   hc: 'var(--vscode-inputOption-activeBorder)',
   'hc-light': 'var(--vscode-inputOption-activeBorder)',
 });
