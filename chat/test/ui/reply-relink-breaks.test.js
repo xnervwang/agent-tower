@@ -130,7 +130,7 @@ test('for a file confirmed after the reply was drawn, the breaks are taken out, 
   }
 });
 
-test('a <wbr> the reply\'s Markdown wrote is left in place, and Codex\'s page, which breaks no words, links without touching them', () => {
+test('a <wbr> that comes from the reply\'s Markdown is left in place, and a Codex page, which adds no word breaks, links files without touching the breaks', () => {
   const body = reply();
   const own = body.ownerDocument.createElement('wbr');
   body.childNodes[0].appendChild(own);
@@ -153,5 +153,5 @@ test('when an answer confirms a file in an already drawn reply, relinkFiles link
   assert.match(PAGE, /else if \(gone\) scheduleRender\(e\);\n[^\n]*\n\s*else if \(e\.rendered === e\.text\) relinkFiles\(e\);/);
   const body = fn('relinkFiles');
   assert.ok(body.indexOf('joinBreaks(e.body)') < body.indexOf('linkFiles(e.body)') && body.indexOf('linkFiles(e.body)') < body.indexOf('WB.apply(e.body)'),
-    'breaks out, files linked, breaks back');
+    'joinBreaks, then linkFiles, then WB.apply');
 });

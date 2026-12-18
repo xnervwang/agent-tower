@@ -51,9 +51,9 @@ test('blankRuns finds the runs of blank lines a folded message hides the way the
   assert.deepEqual(P.blankRuns('\n\nx', false), [[1, 2]], 'when words come before it on its line, its first line break only ends that line');
   assert.deepEqual(P.blankRuns('a\n  \n\t\nb'), [[2, 7]], 'lines of spaces or a tab are blank');
   assert.deepEqual(P.blankRuns('a\n    x\nb'), [], 'a line with words is not');
-  assert.deepEqual(P.blankRuns('a\n\u3000\u3000\u3000\u3000\nb'), [], 'nor one of four wide spaces');
+  assert.deepEqual(P.blankRuns('a\n\u3000\u3000\u3000\u3000\nb'), [], 'a line of four wide spaces is not blank either');
   assert.equal(P.blankRuns('a\n\nb\n\nc\n\nd\n\ne\n\nf').length, 4, 'at most four');
-  assert.deepEqual(P.blankRuns('a\n\nb\n\nc', true, 1), [[2, 3]], 'and no more than are left');
+  assert.deepEqual(P.blankRuns('a\n\nb\n\nc', true, 1), [[2, 3]], 'and no more than the number still allowed');
   assert.equal(P.BLANK_RUNS_MAX, 4);
 });
 

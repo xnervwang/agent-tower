@@ -25,7 +25,7 @@ test('two different ids name one model once the provider, the [1m] mark and a Be
   assert.equal(P.namesOneModel(`${ID}[1M]`, ID), true, 'in either case');
   assert.equal(P.namesOneModel(ID, 'claude/claude-opus-5-5[1m]'), true, 'a turn that names it without the profile');
   assert.equal(P.namesOneModel(ID, 'claude/us.anthropic.claude-opus-5-5'), true, 'another region');
-  assert.equal(P.namesOneModel(ID, ID), false, 'the same id is no change');
+  assert.equal(P.namesOneModel(ID, ID), false, 'the same id twice does not count');
   assert.equal(P.namesOneModel(ID, 'claude/global.anthropic.claude-sonnet-5-5[1m]'), false, 'another model');
   assert.equal(P.namesOneModel('claude/default', 'claude/claude-opus-5-5'), false, 'a row of the list and a model');
   assert.equal(P.namesOneModel('', `${ID}[1m]`), false, 'no model named before');

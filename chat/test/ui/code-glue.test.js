@@ -74,7 +74,7 @@ test('a run of glued words stays within 24 characters, a long word counted to it
   assert.deepEqual(held(`${K('control', 'return')} some/path/that/is/quite/long/x`), ['return some/path/that/is/quite/long/x'], 'some/ is five');
 });
 
-test('a keyword holds the space after it, and the space before it after a word', () => {
+test('a keyword holds the space after it, and the space before it when a word comes before it', () => {
   assert.deepEqual(held('alpha beta gamma delta epsilon zeta'), ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'], 'plain words hold nothing');
   assert.deepEqual(held(`alpha beta ${K('control', 'if')} gamma delta epsilon`), ['alpha', 'beta if gamma', 'delta', 'epsilon']);
   assert.deepEqual(held(`alpha beta ${K('modifier', 'static')} gamma delta`), ['alpha', 'beta static gamma', 'delta']);
@@ -87,7 +87,7 @@ test('"=" holds a value of at most eight characters', () => {
   assert.deepEqual(held(`${' '.repeat(10)}count = 123456789`), ['count =', '123456789']);
 });
 
-test('an operator holds the space after it, an operator or bracket the space before it, and so do "name:" and "[]"', () => {
+test('an operator holds the space after it, an operator or bracket holds the space before it, and so do "name:" and "[]"', () => {
   assert.deepEqual(held('first_value && second_value'), ['first_value', '&& second_value']);
   assert.deepEqual(held('x_value_name += 1 + other'), ['x_value_name +=', '1', '+ other'], '"+=" holds the space before it, not after');
   assert.deepEqual(held('label: value_name and_more words'), ['label: value_name', 'and_more', 'words']);
@@ -140,7 +140,7 @@ test('a word with a "-" keeps its first twelve characters or so whole, and in a 
   assert.match(P.codeLines('a-b', { lang: 'language-python' }), /<span class="code-line" style="--hang: 3ch"><span class="code-unbroken">a-b<\/span><\/span>/, 'a short line with a "-" too');
 });
 
-test('after the 120th line of a block a line holds nothing but its words still break, and a line over 1000 characters is left as it is', () => {
+test('past the 120th line of a block no spaces are held but long words still break, and a line over 1000 characters is left as it is', () => {
   const long = `${K('control', 'return')} ${K('function', 'sum')}(item.amount ${K('control', 'for')} item ${K('wordOperator', 'in')} items)`;
   const block = Array.from({ length: 122 }, () => long).join('\n');
   assert.deepEqual(held(block, 'language-python', 119), ['return sum(item.amount', 'for item in items)']);
@@ -150,7 +150,7 @@ test('after the 120th line of a block a line holds nothing but its words still b
   assert.equal(P.codeLines(huge, { lang: 'language-python' }), P.codeLines(huge));
 });
 
-test('a change\'s line begins its words after its sign', () => {
+test('in a diff a line\'s words start after its + or - sign', () => {
   assert.deepEqual(held(`+    ${K('control', 'return')} sum(item.amount ${K('control', 'for')} item ${K('wordOperator', 'in')} items)`, 'language-diff'),
     ['+', 'return sum(item.amount', 'for item in items)']);
 });
@@ -167,7 +167,7 @@ test('on a Codex page the kinds are read from highlight.js\'s classes', () => {
   assert.equal(P.codeKind(['<span class="cc-code-wordOperator">'], 'in'), 'wordOperator');
 });
 
-test('a highlighted part that runs over a line end in a glued line is still closed there and opened again, the text unchanged', () => {
+test('a highlighted span that runs over a line end in a glued line is closed at the line end and opened again on the next line, with the text unchanged', () => {
   const html = `x_value = ${H('string', '"one two three four five\nsix seven"')} + rest_of_it_and_more_here`;
   const out = P.codeLines(html, { lang: 'language-python' });
   /* The block's lines: the spans at its top level. */
@@ -185,7 +185,7 @@ test('a highlighted part that runs over a line end in a glued line is still clos
   assert.equal(decode(out.replace(/<[^>]*>/g, '')), decode(html.replace(/<[^>]*>/g, '')));
 });
 
-test('the page\'s styles: a held space or word does not break, a last-resort break waits, and a long line lets go of its glue at 26ch', () => {
+test('the page\'s styles: a held space or word does not break, and a long line 26ch or narrower drops its glue and uses its last-resort breaks', () => {
   assert.match(CSS, /\n\.md pre code \.code-glue,\n\.md pre code \.code-arrow \{\n\s*white-space: pre;\n\}/);
   assert.match(CSS, /\n\.md pre code \.code-unbroken \{\n\s*white-space: nowrap;\n\}/);
   assert.match(CSS, /\n\.md pre code \.code-last-resort,\n\.md pre code \.code-glue \.code-before-arrow \{\n\s*display: none;\n\}/);

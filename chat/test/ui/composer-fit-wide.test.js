@@ -143,6 +143,6 @@ test("a file's pill keeps its name whole: a squeezed row does not cut it short, 
   const at = CHAT_CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
   const narrow = CHAT_CSS.slice(at, CHAT_CSS.indexOf('\n}\n', at) + 2);
   assert.match(narrow, /\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.ctx-pill\.ctx-file \{\n\s*flex: 0 1 auto;\n\s*\}/);
-  assert.ok(css.compare(css.specificity(`${P} #tools .ctx-pill.ctx-file`), css.specificity('body[data-agent] #tools .ctx-pill')) > 0, "over the narrow box's pill");
+  assert.ok(css.compare(css.specificity(`${P} #tools .ctx-pill.ctx-file`), css.specificity('body[data-agent] #tools .ctx-pill')) > 0, "the file pill's rule outranks the narrow box's pill rule");
   assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity(`${P} #tools .ctx-pill.ctx-file`)) > 0, 'the squeezed row\'s own rule still wins');
 });

@@ -55,7 +55,7 @@ test('a code line\'s indent is in a span that does not break, so the indent neve
   assert.match(glued, /^<span class="code-line code-long" style="--hang: 11ch"><span class="code-indent"> {8}<\/span>t{40}/, 'a line laid out with the panel\'s breaks too');
   assert.match(P.codeLines('x = <span class="hljs-string">"a\n    b"</span>'), /<span class="code-indent"><span class="hljs-string">    <\/span><\/span><span class="hljs-string">b/,
     'inside a string that runs across the line end, keeping its colour');
-  assert.deepEqual(indent(P.codeLines('+    added\n-\tgone\nsame', { lang: 'language-diff' })), ['+    ', '-\t'], 'in a change\'s block with its sign');
+  assert.deepEqual(indent(P.codeLines('+    added\n-\tgone\nsame', { lang: 'language-diff' })), ['+    ', '-\t'], 'in a diff block the indent includes the + or - sign');
   assert.deepEqual(indent(P.codeLines('+    added', { lang: 'language-python' })), [], 'in other blocks a + is code');
   assert.deepEqual(indent(P.codeLines('    long_name = 1', { lang: 'language-python', plain: true })), ['    '], 'under a screen reader too');
   assert.match(P.codeLines('  a<br>b'), /^<span class="code-line" style="--hang: 5ch">  a<br>b<\/span>$/, 'a line with a void tag is left as it is');

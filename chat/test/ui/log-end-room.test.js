@@ -60,7 +60,7 @@ const user = (id) => row('msg user', id);
 const reply = (id) => { const r = row('msg reply tl', id); r.append(el('div', 'reply-acts')); return r; };
 const marks = (rows) => rows.filter((r) => r.hasAttribute('data-log-end')).map((r) => r.dataset.id);
 
-test('the row the log ends with at rest is marked on a Claude Code or OpenCode page', () => {
+test('on a Claude Code or OpenCode page the last row of a log at rest is marked', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     for (const end of [reply('e'), row('notice level-local panel-note', 'e'), row('notice level-local', 'e'), row('compaction status-completed', 'e'),
       row('compaction status-failed', 'e'), row('notice turn-error tl state-error', 'e'), row('interrupted-row tl', 'e'), row('figures-row', 'e')]) {
@@ -103,7 +103,7 @@ test('rows that show nothing are skipped when finding the end', () => {
   assert.deepEqual(marks(d), ['r1'], 'a figures row while turn figures are turned off');
 });
 
-test('the mark moves to the new end and a Codex page marks nothing', () => {
+test('data-log-end moves to the new last row, and a Codex page marks no row', () => {
   const rows = [user('u1'), reply('r1')];
   const m = marker('OpenCode', rows);
   m.mark();
@@ -129,7 +129,7 @@ test('renderStatus marks the rows again as the working line shows or hides, not 
   assert.equal((body.match(/const was = statusEl\.hidden;/g) || []).length, sets.length, 'from what it was before');
 });
 
-test('the room under the end is the same under each, clear of the bar\'s fading strip', () => {
+test('every row that can end the log gets the same room under it, clear of the bar\'s fading strip', () => {
   const fade = px(/\n {2}--fade: ([^;]+);/.exec(CSS)[1]);
   assert.equal(fade, 24, 'the bar keeps the log 24px over the box (chat.css #bottom)');
   const sel = `${PAGES} #log > [data-log-end]:not(#status)`;

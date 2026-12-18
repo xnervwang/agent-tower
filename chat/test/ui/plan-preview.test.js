@@ -349,7 +349,7 @@ test('comments sent with keep planning read back as in the Claude Code panel\'s 
   assert.match(FB_PAGE, /if \(NEW_LOOK\) \{\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
     'a Claude Code or OpenCode page; a Codex page keeps its own list');
   const two = feedbackOf([{ quote: 'Step one', comment: 'Smaller' }, { quote: 'x'.repeat(90), comment: 'Why?' }]);
-  assert.equal(two.length, 1, 'two short comments show whole, with no Show more');
+  assert.equal(two.length, 1, 'two short comments show in full, with no Show more');
   const [list] = two;
   assert.equal(list.children[0].textContent, 'Comments (2)');
   assert.equal(list.attrs.role, 'group');
@@ -359,7 +359,7 @@ test('comments sent with keep planning read back as in the Claude Code panel\'s 
   assert.deepEqual([n1.className, n1.textContent, q1.textContent, q1.title, w1.textContent], ['plan-note-n', '1', '\u201cStep one\u201d', '', 'Smaller'], 'a number, then the quote in curly quotes, then the comment');
   const q2 = list.children[2].children[0].children[1];
   assert.equal(q2.textContent, `\u201c${'x'.repeat(80)}\u2026\u201d`, 'a quote past 80 characters is cut there');
-  assert.equal(q2.title, 'x'.repeat(90), 'with the whole of it in the tooltip');
+  assert.equal(q2.title, 'x'.repeat(90), 'and the tooltip holds the whole quote');
   const five = feedbackOf([1, 2, 3, 4, 5].map((i) => ({ quote: `q${i}`, comment: `c${i}` })));
   assert.equal(five.length, 2, 'five comments get Show more');
   assert.deepEqual(five[0].children.slice(1).map((r) => r.hidden), [false, false, false, true, true], 'the first three shown');
