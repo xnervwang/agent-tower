@@ -310,7 +310,8 @@ test('a suggestion card is titled by the tool, says Connect or Enable, then Cont
 });
 
 test('chat.js gives the part the effort names and the suggestion card, and the model list no Speed rows of its', () => {
-  assert.match(PAGE, /applyOptions\(CX \? CX\.namedOptions\(m\.options\) : m\.options\);/);
+  assert.match(PAGE, /applyOptions\(CX \? CX\.namedOptions\(m\.options\)\n\s*: MPK \? MPK\.keptPick\(m\.options, [^\n]*\) : m\.options\);/);
+  assert.match(PAGE, /const MPK = AGENT === 'Claude Code' && /, "the kept pick is a Claude Code page's alone");
   assert.doesNotMatch(PAGE, /CX\.speedRows|row\.dataset\.action === 'speed'/, "the speeds are Codex's control in the popup (codex-chrome.js speedRow)");
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8'), /function speedRows|m\.type === 'codexSpeeds'/);
   assert.match(PAGE, /if \(CX && item\.suggestion\) \{ CX\.createSuggestion\(entry, item\); break; \}/);

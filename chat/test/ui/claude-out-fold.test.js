@@ -257,7 +257,7 @@ function shown(agent, text, state = 'done') {
     clear: () => calls.push('clear'),
   };
   const P = {
-    exitLess: (n, r) => r, isShell: (n) => n === 'bash', commandOf: (input) => JSON.parse(input).command,
+    exitLess: (n, r) => r, isShell: (n) => n === 'bash', commandOf: (input) => JSON.parse(input).command, outcomeOf: () => null,
     headFold: () => { calls.push('headFold'); return { head: 'first five', hidden: 7 }; },
   };
   const put = (node, words) => { node.words = words; };
