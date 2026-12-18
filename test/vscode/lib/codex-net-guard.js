@@ -35,8 +35,9 @@
  *   writeLocalConfig(codexHome, { baseUrl })
  *                           adds to CODEX_HOME's config.toml, keeping all it holds, what keeps a codex on this machine:
  *                           a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing answers) when it names
- *                           none, and, where they are not set, analytics off, the metrics exporter none and the plugins
- *                           feature off. Returns the file.
+ *                           none, and, where they are not set, openai_base_url at 127.0.0.1:9 (for conversations whose
+ *                           rollout recorded the built-in openai provider, which they go on with), analytics off, the
+ *                           metrics exporter none and the plugins feature off. Returns the file.
  *   wrap(real, at, guard)   writes at `at` a program (bash) that runs checkConfig as codex would see it (its CODEX_HOME,
  *                           its folder, its arguments) and then `real` under the name it was started by, with env()'s
  *                           variables; a refused start is recorded and exits 1, and its reason goes to stderr.
@@ -420,8 +421,12 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
   if (text && !text.endsWith('\n')) text += '\n';
   let head = '';
   const tail = [];
+  /* A conversation goes on with the provider its rollout recorded, not the one config.toml selects: one written by the
+     built-in openai provider, as a real conversation and the test corpus's are, has its Responses WebSocket opened as
+     soon as it is resumed. That provider takes openai_base_url, so it is pointed at this machine too. */
+  if (cfg.openai_base_url === undefined) head += `openai_base_url = ${JSON.stringify(NOWHERE)}\n`;
   if (cfg.model_provider === undefined && cfg.profile === undefined) {
-    head = `model_provider = "${PROVIDER}"\n`;
+    head += `model_provider = "${PROVIDER}"\n`;
     if (!(isObj(cfg.model_providers) && cfg.model_providers[PROVIDER])) {
       tail.push(`[model_providers.${PROVIDER}]`, 'name = "Stand-in on this machine"', `base_url = ${JSON.stringify(baseUrl)}`,
         'wire_api = "responses"', 'requires_openai_auth = false', '');
