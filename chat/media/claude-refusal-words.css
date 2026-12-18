@@ -1,0 +1,74 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The sentence claude-refusal-words.js writes in a refused call's OUT box on a Claude Code page, as the Claude Code
+   panel's new look writes why a call was turned down: in the page's font at 12/13 of the chat's size, in the reading ink,
+   its label in weight 600 in the strong ink. Where it folds the program's words, a quiet arrow after it turns down once
+   they show under it, and the sentence is underlined while pointed at. The line under it (a hook's event and script, or
+   the permission rule that would let a call auto mode refused run) is in the quiet ink. The box's OUT label is for a
+   screen reader only. */
+body[data-agent="Claude Code"] .tool-out.rw-refusal > pre,
+body[data-agent="Claude Code"] .tool-out > .rw-said {
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.45;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] .tool-out > pre > .rw-lead {
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+body[data-agent="Claude Code"] .tool-out > pre.rw-folds {
+  cursor: pointer;
+  text-decoration: underline transparent;
+  text-underline-offset: 2px;
+}
+body[data-agent="Claude Code"] .tool-out > pre.rw-folds:hover {
+  text-decoration-color: currentColor;
+}
+body[data-agent="Claude Code"] .tool-out > pre.rw-folds:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+body[data-agent="Claude Code"] .tool-out > pre > .rw-chev::before {
+  content: '\eab6';
+  font-family: codicon;
+  font-size: 12px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 -2px 0 3px;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}
+body[data-agent="Claude Code"] .tool-out > pre[aria-expanded="true"] > .rw-chev::before {
+  transform: rotate(90deg);
+}
+body[data-agent="Claude Code"] .tool-out > .rw-said {
+  margin: 4px 0 0;
+}
+body[data-agent="Claude Code"] .tool-out > .rw-said[hidden],
+body[data-agent="Claude Code"] .tool-out > .rw-foot[hidden] {
+  display: none;
+}
+body[data-agent="Claude Code"] .tool-out > .rw-foot {
+  margin-top: 1px;
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.45;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] .tool-out.rw-refusal {
+  position: relative;
+}
+body[data-agent="Claude Code"] .tool-out.rw-refusal > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
+}

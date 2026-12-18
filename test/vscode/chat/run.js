@@ -5524,6 +5524,11 @@ async function main() {
        subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
        opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
+       words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
+       run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
+       transcript, on the stand-in claude program (lib/claude-row-ends.js). */
+    if (!real && step('claude-row-ends')) await require('./lib/claude-row-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -467,6 +467,7 @@ const NEEDS = {
   'claude-user-marks': [],
   'claude-ended-subagents': [],
   'claude-agent-declined': [],
+  'claude-row-ends': [],
   'claude-monitor-started': [],
   'cx-goalpill': [],
   'cx-bgstop': [],
