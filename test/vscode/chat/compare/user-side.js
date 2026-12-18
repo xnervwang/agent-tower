@@ -281,7 +281,7 @@ const CHECKS = {
   'tower-notice': [{ what: 'an Agent Tower notice is a folded line, not your message', has: ['Agent Tower notice:'], hasNot: ['[End of this Agent Tower notice'], count: { [USER]: 1 } }],
   'supervisor-notices': [{ what: 'supervisor notices are folded lines as Agent Tower notices are, and the quiet reply is not shown', has: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1 } }],
   'peer-message': [{ what: 'another conversation\'s message is drawn as theirs', has: ['Docs pass', 'Please look at budget.py'], hasNot: ['not from the user'] }],
-  'supervisor-relay': [{ what: 'a message a supervisor passed on says so', has: ['Relayed by', 'Please rerun the export'] }],
+  'supervisor-relay': [{ what: 'a message a supervisor passed on says so', has: ['Sent by', 'Please rerun the export'] }],
   'handoff': [{ what: 'a hand-off shows what was written, and the title is that, not the line naming it', has: ['The docs need the new flag before the release.'], title: ['Handoff from', 'codex:'] }],
   'wake-up': [{ what: 'a wake-up\'s message has its badge, not its first line', has: ['Scheduled wake-up', 'Check whether the nightly export has finished.'], hasNot: ['[Wake-up set in this conversation'] }],
   'old-extension-notices': [{ what: 'the notices Codex Plus and Claude Code Plus left are folded lines, not your messages', has: ['Codex Plus notice:'], count: { [USER]: 1 } }],
