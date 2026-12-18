@@ -139,7 +139,8 @@ test('the box of a call the settings, a hook or a mode turned down says so in th
   assert.equal(r({ refusedBy: 'rule', rewritten: true, result: 'Denied.' }), null, 'nor one whose result a plugin rewrote');
   assert.equal(r({ refusedBy: 'auto_mode', result: 'Reason: x' }), null, 'auto mode\'s refusal keeps its own box');
   assert.equal(r({ refusedBy: 'rule', result: 'Permission to use Bash with command ls has been denied.\u2026' }), null, 'nor a result cut short');
-  assert.equal(r({ refusedBy: 'rule', result: `Permission to use Bash with command ${'x'.repeat(900)} has been denied.` }, 'x'.repeat(900)).folds, false, 'a long one stays whole');
+  const long = r({ refusedBy: 'rule', result: `Permission to use Bash with command ${'x'.repeat(900)} has been denied.` }, 'x'.repeat(900));
+  assert.deepEqual([long.folds, long.text], [false, `Deny rule: Permission to use Bash with command ${'x'.repeat(900)} has been denied.`], 'words too long to fold show whole after the label');
 });
 
 test('a call auto mode refused shows its reason as the panel words it, and under it the permission rule that would let it run', () => {

@@ -19,7 +19,8 @@
  *   Don’t ask mode: This needed approval.      Don't ask mode refused it
  *
  * The first three, and those whose sentence stands for the program's words (`folds`), fold those words under the
- * sentence, which opens and folds them again; the others show the refuser's label before the program's words. Only for
+ * sentence, which opens and folds them again, unless they are too long to read at once (FOLD_CHARS, FOLD_LINES); those,
+ * and the others, show the refuser's label before the program's words. Only for
  * a failed call the user's answer did not end (no `outcome`); the refusers' sentences only where the engine says the
  * settings or auto mode turned it down (`turnedDown`). A call auto mode refused keeps its own box (claude-extras.js
  * blockOf), with the line autoFoot() gives under it where the program says a permission rule would let it run.
@@ -117,8 +118,10 @@
     else if (RISKS[item.removalRisk]) found = { label: 'Safety check', words: `${RISKS[item.removalRisk]} Manual mode asks you first.`, folds: true };
     else if (item.turnedDown === true && item.refusedBy !== 'auto_mode' && item.rewritten !== true) found = refuserSentence(item, text, command);
     if (!found) return null;
+    /* Words too long to fold under the sentence show whole after its label, in its place. */
     const folds = found.folds && text.length <= FOLD_CHARS && text.split('\n').length <= FOLD_LINES;
-    return { ...found, folds, said: text, text: `${found.label}: ${found.words}` };
+    const words = found.folds && !folds ? text : found.words;
+    return { ...found, words, folds, said: text, text: `${found.label}: ${words}` };
   }
 
   /* The line under the box of call `item` that auto mode refused, where the program says a permission rule for a tool
