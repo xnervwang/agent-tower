@@ -417,8 +417,9 @@ async function liveRun(t, frame, side) {
   model.state.first = '';
   model.state.queue.push({ items: [exec] }, reply);
   try {
-    const box = await boxOf(frame, side);
-    if (!box) return { found: false, error: 'no message box' };
+    /* The box may come a moment after the conversation shows. */
+    const box = await t.until(() => boxOf(frame, side), 15000, 300);
+    if (!box) return { found: false, error: 'no message box within 15 s' };
     await frame.click(box, { timeout: 10000 }).catch(() => {});
     await t.page.keyboard.type(LIVE_ASK, { delay: 5 });
     await t.page.keyboard.press('Enter');
@@ -491,13 +492,12 @@ async function run(t) {
       if (!check(!!frame, `${STEP} live: ${side === 'official' ? 'Codex\'s own page' : 'Agent Tower\'s page'} draws the conversation again`)) continue;
       lived[side] = await liveRun(t, frame, side);
       const g = lived[side];
+      check(!!g.found, `${STEP} live: ${side === 'official' ? 'Codex\'s own page' : 'Agent Tower\'s page'} runs the turn and draws the command it ran`, g.error || '');
       console.log(`  note  ${STEP} live ${side}: ${g.found ? `${JSON.stringify(g.first.words)} first=${JSON.stringify({ toggle: g.first.toggle, open: g.first.expanded })} ${ACTIONS.map((a) => `${a}=${JSON.stringify(outcome(g.actions[a]))}`).join(' ')}` : `not found (${g.error || ''})`}`);
     }
     fs.writeFileSync(path.join(dir, 'live.json'), JSON.stringify(lived, null, 2));
     all.live = lived;
-    if (lived.official && lived.official.found && check(!!lived.tower && lived.tower.found, `${STEP} live: Agent Tower's page draws the command the turn ran`, lived.tower)) {
-      hold(t, `${STEP} live command`, lived.official, lived.tower);
-    }
+    if (lived.official && lived.official.found && lived.tower && lived.tower.found) hold(t, `${STEP} live command`, lived.official, lived.tower);
   } finally {
     await t.call('for (const k of arg) await vscode.workspace.getConfiguration().update(k, undefined, vscode.ConfigurationTarget.Global); return true;', ['agentTower.chat.codex.conversationDetailMode']).catch(() => {});
     try {
