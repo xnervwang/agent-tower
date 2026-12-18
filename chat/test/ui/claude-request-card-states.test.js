@@ -25,7 +25,7 @@ const rule = (selector) => {
 
 test('in a high contrast theme the stop button of a Claude Code page is clay with an ivory mark', () => {
   const r = rule('body.vscode-high-contrast[data-agent="Claude Code"] #stop');
-  assert.match(r, /--cc-clay: #c6613f;/);
+  assert.match(r, /--cc-clay: #c35422;/);
   assert.match(r, /background: var\(--cc-clay\);/);
   assert.match(r, /border-color: var\(--cc-clay\);/);
   assert.match(r, /color: #faf9f5;/);

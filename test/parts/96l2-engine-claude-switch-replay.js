@@ -116,8 +116,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(w.filter((e) => e.type === 'turnEnd').map((e) => e.at - T0), [3000], 'which ends at its own last reply');
   }
 
-  /* /model typed in a message stays its turn's line; a /model record the program ran itself names only the output
-     that follows it. */
+  /* /model typed in a message stays in its turn, its output the command's result, which the page draws as the line
+     across the log naming the model, as Claude Code's panel draws a typed command's result; a /model record the program
+     ran itself names only the output that follows it. */
   {
     const f = transcript('switch-typed', [
       typed(0, 'Reply with ONE.'),
@@ -133,6 +134,6 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(shape(t), ['turnStart', 'userMessage', 'text', 'turnEnd', 'turnStart', 'userMessage', 'line Set model to sonnet (claude-sonnet-5-5)', 'turnEnd',
       'turnStart', 'userMessage', 'text', 'line Total cost: $0.01', 'turnEnd'], 'a typed /model begins a turn with its line in it');
     eq(lines(t).map((l) => l.detail), [null, null], 'and neither that line nor a later command\'s output takes the arguments of a /model record before them');
-    eq(switches(page(t)).map(([, to]) => to), ['', ''], 'so the page draws neither as a switch');
+    eq(switches(page(t)).map(([, to]) => to), ['sonnet', ''], 'so the page draws the typed /model\'s as the model it set, the later output as no switch');
   }
 };
