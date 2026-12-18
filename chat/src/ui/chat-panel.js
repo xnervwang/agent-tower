@@ -2053,12 +2053,15 @@ ${files.scripts}
   /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
-     later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). */
+     later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
+     a reply may link to: the page draws the replies with their links the first time, where a list that came after a
+     long conversation's rows would have it draw every reply again. */
   sendReset(shift = 0) {
     this.posted = this.state;
     this.mapKey = '';
     this.postMap();
     this.postPeerOrder();
+    this.postConversations();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
@@ -2066,7 +2069,6 @@ ${files.scripts}
     this.postCaps();
     this.postSelection();
     this.postPlanBar();
-    this.postConversations();
     this.postView();
     this.postComposer();
     this.postPermissionMode();

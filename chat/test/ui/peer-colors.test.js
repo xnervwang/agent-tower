@@ -54,7 +54,7 @@ const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'cha
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
 test('the panel gives the page the order before it draws the conversation, and adds the senders the page tells it of', () => {
-  assert.match(PANEL, /sendReset\(shift = 0\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.post\(\{ type: 'reset'/);
+  assert.match(PANEL, /sendReset\(shift = 0\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.postConversations\(\);\n\s*this\.post\(\{ type: 'reset'/);
   assert.match(PANEL, /case 'peerOrder':\n\s*if \(this\.peerOrder && this\.conversation && Array\.isArray\(msg\.keys\)\) \{/);
   assert.match(PANEL, /keys = this\.peerOrder\.add\(this\.conversation\.id, msg\.keys\.slice\(0, 20\)\);/);
   assert.match(INDEX, /const peerOrder = memo \? require\('\.\/src\/host\/peer-order'\)\.createPeerOrder\(\{ memo \}\) : null;/, "one for the whole machine, in the extension's global state");
