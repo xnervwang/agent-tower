@@ -1602,6 +1602,18 @@
         }
       ]
     },
+    "colors": [
+      {
+        "id": "agentTower.statusBar.attentionForeground",
+        "description": "The icon and words of Agent Tower's status bar entry while a conversation needs you. By default the theme's chart blue in a dark or a light theme, and the status bar's own text colour in a high contrast theme. A theme whose status bar is blue can give another colour here in workbench.colorCustomizations.",
+        "defaults": {
+          "dark": "charts.blue",
+          "light": "charts.blue",
+          "highContrast": "statusBar.foreground",
+          "highContrastLight": "statusBar.foreground"
+        }
+      }
+    ],
     "configuration": {
       "title": "Agent Tower",
       "properties": {
@@ -2188,7 +2200,7 @@
         "agentTower.chat.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "A bar down the leading edge of **your own messages** in the theme's focus colour, and a light fill of its blue (no fill in a high contrast theme). Off leaves a plain outlined box. Changes take effect at once."
+          "markdownDescription": "A bar down the leading edge of **your own messages** and a light fill in the colour of the conversation's agent: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page (no fill in a high contrast theme). Off leaves a plain box. Changes take effect at once."
         },
         "agentTower.chat.infoButton": {
           "type": "boolean",

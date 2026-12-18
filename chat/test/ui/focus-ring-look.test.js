@@ -75,11 +75,15 @@ test("in a light high contrast theme the hover fill is the list's hover fill, on
   assert.equal(value(only('body.vscode-high-contrast-light:not([data-agent="Codex"])'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
 });
 
-test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Claude Code or OpenCode page only", () => {
+test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Claude Code or OpenCode page, and 1px of the theme's own accent on a Codex page", () => {
   assert.equal(value(declsOf(TOKENS), '--at-focus-outline'), '1px solid var(--at-accent)');
   assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
   const setters = CHAT.filter(([, d]) => /--at-focus-outline\s*:/.test(d)).map(([s]) => s);
-  assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])'], 'a Codex page leaves it unset and keeps the theme\'s focus colour');
+  assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])', 'body[data-agent="Codex"]'], 'a Codex page sets its own');
+  /* A Codex page points the theme's focus colour at its green on its body; its ring takes the theme's own accent,
+     worked out on the root. */
+  assert.equal(value(declsOf('body[data-agent="Codex"]'), '--at-focus-outline'), '1px solid var(--at-theme-accent)');
+  assert.equal(value(declsOf(':root'), '--at-theme-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
 });
 
 test('a button, a list box, a summary and a field are ringed 1px outside them, a link too with corners of 4px', () => {

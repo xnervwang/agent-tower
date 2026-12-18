@@ -135,12 +135,14 @@ test('the dot is that blue with a ring of it 1px wide, 1.5px off the dot, the pa
   assert.match(view, /`focus-line tl state-\$\{w\.state\}\$\{w\.waiting \? ' waiting' : ''\}/, "the focus view's line takes the same rule");
 });
 
-test("a Codex page keeps its ringed dot in the theme's focus colour, and an OpenCode page has a Claude Code page's", () => {
+test("a Codex page keeps its ringed dot in the theme's own focus colour, not the page's green, and an OpenCode page has a Claude Code page's", () => {
   for (const sel of [CX_ROW, CX_ASK]) {
     const d = decls(sel);
-    assert.equal(d.background, 'var(--vscode-focusBorder)', `${sel}: unchanged`);
-    assert.equal(d['box-shadow'], '0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder)', `${sel}: unchanged`);
+    assert.equal(d.background, 'var(--at-theme-focus, var(--vscode-focusBorder))', `${sel}: the theme's own focus colour`);
+    assert.equal(d['box-shadow'], '0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder))', `${sel}: its ring`);
   }
+  /* Worked out on the root, before a Codex page points the theme's focus colour at its green on the body. */
+  assert.match(CSS, /\n:root \{\n  --at-theme-focus: var\(--vscode-focusBorder\);\n/);
   assert.equal(decls('.tl.state-running.waiting::before').background, 'var(--muted)', "every other page's waiting call: the grey dot");
   assert.equal(decls('.tool.asking::before').background, 'var(--muted)', "every other page's question: the grey dot");
   /* No other rule draws the dot of a waiting row: none of an OpenCode page's own, none shared with a Codex page (the
@@ -151,9 +153,9 @@ test("a Codex page keeps its ringed dot in the theme's focus colour, and an Open
 });
 
 test("the dots of a running, a finished and a failed call stay as they were", () => {
-  assert.equal(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background, '#d97757',
+  assert.equal(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background, '#ff8a5b',
     "a running call's dot is Claude's orange, not on a waiting row");
-  assert.equal(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background, '#c6613f');
+  assert.equal(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background, '#c35422');
   /* A finished call's green, Claude's on a Claude Code page (claude-done-dot.test.js). */
   assert.equal(decls('.tl.state-done::before').background, 'var(--done-dot, var(--ok))');
   assert.equal(decls('.tl.state-error::before').background, 'var(--fail-dot, var(--fail))');
