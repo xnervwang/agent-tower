@@ -344,7 +344,7 @@ async function run(t) {
         if (!check(!!r && !r.error && !!r.got, `agent colours (${where}): the page's colours are read`, r)) continue;
         /* Every colour with a wanted value: equal to it, a channel off by two at most. */
         for (const [key, wanted] of Object.entries(r.want)) {
-          check(near(r.got[key], wanted), `agent colours (${where}): ${key} is ${wanted}`, { got: r.got[key], want: wanted });
+          check(r.got[key] === wanted || near(r.got[key], wanted), `agent colours (${where}): ${key} is ${wanted}`, { got: r.got[key], want: wanted });
         }
         if (r.got.primaryInk && r.got.primary) {
           const ratio = contrast(r.got.primaryInk, r.got.primary);
