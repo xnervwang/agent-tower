@@ -50,6 +50,11 @@ function every(fn, ms) {
   return { stop: () => { on = false; wake(); return loop; } };
 }
 
+/* The window's pixels per CSS pixel: AGENT_TOWER_UI_SCALE when it is a positive number other than 1, as the chat window
+   test's AGENT_TOWER_CHAT_UI_SCALE. */
+const SCALE = Number(process.env.AGENT_TOWER_UI_SCALE) > 0 && Number(process.env.AGENT_TOWER_UI_SCALE) !== 1
+  ? [`--force-device-scale-factor=${Number(process.env.AGENT_TOWER_UI_SCALE)}`] : [];
+
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
    trust. An `env` that leaves the home folder, or Claude Code's or Codex's folder, in the real home folder is refused
    before anything starts (test/lib/real-home.js). */
@@ -61,7 +66,7 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   const portFile = path.join(profile.user, 'DevToolsActivePort');
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
-    `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...more];
+    `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...SCALE, ...more];
   const proc = spawn(exe, args, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
