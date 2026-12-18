@@ -40,7 +40,9 @@
  * they fit; then as many of the page's own buttons as the mode needs, the leftmost first, the mode whole. 262 pixels
  * wide the same, more of them gone up, + and / at the bottom beside the whole mode and the send button. 289 pixels
  * wide, its stop and send buttons both shown as while a turn runs with words typed, the mode whole; and a turn that
- * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
+ * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was.
+ * 286 and 289 pixels wide, the model's name as narrow as "Fake Large Low" or as wide as "Fake Small Default", as when
+ * the side bar goes to another conversation: the row takes as many lines either way, the buttons' line the same. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
  * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
  * side bar with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions
  * found".
@@ -592,6 +594,30 @@ async function run(t) {
     check(r15.modeCut === 0 && ordered(r15) && r15.last === 'send-group' && !r15.modelCut,
       `an OpenCode page ${SIDE} pixels wide with its stop and send buttons both shown, as while a turn runs with words typed: the mode "${r15.mode}" whole, + and / first on the buttons' line`, r15);
     await busyLook(false);
+
+    // NS17. The model's name changed as it does when the side bar goes to another conversation and its model comes:
+    // as many lines with a narrower name and with a wider one.
+    const nameAs = (words) => f.evaluate((w) => {
+      const m = document.getElementById('model');
+      if (!window.__nameWas) window.__nameWas = m.innerHTML;
+      if (w === null) { m.innerHTML = window.__nameWas; delete window.__nameWas; } else m.textContent = w;
+      return true;
+    }, words);
+    const byName = [];
+    for (const w of [286, SIDE]) {
+      const got = await widthTo(w);
+      for (const words of ['Fake Large Low', 'Fake Small Default']) {
+        await nameAs(words);
+        await sleep(300);
+        const r = (await row((x) => x.modelWords === words)) || await f.evaluate(rowNow);
+        byName.push({ side: got, words, count: r.count, buttons: r.buttons >= 0 ? r.lines[r.buttons].join(' ') : '', modeCut: r.modeCut });
+      }
+    }
+    await nameAs(null);
+    await widthTo(SIDE);
+    const sameRows = [0, 2].every((i) => byName[i] && byName[i + 1] && byName[i].count === byName[i + 1].count && byName[i].buttons === byName[i + 1].buttons);
+    check(byName.length === 4 && sameRows && byName.every((x) => x.modeCut === 0),
+      'an OpenCode page 286 and 289 pixels wide takes as many lines, the buttons\' line the same and the mode whole, whether the model\'s name is as narrow as "Fake Large Low" or as wide as "Fake Small Default": a wider name, as when the side bar goes to another conversation, adds no line', byName);
 
     // NS16. A turn that starts a subagent: its filter's pill comes onto the model's line, last there, and the buttons'
     // line is as it was.
