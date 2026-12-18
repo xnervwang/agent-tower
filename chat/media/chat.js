@@ -3564,9 +3564,10 @@
   const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
   const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
-  /* Show less under a command's whole output on a Claude Code page that no other fold of the page draws, as the
-     panel's new look has it, and what a press of it does there (claude-out-less.js). */
-  const OF = AGENT === 'Claude Code' && window.ClaudeOutLess ? window.ClaudeOutLess : null;
+  /* Show less under a command's whole output that no other fold of the page draws, as the Claude Code panel's new look
+     has it, and what a press of it does there (claude-out-less.js): on every page, so that an output shown whole can
+     be folded again; a Codex page's, which folds a long output to its first lines over a count, has no other. */
+  const OF = window.ClaudeOutLess ? window.ClaudeOutLess : null;
   /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
   const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
   /* The output of a command the program ran by itself, drawn as a note with its time and Copy
@@ -5381,8 +5382,8 @@
        has the Show less at its foot (ClaudeOutLess.foot). */
     if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result) && !foldOf(result).diff) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
-    /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
-       button says Show less (ClaudeOutLess.foot). */
+    /* Under the whole output of any other command, a short listing's or a failed one's, and of every long one on a Codex
+       page, the count's button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
@@ -16760,7 +16761,7 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        /* Show less under a whole output on a Claude Code page folds it again, the button kept in place (ClaudeOutLess). */
+        /* Show less under a whole output folds it again, the button kept in place (ClaudeOutLess). */
         if (OF && OF.isLess(more) && !('whole' in more.dataset)) {
           OF.fold(entry, more, e.detail === 0, () => {
             entry.outAll = false;

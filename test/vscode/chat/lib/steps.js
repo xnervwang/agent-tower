@@ -423,6 +423,7 @@ const NEEDS = {
   'cx-apprmenu': [],
   'cx-subrow': [],
   'cx-cardfold': [],
+  'out-fold-back': [],
   'cx-cxreview': [],
   'claude-hook-blocked': [],
   'claude-map-states': [],
