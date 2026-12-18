@@ -378,10 +378,9 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
         commandRun: { command: 'model', args: 'haiku', form: 'note' } }),
     ];
     fs.writeFileSync(path.join(proj, `${R}.jsonl`), lines.join('\n') + '\n');
-    /* Opened from its compaction, as Claude Code's panel opens it, with the page before it in front. */
-    const opened = await H.historyOf(path.join(proj, `${R}.jsonl`));
-    eq(opened[0] && opened[0].type, 'earlierHistory', 'the replay opens from the compaction');
-    const h = [...await H.historyOf(path.join(proj, `${R}.jsonl`), { before: opened[0].before }), ...opened.slice(1)];
+    /* A short transcript opens whole, its compaction in it, as Claude Code's panel opens one. */
+    const h = await H.historyOf(path.join(proj, `${R}.jsonl`));
+    eq(h[0] && h[0].type, 'turnStart', 'the short replay opens whole, with no earlierHistory event');
     const shape = h.filter((e) => !['usage', 'text', 'reasoning'].includes(e.type)).map((e) => {
       if (e.type === 'userMessage') return `user:${e.text}`;
       if (e.type === 'other') return `${e.kind}:${e.kind === 'plan' ? e.id : e.title}`;
