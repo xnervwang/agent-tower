@@ -235,5 +235,16 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq([rows.filter((r) => r.kind !== 'background').length, rows.filter((r) => r.kind === 'background').length, opens <= N + 300], [N, 300, true],
       `a first listing of ${N + 300} transcripts lists them all and opens each once, its kind read from the same head (${opens} opens, ${ms} ms)`);
   }
+
+  /* ---------- the switches of what a conversation keeps ---------- */
+  {
+    /* The engine keeps one of each for every window and the background process (index.js setRemember), so each is set in
+       the user settings only. */
+    const conf = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).contributes.configuration;
+    const props = (Array.isArray(conf) ? conf : [conf]).flatMap((c) => Object.entries(c.properties || {})).filter(([k]) => /^agentTower\.chat\.remember(Model|Effort)PerConversation$/.test(k));
+    eq(props.map(([k, v]) => [k, v.scope || 'window', /one value/.test(v.markdownDescription || v.description || '')]),
+      [['agentTower.chat.rememberModelPerConversation', 'application', true], ['agentTower.chat.rememberEffortPerConversation', 'application', true]],
+      'whether a conversation keeps its model and its effort are application settings, their descriptions saying one value serves the machine');
+  }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };
