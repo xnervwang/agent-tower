@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The foot of a command's output box on a Claude Code page once the box shows the whole output, after its count of
+ * The foot of a command's output box on any agent's page once the box shows the whole output, after its count of
  * more lines or Show more, where no other fold of the page draws one: a short listing's output and a failed command's,
- * as the Claude Code panel's new look has it (media/claude-out-less.css draws its arrow). The fold over the middle of
- * an output has ClaudeOutTail's Show less, a long listing's has ClaudeOutLines.less's.
+ * and on a Codex page every long output, which that page folds to its first lines over a count, as the Claude Code
+ * panel's new look has it (media/claude-out-less.css draws its arrow). On a Claude Code or OpenCode page the fold over
+ * the middle of an output has ClaudeOutTail's Show less, a long listing's has ClaudeOutLines.less's.
  *
  *   foot    the box's button says Show less, its arrow pointing up, with Open in editor at its right (`out-foot-less`)
  *   fold    Show less folds the box again, back to its count of more lines, or to Show more while a line of it is cut

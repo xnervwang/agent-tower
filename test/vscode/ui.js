@@ -196,6 +196,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      'codex'. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
+  /* The ask for a token mode on the chat pages, as their test handle tells it (chat/index.js api.test.tokenAsk):
+     { on, start, ask }, start being the first-install record of src/token-choice.js; null without the handle. */
+  const tokenAskNow = () => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
+    + ' return t && t.tokenAsk ? t.tokenAsk() : null;').catch(() => null);
   const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
     + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
   const conversations = (list) => src('return src.set(arg);', list);
@@ -471,24 +475,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
-    /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
-       screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
-       which no notice about being alone may come are still running. */
+    /* A notice would come a few seconds after the start, and VS Code takes an information notification off the screen 10
+       seconds after it shows, buttons or not. So both are watched for from the start, the one about being alone for 15
+       seconds and the token mode's for 30. */
     const quiet = noToast(ALONE, 15000).catch((e) => e);
-    /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
-       window below has the same profile, and does not ask again. */
-    const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Tower features run/.test(ask.text),
-      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Tower\'s features, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Tower features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
-      toastLoc(ASK_TOKEN));
-    await press(ASK_TOKEN, 'Choose a Mode...');
-    const rows = await pickRows();
-    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
-      'its button opens the list of the four modes', rows);
-    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
-    await pick('All features');
-    check(await until(async () => (await userValue('agentTower.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentTower.tokenMode'));
+    /* Its chat pages put the work plan plugin in their agents, so a first install owes a token mode. It is asked for on
+       the chat pages, once one sends its first message (the chat window test's token-ask), and never in a notification:
+       not as the window opens on the extension just installed, nor after a reload. The main window below has the same
+       profile, and does not ask either. */
+    const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
+    check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
+    const owed = await tokenAskNow();
+    check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still owed, left for the chat pages to ask about at their first message', owed);
+    await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and All.' });
     check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));
@@ -496,6 +495,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }), 15000, 300);
     check(!!bar && bar.some((t) => /^Agent Tower - Conversations/.test(t)) && bar.some((t) => /^Agent Tower(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
     await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a box over two boxes) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
+    /* Reloaded, the window asks nothing either. */
+    const before = Date.now();
+    await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+    await sleep(2000);
+    await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    check(!!await w.hostUp(before), 'the window reloads');
+    check((await noToast(ASK_TOKEN, 20000).catch((e) => e)) === true, 'and after the reload no notice asks for a token mode', await toasts());
+    const still = await tokenAskNow();
+    check(!!still && still.start === 'new' && still.ask === null, 'the mode still owed', still);
   });
   await shut();
 
@@ -518,7 +526,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const lim = await toastWith(ASK_LIMIT, 30000);
     /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
        have been asked there before the window closed, so this window may ask. */
-    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'this window, on the same profile as the alone one, does not ask for a token mode in a notice either', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentTower.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
@@ -6946,9 +6954,10 @@ exports.handle = (method, p, fake) => {
       check(!!after && after.card && after.badge === 'Scheduled wake-up', 'and the page shows its message with the Scheduled wake-up badge, the suggestion still in the message box\'s place', after);
       await f.evaluate(() => { const b = document.querySelector('#log .wake-badge'); const m = b && (b.closest('.msg') || b); if (m) m.scrollIntoView({ block: 'center' }); }).catch(() => {});
       /* The rail on the right of the log beside the suggestion, which takes the message box's place as Codex's card does
-         (its composer draws the card instead of the box): each of the rail's buttons, and each of the card's, has the
-         point in its middle to itself. In a page too low for the rail over the card, the bottom bar leaves the rail's
-         column (rail-over.js), so that Work locally and the card do not cover the rail's last buttons. */
+         (its composer draws the card instead of the box): rail-over.js counts the card as a request there, so the rail
+         stands over the bar with each of its buttons whole, or where it has no room there is hidden (rail-by), as over
+         a request in the box's place on every agent's page; never half behind Work locally and the card. Each of the
+         card's buttons has the point in its middle to itself. */
       const railBeside = () => f.evaluate((t) => {
         const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const named = (e) => (e ? `${e.tagName.toLowerCase()}${[...e.classList].map((c) => `.${c}`).join('')}` : null);
@@ -6958,34 +6967,19 @@ exports.handle = (method, p, fake) => {
         const card = document.querySelector(`[aria-label="${t}"]`);
         const bar = document.getElementById('bottom');
         const form = document.getElementById('composer');
-        if (!shown(rail) || !shown(card)) return { rail: shown(rail), card: shown(card) };
-        const buttons = [...rail.querySelectorAll('.rail-btn')].filter(shown).map(middle);
+        if (!rail || !shown(card)) return { rail: !!rail, card: shown(card) };
+        const railOn = shown(rail);
+        const buttons = railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shown).map(middle) : [];
         const answers = [...card.querySelectorAll('button, a[href]')].filter(shown).map(middle);
-        /* Where the bar's ground ends (its background's width, resolved on a probe as wide as the bar). */
-        let ground = null;
-        if (bar) {
-          const size = String(getComputedStyle(bar).backgroundSize || '');
-          let depth = 0, w = '';
-          for (const ch of size) { if (ch === ' ' && !depth) break; if (ch === '(') depth++; if (ch === ')') depth--; w += ch; }
-          const probe = document.createElement('div');
-          probe.style.cssText = 'position:absolute;left:0;top:0;height:0;visibility:hidden;pointer-events:none';
-          probe.style.width = w && w !== 'auto' ? w : '100%';
-          document.body.append(probe);
-          ground = Math.round(bar.getBoundingClientRect().left + probe.getBoundingClientRect().width);
-          probe.remove();
-        }
-        return { rail: true, card: true, buttons, answers, covered: [...buttons, ...answers].filter((x) => !x.own), barBy: !!bar && bar.classList.contains('rail-by'),
-          ground, railLeft: Math.round(rail.getBoundingClientRect().left), cardRight: Math.round(card.getBoundingClientRect().right), box: !!form && shown(form) };
+        const railBy = rail.classList.contains('rail-by');
+        return { card: true, railOn, railBy, barBy: !!bar && bar.classList.contains('rail-by'), buttons, answers, covered: [...buttons, ...answers].filter((x) => !x.own),
+          railBottom: railOn ? Math.round(rail.getBoundingClientRect().bottom) : null, barTop: bar ? Math.round(bar.getBoundingClientRect().top) : null, box: !!form && shown(form) };
       }, NUDGE).catch((e) => ({ error: String(e) }));
-      const beside = await until(async () => { const r = await railBeside(); return r && r.rail && r.card && r.buttons.length && !r.covered.length ? r : null; }, 3000, 100) || await railBeside();
-      check(!!beside && beside.rail && beside.card && beside.buttons.length > 0 && !beside.covered.length,
-        'with the suggestion in the message box\'s place, each of the rail\'s buttons beside the log and each of the card\'s has the point in its middle to itself: no part of the bottom bar covers the rail', beside);
+      const clear = (r) => !!r && r.card && r.answers.length > 0 && !r.covered.length && (r.railOn ? r.buttons.length > 0 : r.railBy);
+      const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
+      check(clear(beside), 'with the suggestion in the message box\'s place, each of its buttons has the point in its middle to itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
-      if (beside && beside.barBy) {
-        check(Math.abs(beside.ground - beside.railLeft) <= 1, 'with the bar out of the rail\'s column, its ground runs on past the card to the rail\'s left edge, so no row of the log under the bar shows between them',
-          { ground: beside.ground, railLeft: beside.railLeft, cardRight: beside.cardRight });
-      }
-      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is whole, none of it behind Work locally or the card.` },
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
     });

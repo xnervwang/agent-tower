@@ -8,8 +8,8 @@
  * topmost open request starts, the figure on a Claude Code request's top edge counted with it; with no room for the rail
  * there the request in the log and the rail take rail-by, and give it up once the request settles. A Codex page's timeline (media/codex-timeline.js) and a Claude Code or
  * OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. A Codex page's
- * suggestion of Approve for me in the message box's place counts as a request there, and the bottom bar leaves the
- * rail's column where the rail reaches past its fading strip. The window step rail-clear reads the rail beside the
+ * suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past the
+ * bottom bar's fading strip, the bar and the rail take rail-by and the rail is hidden. The window step rail-clear reads the rail beside the
  * requests of a Claude Code and an OpenCode page; cx-railcard a Codex page's; cx-wakeup-suggestion the rail beside the
  * suggestion.
  */
@@ -77,7 +77,7 @@ test('with no room for the rail over it the request and the rail take rail-by, a
     const entry = { el: s.card };
     ro.request(entry);
     assert.equal(s.card.classList.contains('rail-by'), true, '113px over the figure, less than the rail and 8px');
-    assert.equal(s.rail.classList.contains('rail-by'), true, 'the rail too, which a Claude Code or OpenCode page hides');
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'the rail too, which every agent\'s page hides (claude-row-look.css)');
     s.card.classList.add('settled');
     ro.request(entry);
     assert.equal(s.card.classList.contains('rail-by'), false);
@@ -104,7 +104,7 @@ function picked(sel, list) {
   return list.filter((c) => parts.some((m) => c.parentElement && c.parentElement.id === m[1] && c.classList.contains(m[2]) && !(m[3] && c.classList.contains('settled'))));
 }
 
-test("a Codex page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past the bar's fading strip, the bar leaves its column", () => {
+test("a Codex page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past the bar's fading strip, the bar and the rail take rail-by", () => {
   const dock = { id: 'dock' };
   const ids = { log: { id: 'log' }, status: { id: 'status' }, dock };
   let barTop = 400;
@@ -123,21 +123,22 @@ test("a Codex page's suggestion of Approve for me in the message box's place cou
     const entry = { el: card };
     barTop = 200;
     ro.request(entry);
-    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, past 200 + the 24px strip less 4px: the bar leaves its column');
-    assert.equal(ids.rail.classList.contains('rail-by'), true);
+    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, past 200 + the 24px strip less 4px');
+    assert.equal(ids.rail.classList.contains('rail-by'), true, 'and the rail, which every agent\'s page hides while it has no room (claude-row-look.css)');
     assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the card starts, as for a request in the box's place");
     assert.equal(card.classList.contains('rail-by'), false, 'the card itself is in the bar, not the log');
     card.isConnected = false;
     card.parentElement = null;
     ro.request(entry);
-    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'once the card goes the bar keeps its whole width again');
-    assert.equal(ids.rail.classList.contains('rail-by'), false);
+    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'once the card goes');
+    assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail comes back');
     assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '');
     card.isConnected = true;
     card.parentElement = dock;
     barTop = 400;
     ro.request(entry);
-    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'with room for the rail over the bar the bar keeps its width');
+    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'with room for the rail over the bar');
+    assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail shows over the card');
   } finally {
     done();
   }

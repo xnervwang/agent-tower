@@ -24,7 +24,8 @@
  *     ('claudeOpenDialog' { kind, page }), and the page asks for what fills the dialogs ('claudeDialog' { kind, seq }),
  *     which comes back under the same seq. The plugins come in two answers: the installed ones and the marketplaces
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list. /model, /effort,
- *     /output-style and /context stand in for the program's only typed alone, /tags only while the program lists it;
+ *     /output-style and /context stand in for the program's only typed alone, /output-style offered whether or not the
+ *     program lists one, /tags only while the program lists it;
  *     /sandbox exclude <pattern> adds the pattern to the sandbox's excluded commands, and /plan [open|<description>]
  *     turns plan mode on, sends the description or shows the plan (the program runs neither in a chat page);
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
@@ -41,7 +42,8 @@
  *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
  *     hook edit's refusal names opened; and this conversation's MCP servers read again (mcpStatus), which the dialog
  *     does while a plugin's server is connecting, and one added with `claude mcp add` (mcpAdd { name, scope, config },
- *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data). After a
+ *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data, or beside the
+ *     error when its servers could not be read). After a
  *     CLAUDE.md is opened, the notice that the session reads it when it starts offers Restart Claude, which saves the
  *     memory files opened from the dialog first. The plugin calls name
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
@@ -156,7 +158,8 @@ const COMMANDS = Object.freeze([
   { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
   { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', aliases: ['checkpoint', 'undo'], kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
-  { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', program: 'output-style', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
+  /* Offered whether or not the program lists an /output-style, as Claude Code's panel always offers Output styles. */
+  { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
   { name: 'tags', kind: 'tags', call: 'spendTags', program: 'tags', description: 'Choose a tag for this session', icon: 'tag' },
   { name: 'tasks', aliases: ['bashes'], kind: 'tasks', call: '', description: "View and manage this session's background work", icon: 'pulse' },
   { name: 'plan', kind: 'plan', call: 'setOption', words: true, description: 'Turn on plan mode or view the plan', icon: 'checklist' },
@@ -515,7 +518,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
      runs, as the Slash commands dialog asks for them. */
   async function fill(kind, seq, again = false, { start = true, page: at = '' } = {}) {
-    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
+    /* The MCP servers dialog's servers that could not be read still come with Add server where the host adds them, as
+       the panel's dialog offers it beside the failure. */
+    const unread = kind === 'status' && at === 'mcp' && typeof addMcpServer === 'function' ? { mcpAdd: true } : {};
+    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...(fields.data ? {} : unread), ...fields }); };
     /* The Status dialog's MCP servers page, the panel's MCP servers dialog: the servers alone, from the program that
        runs or is started for it, with what the dialog can do to them. */
     if (kind === 'status' && at === 'mcp' && has('mcpServers')) {

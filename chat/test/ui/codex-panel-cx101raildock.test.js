@@ -7,12 +7,11 @@
  * The rail on the right of a Codex page beside a request in the message box's place (an MCP server's form, Codex's
  * suggestion of settings, a question of Codex's own): the request is in the bottom bar, which stands over the rail.
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
- * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request), the
- * bar leaves the rail's column (rail-over.js marks it rail-by): what it holds ends at the log's
- * column and its background stops at the rail's left edge, so the bar and the rail do not cover each other's buttons
- * and no row of the log running on under the bar shows between them. The window step
- * cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a short
- * window 600 pixels high.
+ * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request),
+ * rail-over.js marks the bar and the rail rail-by, and the rail is hidden while the request waits, as on every agent's
+ * page (claude-row-look.css): the bar keeps what it holds and its background the width they have with room. The window
+ * step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a
+ * short window 600 pixels high.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,6 +22,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'chat.css');
 const CHROME = read('media', 'codex-chrome.css');
+/* The sheet's rules without its comments, which may name a class a rule elsewhere keys on. */
+const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of every top-level rule whose selector list is `sel`, one after the other, or null. */
@@ -35,23 +36,6 @@ function value(body, prop) {
   const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;]+);`, 'g'))] : [];
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
 }
-/* A length `v` resolved with the custom properties `vars` (pixels) and 100% as `w` pixels. */
-function px(v, w, vars) {
-  let s = v;
-  for (let i = 0; i < 20 && /var\(/.test(s); i++) s = s.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (m, n, fb) => (n in vars ? `${vars[n]}px` : fb !== undefined ? fb : 'NaN'));
-  const js = s.replace(/(-?\d+(?:\.\d+)?)%/g, (m, n) => `(${n} * ${w} / 100)`).replace(/(-?\d+(?:\.\d+)?)px/g, '$1')
-    .replace(/\bcalc\(/g, '(').replace(/\bmax\(/g, 'Math.max(').replace(/\bmin\(/g, 'Math.min(');
-  assert.match(js, /^[\d\s.+\-*/(),Mathmaxin]+$/, `the length resolves to numbers: ${js}`);
-  return Function(`return ${js};`)();
-}
-
-/* The first of the space-separated values in `v`, a calc() counted as one value. */
-function first(v) {
-  let depth = 0;
-  let out = '';
-  for (const ch of String(v || '')) { if (ch === ' ' && !depth) break; if (ch === '(') depth++; if (ch === ')') depth--; out += ch; }
-  return out;
-}
 
 const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
 const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
@@ -63,21 +47,14 @@ test("Codex's own question over the message box is as wide as the box, like the 
   assert.equal(value(rule(CSS, 'body .question.cc-ask.cc-tabs.docked'), 'width'), '100%', 'as chat.css has the tabbed card over the box');
 });
 
-test("with no room for the rail over the bottom bar, the bar's contents end at the log's column and its background stops at the rail, clear of it", () => {
-  const by = rule(CHROME, BAR_BY);
-  assert.ok(by, 'a rule for the bar marked rail-by on a Codex page');
-  const railW = parseFloat(value(rule(CSS, '.rail-btn'), 'width'));
-  assert.equal(railW, 27, "the rail's buttons are 27px wide");
-  for (const [w, sb] of [[1082, 10], [343, 10], [259, 0]]) {
-    const vars = { '--page-side': 16, '--cx-rail-room': 44, '--sb': sb };
-    const logColumn = w - sb - px(value(rule(CHROME, 'body[data-agent="Codex"] #log'), 'padding-right'), w, vars);
-    const inner = w - px(value(by, 'padding-right'), w, vars);
-    assert.equal(inner, logColumn, `a page ${w}px wide: what the bar holds ends at the log's column (${logColumn})`);
-    const ground = px(first(value(by, 'background-size')), w, vars);
-    assert.equal(ground, w - sb - railW, `and its background ends at the rail's left edge, ${w - sb - railW}px from the page's left (${ground}): `
-      + 'not over the rail, and not short of it, where a row of the log under the bar wider than the column would show');
-    assert.ok(ground >= logColumn, 'past the end of what it holds');
-  }
+test("with no room for the rail over the bottom bar, the rail is hidden as on every agent's page, and the bar keeps its contents' width and its background", () => {
+  assert.equal(rule(CHROME, BAR_BY), null, 'no rule of a Codex page narrows the bar marked rail-by');
+  assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by');
+  assert.equal(value(rule(read('media', 'claude-row-look.css'), 'body #rail.rail-by'), 'visibility'), 'hidden',
+    "the rail, which takes rail-by with the bar, is hidden by the rule of every agent's page");
+  const bar = rule(CSS, '#bottom');
+  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "what the bar holds ends --page-side short of the page's right side, as with room");
+  assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its background the page's width less the log's scrollbar, as with room");
   assert.ok(!/rail-by/.test(CSS), "chat.css, the three pages' sheet, has no rail-by");
 });
 
@@ -98,7 +75,7 @@ function stage(cards, g) {
   const ids = {};
   for (const id of ['log', 'status', 'dock']) ids[id] = { id };
   ids.middle = { id: 'middle', getBoundingClientRect: () => ({ top: 60, bottom: 860, height: 800 }) };
-  ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, style: styleOf(), getBoundingClientRect: () => ({ top: g.railBottom - 166, bottom: g.railBottom }) };
+  ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, style: styleOf(), classList: classes(), getBoundingClientRect: () => ({ top: g.railBottom - 166, bottom: g.railBottom }) };
   ids.bottom = { id: 'bottom', classList: classes(), getBoundingClientRect: () => ({ top: g.barTop, bottom: 860 }) };
   const els = cards.map((c) => {
     const e = { c, hidden: false, isConnected: true, parentElement: ids[c.in || 'dock'], classList: classes([c.kind || 'question']) };
@@ -133,41 +110,47 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test('a request in the message box\'s place: the bar leaves the rail\'s column while the rail has no room over it, and takes the column back once the rail has room', () => {
-  /* The bar 150px down, the rail ending 230px down: past the bar's top and its fading strip less 4px (170px). */
+test('a request in the message box\'s place: the bar and the rail take rail-by while the rail has no room over it, and give it up once the rail has room', () => {
+  /* The bar 150px down, the rail ending 230px down: past the bar's top and its fading strip less 4px (170px). The
+     request 190px down the log's part of the page, room for the rail over it itself. */
   const g = { railBottom: 230, barTop: 150 };
-  const s = stage([{ top: 190, height: 260 }], g);
+  const s = stage([{ top: 250, height: 200 }], g);
   try {
     const t = timeline();
     const [card] = s.els;
     t.paintItem({ el: card }, { kind: 'question', requestId: 'q1' });
-    assert.equal(s.bar.classList.contains('rail-by'), true, 'no room over the bar: it leaves the rail\'s column');
+    assert.equal(s.bar.classList.contains('rail-by'), true, 'no room over the bar: the bar takes rail-by');
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'and so does the rail, which the page hides');
     assert.equal(card.classList.contains('rail-by'), false, 'the request in the dock is not marked itself; the bar is');
     g.barTop = 220;
     g.railBottom = 240;
     s.fire();
-    assert.equal(s.bar.classList.contains('rail-by'), false, 'the rail ends within the strip, 4px short of its foot: room, the bar is whole again');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the rail ends within the strip, 4px short of its foot: room, neither is marked');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'the rail shows again');
     g.barTop = 150;
     g.railBottom = 230;
     s.fire();
     assert.equal(s.bar.classList.contains('rail-by'), true);
+    assert.equal(s.rail.classList.contains('rail-by'), true);
     card.classList.add('settled');
     t.paintItem({ el: card, railAsk: true }, { kind: 'question', requestId: 'q1', decision: 'accept' });
-    assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, the bar is whole again');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, neither is marked');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back');
   } finally {
     done();
   }
 });
 
-test('the bar keeps its width with the request in the log, or the rail hidden', () => {
+test('the bar is not marked with the request in the log, or with no rail on the page', () => {
   const g = { railBottom: 230, barTop: 150 };
   const s = stage([{ top: 100, height: 200, in: 'log', kind: 'permission' }], g);
   try {
     const t = timeline();
     const [card] = s.els;
     t.paintItem({ el: card }, { kind: 'permission', requestId: 'p1' });
-    assert.equal(s.bar.classList.contains('rail-by'), false, 'a request in the log leaves the rail\'s column itself (its own rail-by)');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'a request in the log takes rail-by itself');
     assert.equal(card.classList.contains('rail-by'), true);
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'and the rail with it');
   } finally {
     done();
   }
@@ -176,7 +159,8 @@ test('the bar keeps its width with the request in the log, or the rail hidden', 
     const t = timeline();
     h.rail.hidden = true;
     t.paintItem({ el: h.els[0] }, { kind: 'question', requestId: 'q2' });
-    assert.equal(h.bar.classList.contains('rail-by'), false, 'no rail, nothing to leave room for');
+    assert.equal(h.bar.classList.contains('rail-by'), false, 'no rail, nothing to hide');
+    assert.equal(h.rail.classList.contains('rail-by'), false);
   } finally {
     done();
   }

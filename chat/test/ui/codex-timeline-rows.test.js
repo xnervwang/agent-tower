@@ -114,6 +114,43 @@ test("a command's card has Copy output over its output, which copies what it pri
   assert.match(CSS, /\.tool-out:hover \.cx-copy-out,\n\.cx-copy-out:focus-visible \{\n\s*opacity: 1;/, 'shown with the pointer over the output');
 });
 
+test("Copy output keeps clear of the output box's scroll bar, left of it by the bar's width, measured as the box changes size", () => {
+  const item = cmd('seq 1 400', { result: '1\n2\n3' });
+  const row = toolRow(item);
+  const observed = [];
+  let measure = null;
+  const win = {
+    getComputedStyle: () => ({ borderLeftWidth: '0px', borderRightWidth: '0px' }),
+    ResizeObserver: class { constructor(fn) { measure = fn; } observe(target) { observed.push(target); } },
+  };
+  row.outPre.ownerDocument = { defaultView: win };
+  Object.assign(row.outPre, { offsetWidth: 400, clientWidth: 400 });
+  /* Elements with a style that keeps its custom properties. */
+  const styled = (tag, cls, text) => {
+    const e = el(tag, cls, text);
+    const props = {};
+    e.style = { setProperty: (k, v) => { props[k] = String(v); }, removeProperty: (k) => { delete props[k]; }, getPropertyValue: (k) => props[k] || '' };
+    return e;
+  };
+  const { p } = page(() => [row], { el: styled });
+  p.paintTool(row, item);
+  p.paintTool(row, item);
+  const b = findIn(row.outBox, /\bcx-copy-out\b/);
+  assert.deepEqual(observed, [row.outPre], 'the box is watched, once, by one observer');
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'not measured as the row is drawn, but once the box is laid out');
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'no bar while the lines do not scroll');
+  /* The whole output shown, its lines scroll in the box: a 10px bar takes its right edge. */
+  row.outPre.clientWidth = 390;
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '10px', 'moved left by the 10px bar');
+  row.outPre.clientWidth = 400;
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'back where it was once the box no longer scrolls');
+  assert.match(CSS, /\.cx-copy-out \{\n\s*position: absolute;\n\s*top: 2px;\n\s*right: calc\(10px \+ var\(--cx-out-bar, 0px\)\);/,
+    'the style sheet sets it 10px from the box\'s right, and the bar\'s width further left');
+});
+
 test('a read, a search or a listing is the shared row, which opens as any call\'s row does, as the Claude Code panel\'s new look draws a Read', () => {
   const item = read('README.md');
   const row = toolRow(item);
