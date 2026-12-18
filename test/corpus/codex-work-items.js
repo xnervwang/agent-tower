@@ -44,7 +44,9 @@ const CLI_VERSION = '0.177.4';
 const MODEL = 'gpt-5.5';
 const WINDOW = 258400;
 const iso = (ms) => new Date(Math.round(ms)).toISOString();
-const turnIdOf = (id, n) => `${id.slice(0, 24)}${String(n + 1).padStart(12, '0')}`.replace(/^(.{14})./, '$1e');
+/* The id of turn `n` of conversation `id`: the conversation's id with its fourth group the turn's number and the version
+   digit of its third made "e", so that no two conversations' turns share an id, as Codex's never do. */
+const turnIdOf = (id, n) => { const g = String(id).split('-'); return [g[0], g[1], `e${g[2].slice(1)}`, String(n + 1).padStart(4, '0'), g[4]].join('-'); };
 const abs = (cwd, p) => (/^([a-zA-Z]:)?[\\/]/.test(p) ? p : `${cwd.replace(/[\\/]+$/, '')}/${p}`);
 const duration = (ms) => ({ secs: Math.floor(ms / 1000), nanos: (ms % 1000) * 1e6 });
 /* What Codex read a command as, by its first word, as it records a simple one. */
@@ -74,7 +76,7 @@ function conversation({ id, cwd, start, model = MODEL, effort = 'medium', source
     let k = 0;
     let at = t0;
     let lastReply = null;
-    const callId = () => `call_${n + 1}_${String(++k).padStart(3, '0')}`;
+    const callId = () => `call_${id.slice(-6)}_${n + 1}_${String(++k).padStart(3, '0')}`;
     const done = (item, from, to = from) => line('event_msg', { type: 'item_completed', thread_id: id, turn_id: turnId, item, started_at_ms: from, completed_at_ms: to }, to);
     const resp = (payload, when = at) => line('response_item', { ...payload, internal_chat_message_metadata_passthrough: { turn_id: turnId } }, when);
     const tokens = (inputTokens = input) => {
@@ -89,7 +91,7 @@ function conversation({ id, cwd, start, model = MODEL, effort = 'medium', source
     line('event_msg', { type: 'task_started', turn_id: turnId, root_turn_id: turnId, started_at: Math.floor(t0 / 1000), model_context_window: WINDOW, collaboration_mode_kind: 'default' }, t0);
     line('turn_context', { turn_id: turnId, root_turn_id: turnId, cwd, approval_policy: 'on-request', sandbox_policy: { type: 'workspace-write' }, model, effort, summary: 'auto' }, t0);
     resp({ type: 'message', role: 'user', content: [{ type: 'input_text', text: user }] }, t0);
-    done({ type: 'UserMessage', id: `${turnId.slice(0, 24)}${String(9000 + n).padStart(12, '0')}`, content: [{ type: 'text', text: user, text_elements: [] }] }, t0);
+    done({ type: 'UserMessage', id: `user_${turnId}`, content: [{ type: 'text', text: user, text_elements: [] }] }, t0);
 
     for (const s of steps) {
       at += 2000;

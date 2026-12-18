@@ -112,8 +112,10 @@ function writeRollout(home, id, lines) {
  * a reasoning item with its summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given,
  * a message's and a reasoning summary's text in pieces then, so that a page can be pictured while they come. An entry
  * marked `child` answers only a sub-agent's request (one from a conversation other than the first that asked since
- * the queue was filled), and an entry not so marked only the first conversation's. Anything else gets 404, so that
- * Codex goes without a model list.
+ * the queue was filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that
+ * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
+ * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
+ * index.json lists as `model`. Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -128,13 +130,25 @@ function startModel() {
       return String(meta.thread_id || meta.session_id || JSON.parse(meta['x-codex-turn-metadata'] || '{}').thread_id || '');
     } catch (_) { return ''; }
   };
+  /* Whether a request is a turn's: it gives the model tools, at the top or in an additional_tools item of its input. */
+  const turnOf = (body) => {
+    try {
+      const b = JSON.parse(body);
+      return (Array.isArray(b.tools) && b.tools.length > 0) || (Array.isArray(b.input) && b.input.some((x) => x && x.type === 'additional_tools'));
+    } catch (_) { return false; }
+  };
   const take = (body) => {
     const thread = threadOf(body);
+    const last = seen[seen.length - 1];
+    if (last) Object.assign(last, { thread, turn: turnOf(body) });
     if (!state.queue.length) { state.first = ''; return null; }
+    if (!turnOf(body)) return null;
     if (!state.first) state.first = thread;
     const child = !!thread && thread !== state.first;
     const at = state.queue.findIndex((q) => !!(q && typeof q === 'object' && q.child) === child);
-    return at < 0 ? null : state.queue.splice(at, 1)[0];
+    const got = at < 0 ? null : state.queue.splice(at, 1)[0];
+    if (last && got) last.took = got.child ? 'child entry' : 'entry';
+    return got;
   };
   const stream = async (res, id, next, body) => {
     const gap = Number(next.gapMs) || 0;
@@ -425,6 +439,8 @@ async function boxOf(frame, side) {
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`
+ *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
+ *                          last such on the page; { click: { official, tower } } names its words on each page
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -432,7 +448,8 @@ async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
   for (const s of steps) {
-    if (s.respond) model.state.queue.push(...s.respond);
+    /* The conversation the entries are for is the first that asks once they are queued, on this page. */
+    if (s.respond) { model.state.first = ''; model.state.queue.push(...s.respond); }
     if (s.hold) model.hold();
     if (s.release) model.release();
     if (s.send !== undefined || s.press) {
@@ -443,10 +460,23 @@ async function live(t, frame, side, steps, dir, got) {
       for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
     }
     if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
+    if (s.click) {
+      const words = typeof s.click === 'string' ? s.click : s.click[side];
+      const done = words && await until(() => frame.evaluate((w) => {
+        const all = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="radio"], [role="option"]')]
+          .filter((b) => b.offsetParent !== null && String(b.innerText || b.getAttribute('aria-label') || '').trim().startsWith(w));
+        const b = all[all.length - 1];
+        if (!b) return false;
+        b.click();
+        return true;
+      }, words), 15000, 300);
+      if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
+    }
     if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
   }
   model.release();
   model.state.queue.length = 0;
+  model.state.first = '';
   return missing;
 }
 
@@ -485,7 +515,7 @@ async function run(t) {
     index.cases.push(got);
     for (const m of got.missing) console.log(`  note  cx-compare ${c.key}: ${m}`);
     console.log(`  note  cx-compare ${c.key}: ${dir}`);
-    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify(index, null, 2));
+    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify({ ...index, model: prepared.model.seen }, null, 2));
   }
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
