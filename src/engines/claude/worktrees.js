@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The other working trees of the Git repositories of a window's folders, whose conversations the Claude Code list has
- * as the Codex and OpenCode lists have theirs (src/engines/codex/session-list.js scopeOf, chat/src/host/session-source.js
- * scope): the main tree and every linked one `git worktree add` made, wherever it is, read from the files under .git
- * rather than by running git. A linked tree's .git is a file naming its folder under the repository's .git/worktrees/,
- * whose commondir names the repository's .git; each folder there has a gitdir file naming the tree's .git file. A tree
- * that is one of the folders, or holds one, is not another tree. Trees are real paths.
+ * Finds the other working trees of the Git repositories that hold a window's folders, so that the Claude Code list
+ * shows their conversations as the Codex and OpenCode lists show theirs (src/engines/codex/session-list.js scopeOf,
+ * chat/src/host/session-source.js scope): the main tree and every linked one `git worktree add` made, wherever it is,
+ * read from the files under .git rather than by running git. A linked tree's .git is a file naming its folder under the
+ * repository's .git/worktrees/, whose commondir names the repository's .git; each folder there has a gitdir file naming
+ * the tree's .git file. A tree that is one of the folders, or holds one, is not another tree. Trees are real paths.
  *
  * otherTrees(folders) gives [{ dir, name }], `name` the tree's folder name, read again at most every TREES_MS for the
  * same folders: a list asks for them each time it is read.
@@ -20,7 +20,8 @@ const { realPath } = require('../../folders');
 const { inside } = require('./sessions');
 
 const TREES_MS = 10000;
-/* Linked trees read of a repository at most, folders looked up for a .git at most, and folders of a window at most. */
+/* At most this many linked trees read per repository, folders checked for a .git on the way up, and folders of a
+   window. */
 const MAX_TREES = 200;
 const MAX_WALK_UP = 64;
 const MAX_FOLDERS = 50;
@@ -64,7 +65,7 @@ function treesOf(common) {
   return out.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } }).map(realPath);
 }
 
-/* The working trees of the repositories of `folders` that are not one of them and hold none of them: [{ dir, name }]. */
+/* What otherTrees() gives, read afresh: [{ dir, name }]. */
 function treesBeside(folders, { trees: readTrees = treesOf, commonDir = commonDirOf, platform = process.platform } = {}) {
   const real = [...new Set((Array.isArray(folders) ? folders : []).filter((f) => typeof f === 'string' && f).map(realPath))].slice(0, MAX_FOLDERS);
   const out = [];

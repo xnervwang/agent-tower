@@ -175,7 +175,7 @@ function trustFolder(cwd, { env = process.env, platform = process.platform } = {
  * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
  * home folder a page trusted. `log(line)` hears the programs stopped once their folder is trusted.
  */
-/* How long a conversation whose folder became trusted has to have had nothing to do before its program is stopped to
+/* How long a conversation whose folder became trusted must stay with nothing to do before its program is stopped to
    start again with the folder's settings (startAgain). */
 const SETTLE_MS = 5000;
 

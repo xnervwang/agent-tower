@@ -22,9 +22,9 @@
  * A conversation with no model or no effort kept here gets the one Claude Code Plus kept for it, if that extension kept
  * one (plusChoice), so that it goes on with what it last ran with there. Claude Code Plus's files are only read. The
  * engine's storage folder (ctx.storageDir) is <globalStorage>/<extension>/claude in a window and in the conversation
- * host alike, and Claude Code Plus keeps its files in <globalStorage>/PLUS beside it (plusFolderOf); once that extension is removed they may be
- * gone, and then nothing is taken from them. `takePlus(field)` says whether a field may be taken from there at all: not
- * while picks of it are not kept per conversation (index.js setRemember).
+ * host alike, and Claude Code Plus keeps its files in <globalStorage>/PLUS beside it (plusFolderOf); once that
+ * extension is removed they may be gone, and then nothing is taken from them. `takePlus(field)` says whether a field
+ * may be taken from there at all: not while picks of it are not kept per conversation (index.js setRemember).
  *
  * userSetting() writes one key of Claude Code's user settings, <config>/settings.json, as Claude Code's own /model does
  * for every conversation started after it.
@@ -72,8 +72,8 @@ function plusChoice(folder, id) {
   return out;
 }
 
-/* dir: the engine's folder; without one nothing is kept. plus: Claude Code Plus's storage folder, '' for none, by default
-   the one beside `dir` when `dir` is the engine's storage folder (the engine gives the one beside its storage folder). */
+/* dir: the engine's folder; without one nothing is kept. plus: Claude Code Plus's storage folder, '' for none; by
+   default the one beside `dir`, which index.js replaces with the one beside the engine's storage folder. */
 function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFolderOf(dir), takePlus = () => true } = {}) {
   const file = dir ? path.join(dir, FILE) : '';
   /* The conversations whose first model or effort came from Claude Code Plus, each logged once. */

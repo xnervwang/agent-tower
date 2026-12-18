@@ -213,8 +213,8 @@ const { launchOf, pick } = require('../channels');
 const pin = require('./channel-pin');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
-/* A path a channel starts the program with, its folder as the folder it is: one folder reached by two paths (as
-   /home and /local/home can be, or a link to a folder) holds the same program. The file's own name is kept, since a
+/* A path a channel starts the program with, its folder replaced by the folder's real path: one folder reached by two
+   paths (through a link to it or to a folder above it) holds the same program. The file's own name is kept, since a
    program that does what it is named after (a toolbox's shims are links to one program) is another one under another
    name. A value that is not an absolute path, or whose folder is not there, is taken as it is. */
 const realFile = (p) => {
@@ -241,7 +241,7 @@ function launchChange(was, now) {
   return out.join('; ') || 'not known';
 }
 const RELAUNCH = 'the program its channel starts changed';
-/* What stops a program that does not know the turns another process added to its transcript (catchUp()). */
+/* The stop reason for a program whose transcript another process added turns to (catchUp()). */
 const STALE = 'another process added to its transcript';
 /* How long a process that is to go (launchChanged) is kept once the work it left running in the background has ended:
    its program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
@@ -1501,13 +1501,13 @@ function createConversation(opts) {
   };
 
   /*
-   * The line of the newest reply shows the cost the panel has while that reply is the newest, and a
-   * call that waited for its answer gets the count the program gives once it is answered, which by then has the reply
-   * that made the call. So the program is asked for its figures when a request is answered, and the count is taken as
-   * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. It is taken as
-   * its line is read (the request's onAnswer), in its place among the program's messages: the reply the program sends
-   * next, which may come in the same read, is not yet on the page. Not with a claude.ai account, for which Claude
-   * Code's host does not read the session's figures.
+   * While a reply is the newest, its line carries the panel's cost, and a call that waited for its answer gets the
+   * count the program gives once it is answered, which by then has the reply that made the call. So the program is
+   * asked for its figures when a request is answered, and the count is taken as what the turn has cost so far (mapper
+   * costReport()) unless that turn has ended by the time it comes. It is taken as its line is read (the request's
+   * onAnswer), in its place among the program's messages: the reply the program sends next, which may come in the same
+   * read, is not yet on the page. Not with a claude.ai account, for which Claude Code's host does not read the
+   * session's figures.
    */
   const readCost = () => {
     const turnId = mapper.turnId;
@@ -1803,7 +1803,7 @@ function createConversation(opts) {
   const quietNow = (heldBack = false) => !disposed && !!proc && proc !== ending && !starting && !current && conv.status === 'idle'
     && !inbox.size && (heldBack || !unwritten.size) && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !pendingList.length && !sideAsks && !openedNow();
   /* Whether the program said it started on something of its own whose turn has not shown yet (mapper.js opening):
-     the turn it begins for the end of work it left running comes with its first content, seconds later. One said
+     the turn it begins when work it left running ends comes with its first content, seconds later. One said
      longer than OPENING_HOLD_MS ago, with nothing since, is no longer taken for one. */
   const openedNow = () => {
     const at = typeof mapper.opening === 'function' ? Number(mapper.opening()) || 0 : 0;
@@ -1824,9 +1824,8 @@ function createConversation(opts) {
   };
   /* Whether a window shows the conversation now, as the conversation host tells it. */
   conv.setShown = (on) => { shown = !!on; reviewIdle(); };
-  /* A process that is to go (launchChanged) while it has something to do (quietNow(): a turn, a message it was sent and
-     has not taken, a prompt or question for the user, work in the background, a command, a monitor, a subagent, a
-     timer, which would end with it) goes once it has nothing to do, after relaunchSettleMs for a turn its program may
+  /* A process that is to go (launchChanged) while it has something to do (quietNow()), which would end with it, goes
+     once it has nothing to do, after relaunchSettleMs for a turn its program may
      begin for the work that ended; such a turn ends first (the turnEnd in emit()), as does one a message sent meanwhile
      begins. */
   let relaunchTimer = null;
@@ -1835,9 +1834,8 @@ function createConversation(opts) {
   let stale = null;
   const releaseStale = () => { const s = stale; stale = null; if (s) for (const resolve of s.waiters.splice(0)) resolve(); };
   const relaunchNow = () => (relaunch || !!stale) && !muted && quietNow(!!stale);
-  /* The process that was to go goes: one that does not know what another process added to the transcript (stale), at
-     once, letting the messages held back for the next one go; else unless its channel starts the program as it did
-     again by now. */
+  /* Stops the process that was to go: a stale one (`stale`) at once, letting the messages held back for the next
+     program go; any other one only if its channel no longer starts the program as it did. */
   const relaunchGo = () => {
     if (stale) { relaunch = false; quietStop(STALE); releaseStale(); return; }
     relaunch = false;
@@ -1848,8 +1846,8 @@ function createConversation(opts) {
   const reviewRelaunch = () => {
     if (relaunchNow()) {
       if (relaunchTimer) return;
-      /* Looked at again after the wait; while something it has to do keeps it, again after another, as nothing else may
-         come to say that a program that started on something gave up on it. */
+      /* Looked at again after the wait, and after each further wait while it still has something to do, as nothing
+         else may come to say that a program that started on something gave up on it. */
       const look = () => {
         relaunchTimer = null;
         if (relaunchNow()) { relaunchGo(); return; }
@@ -1941,8 +1939,8 @@ function createConversation(opts) {
          that turn has ended (followLeft()). */
       while (leftTurn) await leftTurn.done;
       if (e.withdrawn || suspended) return;
-      /* A program that does not know what another process added to the transcript goes once its work has ended (stale):
-         the message waits for that, and goes to the next program. */
+      /* A stale program (`stale`) goes once its work has ended: the message waits for that and goes to the next
+         program. */
       while (stale && proc && proc !== ending && !e.withdrawn && !suspended) await new Promise((resolve) => stale.waiters.push(resolve));
       if (e.withdrawn || suspended) return;
       /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is going:
@@ -2301,7 +2299,7 @@ function createConversation(opts) {
         throw new Error(`The ${value} channel keeps its conversations in another folder (CLAUDE_CONFIG_DIR).`);
       }
       /* The program stops for another channel: not while it has something to do, which would end with it. */
-      if (value !== mine().name && conv.hasWork()) throw new Error('Wait for what this conversation still runs (work in the background, messages it was sent, a question for you) to end, or stop it, before changing the channel.');
+      if (value !== mine().name && conv.hasWork()) throw new Error('This conversation still has work in the background, messages it was sent or a question for you. Wait for that to end, or stop it, before changing the channel.');
       /* A channel picked is kept, the one it runs on now included. */
       const was = mine().name;
       keep(channelsOf().find((c) => c.name === value));
@@ -2694,8 +2692,8 @@ function createConversation(opts) {
       /* The program is stopped only for what another process wrote after it started: what was there before (the turns
          an earlier window's program finished before this one went on from the transcript), it read as it started. */
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) {
-        /* One with work of its own still running goes once that has ended, and a message sent meanwhile is held back for
-           the next program, which reads the transcript as it is then (stale). */
+        /* A program still running work of its own goes once that work has ended, and a message sent meanwhile is held
+           back for the next program, which reads the transcript as it is then (stale). */
         if (quietNow()) quietStop(STALE);
         else if (!stale) {
           stale = { waiters: [] };
@@ -2747,7 +2745,7 @@ function createConversation(opts) {
   conv.rewindTo = ({ at, before } = {}) => {
     if (!SESSION_ID.test(String(at || '')) || !SESSION_ID.test(String(before || ''))) throw new Error('Not a message of this conversation.');
     if (current) throw Object.assign(new Error('Stop the turn that runs before rewinding the conversation.'), { code: 'busy' });
-    if (conv.hasWork()) throw Object.assign(new Error('Wait for what this conversation still runs (work in the background, messages it was sent, a question for you) to end, or stop it, before rewinding the conversation.'), { code: 'busy' });
+    if (conv.hasWork()) throw Object.assign(new Error('This conversation still has work in the background, messages it was sent or a question for you. Wait for that to end, or stop it, before rewinding the conversation.'), { code: 'busy' });
     keepRewound({ at, before });
     if (proc && proc !== ending) conv.stop('the conversation was rewound');
   };
@@ -2816,10 +2814,10 @@ function createConversation(opts) {
    * that, say, cannot sign in. A turn running now ends first, and so do the messages it was sent and has not taken, a
    * prompt or question waiting for the user, and the work it left running in the background, which would end with the
    * process (reviewRelaunch()); a message sent meanwhile begins a turn that ends first too. Paths are compared with
-   * their folders as the folders they are (realFile()), so the same program reached by another path is no change; and
-   * one whose channel starts the program as it did again by the time it has nothing to do is kept. What changed goes to the log. A conversation that keeps its
-   * channel is not moved by channels added, removed or reordered around it (channel-pin.js). True when the process is
-   * to go.
+   * their folders resolved to real paths (realFile()), so the same program reached by another path is no change; and a
+   * process is kept when, by the time it has nothing to do, its channel starts the program as it did again. What
+   * changed goes to the log. A conversation that keeps its channel is not moved by channels added, removed or reordered
+   * around it (channel-pin.js). True when the process is to go.
    */
   conv.launchChanged = () => {
     if (!proc || !ranLaunch) return false;
@@ -2874,14 +2872,15 @@ function createConversation(opts) {
   };
   /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
   conv.stop = (reason = 'asked to stop') => endInput(reason, true);
-  /* The engine's own stop of a process with nothing to do (quietNow()): the idle stop, and that of a process its channel
-     would now start otherwise. */
+  /* The engine's own stop of a process with nothing to do (quietNow()): the idle stop, and that of a process its
+     channel would now start otherwise. */
   const quietStop = (reason) => endInput(reason, true, true);
   /* Whether its program runs and has something to do (quietNow()), which a stop would cut off: a turn, one it started
      and has shown nothing of yet, messages it was sent, a prompt or question for the user, a side question, work in the
      background. */
   conv.hasWork = () => !!proc && proc !== ending && !quietNow();
-  /* Stops the program for `reason` as the engine's own stops do (quietStop()), when it has nothing to do; true then. */
+  /* Stops the program for `reason` the way the engine's own stops do (quietStop()), if it has nothing to do; returns
+     whether it did. */
   conv.stopIfQuiet = (reason) => { if (!quietNow()) return false; quietStop(String(reason || 'asked to stop')); return true; };
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer

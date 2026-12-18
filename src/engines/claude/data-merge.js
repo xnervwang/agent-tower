@@ -8,9 +8,10 @@
  * storage folders of the VS Code profiles. mergeOnce() copies a file the folder does not have yet and, of two profiles
  * that hold one, the newer: for the files that hold an entry per conversation, job, channel or model (KEYED), and the
  * list of the processes the engine started (LISTED), that would lose what the other profile kept. So before it, each of
- * those that more than one of the folder and the profiles not merged yet hold is merged entry by entry into the folder:
- * of one key, the entry written last (its own time, `at`, or the number it is, else its file's modification time),
- * and every entry of the lists once. mergeOnce then leaves those files as they are, and copies the rest.
+ * those files found in two or more of the folder and the profiles not merged yet is merged into the folder entry by
+ * entry: of one key, the entry written last (by its own time, its `at` or the entry itself when it is a number, and by
+ * its file's modification time when neither entry has one), and every entry of the lists once. mergeOnce then leaves
+ * those files as they are, and copies the rest.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +27,8 @@ const LISTED = Object.freeze(['claude-processes.json']);
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 const stampOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : v && typeof v === 'object' && Number.isFinite(Number(v.at)) ? Number(v.at) : 0);
 
-/* The folders of `from` that mergeOnce() would merge into `to`: not `to` itself, not merged before, and there. */
+/* The folders of `from` that mergeOnce() would merge into `to`: those that exist, are not `to` and were not merged
+   before. */
 function unmerged(to, from) {
   let mark = [];
   try { const m = JSON.parse(fs.readFileSync(path.join(to, MARK), 'utf8')); if (Array.isArray(m.merged)) mark = m.merged; } catch (_) { mark = []; }
@@ -34,8 +36,7 @@ function unmerged(to, from) {
   return [...new Set((Array.isArray(from) ? from : []).filter(Boolean).map((f) => path.resolve(f)))].filter((f) => f !== target && !mark.includes(f) && isDir(f));
 }
 
-/* Merges the KEYED and LISTED files of the folders of `from` not merged yet into `to`, entry by entry; returns how
-   many files it wrote. */
+/* Merges the KEYED and LISTED files of the folders unmerged() gives into `to`; returns how many files it wrote. */
 function mergeEntries({ to, from = [], log = () => {} } = {}) {
   if (!to) return 0;
   const sources = unmerged(to, from);
