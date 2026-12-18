@@ -352,20 +352,35 @@ const thisWindowPlace = (at) => ({ ...at('other', 'Codex\'s panel in this window
 /*
  * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under that
  * extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this window,
- * with `thisWindow`; `extensionHost` itself is left out. A row with nothing to change is the same object.
+ * with `thisWindow`, and so is that process in the row's `procs`, with no window's extension host of its own;
+ * `extensionHost` itself is left out. A row with nothing to change is the same object.
  */
 function forWindow(rows, hostPid = 0) {
   if (!Array.isArray(rows)) return rows;
   const asker = Number(hostPid) || 0;
+  const marked = (list) => Array.isArray(list) && list.some((e) => e && 'extensionHost' in e);
   return rows.map((r) => {
-    if (!r || !Array.isArray(r.elsewhere) || !r.elsewhere.some((e) => e && 'extensionHost' in e)) return r;
-    const elsewhere = r.elsewhere.map((e) => {
-      if (!e || !('extensionHost' in e)) return e;
-      const { extensionHost, ...rest } = e;
-      if (!asker || extensionHost !== asker) return rest;
-      return { ...rest, ...thisWindowPlace((kind, label) => ({ ...rest, kind, label: label.slice(0, LABEL_MAX) })) };
-    });
-    return { ...r, elsewhere };
+    if (!r || (!marked(r.elsewhere) && !marked(r.procs))) return r;
+    const out = { ...r };
+    if (marked(r.elsewhere)) {
+      out.elsewhere = r.elsewhere.map((e) => {
+        if (!e || !('extensionHost' in e)) return e;
+        const { extensionHost, ...rest } = e;
+        if (!asker || extensionHost !== asker) return rest;
+        return { ...rest, ...thisWindowPlace((kind, label) => ({ ...rest, kind, label: label.slice(0, LABEL_MAX) })) };
+      });
+    }
+    if (marked(r.procs)) {
+      out.procs = r.procs.map((p) => {
+        if (!p || !('extensionHost' in p)) return p;
+        const { extensionHost, ...rest } = p;
+        if (!asker || extensionHost !== asker) return rest;
+        const here = { ...rest, kind: 'other', label: thisWindowPlace((kind, label) => ({ kind, label })).label };
+        delete here.host;
+        return here;
+      });
+    }
+    return out;
   });
 }
 
@@ -443,6 +458,39 @@ function holderOfThread(threadId, opts = {}) {
   return null;
 }
 
+/*
+ * Every process other than this window that holds `threadId`, as holderOfThread() names the first: [] when none does or
+ * this system cannot tell; else [{ pid, kind, leaving, where, place, startedAt, host, record }], in the order the lock
+ * list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read); `host` the
+ * extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's panel's
+ * (hostOf), else 0; `record` true for a holder only a host record names, whose pid is that window's extension host
+ * rather than a Codex process. Opts as for holderOfThread().
+ */
+function holdersOfThread(threadId, opts = {}) {
+  const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive, waking = false } = opts;
+  const id = String(threadId || '').toLowerCase();
+  const pids = typeof opts.text === 'string' ? holdersIn(opts.text, id, opts) : lockHolders(id, opts);
+  if (pids) {
+    return pids.map((pid) => {
+      const kind = holderKind(pid, { proc, readFile, hostPid, hosts, threadId: id, now });
+      const { where, place } = placeOf(pid, kind, { ...opts, pids: [pid] });
+      const mark = kind === 'agentTower' ? envOf(pid, { proc, readFile }).find((e) => e.startsWith(`${HOST_ENV}=`)) : '';
+      const host = mark ? Number(mark.slice(HOST_ENV.length + 1)) || 0 : place && Number(place.extensionHost) > 0 ? Number(place.extensionHost) : 0;
+      return { pid, kind, leaving: LEAVING.includes(kind), where, place, startedAt: startedAt(pid, { proc, readFile }), host, record: false };
+    });
+  }
+  const out = [];
+  const ofRecord = (rec, kind) => ({ pid: rec.pid, kind, leaving: LEAVING.includes(kind), where: placeOf(rec.pid, kind, { readFile: () => '', readLink: () => '' }).where,
+    place: kind === 'agentTower' ? { kind: 'vscode', label: 'another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null,
+    startedAt: 0, host: kind === 'agentTower' ? rec.pid : 0, record: true });
+  for (const rec of readHostRecords(hosts)) {
+    const mine = rec.pid === Number(hostPid);
+    if (!mine && rec.open.includes(id)) out.push(ofRecord(rec, !recordRuns(rec, alive, now, { waking }) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower'));
+    else if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) out.push(ofRecord(rec, mine ? 'agentTowerHere' : 'agentTowerLeaving'));
+  }
+  return out;
+}
+
 /* Whether this system lists held locks, so that a conversation no listed process holds is free. */
 function seesLocks({ proc = '/proc' } = {}) {
   try { return fs.statSync(path.join(proc, 'locks')).isFile(); } catch (_) { return false; }
@@ -451,7 +499,7 @@ function seesLocks({ proc = '/proc' } = {}) {
 const isHeldError = (e) => HELD.test(String((e && e.message) || e || ''));
 
 module.exports = {
-  lockHolders, holdersIn, holderKind, startedAt, underHost, hostOf, forWindow, holderOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
+  lockHolders, holdersIn, holderKind, startedAt, underHost, hostOf, forWindow, holderOfThread, holdersOfThread, placeOf, hostAlive, pidAlive, isUnder, isHeldError, heldLocks, keyOf, seesLocks, tilde,
   readHostRecord, readHostRecords, writeHostRecord, dropHostRecord, dropFlatRecords, recordFolder, lettingGo, recordRuns,
   LOCK_DIR, HOSTS_DIR, HOST_ENV, LET_GO_MS, LEAVING, RECORD_BEAT_MS, RECORD_STALE_MS,
 };
