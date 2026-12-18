@@ -137,14 +137,18 @@ async function watch(t, o) {
   let f = o.f;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const widthNow = () => f.evaluate(() => innerWidth).catch(() => 0);
+  /* The page's width once two reads 300 ms apart agree, so a layout counts as done only when it has settled. */
+  const settled = async () => {
+    let last = 0;
+    return await until(async () => { const v = await widthNow(); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
+  };
   /* The page as wide as `want`, the editor group sized to the share that makes it so, found in at most five tries. */
   const widthTo = async (want) => {
     let share = o.all > 0 ? Math.min(0.85, Math.max(0.1, want / o.all)) : 0.3;
     let w = 0;
     for (let i = 0; i < 5; i++) {
       await layout(share);
-      await sleep(300);
-      w = await widthNow();
+      w = await settled();
       if (w && Math.abs(w - want) <= 3) break;
       if (w) share = Math.min(0.85, Math.max(0.05, share * want / w));
     }
