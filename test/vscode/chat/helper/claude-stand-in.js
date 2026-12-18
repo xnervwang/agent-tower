@@ -51,6 +51,8 @@
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
  * milliseconds after it starts, as a program slow to start. CLAUDE_STAND_IN_TAKE_AFTER, when set, names a file: the
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
+ * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
+ * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
@@ -309,8 +311,21 @@ function main() {
   };
   const profileName = process.env.CLAUDE_STAND_IN_PROFILE || '';
   const profile = NAME.test(profileName) && fs.existsSync(path.join(PROFILES_DIR, `${profileName}.js`)) ? require(path.join(PROFILES_DIR, `${profileName}.js`)) : null;
-  const onControl = (m) => {
+  /* CLAUDE_STAND_IN_HOLD: the control requests of one subtype held until a file exists, then answered in order. */
+  const hold = /^([a-z_]+)=(.+)$/.exec(process.env.CLAUDE_STAND_IN_HOLD || '');
+  const held = [];
+  const holdControl = (m) => {
+    held.push(m);
+    if (held.length > 1) return;
+    const timer = setInterval(() => {
+      if (!fs.existsSync(hold[2])) return;
+      clearInterval(timer);
+      for (const x of held.splice(0)) onControl(x, true);
+    }, 50);
+  };
+  const onControl = (m, released = false) => {
     const req = m.request || {};
+    if (!released && hold && req.subtype === hold[1] && (held.length || !fs.existsSync(hold[2]))) { holdControl(m); return; }
     if (req.subtype === 'set_permission_mode' && req.mode === 'bypassPermissions' && !allowsBypass) {
       out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: BYPASS_REFUSED } });
       return;
