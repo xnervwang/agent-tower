@@ -25,15 +25,15 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.attachOpenFile` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.attachSelection` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachOpenFile` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachSelection` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | User or Workspace | [Codex](codex.md#settings) |
-| `agentTower.chat.contextUsageThreshold` | `0` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.escapeStops` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextUsageThreshold` | `0` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.hideOnboarding` | `false` | User or Workspace | [Claude Code](claude.md#before-your-first-message) |
 | `agentTower.chat.respectGitIgnore` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.showFixActions` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
