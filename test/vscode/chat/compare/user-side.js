@@ -51,9 +51,11 @@ function cases({ cwd, now }) {
   add('one-line', (t) => ask(t, 'Where is the retry delay of the inventory sync set?', 'In `src/sync/retry.ts`: it starts at 250 ms and doubles up to 8 s.'));
   add('multi-line', (t) => ask(t, 'Three things about the export:\nfirst, why it is slow;\nsecond, what the join reads;\nthird, what you would change first.'));
   const showMore = [{ click: 'Show more' }, { picture: 'expanded' }];
+  /* Codex's own page folds a message from its 21st line: one shorter is folded on Agent Tower's page only. */
+  const showMoreHere = [{ click: { tower: 'Show more' } }, { picture: 'expanded' }];
   add('long-30-lines', (t) => ask(t, LINES30, 'All 30 checks are in order.'), { ready: 'Check 01:', marks: [{ name: 'end', text: 'All 30 checks are in order.' }], live: showMore });
-  add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }], live: showMore });
-  add('markdown-code', (t) => ask(t, MARKDOWN, 'I will measure the join first.'), { ready: 'Plan for the export', live: [{ click: 'Show more' }, { picture: 'expanded' }] });
+  add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }], live: showMoreHere });
+  add('markdown-code', (t) => ask(t, MARKDOWN, 'I will measure the join first.'), { ready: 'Plan for the export', live: showMoreHere });
   add('image-pasted', (t) => ask(t, 'What colour is this chart?', 'It is a red block.', { input: { images: [dataUrl(png(160, 90, [220, 60, 60]))] } }));
   const shot = file('images/screenshot.png', png(120, 80, [40, 120, 220]));
   add('image-local', (t) => ask(t, 'Look at the screenshot and tell me what is wrong.', 'The header is cut off.', { input: { localImages: [shot] } }));
@@ -77,7 +79,7 @@ function cases({ cwd, now }) {
   add('legacy-user', (t) => {
     ask(t, 'Three things about the export:\nfirst, why it is slow;\nsecond, what the join reads.', 'The join reads the whole price list.', { input: { images: [dataUrl(png(160, 90, [60, 160, 90]))] } });
     ask(t, LINES30, 'All 30 checks are in order.');
-  }, { ready: 'Three things about the export', marks: [{ name: 'end', text: 'All 30 checks are in order.' }] }, { dialect: 'legacy' });
+  }, { ready: 'All 30 checks are in order.', marks: [{ name: 'first', text: 'Three things about the export' }] }, { dialect: 'legacy' });
 
   /* What came in while a turn ran. */
   const steer = (t) => t.turn({ parts: [['user', 'Find why the export is slow.'], ['reply', 'Reading the job first.', 'commentary'],
@@ -134,8 +136,8 @@ function cases({ cwd, now }) {
     t.turn({ parts: [['compaction'], ['user', 'And the cap?'], ['reply', 'The cap is `MAX_BACKOFF_MS`, 8 s.']] });
   }, { ready: 'And the cap?' });
   /* Codex's own page folds the compaction into the turn's Worked for row: each picture of the compactions after that row
-     opened. */
-  const openWorked = [{ click: 'Worked for 20s' }, { picture: 'opened' }];
+     opened there, Agent Tower's page having the compaction's line of its own. */
+  const openWorked = [{ click: { official: 'Worked for 20s' } }, { picture: 'opened' }];
   add('compact-manual', (t) => {
     ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.');
     t.turn({ parts: [['compaction']], took: 20 });
@@ -180,15 +182,16 @@ function cases({ cwd, now }) {
   failed('turn-failed-connection', { message: 'stream disconnected before completion: error sending request for url (http://127.0.0.1:9/v1/responses)',
     codex_error_info: { response_too_many_failed_attempts: { http_status_code: null } } });
   add('turn-stop-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
-    { hold: true }, { send: 'Read every file of the project.' }, { wait: 'Read every file of the project.' }, { press: 'Escape' }, { picture: 'esc-once' },
-    { press: 'Escape' }, { picture: 'stopped' }] });
+    { hold: true }, { send: 'Read every file of the project.' }, { wait: 'Read every file of the project.' }, { press: 'Escape' }, { press: 'Escape' },
+    { picture: 'stopped' }] });
 
   /* The errors of a session, which only come live. */
   const liveError = (name, respond, more = []) => add(name, (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond }, { send: 'Make the cap configurable.' }, { requests: respond.length }, ...more, { picture: 'error' }] });
-  /* A 401 is what Codex reconnects after at once and says so; a 500 it retries later without a word. */
+  /* A 401 is what Codex reconnects after at once and says so; a 500 it retries later without a word. The reconnect waits
+     until it is pictured. */
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
-    { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }] }, { hold: true },
+    { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }]);
   liveError('live-unauthorized', [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }], [{ wait: 'Done.' }]);
@@ -256,10 +259,10 @@ const CHECKS = {
     hasNot: ['# Files mentioned by the user', '## My request'] }],
   'file-mention-official': [{ what: 'a message Codex\'s own page wrote: its card and your words alone', count: { [CARD]: 1 }, has: ['Why is TOTAL global?'], hasNot: ['## My request for Codex'] }],
   'ide-context': [{ what: 'the context of the editor Codex\'s page sent is not shown', has: ['What does sum do?'], hasNot: ['Context from my IDE setup', 'Open tabs'] }],
-  'pasted-text': [{ what: 'a long paste is one card', count: { [CARD]: 1 }, has: ['Read the pasted text.'], hasNot: ['row 2: 2026'] }],
+  'pasted-text': [{ what: 'a long paste is one card', count: { [CARD]: 1 }, has: ['Read the pasted text.'], hasNot: ['row 4: 2026'] }],
   'skill-and-mention': [{ what: 'your words with the skill named', has: ['$check-budget review the budget'] }],
   'typed-like-context': [{ what: 'words you typed that look like Codex\'s context are your message', has: ['<environment_context>', 'Why does Codex add this?'] }],
-  'legacy-user': [{ what: 'an older rollout\'s message of several lines, with its image card', has: ['Three things about the export'], count: { [CARD]: 1 } }],
+  'legacy-user': [{ what: 'an older rollout\'s message of several lines, with its image card', has: ['Three things about the export', 'All 30 checks are in order.'], count: { [CARD]: 1 } }],
   'steer': [{ what: 'the message steered into the turn is its second message', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'steer-legacy': [{ what: 'in an older rollout too', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits as Queued', at: 'queued', has: ['Also check the tests.', 'Queued'] },

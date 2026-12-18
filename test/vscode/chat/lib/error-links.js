@@ -9,7 +9,8 @@
  * posted the way the extension posts a conversation to the page of a new OpenCode conversation, a new Claude Code one
  * (the stand-in claude program, lib/t3-replies-common.js) and a new Codex one (the stand-in app-server,
  * lib/cx-timeline-rows.js). On each the address is one link to itself, in another colour than the error's red words,
- * the bracket after it outside the link, and the error's words read as Codex gave them.
+ * the bracket after it outside the link, and the error's words end with what the program said (an OpenCode page puts
+ * the error's kind before them).
  */
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
@@ -48,7 +49,7 @@ async function checkPage(t, frame, agent, engine) {
   check(seen.links.length === 1 && seen.links[0].text === ADDRESS && seen.links[0].href === ADDRESS && seen.links[0].shown,
     `${agent}: the web address in the error is one link to itself, the bracket after it outside the link`, seen.links);
   check(seen.links.length === 1 && seen.links[0].color !== seen.red, `${agent}: the link is not in the error's red`, seen);
-  check(seen.words === SAID, `${agent}: the error's words read as the program gave them`, seen.words);
+  check(seen.words.endsWith(SAID), `${agent}: the error's words end with what the program said`, seen.words);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */

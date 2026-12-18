@@ -172,6 +172,15 @@ const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filt
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  /* The window asks once in a dialog over the whole window to trust the work plan's hooks in Codex, when the first
+     Codex conversation starts; nothing here is about it, so it is answered with Cancel before a click, as another step
+     that meets it does, and when the step ends, so that the next step's clicks reach their page. */
+  const unasked = async () => {
+    const box = t.page.locator('.monaco-dialog-box', { hasText: 'Trust the work plan hooks in Codex?' }).first();
+    if (!(await box.isVisible().catch(() => false))) return;
+    await box.locator('.dialog-buttons .monaco-button', { hasText: /^Cancel$/ }).first().click().catch(() => {});
+    await until(async () => !(await box.isVisible().catch(() => false)), 5000);
+  };
   /* The stand-in answers Codex's settings methods too (test/fake-codex/settings.js), its user's and plugin's hooks trusted
      already, so that the Codex settings that Hook feedback opens list them. */
   const settingsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-own-')), 'settings.json');
@@ -216,6 +225,7 @@ async function run(t) {
   await chat.evaluate(() => { const b = document.querySelector('.hook-cover .hook-close'); if (b) b.click(); });
   check(seen.note === 'Starting with the failing assertion in x.js.', "the plan update shows its explanation under the list", seen.note);
   /* The plan's title opens the plan's tab, the one a Claude Code page opens for its plan. */
+  await unasked();
   await chat.click('#log .plan-row .plan-link', { timeout: 8000 }).catch(() => {});
   /* The tab can be there a moment before it is in front, so the tabs are read until the plan's is in front. */
   let planTabs = [];
@@ -276,6 +286,7 @@ async function run(t) {
     .map((x) => ({ label: x.label, viewType: x.input.viewType, active: x.isActive })));`;
   const settingsBefore = await call(SETTINGS_TABS).catch(() => []);
   const foldedBefore = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; });
+  await unasked();
   const clicked = await chat.click('#log details.aside.cx-hook:not(.cx-notice) .cx-hook-link', { timeout: 5000 }).then(() => true, () => false);
   const settingsOpen = clicked && await until(async () => { const tabs = await call(SETTINGS_TABS).catch(() => []); return tabs.length > settingsBefore.length ? tabs : null; }, 10000);
   const foldedAfter = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; }).catch(() => null);
@@ -306,6 +317,7 @@ async function run(t) {
   }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});
+  await unasked();
   await dropStandIn(call);
 }
 

@@ -111,7 +111,8 @@ function writeRollout(home, id, lines) {
  * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
  * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
  * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
- * connection, as a stream that breaks. Anything else gets 404, so that Codex goes without a model list.
+ * connection, as a stream that breaks; { hold: true } keeps that one request waiting until release(), then answers it
+ * with the next. Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -154,7 +155,10 @@ function startModel() {
         res.end('{"error":{"message":"not served here"}}');
         return;
       }
-      if (held) waiting.push(() => answer(res, body)); else answer(res, body);
+      /* A request that takes a { hold: true } of the queue waits as all do while held, then gets the next answer. */
+      const holds = !held && state.queue.length && state.queue[0] && state.queue[0].hold === true;
+      if (holds) state.queue.shift();
+      if (held || holds) waiting.push(() => answer(res, body)); else answer(res, body);
     });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
