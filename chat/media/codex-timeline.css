@@ -1515,11 +1515,11 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
 
 /* A command's row keeps its words on one line, cut short with an ellipsis where the row is too narrow for them, and
    what follows them (Command, an exit code, the arrow) whole at the row's right, as Codex's page draws a row's
-   summary; what the command ran is whole in its card and over its words (title). The words have all the room the row
-   leaves them: Copy command takes none of it. While the row is pointed at, or the button holds the keyboard's focus,
-   it is drawn 2px before the state's words, or before the arrow where there are none, on the page's fill over the end
-   of the words there, as the other agents' pages draw it: it stands with them in the row, its width and the gap after
-   it given back (margin-right), and moved back by its own width. */
+   summary; the whole command shows in its card and in the tooltip over its words (title). The words have all the
+   room the row leaves them: Copy command takes none of it. While the pointer is on the row or the button has the
+   keyboard focus, the button is drawn 2px before the state's words, or before the arrow where there are none, on the
+   page's fill over the end of the words there, as the other agents' pages draw it. It keeps its place in the row, but
+   its negative right margin gives back its width and the gap after it, and translate moves it back by its own width. */
 body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   white-space: nowrap;
   overflow: hidden;

@@ -13,8 +13,8 @@
  * Before the sidebar is opened the step does what Stop Background Conversations does (src/host/background.js), once the
  * host the window started as it opened answers: it marks the host stopped by the user and asks the host to stop, so
  * that the window is not connected and does not connect again by itself. The sidebar then asks for its new Codex
- * conversation, which starts a host as making one would; the view shows Codex's sign-in page, as without the host, and
- * holds no conversation waiting for its first message. The window and its host are stopped at the end.
+ * conversation, which starts a host as creating any conversation does; the view shows Codex's sign-in page, as without
+ * the host, and holds no conversation waiting for its first message. The window and its host are stopped at the end.
  */
 const path = require('path');
 const fs = require('fs');
@@ -87,15 +87,15 @@ async function run(t) {
     check(!where.standby && !where.current, 'cx-standbysign: before the sidebar is opened it holds no conversation', where);
     if (!check(await w.ext('return api.test.usesHost();').catch(() => false), 'cx-standbysign: the window\'s conversations run in the conversation host')) return;
 
-    /* The host the window started as it opened answers first, as the host the command stops has: one still starting
-       is not listening yet, so the stop it is asked would not reach it and it would run on once it listens. With no
-       host process the window started none. */
+    /* Wait until the host the window started on opening answers, as a host the command stops has done: a host still
+       starting is not listening yet, so the stop would not reach it and it would keep running once it listens. If no
+       host process runs, the window started none. */
     const up = await until(async () => (hostProcesses(base).length === 0 || Array.isArray(await askHost('conversations', { d }).catch(() => null)) ? true : null), 30000);
     /* Stop Background Conversations: the mark, then the host's stop. */
     markStopped(d);
     await askHost('stop', { d }).catch(() => null);
     const none = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-    if (!check(!!up && !!none && stopped.marked(d), 'cx-standbysign: no conversation host runs, and the window has it as stopped by the user', { up: !!up, hosts: hostProcesses(base), ...hostClues(d, home, stopped) })) return;
+    if (!check(!!up && !!none && stopped.marked(d), 'cx-standbysign: no conversation host runs, and the window has marked the host as stopped by the user', { up: !!up, hosts: hostProcesses(base), ...hostClues(d, home, stopped) })) return;
 
     /* The sidebar opened: it asks for its new Codex conversation while the window is not connected. */
     const part = PARTS[where.viewId];

@@ -17,18 +17,18 @@
  *                    document; Yes closes it; on a page about 460 pixels wide with plan mode on and the sub-agent
  *                    filter, the row under the message box stays in the box, the send button in sight, with no
  *                    sideways scrolling; the approval mode, Plan and IDE context each with its words whole or its icon
- *                    alone, never cut short, either side of the width where the approval mode gives its words up; a
- *                    new Codex conversation in an editor tab 541 and 500 pixels wide has each of IDE context, Plan and
- *                    the approval mode with its words whole or its icon alone, never cut short, the row's parts clear
- *                    of each other and each line of them level; a new Codex conversation in a side bar 289 and 240
- *                    pixels wide has the model's name over one line of buttons, the approval mode whole or its icon
- *                    alone with its hover Change permissions, the send button in the box
+ *                    alone either side of the width where the approval mode switches to its icon; a new Codex
+ *                    conversation in an editor tab 541 and 500 pixels wide has each of IDE context, Plan and the
+ *                    approval mode with its words whole or its icon alone, the row's parts clear of each other and each
+ *                    line of them level; a new Codex conversation in a side bar 289 and 240 pixels wide has the model's
+ *                    name over one line of buttons, the approval mode whole or its icon alone with the hover Change
+ *                    permissions, and the send button in the box
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
  *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
  *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder; Undo's
- *                    icon while a press is under way Codex's spinner; View changes under the pointer filled otherwise
- *                    than at rest (Light 2026 and Light Modern too), ringed only by the keyboard's focus
+ *                    icon while a press is under way Codex's spinner; View changes taking a different fill under the
+ *                    pointer (Light 2026 and Light Modern too), ringed only by the keyboard's focus
  *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
@@ -312,8 +312,8 @@ function readFoot() {
     modeCut: !!modeWords && getComputedStyle(modeWords).display !== 'none' && modeWords.scrollWidth > modeWords.clientWidth + 1 };
 }
 
-/* A width of the row under the message box, about where Codex's composer footer gives up its permissions' words: the
-   row is read a little narrower and a little wider than it. */
+/* About the row width at which Codex's composer footer switches its permissions button to its icon. The row is read
+   a little narrower and a little wider than this. */
 const MODE_ICON_ROW = 440;
 
 /* In the page: Codex's own buttons in the row under the message box, IDE context, Plan and the approval mode, each with
@@ -365,7 +365,7 @@ function readWords() {
       return { what: name(e), left: x.left, right: x.right, top: x.top, bottom: x.bottom, mid: x.top + x.height / 2 };
     }),
     box: { left: b.left, right: b.right },
-    /* The approval mode's button: its middle, the middle of the icon or words it shows, and the send button's middle. */
+    /* The vertical middles of the approval mode's button, of the icon or words it shows, and of the send button. */
     modeAt: shown(mode) ? (() => {
       const x = mode.getBoundingClientRect();
       const inner = [...mode.querySelectorAll('.cx-mode-mark, .cx-mode-words')].filter(shown).map((n) => n.getBoundingClientRect());
@@ -475,15 +475,13 @@ async function narrowFoot(t) {
   const split = await until(async () => { const r = await chat.evaluate(readWords); return r && wordsWhole(r) && r.model && !r.model.cut && rowClean(r) ? r : null; }, 8000)
     || await chat.evaluate(readWords);
   check(!!split && wordsWhole(split) && !!split.model && !split.model.cut && rowClean(split),
-    'there the row\'s parts stand clear of each other inside the box, each line of them level, no button on a line of its own, and the model\'s name and the words of Plan, IDE context and the approval mode are whole or their icons alone', split);
+    'there no two parts of the row touch, all stay inside the box, each line is level and clear of the next, no button is on a line by itself, and the model\'s name and the words of Plan, IDE context and the approval mode are whole or their icons alone', split);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
     expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
-  /* Each side of MODE_ICON_ROW, about where the approval mode gives up its words: at either width each of the approval
-     mode, Plan and IDE context shows its words whole or its icon alone, never its words cut short, and the row's parts
-     stand clear of each other. The page's width for a row's comes from this page, the row being as much narrower than
-     the page at any width. */
+  /* Each side of MODE_ICON_ROW, about where the approval mode switches to its icon. Each row width is reached by
+     setting the page to that width plus what this page has beside its row (aside), which is the same at any width. */
   const aside = foot ? foot.page - foot.tools : 0;
   for (const [want, name] of [[MODE_ICON_ROW - 6, 'icon'], [MODE_ICON_ROW + 14, 'words']]) {
     if (!aside) break;
@@ -522,7 +520,7 @@ const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500
 
 /* A new Codex conversation in an editor tab, a turn in it, an empty editor group beside it, its page TAB_WIDTHS
    pixels wide: each of IDE context, Plan and the approval mode shows its words whole or its icon alone (wordsWhole),
-   the model's name whole, and nothing rough in the row's layout (rowClean, modeClean). */
+   the model's name whole, and the row laid out cleanly (rowClean, modeClean). */
 async function tabWords(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const opened = await codexPage(t);
@@ -574,7 +572,7 @@ async function tabWords(t) {
       check(!!got && Math.abs(got.page - want) <= 3 && wordsWhole(got),
         `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, the send button in the box`, got);
       check(!!got && !!got.model && !got.model.cut, "there the model's name is whole", got);
-      check(!!got && rowClean(got), "there the row's parts stand clear of each other inside the box, each line of them level and clear of the next, no button on a line of its own", got);
+      check(!!got && rowClean(got), "there no two parts of the row touch, all stay inside the box, each line is level and clear of the next, and no button is on a line by itself", got);
       check(modeClean(got), "there the approval mode's button is level with the send button, its icon or words in its middle", got && { modeBox: got.modeBox, modeAt: got.modeAt, words: got.mode && got.mode.words });
       if (got) console.log(`  note  editor tab ${got.page}px (row ${got.tools}px): ${got.layout}, lines ${JSON.stringify(got.lines)}, model "${got.model ? got.model.words : ''}", approval "${got.mode ? got.mode.words : ''}", IDE context "${got.ide ? got.ide.words : ''}", room ${got.room}, approval button ${JSON.stringify(got.modeBox)}, widths ${JSON.stringify(got.widths)}`);
       if (want !== 541 && want !== 500) continue;
@@ -646,8 +644,8 @@ function readSideRow() {
     tops: lines.map((l) => l.parts.map((p) => `${p.what} ${p.top}+${p.height}`)),
     mode: { words: shown(words) ? words.textContent : '', cut: shown(words) && words.scrollWidth > words.clientWidth + 1, icon: shown(icon), mark: shown(icon) && svg ? svg.outerHTML : '', markBox: shown(icon) ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
       width: Math.round(mode.getBoundingClientRect().width * 10) / 10, height: Math.round(mode.getBoundingClientRect().height * 10) / 10, label: mode.getAttribute('aria-label') || '',
-      /* Its icon's box and its own, and the send button's middle: whether the icon has room round it and sits in the
-         middle, and the button is level with the send button. */
+      /* The boxes of the button and of its icon, and the send button's middle: whether the icon has room round it and
+         sits in the middle, and the button is level with the send button. */
       at: (() => { const m = mode.getBoundingClientRect(), i = shown(icon) ? icon.getBoundingClientRect() : null;
         return { left: m.left, right: m.right, top: m.top, bottom: m.bottom, mid: m.top + m.height / 2, icon: i ? { left: i.left, right: i.right, top: i.top, bottom: i.bottom, mid: i.top + i.height / 2, midX: i.left + i.width / 2 } : null, send: s.top + s.height / 2 }; })() },
     /* Each part as it is drawn, the send button's group taken apart into the approval mode and the send button. */
@@ -658,10 +656,9 @@ function readSideRow() {
     past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
 }
 
-/* The side bar's row with nothing rough in it (rowClean: no two parts meeting, none past the box, each line level and
-   clear of the next, no button on a line of its own, the send button in the box), its buttons in their order, + first
-   on the last line and the approval mode then the send button at its end; the approval mode its words whole or its
-   icon alone. Where `three`, the information, Focus view and sound buttons are in the row. */
+/* The side bar's row passes rowClean, its last line starts with + and ends with the approval mode and then the send
+   button, and the approval mode shows its words whole or its icon alone. Where `three`, the information, Focus view and
+   sound buttons are in the row. */
 function sideRowClean(r, three = false) {
   if (!r || !r.lines.length) return false;
   const down = r.lines[r.lines.length - 1];
@@ -738,11 +735,11 @@ async function sideFoot(t) {
       const r = (await until(async () => { const x = await f.evaluate(readSideRow); return x && Math.abs(x.page - want) <= 4 && sideRowClean(x, three) ? x : null; }, 10000))
         || await f.evaluate(readSideRow);
       check(sideRowClean(r, three),
-        `${want} pixels wide, the new Codex conversation's row has its parts clear of each other inside the box, each line level, no button on a line of its own, + first and the approval mode then the send button last; the approval mode its words whole or its icon alone, and the send button in the box${three ? '; the information, Focus view and sound buttons are in the row' : ''}`, r);
+        `${want} pixels wide, no two parts of the new Codex conversation's row touch, all stay inside the box, each line is level and no button is on a line by itself; the last line starts with + and ends with the approval mode and then the send button; the approval mode shows its words whole or its icon alone, and the send button is in the box${three ? '; the information, Focus view and sound buttons are in the row' : ''}`, r);
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): lines ${JSON.stringify(r.lines)}, lowered "${r.lowered}"`);
       const hand = r && r.mode && { ...ICONS.against(r.mode.mark, 'hand'), box: r.mode.markBox };
       check(!!hand && hand.same && !!hand.box && Math.abs(hand.box[0] - hand.box[1]) <= 1,
-        `${want} pixels wide, the approval mode's icon is Codex's hand for Ask for approval, square`, hand);
+        `${want} pixels wide, the approval mode's icon is Codex's hand for Ask for approval, in a square box`, hand);
       const ma = r && r.mode && r.mode.at;
       /* Fails for a hand crowding the button's edge or off its middle, and a button riding high or low of the send button. */
       check(!!ma && !!ma.icon && ma.icon.left - ma.left >= 2 && ma.right - ma.icon.right >= 2 && ma.icon.top - ma.top >= 2 && ma.bottom - ma.icon.bottom >= 2
@@ -756,8 +753,7 @@ async function sideFoot(t) {
       /* The pointer off it inside the page: a hover box stays where the pointer leaves the page's frame straight from it. */
       await pointerAway(f);
       await until(async () => { const x = await f.evaluate(readSideRow); return x && !x.tip ? true : null; }, 3000);
-      /* Its menu there: a ground the page does not show through, inside the side bar with room at either side, no
-         description cut short, the mode in use checked with Codex's checkmark. */
+      /* Its menu there. */
       const { readMenu: menuOf } = require('./cx-apprmenu');
       await f.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
       const m = (await until(async () => { const x = await f.evaluate(menuOf); return x && x.rows.length >= 3 ? x : null; }, 8000)) || await f.evaluate(menuOf);
@@ -769,7 +765,7 @@ async function sideFoot(t) {
          description cut short, and no mode or two of them checked. */
       check(!!m && opaque && m.left >= 4 && m.right >= 4 && m.rows.every((x) => !x.descCut)
         && ticked.length === 1 && ticked[0].current && !!tick && tick.same,
-        `${want} pixels wide, the approval mode's menu has a ground the page does not show through, inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark`,
+        `${want} pixels wide, the approval mode's menu has a background the page does not show through, inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark`,
         m && { page: m.page, w: m.w, left: m.left, right: m.right, border: m.border, radius: m.radius, bg: m.bg, rows: m.rows.map((x) => [x.name, x.descCut, x.descLines, !!x.tick]) });
       if (m) console.log(`  note  side bar ${m.page}px: approval menu ${m.w}px wide, ${m.left}px from the left and ${m.right}px from the right, rows ${JSON.stringify(m.rows.map((x) => [x.name, x.h, x.descLines]))}`);
       await page.keyboard.press('Escape');
@@ -793,7 +789,7 @@ async function sideFoot(t) {
       const r = (await until(async () => { const x = await f.evaluate(readWords); return good(x) ? x : null; }, 8000)) || await f.evaluate(readWords);
       check(!!r && wordsWhole(r) && !!r.model && !r.model.cut,
         `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode, Plan and IDE context each with its words whole or its icon alone, none cut short`, r);
-      check(!!r && rowClean(r), "and its row's parts clear of each other inside the box, each line of them level and clear of the next, no button on a line of its own", r);
+      check(!!r && rowClean(r), "and no two parts of its row touch, all stay inside the box, each line is level and clear of the next, and no button is on a line by itself", r);
       check(modeClean(r), "and its approval mode's button level with the send button, its icon or words in its middle", r && { modeBox: r.modeBox, modeAt: r.modeAt, words: r.mode && r.mode.words });
       if (r && r.layout === 'row') check(r.room >= GROUP_ROOM, `and on its one line at least ${GROUP_ROOM}px between the row's two groups, not crowded into one run`, { room: r.room, widths: r.widths });
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
@@ -894,14 +890,12 @@ async function cards(t) {
      of the column of the files' names. */
   check(!!card.more && card.more.text === 'Show 2 more files' && Math.abs(card.more.width - (card.box.width - 2)) <= 2 && !card.more.cut && Math.abs(card.more.textMid - card.more.mid) <= 1
     && Math.abs(card.more.textLeft - card.nameLeft) <= 2,
-    'Show 2 more files is the card\'s last row, across it, its words whole in the middle of its height, where the files\' names start', card);
+    'Show 2 more files is the card\'s last row and spans its width; its words are whole, centred in the row\'s height, and start where the files\' names start', card);
   const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
   check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
-  /* The card's head: a 1px edge that shows, the icon on its block, the words and the buttons inside the head and clear
-     of each other, the title whole, the counts on one line, Undo and View changes alike in height and level, their
-     words whole. The stand-in's turn gives no change, so View changes is hidden on this card: it is shown while the
-     card is read, and hidden again after. */
+  /* The stand-in's turn changes no file, so View changes is hidden on this card: it is shown while the card is read,
+     and hidden again after. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
   const look = await chat.evaluate(() => {
@@ -919,7 +913,7 @@ async function cards(t) {
     const wasHidden = view.hidden;
     view.hidden = false;
     const rect = (n) => { if (!n) return null; const x = n.getBoundingClientRect(); return { left: x.left, right: x.right, top: x.top, bottom: x.bottom, midX: x.left + x.width / 2, midY: x.top + x.height / 2, w: x.width, h: x.height }; };
-    /* The words of `n` drawn whole: none of them cut off at its edge. */
+    /* Whether the words of `n` are drawn whole. */
     const whole = (n) => !!n && n.scrollWidth <= n.clientWidth + 1;
     const btn = (n) => (n ? { height: h(n), edge: s(n).borderTopColor, edgeWidth: s(n).borderTopWidth, fill: s(n).backgroundColor, at: rect(n), whole: whole(n),
       glyph: n.querySelector('.codicon') ? rect(n.querySelector('.codicon')) : null } : null);
@@ -938,7 +932,6 @@ async function cards(t) {
   });
   /* A 1px edge is drawn as one screen pixel at least, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
   const PX = await SP.screenPx(chat);
-  /* Inside the head, from top to foot: an icon block, the words or a button riding over its top or foot fails this. */
   const inHead = (x) => !!x && !!look.headAt && x.top >= look.headAt.top - 0.5 && x.bottom <= look.headAt.bottom + 0.5;
   check(cardEdgeOk(look, PX) && alpha(look.edge) > 0 && [look.iconAt, look.wordsAt, look.undo && look.undo.at, look.view && look.view.at].every(inHead),
     'the change card has a 1px edge that shows, and its head holds its icon, its words and its buttons, none riding over its top or foot', look);
@@ -947,12 +940,10 @@ async function cards(t) {
     'its icon is on a square block whose fill shows, in the middle of the block', look);
   check(look.title.whole && look.counts.oneLine, 'its title is whole and its counts on one line', look);
   const u = look.undo, v = look.view;
-  /* Fails for buttons of different heights or not level, words cut short, Undo's arrow outside it, and View changes
-     with neither an edge nor a fill to be seen. */
   check(!!u && !!v && Math.abs(u.at.h - v.at.h) <= 1 && Math.abs(u.at.midY - v.at.midY) <= 1 && u.whole && v.whole
     && !!u.glyph && u.glyph.left >= u.at.left - 0.5 && u.glyph.right <= u.at.right + 0.5 && u.glyph.top >= u.at.top - 0.5 && u.glyph.bottom <= u.at.bottom + 0.5,
-    'Undo and View changes are as high as each other and level, their words whole, Undo\'s arrow inside it', { undo: u, view: v });
-  check(!!v && cardEdgeOk(look.view, PX) && (alpha(v.edge) > 0 || alpha(v.fill) > 0), 'View changes has a 1px edge, and an edge or a fill that shows', look.view);
+    'Undo and View changes are the same height and level with each other, their words are whole, and Undo\'s arrow is inside Undo', { undo: u, view: v });
+  check(!!v && cardEdgeOk(look.view, PX) && (alpha(v.edge) > 0 || alpha(v.fill) > 0), 'View changes has a 1px edge, and either that edge or its fill shows', look.view);
   /* Fails for words on the icon block or under the buttons, buttons run together (less than 4px apart), and View changes
      at or past the card's right edge. */
   check(!!ia && !!look.wordsAt && !!u && !!v && look.wordsAt.left >= ia.right - 0.5 && look.wordsAt.right <= u.at.left + 0.5 && v.at.left - u.at.right >= 4 && look.box.right - v.at.right >= 4,
@@ -972,7 +963,7 @@ async function cards(t) {
   const cardIcon = drawnOver.icon && { ...ICONS.against(ICONS.maskSvg(drawnOver.icon.mask), 'changes'), ...drawnOver.icon };
   const square = (x) => !!x && parseFloat(x.width) > 0 && Math.abs(parseFloat(x.width) - parseFloat(x.height)) <= 1;
   check(!!cardIcon && cardIcon.same && cardIcon.content === '""' && square(cardIcon) && !!look.iconAt && parseFloat(cardIcon.width) <= look.iconAt.w && cardIcon.fill === cardIcon.colour,
-    'its icon is Codex\'s square with a plus over a minus, square and no bigger than its block, in the icon\'s colour, no codicon glyph', cardIcon && { ...cardIcon, mask: undefined });
+    'its icon is Codex\'s drawing of a plus over a minus in a square, as wide as it is high and no bigger than its block, in the icon\'s colour, with no codicon glyph', cardIcon && { ...cardIcon, mask: undefined });
   const undoArrow = drawnOver.undo && { ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo'), ...drawnOver.undo };
   check(!!undoArrow && undoArrow.glyph === 'codicon-discard' && undoArrow.same && undoArrow.content === '""' && square(undoArrow) && !!look.undo && parseFloat(undoArrow.height) <= look.undo.at.h,
     'Undo\'s arrow is Codex\'s, turning back to the left, square and no taller than Undo', undoArrow && { ...undoArrow, mask: undefined });
@@ -1000,12 +991,10 @@ async function cards(t) {
   }, w);
   const n262 = await narrowCard(192);
   const n346 = await narrowCard(276);
-  /* Fails for words folded onto a second line (the head grows), words run under the buttons, and View changes pushed out
-     of the card. */
   check(n262.oneLine && Math.abs(n262.head - look.head) <= 1 && n262.wordsRight <= n262.buttonsLeft + 0.5 && n262.viewIn,
-    'on a 192px card the title and the counts are not folded, the head as high as on a wide card, the words not under the buttons, and View changes still starts in the card', { n262, head: look.head });
+    'on a 192px card the title and the counts are not folded and the head keeps its height, the words end before the buttons, and View changes still starts inside the card', { n262, head: look.head });
   check(n346.words > 0 && n346.oneLine && Math.abs(n346.head - look.head) <= 1 && n346.wordsRight <= n346.buttonsLeft + 0.5,
-    'on a 276px card the title is cut short, the counts stay on one line, the head as high as on a wide card and the words not under the buttons', { n346, head: look.head });
+    'on a 276px card the title is cut short, the counts stay on one line, the head keeps its height and the words end before the buttons', { n346, head: look.head });
   /* The line it was forked with (1005). */
   await pointerAway(chat);
   const fork = await chat.evaluate(() => {
@@ -1054,10 +1043,9 @@ async function cards(t) {
   }), 8000);
   check(!!viewed && viewed.name === 'Viewed an image' && !viewed.summary && (!viewed.dir || (!viewed.dir.text && !viewed.dir.shown)),
     'the row of an image looked at says Viewed an image and nothing after it, no file and no folder', viewed);
-  /* Fails for a squashed icon, one on the words or far from them, and one riding high or low of their line. */
   check(!!viewed && viewed.icon && !!viewed.iconBox && Math.abs(viewed.iconBox[0] - viewed.iconBox[1]) <= 1 && viewed.gap >= 2 && viewed.gap <= viewed.iconBox[0]
     && Math.abs(viewed.iconMid - viewed.nameMid) <= 1,
-    'its words come after the icon of a photo over a tilted card, square, a gap between them no wider than the icon, level with the words', viewed);
+    'its words come after the icon of a photo over a tilted card; the icon is square and level with the words, with a gap no wider than itself between them', viewed);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-cards', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
@@ -1070,7 +1058,7 @@ async function cards(t) {
     return files.length === 5 ? { text: more.textContent.trim(), titles: files.map((f) => f.getAttribute('title')), height: Math.round(more.getBoundingClientRect().height) } : null;
   }), 5000);
   check(!!whole && whole.text === 'Collapse files' && whole.titles.every((x) => !x) && !!card.more && Math.abs(whole.height - card.more.height) <= 1,
-    'Show 2 more files lists all five, none with a tip of its own, and the last row then says Collapse files, as high as it was', whole);
+    'Show 2 more files lists all five, none with a tip of its own, and the last row then says Collapse files at the same height', whole);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-files-open', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
@@ -1102,9 +1090,9 @@ async function cards(t) {
 }
 
 /* A turn that added one file, with the diff of it as Codex's replay gives it (git's new file mode line before its
-   name): once the pointer has stayed on the card's head the file's diff is over the page above the card, leaving the
-   card's head uncovered, in the middle of the card's box and no wider than it, on a ground the page does not show
-   through; under the pointer View changes has no tip and a fill other than its fill at rest. */
+   name): once the pointer has stayed on the card's head, the file's diff opens over the page above the card, leaving
+   the head uncovered, centred on the card's box and no wider, on a background the page does not show through; under
+   the pointer View changes has no tip and takes a different fill. */
 async function oneFileCard(t, chat, now) {
   const { check, sleep, until } = t;
   const at = (sec) => now - 30000 + sec * 1000;
@@ -1163,15 +1151,14 @@ async function oneFileCard(t, chat, now) {
       name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
       text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
   });
-  /* Fails for a box over the card's head, one off the middle of the card's box, and one wider than it. */
   const sides = shown.at ? [shown.at.left - shown.cardBox.left, shown.cardBox.left + shown.cardBox.width - (shown.at.left + shown.at.width)] : [];
   check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && shown.headOwn && shown.at.bottom <= shown.card.top + 2 && sides.every((x) => x >= -0.5) && Math.abs(sides[0] - sides[1]) <= 1
     && shown.before === false && shown.after !== null && shown.after >= 790,
     "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page above the card, the card's head left uncovered, in the middle of the card's box and no wider than it", { ...shown, sides });
   console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
-  /* Fails for a box the page shows through (under 0.8 of its ground), whose lines would lie over the page's. */
+  /* Fails for a box the page shows through (a background alpha under 0.8), whose lines would lie over the page's. */
   check(!!shown.at && alphaOf(shown.fill) >= 0.8 && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
-    'the box is on a ground the page does not show through, its file +2 -0, git\'s new file mode line not among its lines', shown);
+    'the box is on a background the page does not show through, its file +2 -0, git\'s new file mode line not among its lines', shown);
   /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it (lib/cx-icons.js), square, clear
      of the words and level with them. */
   const arrow = await chat.evaluate(() => {
@@ -1193,7 +1180,7 @@ async function oneFileCard(t, chat, now) {
   check(!!drawnArrow && drawnArrow.shown && drawnArrow.words === 'View changes' && drawnArrow.same && drawnArrow.content === '""'
     && parseFloat(drawnArrow.width) > 0 && Math.abs(parseFloat(drawnArrow.width) - parseFloat(drawnArrow.height)) <= 1
     && drawnArrow.wordsRight !== null && drawnArrow.wordsRight <= drawnArrow.left + 0.5 && Math.abs(drawnArrow.mid - drawnArrow.wordsMid) <= 1 && drawnArrow.fill === drawnArrow.colour,
-    "meanwhile View changes is in the counts' place with Codex's arrow up and out after it, square, clear of the words and level with them, in the words' colour, no codicon glyph", drawnArrow);
+    "meanwhile View changes is in the counts' place with Codex's arrow up and out after it; the arrow is square, clear of the words and level with them, in the words' colour, and not a codicon glyph", drawnArrow);
   await pointerAway(chat);
   await sleep(300);
   const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });
@@ -1204,7 +1191,7 @@ async function oneFileCard(t, chat, now) {
   const lit = await chat.evaluate(readViewLit);
   /* Fails where the pointer changes nothing on it, or lights it with a fill that does not show. */
   check(lit.fill !== rest.fill && alphaOf(lit.fill) > 0 && !lit.tip && !lit.title && lit.name === 'View changes',
-    'under the pointer View changes is filled otherwise than at rest, a fill that shows, with no tip over it, named by its words', { lit, rest });
+    'under the pointer View changes takes a different fill, one that shows; it has no tip, and its name is its words', { lit, rest });
   await pointerAway(chat);
   await undoSpinner(t, chat);
   await viewChangesLight(t, chat);
@@ -1228,7 +1215,7 @@ function readViewLit() {
 
 /* Undo's icon while a press is under way: the codicon codex-undo.js puts in the button then (codicon-loading marked
    to spin, chat/test/ui/codex-undo.test.js), drawn as Codex's spinner, square and no taller than Undo, turning. The
-   host answers a press at once, so the spinner is read off such a codicon put in the card's Undo for the reading. */
+   host answers a press at once, so the step puts such a codicon in the card's Undo and reads the spinner off it. */
 async function undoSpinner(t, chat) {
   const { check } = t;
   const r = await chat.evaluate(() => {
@@ -1254,8 +1241,9 @@ async function undoSpinner(t, chat) {
     'and keeps turning (still where motion is reduced)', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
 }
 
-/* In a light theme too View changes under the pointer is filled otherwise than at rest, a fill that shows: Light 2026
-   and Light Modern, each told taken by its colour of a list row under the pointer. The theme it had goes back after. */
+/* In the light themes Light 2026 and Light Modern too, View changes takes a different fill under the pointer, one
+   that shows. Each theme is known to be in use by its colour for a list row under the pointer; the theme it had goes
+   back after. */
 async function viewChangesLight(t, chat) {
   const { call, check, until, sleep } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -1271,7 +1259,7 @@ async function viewChangesLight(t, chat) {
       await hoverOn(chat, '#log .changes-card .changes-view');
       await sleep(400);
       const lit = await chat.evaluate(readViewLit);
-      check(lit.fill !== rest.fill && alphaOf(lit.fill) > 0, `in ${id} View changes under the pointer is filled otherwise than at rest, a fill that shows`, { lit, rest });
+      check(lit.fill !== rest.fill && alphaOf(lit.fill) > 0, `in ${id} View changes takes a different fill under the pointer, one that shows`, { lit, rest });
     }
   } finally {
     await theme(themeWas);

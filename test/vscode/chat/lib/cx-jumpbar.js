@@ -7,10 +7,10 @@
  * cx-jumpbar-rail: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom), on the
  * stand-in app-server, measured as Codex Plus's rail measures on Codex's page: its right edge at the left of the log's
  * scrollbar, which keeps its column at the page's right edge; its buttons as wide as each other in one column, the four
- * arrows as tall as each other and the handle between them taller, none over another, evenly spaced, each one's middle
- * its own; the column of your messages and the replies ending 54px short of the page's right edge (the scrollbar and
- * the log's 44px), 17px clear of the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js reads the same
- * rules.
+ * arrows as tall as each other and the handle between them taller, none over another, evenly spaced, with nothing drawn
+ * over any of them; the column of your messages and the replies ending 54px short of the page's right edge (the
+ * scrollbar and the log's 44px), 17px clear of the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js
+ * reads the same rules.
  */
 const rows = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -71,12 +71,10 @@ async function run(t) {
   const heights = m.btns.map((b) => b.height), widths = m.btns.map((b) => b.width);
   const arrows = m.btns.filter((b, i) => i !== 2);
   const gaps = m.btns.slice(1).map((b, i) => b.exact.top - m.btns[i].exact.bottom);
-  /* Fails for buttons of different widths or out of one column, arrows of different heights, a handle no taller than
-     they are, buttons over each other or spaced unevenly, and a button covered by something drawn over it. */
   check(m.btns.length === 5 && widths.every((w) => Math.abs(w - widths[0]) <= 1) && m.btns.every((b) => Math.abs(b.mid - m.btns[0].mid) <= 1)
     && arrows.every((b) => Math.abs(b.height - arrows[0].height) <= 1) && m.btns[2].height > arrows[0].height
     && gaps.every((g) => g >= -0.5 && Math.abs(g - gaps[0]) <= 1) && m.btns.every((b) => b.own),
-    "its five buttons are as wide as each other in one column, the four arrows as tall as each other and the list's handle between them taller, none over another, evenly spaced, the middle of each its own", { heights, widths, gaps, btns: m.btns });
+    "its five buttons are as wide as each other in one column, the four arrows as tall as each other and the list's handle between them taller; the buttons do not overlap, are evenly spaced, and nothing is drawn over the middle of any of them", { heights, widths, gaps, btns: m.btns });
   check(columnOk(m, PX),
     "the column ends 54px short of the page's right edge, 17px clear of the rail, as Codex's beside Codex Plus's rail", m);
   check(m.rows >= 6 && m.rowsRight <= m.columnEnd + 1, "your messages and the replies end at the column, none running under the rail", { rows: m.rows, rowsRight: m.rowsRight, columnEnd: m.columnEnd });

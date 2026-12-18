@@ -10,8 +10,8 @@
  *
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
  *                    green and red, clear of the question and of the change; the change in the card's well, inside the
- *                    card and clear of the answers; the words of its lines in one column, a line added or removed no
- *                    further in or out than one left as it was and its words clear of the line's start; the card given
+ *                    card and clear of the answers; the words of all its lines, added, removed and unchanged, starting
+ *                    in one column clear of each line's start; the card given
  *                    its view as a card without a command is
  */
 const fs = require('fs');
@@ -36,7 +36,7 @@ function readFileCard() {
   const ls = line && !line.hidden ? getComputedStyle(line) : null;
   const bs = box && !box.hidden ? getComputedStyle(box) : null;
   const count = (cls) => { const n = line && line.querySelector(`.cc-file-effect .${cls}`); return n ? { text: n.textContent, color: getComputedStyle(n).color } : null; };
-  /* A line of the change: its edge, and where its words start against the line's left and its edge. */
+  /* A line of the change: its left border's width, where its words start, and where it starts inside that border. */
   const row = (k) => {
     const r = box && box.querySelector(`.diff-rows > .diff-row.d-${k}`);
     if (!r) return null;
@@ -90,19 +90,17 @@ async function run(t) {
     const r = await until(async () => { const s = await chat.evaluate(readFileCard); return s && s.line && s.box && s.added ? s : null; }, 8000) || await chat.evaluate(readFileCard);
     check(!!r && /Make this edit to/.test(r.title) && /totals\.js/.test(r.title), 'the card asks in Codex\'s words, "Make this edit to totals.js?"', r && r.title);
     const place = r ? r.at : {};
-    /* Fails for a folder line run into the question over it or the change under it. */
     check(!!r && !!r.line && /report/.test(r.line.folder) && r.line.under && !!place.title && !!place.line && !!place.box && place.title.bottom <= place.line.top + 0.5 && place.line.bottom <= place.box.top + 0.5,
       'the line under the question names the file\'s folder, under the title and over the change, clear of both', r && { line: r.line, place });
     check(!!r && !!r.add && !!r.del && /^\+\d+$/.test(r.add.text) && /^−\d+$/.test(r.del.text) && r.add.color !== r.del.color && r.add.color !== (r.line || {}).color,
       'at its right the lines added and removed, a minus sign before those removed, in the panel\'s green and red', r && { add: r.add, del: r.del });
-    /* Fails for a well on the editor's background, one spilling past the card's sides, or one run into the answers. */
     check(!!r && !!r.box && r.box.bg !== r.page && !!place.box && !!place.card && !!place.answers && place.box.left >= place.card.left - 0.5 && place.box.right <= place.card.right + 0.5 && place.box.bottom <= place.answers.top + 0.5,
       'the change is in the card\'s well, not on the editor\'s background, inside the card and clear of the answers under it', r && { box: r.box, page: r.page, place });
     /* Fails where a line added or removed has its words pushed out of the column of the others, or where a line's words
        touch its start. */
     const lines = r ? [r.added, r.removed, r.same] : [];
     check(lines.every((x) => !!x && x.words !== null) && lines.every((x) => Math.abs(x.words - r.same.words) <= 1 && x.words - x.inner >= 2),
-      'the words of its lines start in one column, a line added or removed no further in or out than one left as it was, and clear of the line\'s start', r && { added: r.added, removed: r.removed, same: r.same });
+      'the words of all its lines, added, removed and unchanged, start in one column, clear of each line\'s start', r && { added: r.added, removed: r.removed, same: r.same });
     check(!!r && /^\d+(\.\d+)?px$/.test(String(r.view).trim()), 'the card is given its view, as a card without a command is (claude-box-cap.js)', r && r.view);
     console.log(`  note  Codex file request ${JSON.stringify(r)}`);
     await cx.pointerAway(chat);

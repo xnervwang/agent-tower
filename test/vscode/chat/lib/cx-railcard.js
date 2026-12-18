@@ -16,8 +16,8 @@
  * Codex's question in its box's place is, no button of any card runs past the page's sides, and where the rail
  * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail. On a card with a file's
  * change, the answers stand clear of the change's box and the row under it, with the card scrolled to its top and to
- * its end: a card risen on a low view keeps its answers at its foot while what is over them scrolls
- * (claude-view-under.css), where they would cover that row.
+ * its end: in a low view a risen card keeps its answers at its foot and scrolls what is above them
+ * (claude-view-under.css), so there the answers could cover that row.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -154,9 +154,9 @@ function readRailCard() {
   };
 }
 
-/* In the page: the open request's answers against its change's box and the row under it (claude-box-cap.js), with the
-   card scrolled to its top and to its end, and those of the two the answers reach over at either; null for a card
-   without answers or without a change's box. The card's scroll is put back as it was. */
+/* In the page: where the open request's answers are against its change's box and the row under it (claude-box-cap.js),
+   with the card scrolled to its top and to its end, and which of the two the answers cover at either position; null for
+   a card without answers or without a change's box. The card's scroll is put back as it was. */
 function readAnswersClear() {
   const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0
     && getComputedStyle(e).visibility !== 'hidden';
