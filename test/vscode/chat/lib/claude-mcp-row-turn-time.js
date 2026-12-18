@@ -8,9 +8,8 @@
  * (CLAUDE_STAND_IN_START_MS), with the profile claude-mcp-row-turn-time:
  *
  *   - The duration the last reply's line ends with counts from the time the program recorded the message at, which the
- *     message's row shows and from which every row's delay counts (view-model turnFrom), timing a
- *     reply from the latest prompt before it; not from the moment the engine began the turn as the page sent the
- *     message, seconds earlier.
+ *     message's row shows and from which every row's delay counts (view-model turnFrom), timing a reply from the latest
+ *     prompt before it; not from the moment the engine began the turn as the page sent the message, seconds earlier.
  *   - The Context usage dialog lists the "MCP tools" category the program has loaded, between System tools and Skills,
  *     with its tokens and share, a swatch of its own and its words in the inks of the other rows, as the Claude Code
  *     panel's table lists it; and no "MCP tools (deferred)" row, which the panel leaves out too. In Dark Modern and
