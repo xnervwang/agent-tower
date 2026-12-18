@@ -414,6 +414,15 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
   width: fit-content;
   margin: 1px 0 8px;
 }
+/* A message Codex gives no time for, as it gives none for the turns an older Codex wrote, keeps no room for one: its
+   first line starts where the lines under it do, as on Codex's panel, in the log and pinned at the top (chat.css keeps
+   6px after the time, .msg.user .meta and #pinned .pinned-text). */
+body[data-agent="Codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {
+  margin-right: 0;
+}
+body[data-agent="Codex"] #pinned:not(.peer) .pinned-text[data-time=""]::before {
+  margin-right: 0;
+}
 /* Code in your words in the colour of the words, as Codex's panel draws it, rather than the colour VS Code gives code
    in a web view. */
 body[data-agent="Codex"] .msg.user .bubble code {
