@@ -5855,7 +5855,8 @@ async function main() {
     if (!real && step('claude-card-box-typing')) await require('./lib/claude-card-box-typing').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The rail of a Codex page beside an open request right above the message box: a command's approval, a change to a
        file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
-       of the card under the rail (lib/cx-railcard.js). */
+       of the card under the rail, and in a window too short for it over the request the rail hidden, the card as wide as
+       the message box, until the window is tall again or the request is answered (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
        the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
