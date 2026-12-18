@@ -495,19 +495,31 @@ function pidIn(text, from, to) {
   }
   return 0;
 }
-function windowsProgramOf(from, to) {
-  const run = (file, args) => new Promise((done) => {
-    const child = cp.execFile(file, args, { encoding: 'utf8', timeout: 20000, windowsHide: true }, (err, out) => done(String(out || '')));
-    /* PowerShell started with a pipe for its input can wait for it to close before it runs the command. */
-    if (child.stdin) child.stdin.end();
-  });
-  return run('netstat.exe', ['-ano', '-p', 'TCP']).then((text) => {
-    const pid = pidIn(text, from, to);
-    if (!pid) return [];
-    return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WHO(pid)]).then((out) => {
+const runOut = (file, args) => new Promise((done) => {
+  const child = cp.execFile(file, args, { encoding: 'utf8', timeout: 20000, windowsHide: true }, (err, out) => done(String(out || '')));
+  /* PowerShell started with a pipe for its input can wait for it to close before it runs the command. */
+  if (child.stdin) child.stdin.end();
+});
+/* The programs that started each program read, by its id: a program refused once asks again and again (Claude Code's,
+   a dozen times in half a minute), and reading every program on the machine each time with PowerShell, several at
+   once, takes the machine's processors from the window under test. One PowerShell runs at a time. */
+const chains = new Map();
+let chainQueue = Promise.resolve();
+function chainOf(pid) {
+  if (!chains.has(pid)) {
+    const read = chainQueue.then(() => runOut('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WHO(pid)])).then((out) => {
       const chain = out.split(/\r?\n/).map((l) => /^(\d+)\t(.+)$/.exec(l.trim())).filter(Boolean).slice(0, 16).map((m) => ({ pid: Number(m[1]), name: m[2] }));
       return chain.length ? chain : [{ pid, name: '' }];
     });
+    chainQueue = read.catch(() => null);
+    chains.set(pid, read);
+  }
+  return chains.get(pid);
+}
+function windowsProgramOf(from, to) {
+  return runOut('netstat.exe', ['-ano', '-p', 'TCP']).then((text) => {
+    const pid = pidIn(text, from, to);
+    return pid ? chainOf(pid) : [];
   });
 }
 
