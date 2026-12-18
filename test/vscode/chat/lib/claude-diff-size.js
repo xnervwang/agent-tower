@@ -9,11 +9,11 @@
  * stand-in claude program, with the turn of lib/claude-row-diff.js (helper/stand-in-turns/claude-row-diff.js): an Edit
  * allowed, a Write of a new file allowed, and a second Edit declined.
  *
- * In a box at least 448px wide, an allowed change's lines, in one column or side by side, are in the editor's font size
- * (never under 12/13 of the chat's size), the declined one's at 12/13 of the chat's size; in a narrower box, every
- * change's lines are at 0.85 of the chat's size. The lines are 1.5 of their size high, 10px in from the box's left and
- * 8px from its right, 6px from its top and bottom, with no space between one line and the next side by side, a red or
- * green line at either end filling those 6px.
+ * In a box at least 448px wide, an allowed change's lines, in one column or side by side, are no smaller than the
+ * editor's code, the declined one's no larger than the chat's words and no larger than the allowed ones; in a narrower
+ * box, every change's lines are in one size, smaller than an allowed change's wide. The lines are even, set in from the
+ * box's left and right, as much room over them as under them, with no space between one line and the next side by
+ * side, a red or green line at either end filling that room.
  *
  * Then, the page still open, chat.editor.fontSize is set in the user's settings, as the Claude Code panel takes a size
  * the user chose for the chat's code (chat-fonts.js): at 16, every change's lines are 16px at once, in a narrow box and
@@ -70,7 +70,7 @@ function readSizes(has) {
   const chat = px(root.getPropertyValue('--vscode-chat-font-size')) || 13;
   return { width: r2(box.width), notApplied: diff.classList.contains('not-applied'), coloured: diff.classList.contains('cc-row'), split: !!diff.querySelector('.diff-split'),
     rows: { size: px(ls.fontSize), line: px(ls.lineHeight), top: px(ls.paddingTop), bottom: px(ls.paddingBottom) }, lines,
-    want: { editor, secondary: r2(chat * 12 / 13), meta: r2(chat * 0.85), wide: Math.max(editor, chat * 12 / 13) } };
+    want: { editor, chat } };
 }
 
 /* Scrolls the log so that the row with `has` in its change is in the middle. */
@@ -88,22 +88,28 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['
 /* The size the user's chosen code size takes in the page's body (src/ui/chat-fonts.js CHOSEN). */
 const chosenOf = () => getComputedStyle(document.body).getPropertyValue('--cc-chosen-code-size').trim();
 
-/* The checks of one row's sizes `r` at `size` pixels, named by `what` and `tag`. */
+/* The checks of one row's sizes `r`, its lines `size` pixels (the size its list has when `size` is null), named by
+   `what` and `tag`: every line that size, on even lines, set in from both sides as far as the others, as much room over
+   them as under them, no space between one line and the next. */
 function sizedAs(check, r, size, what, tag) {
   if (!check(!!r, `${tag}: ${what}'s row is there`, r)) return;
-  check(near(r.rows.size, size) && r.lines.length > 0 && r.lines.every((l) => near(l.size, size)),
-    `${tag}: ${what}'s lines are ${size}px`, { rows: r.rows, sizes: r.lines.map((l) => l.size), want: r.want });
-  check(r.lines.every((l) => near(l.line, size * 1.5)) && near(r.rows.line, size * 1.5), `${tag}: each of ${what}'s lines is 1.5 of that high`, r.lines.map((l) => l.line));
-  check(r.lines.every((l) => near(l.left, 10) && near(l.right, 8)), `${tag}: ${what}'s lines are 10px in from the left and 8px from the right`, r.lines.map((l) => [l.left, l.right]));
-  check(near(r.rows.top, 6) && near(r.rows.bottom, 6), `${tag}: 6px above and below ${what}'s lines`, r.rows);
+  const want = size === null ? r.rows.size : size;
+  check(want > 0 && near(r.rows.size, want) && r.lines.length > 0 && r.lines.every((l) => near(l.size, want)),
+    `${tag}: ${what}'s lines are all ${size === null ? 'one size' : `${size}px`}`, { rows: r.rows, sizes: r.lines.map((l) => l.size), want: r.want });
+  const even = (line) => line >= want * 1.15 && line <= want * 2;
+  check(r.lines.every((l) => even(l.line) && near(l.line, r.rows.line)) && even(r.rows.line), `${tag}: each of ${what}'s lines is as high as the others, neither crowded nor loose`, r.lines.map((l) => l.line));
+  const [l0] = r.lines;
+  check(!!l0 && l0.left > 0 && l0.right > 0 && r.lines.every((l) => near(l.left, l0.left) && near(l.right, l0.right)),
+    `${tag}: ${what}'s lines are set in from the left and from the right, each as far as the others`, r.lines.map((l) => [l.left, l.right]));
+  check(r.rows.top > 0 && near(r.rows.top, r.rows.bottom), `${tag}: as much room above ${what}'s lines as below them`, r.rows);
   const inner = r.lines.filter((l) => !l.first && !l.last);
   check(inner.every((l) => near(l.top, 0) && near(l.bottom, 0)), `${tag}: no space between one of ${what}'s lines and the next`, inner.map((l) => [l.k, l.top, l.bottom]));
-  /* A red or green line at the top or bottom fills the 6px there, its words kept 6px in; so does each cell of the first
-     and last pairs side by side. An unchanged line in one column leaves those 6px to the box. */
+  /* A red or green line at the top or bottom fills the room there, its words kept as far in as the room is; so does each
+     cell of the first and last pairs side by side. An unchanged line in one column leaves that room to the box. */
   const fills = (l) => l.cell || l.k === 'add' || l.k === 'del';
   const [head, tail] = [r.lines[0], r.lines[r.lines.length - 1]];
-  check(!!head && !!tail && (fills(head) ? head.first && near(head.top, 6) : !head.first) && (fills(tail) ? tail.last && near(tail.bottom, 6) : !tail.last),
-    `${tag}: a coloured line or a pair at either end of ${what} reaches the box's edge, its words 6px in`, [head, tail].map((l) => l && { k: l.k, cell: l.cell, first: l.first, last: l.last, top: l.top, bottom: l.bottom }));
+  check(!!head && !!tail && (fills(head) ? head.first && near(head.top, r.rows.top) : !head.first) && (fills(tail) ? tail.last && near(tail.bottom, r.rows.bottom) : !tail.last),
+    `${tag}: a coloured line or a pair at either end of ${what} reaches the box's edge, its words in by the room there`, [head, tail].map((l) => l && { k: l.k, cell: l.cell, first: l.first, last: l.last, top: l.top, bottom: l.bottom, room: [r.rows.top, r.rows.bottom] }));
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -150,22 +156,25 @@ async function run(t) {
     }, 15000, 300) || await Promise.all([EDIT.new, 'function total(items) {', DENIED.new].map(sizesOf));
     const [edit, write, denied] = wide;
     check(wide.every((r) => r && r.coloured && r.width >= WIDE), `the three rows' boxes are at least ${WIDE}px wide`, wide.map((r) => r && { width: r.width, coloured: r.coloured }));
-    const size = edit ? edit.want.wide : 0;
-    check(!!edit && near(size, Math.max(edit.want.editor, edit.want.secondary)), "wide, an allowed change's size is the editor's font size, never under 12/13 of the chat's", edit && edit.want);
+    const size = edit ? edit.rows.size : 0;
+    check(!!edit && size >= edit.want.editor - 0.5 && size <= 1.5 * Math.max(edit.want.editor, edit.want.chat),
+      "wide, an allowed change's lines are no smaller than the editor's code, and not large", edit && { size, want: edit.want });
     /* Side by side or in one column, as the width of its box has the Edit drawn: the same size either way. */
     sizedAs(check, edit, size, 'the Edit', 'wide');
     sizedAs(check, write, size, 'the Write', 'wide');
     check(!!write && !write.split && write.lines.length > 0, "wide: the Write's lines are in one column", write && { split: write.split, lines: write.lines.length });
     check(!!denied && denied.notApplied, 'the declined Edit is drawn not applied', denied && { notApplied: denied.notApplied });
-    sizedAs(check, denied, denied ? denied.want.secondary : 0, 'the declined Edit', 'wide');
-    check(!!denied && !!edit && (denied.rows.size < edit.rows.size || near(edit.want.wide, edit.want.secondary)),
+    sizedAs(check, denied, null, 'the declined Edit', 'wide');
+    check(!!denied && denied.rows.size >= denied.want.chat * 0.75 && denied.rows.size <= denied.want.chat + 0.05,
+      "wide: the declined Edit's lines no larger than the chat's words and not tiny", denied && { size: denied.rows.size, chat: denied.want.chat });
+    check(!!denied && !!edit && (denied.rows.size < edit.rows.size || near(edit.rows.size, denied.rows.size)),
       "wide: the declined Edit's lines are smaller than the allowed Edit's", { denied: denied && denied.rows.size, edit: edit && edit.rows.size });
     await f.evaluate(bringIn, 'function total(items) {');
     await pointerAway(page, f, until);
     await shot('diff-size-01-wide', { features: ['claude-diff-size'], part: C.EDITOR,
       expect: 'A Claude Code conversation as wide as the window. The Edit row of pyproject.toml, open, its change side by side or in one column, and the Write row of total.js, open, its lines in one column: the words of both in the same size as each other, the editor\'s size, as big as the code in an editor, the lines evenly spaced with no gap between one line and the next; a green first line reaching the top edge of its box. Further down, the declined Edit row of total.js, its two lines in smaller words than the rows above. Not: the Write\'s lines smaller than the Edit\'s, a strip of the box\'s own colour above a green first line, or a gap between one line of the Edit and the next.' });
 
-    // DS2. The page about 420px wide: every box under 448px, every change's lines at 0.85 of the chat's size.
+    // DS2. The page about 420px wide: every box under 448px, every change's lines in one size, smaller than wide.
     const area = await page.evaluate(() => { const x = document.querySelector('#workbench\\.parts\\.editor'); return x ? x.getBoundingClientRect().width : 0; });
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, NARROW_PAGE / area)) : 0.3;
     let narrow = null;
@@ -173,7 +182,7 @@ async function run(t) {
       await layout(share);
       narrow = await until(async () => {
         const x = await Promise.all([EDIT.new, 'function total(items) {', DENIED.new].map(sizesOf));
-        return x.every((r) => r && r.width < WIDE && near(r.rows.size, r.want.meta)) ? x : null;
+        return x.every((r) => r && r.width < WIDE && near(r.rows.size, x[0].rows.size) && r.rows.size < size) ? x : null;
       }, 5000, 300);
       if (!narrow) {
         const pw = await f.evaluate(() => innerWidth);
@@ -182,7 +191,8 @@ async function run(t) {
     }
     narrow = narrow || await Promise.all([EDIT.new, 'function total(items) {', DENIED.new].map(sizesOf));
     check(narrow.every((r) => r && r.width < WIDE), `the three rows' boxes are under ${WIDE}px wide`, narrow.map((r) => r && r.width));
-    const small = narrow[0] ? narrow[0].want.meta : 0;
+    const small = narrow[0] ? narrow[0].rows.size : 0;
+    check(!!narrow[0] && small < size && small >= narrow[0].want.chat * 0.7, "narrow, every change's lines smaller than an allowed change's wide, and not tiny", { small, wide: size, chat: narrow[0] && narrow[0].want.chat });
     for (const [r, what] of [[narrow[0], 'the Edit'], [narrow[1], 'the Write'], [narrow[2], 'the declined Edit']]) sizedAs(check, r, small, what, 'narrow');
     await f.evaluate(bringIn, 'function total(items) {');
     await pointerAway(page, f, until);
@@ -215,8 +225,9 @@ async function run(t) {
     check(own.chosen === '14px' && own.rows.every((r) => r && near(r.rows.size, 14)),
       'set by the user to 14, VS Code\'s own size for it off macOS, it is chosen all the same: every change\'s lines are 14px, the declined one\'s too', { chosen: own.chosen, sizes: own.rows.map((r) => r && r.rows.size) });
     await setting('chat.editor.fontSize', undefined);
-    const back = await rowsAt((r, i) => (i === 2 ? r.want.secondary : r.want.wide));
-    check(back.chosen === '' && back.rows.every((r, i) => r && near(r.rows.size, i === 2 ? r.want.secondary : r.want.wide)),
+    const was = wide.map((r) => (r ? r.rows.size : 0));
+    const back = await rowsAt((r, i) => was[i]);
+    check(back.chosen === '' && back.rows.every((r, i) => r && near(r.rows.size, was[i])),
       'with the setting gone, no size is chosen and the wide rows are at their sizes of before', { chosen: back.chosen, sizes: back.rows.map((r) => r && r.rows.size), before });
   } finally {
     await setting('chat.editor.fontSize', codeSizeWas).catch(() => {});

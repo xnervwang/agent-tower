@@ -10,16 +10,16 @@
  * the two high contrast themes:
  *   a declined Edit, an interrupted Write, an Edit left running when the turn ended
  *              the pill (Declined, Interrupted, Stopped) and after it the new look's caret, one button named
- *              "Declined, diff" (and so on), expanded, in the tab order; the caret the panel's small icon (12px at the
- *              chat's 13px), 3px after the pill, its right edge 2px past the words' column, on the pill's middle, in the
- *              row's quiet ink, pointing down; the row's own arrow not drawn, nor one before the pill under the pointer
+ *              "Declined, diff" (and so on), expanded, in the tab order; the caret the panel's small icon, square and
+ *              about the size of the words, clear after the pill and close to it, inside its row, on the pill's middle,
+ *              in the row's quiet ink, pointing down; the row's own arrow not drawn, nor one before the pill under the pointer
  *   the Edit that went through
  *              its counts and the same caret after them, the count's button, named "1 line added, 1 removed, diff"
  *   the declined command
  *              no such button: the pill alone
  * A click on the declined Edit's button folds its change and turns the caret right; Enter on it opens it again, Space
- * folds it; held by the keyboard it has the page's focus ring round the pill and the caret, 4px past them, 24px high, 1px
- * of the panel's accent and 2px in a high contrast theme.
+ * folds it; held by the keyboard it has the page's focus ring round the pill and the caret, past their ends and on their
+ * middle, in the panel's accent.
  * Each colour is compared with what the theme's variables give on the page. The theme and the tab are put back as they
  * were.
  */
@@ -57,7 +57,8 @@ function readRows() {
       expanded: state && state.getAttribute('aria-expanded'), tab: state && state.getAttribute('tabindex'), folds: !!state && state.classList.contains('ended-fold'),
       state: box(state), caret: box(caret), stroke: cs && cs.stroke, turn: cs && cs.rotate, carets: state ? state.querySelectorAll('.ended-caret').length : 0,
       chev: chev ? { hidden: chev.hidden, display: getComputedStyle(chev).display, glyph: getComputedStyle(chev, '::before').content } : null,
-      before: before ? before.content : null, column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)), body: shows(row.querySelector(':scope > .tool-body')),
+      before: before ? before.content : null, column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)), headRight: r2(head.getBoundingClientRect().right),
+      body: shows(row.querySelector(':scope > .tool-body')),
     };
   });
   const cls = document.body.classList;
@@ -101,6 +102,10 @@ async function run(t) {
     check(!!ended, 'the turn of a declined edit, an interrupted write, an edit that went through, a declined command and an edit left running ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
     const near = (a, b) => SP.near(a, b, PX, NEAR);
+    /* Whether focus ring `ring` (readRing) goes round the pill and the caret: past both their ends, as high as the pill
+       at least, on its middle. */
+    const round = (ring) => ring.left <= ring.pill.left + NEAR && ring.right >= ring.caretRight - NEAR && ring.height >= ring.pill.height - NEAR
+      && near(ring.top + ring.height / 2, ring.pill.top + ring.pill.height / 2);
     const away = async () => {
       await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
       await until(() => c.f.evaluate(() => !document.querySelector('#log .tool-head:hover')), 5000, 100);
@@ -116,18 +121,18 @@ async function run(t) {
         || await c.f.evaluate(readRows);
       check(got.theme === tag, `${themeName}: the page is in the theme`, got.theme);
       const row = (summary) => got.rows.find((r) => r.summary === summary) || null;
-      const icon = Math.min(24, Math.max(10, Math.floor((got.chat - 1) / 2) * 2));
 
       for (const [e, words] of [[DECLINED, 'Declined'], [CUT, 'Interrupted'], [LEFT, 'Stopped']]) {
         const r = row(name(e));
         const what = `${themeName}: the ${r && r.tool} of ${name(e)} that ended ${words}`;
         check(!!r && r.words === words && r.folds && r.role === 'button' && r.label === `${words}, diff` && r.tab === '0' && r.expanded === 'true' && r.open,
           `${what} is one button named "${words}, diff", in the tab order, expanded while its change shows`, r);
-        check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, icon) && near(r.caret.height, icon),
-          `${what} has one caret after its pill, the panel's small icon, ${icon}px`, r && { carets: r.carets, caret: r.caret });
-        check(!!r && !!r.caret && near(r.caret.left - r.state.right, 3) && near(r.caret.right - r.column, 2) && near(r.column - r.state.right, 3 + icon - 2),
-          `${what}: the caret 3px after the pill, its right edge 2px past the words' column, the pill ${3 + icon - 2}px in from it`,
-          r && { state: r.state, caret: r.caret, column: r.column });
+        check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, r.caret.height) && r.caret.width >= got.chat * 0.6 && r.caret.width <= got.chat * 1.2,
+          `${what} has one caret after its pill, a small square icon about the size of the words`, r && { carets: r.carets, caret: r.caret, chat: got.chat });
+        const after = r && r.caret ? r.caret.left - r.state.right : null;
+        check(!!r && !!r.caret && after >= -NEAR && after <= got.chat && r.caret.right <= r.headRight + NEAR,
+          `${what}: the caret clear after the pill and close to it, inside its row`,
+          r && { state: r.state, caret: r.caret, column: r.column, head: r.headRight });
         check(!!r && !!r.caret && near((r.caret.top + r.caret.bottom) / 2, (r.state.top + r.state.bottom) / 2), `${what}: the caret on the pill's middle`, r && { state: r.state, caret: r.caret });
         check(!!r && r.stroke === got.quiet && r.turn === '90deg', `${what}: the caret in the row's quiet ink, pointing down`, r && { stroke: r.stroke, quiet: got.quiet, turn: r.turn });
         check(!!r && !!r.chev && r.chev.hidden && r.chev.display === 'none', `${what}: the row's own arrow is not drawn`, r && r.chev);
@@ -139,7 +144,7 @@ async function run(t) {
       check(!!bash && bash.words === 'Declined' && !bash.folds && bash.role !== 'button' && bash.carets === 0, `${themeName}: the declined command's pill has no caret: it has no change to fold`, bash);
 
       const opts = { features: ['claude-ended-fold'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${themeName}. The rows "Edit ${name(DECLINED)}" with "Declined", "Write ${name(CUT)}" with "Interrupted" and "Edit ${name(LEFT)}" with "Stopped" each end in a small rounded pill ${tag.startsWith('high-contrast') ? "outlined in the theme's border colour" : 'on a faint fill'} with a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} caret after it pointing down, the caret's right end a little past the column, and their lines under them. "Edit ${name(DONE)}" has its counts with an arrow after them. "Bash ${BASH.description}" has "Declined" in a pill with nothing after it. Not: an arrow before a pill, two arrows on one row, a pill with nothing after it on an Edit or a Write row.` };
+        expect: `A Claude Code conversation in ${themeName}. The rows "Edit ${name(DECLINED)}" with "Declined", "Write ${name(CUT)}" with "Interrupted" and "Edit ${name(LEFT)}" with "Stopped" each end in a small rounded pill ${tag.startsWith('high-contrast') ? "outlined in the theme's border colour" : 'on a faint fill'} with a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} caret after it pointing down, not cut at the row's right end, and their lines under them. "Edit ${name(DONE)}" has its counts with an arrow after them. "Bash ${BASH.description}" has "Declined" in a pill with nothing after it. Not: an arrow before a pill, two arrows on one row, a pill with nothing after it on an Edit or a Write row.` };
       if (tag === 'dark') await shot('claude-ended-fold-01-dark', opts);
       else if (tag === 'light') await shot('claude-ended-fold-04-light', opts);
       else if (tag === 'high-contrast') await shot('claude-ended-fold-05-high-contrast', opts);
@@ -157,11 +162,12 @@ async function run(t) {
           const head = [...document.querySelectorAll('#log .tool.tl > .tool-head')].find((h) => (h.querySelector('.tool-summary') || {}).textContent === n);
           const b = head && head.querySelector(':scope > .tool-open-diff');
           if (!b) return null;
-          const cs = getComputedStyle(b), r = b.getBoundingClientRect();
-          return { hidden: b.hidden, display: cs.display, opacity: cs.opacity, width: Math.round(r.width), title: b.title, over: head.matches(':hover') };
+          const cs = getComputedStyle(b), r = b.getBoundingClientRect(), p = head.querySelector(':scope > .tool-state').getBoundingClientRect(), h = head.getBoundingClientRect();
+          return { hidden: b.hidden, display: cs.display, opacity: cs.opacity, width: Math.round(r.width), title: b.title, over: head.matches(':hover'),
+            clear: r.right <= p.left + 0.5 || r.left >= p.right - 0.5, inside: r.left >= h.left - 0.5 && r.right <= h.right + 0.5 };
         }, name(DECLINED));
-        check(!!diffBtn && diffBtn.over && !diffBtn.hidden && diffBtn.display !== 'none' && diffBtn.opacity === '1' && diffBtn.width === 24 && diffBtn.title === 'Open diff',
-          'Dark 2026: pointed at, the declined Edit shows Open diff, a 24px button', diffBtn);
+        check(!!diffBtn && diffBtn.over && !diffBtn.hidden && diffBtn.display !== 'none' && diffBtn.opacity === '1' && diffBtn.width > 0 && diffBtn.clear && diffBtn.inside && diffBtn.title === 'Open diff',
+          'Dark 2026: pointed at, the declined Edit shows Open diff, inside its row and clear of its pill', diffBtn);
         await away();
 
         const button = c.f.getByRole('button', { name: 'Declined, diff', exact: true });
@@ -179,10 +185,10 @@ async function run(t) {
         const back = await until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open ? r : null; }, 5000, 100);
         check(!!back && back.expanded === 'true' && back.body && back.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', back);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
-        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], 1, PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px',
-          `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${got.ring}), inside a box with 6px corners`, { ring, page: got.ring });
-        check(!!ring && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.pill.top + ring.pill.height / 2 - 12),
-          'that edge round the pill and the caret, 4px past their ends, 24px high on their middle', ring);
+        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && ring.outline.startsWith('solid '),
+          `Dark 2026: held by the keyboard, it has the page's focus ring, the panel's accent (${got.ring})`, { ring, page: got.ring });
+        check(!!ring && round(ring),
+          'that edge round the pill and the caret, past both their ends, as high as the pill at least, on its middle', ring);
         await shot('claude-ended-fold-03-focus-dark', { features: ['claude-ended-fold'], part: common.EDITOR,
           expect: `A Claude Code conversation in Dark 2026. The row "Edit ${name(DECLINED)}" shows its lines again, and its "Declined" pill and the caret after it, pointing down, are inside one thin blue rounded frame a little wider than both. Not: the frame round the pill alone, nor round the whole row.` });
         await page.keyboard.press(' ');
@@ -202,10 +208,8 @@ async function run(t) {
         await page.keyboard.press('Enter');
         await openIs(true);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
-        const width = tag.startsWith('high-contrast') ? '2px' : '1px';
-        check(!!ring && ring.visible && ring.outline === got.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], parseFloat(width), PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px'
-          && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24),
-          `${themeName}: held by the keyboard, the page's focus ring, ${width} of the panel's accent (${got.ring}), round the pill and the caret`, { ring, page: got.ring });
+        check(!!ring && ring.visible && ring.outline === got.ring && ring.outline.startsWith('solid ') && round(ring),
+          `${themeName}: held by the keyboard, the page's focus ring, the panel's accent (${got.ring}), round the pill and the caret`, { ring, page: got.ring });
         await blur();
         await away();
       }

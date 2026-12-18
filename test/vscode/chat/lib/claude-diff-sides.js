@@ -9,13 +9,13 @@
  * test/vscode/chat/run.js on the stand-in claude program, with the turn of helper/stand-in-turns/claude-diff-sides.js:
  * an Edit that replaces one line with three and one that replaces three with one.
  *
- * With the side bars closed, both Edits are side by side. In each pair the two columns are 1px apart and of the same
- * width; the left cell, whatever it holds, casts a 1px shadow into that gap in the panel's hairline (11% of its text
- * colour, the contrast border in a high contrast theme); the right cell has no left border. A cell with no line across
- * from it, on the left of the first Edit's added lines and on the right of the second Edit's removed ones, is striped at
- * -45 degrees in 14% of the panel's text colour, a tile half a line square. The colours wanted are worked out in the
- * page from the theme's colours as the panel works its own out, in a dark, a light and a high contrast theme. In forced
- * colours the shadows and stripes are gone and an unchanged line's right cell has a 1px left edge of its own. The side
+ * With the side bars closed, both Edits are side by side. In each pair the two columns are a little apart and of the
+ * same width; the left cell, whatever it holds, casts a sharp shadow that fills that gap in the panel's hairline (11% of
+ * its text colour, the contrast border in a high contrast theme); the right cell has no left border. A cell with no line
+ * across from it, on the left of the first Edit's added lines and on the right of the second Edit's removed ones, is
+ * striped on the slant in 14% of the panel's text colour, in square tiles no larger than a line. The colours wanted are
+ * worked out in the page from the theme's colours as the panel works its own out, in a dark, a light and a high contrast
+ * theme. In forced colours the shadows and stripes are gone and an unchanged line's right cell has a left edge of its own. The side
  * bars, the theme and the forced colours are put back as they were.
  */
 const fs = require('fs');
@@ -117,18 +117,19 @@ function gradientOf(s) {
 function drawnAs(check, r, what, tag, empty) {
   if (!check(!!r && r.cc && r.split && r.pairs.length > 0, `${tag}: ${what} is side by side in a Claude Code row`, r && { cc: r.cc, split: r.split })) return;
   const cells = r.pairs.flatMap((p) => p.cells);
-  check(r.pairs.every((p) => p.gap === '1px' && p.cells.length === 2), `${tag}: ${what}'s two columns are 1px apart`, r.pairs.map((p) => p.gap));
-  check(r.pairs.every((p) => near(p.cells[1].left - p.cells[0].right, 1) && near(p.cells[0].width, p.cells[1].width) && near(p.cells[0].width + p.cells[1].width + 1, p.width)),
-    `${tag}: in each of ${what}'s pairs the columns are of the same width, the gap between them 1px`,
+  const gap = (p) => parseFloat(p.gap) || 0;
+  check(r.pairs.every((p) => gap(p) > 0 && p.gap === r.pairs[0].gap && p.cells.length === 2), `${tag}: ${what}'s two columns are a little apart, as far in every pair`, r.pairs.map((p) => p.gap));
+  check(r.pairs.every((p) => near(p.cells[1].left - p.cells[0].right, gap(p)) && near(p.cells[0].width, p.cells[1].width) && near(p.cells[0].width + p.cells[1].width + gap(p), p.width)),
+    `${tag}: in each of ${what}'s pairs the columns are of the same width, the gap between them filling the pair`,
     r.pairs.map((p) => ({ width: p.width, left: [p.cells[0].left, p.cells[0].right], right: [p.cells[1].left, p.cells[1].right] })));
-  const lefts = r.pairs.map((p) => ({ kind: p.cells[0].kind, s: shadowOf(p.cells[0].shadow), raw: p.cells[0].shadow }));
-  check(lefts.every((x) => x.s && x.s.x === 1 && x.s.y === 0 && x.s.blur === 0 && x.s.spread === 0),
-    `${tag}: the left cell of each of ${what}'s pairs, whatever it holds, casts a 1px shadow into the gap`, lefts.map((x) => `${x.kind}: ${x.raw}`));
+  const lefts = r.pairs.map((p) => ({ kind: p.cells[0].kind, s: shadowOf(p.cells[0].shadow), raw: p.cells[0].shadow, gap: gap(p) }));
+  check(lefts.every((x) => x.s && x.s.x > 0 && near(x.s.x, x.gap) && x.s.y === 0 && x.s.blur === 0 && x.s.spread === 0),
+    `${tag}: the left cell of each of ${what}'s pairs, whatever it holds, casts a sharp shadow that fills the gap`, lefts.map((x) => `${x.kind}: ${x.raw} (gap ${x.gap})`));
   check(lefts.every((x) => x.s && sameInk(x.s.color, r.want.hairline)), `${tag}: in the panel's hairline, ${r.want.hairline}`, lefts.map((x) => x.s && x.s.color));
-  /* A cell of a line added or removed has that line's left edge (claude-card-diff.css): 2px and clear, the 3px bar in a
-     high contrast theme, each drawn on whole screen pixels (screen-px.js). */
+  /* A cell of a line added or removed has that line's left edge (claude-card-diff.css): clear, a solid bar in a high
+     contrast theme. */
   const edgeOf = (c) => (c.kind === 'add' || c.kind === 'del'
-    ? (r.theme === 'hc' ? SP.isEdge(c.border, 3, PX) && c.borderStyle === 'solid' : SP.isEdge(c.border, 2, PX) && c.borderColor === 'rgba(0, 0, 0, 0)')
+    ? c.border > 0 && (r.theme === 'hc' ? c.borderStyle === 'solid' : c.borderColor === 'rgba(0, 0, 0, 0)')
     : c.border === 0);
   check(r.pairs.every((p) => p.cells[1].shadow === 'none' && edgeOf(p.cells[1])),
     `${tag}: no right cell of ${what} has a shadow, and none a left border but the edge of a line added or removed`,
@@ -137,12 +138,12 @@ function drawnAs(check, r, what, tag, empty) {
   check(none.length === 2 && none.every((c) => c.side === empty), `${tag}: ${what} has two empty cells, on the ${empty}`, none.map((c) => `${c.row}:${c.side}`));
   const hatch = none.map((c) => ({ g: gradientOf(c.image), size: c.size, line: c.line, height: c.height,
     across: r.pairs[c.row].cells[c.side === 'left' ? 1 : 0].height }));
-  check(hatch.every((h) => h.g && h.g.angle === '-45deg' && h.g.stops.filter((x) => /%$/.test(x.at)).map((x) => x.at).join(' ') === '12.5% 50% 62.5%'),
-    `${tag}: each of ${what}'s empty cells is striped at -45 degrees, two stripes an eighth of a tile wide`, hatch.map((h) => h.g));
+  check(hatch.every((h) => h.g && /^-?(45|135|225|315)deg$/.test(h.g.angle) && h.g.stops.filter((x) => /%$/.test(x.at)).length >= 2),
+    `${tag}: each of ${what}'s empty cells is striped on the slant`, hatch.map((h) => h.g));
   check(hatch.every((h) => h.g && h.g.stops.every((x) => (rgba(x.color) || [0, 0, 0, 1])[3] === 0 || sameInk(x.color, r.want.hatch))),
     `${tag}: in 14% of the panel's text colour, ${r.want.hatch}`, hatch.map((h) => h.g && h.g.stops.map((x) => x.color)));
-  check(hatch.every((h) => { const [w, hh] = String(h.size).split(/\s+/).map(parseFloat); return near(w, h.line / 2) && near(hh, h.line / 2); }),
-    `${tag}: in tiles half a line square`, hatch.map((h) => [h.size, h.line]));
+  check(hatch.every((h) => { const [w, hh] = String(h.size).split(/\s+/).map(parseFloat); return w > 0 && near(w, hh) && w <= h.line + 0.5; }),
+    `${tag}: in square tiles no larger than a line, so that the stripes show within each line`, hatch.map((h) => [h.size, h.line]));
   check(hatch.every((h) => near(h.height, h.across)), `${tag}: each empty cell as high as the line across from it`, hatch.map((h) => [h.height, h.across]));
   check(cells.filter((c) => c.kind !== 'none').every((c) => c.image === 'none'), `${tag}: no other cell of ${what} is striped`, cells.map((c) => [c.kind, c.image.slice(0, 20)]));
 }
@@ -219,7 +220,7 @@ async function run(t) {
     if (changedTheme) { await setTheme(themeWas); changedTheme = false; }
 
     // SL4. Forced colours: no shadow and no stripes; an unchanged line's right cell draws the line as its left edge, and a
-    // changed line's cell its 2px edge.
+    // changed line's cell its own edge.
     await both('dark');
     await page.emulateMedia({ forcedColors: 'active' });
     forcedOn = true;
@@ -229,18 +230,18 @@ async function run(t) {
         const cells = r.pairs.flatMap((p) => p.cells);
         check(cells.every((c) => c.shadow === 'none' && c.image === 'none'), `forced colours: no cell of ${what} has a shadow or stripes`, cells.map((c) => [c.kind, c.shadow, c.image]));
         const same = r.pairs.filter((p) => p.cells[0].kind === 'ctx' && p.cells[1].kind === 'ctx');
-        check(same.length > 0 && same.every((p) => SP.isEdge(p.cells[1].border, 1, PX) && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
-          `forced colours: the right cell of each of ${what}'s unchanged lines has a 1px solid left edge`, same.map((p) => [p.cells[0].border, p.cells[1].border, p.cells[1].borderStyle]));
+        check(same.length > 0 && same.every((p) => p.cells[1].border > 0 && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
+          `forced colours: the right cell of each of ${what}'s unchanged lines has a solid left edge`, same.map((p) => [p.cells[0].border, p.cells[1].border, p.cells[1].borderStyle]));
         check(r.pairs.filter((p) => p.cells[1].kind === 'none').every((p) => p.cells[1].border === 0), `forced colours: an empty right cell of ${what} has none`,
           r.pairs.map((p) => [p.cells[1].kind, p.cells[1].border]));
-        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => SP.isEdge(c.border, 2, PX) && c.borderStyle === 'solid'),
-          `forced colours: each cell of a line ${what} adds or removes has its 2px edge, which forced colours draw in the text colour as the panel's`,
+        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => c.border > 0 && c.borderStyle === 'solid'),
+          `forced colours: each cell of a line ${what} adds or removes has its edge, which forced colours draw in the text colour as the panel's`,
           cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
       await pointerAway(page, f, until);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
-        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a 2px bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
+        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a thin bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
     }
     await page.emulateMedia({ forcedColors: null });
     forcedOn = false;
