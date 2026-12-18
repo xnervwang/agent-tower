@@ -106,6 +106,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await chat.dispose();
       await until(() => api.windows() === 0);
       const S = (await api.create(base, {})).id, C = (await api.create(base, {})).id;
+      /* Each with a first message: one that has had none, with no window, is no conversation of the user's and is not
+         in the host's session table (module-api.js sessions()). */
+      for (const id of [S, C]) await api.send(`opencode:${id}`, 'hello');
       const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
       const at = Date.now();
       const OLD = fakePid(11), GONE = fakePid(12), TAB = fakePid(13), WIT = fakePid(14);
