@@ -494,6 +494,8 @@ Agent Tower asks nothing when a window opens, when it installs or updates the pl
 - **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.
 - **Not now** puts the card away. The window doesn't ask about the same hooks again until you reload it. To trust them later, use **Review hooks** among the message box tools, the warning row above the plan, or **Trust the Work Plan Hooks in Codex**.
 
+While you have a request waiting on a Codex page, `Trust the work plan hooks in Codex?` also stays hidden on that page and returns to the same place, still unanswered, once no request is waiting there. On a narrow page, such as one in the side bar, you see only the first card to appear until you answer it by picking a mode, choosing **Not now**, or choosing **Trust them**. Then you see the other card. On a wider page you can see both at once.
+
 ### When a message waits for the plugin
 
 Each time you open a window, it checks the plugin in Codex: it installs or updates the plugin if needed, then lists its hooks. If you send a message to a Codex conversation during the check, it waits until the check finishes or 15 seconds pass, whichever comes first. A spinner appears above the message box beside `Waiting for the work plan plugin to be set up in Codex`.

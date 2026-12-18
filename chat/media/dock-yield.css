@@ -1,0 +1,17 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The cards over the message box that ask about a setting (dock-yield.js YIELDS: the ask for a token mode, a Codex
+   page's ask to trust the work plan hooks, and any card with the class dock-yields) are out of the page while a request
+   waits on it (#dock[data-request-waits], dock-yield.js), and back as they were once none does. */
+#dock[data-request-waits] > :is(.tk-ask-wrap, .cx-trust-ask-wrap, .dock-yields) {
+  display: none;
+}
+/* In a page too narrow for them to keep their buttons beside their words (a card narrower than 434px, the page less
+   its sides), the first of them shows alone; the next shows once it is answered. */
+@media (max-width: 465.98px) {
+  #dock > :is(.tk-ask-wrap, .cx-trust-ask-wrap, .dock-yields):not([hidden]) ~ :is(.tk-ask-wrap, .cx-trust-ask-wrap, .dock-yields) {
+    display: none;
+  }
+}
