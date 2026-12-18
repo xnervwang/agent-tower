@@ -22,15 +22,25 @@
  * (hovering the label still shows it), then all its words, leaving the compass icon in front of them, and last the
  * whole capsule.
  *
+ * Each bubble, "to decide" and the supervisor label has its own hover list. The list of all open rows belongs to the
+ * part at the bar's start: the list icon and the word Plan, from the bar's left edge, the full height of the bar; on a
+ * compact bar, the icon alone. The rest of the bar (the room between the parts, the arrow, the edges) has none, so a
+ * pointer crossing the bar on its way to the input box does not open the long list. Once a list has shown, the next
+ * part the pointer moves onto shows its own at once, until the pointer leaves the bar.
+ *
  * In a hover list, a waiting row with `awaits` (in the summary's `open`) gets a second line, indented to its title,
  * naming what it waits for: another conversation or another row of the plan. A hover list with such a link takes the
- * pointer and stays up while the pointer is on it, and for LINGER_MS after the pointer leaves it or the bar.
+ * pointer and stays up while the pointer is on it, and for LINGER_MS after the pointer leaves it, the bar or the parts
+ * of the bar that have a list.
  */
 var agentTowerPlanBar = (function () {
   'use strict';
   /* In CSS pixels of the bar's measured width; four bubbles and "to decide" still fit below it. */
   var COMPACT_BELOW = 400;
   var HYSTERESIS = 24;
+  /* The bar's padding at its left, in CSS pixels. The list icon's part takes it in, so that the part starts at the
+     bar's edge. */
+  var LEFT = 10;
   /* A hover list shows at most this many rows, the same limit as the summary's. */
   var MAX_LIST = 30;
   var HOVER_MS = 350;
@@ -168,7 +178,7 @@ var agentTowerPlanBar = (function () {
 
   var pill = 'display:flex;align-items:center;gap:4px;flex:none;box-sizing:border-box;height:18px;border-radius:9px;font-variant-numeric:tabular-nums;';
   var CSS = '[' + MARK + ']{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;min-width:0;height:26px;'
-    + 'margin:0 0 6px;padding:0 8px 0 10px;overflow:hidden;cursor:pointer;user-select:none;font-size:12px;line-height:18px;'
+    + 'margin:0 0 6px;padding:0 8px 0 ' + LEFT + 'px;overflow:hidden;cursor:pointer;user-select:none;font-size:12px;line-height:18px;'
     + 'white-space:nowrap;color:var(--vscode-foreground, #ccc);background:var(--vscode-input-background, #252526);'
     + 'border:1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)));border-radius:6px;'
     + '--apb-tint:' + TINT.dark + '%;--apb-quiet:' + TINT.dark / 2 + '%;--apb-sup:' + SUP_FILL.dark + ';--apb-edge:0px}'
@@ -189,6 +199,7 @@ var agentTowerPlanBar = (function () {
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
     + '.apb-icon{display:flex;flex:none;color:' + MUTED + '}'
+    + '.apb-plan{display:flex;align-items:center;gap:6px;flex:none;align-self:stretch;margin-left:-' + LEFT + 'px;padding-left:' + LEFT + 'px}'
     + '.apb-name{flex:none;font-weight:700}'
     + '.apb-b{' + pill + 'padding:0 calc(7px - var(--apb-edge)) 0 calc(5px - var(--apb-edge))}'
     + '.apb-text{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
@@ -294,7 +305,7 @@ var agentTowerPlanBar = (function () {
    * What the bar draws for `summary` at `width`, or null for no bar:
    *   { compact, bubbles: [{ state, n }], done, questions, supervisor, label, lists }
    * `lists` holds the hover list of each part, under the bubble's state, 'ask' for "to decide", 'sup' for the
-   * supervisor label and '' for the rest of the bar, each { now, head, rows: [{ state, text, depth, wait, link }], more };
+   * supervisor label and '' for the list icon and Plan, each { now, head, rows: [{ state, text, depth, wait, link }], more };
    * `wait` and `link` are on a row that names what it waits for (waitOf).
    * `wasCompact` is the form drawn last, for the hysteresis. A summary without `asking` (from a core older than the
    * bubbles) counts its asking rows in their states' bubbles too.
@@ -421,7 +432,9 @@ var agentTowerPlanBar = (function () {
     if (o.css) el.style.cssText = o.css;
     el.style.display = 'none';
     var shown = null, summary = null, width = 0, compact = false, drawn = '', list = null, timer = 0, hovering = false, key = '';
-    var linger = 0;
+    /* `warm`: a list has shown since the pointer came onto the bar, so the next part it moves onto shows its list at
+       once. */
+    var linger = 0, warm = false;
     var paintedWidth = -1, lang = o.lang, supText = null;
     var win = doc.defaultView || (typeof window === 'object' ? window : null);
     var call = function (fn) { if (typeof fn === 'function') { try { fn(); } catch (e) { /* the page's own handler */ } } };
@@ -431,6 +444,7 @@ var agentTowerPlanBar = (function () {
       if (linger) { clearTimeout(linger); linger = 0; }
       if (list && list.parentNode) list.parentNode.removeChild(list);
       list = null;
+      warm = false;
     }
     /* The pointer left the bar or a list it can click in: the list goes, after LINGER_MS when it holds a link, so that
        the pointer can cross the gap to it. */
@@ -438,6 +452,16 @@ var agentTowerPlanBar = (function () {
       if (linger) { clearTimeout(linger); linger = 0; }
       var done = function () { linger = 0; hovering = false; key = ''; hideList(); };
       if (list && list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
+      else done();
+    }
+    /* The pointer is still on the bar, but on none of its parts with a list: a list about to show does not, and the
+       one showing goes as when the pointer leaves the bar, though the bar stays warm. */
+    function off() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (!list) { hovering = false; key = ''; return; }
+      if (linger) return;
+      var done = function () { linger = 0; hovering = false; key = ''; hideList(); warm = true; };
+      if (list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
       else done();
     }
     function follow(r) {
@@ -489,6 +513,7 @@ var agentTowerPlanBar = (function () {
       if (l.more) box.appendChild(part(doc, 'div', 'apb-more', l.tail || 'and ' + l.more + ' more' + (key ? '' : ' open')));
       doc.body.appendChild(box);
       list = box;
+      warm = true;
       var at = null, size = null;
       try { at = el.getBoundingClientRect(); size = box.getBoundingClientRect(); } catch (e) { at = null; }
       if (!at || !size) return;
@@ -518,8 +543,12 @@ var agentTowerPlanBar = (function () {
       while (el.firstChild) el.removeChild(el.firstChild);
       el.setAttribute('aria-label', m.label);
       el.setAttribute('data-compact', m.compact ? '1' : '0');
-      el.appendChild(icon(doc, 'list', ''));
-      if (!m.compact) el.appendChild(part(doc, 'span', 'apb-name', 'Plan'));
+      /* The part whose hover lists every open row: its key is the one model() gives that list. */
+      var front = part(doc, 'span', 'apb-plan');
+      front.setAttribute('data-key', '');
+      front.appendChild(icon(doc, 'list', ''));
+      if (!m.compact) front.appendChild(part(doc, 'span', 'apb-name', 'Plan'));
+      el.appendChild(front);
       for (var i = 0; i < m.bubbles.length; i++) {
         var b = part(doc, 'span', 'apb-b');
         b.setAttribute('data-state', m.bubbles[i].state);
@@ -619,12 +648,14 @@ var agentTowerPlanBar = (function () {
       if (over(box, 0)) fit('none');
     }
 
+    /* The key in the model's lists of the part of the bar under `target`, or null for a place on the bar that is in no
+       part with a list. */
     var keyOf = function (target) {
       for (var n = target; n && n !== el; n = n.parentNode) {
         var k = n.getAttribute ? n.getAttribute('data-key') : null;
-        if (k) return k;
+        if (k != null) return k;
       }
-      return '';
+      return null;
     };
     el.addEventListener('click', function (ev) { ev.preventDefault(); hideList(); call(o.onOpen); });
     el.addEventListener('keydown', function (ev) {
@@ -632,10 +663,11 @@ var agentTowerPlanBar = (function () {
       ev.preventDefault(); call(o.onOpen);
     });
     el.addEventListener('mouseover', function (ev) {
-      if (linger) { clearTimeout(linger); linger = 0; }
       var next = keyOf(ev.target);
+      if (next === null) { off(); return; }
+      if (linger) { clearTimeout(linger); linger = 0; }
       if (hovering && next === key && (list || timer)) return;
-      var showing = !!list;
+      var showing = !!list || warm;
       hovering = true;
       key = next;
       hideList();

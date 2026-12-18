@@ -50,7 +50,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.update(summary);
   const list = () => doc.body.childNodes[1] || null;
   const links = () => (list() ? list().all((n) => n.className === 'apb-wait') : []);
-  b.el.fire('mouseover');
+  b.el.find('apb-plan').fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   eq([links().map((n) => [n.textContent, n.getAttribute('role'), n.title]), list().style.pointerEvents],
     [[['waiting for row 1 "Build it" (done)', 'link', undefined], ['waiting for "Review the parser"', 'link', 'It is doing: Read the diff'],
@@ -63,15 +63,32 @@ module.exports = async ({ eq, root, wait }) => {
   links()[1].fire('click');
   eq([calls.splice(0), !!list()], [[['conversation', { sourceId: 'codex', sessionId: X, title: 'Review the parser' }]], false],
     'a click on a conversation calls onConversation with it, not onOpen, and the list closes');
-  b.el.fire('mouseover');
+  b.el.find('apb-plan').fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   links()[0].fire('click');
   eq(calls.splice(0), [['open', { row: '1' }]], 'a click on a row calls onOpen with that row');
-  b.el.fire('mouseover');
+  b.el.find('apb-plan').fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   list().fire('mouseleave');
   await wait(bar.LINGER_MS + 50);
   eq(!!list(), false, 'the list goes a moment after the pointer leaves it');
+  b.el.find('apb-plan').fire('mouseover');
+  await wait(bar.HOVER_MS + 50);
+  b.el.find('apb-gap').fire('mouseover');
+  const kept = !!list();
+  list().fire('mouseenter');
+  await wait(bar.LINGER_MS + 50);
+  const reached = !!list();
+  list().fire('mouseleave');
+  await wait(bar.LINGER_MS + 50);
+  b.el.find('apb-plan').fire('mouseover');
+  await wait(bar.HOVER_MS + 50);
+  b.el.find('apb-gap').fire('mouseover');
+  const crossing = !!list();
+  await wait(bar.LINGER_MS + 50);
+  eq([kept, reached, crossing, !!list()], [true, true, true, false],
+    'moved off its part onto the rest of the bar, a list with links stays for LINGER_MS so that the pointer can reach it, and goes after that');
+  b.el.fire('mouseleave');
   b.el.fire('click');
   eq(calls.splice(0), [['open', undefined]], 'a click elsewhere on the bar calls onOpen with no argument');
   b.destroy();
@@ -81,7 +98,7 @@ module.exports = async ({ eq, root, wait }) => {
   d2.body.appendChild(o.el);
   o.fit(600);
   o.update(summary);
-  o.el.fire('mouseover');
+  o.el.find('apb-plan').fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   const w2 = d2.body.childNodes[1].all((n) => n.className === 'apb-wait');
   w2[1].fire('click');
@@ -94,7 +111,7 @@ module.exports = async ({ eq, root, wait }) => {
   d3.body.appendChild(q.el);
   q.fit(600);
   q.update(summary);
-  q.el.fire('mouseover');
+  q.el.find('apb-plan').fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   const box = d3.body.childNodes[1];
   eq([box.all((n) => n.className === 'apb-wait').map((n) => n.getAttribute('role')), box.style.pointerEvents, box.getAttribute(bar.MARK + '-links')],
