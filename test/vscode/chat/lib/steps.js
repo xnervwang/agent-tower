@@ -110,6 +110,8 @@ const NEEDS = {
   'b44-earlysend': [],
   'part-broken': [],
   'opencode-find': [],
+  'opencode-layout': [],
+  'opencode-memory': [],
   'claude-look-sizes': [],
   'narrow-menus': [],
   'claude-signin-look': [],
