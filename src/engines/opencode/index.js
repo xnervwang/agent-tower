@@ -35,6 +35,9 @@ function createEngine(ctx) {
     id: 'opencode',
     label: 'OpenCode',
     reportsPending: mod.REPORTS_PENDING === true,
+    /* The messages a conversation holds back while a turn runs are kept here, not in OpenCode, so suspend() does not
+       leave them to the next host (src/agent-host/host.js holdsHandover). */
+    suspendDropsHeld: true,
     loginArgs: ['auth', 'login'],
     program: async () => {
       try { const found = await oc.detect(); return (found && found.path) || ''; } catch (_) { return ''; }
