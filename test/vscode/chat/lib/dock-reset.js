@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * dock-reset: what stands at the message box or right above it on a Claude Code and an OpenCode page, once the page is
- * sent its whole view again ('reset'), for test/vscode/chat/run.js. A made-up conversation of TURNS turns, long enough
- * that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its last turn waiting
- * on a request: on a Claude Code page a question (which waits in the message box's place), a command's approval, a
- * change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and a question. While
- * it waits, the page shows that one card and no part of the rail over it. Then the page is sent a whole view again:
+ * dock-reset: what stands at the message box or right above it on a Claude Code and an OpenCode page, once the
+ * extension sends the page its whole view again ('reset'), for test/vscode/chat/run.js. A made-up conversation of TURNS
+ * turns, long enough that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its
+ * last turn waiting on a request: on a Claude Code page a question (which waits in the message box's place), a
+ * command's approval, a change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and
+ * a question. While it waits, the page shows that one card and no part of the rail over it. Then the page is sent a
+ * whole view again:
  *   - none: the same conversation, its last turn ended with no request;
  *   - settled: the same conversation, the request answered;
  *   - waiting: the same view again, the request still waiting;

@@ -26,8 +26,8 @@
  *                                       ('mark') with the words in view and no box between scrolled; when it is
  *                                       not, `why`: each box from the words' element up to the log (its tag, class,
  *                                       position, overflow, box and scroll) and the log's box.
- *   lastPlaced()                        what toText()'s last placing did: each time, where it meant to put the log
- *                                       and where the log was right after.
+ *   lastPlaced()                        what the last toText() call did when it placed the text: each time, where it
+ *                                       meant to put the log and where the log was right after.
  *
  * The log is Agent Tower's #log, or on Claude Code's panel its tallest scroller. The words are looked for in the log's
  * own text: not in Agent Tower's copy of a pinned message (#pinned), its list of your messages (#outline) or its column

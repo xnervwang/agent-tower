@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   /*
    * One turn whose only call is AskUserQuestion with `questions`, answered with `answer`. After a denial the program
-   * either goes on, giving the model's reply and ending the turn as it ends any (`ending` 'goes on'), or stops there as
+   * either goes on, giving the model's reply and ending the turn normally (`ending` 'goes on'), or stops there as
    * Claude Code does when told to interrupt: the stopped mark and a result whose terminal reason is aborted_tools
    * ('stops'). Its events, what the program was told, the interrupt requests it was sent, and the transcript lines of
    * the turn as the program would keep them.
