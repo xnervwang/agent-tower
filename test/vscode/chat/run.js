@@ -87,9 +87,9 @@
  * A new conversation's page keeps its state across the first reload, its tab put under its title before its page is
  * made (lib/views-first-reload.js).
  * An OpenCode, a Claude Code and a Codex conversation's tabs, in front of two groups and behind, are put under their
- * titles before their pages are made on the first reload, each page made once, never two tabs of a title, each group
- * as it was; on the second the titles show from the first read (lib/reload-page-once.js).
- * A conversation picked in the Recent sessions of a new conversation's page opens in that tab, on each agent's page
+ * titles before their pages are made on the first reload, each page made once and never two tabs with one title, each
+ * group as it was; on the second the titles show from the first read (lib/reload-page-once.js).
+ * A conversation picked from the Recent sessions on a new conversation's page opens in that tab, on each agent's page
  * (lib/recent-in-tab.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
@@ -495,8 +495,8 @@ async function main() {
     : { env: envIn, settings });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
-  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js), cx-jumps-compare reads it
-     (lib/cx-jumps-compare.js) and cx-row-fold presses its rows (lib/cx-row-fold.js). */
+  /* cx-compare also pictures each conversation in Codex's own page (lib/cx-compare.js), cx-jumps-compare reads that
+     page (lib/cx-jumps-compare.js) and cx-row-fold presses its rows (lib/cx-row-fold.js). */
   const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked) || rowFold.wanted(picked);
   if (comparing) neighbours.push(compare.official());
   /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
@@ -1244,7 +1244,7 @@ async function main() {
         const copiedAll = await until(async () => { const v = await call('return await vscode.env.clipboard.readText();').catch(() => ''); return v && v !== 'NOTHING-COPIED' ? v : null; }, 10000, 100) || '';
         const allWant = (infoRows || []).map(([l, v]) => `${l}: ${v === '-' ? '' : v}`).join('\n');
         check(!!allPlace && allPlace.words === 'Copy all' && allPlace.last && allPlace.below && allPlace.inside && allPlace.right <= 12 && copiedAll === allWant && allSays === 'Copied',
-          'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one a line, and says Copied', { allPlace, copiedAll, allWant, allSays });
+          'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one per line, and says Copied', { allPlace, copiedAll, allWant, allSays });
         await shot('04y-info', { features: ['session info'],
           expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
           part: '#workbench\\.parts\\.editor' });
@@ -4228,8 +4228,8 @@ async function main() {
         termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
     /* The work plan hooks waiting for trust in Codex: nothing asks as the window loads the plugin or a Codex page opens; a
-       message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
-       them, on the stand-in app-server (lib/cx-trustask.js). */
+       message the window sends has the page ask over its message box and goes unanswered, and Trust them on that card
+       trusts the hooks, on the stand-in app-server (lib/cx-trustask.js). */
     if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The question about a token mode: no page asks when the chat pages of each agent open; the first message on one of
        them has every page ask over its message box and goes on, and Choose a Mode... or Not now there answers it for good
@@ -5024,10 +5024,10 @@ async function main() {
        switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
        without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while three
-       blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark at its
-       row's right end show under the pointer, take it at their centres and bookmark the block into the Bookmarks panel,
-       whose entry brings the log back to it (lib/reply-row-marks.js). */
+    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while
+       three blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark
+       at its row's right end show under the pointer, are reached at their centres and bookmark the block in the
+       Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
@@ -5225,8 +5225,8 @@ async function main() {
     /* An image pasted into the message box opens larger from its thumbnail on each agent's page, Esc gives the focus back
        to the box with the image still in it, and its × opens nothing (lib/composer-image-view.js). */
     if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A failed command's row folded on each agent's page: Copy command, the arrow and the exit code's pill apart, open too
-       (lib/failed-row-fold.js). */
+    /* A failed command's row on each agent's page, folded and open: Copy command, the arrow and the exit code's pill
+       stand apart (lib/failed-row-fold.js). */
     if (!real && step('failed-row-fold')) await require('./lib/failed-row-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
@@ -5514,7 +5514,7 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
-    /* What a Codex conversation's page has round its log and message box, as Codex's own page has it: the message box's
+    /* What a Codex conversation's page has around its log and message box, matching Codex's own page: the message box's
        placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
        taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
@@ -6056,7 +6056,7 @@ async function main() {
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
     if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
-    /* The same, a click, a key or a turn done on both pages, for what a picture of a state alone cannot show
+    /* The same two pages, with a click, a key or a turn done on both, to show what a picture of a state alone cannot
        (lib/cc-probe.js). */
     if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
 

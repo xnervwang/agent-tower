@@ -253,6 +253,6 @@ module.exports = async ({ eq, root }) => {
       force: true, wait: async () => { waits++; } });
     eq([r.asked, r.missed, waits], [false, ['Build the page'], 5], 'the command waits a few seconds for a Claude Code tab\'s process, not the start\'s 45');
     eq(f.asked.length === 1 && f.asked[0].msg.endsWith(m.missedText(['Build the page'])), true, 'and says which tab it could not tell the conversation of');
-    eq([f.asked[0].opts, ...f.asked[0].items].filter((x) => typeof x === 'string'), [m.OK], 'with an OK button, so that it is shown whole');
+    eq([f.asked[0].opts, ...f.asked[0].items].filter((x) => typeof x === 'string'), [m.OK], 'with an OK button, so that VS Code shows the whole notice');
   }
 };

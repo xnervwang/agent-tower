@@ -178,9 +178,9 @@ async function run(t) {
   const navWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("conversationNavigation").globalValue;');
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
-  /* The window `h` page pixels high, or with h null its own size again, its width and its scale kept (screen-px.js
-     sizer: page.setViewportSize would set the scale to 1); first its own size and scale, which a step before this one
-     may have left otherwise. */
+  /* Sizes the window to `h` page pixels high, or with h null back to its own size, keeping its width and scale
+     (screen-px.js sizer: page.setViewportSize would set the scale to 1); first its own size and scale, which a step
+     before this one may have left otherwise. */
   const size = await SP.sizer(page, check);
   await size.back();
   const heightTo = async (h) => {
@@ -195,7 +195,7 @@ async function run(t) {
     await setting('agentTower.chat.conversationNavigation', true);
     reopen = await roomFor(page, call);
 
-    /* One page: `kind` names it, `open` opens it and gives { id, f, close }, `kinds` are its requests. */
+    /* One page: `kind` names it, `open` opens it and gives { id, f, close }, and `kinds` lists its requests. */
     const onePage = async (name, open, engine, kinds) => {
       const conv = await open();
       if (!check(!!conv && !!conv.f, `a new ${name} conversation opens in a tab`)) return;

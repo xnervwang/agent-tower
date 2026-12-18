@@ -29,7 +29,7 @@ function viewOf(engine, now) {
 }
 const post = (frame, v) => frame.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
 
-/* The latest failed row's links, its words and the colour of its red words; null with no such row. */
+/* In the page: the links of the latest failed row, its words and the colour of its red words; null with no such row. */
 function readRow() {
   const row = [...document.querySelectorAll('#log .turn-error')].pop();
   if (!row) return null;

@@ -10,7 +10,7 @@
  * output) with the parts Codex's own page draws, in a separate VS Code with OpenAI's Codex extension, whose codex
  * program reads the conversation.
  *
- * Three conversations of the window's folder are opened in a tab each, the newest of each kind:
+ * Three conversations of the window's folder, the newest of each kind, are each opened in a tab:
  *   replies    one whose last turn has a shell call between two of the model's messages;
  *   message    one whose last turn's message from the user holds fenced code, over several lines;
  *   patch      one whose last turn has a call of apply_patch between two of the model's messages, which is also opened
@@ -38,10 +38,10 @@ const SLACK = 1;
 /* How many conversations of each kind are tried, newest first, to find one that Agent Tower's page draws. */
 const TRIES = 3;
 
-/* A rollout's turns, as the corpus's writer for an older Codex writes them: [{ user, users, items: [{ kind: 'M', text } |
-   { kind: 'C', command } | { kind: 'P', files, del, add }] }], `users` the count of the turn's messages from the user
-   (one typed while it ran and a hook's words among them), a file change's `files` the names of the files its patch
-   names and `del` and `add` the lines it removes and adds; null for a rollout a newer Codex wrote (one with
+/* Reads a rollout's turns as the corpus's writer for an older Codex writes them: [{ user, users, items: [{ kind: 'M',
+   text } | { kind: 'C', command } | { kind: 'P', files, del, add }] }], `users` the count of the turn's messages from
+   the user (one typed while it ran and a hook's words among them), a file change's `files` the names of the files its
+   patch names and `del` and `add` the lines it removes and adds; null for a rollout a newer Codex wrote (one with
    item_completed events). */
 function turnsOf(file) {
   let text = '';
@@ -308,7 +308,7 @@ async function run(t) {
         expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its added and removed lines counted, drawn the way a newer Codex\'s file change is. Under the log, a bar saying the conversation is open in another app, as Codex\'s own page opened it first. Not: the replies with nothing between them.' });
       break;
     }
-    if (patched.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation with a file change an older Codex wrote', out.patch.map((r) => r.id));
+    if (patched.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation that an older Codex wrote with a file change in it', out.patch.map((r) => r.id));
   } finally {
     done();
     await w.close().catch(() => {});

@@ -19,7 +19,7 @@
  *        the focus and nothing is answered, then Esc: the request denied;
  *   OF4  a click on the card's fourth row, the box for other words, left empty, then Esc: the request denied;
  *   OF5  a click on the card's title, then Enter in the empty message box: the request allowed with its first answer,
- *        the command run and the reply word given, as Enter did with the focus on the card.
+ *        the command run and the reply word given, as with Enter when the focus is on the card.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');
@@ -95,7 +95,7 @@ async function run(t) {
     check((await read()).focus === 'allowOnce', 'OF1: the focus is on the card\'s first answer', {});
     await escape(1, 'the focus on the card\'s first answer');
 
-    // OF2. A click on the card's title, then Esc: the turn stopped.
+    // OF2. A click on the card's title, then Esc: the turn is stopped.
     if (!(await asks(2))) return;
     await f.focus('#input');
     await f.click(TITLE, { position: { x: 6, y: 6 } });
@@ -141,7 +141,7 @@ async function run(t) {
     await shot('opencode-request-escape-focus-02-after', { features: ['opencode-request-escape-focus'], part: C.EDITOR,
       expect: `The same OpenCode chat tab after four requests to run "echo of1" to "echo of4": the first, third and fourth bash rows declined, each followed by "${NOT_RUN}"; the second followed by an Interrupted row and no "${NOT_RUN}"; no row with the command's output, and the words of1done to of4done only in your messages. No request card still waits.` });
 
-    // OF5. A click on the card's title, then Enter in the empty message box: the first answer given.
+    // OF5. A click on the card's title, then Enter in the empty message box: the first answer is given.
     if (!(await asks(5))) return;
     await f.focus('#input');
     await f.click(TITLE, { position: { x: 6, y: 6 } });

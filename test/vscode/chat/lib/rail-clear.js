@@ -180,7 +180,7 @@ async function run(t) {
   const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const { setting } = helpers(call);
-  /* The pictures: the first, second or third of a page of `kind`, and its short window's. */
+  /* Takes the first, second or third picture of a page of `kind`, or with any other `n` the one of its short window. */
   const picture = (kind, n, opts) => {
     if (kind === 'Claude Code') {
       if (n === 1) return shot('rail-clear-claude-01-approval-300', opts);

@@ -117,7 +117,7 @@ async function run(t) {
       const after = (await tabs()) || [];
       const more = counts.filter((x) => x.n > count0);
       console.log(`  note  ${what}: ${counts.length} reads of the tab bar, ${count0} tabs before the click, at most ${Math.max(count0, ...counts.map((x) => x.n))}; the tab now ${JSON.stringify(shown)}`);
-      check(!!shown && !!g, `${what}: a click on its row opens it in the tab of the new conversation, with its messages`, { shown, page: !!g, after });
+      check(!!shown && !!g, `${what}: clicking its row opens it, with its messages, in the new conversation's tab`, { shown, page: !!g, after });
       check(!more.length && after.length === before.length && !after.some((x) => x.raw === earlier),
         `${what}: no tab opens beside it on any read of the tab bar, and no tab opens on the picked conversation's own resource`, { more: more.slice(0, 3), count0, before, after });
       const now = after.find((x) => x.raw === raw);

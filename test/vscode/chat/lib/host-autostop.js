@@ -181,7 +181,8 @@ async function run(t) {
     const lf = await frameWith(w.page, '#input', 30000, L);
     /* The page draws Agent Tower's notice to a supervisor with Agent Tower's mark and one line of what happened
        (details.tower-notice, chat.js paintTowerNotice), its whole text under it once it is opened; the other rows are
-       looked through too, so that a notice drawn some other way still counts and fails as not Agent Tower's. */
+       looked through too, so that a notice drawn some other way is still found, and fails the check as not Agent
+       Tower's. */
     const notice = lf ? await until(() => lf.evaluate((pid) => {
       const ROW = '#log details.tower-notice, #log .sys-line, #log .notice, #log .msg';
       const rows = [...document.querySelectorAll(ROW)].filter((e) => !(e.parentElement && e.parentElement.closest(ROW)));

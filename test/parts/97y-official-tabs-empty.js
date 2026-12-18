@@ -43,7 +43,8 @@ module.exports = async ({ eq, root }) => {
   };
   const modal = (f) => f.asked.filter((a) => a.opts && a.opts.modal).map((a) => a.opts.detail);
 
-  /* One Claude Code tab, no message sent in it: a new conversation in its group, not a page for its session id. */
+  /* One Claude Code tab with no message sent: a new conversation opens in its group instead of a page for its session
+     id. */
   {
     const f = fake('Move to Agent Tower', [{ viewColumn: 1, tabs: [{ label: 'notes.md', input: { uri: uri('file:///w/notes.md') } }] },
       { viewColumn: 2, tabs: [claudeTab('Claude Code')] }]);

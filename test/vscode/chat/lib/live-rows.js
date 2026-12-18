@@ -7,7 +7,7 @@
  * The rows a turn adds to a Claude Code page and to an OpenCode page, for test/vscode/chat/run.js:
  *   LR1  Claude Code, on the stand-in claude program (helper/stand-in-turns/live-rows.js): a command whose result came
  *        later has a time line of its start and its end, "HH:MM:SS→HH:MM:SS", with no seconds after it, and so has the
- *        row of the question the step declines; their figures, where they have any, follow after a "·". Then the
+ *        row of the question the step declines; any figures they have follow after a "·". Then the
  *        program begins a turn of its own whose thinking comes with the turn's start, in one update: its row says
  *        "Thinking…" on every read while the model thinks, folded as the Claude Code panel's new look keeps a thought
  *        until it is opened, and "Thought for Ns" once the reply has come.
@@ -46,7 +46,7 @@ const OC = Object.freeze({
 
 /* In the page: the last thinking row (its words, open or not) and, for each selector of `sels`, the last row shown
    that it names: the words of its time line, the delay after it ('' when none shows), whether the time is a span (class
-   `spans`), and what comes before its figures when it has any. */
+   `spans`), and what comes before its figures, if it has any. */
 function readRows(sels) {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   const think = [...document.querySelectorAll('#log details.reasoning:not(.aside)')].pop();

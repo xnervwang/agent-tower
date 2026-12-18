@@ -244,7 +244,7 @@ async function run(t) {
     }
     const pending = await stateOf();
     check(!!chat && !failed.length && !!pending && Array.isArray(pending.pending) && !pending.pending.length,
-      'its tab shows the chat page of a new Claude Code conversation, no page says the conversation could not be opened, and no move is left written down',
+      'its tab shows the chat page of a new Claude Code conversation, no page says the conversation could not be opened, and the written-down move is finished',
       { chat: !!chat, failed, pending: pending && pending.pending });
     if (made) {
       await shot('om6-empty-moved', { on: page(), features: ['moving official tabs'],

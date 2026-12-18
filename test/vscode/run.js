@@ -30,8 +30,8 @@
  * Tower's folders are then the corpus's. The folder given is not changed.
  *
  * With --look every step also saves a close view and the whole window at twice the pixel density, listed in look.json.
- * On Linux a look run first makes sure a font draws the marks Agent Tower puts in text that VS Code draws itself, the
- * Conversations view's envelope and the chat tabs' titles (lib/look-fonts.js), and stops if none does.
+ * On Linux a look run first makes sure some font draws the marks that Agent Tower puts in text VS Code draws itself,
+ * the Conversations view's envelope and the chat tabs' titles (lib/look-fonts.js), and stops if none does.
  *
  * Needs @vscode/test-electron and playwright-core, which the workflow installs; on Linux a display (xvfb-run).
  */

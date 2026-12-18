@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A failed command's row, folded and open, on each agent's page, for test/vscode/chat/run.js: a Claude Code
+ * The row of a failed command, folded and open, on each agent's page, for test/vscode/chat/run.js: a Claude Code
  * conversation on the stand-in claude program (lib/t3-replies-common.js), an OpenCode one on the fake backend and a
  * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each given a turn of one shell call that failed with
  * exit code 1, as the view model gives it for that agent (the page's reset). The row folded (by a click on its head

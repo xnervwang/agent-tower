@@ -8,7 +8,7 @@
  * leftUnspoken): the host closes it at once, which stops its program, while one that has had a message stays for the
  * idle time with its program running. First on the fake engine of test/fake-host-engine.js: a tab closed before the
  * first message, then that conversation opened again and sent one; a window gone with both kinds attached; one shown in
- * two windows; one a host module made that no window attached to. Then Claude Code conversations on the stand-in
+ * two windows; one that a host module made and no window attached to. Then Claude Code conversations on the stand-in
  * program of 96b-engine-claude.js, with the engine's own idle stop far off: one whose program started before its first
  * message has it stopped once its tab closes, and one that ran a turn keeps its program.
  */
@@ -72,7 +72,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       again.dispose();
       await wait(300);
       eq([end && end.reason, host.records.has(key(a.id)), fake.live.has(a.id), disposals.has(a.id) && disposals.get(a.id) !== null], ['endTurn', true, true, true],
-        'opened again it goes on as a new record and takes its first message; once it has had one, its tab closed leaves it open in the host');
+        'opened again it goes on as a new record and takes its first message; once it has had one, closing its tab leaves it open in the host');
 
       /* A window gone with a conversation of each kind attached. */
       const w2 = window();

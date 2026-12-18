@@ -176,7 +176,7 @@ function inPage(arg) {
 
 const run = (frame, arg) => frame.evaluate(inPage, { near: NEAR, ...arg }).catch((e) => ({ log: false, error: e.message }));
 
-/* Where the log is (inPage() 'where'). */
+/* Reads where the log is (inPage() 'where'). */
 const where = (frame, { at = '', words = '' } = {}) => run(frame, { op: 'where', at, words });
 
 /* Scrolls the log to its end or its start until it stays there; resolves to where() of the log. */
@@ -195,8 +195,8 @@ async function toRest(frame, at) {
 let placed = [];
 const lastPlaced = () => placed;
 
-/* The log scrolled until its own text holds `words`, then that text put in its middle (or, with `start`, the log at its
-   start), by the log's scroll position alone. Resolves to whether the text was found. */
+/* Scrolls the log until its own text holds `words`, then puts that text in its middle (or, with `start`, puts the log
+   at its start), by the log's scroll position alone. Resolves to whether the text was found. */
 async function toText(t, frame, words, { start = false } = {}) {
   placed = [];
   const find = () => run(frame, { op: 'find', words });

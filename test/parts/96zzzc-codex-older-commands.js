@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Codex conversation an older Codex wrote, replayed: each of the model's messages is a reply of its own, so that two
- * in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
+ * A Codex conversation written by an older Codex, replayed: each of the model's messages is a reply of its own, so that
+ * two in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
  * that Codex recorded only as the model's calls and thread/read leaves out, are read from the rollout
  * (src/engines/codex/older-calls.js) and drawn where they ran, like the commands thread/read gives. A turn a newer
  * Codex wrote has its commands from thread/read alone, each once.
@@ -68,12 +68,12 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const results = evs.filter((e) => e.type === 'toolResult');
     eq(results.map((r) => [r.id, r.content, r.isError, r.display.exitCode, r.display.durationMs]), [['call_a', 'line one\n', false, 0, 400],
       ['call_b', 'nothing found\n\nExit code 1', true, 1, 200], ['call_c', '', false, null, null]],
-    'its output, exit code and how long it ran as the tool wrote them, none for one the rollout has no output for');
+    'its output, exit code and how long it ran as the tool wrote them, and none for a command the rollout has no output for');
 
     const s = vm.reduceAll(evs, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
     const rows = s.items.filter((it) => it.kind === 'text' || it.kind === 'tool').map((it) => (it.kind === 'tool' ? `tool:${it.name}` : it.text));
     eq(rows, ['Green probe result build import part simple.', 'tool:shell', 'Simple context minor detail.', 'tool:shell', 'Flat add trigger inside safe query.',
-      'Alter store grid total watch.', 'tool:shell'], 'on the page each message is a row of its own, the two in a row too, and each command a call\'s row between them');
+      'Alter store grid total watch.', 'tool:shell'], 'on the page each message is a row of its own, including the two in a row, and each command is a call\'s row between them');
     const glued = s.items.filter((it) => it.kind === 'text' && /[.!?][A-Z]/.test(it.text)).map((it) => it.text);
     eq(glued, [], 'no message runs into the next: no row has a sentence\'s end with the next one\'s first word glued on');
   });

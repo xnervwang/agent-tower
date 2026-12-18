@@ -23,7 +23,7 @@ const PANEL_DENIED = 'The user doesn\'t want to proceed with this tool use. The 
 const STOPPED_MARK = '[Request interrupted by user for tool use]';
 
 /* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
-   with the next message the conversation writes that `pred` takes, api.out(msg) writes a line to the conversation, and
+   with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation, and
    api.interrupts counts the interrupt requests the conversation sent. A control request the script does not take is
    answered with success. */
 function scripted(script) {
@@ -149,7 +149,7 @@ module.exports = async ({ eq, tmp, root }) => {
         `${qname}, ${action}: the program gets the panel's own answer: a denial in its words, an interrupt, and the user's rejection`);
       eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: and no separate interrupt request is sent, as the panel sends none`);
       eq([goes.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action), stops.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action)],
-        [[action], [action]], `${qname}, ${action}: the question settles as the page answered it`);
+        [[action], [action]], `${qname}, ${action}: the question settles with the page's answer`);
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
         `${qname}, ${action}: a program that goes on after the denial ends the turn normally, not as stopped`);
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },

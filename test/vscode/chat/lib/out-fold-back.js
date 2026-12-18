@@ -56,7 +56,7 @@ function viewOf(engine, now) {
   return vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), now));
 }
 const post = (f, v) => f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
-/* In the page: whether a row of the command `cmd` is drawn. */
+/* In the page: whether a row for the command `cmd` is drawn. */
 const drawn = (cmd) => [...document.querySelectorAll('#log .tool')].some((r) => r.textContent.includes(cmd)) || null;
 /* Posts the turn of `engine` to page `f` and waits until its rows stay put: a new conversation's page may be sent its
    own view after the turn (an empty conversation, with the recent ones once the extension has listed them), which takes
@@ -178,7 +178,7 @@ async function cutLine(t, f, tag, picture) {
   if (!check(!!before && before.count === 3 && before.cut && has(before, SHOW_MORE), `${tag}: "${CAT}" shows its three lines, the wide one cut short, and Show more`, before)) return;
   await f.click('#log .tool[data-ofb="cat"] .tool-out button.out-more:not([hidden]) >> nth=0', { timeout: 8000 }).catch(() => {});
   const whole = await until(async () => { const x = await read(); return x && !x.cut && x.h > before.h && has(x, SHOW_LESS) ? x : null; }, 8000, 100) || await read();
-  if (!check(!!whole && !whole.cut && whole.h > before.h && has(whole, SHOW_LESS), `${tag}: a press of Show more shows the wide line whole, with Show less under the box`, whole)) return;
+  if (!check(!!whole && !whole.cut && whole.h > before.h && has(whole, SHOW_LESS), `${tag}: pressing Show more shows the whole wide line, with Show less under the box`, whole)) return;
   await f.evaluate(pickLess, 'cat');
   const inSight = await until(async () => { const x = await read(); return reaches(x, SHOW_LESS) ? x : null; }, 5000, 100) || await read();
   check(reaches(inSight, SHOW_LESS), `${tag}: that Show less is in view and the pointer can reach it`, inSight);

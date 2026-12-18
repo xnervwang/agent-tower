@@ -11,7 +11,7 @@
  * error with the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row.
  * An unmarked reply that says exactly what the turn's error says, as the last row of a turn that ends in that
  * error, is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves
- * the reply out of Try again's words (chat.js againWords) and of Copy as Markdown. Other replies stay.
+ * the reply out of the words Try again sends (chat.js againWords) and out of Copy as Markdown. Other replies stay.
  * Messages and records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.
  */
 const fs = require('fs');
@@ -100,7 +100,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /* Replayed, from the record the program keeps of the failed call. */
     const kept = { isApiErrorMessage: true, error, ...(status ? { apiErrorStatus: status } : {}) };
     const replayed = pageOf(await historyOf(transcript(`api-once-${error}-${status}`, [typed(ID(1), null, 'Say hello.', 0), keptFailure(ID(2), ID(1), words, 1, kept)])));
-    eq(rows(replayed, words), ['failed'], `${what}: replayed, the failed call shows its words once, as the turn's failed row`);
+    eq(rows(replayed, words), ['failed'], `${what}: replayed, the failed call shows its words once, in the turn's failed row`);
   }
 
   /* What stays. */

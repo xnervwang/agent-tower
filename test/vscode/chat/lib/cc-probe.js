@@ -89,7 +89,7 @@
  * Output: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what was opened, which control
  * a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and <label>.png joined, and for a
  * recording <side>-<label>-frames/ (with INDEX.txt, the frames' names: <three digits>-<ms from its start>ms.jpg) and
- * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken with their items, labels and pictures joined;
+ * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken, with their items, labels and joined pictures;
  * <out>/cc-probe/contributes.json, the commands, keys and settings each extension contributes.
  */
 const fs = require('fs');
@@ -105,7 +105,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable'];
-/* The longest one side of a probe may take. */
+/* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
 const PROFILE = 'cc-probe';
@@ -307,7 +307,7 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     else await P.frame.click('[data-ccp-hit]', { timeout: 5000, button }).catch((e) => note('click failed', { error: e.message }));
     return hit;
   };
-  /* The element that shows spec.text, the log scrolled to it first unless spec.stay. */
+  /* The element that shows spec.text, with the log scrolled to it first unless spec.stay is set. */
   P.textAt = async ({ stay = false, ...spec }) => {
     if (!P.frame) return null;
     if (!stay) await scroll.toText(t, P.frame, spec.text);
@@ -1123,7 +1123,8 @@ const PROBES = {
   } },
 };
 
-/* After both sides of a probe: each label both took, joined (left Claude Code's panel, right Agent Tower's page). */
+/* After both sides of a probe: joins the two pictures of each label both sides took (Claude Code's panel on the left,
+   Agent Tower's page on the right). */
 function joinShots(dir, labels) {
   const out = [];
   for (const l of labels) {

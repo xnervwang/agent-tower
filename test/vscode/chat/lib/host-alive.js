@@ -10,12 +10,12 @@
  * notice's Open run, opens its tab again in this window at once, asking no other window first, and the page has the
  * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
  * a turn without its tab coming back, and a supervisor's model change applies to it at once. With Alive lead in front
- * the Supervisor panel lists it while a turn runs in it, and a tick there makes Alive lead its lead; once the host just
- * keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it a
- * message, a window then showing it. With New conversations turned on there for Alive lead, a conversation opened after
- * that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background Conversations
- * has stopped the host, openConversation goes the way it went before: it asks the other windows first, then opens the
- * conversation here. The setting goes back off.
+ * the Supervisor panel lists it while a turn runs in it, and ticking it there makes Alive lead its lead; once the host
+ * just keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it
+ * a message, a window then showing it. With New conversations turned on there for Alive lead, a conversation opened
+ * after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
+ * Conversations has stopped the host, openConversation goes the way it went before: it asks the other windows first,
+ * then opens the conversation here. The setting goes back off.
  */
 const fs = require('fs');
 const path = require('path');
@@ -115,8 +115,8 @@ async function run(t) {
     'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: mTook });
 
   // A7. With Alive lead in front, the Supervisor panel lists Alive docs while a turn runs in it in the host with no
-  //     window showing it, and a tick there makes Alive lead its lead. Once that turn ends the host just keeps it idle,
-  //     and the panel leaves it out, counting it as ticked but not open (src/supervisors/window.js onPanel);
+  //     window showing it, and ticking it there makes Alive lead its lead. Once that turn ends the host just keeps it
+  //     idle, and the panel leaves it out, counting it as ticked but not open (src/supervisors/window.js onPanel);
   //     supervise_relay still passes it a message, and a window then shows it.
   const data = path.join(shared, 'supervisors');
   const tableFile = path.join(data, 'stewards.json');

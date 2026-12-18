@@ -156,7 +156,7 @@ async function run(t) {
     /* The record of the window's chat tabs is written a moment after a change. */
     await sleep(1500);
 
-    /* Each reload is read against the tabs as they were right before it. */
+    /* Each reload is checked against the tabs as they were just before it. */
     let prior = before;
     for (const n of [1, 2]) {
       const what = `reload ${n}`;

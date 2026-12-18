@@ -16,7 +16,7 @@
  *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least
  *   isEdge(v, w, px)     whether a computed width v (a number, or a length such as '1.44px') is an edge of w pixels
  *   sizer(page, check)   sizes the window of page (the workbench's), keeping its scale: { to(w, h), back(), close() };
- *                        with a step's check, each to() checks the size is reached and the scale unchanged
+ *                        with a step's check, each to() also checks that the size is reached and the scale unchanged
  *
  * page.setViewportSize does not keep a window's scale: it sets the window's metrics with Playwright's device scale
  * factor, which is 1 for a page Playwright did not open, so a window drawn at another scale (AGENT_TOWER_UI_SCALE,

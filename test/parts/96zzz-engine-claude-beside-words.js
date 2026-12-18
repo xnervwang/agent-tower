@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* What a page keeps of them in Focus view. */
   const items = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...replayed], null, undefined).items;
   const tool = (id) => items.find((it) => it.kind === 'tool' && it.toolId === id);
-  eq([tool('toolu_fake_edit').besideWords, tool('toolu_fake_read').besideWords], [true, undefined], 'the page\'s row of a call beside words says so');
+  eq([tool('toolu_fake_edit').besideWords, tool('toolu_fake_read').besideWords], [true, undefined], 'the page\'s row of a call that sits beside words is marked so');
   const hidden = P.focusHidden(items);
   eq([hidden.has(tool('toolu_fake_edit').id), hidden.has(tool('toolu_fake_read').id)], [false, true],
     'Focus view keeps the edit written beside the model\'s words, card and all, and folds the read in a message of its own');
@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* The calls Claude Code's panel keeps whatever came with them. */
   const one = (o) => !P.focusHidden([{ id: 'x', kind: 'tool', turn: 't', state: 'done', ...o }]).has('x');
   eq([one({ name: 'SendUserFile' }), one({ name: 'SendUserFile', state: 'running' }), one({ name: 'mcp__claude-vscode__suggestSession', state: 'running' })], [true, true, true],
-    'a file sent to you and a session suggested stay, while they run too');
+    'a sent file and a suggested session stay, also while they run');
   eq([one({ name: 'mcp__easel__chart' }), one({ name: 'mcp__easel__chart', state: 'error' })], [true, false], 'a chart drawn stays, one that failed folds');
   const findings = { findings: [], display: { written_findings: [] } };
   eq([one({ name: 'ReportFindings', input: JSON.stringify(findings) }), one({ name: 'ReportFindings', input: JSON.stringify({ findings: [] }) }),

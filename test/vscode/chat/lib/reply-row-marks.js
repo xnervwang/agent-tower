@@ -194,8 +194,8 @@ async function run(t) {
       check(blocks.slice(0, 3).every((r) => r.shown.every((o) => o === '0')) && blocks[3].shown.every((o) => o === '1'),
         `${p.agent}: at rest they show only under the last reply`, blocks.map((r) => r.shown));
 
-      // RW3. Each block: the pointer on its words shows them, the pointer meets them at their centres, a click at
-      // Bookmark's centre adds an entry to the Bookmarks panel.
+      // RW3. Each block: the pointer on its words shows its buttons, the pointer reaches them at their centres, and a
+      // click at Bookmark's centre adds an entry to the Bookmarks panel.
       await c.f.click('#headMarks');
       const opened = await until(async () => { const x = await c.f.evaluate(() => document.getElementById('headMarks').getAttribute('aria-expanded')).catch(() => null); return x === 'true' || null; }, 5000);
       check(!!opened, `${p.agent}: the header's Bookmarks opens the Bookmarks panel`);
@@ -229,7 +229,8 @@ async function run(t) {
       await c.f.click('#headMarks').catch(() => {});
       await until(async () => (await c.f.evaluate(() => document.getElementById('headMarks').getAttribute('aria-expanded')).catch(() => null)) !== 'true' || null, 5000);
 
-      // RW5. A narrow log: each block's line whole and clear of its buttons, which take the pointer, and the figures too.
+      // RW5. A narrow log: each block's line whole and clear of its buttons, which the pointer reaches, as it does the
+      // figures.
       await pointerAway(page, c.f, until).catch(() => {});
       for (const width of [280, 230, 190]) {
         const n = await c.f.evaluate(readNarrow, width).catch(() => null);
