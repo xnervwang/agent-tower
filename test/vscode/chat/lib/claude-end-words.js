@@ -70,8 +70,16 @@ async function run(t) {
       'a Bash that failed naming its exit code on its last line says "Failed", that line still in its output', lint);
     check(!!test && test.tool === 'Bash' && test.exit === 'Exit code 2' && test.text === '' && !test.out.includes('Exit code 2'),
       'one naming it on its first line says "Exit code 2", not written again in its output', test);
-    await shot('claude-end-words-01-dark', { features: ['claude-end-words'], part: common.EDITOR,
-      expect: `A Claude Code conversation in Dark 2026 with eleven call rows. Two Edit rows end in "Not applied" and "Declined", each a small rounded pill with a caret after it and the edit's lines under it; a Write row ends in "Not applied" with a caret; "Bash ${ROWS.push.description}" has nothing at its right end and a red dot; "Bash ${ROWS.pushAgain.description}" ends in "Declined"; a Read row has nothing at its end; the tracker MCP row ends in a red "Failed" before "Request"; a Write row ends in "3 lines" with a caret and one ends in "+3", each over the file's three lines; "Bash ${ROWS.lint.description}" ends in a red "Failed" and its output's last line is "Error: Exit code 1"; "Bash ${ROWS.test.description}" ends in "Exit code 2" in red. Not: "Declined" on the first Edit, the Write, the first Bash or the Read; "+3" on the first written Write; "Exit code 1" at the end of the lint row; words cut short or over one another.` });
+    /* Pictured at the log's start, where the declined rows are, and at its end. */
+    const scrolled = async (top) => {
+      await c.f.evaluate((at) => { const log = document.getElementById('log'); log.scrollTop = at ? 0 : log.scrollHeight; }, top);
+      await until(() => c.f.evaluate((at) => { const log = document.getElementById('log'); return at ? log.scrollTop === 0 : log.scrollTop + log.clientHeight >= log.scrollHeight - 2; }, top), 5000, 100);
+    };
+    const opts = (expect) => ({ features: ['claude-end-words'], part: common.EDITOR, expect });
+    await scrolled(true);
+    await shot('claude-end-words-01-start', opts(`A Claude Code conversation in Dark 2026, its log at its start. From the top: "${ROWS.opening}", then an Edit row of read.js ending in "Not applied" in a small rounded pill with a caret after it, the edit's two lines under it; a second Edit row of read.js ending in "Declined" in the same pill with a caret; a Write row of streaming.md ending in "Not applied" with a caret, the file's three lines under it; "Bash ${ROWS.push.description}" with nothing at its right end and a red dot; "Bash ${ROWS.pushAgain.description}" ending in "Declined" in the pill, its dot a hollow ring; a Read row of read.js with nothing at its end. Not: "Declined" on the first Edit, the first Write, the first Bash or the Read; an empty pill; words cut short or over one another.`));
+    await scrolled(false);
+    await shot('claude-end-words-02-end', opts(`The same conversation scrolled to its end. The tracker MCP row ends in a red "Failed" pill before "Request"; a Write row of streaming.md ends in "3 lines" with a caret and a Write row of made.md in "+3" with a caret, each over the file's three lines numbered 1 to 3; "Bash ${ROWS.lint.description}" ends in a red "Failed" pill and its output's last line is "Error: Exit code 1"; "Bash ${ROWS.test.description}" ends in "Exit code 2" in red, its output starting with "npm ERR!"; then the reply "${ROWS.done}". Not: "Declined" on the MCP row; "+3" on the streaming.md Write; "Exit code 1" at the end of the lint row; words cut short or over one another.`));
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
