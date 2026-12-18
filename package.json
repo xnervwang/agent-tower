@@ -2183,7 +2183,7 @@
         "agentTower.chat.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "A bar down the leading edge of **your own messages** in the theme's focus colour, and a light fill of its blue (no fill in a high contrast theme). Off leaves a plain outlined box. Changes take effect at once."
+          "markdownDescription": "A bar down the leading edge of **your own messages** and a light fill in the colour of the conversation's agent: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page (no fill in a high contrast theme). Off leaves a plain box. Changes take effect at once."
         },
         "agentTower.chat.infoButton": {
           "type": "boolean",
