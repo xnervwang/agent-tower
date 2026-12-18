@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code question (AskUserQuestion) the user cancels or declines on its card (src/engines/claude/conversation.js
- * respondQuestion): the program is answered as Claude Code's own panel answers it, a denial with the panel's words, an
+ * respondQuestion): the program gets the answer Claude Code's own panel gives, a denial with the panel's words, an
  * interrupt and the user's rejection, and nothing else is sent; the program decides how the turn then ends, so a
  * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops there ends
  * it once as stopped. A page redrawn from the transcript shows the turn's end as it was shown while the conversation
@@ -22,7 +22,7 @@ const PANEL_DENIED = 'The user doesn\'t want to proceed with this tool use. The 
 const STOPPED_MARK = '[Request interrupted by user for tool use]';
 
 /* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
-   with the next message the conversation writes that `pred` takes, api.out(msg) writes a line to the conversation, and
+   with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation, and
    api.interrupts counts the interrupt requests the conversation sent. A control request the script does not take is
    answered with success. */
 function scripted(script) {
@@ -155,11 +155,11 @@ module.exports = async ({ eq, tmp, root }) => {
         `${qname}, ${action}: so the page draws the question dismissed and the reply after it, with no Interrupted row`);
       eq(stops.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'],
         `${qname}, ${action}: a program that stops there ends the turn once, as stopped`);
-      eq(drawn(stops.evs).ends, ['aborted'], `${qname}, ${action}: and the page draws one Interrupted row under it`);
+      eq(drawn(stops.evs).ends, ['aborted'], `${qname}, ${action}: the page draws one Interrupted row under that turn`);
       const goesAgain = await replayed(questions, goes.response.message, 'goes on', `${qname.replace(/ /g, '-')}-${action}-goes`);
       const stopsAgain = await replayed(questions, stops.response.message, 'stops', `${qname.replace(/ /g, '-')}-${action}-stops`);
       eq([drawn(goesAgain), drawn(stopsAgain).ends, drawn(stopsAgain).question], [drawn(goes.evs), drawn(stops.evs).ends, 'dismissed'],
-        `${qname}, ${action}: the conversation opened again draws the turn's end and the question as the page drew them while it ran`);
+        `${qname}, ${action}: the conversation opened again shows the turn's end and the question as the page showed them while it ran`);
     }
   }
 };

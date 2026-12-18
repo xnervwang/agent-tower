@@ -14,8 +14,8 @@ const ASK_TOOL = 'AskUserQuestion';
 /* What Claude Code's account of an answered call gives for a question the user only wrote notes on. */
 const NOTES_ONLY = '(notes only)';
 /* The answer a question gets when a stopped turn leaves it unanswered (conversation.js abort); the program gives the
-   model these words as the call's result. A question the user declines or cancels gets Claude Code's panel's rejection
-   instead (conversation.js respondQuestion). */
+   model these words as the call's result. A question the user declines or cancels gets the denial Claude Code's panel
+   sends instead (conversation.js respondQuestion). */
 const NOT_ANSWERED = 'The user declined to answer.';
 /* How the result of a call the user rejected in Claude Code's own panel begins, with a reason given or not. */
 const REJECTED = 'The user doesn\'t want to proceed with this tool use.';

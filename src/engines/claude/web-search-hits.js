@@ -11,16 +11,16 @@
  * call ran, `content` the pages it found ({ title, url }), and after them the words the program wrote about them.
  *
  * No page is listed when none of the account's results is a page, or when its results say a search failed (a string
- * that starts "Web search error"): the row then shows what the call gave the model in its box, as the panel's does. As
- * in the panel, the row also lists no page where a plugin rewrote the result (the program's tool_result_meta entry says
- * rewritten_by_plugin), where the call ran a query other than its input's (input_changed, with the account's query not
- * the input's), or where a plugin may have screened the result (screened_by_plugin, or the account's mayBeMasked) and
- * its text does not carry each page's title and address as the program writes them (shownHits()).
+ * that starts "Web search error"): the row then shows, in its box, what the call gave the model, as the panel's row
+ * does. As in the panel, the row also lists no page where a plugin rewrote the result (the program's tool_result_meta
+ * entry says rewritten_by_plugin), where the call ran a query other than its input's (input_changed, with the account's
+ * query not the input's), or where a plugin may have screened the result (screened_by_plugin, or the account's
+ * mayBeMasked) and its text does not carry each page's title and address as the program writes them (shownHits()).
  *
  * webSearchCount() gives what a toolResult carries as `display.search` for such a call: { words, opens, hits }, `words`
- * "N results", `opens` false, as the words fold the list rather than open the result, and `hits` the pages in the
- * order the program gave them, at most HITS_MOST, each title and address cut at TEXT_MOST characters; null where the
- * row lists no page.
+ * "N results", `opens` false, since clicking the words shows or hides the list instead of opening the result, and
+ * `hits` the pages in the order the program gave them, at most HITS_MOST, each title and address cut at TEXT_MOST
+ * characters; null where the row lists no page.
  *
  * webSearchOf() gives what else the engine reports about such a call's result, worked out as the panel does:
  *   failed   a result not marked an error whose text ends on the program's line for a search that failed,
@@ -31,7 +31,7 @@
  *            conversation's own, not a subagent's, where no plugin rewrote the result and the account is one the panel
  *            reads as the program ran it (no mayBeRewritten), at most QUERY_MOST characters; '' for none.
  *
- * replayedAccount() is the account as the panel has it once it reads the conversation from its transcript: its own
+ * replayedAccount() is the account as the panel rebuilds it when it reads the conversation's transcript: its own
  * history reader keeps the pages unless a plugin rewrote the result, marks them mayBeMasked unless the transcript says
  * no plugin screened the result (toolResultScreened false), and keeps the query only from TRUSTED_FROM or a later
  * version of the program, for a result no plugin rewrote, marking any other account mayBeRewritten.
@@ -42,7 +42,7 @@ const TEXT_MOST = 500;
 const QUERY_MOST = 500;
 /* From this version of the program on, the panel reads a call's query from the transcript. */
 const TRUSTED_FROM = Object.freeze({ release: [2, 1, 332], pre: ['dev', 20261123, 't104053'] });
-/* How the program ends a search's text when the search failed, after the query is taken out of it. */
+/* The program's last line for a failed search, in the text with the query taken out. */
 const ERROR_END = /\n\nWeb search error: \w+$/m;
 const LINKS = '\n\nLinks: [';
 /* The Unicode bidirectional control characters, which the panel writes as escapes before it compares a query. */
@@ -62,7 +62,7 @@ function hitsOf(meta) {
 
 /* `q` with each bidirectional control character written as \uXXXX. */
 const escaped = (q) => q.replace(BIDI, (c) => `\\u${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
-/* The entries of tool_result_meta `entries` (a list, or one entry). */
+/* `entries` as a list: tool_result_meta gives either a list or one entry. */
 const entriesOf = (entries) => [entries].flat().filter(isObject);
 const askedOf = (input) => (isObject(input) ? input.query : undefined);
 

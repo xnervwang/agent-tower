@@ -21,7 +21,7 @@ const { PassThrough } = require('stream');
 const SID = 'a1a1a1a1-0000-4000-8000-0000000000a1';
 
 /* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
-   with the next message the conversation writes that `pred` takes, api.out(msg) writes a line to the conversation. A
+   with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation. A
    control request the script does not take is answered with success. */
 function scripted(script) {
   const spawn = (command, args) => {

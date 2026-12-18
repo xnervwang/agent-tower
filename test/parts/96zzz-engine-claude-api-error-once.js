@@ -94,7 +94,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
     eq(rows(plain, words), ['failed'], `${what}: a reply with the same words as the turn's error shows once, as the turn's failed row`);
     eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends the same words as under the marked failure`);
-    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does a marked failure's`);
+    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does for a marked failure`);
 
     /* Replayed, from the record the program keeps of the failed call. */
     const kept = { isApiErrorMessage: true, error, ...(status ? { apiErrorStatus: status } : {}) };

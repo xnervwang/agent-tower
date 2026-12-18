@@ -269,11 +269,11 @@ const TAIL_LINES = /\n\n([^\n]+?):(?:(\d+(?:-\d+)?):)?\n```\n/g;
 /*
  * The lines and blocks that were added after what the user typed in message text `text`, for the files and the lines of
  * files that went with the message (TAIL_FILE, TAIL_LINES; conversation.js contentOf()): { words, added }, `words` the
- * text without them, as Claude Code's panel shows a message, its words alone and what went with them as cards, and
- * `added` those cards in the order the lines and blocks were written: { kind 'file', name, path } for a file, { kind
- * 'selection', name, path, startLine, endLine, text } for lines of one, `text` the block that went for them. A line or
- * block for a file that the words before it already mention gets no card: the program read that file from the mention.
- * Earlier releases of this extension wrote such a line into transcripts for each file picked with @.
+ * text without them, as Claude Code's panel shows a message, and `added` the cards for them in the order the lines and
+ * blocks were written: { kind 'file', name, path } for a file, { kind 'selection', name, path, startLine, endLine, text
+ * } for lines of one, `text` the block that went for them. A line or block for a file that the words before it already
+ * mention gets no card: the program read that file from the mention. Earlier releases of this extension wrote such a
+ * line into transcripts for each file picked with @.
  */
 function addedFilesOf(text) {
   let t = String(text || '');

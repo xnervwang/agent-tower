@@ -181,7 +181,7 @@ async function ownTurnPart(h) {
 
 /* The user's own changes that restart the program (another channel, a rewind in place, Restart Claude) and Agent
    Tower's deletion of a temporary conversation are refused while the program still runs the conversation's background
-   work, which they would end; once that work has ended they go ahead. */
+   work, which they would end; they are allowed again once that work has ended. */
 async function refusalsPart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'refuse');

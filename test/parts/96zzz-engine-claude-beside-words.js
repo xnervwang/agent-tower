@@ -9,7 +9,7 @@
  * the model's, with each call in it, and folds the rows that hold none. The program sends each block of a model call as
  * a message of its own, so a call stays in view only when a message holds both (src/engines/contract.js toolCall
  * besideWords, live from src/engines/claude/mapper.js and replayed from history.js; chat/src/ui/view-model.js;
- * chat/media/chat.js focusHidden). A few calls the panel keeps whatever came with them (chat.js focusKept). Messages
+ * chat/media/chat.js focusHidden). A few calls stay in view whatever message they are in (chat.js focusKept). Messages
  * and records are shaped like those of Claude Code 2.1.35x; ids and words are made up.
  */
 const fs = require('fs');

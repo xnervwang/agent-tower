@@ -469,9 +469,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         await c.start();
         return true;
       };
-      /* Which model auto mode is checked against, as in Claude Code's panel: the one the conversation runs on, else the
-         one chosen for it, the one its settings name, or Default (modelSelection()). That model counts as provisional
-         until a model is chosen or the program says which it runs. */
+      /* Which model auto mode is checked against, as in Claude Code's panel: the one the conversation runs on or was
+         given (getModel()), else the one its settings name or Default (modelSelection()). A model from modelSelection()
+         counts as provisional until a model is chosen or the program says which it runs. */
       c.autoMode = () => {
         const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
         if (!info) return null;

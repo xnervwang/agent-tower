@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       for (let i = 0; i < LIST_MAX + 5; i++) write(t.pdir, ID(1000 + i), `2026-12-05T11:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`, t.cwd, SDK, `job ${i}`);
       const many = await t.engine.listSessions({ folders: [t.cwd] });
       eq([many.filter((r) => r.kind === 'background').length, many.some((r) => r.id === ID(10) && !r.kind)], [LIST_MAX + 5 + 2, true],
-        'every background session of the folder is listed, past the list\'s limit, and none takes the place of one of the user\'s conversations');
+        'every background session of the folder is listed, even more than LIST_MAX of them, and none takes the place of one of the user\'s conversations');
       const anywhere = await t.engine.listSessions();
       eq(anywhere.some((r) => r.kind === 'background' || r.id === ID(11)), false, 'the list of every folder, which the conversation host\'s modules read, leaves background sessions out');
     }

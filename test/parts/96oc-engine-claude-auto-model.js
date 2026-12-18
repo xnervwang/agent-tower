@@ -7,10 +7,10 @@
  * Auto mode for a model listed without supportsAutoMode, as Claude Code's panel treats it: such a model does not run
  * auto mode (src/engines/claude/program-dialogs.js autoModeOf()). Where another model runs it, the mode option leaves
  * auto mode out of its values and names it in `unavailable` with "Not available for the selected model"
- * (conversation.js options()); where no model says it runs it (a program that lists none with the field), auto mode is
- * left out with no reason. A new conversation on such a model is neither started in auto mode nor switched to it as the
- * default (index.js createSession(), startInAuto()). The program is a stand-in in this process (scripted() below), with
- * made-up ids.
+ * (conversation.js options()); where no model is marked as running it (no row has the field), auto mode is left out
+ * with no reason. A new conversation on such a model is neither started in auto mode nor switched to it as the default
+ * (index.js createSession(), startInAuto()). The program is a stand-in in this process (scripted() below), with made-up
+ * ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,10 +18,10 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
 /*
- * A spawn that starts a stand-in program in this process: it answers initialize with `models` and the mode it was
- * started in, get_settings with the model it applies (the one passed with --model, else `named`, the one its settings
- * name, else Default, as the model its row resolves to), and switches its mode when asked. `starts` holds each start's
- * arguments, `asked` each mode it was asked to switch to.
+ * The stand-in's spawn: it answers initialize with `models` and the mode it was started in, get_settings with the model
+ * it applies (the one passed with --model, else `named`, the one its settings name, else Default, as the model its row
+ * resolves to), and switches its mode when asked. `starts` holds each start's arguments, `asked` each mode it was asked
+ * to switch to.
  */
 function scripted(models, named = 'default') {
   const starts = [];
@@ -75,7 +75,7 @@ module.exports = async ({ eq, tmp }) => {
     eq([pick(DEFAULT_OLDER, { model: 'claude-made-up-old-1' }), pick(DEFAULT_OLDER, { model: 'older[1m]' })], [['model', NA], ['model', NA]],
       'the row is found by the model it resolves to, and by its value without the 1M context mark');
     eq([pick(DEFAULT_OLDER, { model: 'default' }), pick(DEFAULT_OLDER, { model: '' }), pick(OLDER_DEFAULT, {})], [['available', undefined], ['available', undefined], ['model', NA]],
-      'with no model named the Default row is the one read');
+      'with no model named, the Default row is read');
     eq(pick(NONE_SAY, { model: 'default' }), ['model', undefined], 'where no model is marked as running auto mode, auto mode is out and no reason is given');
     eq(pick(DEFAULT_OLDER, { model: 'older', provisional: true }), ['model', undefined],
       'while the model is the one the settings name and the program has not said which it runs, the reason is left out, as in the panel');
