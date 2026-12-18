@@ -8,9 +8,8 @@
  * keeps of them: the output of a command typed in a message (src/engines/claude/history.js, mapper.js localCommandOf,
  * view-model.js, media/agent-own.js otherStyle); a todo list, a wake-up, a scheduled job and an MCP call's result in
  * JSON (media/claude-call-says.js); a call auto mode refused (media/claude-extras.js blockOf, media/focus-view.js); a
- * stopped command's run on Focus view's line; and the time of the end of a background task the previous session left
- * running (history.js, view-model.js). The transcripts are shaped as Claude Code writes them; every word and id is made
- * up.
+ * stopped command's run on Focus view's line; and when a background task the previous session left running ended
+ * (history.js, view-model.js). The transcripts are shaped as Claude Code writes them; every word and id is made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -180,7 +179,7 @@ test('Focus view keeps the line that a hook blocked a message, so that the messa
   assert.ok(!P.focusHidden(items).has('b1'));
 });
 
-test('a TaskStop is "Stop task", the task and the words of the call that started it; that command says Stopped and the line counts it', () => {
+test('a TaskStop row reads "Stop task" with the task id and the title of the call that started it; that command\'s row says Stopped, and Focus view\'s line counts it', () => {
   const stop = { kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}',
     result: '{"message":"Successfully stopped task: bgslow7 (npm test -- slow)","task_id":"bgslow7","task_type":"local_bash"}' };
   const row = CS.rowOf(stop, { taskTitle: (id) => (id === 'bgslow7' ? 'Run the slow test' : '') });
@@ -215,7 +214,7 @@ test('an MCP call\'s list of records is a table: one column per key while there 
   assert.match(PAGE, /if \(recordsOut\) CSAY\.paintRecords\(entry\.outPre, recordsOut,/);
 });
 
-test('a stopped task\'s id is in the code font, and a wake-up says how long it waits after its name while it runs', () => {
+test('a stopped task\'s id is in the code font, and a running wake-up shows how long it waits after its name', () => {
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}' }).code, 'bgslow7');
   const wake = (state, input) => CS.rowOf({ kind: 'tool', name: 'ScheduleWakeup', state, input: JSON.stringify(input) }).delay;
   assert.equal(wake('running', { delaySeconds: 600, reason: 'r' }), '10m');

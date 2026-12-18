@@ -104,7 +104,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 function main() {
   const args = process.argv.slice(2);
-  /* An option's value, given as `--name value` or, as Claude Code's extension gives them, `--name=value`. */
+  /* An option's value from `--name value`, or from `--name=value` as Claude Code's extension passes it. */
   const opt = (name) => {
     const i = args.indexOf(name);
     if (i >= 0) return String(args[i + 1] || '');

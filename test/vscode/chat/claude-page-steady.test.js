@@ -79,7 +79,7 @@ test('a turn fails when its box\'s left edge moves or its page scrolls sideways,
   assert.match(again[1][1], /it scrolled 6px sideways, 0px down/);
 });
 
-test('the page hides the root\'s overflow and clips the body\'s, so nothing past its frame lets it scroll', () => {
+test('the page hides the root\'s overflow and clips the body\'s, so nothing past the page\'s frame lets the page scroll', () => {
   /* Hidden on html keeps the body's overflow its own rather than the viewport's; clip, unlike hidden, cannot be
      scrolled by a script either. */
   assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden');

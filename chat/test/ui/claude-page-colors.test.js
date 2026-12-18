@@ -38,7 +38,7 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /* color-mix(in srgb, <h> <p>%, black). */
 const toBlack = (h, p) => hex(h).map((v) => v * p / 100);
 
-test('the page\'s colours: the icon\'s orange, a deeper orange in a light theme, and the deeper orange as the fill under white text', () => {
+test('the page\'s colours: the icon\'s orange, and a deeper orange in a light theme', () => {
   assert.deepEqual(MARK, { dark: '#ff8a5b', light: '#c35422' });
   assert.equal(PAGE['--at-page-fill'], '#c35422');
   assert.equal(OUTSIDE_HC['--cc-mark'], '#ff8a5b');

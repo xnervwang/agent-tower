@@ -109,7 +109,7 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.equal(v(`${KEPT} > .meta`, 'padding-left'), 'var(--meta-start)', 'after the buttons');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px',
     'the buttons drawn back up onto the time line, which comes before them, 5px out of the words\' left edge, the same room under them');
-  assert.equal(v(`${ROOMED} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons, so that the time line beside them is not under them');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'width'), 'max-content', 'no wider than the buttons, so they leave the time line next to them uncovered');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
   assert.ok(!ROOM.includes('[data-acts-room="in-turn"] > .reply-acts'), 'in-turn the buttons go up 3px into the words\' line with the time line, which nothing floats beside');
   assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');

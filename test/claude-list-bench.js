@@ -12,10 +12,9 @@
  * workspace folder, a third of them `claude -p` runs, and `--below` more for folders inside it. Their sizes follow a
  * long tail with a mean of about MEAN megabytes (default 2): most a few hundred kilobytes, some tens of megabytes. One
  * in ten is renamed early on, far from its end. Then it lists the workspace folder with a fresh engine, twice, and
- * prints one JSON line per listing: { listing, ms, rows, bytes, opens, reads, longestTurnMs }, `bytes` being how much
- * the engine read from the Claude Code folder, `opens` how many files it opened there, and `longestTurnMs` the longest
- * the event loop went without a turn while the listing ran. When the engine then says the list changed, within --wait
- * seconds (default 120), it lists once more and prints that too. The ids are made up.
+ * prints one JSON line per listing: { listing, ms, rows, bytes, opens, reads, longestTurnMs }. When the engine then
+ * says the list changed, within --wait seconds (default 120), it lists once more and prints that too. The ids are made
+ * up.
  */
 const fs = require('fs');
 const os = require('os');

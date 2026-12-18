@@ -11,8 +11,7 @@
  *
  * `[turn:claude-focus-text] notice` plays a turn of one short answer instead (FOCUS.started), and once it has ended
  * tells of a background command that finished, as Claude Code does between two turns: a task_notification, then a
- * result with no turns (num_turns 0), as the program writes when it takes up the notice without calling the model, and
- * in the transcript the notice as a user record of a task notification's origin.
+ * result with no turns (num_turns 0), as the program writes when it takes up the notice without calling the model.
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');
