@@ -2449,13 +2449,26 @@ function start(context, log, gate, channel, core) {
     const panelOnes = () => [...claudeSessions.openProcesses()].flatMap(([sessionId, list]) => list.filter((p) => p.entrypoint === 'claude-vscode' && !p.machine)
       .map((p) => ({ sessionId, pid: p.pid, busy: p.status === 'busy' })));
     const panelProcesses = () => panelOnes().filter((p) => fromHere(p.pid));
+    /* Until every panel process has a known parent, a run that failed leaving them none, or OFFICIAL_TABS_PARENTS_MS
+       is over; a table that came without one that started meanwhile is waited past for the next. */
     const ready = async () => {
-      if (!winAncestry || !panelOnes().some((p) => winAncestry.parentOf(p.pid) === undefined)) return;
-      await new Promise((resolve) => {
-        let sub = null;
-        const timer = setTimeout(() => { if (sub) sub.dispose(); resolve(); }, OFFICIAL_TABS_PARENTS_MS);
-        sub = winAncestry.onTable(() => { clearTimeout(timer); sub.dispose(); resolve(); });
-      });
+      if (!winAncestry) return;
+      const from = Date.now();
+      const unknown = () => panelOnes().filter((p) => winAncestry.parentOf(p.pid) === undefined).length;
+      let left = unknown();
+      if (!left) return;
+      let tables = 0;
+      while (left && Date.now() - from < OFFICIAL_TABS_PARENTS_MS) {
+        await new Promise((resolve) => {
+          let sub = null;
+          const timer = setTimeout(() => { if (sub) sub.dispose(); resolve(); }, Math.max(0, OFFICIAL_TABS_PARENTS_MS - (Date.now() - from)));
+          sub = winAncestry.onTable(() => { tables++; clearTimeout(timer); sub.dispose(); resolve(); });
+        });
+        left = unknown();
+      }
+      const all = panelOnes();
+      log(`official tabs: waited ${Date.now() - from} ms and ${tables} reading(s) of the processes for the parents of Claude Code's panel processes; `
+        + `${all.filter((p) => (winAncestry.parentOf(p.pid) || 0) > 0).length} of ${all.length} known, ${all.filter((p) => fromHere(p.pid)).length} of this window`);
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);

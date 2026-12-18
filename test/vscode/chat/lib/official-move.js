@@ -207,9 +207,12 @@ async function run(t) {
   check(group === 2, 'the stand-in of a Claude Code tab no message was sent in opens in the second editor group', group);
   await sleep(1000);
   await w.call(RUN_MOVE);
-  const emptyAsk = await asked(30000);
-  check(!!emptyAsk && /1 tab in Claude Code's panel holds a conversation/.test(emptyAsk) && /It has no message yet\. Close it there and open a new conversation in Agent Tower's chat page\?/.test(emptyAsk),
-    'the command asks about the tab no message was sent in, saying it has no message yet and that a new conversation opens in Agent Tower\'s chat page', emptyAsk);
+  /* Waited for longer than it may take, so that a question that comes late says how late. */
+  const askAt = Date.now();
+  const emptyAsk = await asked(60000);
+  const askedIn = Date.now() - askAt;
+  check(!!emptyAsk && askedIn <= 30000 && /1 tab in Claude Code's panel holds a conversation/.test(emptyAsk) && /It has no message yet\. Close it there and open a new conversation in Agent Tower's chat page\?/.test(emptyAsk),
+    'the command asks about the tab no message was sent in within 30 s, saying it has no message yet and that a new conversation opens in Agent Tower\'s chat page', { askedIn, question: emptyAsk });
   if (emptyAsk) {
     await shot('om5-empty-asks', { on: page(), features: ['moving official tabs'],
       expect: `A modal dialog over the window titled "${QUESTION}", with the buttons Move to Agent Tower and Cancel. Its detail reads "1 tab in Claude Code's panel holds a conversation that Agent Tower cannot continue while it is open there. It has no message yet. Close it there and open a new conversation in Agent Tower's chat page?" Behind it, in the right-hand editor group, an editor tab titled "${EMPTY_TITLE}". No error.` });
