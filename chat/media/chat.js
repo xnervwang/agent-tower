@@ -17551,6 +17551,17 @@
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
   api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });
+  /* In the sidebar the page says its width, once and whenever it changes, so that a narrow view's title bar can leave
+     out its Close button (src/host/chat-sidebar.js NARROW). */
+  if (document.documentElement.dataset.place === 'sidebar') {
+    let saidWidth = -1;
+    const sayWidth = () => {
+      const width = Math.round(window.innerWidth || document.documentElement.clientWidth || 0);
+      if (width > 0 && width !== saidWidth) { saidWidth = width; api.postMessage({ type: 'sideWidth', width }); }
+    };
+    sayWidth();
+    window.addEventListener('resize', sayWidth);
+  }
   /* Tells the host that this window still shows the page. A hidden tab keeps its page, so it reports too. */
   setInterval(() => api.postMessage({ type: 'alive' }), 30000);
   /* Tells the host that the page took the focus: the chat page in front, a tab's or the sidebar's, is the one Next and

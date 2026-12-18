@@ -67,7 +67,7 @@ You can open a conversation from any of the three agents in the **Agent Tower Ch
 
 A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view offers to take it over, as a chat tab does.
 
-Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default).
+Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. When the view is narrower than 400 pixels, its title bar has only the history and **+** buttons, as Claude Code's sidebar has, so that the view's name stays readable; run **Close the Sidebar's Conversation** from the Command Palette there. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default).
 
 The view remembers its conversation for the workspace and shows it again after a reload. Hiding the view or switching the side bar to another view leaves the conversation running.
 
@@ -349,7 +349,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Open in Primary Editor** | Starts a conversation as **New Conversation** does, in the editor group of chat tabs or else the active one, without adding or locking a group |
 | **New Conversation in the Sidebar** (also `+` in the Agent Tower Chat view's title bar) | Starts a conversation in the [chat sidebar](#open-a-conversation-in-the-sidebar) with the agent **New Conversation** would start |
 | **Open the Chat Sidebar** (also the Agent Tower button in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`, drawn as the Work plan view's icon) | Shows the chat sidebar with its conversation, and sets `agentTower.chat.preferredLocation` to `sidebar` |
-| **Close the Sidebar's Conversation** (also the close button in the Agent Tower Chat view's title bar) | Closes the conversation the sidebar shows |
+| **Close the Sidebar's Conversation** (also the close button in the Agent Tower Chat view's title bar, while the view is at least 400 pixels wide) | Closes the conversation the sidebar shows |
 | **Session History** (also the history button in the Agent Tower Chat view's title bar) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens there |
 | **Hide Session History** (the history button while the list is open) | Closes that list |
 | **Open Conversation** | Lists the folder's conversations and opens the one you pick: [Open a conversation](#open-a-conversation) |

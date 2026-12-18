@@ -857,7 +857,7 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow",
           "group": "navigation@2"
         }
       ],
