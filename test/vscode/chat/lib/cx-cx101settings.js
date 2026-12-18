@@ -177,7 +177,7 @@ const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height -
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
 /* In the page: each call's row in the log and the room it leaves its words (`.tool-summary`): from where the words
    start to the head's inner right edge, less the gap before each part laid out after them (one with no words, say an
-   empty state, still has its gap) and the width of each of those that is shown. A part laid out but not shown (a
+   empty state, still has its gap) and the widths of the ones shown. A part laid out but not shown (a
    visibility: hidden button) counts no width, so a hidden part that still takes up space leaves the words narrower
    than this room. */
 function readCallRows() {
