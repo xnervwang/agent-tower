@@ -476,8 +476,8 @@ test('where VS Code does not tell the local and the remote value apart, a machin
 
 test('each Agent Plus setting goes to the Agent Tower setting of the same name, ahead of the older Claude Code Plus names of two of them', async () => {
   for (const to of Object.values(AGENTPLUS_TAKEN)) assert.ok(PROPS[to], `${to} is a setting of Agent Tower`);
-  assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 15, 'all fifteen of Agent Plus 1.27.0');
-  const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.deleteAfterDays': 30, 'agentPlus.messages.maxInARow': 3,
+  assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 14, 'fourteen of the fifteen of Agent Plus 1.27.0, all but its limit of messages between two conversations');
+  const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.deleteAfterDays': 30,
     'agentPlus.conversationsView': false, 'claudeCodeWorkPlan.conversations': true, 'agentPlus.notifications.waiting': 'no' });
   const lines = [];
   const done = await takePlusSettings({ ...f, log: (l) => lines.push(l) });
@@ -485,7 +485,6 @@ test('each Agent Plus setting goes to the Agent Tower setting of the same name, 
     ['agentPlus.tokenMode', 'agentTower.tokenMode', 'custom'],
     ['agentPlus.conversationsView', 'agentTower.conversationsView', false],
     ['agentPlus.sessions.deleteAfterDays', 'agentTower.sessions.deleteAfterDays', 30],
-    ['agentPlus.messages.maxInARow', 'agentTower.messages.maxInARow', 3],
   ]);
   assert.ok(lines.some((l) => l.includes('agentPlus.notifications.waiting')), 'a value of the wrong type is logged, not carried');
   assert.deepEqual(await takePlusSettings(f), [], 'each is carried once');

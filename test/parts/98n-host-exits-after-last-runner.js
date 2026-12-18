@@ -48,7 +48,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
   }
 
-  /* No runner and no window, a conversation with work left pending: the host stays up until that is over. */
+  /* A conversation with work left pending. */
   {
     const d = dirs(tmp('host-busy-record'));
     const remote = H('remote.js');

@@ -64,15 +64,17 @@ An unrecognized value counts as `"hold"`, or as `"refuse"` in managed settings. 
 
 A Claude Code conversation running only in the background can receive messages directly if it asks before running tools. For that delivery, the background process skips `crossSessionInbound`.
 
-## Limit messages in a row
+## Limit messages between two conversations
 
-`agentTower.messages.maxInARow` sets how many messages two conversations can send each other in a row. The default is 5. Both directions count toward the same limit, and the count starts again when you write in either conversation.
+`agentTower.messages.maxPerTenMinutes` sets how many messages two conversations can send each other in any 10 minutes. The default is 30, and `0` sets no limit. Both directions count toward the same limit.
 
 The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
 
-Once the pair reaches the limit, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in a row since the user last wrote in either of them. The limit is the agentTower.messages.maxInARow setting, now <max>`.
+Once a pair has sent the limit in the last 10 minutes, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now <max>). They can message each other again in about <m> minutes`. That time comes when the earliest of those messages is 10 minutes old. From then on, the next message goes through without you writing in either conversation.
 
 The work plan plugin then tells the sending agent to stop messaging that conversation and not to retry or reword the message. If the agent can't continue until the other conversation has the message, it puts the text in its reply so you or a [supervisor](supervisor.md) looking after the conversation can pass it on.
+
+If a supervisor leads either conversation, it gets a notice naming the two conversations, how many messages they sent in the 10 minutes, which one was refused and when they can message each other again. The supervisors of a pair get at most one such notice in 10 minutes. See [When two conversations message each other too often](supervisor.md#when-two-conversations-message-each-other-too-often).
 
 All VS Code windows on this machine and Agent Tower's background process share the limit. Each window writes its value when it starts taking messages and whenever you change the setting. The last window to write sets the limit for all of them.
 
@@ -80,7 +82,7 @@ All VS Code windows on this machine and Agent Tower's background process share t
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.messages.maxInARow` | `5` | How many messages two conversations can send each other in a row, 1 to 100, before the next is refused |
+| `agentTower.messages.maxPerTenMinutes` | `30` | How many messages two conversations can send each other in any 10 minutes, 0 to 1000, before the next is refused; `0` sets no limit |
 
 ## Limits
 

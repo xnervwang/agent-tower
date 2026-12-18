@@ -5,9 +5,11 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-ask-always]`, for the window test of
    the question card's second answer (lib/claude-ask-always.js): the model asks ASK.questions with AskUserQuestion, its
-   request suggesting what the stand-in suggests for a request that names nothing (withSuggestions), or nothing at all
-   when the words say `none`, as the program's own questions do; it ends the turn with a line that says what the
+   request suggesting what the stand-in suggests for another tool's request that names nothing (UNNAMED), or nothing at
+   all when the words say `none`, as the program's own questions do; it ends the turn with a line that says what the
    program was told, toldLine(): the behaviour, the answers and the permission updates, as JSON. */
+const { UNNAMED } = require('../claude-stand-in');
+
 const ASK = Object.freeze({
   questions: [
     { question: 'Which branch?', header: 'Branch', multiSelect: false, options: [{ label: 'main', description: 'Everything merged so far' }, { label: 'release', description: 'Only the fixes picked for it' }] },
@@ -28,7 +30,7 @@ async function play(ctx, words) {
   const toolId = ctx.id('toolu');
   const input = { questions: ASK.questions };
   ctx.answer([{ type: 'tool_use', id: toolId, name: 'AskUserQuestion', input }], 'tool_use');
-  const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: toolId, ...(none ? { permission_suggestions: null } : {}) });
+  const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: toolId, permission_suggestions: none ? null : UNNAMED });
   const allowed = !!answer && answer.behavior === 'allow';
   const answers = allowed && answer.updatedInput && answer.updatedInput.answers ? answer.updatedInput.answers : null;
   if (allowed) {

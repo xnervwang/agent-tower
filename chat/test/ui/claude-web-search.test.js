@@ -195,18 +195,21 @@ test('what a search that lists no page gave the model, without its first line, i
   const reminder = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}\n\n${reminder}`, QUERY),
     'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
-  assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
-    'a first line of other words that ends soon after the query');
-  assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY), '', 'not a first line that runs on far past it');
-  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY), '', 'nor a query after the first line');
-  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
+  assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
+    'a first line of other words that ends soon after the query, where that query is the one the call ran');
+  assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY, QUERY), '', 'not a first line that runs on far past it');
+  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'nor a query after the first line');
+  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n${reminder}`, QUERY), '', 'nothing left but the reminder');
   assert.equal(WS.queryOf(JSON.stringify({ query: QUERY })), QUERY);
   assert.equal(WS.queryOf('not json'), '');
   const item = { kind: 'tool', name: 'WebSearch', state: 'done', input: JSON.stringify({ query: QUERY }) };
   assert.equal(WS.shownText(item, `Web search results for query: "${QUERY}"\n\n${said}`), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
   assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text it cannot read is shown as it is');
-  assert.equal(WS.shownText({ ...item, state: 'error' }, `Web search results for query: "${QUERY}"\nWeb search failed`), 'Web search failed', 'a failed one\'s too');
+  assert.equal(WS.shownText({ ...item, state: 'error', failed: true }, `Web search results for query: "${QUERY}"\nWeb search failed`), 'Web search failed',
+    'one that failed in the program\'s words too');
+  assert.equal(WS.shownText({ ...item, state: 'error' }, `Web search results for query: "${QUERY}"\nWeb search failed`), `Web search results for query: "${QUERY}"\nWeb search failed`,
+    'not one the program marked an error, shown as it is');
   assert.equal(WS.shownText({ ...item, name: 'WebFetch' }, `Web search results for query: "${QUERY}"\nx`), `Web search results for query: "${QUERY}"\nx`, 'only a WebSearch');
 });
 

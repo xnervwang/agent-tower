@@ -158,6 +158,7 @@ const NEEDS = {
   'cx-tl-commands': [],
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
+  'cx-tl-live': [],
   'cx-ask-live': [],
   'claude-quiet-closed': [],
   'claude-stopped-timers': [],
@@ -466,6 +467,7 @@ const NEEDS = {
   'cx-goalpill': [],
   'cx-bgstop': [],
   'cx-frame': [],
+  'cx-cards': [],
   'cx-bedrocklogout': [],
   'claude-switch-cut': [],
   'claude-open-diff-wide': [],
@@ -535,6 +537,8 @@ const NEEDS = {
   'cx-cx101shared4': [],
   'claude-search-list': [],
   'claude-web-search': [],
+  'claude-web-search-marks': [],
+  'claude-sent-selection-eye': [],
   'claude-other-process': [],
   'claude-list-worktree': [],
   'claude-list-sent-old': [],
@@ -592,6 +596,7 @@ const NEEDS = {
   'cc-compare-side': [],
   'cc-compare-mid': [],
   'cc-compare-wide': [],
+  'cc-probe': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
@@ -604,6 +609,7 @@ const NEEDS = {
   'corpus-switch-shells': [],
   'shells-upgrade': [],
   'corpus-cx-list': [],
+  'corpus-cx-log': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

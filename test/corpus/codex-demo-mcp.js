@@ -4,10 +4,15 @@
 
 'use strict';
 /*
- * A made-up MCP server over stdio for the window's comparisons (test/vscode/chat/compare/work-items.js): echo answers
- * with text, picture with an image, broken with a result marked as an error, crash with an error of the protocol,
- * table with structured content alone, delete_rows is marked destructive (so Codex asks before it runs), and slow
- * answers after the milliseconds it is given.
+ * A made-up MCP server over stdio for the window's comparisons (test/vscode/chat/compare/work-items.js). Its tools:
+ *
+ *   echo          answers with text
+ *   picture       answers with an image
+ *   broken        answers with a result marked as an error
+ *   crash         answers with a protocol error
+ *   table         answers with structured content and no text
+ *   delete_rows   is marked destructive, so Codex asks before it runs it
+ *   slow          answers after `ms` milliseconds, 1500 by default
  */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAADAAAABACAIAAADTQmMRAAAATklEQVR4nO3OQQ0AIAwAsclBDv6DGFxwPJpUQGft85XJB0JCQkL1QEhISKgeCAkJCdUDISEhoXogJCQkVA+EhISE6oGQkJBQPRASEnrsAqG68OKMUiNNAAAAAElFTkSuQmCC';
 let buf = '';

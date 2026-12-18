@@ -11,7 +11,8 @@ const { plainOutput } = require('./live-output');
  * Codex's items become the tool calls the page already knows: a command is `shell` with its command line, a file
  * change is `apply_patch` with the change as patch text, update_plan's plan is `todowrite`, an MCP call is
  * `<server>_<tool>` with `mcp` naming the two apart and their titles (src/engines/codex/items.js mcpOf). Agent messages
- * and reasoning arrive as deltas.
+ * and reasoning arrive as deltas, each of the model's messages a reply of its own (`replyId`, its item's id), so that
+ * two messages in a row are drawn as two.
  */
 
 const TEXT_MAX = 200000;
@@ -417,6 +418,12 @@ function webSearchInputOf(item) {
   return { query, ...(queries.length > 1 ? { queries } : {}) };
 }
 
+/* Whether a web search item says what it looks for: its query, a page it opens or the queries it runs. */
+function searchNamed(item) {
+  const i = webSearchInputOf(item);
+  return !!(i.query || i.url || i.pattern || (i.queries && i.queries.length));
+}
+
 /* An agent message's phase as Codex classifies it: 'commentary' for its narration between tool calls, 'final_answer'
    and 'partial_answer' for its answer; {} when Codex does not say, as models often do not. */
 const phaseOf = (v) => (typeof v === 'string' && v ? { phase: v } : {});
@@ -619,6 +626,7 @@ function usageOf(tokenUsage) {
 
 /* The figures behind the context meter and the rollout's per-turn figures (src/engines/codex/page-info.js). */
 const page = require('./page-info');
+const olderCommands = require('./older-commands');
 
 /* A Stop hook's prompt, which keeps Codex going: text for the model, marked as a hook's so the page can show it folded. */
 const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filter(Boolean).join('\n');
@@ -703,7 +711,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
         if (phase === 'started' && !began.has(id)) began.set(id, at);
-        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase) });
+        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase), replyId: id });
         if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
@@ -763,6 +771,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       default:
         /* An item type nothing here knows is still a row, naming it. */
         if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
+        /* Codex starts a web search before the model has said what to search for: its started item has no query, its
+           completed one has it. The call is drawn once it says what it searched for, so that its row names that. */
+        if (item.type === 'webSearch' && phase !== 'completed' && !searchNamed(item)) return;
         startTool(item, at);
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         if (phase === 'completed') {
@@ -812,7 +823,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
-        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))) });
+        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))), ...(p.itemId ? { replyId: String(p.itemId) } : {}) });
         return true;
       /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
          and otherwise comes with the finished item as a row of its own. */
@@ -885,7 +896,12 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
- * rollout has them, as a question answered live ends then.
+ * rollout has them, as a question answered live ends then. The commands an older Codex recorded only as the model's
+ * calls (older-commands.js) come as the commands thread/read gives are drawn, each where it ran among the turn's
+ * messages: before the message that came after it, and after the reasoning that came before it when the turn's
+ * reasoning between each two messages is the rollout's, as thread/read gives it in order. Each of the model's messages
+ * is a reply of its own (`replyId`, its item's id), as each was a message of its own, so that two in a row are drawn
+ * apart.
  */
 function historyEvents(thread) {
   const out = [];
@@ -895,6 +911,8 @@ function historyEvents(thread) {
   const turns = thread && Array.isArray(thread.turns) ? thread.turns : [];
   const figures = turns.length ? page.turnFiguresOf(thread) : new Map();
   const plans = turns.length ? items.planUpdatesOf(thread && thread.path) : new Map();
+  /* A fork's turns taken over from its source have their commands in the source's rollout, as their figures do. */
+  const older = turns.length ? new Map([...olderCommands.commandsOf(thread && thread.sourcePath), ...olderCommands.commandsOf(thread && thread.path)]) : new Map();
   const cwd = String((thread && thread.cwd) || '');
   const threadId = thread && thread.id;
   const ids = new Set(turns.map((t) => String(t.id || '')));
@@ -932,7 +950,7 @@ function historyEvents(thread) {
         break;
       }
       case 'agentMessage':
-        if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
+        if (item.text && !native.textListsQuestions(item)) out.push({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase), ...(item.id ? { replyId: String(item.id) } : {}) });
         out.push(...tracker.questions(item, at));
         break;
       case 'reasoning': {
@@ -1012,7 +1030,10 @@ function historyEvents(thread) {
     out.push({ type: 'turnStart', turnId: String(turn.id || ''), at: start, ...(fig && fig.model ? { modelId: `codex/${fig.model}` } : {}), ...(fig && fig.effort ? { effort: fig.effort } : {}),
       ...(unasked ? { unsolicited: true } : {}) });
     /* Each plan update of this turn and of the turns inside it, by the item it comes after. */
-    const present = new Set([...own, ...nestedItems].filter(Boolean).map((i) => String(i.id || '')));
+    const given = new Set([...own, ...nestedItems].filter(Boolean).map((i) => String(i.id || '')));
+    const olderOwn = older.get(String(turn.id || '')) || [];
+    const pending = olderOwn.filter((c) => !given.has(c.item.id));
+    const present = new Set([...given, ...pending.map((c) => c.item.id)]);
     const after = new Map();
     const first = [];
     const last = [];
@@ -1048,11 +1069,23 @@ function historyEvents(thread) {
       nestedDone = true;
       for (const item of nestedItems) if (item && item.type !== 'userMessage') replay(item);
     };
+    /* The older commands: each before the message after it, and after the reasoning before it where the turn's
+       reasoning between each two messages is the rollout's. */
+    const shape = (list) => list.reduce((seg, i) => { if (i && i.type === 'agentMessage') seg.push(0); else if (i && i.type === 'reasoning') seg[seg.length - 1]++; return seg; }, [0]).join(',');
+    const exact = pending.length > 0 && shape(own) === (olderOwn.segments || [0]).join(',');
+    let said = 0;
+    let thought = 0;
+    const ranBefore = (c) => c.after < said || (exact && c.after === said && c.thought <= thought);
+    const flush = (ran) => { while (pending.length && ran(pending[0])) replay(pending.shift().item); };
     for (const item of own) {
       if (!item) continue;
+      if (item.type === 'agentMessage') { flush((c) => c.after <= said); said++; thought = 0; }
       replay(item);
+      if (item.type === 'reasoning') thought++;
+      if (exact) flush(ranBefore);
       if (item.type === 'enteredReviewMode' && !nestedDone) replayNested();
     }
+    flush(() => true);
     if (!nestedDone) replayNested();
     for (const [tid, p] of last) planEvents(tid, p);
     if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });

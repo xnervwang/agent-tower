@@ -30,13 +30,13 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const byName = new Map(a.map((c) => [c.name, c]));
   const kinds = (c) => c.rollouts[0].lines.filter((l) => l.type === 'event_msg' && l.payload.type === 'item_completed').map((l) => l.payload.item.type);
   eq([...byName.keys()].filter((n) => !n.startsWith('live-')), ['warm-up', 'reasoning', 'replies', 'plan', 'proposal', 'commands', 'files', 'mcp', 'web-images', 'agents', 'agent-transcript', 'questions', 'context'], 'a case for each kind of entry');
-  eq(a.filter((c) => c.name.startsWith('live-')).every((c) => Array.isArray(c.live) && c.live.some((s) => s.respond) && c.live.some((s) => s.picture)), true, 'each live case has the model answer its message and pictures the page');
-  eq([...new Set(kinds(byName.get('web-images')))], ['UserMessage', 'WebSearch', 'ImageView', 'ImageGeneration', 'AgentMessage'], 'the web and image case keeps searches, looks and a made image as items');
+  eq(a.filter((c) => c.name.startsWith('live-')).every((c) => Array.isArray(c.live) && c.live.some((s) => s.respond) && c.live.some((s) => s.picture)), true, 'each live case has a step where the model answers its message and one that pictures the page');
+  eq([...new Set(kinds(byName.get('web-images')))], ['UserMessage', 'WebSearch', 'ImageView', 'ImageGeneration', 'AgentMessage'], 'the web and image case keeps web searches, image views and a generated image as items');
   eq([...new Set(kinds(byName.get('agents')))], ['UserMessage', 'AgentMessage', 'CollabAgentToolCall', 'SubAgentActivity', 'Extension'], 'the sub-agent case keeps the sub-agent calls, their activity and a sleep');
   let numbered = true;
   for (const c of a) for (const r of c.rollouts) if (r.lines.some((l, i) => l.ordinal !== i)) numbered = false;
-  eq(numbered, true, 'every line has its place in the rollout as its ordinal, as Codex resumes a paginated thread only so');
-  eq(a.every((c) => c.rollouts.every((r) => r.lines[0].type === 'session_meta' && r.lines[0].payload.history_mode === 'paginated')), true, 'each rollout is of the paginated history mode');
+  eq(numbered, true, 'every line\'s ordinal is its place in the rollout, which Codex needs to resume a paginated thread');
+  eq(a.every((c) => c.rollouts.every((r) => r.lines[0].type === 'session_meta' && r.lines[0].payload.history_mode === 'paginated')), true, 'every rollout uses the paginated history mode');
 
   const write = (c) => {
     const file = path.join(tmp(`work-items-${c.name}`), 'rollout.jsonl');
@@ -79,12 +79,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   waits.shift()();
   live.add('x1', '1mtwo\u001b[0m\n');
   while (waits.length) waits.shift()();
-  eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, also a code split between two pieces');
+  eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, even one split between two pieces');
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const big = Array.from({ length: 400 }, (_, i) => `export const value${i} = ${i};`).join('\n') + '\n';
   const patch = mapper.toolCallOf({ type: 'fileChange', id: 'f2', status: 'completed', changes: [{ path: '/w/src/generated.js', kind: { type: 'add' }, diff: big }, { path: '/w/b.txt', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-a\n+b\n' }] });
   const change = vm.changeOf(patch.name, patch.input, undefined, 'codex');
   eq([change.rows.length < 400, change.files], [true, { 'Add /w/src/generated.js': { added: 400, removed: 0 }, 'Update /w/b.txt': { added: 1, removed: 1 } }],
-    'each file of a change counts all its lines, also past the rows the diff shows');
+    'each changed file counts all its lines, including those beyond the rows the diff shows');
   if (!a.length) bad('no cases'); else ok('the cases are built');
 };

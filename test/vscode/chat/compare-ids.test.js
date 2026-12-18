@@ -32,7 +32,7 @@ test('no two modules of the comparisons give one conversation id', () => {
   assert.ok(cases.some((c) => c.module === 'jumps'), 'the jump watch\'s cases are among them');
 });
 
-test('a conversation id another module gives is refused, and one shared by cases of one module is not', () => {
+test('a conversation id given by two modules is refused; cases of one module may share one', () => {
   const dir = scratch();
   const id = '01a2c0de-0000-7000-8000-000000000001';
   module_(dir, 'a', [{ name: 'one', ...conv(id) }, { name: 'two', ...conv(id) }]);

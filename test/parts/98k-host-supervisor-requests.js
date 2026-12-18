@@ -164,7 +164,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     cameIn('Supervisor notice from Agent Tower, not a message from the user: "b2" finished its turn.');
     const t1 = await take();
     eq([t1 && t1.outcome, /only the user, typing in this supervisor conversation, can change its list\. The message before the call does not count: it is a supervisor notice/.test((t1 && t1.reason) || '')],
-      ['refused', true], 'a list change asked in a turn a notice started is refused, though the user typed there in the last 30 minutes, since the message before the call is the notice');
+      ['refused', true], 'a list change is refused when a notice started the turn, though the user typed there in the last 30 minutes');
     cameIn('From "Build": the totals are in.\n\nThey match.', { synthetic: true, origin: 'peer' });
     const t2 = await take();
     eq([t2 && t2.outcome, /does not count: it is a message from another session/.test((t2 && t2.reason) || '')], ['refused', true], 'and so is one in a turn another session\'s message started');

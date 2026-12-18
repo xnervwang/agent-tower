@@ -14,7 +14,7 @@
  * (checks.js), whose madeRequest() reads the sender's own calls in its events; the index is the host's session table;
  * the sender counts as shown when the host has it open; a message goes to the conversation through the host's
  * deliver(), which holds it back while the conversation waits for an approval or an answer; and the limit of messages
- * in a row is the one the windows write into pairs.json from their setting.
+ * between two conversations in ten minutes is the one the windows write into pairs.json from their setting.
  *
  * start() takes requests until stop(): it watches the folder and looks again every pollMs, and removes what was left
  * behind every sweepMs. stop() resolves once the requests it was carrying out have their answers.
@@ -35,7 +35,7 @@ const POLL_MS = 2000;
 function indexOf(rows) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object').map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId,
     title: r.title, label: r.label, open: !!r.shown, background: !!r.open && !r.shown, unstarted: r.unstarted === true, running: !!r.running,
-    lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0 }));
+    lastActiveAt: Number(r.lastActiveAt) || 0 }));
 }
 const SWEEP_MS = 60000;
 const STOP_WAIT_MS = 30000;

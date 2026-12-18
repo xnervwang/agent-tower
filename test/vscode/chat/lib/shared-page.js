@@ -7,29 +7,29 @@
  * Parts of the chat page that Claude Code and OpenCode pages share, for test/vscode/chat/run.js on the fake backend,
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and
- *     Bookmarks, its one button, ends at the column's right edge as the header lays it out at any width of the editor;
- *     the send button is named and hovered Send message;
- *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
- *     as the Claude Code panel lists it at once;
+ *     Bookmarks, its only button, ends at the column's right edge as the header lays it out at any width of the editor;
+ *     the send button's name and hover text are Send message;
+ *   - an empty page left open lists under Recent sessions a conversation whose first message was sent after the page
+ *     opened, as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
- *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
+ *     bar as high as before, its bottom 7px above the box and its left end level with the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
- *     why; within it (Fake Large) it becomes a Pasted text card, which opens its words in an editor named Attachment
- *     and goes with the message, whose card opens them too (the fake backend gives a Pasted text its words, as an
- *     engine that gives them does); a short paste stays the box's; the × of the cards says Remove attachment and
+ *     why; within it (Fake Large) it becomes a Pasted text card, which opens its text in an editor named Attachment and
+ *     goes with the message, whose card opens them too (the fake backend supplies a Pasted text's words, as an engine
+ *     that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment and
  *     shows with the pointer away;
  *   - the drop cover as the Claude Code panel's new look draws it, and a folder dropped from the Explorer as @src/;
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
  *     OpenCode's engine names it (the fake backend names a message's documents through it);
  *   - the page's right-click menu on a file link: Reveal in Explorer View shows the file in the Explorer without an
  *     error, and Quote Reply Text on words selected in a reply quotes them in the box; given the focus back as the
- *     right button opens that menu, the page leaves the focus where the press put it and the words selected;
- *   - a question answered in the page keeps its answer picked when its tab is closed and the conversation opened
- *     again from Agent Tower;
+ *     right button opens that menu, the page keeps the focus where the press put it and keeps the words selected;
+ *   - a question answered in the page keeps its picked answer when its tab is closed and the conversation opened again
+ *     from Agent Tower;
  *   - with agentTower.chat.model empty, the first message asks for a model: dismissed, the words go back to the box
  *     unsent with a notice; picked, the model is kept in the setting and the message goes. At agentTower.chat.engine
  *     auto the model picked stays out of the setting, and the next new OpenCode conversation starts with it without
- *     asking. The settings and the model kept are set back.
+ *     asking. The settings, and the model that was stored, are restored.
  */
 const path = require('path');
 const zlib = require('zlib');
@@ -67,7 +67,7 @@ async function run(t) {
   /* The pointer goes to the activity bar's edge before each picture, so that nothing looks hovered. */
   const shot = async (name, opts) => { await page.mouse.move(2, 450); await t.shot(name, opts); };
   const parts = [];
-  /* Runs `body`, one part of the step; a part that throws fails its own check and the next part still runs. */
+  /* Runs `body` as one part of the step: if it throws, that part fails its own check and the next part still runs. */
   const part = async (what, body) => {
     try { await body(); } catch (e) { check(false, `${what} ran to its end`, (e && e.stack) || String(e)); }
     parts.push(what);
@@ -168,16 +168,17 @@ async function run(t) {
         buttons: acts ? [...acts.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title) : [],
         send: send ? { title: send.title, label: send.getAttribute('aria-label') } : null };
     });
-    /* The room the steps before left this one: the header's width follows whether the primary side bar is shown. */
+    /* The width earlier steps left for this one: the header's width depends on whether the primary side bar is shown.
+       */
     const sideBar = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; }).catch(() => null);
     console.log(`  note  the header is ${head.width}px wide with the primary side bar ${sideBar ? 'shown' : 'closed'}; Bookmarks ends ${head.actsRight}px from its right, the column's side ${head.col}px`);
     check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.wantRight !== null && Math.abs(head.actsRight - head.wantRight) <= 1
       && head.buttons.join() === 'Bookmarks',
-      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and Bookmarks, its one button, ends 7px past the column\'s right edge', head);
+      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and Bookmarks, its only button, ends 7px past the column\'s right edge', head);
     await f.fill('#input', 'Words to send.');
     const typed = await f.evaluate(() => { const s = document.getElementById('send'); return { title: s.title, label: s.getAttribute('aria-label') }; });
     check(!!head.send && head.send.title === 'Send message' && head.send.label === 'Send message' && typed.title === 'Send message' && typed.label === 'Send message',
-      'the send button is named and hovered Send message, with the box empty and with words in it, as in the Claude Code panel\'s new look', { empty: head.send, typed });
+      'the send button\'s name and hover text are Send message, with the box empty and with words in it, as in the Claude Code panel\'s new look', { empty: head.send, typed });
     await shot('pt01-untitled-header', { features: ['untitled page header'], part: EDITOR,
       expect: 'A new, empty conversation in a tab. Its header line at the top of the page has no title and no empty heading box: only one icon button, a bookmark, at the right end, over the right edge of the message box, with no clock or plus beside it and no gap where they were. The message box at the bottom holds "Words to send." and its send button, an arrow in a filled square, is no longer dimmed.' });
     await f.fill('#input', '');
@@ -438,7 +439,7 @@ async function run(t) {
     });
     check(!!held.then && held.then.ran > 0 && held.then.at !== 'message box' && held.then.words === 'describes the project'
       && held.at !== 'message box' && held.words === 'describes the project' && onWords.items.includes('Quote Reply Text'),
-    'given the focus back as the right button opens its menu on words selected in a reply, the page leaves the focus where the press put it and the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
+    'given the focus back as the right button opens its menu on words selected in a reply, the page keeps the focus where the press put it and keeps the words selected, and VS Code\'s menu opens, rather than the focus going to the message box', { held, items: onWords.items });
     await shot('pt06b-words-menu', { features: ['menu on selected words'],
       expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (a grey highlight) beside the menu, with the page\'s small Quote button over them. The message box at the bottom is empty, with no caret in it and no focus border. Not: the words no longer highlighted, or a caret or focus border in the message box.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
@@ -514,7 +515,7 @@ async function run(t) {
     const keptWas = await kept();
     try {
       await setting('agentTower.chat.model', undefined);
-      /* A model kept from a pick before this step would be taken without asking. */
+      /* A model stored by an earlier pick would be used without asking. */
       await kept('');
       const { f } = await openNew();
       if (!f) return;
@@ -540,7 +541,7 @@ async function run(t) {
       }
       const ran = await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => /chosen/.test(r.innerText))) || null), 30000);
       const inSetting = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("model");');
-      check(!!again && !!ran && inSetting === 'fake/fake-large', 'picked, the model is kept in agentTower.chat.model and the message goes on it', { again: !!again, ran, inSetting });
+      check(!!again && !!ran && inSetting === 'fake/fake-large', 'once picked, the model is stored in agentTower.chat.model and the message is sent with it', { again: !!again, ran, inSetting });
     } finally {
       await setting('agentTower.chat.model', was || 'fake/fake-small');
       await kept(keptWas).catch(() => {});
@@ -581,7 +582,7 @@ async function run(t) {
       const went = await replied(next.f, 'again');
       const askedAgain = await picker();
       check(!!onModel && !!went && !askedAgain && (await users(next.f)) === 1,
-        'the next new OpenCode conversation starts on the model picked before, and its first message goes without asking', { onModel, went: !!went, askedAgain });
+        'the next new OpenCode conversation uses the model picked before and sends its first message without asking again', { onModel, went: !!went, askedAgain });
     } finally {
       if (await picker()) await page.keyboard.press('Escape');
       await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas);

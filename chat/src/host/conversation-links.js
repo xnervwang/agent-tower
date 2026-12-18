@@ -135,9 +135,9 @@ function createConversationLinks(deps) {
     historyKeys = got.keys;
     recompute();
   };
-  const historySoon = () => {
+  const historySoon = (wait = historyWait) => {
     if (historyTimer) return;
-    historyTimer = setTimeout(() => { if (!closed && historySub) fromHistory(); else historyTimer = null; }, historyWait);
+    historyTimer = setTimeout(() => { if (!closed && historySub) fromHistory(); else historyTimer = null; }, wait);
     if (historyTimer.unref) historyTimer.unref();
   };
   /* A change during a read may be missing from it, so the sessions are read once more after it. */
@@ -168,9 +168,13 @@ function createConversationLinks(deps) {
       try { sub = core.onDidChangeAllConversations(() => { if (!closed && enabled()) fromCore(); }); } catch (e) { sub = null; log(`conversation links: ${(e && e.message) || e}`); }
       if (sub) fromCore();
     }
+    /* The session list's rows are read in a task of their own rather than now: the first page to open follows the list,
+       and the list, which its opening has just changed, builds every row again. Made in the page's own task, that would
+       hold back the page, which goes to the webview once that task ends; the page asks for its view only after it has
+       loaded, by which time the rows are read. The changes of the list meanwhile are read with them. */
     if (usesHistory() && !historySub) {
       try { historySub = core.sessionHistory.onDidChange(() => { if (!closed && enabled()) historySoon(); }); } catch (e) { historySub = null; log(`conversation links: ${(e && e.message) || e}`); }
-      if (historySub) fromHistory();
+      if (historySub) historySoon(0);
     }
     if (!ownRead) readOwn();
   };

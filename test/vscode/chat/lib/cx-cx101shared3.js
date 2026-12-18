@@ -119,14 +119,14 @@ async function run(t) {
       'your message\'s box has a bar down its left side that shows on the box\'s fill, as much room over its words as under them, and its words clear of the bar and of the right edge', plain);
     /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
     check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'absolute',
-      'a long one\'s Show more is on the message\'s fill with its arrow, over the end of its last line, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
+      'a long one\'s Show more is on the message\'s fill with its arrow, laid over the message (absolute), as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
     const one = await chat.evaluate(readMessage, 'Step 1:');
     check(!!one && !one.folded && !one.more, `a message of ${lines} lines, as many as a folded message shows, is shown whole`, one);
     console.log(`  note  Codex message ${JSON.stringify(msg)}; whole ${JSON.stringify(one)}`);
     await chat.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user')].find((n) => n.textContent.includes('Line 1 ')); if (m) m.scrollIntoView({ block: 'start' }); });
     await cx.pointerAway(chat);
     await shot('cxs3-1-your-message', { features: ['codex user message box'], part: EDITOR,
-      expect: 'A Codex conversation in a tab: a message of eight short lines "Step 1: check the rows." to "Step 8: …" shown whole, answered "Checked."; then a long message "Line 1 of the plan…" in a box with a green bar down its left side, cut off after a few lines that fade out, and at the right end of the last of them "Show more" with a small down arrow on the box\'s own fill, not a light grey button.' });
+      expect: 'A Codex conversation in a tab: a message of eight short lines "Step 1: check the rows." to "Step 8: …" shown whole, answered "Checked."; then a long message "Line 1 of the plan…" in a box with a green bar down its left side, cut off after a few lines that fade out; at the right end of the last line, "Show more" with a small down arrow on the box\'s own fill, not a light grey button.' });
 
     const shell = await until(async () => { const s = await chat.evaluate(readShellBox); return s && s.programs.length ? s : null; }, 8000) || await chat.evaluate(readShellBox);
     /* Fails for a box not set apart from the page, one drawn over its row's head, or words on or past its edges. */

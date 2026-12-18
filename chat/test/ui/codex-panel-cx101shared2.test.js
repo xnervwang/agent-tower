@@ -9,8 +9,9 @@
  *    (chat/media/chat.css, as claude-interrupted.css draws it on a Claude Code page);
  *  - a patch row's change side by side only in a box the shared rule finds wide enough (claude-row-sides.js), not
  *    whenever the change removes a line (chat/media/chat.js SIDES);
- *  - your message's fill, ink, time on its first line and fold (chat/media/chat.css), with no rule there that leaves a
- *    Codex page out, and Show more laid on its last line on every agent's page (chat/media/claude-own-message.css).
+ *  - your message's fill, ink and fold, and its time on its first line (chat/media/chat.css), with no rule there that
+ *    leaves a Codex page out; Show more lies on the folded message's last line on every agent's page
+ *    (chat/media/claude-own-message.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,23 +66,21 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.equal(rule('body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text').color, 'var(--own-text, var(--at-ink-strong))');
   assert.equal(rule('body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before').width, '0');
   assert.match(rule('body .msg.user .fold-clip.folded')['mask-image'], /calc\(100% - 1\.2em\)/);
-  /* Show more lies on the last line on every agent's page, a Codex page too, by claude-own-message.css's rules on
-     body[data-agent]; chat.css has none of its own for it. */
   assert.equal(rule('body .msg.user .fold-more'), null);
   const own = fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8');
   assert.match(own, /\nbody\[data-agent\] \.msg\.user \.fold-more \{\n\s*position: absolute;\n\s*right: -3px;\n\s*bottom: -4px;\n\s*margin: 0;\n\}/);
-  assert.doesNotMatch(own, /data-agent="Codex"\][^{]*\.fold-(more|less)/, 'none there leaves a Codex page out');
+  assert.doesNotMatch(own, /data-agent="Codex"\][^{]*\.fold-(more|less)/, 'no rule there excludes a Codex page');
   /* In a narrow log a Codex page's time stays at the start of the first line, as on the other pages. */
   const narrow = CSS.slice(CSS.indexOf('@container (max-width: 600px) {'), CSS.indexOf('@container middle (max-width: 665px)'));
   assert.ok(narrow.includes('.tl > .meta {'));
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
 });
 
-test('a Codex turn\'s change card goes in its last reply, before the reply\'s time line and actions, with no dot of its own', () => {
+test('a Codex turn\'s change card goes in its last reply, before the reply\'s time line and actions, and has no dot of its own', () => {
   const at = JS.indexOf('  function placeChanges() {');
   const body = JS.slice(at, JS.indexOf('\n  }\n', at));
   assert.match(body, /if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,
-    'in the reply, before its time line under the words, which its actions share, or before its actions, or at its end');
+    'in the reply: before its time line under the words, where its actions sit too, else before its actions, else at its end');
   assert.match(body, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the turn\'s last row elsewhere');
   /* The actions made later go after the card: replyActions appends them to the reply. */
   assert.match(JS, /\n {6}host\.el\.appendChild\(host\.acts\);\n/);

@@ -11,9 +11,9 @@
  * keeps the words of its permissions and of its Plan down to a fixed width and shows IDE context's by the room it has
  * after them. Where the row is no wider than 440px, the approval mode and Plan show their icons alone, as Codex's
  * footer does at that width; IDE context shows its icon alone where the row is no wider than 325px, matching Codex's
- * footer on a page 393 pixels wide. The words give way only once the information, Focus view and sound buttons and
- * the context ring have gone to the line under the row (rowLayout, codex-panel-cx101bar.test.js). The window step
- * cx-tl-plan reads the row of a Codex conversation in an editor tab 346 to 786 pixels wide.
+ * footer on a page 393 pixels wide. The words give way on one line before the information, Focus view and sound
+ * buttons and the context ring would go to a line under the row (rowLayout, codex-panel-cx101bar.test.js). The window
+ * step cx-tl-plan reads the row of a Codex conversation in an editor tab 346 to 786 pixels wide.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -75,24 +75,26 @@ test('where the row has no room for every part whole, the approval mode keeps it
   assert.deepEqual(CH.wordsOff(() => false, () => false), [], 'nothing to give up where none shows its words');
 });
 
-test('the 541 and 500px editor tabs of a Codex conversation, with the rows the window reads there', () => {
+test('the 541 and 500px editor tabs of a Codex conversation, with the rows the window reads there, on one line', () => {
   /* The row's parts as the window step cx-tl-plan reads them with the model "GPT Test Medium": the model 106.9px, IDE
      context 95.9px with its words and 28 as its icon, the approval mode 111.9px with its words and 30 as its icon, as
      Codex's permissions button, and the rest (+, /, the context ring, the information, Focus view and sound buttons, the
      send button and the gaps between them), 522.7px in all on one line, which the window reads as 522.8 (a row of 741px
      with 218.2 between its groups). That is more than the row is wide in a 541px tab (496px) or a 566px one (521px),
-     so the three buttons and the ring go to the line under it, and the 410.7px left are enough for every word. One
-     line needs the official panel's 8px between its groups as well (codex-panel-cx101row.test.js). */
+     so the row gives up words on its one line: IDE context's there, the approval mode's in a 500px tab (455px), where
+     the mode's words alone leave too little room. One line needs the official panel's 8px between its groups as well
+     (codex-panel-cx101row.test.js). */
   const gap = 2;
   const parts = (line, off) => ({ attach: 26, slash: 26, model: 106.9, ide: off.includes('ide') ? 28 : 95.9, mode: off.includes('mode') ? 30 : 111.9, send: 28,
     ...(line ? {} : { ring: 26, info: 26, focus: 26, sound: 26 }) });
   const need = (line, off) => { const p = Object.values(parts(line, off)); return Math.round((p.reduce((a, b) => a + b, 0) + gap * (p.length + 2)) * 10) / 10; };
   const at = (row) => CH.rowLayout((line, o) => (line ? need(true, o) <= row : row - need(false, o) >= CH.ROW_KEEP), (w) => w !== 'plan');
   assert.equal(need(false, []), 522.7, 'the parts on one line, as the window reads them');
-  assert.deepEqual(at(496), { line: true, off: [] }, `541: every word, on a row of ${need(true, [])}px of 496 (${need(false, [])}px on one line)`);
-  assert.deepEqual(at(455), { line: true, off: [] }, `500: every word, on a row of ${need(true, [])}px of 455`);
-  assert.deepEqual(at(521), { line: true, off: [] }, '566: every word, with the line under the row, as the official footer there');
-  assert.deepEqual(at(741), { line: false, off: [] }, '786: one line');
+  assert.deepEqual(at(496), { line: false, off: ['ide'] }, `541: one line of ${need(false, ['ide'])}px of 496, IDE context its icon (${need(false, [])}px with every word)`);
+  assert.deepEqual(at(455), { line: false, off: ['mode'] }, `500: one line of ${need(false, ['mode'])}px of 455, the approval mode its icon`);
+  assert.deepEqual(at(521), { line: false, off: ['ide'] }, '566: one line, IDE context its icon');
+  assert.deepEqual(at(741), { line: false, off: [] }, '786: one line, every word');
+  assert.deepEqual(at(360), { line: true, off: ['ide'] }, `a row of 360px: no room on one line even for their icons alone (${need(false, ['ide', 'mode'])}px), so the line under it, where the approval mode has room for its words (${need(true, ['ide'])}px)`);
 });
 
 test('codex-chrome.css: a button whose words are hidden shows its icon alone, the approval mode in a button 30px wide as Codex\'s permissions button', () => {

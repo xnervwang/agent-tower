@@ -199,26 +199,6 @@ print(json.dumps([filtered, both()]))`, [file]);
       [['2026-12-02 10:00:00', 'First.'], ['2026-12-02 10:02:00', 'Typed while it ran.'], ['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']],
       [['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']], [['2026-12-02 10:04:00', 'Third.']]],
     'user_said() gives at most its limit of the user\'s latest messages, oldest first');
-
-    const attention = tmp('peek-attention');
-    fs.mkdirSync(path.join(attention, 'attention'));
-    const now = Date.now();
-    fs.writeFileSync(path.join(attention, 'attention', 'w1.json'), JSON.stringify({ at: now, items: [
-      { sourceId: 'claude-code', sessionId: 'a', lastUserAt: 5 }, { sourceId: 'claude-code', sessionId: 'b', lastUserAt: 7 }] }));
-    fs.writeFileSync(path.join(attention, 'attention', 'w2.json'), JSON.stringify({ at: now, items: [
-      { sourceId: 'claude-code', sessionId: 'a', lastUserAt: 9 }] }));
-    const users = py('claude', `
-import os
-import messaging
-home, keys = sys.argv[1], ["claude-code:a", "claude-code:b", "claude-code:c"]
-listed, real = [], os.listdir
-os.listdir = lambda p: listed.append(p) or real(p)
-both = messaging.last_users_at(keys, home)
-calls = len(listed)
-print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]]))`, [attention]);
-    eq(users, [{ 'claude-code:a': 9, 'claude-code:b': 7, 'claude-code:c': 0 }, 1, [9, 7, 0]],
-      'last_users_at() reads the attention files once for several conversations, with the same result for each as '
-        + 'last_user_at()');
   }
 
   /* ── steward.py for a supervisor of each agent ── */

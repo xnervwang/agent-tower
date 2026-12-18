@@ -11,9 +11,14 @@
  * - The row has no input box in any state: its query is in its head.
  * - A search that ended without a list of pages (the program's account lists none) shows what it gave the model in its
  *   box from the start (opensAtOnce), without the program's first line, which repeats the query, without its reminder
- *   to the model at the end and without empty lines (bodyText); a text it cannot read so is shown as it is. A click on
- *   that box opens the whole result in an editor (boxOpens), as the panel's does. The box has no OUT over it, which a
- *   screen reader still reads (claude-web-search.css).
+ *   to the model at the end and without empty lines (bodyText); a text it cannot read so is shown as it is. A first
+ *   line in words other than the program's own is taken for one only where its query is the one the program's account
+ *   says the call ran (the engine's display.query), as the panel's is. A click on that box opens the whole result in an
+ *   editor (boxOpens), as the panel's does. The box has no OUT over it, which a screen reader still reads
+ *   (claude-web-search.css).
+ * - A search whose result is not an error but says it failed in the program's words ("Web search error: <code>", the
+ *   engine's `failed`) is a failed call's row, whose box shows its text read the same way; a result the program marked
+ *   an error is shown as it is, as the panel's is.
  * - While the count folds the list, the sites the pages are on show under the head (claude-search-count.js sitesOf),
  *   " · " between them, the dots not read out, the first site's whole name its hover; the line goes once the row
  *   opens on the list.
@@ -48,11 +53,13 @@
   const queryOf = (raw) => (typeof inputOf(raw).query === 'string' ? inputOf(raw).query : '');
 
   /* What a search's text `text` for query `query` says after the program's first line, without the reminder at its end
-     and with no empty lines; '' where that first line is not the program's or nothing else is left. */
-  function bodyText(text, query) {
+     and with no empty lines; '' where that first line is not the program's or nothing else is left. A first line in
+     other words than "Web search results for query: …" counts only where `ran`, the query the program's account says
+     the call ran, is `query`. */
+  function bodyText(text, query, ran = '') {
     const t = String(text || '');
     const q = String(query || '');
-    const at = q && !t.startsWith('<') ? t.indexOf(q) : -1;
+    const at = q && q === ran && !t.startsWith('<') ? t.indexOf(q) : -1;
     const end = at === -1 ? -1 : t.indexOf('\n', at + q.length);
     let rest = '';
     if (end !== -1 && end - q.length <= LINE_PAST && !t.slice(0, at).includes('\n')) rest = t.slice(end + 1);
@@ -64,11 +71,13 @@
     return kept.replace(/\n+/g, '\n');
   }
 
-  /* What call `item`'s box shows of its result `result`: a WebSearch's as bodyText() reads it, else, and where that
-     leaves nothing, the result as it is. */
+  /* What call `item`'s box shows of its result `result`: a WebSearch's that ended, but for one the program marked an
+     error, as bodyText() reads it with the query the engine says it ran (display.query); else, and where that leaves
+     nothing, the result as it is. */
   function shownText(item, result) {
-    if (!isSearch(item) || (item.state !== 'done' && item.state !== 'error')) return result;
-    return bodyText(result, queryOf(item.input)) || result;
+    if (!isSearch(item) || !(item.state === 'done' || (item.state === 'error' && item.failed === true))) return result;
+    const ran = item.display && typeof item.display.query === 'string' ? item.display.query : '';
+    return bodyText(result, queryOf(item.input), ran) || result;
   }
 
   /* The line of the sites a WebSearch's input `raw` keeps to or keeps off, in the new look's words or the older look's;

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a new Claude Code conversation's page keeps for it across the first reload of the window, for
+ * What the page of a new Claude Code conversation still has after the window's first reload, for
  * test/vscode/chat/run.js on the fake backend (the stand-in claude program, writing its transcript so that the
  * conversation comes back). A conversation opened in a tab and sent its first message comes back after the first
  * reload in one tab, put under a resource that carries its title before its page is made (chat/src/host/
@@ -16,7 +16,7 @@ const path = require('path');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 
-/* What the page shows of what it keeps for its conversation, and whether it is the page marked before a reload. */
+/* The views the page keeps for its conversation, and whether it is the page marked before a reload. */
 function readViews() {
   const o = document.getElementById('outline');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -49,7 +49,7 @@ async function run(t) {
     await ext('return api.test.retitleTabs(true);');
     const known = ((await tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
-    /* The new tab, in front or not: another tab of a step before this one can come back to the front as it opens. */
+    /* The new tab, in front or not: a tab from an earlier step can come back to the front while this one opens. */
     id = await until(async () => { const x = ((await tabs()) || []).find((y) => !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
     if (id && !((await tabs()) || []).some((y) => y.id === id && y.active)) await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
     let f = id ? await until(() => pageOf(id), 30000) : null;
@@ -66,7 +66,7 @@ async function run(t) {
     await f.click('#subMenu .sub-view[data-view="main"]');
     await f.click('#navBtn');
     const set = await until(async () => { const r = await f.evaluate(readViews); return r.outline && r.marks === 1 && r.main ? r : null; }, 10000, 150);
-    if (!check(!!set, 'views across the first reload: the list of your messages opens, the reply takes a bookmark and the filter shows Main', set || await f.evaluate(readViews))) return;
+    if (!check(!!set, 'views across the first reload: the list of your messages is open, the reply is bookmarked and the filter is on Main', set || await f.evaluate(readViews))) return;
 
     // V2. The first reload: one tab, under its title, and its one page keeps all three.
     for (const n of [1, 2]) {
