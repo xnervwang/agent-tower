@@ -24,8 +24,8 @@
  * block of a reply is a record of its own sharing the reply's message.id, as the program streams them.
  *
  * Shapes (plan.js turnsOf has the steps):
- *   plain, text-tool-short, long-compacted (compact_boundary records each followed by the summary, isCompactSummary),
- *   stop-hook (after the reply a stop_hook_summary system record and the hook's feedback as a model-only user record,
+ *   plain, prose-tool-tail, compacted (compact_boundary records each followed by the summary, isCompactSummary),
+ *   stop-hook-tail (after the reply a stop_hook_summary system record and the hook's feedback as a model-only user record,
  *   then a short reply), mid-turn (an enqueue queue-operation when the user typed, and the message as a queued_command
  *   attachment after the tool result where the model read it), subagent, bg-job (a Bash call whose result says
  *   `backgrounded · <job id>`, the session's transcript and its job record), print-run (`claude -p`: entry point

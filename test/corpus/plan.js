@@ -37,11 +37,11 @@ const DAY = 86400e3;
    disk; generate.js documents each one. Children (a subagent's transcript, a background session) come with their
    parents and are not counted here. */
 const SHAPES = Object.freeze({
-  claude: { plain: 0.5, 'print-run': 0.14, 'text-tool-short': 0.08, 'stop-hook': 0.07, 'mid-turn': 0.05, subagent: 0.05, 'long-compacted': 0.04,
+  claude: { plain: 0.5, 'print-run': 0.14, 'prose-tool-tail': 0.08, 'stop-hook-tail': 0.07, 'mid-turn': 0.05, subagent: 0.05, 'compacted': 0.04,
     'bg-job': 0.03, 'commands-only': 0.02, empty: 0.02 },
-  codex: { plain: 0.45, 'text-tool-short': 0.1, 'stop-hook': 0.08, 'mid-turn': 0.07, subagent: 0.08, exec: 0.08, 'long-compacted': 0.05,
+  codex: { plain: 0.45, 'prose-tool-tail': 0.1, 'stop-hook-tail': 0.08, 'mid-turn': 0.07, subagent: 0.08, exec: 0.08, 'compacted': 0.05,
     archived: 0.06, empty: 0.03 },
-  opencode: { plain: 0.5, 'text-tool-short': 0.12, subagent: 0.12, 'long-compacted': 0.08, archived: 0.1, empty: 0.08 },
+  opencode: { plain: 0.5, 'prose-tool-tail': 0.12, subagent: 0.12, 'compacted': 0.08, archived: 0.1, empty: 0.08 },
 });
 
 /* Counts per shape for `total` conversations with shares `mix`, by largest remainder, so that they add up exactly. */
@@ -99,11 +99,11 @@ function fitBefore(times, limit, floor = -Infinity) {
 /* How many turns a shape has, drawn with `r`. */
 function turnCount(r, shape) {
   switch (shape) {
-    case 'long-compacted': return r.int(40, 140);
-    case 'text-tool-short': case 'print-run': case 'exec': return 1;
+    case 'compacted': return r.int(40, 140);
+    case 'prose-tool-tail': case 'print-run': case 'exec': return 1;
     case 'commands-only': return r.int(1, 3);
     case 'empty': return 0;
-    case 'stop-hook': case 'subagent': case 'bg-job': return r.int(1, 4);
+    case 'stop-hook-tail': case 'subagent': case 'bg-job': return r.int(1, 4);
     case 'mid-turn': return r.int(2, 5);
     default: return r.int(1, 6);
   }
@@ -128,8 +128,8 @@ function planAgent(agent, count, opts) {
     const key = `${agent}-${pad(n)}`;
     const age = r.exp(days * DAY / 4, days * DAY);
     const turns = turnCount(r, shape);
-    const start = Math.round(now - age - (shape === 'long-compacted' ? r.exp(3 * DAY, 10 * DAY) : 0));
-    const times = fitBefore(timesOf(r, start, turns, shape === 'long-compacted'), now - 60e3);
+    const start = Math.round(now - age - (shape === 'compacted' ? r.exp(3 * DAY, 10 * DAY) : 0));
+    const times = fitBefore(timesOf(r, start, turns, shape === 'compacted'), now - 60e3);
     const first = rng(seed, agent, n, 'first');
     const prompt = promptOf(first, true);
     const hasAi = agent === 'claude' && !['print-run', 'commands-only', 'empty'].includes(shape) && r.chance(0.7);
@@ -194,7 +194,7 @@ function turnsOf(conv, seed) {
   const r = rng(seed, conv.agent, conv.n, conv.kind === 'user' || conv.kind === 'background' && !conv.parent ? 'turns' : `turns-${conv.kind}`);
   const first = rng(seed, conv.agent, conv.n, conv.parent ? 'child' : 'first');
   const out = [];
-  const big = conv.shape === 'long-compacted';
+  const big = conv.shape === 'compacted';
   const scale = (n) => Math.max(1, Math.round(n * (conv.size || 1)));
   let sinceCompact = 0;
   conv.times.forEach((span, i) => {
@@ -215,7 +215,7 @@ function turnsOf(conv, seed) {
     const n = span.endAt - span.at;
     let k = 0;
     const at = () => span.at + Math.round((n * ++k) / 12);
-    if (conv.shape === 'text-tool-short') {
+    if (conv.shape === 'prose-tool-tail') {
       steps.push({ type: 'text', text: [r.paragraph(3, 6), r.paragraph(3, 6), r.paragraph(2, 5), `\`\`\`\n${r.code()}\`\`\``, r.paragraph(2, 4)].join('\n\n'), at: at() });
       steps.push({ type: 'tool', ...toolOf(r, seed, scale(r.int(300, 4000))), at: at(), endAt: at() });
       steps.push({ type: 'text', text: r.words(2, 6).replace(/^./, (c) => c.toUpperCase()) + '.', at: at() });
@@ -236,7 +236,7 @@ function turnsOf(conv, seed) {
         else steps.push({ type: 'background', childKey: ch.key, command: `claude --bg ${JSON.stringify(ch.prompt)}`, prompt: ch.prompt, at: at() });
       }
       steps.push({ type: 'text', text: conv.shape === 'print-run' ? r.words(1, 4) : r.paragraph(1, big ? 4 : 3), at: at() });
-      if (conv.shape === 'stop-hook' && i === conv.times.length - 1) {
+      if (conv.shape === 'stop-hook-tail' && i === conv.times.length - 1) {
         steps.push({ type: 'hook', text: r.pick(['The work plan has a row still in progress; finish it or close it before ending the turn.', 'Tests were not run after the last edit; run them before you stop.',
           'Reply in the user\'s language before ending the turn.']), at: at() });
         steps.push({ type: 'text', text: r.words(2, 6).replace(/^./, (c) => c.toUpperCase()) + '.', at: at() });

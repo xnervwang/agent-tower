@@ -22,10 +22,13 @@
  *                        Node that has it behind a flag the script runs itself again with --experimental-sqlite
  *   --mix <agent>:<shape>=<share>,...   the share of a shape among an agent's conversations, in place of its default
  *                        (plan.js SHAPES); shapes not named keep theirs, and the shares are taken relative to their sum
- *   --folder <abs dir>   a folder of the window (repeatable; default <out>/work/alpha and <out>/work/beta). It is made
- *                        when missing. Most conversations start in one of these (--in-folders), some in a folder below
- *                        one or in a Claude Code worktree of one
- *   --others <n>         other folders conversations start in, not opened by the window (default 30, <out>/work/other-NN)
+ *   --folder <abs dir>   a folder of the window (repeatable; default <out>-work/alpha and <out>-work/beta, beside the
+ *                        home rather than in it, so that a copy of the home moved elsewhere keeps the folders' paths,
+ *                        which the list state's file names and opencode.db hold). It is made when missing. Most
+ *                        conversations start in one of these (--in-folders), some in a folder below one or in a Claude
+ *                        Code worktree of one
+ *   --others <n>         other folders conversations start in, not opened by the window (default 30, other-NN beside
+ *                        the first folder)
  *   --in-folders <p>     the share of conversations in the window's folders (default 0.75)
  *   --days <n>           how far back the conversations go (default 30)
  *   --size <factor>      a factor on the length of every tool call's output, and so on the size of each transcript
@@ -34,24 +37,33 @@
  *                        manifest.json keeps it, and passing it again gives the same corpus
  *   --no-lists           write no list state (lists.js)
  *
- * The folder then holds .claude/ (Claude Code), .codex/ (CODEX_HOME), .local/share/opencode/opencode.db (OpenCode's
+ * The folder then holds .claude/ (Claude Code, with settings.json keeping its transcripts for ten years rather than
+ * the 30 days after which Claude Code deletes them, and .claude.json beside it trusting the window's folders, as for a
+ * user who has worked there), .codex/ (CODEX_HOME), .local/share/opencode/opencode.db (OpenCode's
  * XDG_DATA_HOME is <out>/.local/share), .agent-work-plan/ (Agent Tower's and Agent Plus's shared folder), .agent-tower/
  * and .agent-tower-chat/ (Agent Tower's own, empty), .config/Code (a VS Code user data folder with what the extensions
  * keep there as files), work/ (the folders), and:
  *
- *   manifest.json         { format, seed, now, args, seconds, home, folders, env, userDataDir, agents: { claude, codex,
- *                         opencode: { conversations, children, files, bytes, seconds, shapes: { <shape>: { count, keys,
- *                         ids, sample } } } }, lists }; `env` the variables to give a window, relative to the folder;
- *                         `sample` one conversation of the shape in full, as in conversations.jsonl
+ *   manifest.json         what test/vscode/lib/corpus.js reads: { format: 1, home, folders, seed, counts: { claude,
+ *                         codex, opencode }, shapes: { <shape>: { claude: [id], codex: [id], opencode: [id] } }, listed:
+ *                         { <folder>: { claude, codex, opencode } }, seconds }, `shapes` holding besides the shapes below
+ *                         pinned, grouped, colored and archived (from the list state), and `listed` the rows of each
+ *                         agent the session list shows for the folder at least once it has listed it all (conversations
+ *                         a person started and sent a message, not archived by the agent or the list, active in the last
+ *                         ARCHIVE_DAYS days, which the list does not archive on its own; OpenCode's in the folder itself).
+ *                         Then this generator's own: { now, nowIso, args, others, env, userDataDir, agents: { claude,
+ *                         codex, opencode: { conversations, children, files, bytes, seconds, shapes: { <shape>: { count,
+ *                         keys, ids, sample } } } }, lists }; `env` the variables to give a window, relative to the
+ *                         folder; `sample` one conversation of the shape in full, as in conversations.jsonl
  *   conversations.jsonl   one line per conversation: { key, agent, shape, kind, id, parent, folder, title, titleFrom,
  *                         createdAt, updatedAt, archived, file }; `title` what the session list should show, '' where
  *                         there is none to show, `file` its transcript relative to the folder
  *
  * Shapes (plan.js; the writers say how each is written):
  *   plain             a few turns of text and tool calls
- *   text-tool-short   one turn: a long reply, one tool call, then a few words
- *   long-compacted    a long conversation compacted several times
- *   stop-hook         after the reply a Stop hook sent the model on, and it added a few words (Claude Code, Codex)
+ *   prose-tool-tail   one turn: a long reply, one tool call, then a few words
+ *   compacted    a long conversation compacted several times
+ *   stop-hook-tail    after the reply a Stop hook sent the model on, and it added a few words (Claude Code, Codex)
  *   mid-turn          the user typed a message while a turn ran (Claude Code: the queued message; Codex)
  *   subagent          a turn started a subagent, whose transcript is its own (child: subagent-child)
  *   bg-job            Claude Code: a turn started a `claude --bg` session (child: bg-session, with its job record)
@@ -72,6 +84,9 @@ const lists = require('./lists');
 
 const DEFAULTS = Object.freeze({ claude: 6000, codex: 400, opencode: 150 });
 const FORMAT = 1;
+/* Days without a message after which the session list archives a conversation on its own (src/session-list-host.js
+   archiveAfterDays, 14), less one, so that a test run some hours after the corpus was made still sees them listed. */
+const ARCHIVE_DAYS = 13;
 const AGENTS = ['claude', 'codex', 'opencode'];
 
 function parseArgs(argv) {
@@ -141,7 +156,8 @@ function main(argv) {
   const seconds = (from) => Math.round(Number(process.hrtime.bigint() - from) / 1e6) / 1000;
   const now = o.now !== null ? o.now : Math.floor(Date.now() / 60000) * 60000;
   prepare(o.out, o.force);
-  const folders = o.folders.length ? o.folders : [path.join(o.out, 'work', 'alpha'), path.join(o.out, 'work', 'beta')];
+  const work = `${o.out}-work`;
+  const folders = o.folders.length ? o.folders : [path.join(work, 'alpha'), path.join(work, 'beta')];
   const others = [];
   for (let i = 0; i < o.others; i++) others.push(path.join(path.dirname(folders[0]), `other-${String(i + 1).padStart(2, '0')}`));
   for (const f of folders) {
@@ -159,6 +175,14 @@ function main(argv) {
   /* Every folder a conversation starts in is there, as it is on the machine that ran it: OpenCode does not open a
      conversation whose folder is gone, and Claude Code finds a transcript's folder from its project folder's name. */
   for (const f of new Set(AGENTS.flatMap((a) => plan[a].map((c) => c.folder)))) fs.mkdirSync(f, { recursive: true });
+  /* Claude Code's own settings and record: transcripts kept, the window's folders trusted. */
+  const config = path.join(o.out, '.claude');
+  fs.mkdirSync(config, { recursive: true });
+  lists.put(path.join(config, 'settings.json'), JSON.stringify({ cleanupPeriodDays: 3650 }, null, 2) + '\n', now);
+  /* Under the key Claude Code keeps a folder's trust by: the real path of its repository's root, else of the folder. */
+  const { folderTrust } = require('../../src/engines/claude/trust');
+  const trusted = folders.map((f) => folderTrust(f, { env: { HOME: o.out } }).key);
+  lists.put(path.join(o.out, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(trusted.map((k) => [k, { hasTrustDialogAccepted: true }])) }, null, 2) + '\n', now);
   const rel = (f) => (f ? path.relative(o.out, f) : '');
   const rows = [];
   const agents = {};
@@ -226,10 +250,34 @@ function main(argv) {
     };
   }
 
+  /* The interface of test/vscode/lib/corpus.js: the ids of each shape by agent, and the rows the list shows of each
+     folder at least. */
+  const byShape = {};
+  const put = (shape, agent, id) => { if (!id) return; const s = byShape[shape] || (byShape[shape] = {}); (s[agent] || (s[agent] = [])).push(id); };
+  for (const r of rows) put(r.shape, r.agent, r.id);
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const marked = new Set();
+  for (const st of (listInfo && listInfo.written.towerStores) || []) {
+    for (const k of st.pinned) put('pinned', byKey.get(k).agent, byKey.get(k).id);
+    for (const g of st.groups) for (const k of g.keys) put('grouped', byKey.get(k).agent, byKey.get(k).id);
+    for (const k of Object.keys(st.colors)) put('colored', byKey.get(k).agent, byKey.get(k).id);
+    for (const k of st.archived) { put('archived', byKey.get(k).agent, byKey.get(k).id); marked.add(k); }
+  }
+  for (const shape of Object.keys(byShape)) for (const a of Object.keys(byShape[shape])) byShape[shape][a] = [...new Set(byShape[shape][a])];
+  const inside = (f, folder) => f === folder || f.startsWith(folder + path.sep);
+  const listed = {};
+  for (const folder of folders) {
+    listed[folder] = {};
+    for (const a of AGENTS) {
+      listed[folder][a] = rows.filter((r) => r.agent === a && r.kind === 'user' && r.shape !== 'empty' && !r.archived && !marked.has(r.key)
+        && now - r.updatedAt < ARCHIVE_DAYS * 86400e3 && (a === 'opencode' ? r.folder === folder : inside(r.folder, folder))).length;
+    }
+  }
   const manifest = {
-    format: FORMAT, generator: 'test/corpus/generate.js', seed: o.seed, now, nowIso: new Date(now).toISOString(),
+    format: FORMAT, home: o.out, folders, seed: o.seed, counts: Object.fromEntries(AGENTS.map((a) => [a, agents[a].conversations])), shapes: byShape, listed,
+    seconds: 0, generator: 'test/corpus/generate.js', now, nowIso: new Date(now).toISOString(),
     args: { claude: o.claude, codex: o.codex, opencode: o.opencode, mix: o.mix, folders: o.folders, others: o.others, inFolders: o.inFolders, days: o.days, size: o.size, lists: o.lists },
-    seconds: seconds(started), home: o.out, folders, others,
+    others,
     env: { HOME: '.', CODEX_HOME: '.codex', XDG_DATA_HOME: '.local/share', AGENT_WORK_PLAN_HOME: '.agent-work-plan', AGENT_TOWER_CHAT_HOME: '.agent-tower-chat' },
     userDataDir: '.config/Code',
     agents, lists: listInfo,
@@ -248,4 +296,4 @@ if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) { console.error(`generate.js: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { main, parseArgs, DEFAULTS };
+module.exports = { main, parseArgs, DEFAULTS, ARCHIVE_DAYS };

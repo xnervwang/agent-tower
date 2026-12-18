@@ -23,6 +23,9 @@
  *                 and unread marks manifest.json names; Claude Code Plus's files are read back by the Claude Code
  *                 engine's import (earlier-lists.js)
  *   Determinism   the same arguments and seed give the same files
+ *   Window tests  manifest.json is what test/vscode/lib/corpus.js reads (format, home, folders, counts, the shapes the
+ *                 window steps name, listed), and a copy that its install() makes in another home lists the same
+ *                 Claude Code conversations, with the window's folders still trusted and the list state still found
  */
 const crypto = require('crypto');
 const cp = require('child_process');
@@ -106,7 +109,7 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
       eq(got, want, `the folder's Claude Code list has its ${want.length} conversations, each once, with its title and kind, idle, and no empty one`);
       const replay = async (shape) => H.historyOf(path.join(out, mine.find((r) => r.shape === shape).file), {});
       const count = (ev, type) => ev.filter((e) => e.type === type).length;
-      const long = await replay('long-compacted');
+      const long = await replay('compacted');
       ok(count(long, 'compaction') >= 1 && count(long, 'earlierHistory') === 1 ? 'a long compacted conversation opens from its last compaction, with earlier history before it'
         : 'FAIL: a long compacted conversation shows no compaction');
       const mid = mine.find((r) => r.shape === 'mid-turn');
@@ -121,7 +124,7 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
         try { return JSON.parse(fs.readFileSync(path.join(out, '.claude', 'jobs', j, 'state.json'), 'utf8')).sessionId === r.id; } catch (_) { return false; }
       })));
       eq(jobs.every((n) => typeof n === 'string' && n.length > 0), true, 'each `claude --bg` session has its job record, named');
-      const hook = await replay('stop-hook');
+      const hook = await replay('stop-hook-tail');
       const last = hook.slice(hook.map((e) => e.type).lastIndexOf('turnStart'));
       eq(count(last, 'text') >= 2 && count(last, 'userMessage') === 1, true, 'after a Stop hook the turn goes on with a short reply and no user message of its own');
       const cmd = await replay('commands-only');
@@ -217,6 +220,35 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
         }
       } finally { try { await oc.dispose(); } catch (_) { /* gone */ } }
     }
+  }
+
+  /* ---------- the window tests' interface ---------- */
+  {
+    const C = require(path.join(root, 'test', 'vscode', 'lib', 'corpus.js'));
+    const man = C.readManifest(out);
+    const missing = C.SHAPES.filter((s) => !['claude', 'codex', 'opencode'].some((a) => C.idsOf(man, s, a).length));
+    eq([man.home, man.folders, man.counts, missing], [out, [path.join(ws, 'alpha'), path.join(ws, 'beta')], { claude: m.agents.claude.conversations, codex: m.agents.codex.conversations,
+      opencode: m.agents.opencode.conversations }, []], 'manifest.json gives the window tests its home, folders and counts, and ids for every shape their steps read');
+    const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+    /* The second corpus of the determinism check, which nothing has read: the app-servers above add files of their own
+       to the first. */
+    const pristine = path.join(base, 'two');
+    const copy = path.join(tmp('corpus-copy'), 'home');
+    const c = C.install(pristine, copy);
+    const listOf = async (home) => {
+      const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude') };
+      const engine = createEngine({ env, storageDir: tmp('corpus-copy-storage'), channels: () => [{ name: 'Default', program: process.execPath, args: [], env: {} }], log: () => {} });
+      try { return (await engine.listSessions({ folders: [alpha] })).map((x) => [x.id, x.title, x.kind || 'user']).sort(); } finally { try { await engine.dispose(); } catch (_) { /* gone */ } }
+    };
+    const here = await listOf(pristine), there = await listOf(copy);
+    const listed = man.listed[alpha];
+    eq([c.binary, c.folders, there, here.filter((x) => x[2] === 'user').length >= Math.min(listed.claude, 200)], [0, man.folders, here, true],
+      'a copy install() makes in another home lists the same Claude Code conversations of the folder, as many as listed says at least, and has no binary file holding the old home');
+    const trust = require(path.join(root, 'src', 'engines', 'claude', 'trust.js'));
+    const t = trust.folderTrust(alpha, { env: { HOME: copy } });
+    eq(t && [t.trusted, t.file], [true, path.join(copy, '.claude.json')], 'Claude Code\'s record in the copy trusts the window\'s folder');
+    eq(fs.existsSync(path.join(copy, m.lists.written.towerStores[0].file)) && JSON.parse(fs.readFileSync(path.join(copy, '.claude', 'settings.json'), 'utf8')).cleanupPeriodDays >= 3650, true,
+      'the copy has the list state of the window\'s folder under the same name, and Claude Code\'s settings keep its transcripts');
   }
 
   /* ---------- list state ---------- */
