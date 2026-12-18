@@ -6,15 +6,16 @@
 /*
  * The ask for a token mode on the chat pages, for test/vscode/chat/run.js on the fake backend (src/token-choice.js
  * pageAsk, chat/src/host/token-ask.js, chat/media/token-ask.js). The run leaves the ask off (chat/index.js tokenAskOn);
- * this step turns it on and records the mode as owed again, as a first install has it. A Claude Code page on the
+ * this step turns it on and records the mode as still to be picked, as on a first install. A Claude Code page on the
  * stand-in claude program, a Codex page on the stand-in app-server and an OpenCode page open, and none of them asks
  * anything, in a notification or on the page. The Claude Code page's first message has every chat page of the window
  * ask over its message box, "Choose which Agent Tower features run", with Learn More, Not now and Choose a Mode...,
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
- * modes; closed with Esc the card stays, and All features picked there writes the mode and puts the card away on every
- * page, after which a message asks nothing. With the mode owed again and no mode in the user settings, the Codex page's
- * first message asks again, and Not now on the OpenCode page puts the card away on every page, leaving the mode unset.
- * The ask is left off and answered afterwards, and the channels and the mode go back to their defaults.
+ * modes; closed with Esc the card stays, and picking All features there writes the mode and takes the card away on
+ * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
+ * the Codex page's first message asks again, and Not now on the OpenCode page takes the card away on every page,
+ * leaving the mode unset. The ask is left off and answered afterwards, and the channels and the mode go back to their
+ * defaults.
  */
 const fs = require('fs');
 const path = require('path');
@@ -89,11 +90,11 @@ async function run(t) {
   const wasChannels = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   try {
     const on = await asked({ on: true, start: 'new' });
-    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the ask turned on, a first install owes a mode and nothing is asked yet', on)) return;
+    if (!check(!!on && on.on === true && on.start === 'new' && on.ask === null, 'with the question turned on, a first install still has a mode to pick and nothing is asked yet', on)) return;
     await setting('agentTower.tokenMode', null);
     await clear();
 
-    /* A page of each agent opens; none asks. */
+    /* A page of each agent opens, and none of them asks. */
     cl = await claude.open(t, 'token-ask');
     if (!cl) return;
     await setting('agentTower.chat.codex.channels', [{ name: 'Token ask stand-in', program: process.execPath, args: [FAKE_CODEX],
@@ -119,7 +120,7 @@ async function run(t) {
     await cl.send(FIRST, f);
     const up = await until(async () => { const r = await read(cl.id); return r && r.card && r.card.shown ? r : null; }, 20000);
     if (!check(CARD(up) && up.card.above && !up.card.focused,
-      'its first message puts a card over its message box: the question, its words ending in Learn More, Not now and Choose a Mode..., taking no focus',
+      'its first message puts a card over its message box with the question, its words ending in Learn More, and Not now and Choose a Mode...; the card does not take the focus',
       up || await read(cl.id))) return;
     const answered = (r, sent, word) => !!r && r.users.some((u) => u.includes(sent)) && r.replies.some((x) => new RegExp(`\\b${word}\\b`).test(x));
     const went = await until(async () => { const r = await read(cl.id); return answered(r, FIRST, 'first') ? r : null; }, 30000);
@@ -161,7 +162,7 @@ async function run(t) {
     await cl.send(AFTER, f);
     const later = await until(async () => { const r = await read(cl.id); return answered(r, AFTER, 'after') ? r : null; }, 30000);
     const none = await until(async () => { const r = await read(cl.id); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!later && !none, 'a message after that is answered and asks nothing', { later: !!later, card: none && none.card });
+    check(!!later && !none, 'a message after that gets its answer with no question', { later: !!later, card: none && none.card });
 
     /* Owed again with no mode set: the Codex page's first message asks, and Not now on the OpenCode page answers. */
     await setting('agentTower.tokenMode', null);
@@ -175,7 +176,7 @@ async function run(t) {
     const started = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
     if (started) cxId = (await started.evaluate(() => document.body.dataset.conversation || '').catch(() => '')) || cxId;
     const cxWent = await until(async () => { const r = await read(cxId); return r && r.users.some((u) => u.includes('hello')) && r.log.includes(REPLY_CODEX) ? r : null; }, 30000);
-    check(!!again && !!cxWent, 'with the mode owed again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
+    check(!!again && !!cxWent, 'with the mode to be picked again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
       { opencode: again && again.card, codex: cxWent && cxWent.users });
     f = await front(ocId);
     await f.click('.tk-ask-later');
@@ -187,7 +188,7 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const sent = await until(async () => { const r = await read(ocId); return r && r.users.some((u) => u.includes('Say: no card')) ? r : null; }, 20000);
     const still = await until(async () => { const r = await read(ocId); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!sent && !still, 'and its next message goes and asks nothing', { sent: !!sent, card: still && still.card });
+    check(!!sent && !still, 'and its next message is sent without a question', { sent: !!sent, card: still && still.card });
     await clear();
     await shot('tka4-answered', { features: ['token mode ask'], part: EDITOR,
       expect: 'An OpenCode conversation whose log holds the user\'s message "Say: no card". Nothing over the message box: no card asking which features run. No notification about tokens.' });

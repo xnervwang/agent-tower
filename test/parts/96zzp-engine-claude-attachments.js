@@ -87,7 +87,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a file mentioned from a folder other than the one the program runs in still gets its line, which the message does not show');
     const plain = C.contentOf('Look.', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' });
     eq([textOf(plain), plain.shown, plain.attachments], ['Look.\n\n@/w/a.js', 'Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
-      'a file the words do not name goes as before, its mention after the words, and shows as a card beside the words alone');
+      'a file the message does not mention is sent as an @ line after the text, and shown as a card beside it');
     eq(textOf(C.contentOf('Fix it (@a.js)', { files: [{ path: '/w/a.js', name: 'a.js' }] }, { cwd: '/w' })), 'Fix it (@a.js)\n\n@/w/a.js',
       'an @ right after a bracket is not one the program reads');
   }
@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const sel = C.contentOf('Why?', { files: [{ path: '/w/b.js', name: 'b.js', text: 'x = 1', startLine: 3, endLine: 4 }, { path: '/w/c.js', name: 'c.js', text: 'y', startLine: 7 }] });
     eq(sel.attachments, [{ kind: 'selection', name: 'b.js', path: '/w/b.js', startLine: 3, endLine: 4, text: '/w/b.js:3-4:\n```\nx = 1\n```' },
       { kind: 'selection', name: 'c.js', path: '/w/c.js', startLine: 7, endLine: 7, text: '/w/c.js:7:\n```\ny\n```' }],
-      'lines of a file the words do not name carry the lines they are, and the text that went for them after the words');
+      'lines of a file the words do not name carry which lines they are, and the text sent for them after the words');
   }
 
   /* ---------- live: what the program gets and what the page shows ---------- */
@@ -156,7 +156,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(shown.map((e) => [e.text, e.attachments || []]), [
       ['What is this?', [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: PNG }]],
       ['Why is @expenses/report.py slow?', []], ['What does @b.js#L3-4 do?', []], ['Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
-    ], 'a replayed image carries its media type and data as it did live, and a message shows without the line or the lines of a file its words mention, and a file they do not as a card');
+    ], 'a replayed image carries its media type and data as it did live; a message shows no added line for a file its words mention, or for lines of one, and shows a file they do not mention as a card');
     eq((await H.userMessagesOf(file)).map((m) => m.text), ['What is this?', 'Why is @expenses/report.py slow?', 'What does @b.js#L3-4 do?', 'Look.'],
       'the list of messages to go back to shows them so too');
   }
