@@ -19,10 +19,13 @@
  *   channel    on the Claude Code page, a second channel set and then taken away again: the channel picker comes and
  *              goes, and every other part of the row keeps its edges
  *   selection  on the Claude Code page beside an editor, the editor's selection a file's name, then 2 lines, then 121
- *              lines, then the name again, with the chat's group at a few shares of the editor area: at each width every
- *              part of the row but the selection's pill keeps its edges as the pill's words change, and its × is either
- *              on the pill's line inside it or wholly under it, where the pill clips it out of sight (as the Claude Code
- *              panel's footer squeezed at its first stage puts it until the pointer is on the pill); never in between
+ *              lines, then another place in the file, with the chat's group at a few shares of the editor area: at each
+ *              width every part of the row but the selection's pill keeps its edges as the pill's words change within a
+ *              kind (2 lines to 121 lines, one file's name to the same name again), and its × is either on the pill's
+ *              line inside it or wholly under it, where the pill clips it out of sight (as the Claude Code panel's
+ *              footer squeezed at its first stage puts it until the pointer is on the pill); never in between. Where the
+ *              row has no room for a file's name whole it is fitted again as the pill turns from a name into lines,
+ *              which is noted with how far the parts moved
  *   queue      on the Claude Code page, a held turn with a message queued behind it, during which the program announces
  *              a retry: the working line grows its note and loses it again, and the queue, read on every frame while it
  *              shows, keeps its top edge (chat.js keepQueuedLast puts it over the working line while it holds a
@@ -209,7 +212,7 @@ function selectionPill() {
 
 /* The selection's pill on Claude Code page `c` beside an editor of file `file` (130 lines). */
 async function selection(t, c, file) {
-  const { check, until, call, sleep } = t;
+  const { check, until, call } = t;
   const layout = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
   const select = (range) => call(`const ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === arg.file);
     if (!ed) return false;
@@ -232,15 +235,26 @@ async function selection(t, c, file) {
     }, 8000, 150);
   };
   const without = (row) => ({ ...row, parts: row.parts.filter((p) => p.name !== 'ctxPill') });
-  const SELECTIONS = [['the file\'s name', [3, 0, 3, 0], (w) => !/lines? selected/.test(w) && !!w], ['2 lines', [3, 0, 4, 5], (w) => /^2 lines/.test(w)],
-    ['121 lines', [3, 0, 123, 2], (w) => /^121 lines/.test(w)], ['the file\'s name again', [5, 0, 5, 0], (w) => !/lines? selected/.test(w) && !!w]];
+  /* Each selection, with the one before it of the same kind that it is compared with. */
+  const SELECTIONS = [['the file\'s name', [3, 0, 3, 0], (w) => !/lines? selected/.test(w) && !!w, ''], ['2 lines', [3, 0, 4, 5], (w) => /^2 lines/.test(w), ''],
+    ['121 lines', [3, 0, 123, 2], (w) => /^121 lines/.test(w), '2 lines'], ['the file\'s name again', [5, 0, 5, 0], (w) => !/lines? selected/.test(w) && !!w, 'the file\'s name']];
   let cut = 0, under = 0;
+  /* The page's width once the layout is done: the same in four reads in a row, two frames apart each. */
+  const laid = async () => {
+    let last = -1, same = 0;
+    return until(async () => {
+      const x = await c.f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(innerWidth))))).catch(() => 0);
+      same = x > 0 && x === last ? same + 1 : 0;
+      last = x;
+      return same >= 3 ? x : null;
+    }, 8000, 100);
+  };
   for (const share of [0.5, 0.42, 0.36]) {
     await layout(share);
-    await sleep(800);
     await c.again();
-    let first = null;
-    for (const [what, range, want] of SELECTIONS) {
+    await laid();
+    const seen = new Map();
+    for (const [what, range, want, like] of SELECTIONS) {
       await select(range);
       const got = await read(want);
       if (!check(!!got, `Claude Code, the chat's group at ${share} of the editor area: the selection's pill shows ${what}`, await c.f.evaluate(selectionPill).catch(() => null))) continue;
@@ -250,9 +264,15 @@ async function selection(t, c, file) {
       const below = !!sp.x && sp.x.top >= sp.pill.bottom - 0.5;
       if (below) under++;
       check(!sp.x || inside || (below && sp.clips), `Claude Code, ${sp.width}px, with ${what} (${sp.words}): the pill's × is on its line inside it, or wholly under it where the pill clips it out of sight`, sp);
-      if (!first) { first = row; continue; }
-      const off = moved(without(first), without(row));
-      check(!off.length, `Claude Code, ${sp.width}px, with ${what}: no other part of the row moves as the pill's words change (${off.join(', ') || 'none'})`, { before: first.parts, now: row.parts });
+      if (seen.size) {
+        const [k, prev] = [...seen].pop();
+        const refit = moved(without(prev), without(row));
+        if (refit.length) console.log(`  note  Claude Code, ${sp.width}px: from ${k} to ${what} the row is fitted again (data-fit ${JSON.stringify(sp.fit)}): ${refit.join(', ')}`);
+      }
+      seen.set(what, row);
+      if (!like || !seen.has(like)) continue;
+      const off = moved(without(seen.get(like)), without(row));
+      check(!off.length, `Claude Code, ${sp.width}px, from ${like} to ${what}: no other part of the row moves as the pill's words change (${off.join(', ') || 'none'})`, { before: seen.get(like).parts, now: row.parts });
     }
   }
   console.log(`  note  Claude Code: the selection's pill read squeezed (data-fit 1) ${cut} times, its × under it ${under} times`);

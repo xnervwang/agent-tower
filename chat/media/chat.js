@@ -2838,10 +2838,13 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
-     over the queue, where the Claude Code panel's new look has its spinner row. The line says nothing to a screen
+     over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
+     the queue holds a message, under the queue instead, as the panel draws its spinner row under its queued messages,
+     so that what the line grows (a retry's note under it) pushes nothing down. The line says nothing to a screen
      reader as it ticks, as it said nothing in the bottom bar. */
   function keepQueuedLast() {
-    if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);
+    const [a, b] = AGENT !== 'Codex' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
+    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);
   }
   statusEl.setAttribute('aria-live', 'off');
   keepQueuedLast();
@@ -11195,7 +11198,7 @@
     if (caps.queue) {
       const key = JSON.stringify([agentQueueNow, queueEditing]);
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
-      if (agentQueueNow) return;
+      if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedNow = h.queued || [];
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];

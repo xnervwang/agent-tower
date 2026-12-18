@@ -270,9 +270,20 @@ async function eachPage(t, d, name) {
   const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   const area = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR).catch(() => 0);
   /* Makes the page `want` pixels wide (0: the editor area's own width) by sizing its conversation's editor group beside
-     an empty one, reading the page's own width after each layout; the width it got, or 0. */
+     an empty one, reading the page's own width once each layout is done: the same width in four reads in a row, two
+     frames apart each. The width it got, or 0. */
   const widthTo = async (want) => {
-    const width = () => until(() => d.f().evaluate(() => (innerWidth > 0 ? innerWidth : null)).catch(() => null), 5000).then((x) => x || 0);
+    const width = async () => {
+      let last = -1, same = 0;
+      const w = await until(async () => {
+        const f = d.f();
+        const x = f ? await f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(innerWidth))))).catch(() => 0) : 0;
+        same = x > 0 && x === last ? same + 1 : 0;
+        last = x;
+        return same >= 3 ? x : null;
+      }, 8000, 100);
+      return w || 0;
+    };
     if (!want) {
       await single();
       await d.again();
@@ -282,7 +293,6 @@ async function eachPage(t, d, name) {
     let w = 0;
     for (let i = 0; i < 6; i++) {
       await layout(share);
-      await sleep(300);
       await d.again();
       w = await width();
       if (w && Math.abs(w - want) <= 2) break;
