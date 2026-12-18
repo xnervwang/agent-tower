@@ -288,13 +288,32 @@ function settled(state, { shown, unconfirmed }, what) {
 const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] || 'Set by a higher-priority configuration' : '');
 
 /*
+ * The row of `models` (the program's model list) for `model`, as Claude Code's panel finds the row of the model in use:
+ * Default's for '' or 'default', else the one of that value, of that value without its 1M context mark, or that
+ * resolves to either; undefined when none does.
+ */
+function modelRowOf(models, model) {
+  const list = Array.isArray(models) ? models.filter((x) => x && typeof x === 'object') : [];
+  const named = !model || model === 'default' ? 'default' : String(model);
+  const bare = named.replace(/\[1m\]$/i, '');
+  return list.find((x) => x.value === named) || list.find((x) => x.value === bare) || list.find((x) => x.resolvedModel === named || x.resolvedModel === bare);
+}
+
+/* Whether model row `row` runs auto mode, as Claude Code's panel reads it: a row that leaves supportsAutoMode out does
+   not. */
+const runsAuto = (row) => (row.supportsAutoMode ?? false) !== false;
+
+/*
  * What the answer to initialize `info` says of auto mode for a page's cards, with `effective` the settings get_settings
- * gave and `answered` true once the user answered the offer here:
+ * gave, `model` the model in use (modelRowOf()) and `answered` true once the user answered the offer here:
  *   { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available }
  * `nudge` is the mode the user is in when the program offers to make auto mode the default ('' when it does not, and
  * 'bypassLaunch' for its offer to use auto mode instead of bypassing permissions); `available` is 'available',
- * 'settings' (the settings turn auto mode off), 'model' (the model cannot run it) or 'unknown', and `unavailable` the
- * words Claude Code's mode menu shows for auto mode then (none while it is available or unknown).
+ * 'settings' (the settings turn auto mode off), 'model' (the model's row does not run it, runsAuto()) or 'unknown' (no
+ * answer yet, or no row for the model), and `unavailable` the words Claude Code's mode menu shows for auto mode then:
+ * none while it is available or unknown, none where no model's row says it runs auto mode, and none for the model while
+ * it is `provisional`, the one the settings name before the program has said which it runs, as Claude Code's panel
+ * holds auto mode unknown then.
  *
  * `bypassSwitch`, while the settings ask to start in Bypass permissions and the program started in another mode in its
  * place (bypass_auto_switch, switchedOf()), is what Claude Code's panel asks when Bypass permissions is chosen then
@@ -304,18 +323,18 @@ const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] 
  * answerBypassSwitch() (conversation.js), for `pauseDays` days or for as long as the settings ask for it. The panel's
  * offer to set auto mode up is not among them: it runs in a terminal.
  */
-function autoModeOf(info, { effective = null, model = '', answered = false, switchAnswered = false, mode = '' } = {}) {
+function autoModeOf(info, { effective = null, model = '', provisional = false, answered = false, switchAnswered = false, mode = '' } = {}) {
   const i = info && typeof info === 'object' ? info : {};
   const offer = i.bypass_auto_offer && typeof i.bypass_auto_offer === 'object' ? { isFree: i.bypass_auto_offer.is_free === true, asksReason: i.bypass_auto_offer.asks_reason === true } : null;
   const nudge = answered ? '' : offer ? 'bypassLaunch' : NUDGES.includes(i.auto_default_nudge) ? i.auto_default_nudge : '';
   const e = effective && typeof effective === 'object' ? effective : null;
   const off = e && ((e.permissions && e.permissions.disableAutoMode === 'disable') || e.disableAutoMode === 'disable');
   const models = Array.isArray(i.models) ? i.models : [];
-  const m = models.find((x) => x && (x.value === model || x.resolvedModel === model)) || models.find((x) => x && x.value === 'default');
-  const available = !info ? 'unknown' : off ? 'settings' : m && m.supportsAutoMode === false ? 'model' : m ? 'available' : 'unknown';
+  const m = modelRowOf(models, model);
+  const available = !info ? 'unknown' : off ? 'settings' : m && !runsAuto(m) ? 'model' : m ? 'available' : 'unknown';
   /* As Claude Code's mode menu says it, and only where some model can run auto mode. */
   const anyAuto = models.some((x) => x && x.supportsAutoMode === true);
-  const unavailable = !anyAuto ? '' : available === 'settings' ? 'Turned off in Claude Code settings' : available === 'model' ? 'Not available for the selected model' : '';
+  const unavailable = !anyAuto ? '' : available === 'settings' ? 'Turned off in Claude Code settings' : available === 'model' && !provisional ? 'Not available for the selected model' : '';
   const sw = switchAnswered ? null : switchedOf(i.bypass_auto_switch);
   const now = mode || (typeof i.current_permission_mode === 'string' ? i.current_permission_mode : '') || 'default';
   return {
@@ -743,6 +762,6 @@ function execRun(command, args, { cwd, env, timeout }) {
 }
 
 module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, sandboxDialogOf, sandboxEditsOf, sandboxEditOf, sandboxRefusal, sandboxShows, skillHandlesOf, skillLockOf, runEdit, readUntil, settled,
-  autoModeOf, writeDefaultMode, dialogOf, listPlugins, detailsOf, cutOf, sourceOf, pluginServersOf, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING,
+  autoModeOf, modelRowOf, runsAuto, writeDefaultMode, dialogOf, listPlugins, detailsOf, cutOf, sourceOf, pluginServersOf, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING,
   UNCONFIRMED, SKILL_LOCKS, REDACTED_URL, PROGRAM_DIALOG_KINDS, SWITCHED_LINE, switchedOf, switchChoices, switchedWords, modeWords, pausedOf, modelWords, mcpFormOf, formContentOf, linkOf,
   HELD_CHOICES, HELD_RESULTS, alwaysTargets, heldConfirmations, writeInboundAccept };
