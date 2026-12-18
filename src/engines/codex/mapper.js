@@ -34,6 +34,7 @@ const ERROR_KIND = {
   apiKeySpendLimitExceeded: 'throttled',
   projectSpendLimitExceeded: 'throttled',
   organizationSpendLimitExceeded: 'throttled',
+  gatewaySpendLimitExceeded: 'throttled',
   rateLimitExceeded: 'throttled',
   serverOverloaded: 'unavailable',
   flexUnavailable: 'unavailable',
@@ -60,6 +61,18 @@ function errorCode(info) {
   return '';
 }
 
+/* What a provider said, from an error message that is the body of its answer, as Codex passes on a status it does not
+   know: the `error.message` (or `message`) of a JSON body, after any words before it, as Codex's page shows it; any
+   other message as it is. */
+function saidOf(message) {
+  const m = /^([\s\S]*?)(\{[\s\S]*\})\s*$/.exec(message);
+  if (!m) return message;
+  let body;
+  try { body = JSON.parse(m[2]); } catch (_) { return message; }
+  const said = body && typeof body === 'object' ? (body.error && typeof body.error === 'object' ? body.error.message : body.message) : null;
+  return typeof said === 'string' && said.trim() ? `${m[1]}${said.trim()}` : message;
+}
+
 /* A turn stopped at the account's usage limit ends with Codex's page's own sentence, not Codex's message
    (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). */
 function errorOf(err) {
@@ -69,7 +82,7 @@ function errorOf(err) {
   const code = errorCode(err.codexErrorInfo);
   const kind = bio ? 'refused' : ERROR_KIND[code] || 'unavailable';
   if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
-  const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
+  const message = clip(saidOf(String(err.message || err)), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
   /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. A stop for
      biology, for cybersecurity or for an agent Codex could not confirm was following your instructions is told by the
      banner over the message box (approvals.js stopOf), and Codex's page draws no error row for it. */
@@ -260,7 +273,9 @@ function imageOf(c) {
  * words; and the words under "## My request:". filesHead(files, pastes, words) writes that head, `pastes` being
  * [{ path, label }]; mentionsOf() reads it back: { words, files: [{ name, path, startLine?, endLine?, pasted? }] }, a
  * paste named by its start, or null for a text that does not begin with one of the headings, which is then the user's
- * words as they are.
+ * words as they are. It reads the head Codex's own page and Codex Plus wrote as well: the words under the last
+ * "## My request for Codex:", and before the files a "# Context from my IDE setup:" section (the active file, its
+ * selection, the open tabs), which Codex's page leaves out of the message it draws, and so does this.
  */
 /* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
 const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
@@ -296,29 +311,37 @@ function filesHead(files, pastes = [], words = ' ') {
   }
   return `${head}\n${REQUEST_HEAD}\n`;
 }
+const IDE_HEAD = '# Context from my IDE setup:';
+/* The line that puts the user's words after a head: Agent Tower's, or the one Codex's own page and Codex Plus wrote. */
+const REQUEST_LINE = /^## My request(?: for Codex)?:[ \t]*$/gm;
+const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function mentionsOf(text) {
   const t = String(text || '');
   const top = t.replace(/^\n+/, '');
-  if (!top.startsWith(FILES_HEAD) && !top.startsWith(PASTES_HEAD)) return null;
-  const at = t.lastIndexOf(`\n${REQUEST_HEAD}\n`);
+  if (![FILES_HEAD, PASTES_HEAD, IDE_HEAD].some((h) => top.startsWith(h))) return null;
+  let at = -1, len = 0;
+  for (const m of t.matchAll(REQUEST_LINE)) { at = m.index; len = m[0].length; }
   if (at < 0) return null;
   const head = t.slice(0, at);
-  const split = head.indexOf(`\n${PASTES_HEAD}\n`);
-  const named = split < 0 ? head : head.slice(0, split);
-  const pasted = split < 0 ? '' : head.slice(split);
+  /* The lines of the head under heading `name`, up to the next heading of its level. */
+  const section = (name) => {
+    const i = head.search(new RegExp(`^${escaped(name)}[ \\t]*$`, 'm'));
+    if (i < 0) return '';
+    const rest = head.slice(i + name.length);
+    const next = rest.search(/^# /m);
+    return next < 0 ? rest : rest.slice(0, next);
+  };
   const files = [];
-  if (top.startsWith(FILES_HEAD)) {
-    for (const m of named.matchAll(/^## (.+?): (.+?)(?: \(lines? (\d+)(?:-(\d+))?\))?$/gm)) {
-      const from = m[3] ? Number(m[3]) : 0;
-      files.push({ name: m[1], path: m[2], ...(from ? { startLine: from, endLine: m[4] ? Number(m[4]) : from } : {}) });
-    }
+  for (const m of section(FILES_HEAD).matchAll(/^## (.+?): (.+?)(?: \(lines? (\d+)(?:-(\d+))?\))?$/gm)) {
+    const from = m[3] ? Number(m[3]) : 0;
+    files.push({ name: m[1], path: m[2], ...(from ? { startLine: from, endLine: m[4] ? Number(m[4]) : from } : {}) });
   }
-  for (const m of pasted.matchAll(/^## ("(?:[^"\\]|\\.)*"): (.+)$/gm)) {
+  for (const m of section(PASTES_HEAD).matchAll(/^## ("(?:[^"\\]|\\.)*"): (.+)$/gm)) {
     let name = '';
     try { name = JSON.parse(m[1]); } catch (_) { continue; }
     if (typeof name === 'string') files.push({ name, path: m[2], pasted: true });
   }
-  return { words: t.slice(at + REQUEST_HEAD.length + 2).replace(/\n$/, ''), files };
+  return { words: t.slice(at + len).replace(/^\n/, '').replace(/\n$/, ''), files };
 }
 /* The user's words of a first message, as Codex's own page titles a conversation it has no name for: what follows the
    last "## My request:" (or "## My request for Codex:"), trimmed, when the message has that heading (files, a
@@ -330,12 +353,16 @@ function requestOf(text) {
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
 /* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
-   them: a message another conversation sent (src/message-line.js), or one a supervisor passed on for the user
-   (src/supervisor-line.js). Any other message as it is. */
+   them: a message another conversation sent (src/message-line.js), one a supervisor passed on for the user
+   (src/supervisor-line.js), or a hand-off Agent Tower passed on to a supervisor (src/supervisors/relay.js handoffText),
+   whose words are what that conversation wrote, as the chat page draws it. Any other message as it is. */
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
+const HANDOFF_WROTE = /^\s*Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)) \([^)\s]+\), passed on by [^\n]*?What it wrote:\r?\n/;
 function wordsOf(text) {
   const t = String(text == null ? '' : text);
+  const handed = HANDOFF_WROTE.exec(t);
+  if (handed) return t.slice(handed[0].length);
   const peer = messageFrom(t.replace(/^\s+/, ''));
   return peer ? peer.body : supervisorLine.bodyOf(t);
 }
