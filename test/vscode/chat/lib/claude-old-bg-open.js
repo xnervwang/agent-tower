@@ -10,18 +10,18 @@
  *
  * O1. Old conversations of every kind are written into the window's Claude Code folder as Claude Code 2.1.351 keeps
  *     them: one that started a `claude --bg` session which finished days ago (its record's times as Claude Code writes
- *     them, ISO strings, and once as numbers of milliseconds), one whose session's record still says it works though
+ *     them, ISO strings, and once as numbers of milliseconds), one whose session record still says it is running though
  *     its process is long gone, one whose session waits for an answer (`needs`) with its process alive, one whose
  *     session finished half a minute ago, one that left a `nohup` command that ended long ago, and a plain one. Each is
- *     opened in a tab of its own, with the end notices on as the default token mode has them, with
- *     agentTower.chat.claude.detachedEndNotices off in that mode, and with it off in the Custom token mode, a fresh set
- *     of conversations each time. However long the tab stays open, its program is sent no message and its page gets no
- *     new message: opening a conversation starts no turn. What each one's program was sent, and whether one started, is
- *     written to <out>/old-bg-open/observed.json.
+ *     opened in a tab of its own three times, with a fresh set of conversations each time: in the default token mode
+ *     with its end notices on, in that mode with agentTower.chat.claude.detachedEndNotices off, and in the Custom token
+ *     mode with it off. However long the tab stays open, its program is sent no message and its page gets no new
+ *     message: opening a conversation starts no turn. What each conversation's program was sent, and whether a turn
+ *     started, is written to <out>/old-bg-open/observed.json.
  * O2. After a window reload the conversations of the first set are opened again: still no message.
  * O3. A conversation open in its tab starts a `claude --bg` session (the stand-in's turn t7-bg-ends) and the session
- *     then fails: the conversation is told once, in a notice of the engine's own that names the job. A minute later,
- *     after a window reload and after its tab is closed and opened again, it has still been told once.
+ *     then fails: the conversation gets one notice, the engine's own, naming the job. A minute later, after a window
+ *     reload and after its tab is closed and opened again, it still has just that one.
  * O4. With a conversation corpus (--corpus, test/vscode/lib/corpus.js), its two smallest conversations of the bg-job
  *     shape in the window's folder (a turn that started a `claude --bg` session, with the session's record) are opened
  *     too, and again after a window reload: their program is sent no message.
@@ -38,7 +38,7 @@ const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 /* The first words of every notice the engine sends a conversation (src/engines/claude/notices.js NOTICE_HEAD). */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const LIVE_ASK = '[turn:t7-bg-ends] Start a worker on the changelog and a background session on the docs.';
-/* Longer than the engine waits before it tells what ended (BATCH_QUIET_MS, 15 s) and reads a session's record again. */
+/* Longer than the engine waits before it reports what ended and reads a session's record again (BATCH_QUIET_MS, 15 s). */
 const SETTLE_MS = 40000;
 const DAY = 24 * 3600e3;
 const VERSION = '2.1.351';
@@ -49,7 +49,7 @@ const hex = (n, w) => n.toString(16).padStart(w, '0');
 
 /*
  * The kinds of old conversation, each with what its transcript started and its session's record, `at` being when the
- * conversation is opened. `live` gives the session a process of this machine.
+ * conversation is opened. `live` gives the session a running process on this machine.
  */
 const KINDS = Object.freeze([
   { kind: 'done-days-ago', launch: true,
@@ -115,7 +115,7 @@ function transcriptOf(k, { sessionId, job, cwd, at }) {
   return `${lines.join('\n')}\n`;
 }
 
-/* A process that only waits, standing for a session's process; its pid. */
+/* Starts a process that only waits, standing in for a session's process, and returns its pid. */
 function waiter() {
   const kid = cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { detached: true, stdio: 'ignore', windowsHide: true });
   kid.unref();
@@ -129,7 +129,7 @@ function readLog() {
   return { status: document.body.dataset.status || '', log: log ? log.textContent.replace(/\s+/g, ' ').trim() : '' };
 }
 
-/* The corpus's conversations of the bg-job shape that O4 opens: in the window's folder, the two smallest. */
+/* The conversations O4 opens: the two smallest of the corpus's bg-job conversations in the window's folder. */
 function corpusPicks(corpus, folder) {
   const corpusHome = require('../../lib/corpus');
   let convs = [];
@@ -170,7 +170,7 @@ async function run(t) {
   const observed = { sets: [], reopened: [], live: null };
   const keep = () => fs.writeFileSync(path.join(dir, 'observed.json'), `${JSON.stringify(observed, null, 2)}\n`);
   const project = path.join(claudeHome, 'projects', projectName(folder));
-  /* Opens conversation `id` in a tab of its own; whether its page came. */
+  /* Opens conversation `id` in a tab of its own and returns whether its page showed up. */
   const open = async (id) => {
     await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id).catch(() => false);
     const tab = await until(async () => ((await tabs()) || []).some((x) => x.id === id && x.active) || null, 30000, 200);
@@ -211,7 +211,7 @@ async function run(t) {
     const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, folder);
-    if (!check(!!trust && trust.trusted, 'old-bg-open: the workspace folder is trusted for Claude Code, as Claude Code records it', trust)) return;
+    if (!check(!!trust && trust.trusted, 'old-bg-open: Claude Code\'s records show the workspace folder as trusted', trust)) return;
 
     // O4. The corpus's bg-job conversations, opened, and opened again after a window reload.
     const picks = corpus ? corpusPicks(corpus, folder) : [];
@@ -289,7 +289,7 @@ async function run(t) {
     }
     keep();
 
-    // O3. A session started while the conversation is open ends: told once, and not again.
+    // O3. A session started while the conversation is open ends: one notice, and no second one later.
     await closeAll();
     const live = await kit.conversation(t, 'old-bg-live');
     if (!live) return;
@@ -302,7 +302,7 @@ async function run(t) {
       if (!check(!!idle, 'old-bg-open live: a turn starts a claude --bg session that runs on after it', await live.state().catch(() => null))) return;
       live.open(ENDS.fail);
       const first = await until(() => (told().length ? told() : null), 120000, 500);
-      check(!!first && first.length === 1, 'old-bg-open live: once the session it started while open has failed, the conversation is told in a notice of the engine\'s own that names the job',
+      check(!!first && first.length === 1, 'old-bg-open live: once the session it started while open has failed, the conversation gets one notice, the engine\'s own, naming the job',
         { told: told(), received: live.received() });
       await until(async () => { const s = await live.f.evaluate(readLog).catch(() => null); return s && s.status === 'idle' ? s : null; }, 120000, 500);
       await shot('claude-old-bg-open-02-told-once', { features: ['claude-old-bg-open'], part: kit.EDITOR,
@@ -319,12 +319,12 @@ async function run(t) {
       await open(live.id);
       await sleep(SETTLE_MS);
       const reopened = told().length;
-      /* The page found again, the one before the reload and the close being gone. */
+      /* Finds the page again: the one from before the reload and the close is gone. */
       await live.refind(30000);
       observed.live = { job: ENDS.session.job, first: first ? first.length : 0, later, reloaded, reopened };
       keep();
       check(later === 1 && reloaded === 1 && reopened === 1,
-        'old-bg-open live: a minute later, after a window reload and after its tab is closed and opened again, the conversation has still been told of the session once', observed.live);
+        'old-bg-open live: a minute later, after a window reload and after its tab is closed and opened again, the conversation still has only the one notice about the session', observed.live);
       await kit.clean(t, live, 'old-bg-open live');
     } finally {
       for (const p of pids) if (p > 0 && alive(p)) { try { process.kill(p); } catch (_) { /* gone */ } }

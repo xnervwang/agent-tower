@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-line-msgs]`, for the window test of
- * the messages that fold to one line (lib/claude-wake-line.js): it answers LINES.done, and writes into the transcript,
- * after its own records, the turns that messages nobody typed began, each answered with a line, as Claude Code keeps
- * them: a scheduled wake-up's long prompt and a short one, a CronCreate task's prompt that fired, another conversation's
- * message, a supervisor's notice another
- * conversation passed on, and an event from outside the conversation; the short wake-up's answer begins with a thought
- * with words. They show once the conversation is drawn again from its transcript.
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-line-msgs]`, used by the window test of
+ * the messages that fold to one line (lib/claude-wake-line.js). It answers LINES.done, then writes into the transcript,
+ * after its own records and as Claude Code keeps them, turns started by messages nobody typed, each answered with one
+ * line: a long and a short scheduled wake-up prompt, a CronCreate prompt that fired, a message from another
+ * conversation, a supervisor's notice passed on by another conversation, and an event from outside the conversation.
+ * The answer to the short wake-up begins with a thought that has text. These turns show up when the conversation is
+ * redrawn from its transcript.
  */
 const LINES = Object.freeze({
   done: 'Noted.',

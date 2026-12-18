@@ -20,9 +20,9 @@
  *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
  * Lengths within half a pixel; colours as the theme's tokens resolve on the card. Each width is laid out once the
- * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js); in a window
- * drawn at another scale, whose page's width moves a screen pixel at a time, a width within a screen pixel of the one
- * asked stands for it. The theme, the layout, the side bar and the tabs are put back, and the request is declined.
+ * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js). In a window
+ * drawn at another scale the page's width changes a screen pixel at a time, so any width within a screen pixel of the
+ * one asked counts as it. The theme, the layout, the side bar and the tabs are put back, and the request is declined.
  */
 const fs = require('fs');
 const path = require('path');
@@ -126,8 +126,8 @@ async function run(t) {
     if (sized.width !== px) console.log(`  note  claude card long lines: the page laid out ${sized.width}px wide of ${px} ${JSON.stringify(sized)}`);
     return sized.width;
   };
-  /* The width that stands for `px`, the page `got` wide: `got` itself in a window drawn at another scale when it is
-     within a screen pixel of `px`, else `px`. */
+  /* The width that counts as `px` when the page is `got` wide: `got` itself if the window is drawn at another scale
+     and `got` is within a screen pixel of `px`, else `px`. */
   const standsFor = (got, px) => (sized && sized.scaled && got > 0 && Math.abs(got - px) < sized.screen ? got : px);
   const within = () => (sized && sized.scaled ? ', or within a screen pixel of it' : '');
   /* The pointer off the card, over the top left of the log, once nothing on the card is under it. */

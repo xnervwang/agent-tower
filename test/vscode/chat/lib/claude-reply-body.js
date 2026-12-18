@@ -12,8 +12,8 @@
  *   links            in Monokai, whose editor ground is middling dark, a reply's link and the page's link colour lifted
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
- *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
- *                    words, one line high at every width, ending in an ellipsis where the log is too narrow for it;
+ *   time line        a reply's first word at its first paragraph's left edge, and its time line under its words, one
+ *                    line high at every width, ending in an ellipsis where the log is too narrow for it;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
  *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
@@ -199,14 +199,14 @@ async function run(t) {
       }
     }
 
-    // RB3. The time line: a line under the words, one line high on the wide page and on narrow ones.
+    // RB3. The time line sits under the words, one line high at every width.
     await wear('Default Dark Modern');
     let cut = null;
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
       check(near(x.firstX, 0) && x.under >= -4 && x.lines === 1,
-        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words`, x);
+        `with the log ${x.width}px wide the reply's first word starts its paragraph, and the time line under the words takes one line`, x);
       if (x.cut && !cut) cut = x;
     }
     check(!!cut, 'on a narrow log the time line ends in an ellipsis rather than wrap', cut);

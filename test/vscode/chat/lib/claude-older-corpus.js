@@ -11,7 +11,7 @@
  * under Show older messages; pressed once, the button brings older turns in above the line, and the row being read
  * stays in sight where the panel puts it (claude-older-pages.js olderPlace()). Of each size the one with the fewest
  * records after its last compaction is taken, so that what follows the compaction fits in the rows a page first
- * draws. A corpus with no compacted conversation of a size in the folder says so.
+ * draws. If the folder has no compacted corpus conversation of one of the two sizes, the step says so.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +30,7 @@ function shapeOf(file) {
   return { size: fs.statSync(file).size, boundaries, after: last < 0 ? lines.length : lines.length - 1 - last };
 }
 
-/* In the page: the log's rows in order, 'compaction' for a compaction's line and 'user' for a message of the user's. */
+/* In the page: the log's rows in order, 'compaction' for a compaction's line and 'user' for one of the user's messages. */
 function rowsIn() {
   const log = document.getElementById('log');
   return [...(log ? log.querySelectorAll('.msg.user, .compaction') : [])].map((n) => (n.classList.contains('compaction') ? 'compaction' : 'user'));
@@ -46,8 +46,8 @@ async function run(t) {
   const small = fewest(found.filter((c) => c.size <= FIVE));
   const big = fewest(found.filter((c) => c.size > FIVE));
   console.log(`  note  claude-older-pages on the corpus: ${found.length} compacted conversations in the folder, ${found.filter((c) => c.size > FIVE).length} over 5 MiB`);
-  /* Opens conversation `c` in a tab as the conversation of claude-older-pages.js was opened again, by the address of
-     that conversation's tab with `c`'s id in place of its own, and resolves with its frame once its log holds still. */
+  /* Opens conversation `c` in a tab the way claude-older-pages.js reopened its own conversation, by that tab's address
+     with `c`'s id in place of its own; resolves with the frame once its log holds still. */
   const open = async (c) => {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
     await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', tabUri.split(ownId).join(c.id)).catch(() => {});
@@ -66,7 +66,7 @@ async function run(t) {
       const rows = await f.evaluate(rowsIn);
       const lastLine = rows.lastIndexOf('compaction');
       check(lastLine > 0 && rows.slice(0, lastLine).includes('user'),
-        `the compacted corpus conversation of ${(small.size / (1 << 20)).toFixed(1)} MiB opens whole, with messages above its last compaction's line, as Claude Code's panel opens one`, { small, rows: rows.length, lastLine, head: rows.slice(0, 8) });
+        `the compacted corpus conversation of ${(small.size / (1 << 20)).toFixed(1)} MiB opens whole, with messages above its last compaction's line`, { small, rows: rows.length, lastLine, head: rows.slice(0, 8) });
       const between = await f.evaluate(afterLine);
       check(Array.isArray(between) && !between.length, 'its last compaction\'s line comes between two turns: no row of the turn before is drawn under it', between);
       await closeTab(small.id);
@@ -80,11 +80,11 @@ async function run(t) {
   if (!check(!!f, `a compacted corpus conversation of ${big.size} bytes opens`, big)) return;
   const opened = await f.evaluate(rowsIn);
   check(opened[0] === 'compaction' && opened.lastIndexOf('compaction') === 0 && opened.includes('user'),
-    `the compacted corpus conversation of ${(big.size / (1 << 20)).toFixed(1)} MiB opens from its last compaction: the log begins with that line and has messages under it`, { big, rows: opened.length, head: opened.slice(0, 8) });
+    `the compacted corpus conversation of ${(big.size / (1 << 20)).toFixed(1)} MiB opens at its last compaction: that line is the first row of the log, with messages under it`, { big, rows: opened.length, head: opened.slice(0, 8) });
   await f.evaluate(toTop);
   const top = await until(async () => { const v = await f.evaluate(placeOf); return v && v.scroll === 0 && v.line !== null && v.button !== null ? v : null; }, 15000, 300) || await f.evaluate(placeOf);
   check(!!top && /^Show older messages$/.test(top.label) && top.line > top.button, 'scrolled to its top, the large corpus conversation shows Show older messages above its last compaction\'s line', top);
-  check(await f.evaluate(pressOlder), 'Show older messages is pressed once in the large corpus conversation');
+  check(await f.evaluate(pressOlder), 'the large corpus conversation has a Show older messages button to press');
   const grown = await until(async () => { const r = await f.evaluate(rowsIn); return r.length > opened.length ? r : null; }, 60000, 500) || await f.evaluate(rowsIn);
   const at = grown.lastIndexOf('compaction');
   check(grown.length > opened.length && grown.slice(0, at).includes('user'), 'older turns come in above its last compaction\'s line', { before: opened.length, after: grown.length, lastLine: at });

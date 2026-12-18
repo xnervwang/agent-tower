@@ -8,11 +8,12 @@
  * (lib/t3-replies-common.js, with its transcript, the lifecycle profile stand-in-profiles/claude-midturn.js and the turn
  * of helper/stand-in-turns/claude-midturn.js), with agentTower.chat.runInBackground off so that a reload opens the
  * conversation again from its transcript. While the turn's second command runs, a message of yours and a supervisor's
- * notice are sent; they wait in the queue, and the program takes both up into the turn once that command's result is in,
- * as Claude Code does. Then each is in the log once, after the second command and before the third, the notice drawn as
- * a notice, and the queue is empty; with Focus view on both still show; and drawn again from the transcript after a
- * reload, the same. A background command's notice that comes between two turns, before your next message, leaves that
- * message's turn timed from the message. The settings go back as they were.
+ * notice are sent; they wait in the queue, and once that command's result is in the program adds both to the turn, as
+ * Claude Code does. Each then shows in the log once, after the second command and before the third, the notice drawn
+ * as a notice, and the queue is empty. With Focus view on both still show, and after a reload the page redrawn from
+ * the transcript shows the same. A background command's notice that comes between two turns, before your next
+ * message, does not move the start of that message's turn: its time still counts from the message. The settings go
+ * back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +29,7 @@ const NOTICE_WORDS = 'The notes for the upload client are drafted';
 const AGAIN = 'Fix the retry once more.';
 
 /* In the page: the log's rows that show, in order, each { k, text }: 'user', 'reply', 'tool', 'aside', 'notice', 'line'
-   (Focus view's), 'other'; the working line and the queue left out; and the words of the queue. */
+   (Focus view's), 'other', leaving out the working line and the queue; and the queued messages' text. */
 function readRows() {
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
@@ -104,14 +105,14 @@ async function steps(t, reloaded) {
     check(!!waiting, 'both wait in the queue while the turn runs', await read());
     await sleep(500);
 
-    // MT2. Taken up into the turn: each once, after the second command and before the third; the notice as a notice.
+    // MT2. Both are added to the turn: where each shows, and the notice drawn as a notice.
     fs.writeFileSync(path.join(gates, 'm1'), 'go');
     const idle = await c.ended(MID.done, 30000);
     check(!!idle, `the turn ends with "${MID.done}"`, await c.state().catch(() => null));
     const live = await when((r) => inPlace(placed(r, ASK)), 10000);
     const p = placed(live || await read(), ASK);
-    check(!!live, 'taken up, your message and the notice are each in the log once, after the second command and before the third, and the queue is empty', p);
-    check(!!live && p.mine[0] === 'user' && p.notices[0] !== 'user', 'your message is a message of yours and the notice is drawn as a notice, not as your message', p);
+    check(!!live, 'once added to the turn, your message and the notice each show once in the log, after the second command and before the third, and the queue is empty', p);
+    check(!!live && p.mine[0] === 'user' && p.notices[0] !== 'user', 'your message is drawn as yours and the notice as a notice, not as a message of yours', p);
     await shot('claude-midturn-messages-01-taken-up', { features: ['claude-midturn-messages'], part: common.EDITOR,
       expect: `A Claude Code page: the message "${ASK}", the rows of "${MID.first.command}" and "${MID.second.command}", then "${MINE}" as your message and the supervisor's notice as a notice line, then "${MID.third.command}" and the reply "${MID.done}". Not: either message missing, twice, or still in the queue under the log.` });
 
@@ -124,11 +125,11 @@ async function steps(t, reloaded) {
     const shape = async () => { const r = await read(); const rows = r ? r.rows : []; const at = rows.findIndex((x) => x.k === 'user' && x.text.includes(ASK));
       return at < 0 ? [] : rows.slice(at).map((x) => (x.text.includes(MINE) ? 'mine' : x.text.includes(NOTICE_WORDS) ? 'notice' : x.k)); };
     const runs = await until(async () => { const k = await shape(); return JSON.stringify(k.slice(0, 6)) === JSON.stringify(['user', 'line', 'mine', 'notice', 'line', 'reply']) ? k : null; }, 10000, 200);
-    check(!!runs, 'with Focus view on, the two commands before the messages fold into one line, the messages come after it, and the command after them into a line of its own before the reply', runs || await shape());
+    check(!!runs, 'with Focus view on, the two commands before the messages fold into one line, then come the messages, then the third command folded into its own line before the reply', runs || await shape());
     await toggle();
     await when((r) => !r.focus, 10000);
 
-    // MT4. A background command's notice between two turns, before the next message: that turn is timed from it.
+    // MT4. A background command's notice arrives between two turns; the next message's turn is timed from the message.
     await c.send('[turn:claude-focus-text] notice');
     await c.ended(FOCUS.started, 30000);
     const told = await until(async () => { const r = await read(); return r && r.rows.some((x) => /Watch the build/.test(x.text)) ? r : null; }, 15000, 200);
@@ -139,9 +140,9 @@ async function steps(t, reloaded) {
     const timed = await until(async () => { const r = await read(); if (!r) return null; const at = r.rows.findIndex((x) => x.k === 'user' && x.text.includes(AGAIN));
       const reply = at < 0 ? null : r.rows.slice(at).find((x) => x.k === 'reply' && x.text.includes(MID.done)); return reply ? reply : null; }, 15000, 200);
     const secs = timed ? Number((/\b\d{2}:\d{2}:\d{2}\s*(\d+)s/.exec(timed.text) || [])[1]) : NaN;
-    check(!!timed && Number.isFinite(secs) && secs < 6, 'the turn your message began after the notice is timed from your message, not from the notice six seconds before', timed);
+    check(!!timed && Number.isFinite(secs) && secs < 6, 'the turn of the message sent after the notice is timed from that message, not from the notice six seconds earlier', timed);
 
-    // MT5. Reloaded and drawn again from the transcript: the two messages in the same place.
+    // MT5. After a reload, redrawn from the transcript: the two messages in the same place.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {
@@ -152,7 +153,7 @@ async function steps(t, reloaded) {
     if (!check(!!f, 'after the window reloads the conversation\'s tab has its page again')) return c;
     const back = await when((r) => r.rows.some((x) => x.k === 'user' && x.text.includes(AGAIN)), 30000);
     const q = placed(back || await read(), ASK);
-    check(!!back && inPlace(q) && q.mine[0] === 'user' && q.notices[0] !== 'user', 'drawn again from the transcript, your message and the notice are each there once, in the same place, the notice as a notice', q);
+    check(!!back && inPlace(q) && q.mine[0] === 'user' && q.notices[0] !== 'user', 'redrawn from the transcript, your message and the notice each show once in the same place, the notice still drawn as a notice', q);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
   }

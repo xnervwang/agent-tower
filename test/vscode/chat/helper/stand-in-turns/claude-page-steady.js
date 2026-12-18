@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-page-steady]`, for the window test of
- * a Claude Code page that holds still sideways while a turn runs (lib/claude-page-steady.js). The turn starts and does
- * nothing until the step tells it what to do next: it does what each line the step adds to the file
- * CLAUDE_PAGE_STEADY names says, one line at a time, in order:
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-page-steady]`, used by the window test of
+ * a Claude Code page that does not shift sideways while a turn runs (lib/claude-page-steady.js). The turn starts and
+ * does nothing until the step tells it what to do next: it carries out the lines the step appends to the file named by
+ * CLAUDE_PAGE_STEADY, one at a time:
  *   stream <id> <n>   an answer whose words come in as n text deltas, DELTA_MS apart, then the answer whole
  *   retry <ms>        the program retries a model call in <ms> milliseconds, the provider overloaded (api_retry), which
  *                     the page's working line names with a note under it until the retry is under way
@@ -18,12 +18,11 @@
  */
 const fs = require('fs');
 
-/* How far apart an answer's words come, how often the file is read, and how long a turn waits for a line at most. */
+/* The gap between an answer's text deltas, how often the file is read, and the longest a turn waits for a line. */
 const DELTA_MS = 40;
 const LOOK_MS = 25;
 const LONGEST_MS = 5 * 60000;
 
-/* The one line of `line`, and the command of `call`. */
 const LINE = 'Reading the notes file first.';
 const COMMAND = 'cat notes.txt';
 
@@ -36,7 +35,7 @@ function play(ctx) {
   const lines = () => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let last = '';
-  /* The message `line` left open, for `call`: its id. */
+  /* The id of the message `line` left open, which `call` adds its tool call to. */
   let open = null;
   async function act(line) {
     const [what, a, b] = line.split(' ');

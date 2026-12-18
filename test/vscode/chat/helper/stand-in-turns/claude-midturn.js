@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-midturn]`, for the window test of the
- * messages that come while a turn runs (lib/claude-midturn-messages.js): the model runs MID.first, then MID.second,
- * and once that call's result is in takes up the messages that came meanwhile into the turn, as the program does; then
- * it runs MID.third and ends with MID.done. With `gate=<name>` in the message it waits for that gate of the step
- * (t7-bg-kit.js gate()) before the second call ends, so that the step can send its messages while the turn runs.
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-midturn]`, used by the window test of
+ * the messages that come while a turn runs (lib/claude-midturn-messages.js). The model runs MID.first and MID.second;
+ * once the second call's result is in, it takes the messages that arrived meanwhile into the turn, as Claude Code
+ * does, then runs MID.third and ends with MID.done. With `gate=<name>` in the message it waits for that gate of the
+ * step (t7-bg-kit.js gate()) before the second call ends, which gives the step time to send its messages.
  */
 const kit = require('./t7-bg-kit');
 

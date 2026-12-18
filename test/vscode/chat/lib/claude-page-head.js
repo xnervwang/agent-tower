@@ -8,17 +8,18 @@
  * (chat/src/ui/claude-page-head.js, chat/media/claude-page-head.js and .css). For test/vscode/chat/run.js on the
  * stand-in claude program, on a new conversation.
  *
- * In Dark 2026: the header is 35px high; its one button is Bookmarks, a 28px square 3px under its top with corners of
- * 6px, its mark a 16px square drawn in lines in its middle, ending 7px past the column's right edge, its hover
+ * In Dark 2026: the header is 35px high; its one button is Bookmarks, a 28px square with corners of 6px, 3px under the
+ * header's top and ending 7px past the column's right edge, with a 16px line icon centred in it and the hover
  * "Bookmarks"; there is no Session history or New session (the conversation list and the tab's title bar have those).
- * Under the pointer the button takes the ghost button's fill and the strong ink. Before the conversation has a title its "Untitled" button is
- * not drawn; under the pointer it shows "Untitled" and a pencil after it, 6px past the words, in the quiet ink. A click
- * opens a box named Session name holding "Untitled"; Escape leaves the title, a new title and Enter renames the
- * conversation, whose tab then takes the title, and the header shows it bold in the strong ink from the column's left
- * edge. Then the same in Light 2026 for a button under the pointer and the title. Last, a new OpenCode conversation on
- * the fake backend has the same header: "Untitled" not drawn at rest, with its pencil under the pointer, and a click and
- * Enter rename the conversation through OpenCode's own rename, its tab and its header taking the title. Colours are
- * compared as the page resolves the panel's tokens, lengths within half a pixel. The theme is put back as it was.
+ * Under the pointer the button takes the ghost button's fill and the strong ink. Before the conversation has a title
+ * its "Untitled" button is not drawn; under the pointer it shows "Untitled" and a pencil after it, 6px past the words,
+ * in the quiet ink. A click opens a box named Session name holding "Untitled"; Escape leaves the title, a new title
+ * and Enter renames the conversation, whose tab then takes the title, and the header shows it bold in the strong ink
+ * from the column's left edge. Then the same in Light 2026 for a button under the pointer and the title. Last, a new
+ * OpenCode conversation on the fake backend has the same header: "Untitled" not drawn at rest, with its pencil under
+ * the pointer, and a click and Enter rename the conversation through OpenCode's own rename, its tab and its header
+ * taking the title. Colours are compared as the page resolves the panel's tokens, lengths within half a pixel. The
+ * theme is put back as it was.
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');

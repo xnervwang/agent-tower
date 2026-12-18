@@ -134,8 +134,7 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
-    /* Whether the page has the focus, the editor group focused again where it has not, once more where VS Code kept the
-       focus on the webview's outer frame. */
+    /* Whether the page has the focus, focusing the editor group again, twice at most, while it does not. */
     const pageFocused = async () => {
       const has = () => f.evaluate(() => document.hasFocus()).catch(() => false);
       for (let i = 0; i < 3; i++) {
@@ -157,9 +156,8 @@ async function run(t) {
         check(s.shown && s.fill === s.wantFill && s.ink === s.wantInk && s.arrow === s.wantInk && s.fill !== s.manual,
           `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and its drawn arrow the mode's colour, as the panel's, not Manual's orange`, s);
       }
-      /* The keyboard can be on the mode's list only while the page has the focus: VS Code hands the focus to a webview in
-         two parts and now and then drops the second, leaving it on the webview's outer frame (lib/focus-back.js), so the
-         editor group is focused again until the page has it, twice at most. */
+      /* The keyboard can be on the mode's list only while the page has the focus. VS Code hands the focus to a webview
+         in two parts and now and then drops the second, leaving it on the webview's outer frame (lib/focus-back.js). */
       const focused = await pageFocused();
       check(focused, `(${name}) the page has the focus before the keyboard goes on the mode's list`, await f.evaluate(() => document.hasFocus()).catch(() => null));
       const ring = focused ? await f.evaluate(modeRing) : null;

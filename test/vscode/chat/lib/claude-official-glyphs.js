@@ -35,7 +35,7 @@ const NEAR = 0.5;
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
 const FOLDER = 'glyph-folder';
 const FILE = 'glyph-file.txt';
-/* The file written once the @ list has been read. */
+/* The file written after the @ list has been read. */
 const LATER = 'glyph-later.txt';
 /* The panel's icon table (webview/index.js of Claude Code 2.1.347), the parts each drawing must hold. */
 const OFFICIAL = Object.freeze({
@@ -191,9 +191,9 @@ async function look(t) {
       await page.keyboard.press('Escape');
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
-      /* The @ list: a folder's row and a file's row. The list an earlier step's @ list read may still be in use until
-         VS Code's file watcher reports the folder this step wrote, which it does a moment after the write: "@glyph" is
-         typed again (retyped), the list empty or not, until the rows show; typed once more when the list is closed. */
+      /* The @ list: a folder's row and a file's row. Until VS Code's file watcher reports the folder this step wrote, a
+         moment after the write, the @ list may still show what an earlier step read, so retyped() types "@glyph" again,
+         whether the list is open or closed, empty or not, until the rows show. */
       const retyped = (fn, ms) => until(async () => {
         const x = await c.f.evaluate(readFiles);
         if (x.open && fn(x)) return x;
@@ -215,15 +215,15 @@ async function look(t) {
             expect: `${name}. The list of files open over the message box for "@glyph": a row "${FOLDER}/" whose mark is a folder drawn in thin lines with a tab at its top left that slopes down to the body, and a row "${FILE}" with "${FOLDER}/" after it, whose mark is a page with its top right corner folded, both marks grey and the same size, in a column a little wider than the mark. No red error card.` });
         }
       }
-      /* With the list read, a file written outside VS Code, as an agent's own tools write one, is in it once VS Code's
-         file watcher reports it, and gone once deleted; each within 10 seconds, the list typed again meanwhile. */
+      /* A file written and then deleted outside VS Code, as an agent's own tools would, comes into the list and leaves
+         it within 10 seconds each time, "@glyph" retyped meanwhile. */
       if (list && tag === 'dark') {
         const later = path.join(folder, FOLDER, LATER);
         const names = (x) => x.rows.map((r) => r.name);
         await c.f.fill('#input', '');
         fs.writeFileSync(later, 'Written once the @ list was read.\n');
         const made = await retyped((x) => names(x).includes(LATER), 10000);
-        check(!!made, `${name}: a file written outside VS Code once the @ list was read, ${LATER}, is in the list for "@glyph" within 10 seconds`, await c.f.evaluate(readFiles));
+        check(!!made, `${name}: ${LATER}, written outside VS Code after the @ list was read, is in the list for "@glyph" within 10 seconds`, await c.f.evaluate(readFiles));
         fs.unlinkSync(later);
         await c.f.fill('#input', '');
         const gone = await retyped((x) => names(x).includes(FILE) && !names(x).includes(LATER), 10000);

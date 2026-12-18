@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-peer-colors]`, for the window test of
- * the colours of other conversations' senders (lib/claude-peer-colors.js): it answers PEERS.done and writes into the
- * transcript, after its own records, messages Agent Tower passed on from three other conversations, the first of them
- * twice, and one a supervisor sent, each answered with a line, as the turns they began are kept. They show once the
- * conversation is drawn again from its transcript. `[turn:claude-peer-colors] long` writes a long conversation
- * instead: the first two senders speak, then PEERS.filler short turns of the user's, then the third sender and the
- * first again, so that a page that draws only its latest turns first shows the last two and Show older messages brings
- * in the first two.
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-peer-colors]`, used by the window test
+ * of the colours of other conversations' senders (lib/claude-peer-colors.js). It answers PEERS.done, then writes into
+ * the transcript, after its own records and as Claude Code keeps such turns, messages Agent Tower passed on from three
+ * other conversations (two from the first of them) and one message a supervisor sent, each answered with one line.
+ * These turns show up when the conversation is redrawn from its transcript. `[turn:claude-peer-colors] long` writes a
+ * long conversation instead: the first two senders, then PEERS.filler short turns from the user, then the third sender
+ * and the first one again. On a page that first draws only its latest turns, the last two of these messages show, and
+ * Show older messages brings in the first two.
  */
 const path = require('path');
 const line = require(path.join(__dirname, '..', '..', '..', '..', '..', 'chat', 'src', 'shared', 'message-line.js'));

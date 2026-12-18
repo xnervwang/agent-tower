@@ -8,15 +8,15 @@
  * --at-page-mark, --at-page-fill, the main button's colours), for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js), in Default Dark Modern, Default Light Modern, Default High Contrast and Default High
  * Contrast Light. The context ring's arc and the page's mark of a running row are read off the page itself; a switch
- * that is on, the effort slider's fill, the sign-in page's first way in and busy mark and an MCP form's Send are read
- * off parts put in the page with the classes the page's scripts give them, so that every theme is read in one page:
+ * that is on, the effort slider's fill, the sign-in page's main button and its busy mark, and an MCP form's Send are
+ * read off copies added to the page with the classes the page's scripts give them, so that one page serves every theme:
  *
  *   switch, slider  #c35422 outside a high contrast theme (claude-look.css); the theme's colour for an active option in
  *                   one
  *   ring, running   in a high contrast theme the page's mark, #ff8a5b in a dark one and #c35422 in a light one
  *                   (claude-composer-footer.css, claude-running-rows.css)
- *   sign-in         its first way in #c35422 a shade darker in every theme, its white words at 4.5 to 1 or more; its busy
- *                   mark in a high contrast theme the page's mark (claude-signin.css)
+ *   sign-in         its main button #c35422 made a shade darker, in every theme, its white words at 4.5 to 1 or more; its
+ *                   busy mark in a high contrast theme the page's mark (claude-signin.css)
  *   MCP Send        the main button's colours: #c35422 with white words and edge outside a high contrast theme, the
  *                   theme's button colours in one; its words at 4.5 to 1 or more on its fill, at rest and under the
  *                   pointer (claude-mcp-form-card.css)
@@ -30,8 +30,8 @@ const THEMES = [['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Defau
 const DEEP = [195, 84, 34];
 const MARK = { dark: [255, 138, 91], light: DEEP, hc: [255, 138, 91], 'hc-light': DEEP };
 
-/* In the page, once every change of colour under way has finished: the parts above as painted, and the theme's colours
-   they fall back to, each [r, g, b, a]. */
+/* In the page, once any colour transition has finished: the parts above as painted, and the theme's colours they fall
+   back to, each [r, g, b, a]. */
 async function readColours() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const x = cv.getContext('2d', { willReadFrequently: true });
@@ -64,7 +64,7 @@ async function readColours() {
     slider: paint(s('.model-effort-steps > .effort-fill').backgroundColor),
     ring: ring ? paint(getComputedStyle(ring).stroke) : null,
     running: probe(document.body, 'color', 'var(--cc-working-mark)'),
-    /* Its words take the card's strong ink (signin-page.css). */
+    /* Its text is in the card's strong ink, --signin-ink-strong (signin-page.css). */
     signinMain: { bg: paint(main.backgroundColor), ink: probe(box.querySelector('.signin-method.main'), 'color', 'var(--signin-ink-strong)') },
     signinBusy: probe(box.querySelector('.signin-root'), 'color', 'var(--signin-working-mark)'),
     send: { bg: paint(send.backgroundColor), ink: paint(send.color), edge: paint(send.borderTopColor) },
@@ -78,7 +78,7 @@ const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 
 const contrast = (a, b) => { const [p, q] = [lum(a), lum(b)].sort((m, n) => n - m); return (p + 0.05) / (q + 0.05); };
 const same = (a, b, d = 2) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= d) && (a[3] === undefined || a[3] === 255);
 const rgb = (c) => (c ? `rgb(${c.slice(0, 3).join(', ')})${c[3] !== undefined && c[3] !== 255 ? ` a${c[3]}` : ''}` : 'none');
-/* A fill the words lie on, the page's colour under it where it is see-through. */
+/* The colour text sits on: the fill, or the page's colour where the fill is fully transparent. */
 const under = (fill, page) => (fill && fill[3] === 0 ? page : fill);
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -110,11 +110,11 @@ async function run(t) {
         check(same(r.running, MARK[kind]), `${at}: a running row's mark is the page's mark ${rgb(MARK[kind])} (${rgb(r.running)})`, { got: r.running, want: MARK[kind] });
         check(same(r.signinBusy, MARK[kind]), `${at}: the sign-in page's busy mark is the page's mark ${rgb(MARK[kind])} (${rgb(r.signinBusy)})`, { got: r.signinBusy, want: MARK[kind] });
       }
-      // The sign-in page's first way in.
+      // The sign-in page's main button.
       const card = DEEP.map((v) => Math.round(v * 0.92));
       const cardRatio = contrast(r.signinMain.ink, r.signinMain.bg);
       check(same(r.signinMain.bg, card) && same(r.signinMain.ink, [255, 255, 255]) && cardRatio >= 4.5,
-        `${at}: the sign-in page's first way in is #c35422 a shade darker, ${rgb(card)}, with white words at ${cardRatio.toFixed(2)} to 1`, r.signinMain);
+        `${at}: the sign-in page's main button is #c35422 made a shade darker, ${rgb(card)}, with white words at ${cardRatio.toFixed(2)} to 1`, r.signinMain);
       // An MCP form's Send, at rest.
       const sendFill = hc ? r.theme.button : DEEP;
       const sendInk = hc ? r.theme.buttonInk : [255, 255, 255];
@@ -124,7 +124,7 @@ async function run(t) {
       check(sendRatio >= 4.5, `${at}: its words are at ${sendRatio.toFixed(2)} to 1 on its fill`, { send: r.send, page: r.page });
       // Under the pointer.
       await c.f.hover('#cpc-send');
-      /* Read twice alike, past any change of colour the button eases into. */
+      /* Read until two reads agree, so that the button's change of colour has finished. */
       let last = null;
       const h = await until(async () => {
         const v = await c.f.evaluate(() => getComputedStyle(document.getElementById('cpc-send')).backgroundColor).catch(() => null);
@@ -141,7 +141,7 @@ async function run(t) {
       const look = { features: ['claude page colours'], part: c.EDITOR,
         expect: `A Claude Code chat tab in ${name} with a strip of parts near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
           + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white words; Send has the theme's button colours."
-            : 'The switch, the slider\'s fill and Send are the same deep orange, Send with white words; Sign in with Claude is that orange a shade darker with white words. None of them is blue.') };
+            : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white words. None of them is blue.') };
       if (kind === 'dark') await shot('claude-page-colors-01-dark', look);
       else if (kind === 'light') await shot('claude-page-colors-02-light', look);
       else if (kind === 'hc') await shot('claude-page-colors-03-hc', look);

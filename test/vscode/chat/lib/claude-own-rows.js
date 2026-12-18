@@ -4,24 +4,23 @@
 
 'use strict';
 /*
- * The rows Claude Code's panel draws in words of its own, on a Claude Code page drawn again from its transcript, for
- * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js, the turn of
- * helper/stand-in-turns/claude-own-rows.js), with agentTower.chat.runInBackground off so that a reload draws the
- * conversation from its transcript. What /cost printed is a box of its lines under the command, its columns lined up,
- * with no line of a reply's time over it; what /model set is the line across the log "Switched to" and the model's
- * name. A todo list's row is "Update todos" with "1 of 2 done" at its right; an MCP call's result in JSON lists its
- * fields, a name and a value a line; a wake-up whose result says when it comes is "Schedule wakeup", its reason and "10m
- * · until 09:13", one whose result does not shows its fields and that result; a recurring job is "Schedule", its prompt
- * and its schedule, a box of its result; a command auto mode refused says Blocked and "Auto mode:" before why. A
- * subagent started in the background says Stopped at the right of its row, after its title, and the line of its end
- * has the time its session ended, not the time the program told of it. With Focus view on, the figures of /cost, the
- * model's line and the todo list stay in view, and the line of the stopped command's run says what it tried. The
- * settings go back as they were.
+ * The rows Claude Code's panel gives its own labels, on a Claude Code page, for test/vscode/chat/run.js on the
+ * stand-in claude program (lib/t3-replies-common.js and the turn helper/stand-in-turns/claude-own-rows.js), with
+ * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. What /cost
+ * printed is a box of its lines under the command, its columns lined up, with no line of a reply's time over it; what
+ * /model set is the line across the log "Switched to" and the model's name. A todo list's row is "Update todos" with
+ * "1 of 2 done" at its right; an MCP call's result in JSON lists its fields, a name and a value a line; a wake-up
+ * whose result gives its time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not
+ * give it shows its fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its
+ * result; a command auto mode refused says Blocked and "Auto mode:" before why. A subagent started in the background
+ * says Stopped at the right of its row, after its title, and the line of its end has the time its session ended, not
+ * the time the program reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay
+ * in view, and the line of the stopped command's run says what it tried. The settings go back as they were.
  */
 const common = require('./t3-replies-common');
 const { LINES } = require('../helper/stand-in-turns/claude-own-rows');
 
-/* In the page: what the step checks of the rows drawn. */
+/* In the page: the parts of the drawn rows that the step checks. */
 function readRows() {
   const log = document.getElementById('log');
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
@@ -57,14 +56,14 @@ function readRows() {
   const folds = [...log.querySelectorAll('.focus-line')].filter(shown).map((r) => text(r.querySelector('.focus-words')));
   const replies = [...log.querySelectorAll('.msg.reply')].filter(shown).map((r) => text(r));
   const hooked = [...log.querySelectorAll('.notice.prompt-blocked')].filter(shown).map((r) => text(r));
-  /* Each table of records: its caption, its columns, its rows shown and the button under it. */
+  /* Each table of records with its caption, its columns, the rows it shows and the button under it. */
   const tables = [...log.querySelectorAll('.tool-out pre[data-records]')].filter(shown).map((p) => ({
     caption: text(p.querySelector('caption')), columns: [...p.querySelectorAll('thead th')].map(text),
     rows: [...p.querySelectorAll('tbody tr.rec-row')].filter(shown).map((r) => [...r.querySelectorAll('td')].map(text)),
     more: shown(p.querySelector('.rec-more')) ? text(p.querySelector('.rec-more')) : '', others: [...p.querySelectorAll('.rec-others .field')].filter(shown).map(text) }));
-  /* The id in a TaskStop's words, and whether its font is the code font. */
+  /* The task id in a TaskStop row's summary, with its font and the summary's, to tell whether it is in the code font. */
   const code = [...log.querySelectorAll('.tool-summary > .says-code')].filter(shown).map((n) => ({ text: text(n), font: getComputedStyle(n).fontFamily, body: getComputedStyle(n.parentElement).fontFamily }));
-  /* The figures lines of the turns that are only a command typed in a message. */
+  /* The figures rows that follow a /cost or /model typed as a message, before the next message. */
   const users = [...log.querySelectorAll('.msg.user')].filter(shown);
   const cmdFigures = users.filter((u) => /\/(cost|model)(?![a-z])/.test(text(u)) && !/\[turn:/.test(text(u))).map((u) => {
     let n = u.nextElementSibling; const seen = [];
@@ -104,7 +103,7 @@ async function steps(t, reloaded) {
   const when = (ok, ms = 20000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 200);
   const toggle = () => call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   try {
-    // TR1. The rows are written into the transcript; the conversation is drawn again from it.
+    // TR1. The stand-in writes the rows into the transcript, and a reload redraws the conversation from it.
     await c.send('[turn:claude-own-rows] Note it.');
     if (!check(!!(await c.ended(LINES.done, 30000)), `the stand-in answers "${LINES.done}"`, await c.state().catch(() => null))) return c;
     await reloaded();
@@ -119,10 +118,10 @@ async function steps(t, reloaded) {
     if (!check(!!r, 'the rows are drawn from the transcript', await read())) return c;
     const tool = (name, i = 0) => r.tools.filter((x) => x.tool === name)[i] || null;
 
-    // TR2. What /cost printed is a box of its lines, as printed; what /model set is the switch line.
+    // TR2. The output of /cost, and the switch line of /model.
     const cost = r.result.find((x) => x.text.includes('Total cost:'));
     check(!!cost && cost.text === LINES.cost && cost.mono && /pre/.test(cost.white) && !r.lines.some((x) => x.includes('Total cost')),
-      'what /cost printed is a box of its two lines as printed, in the code font, not a grey line', { cost, lines: r.lines });
+      'the output of /cost is a box of its two lines as printed, in the code font, not a grey line', { cost, lines: r.lines });
     check(r.switches.some((x) => /^Switched to \S/.test(x) && !x.includes('Set model to')) && !r.lines.some((x) => x.includes('Set model to')),
       'what /model set is the line across the log "Switched to" and the model', { switches: r.switches, lines: r.lines });
 
@@ -134,10 +133,10 @@ async function steps(t, reloaded) {
       'the MCP call\'s result in JSON lists its fields, a name and its value a line', mcp);
     const wake = tool('ScheduleWakeup', 0);
     check(!!wake && wake.name === 'Schedule wakeup' && wake.summary === LINES.wakeReason && wake.state === `10m · until ${LINES.wakeAt}`,
-      `a wake-up whose result says when it comes is "Schedule wakeup", its reason and "10m · until ${LINES.wakeAt}"`, wake);
+      `a wake-up whose result gives its time is "Schedule wakeup", its reason and "10m · until ${LINES.wakeAt}"`, wake);
     const wake2 = tool('ScheduleWakeup', 1);
     check(!!wake2 && wake2.name === 'Schedule wakeup' && wake2.open && JSON.stringify(wake2.inFields) === JSON.stringify([['delaySeconds', '600'], ['prompt', LINES.wakePrompt]])
-      && wake2.out === LINES.wakeOther, 'one whose result does not say shows its fields but the reason, and its result', wake2);
+      && wake2.out === LINES.wakeOther, 'a wake-up whose result does not give its time shows its fields except the reason, and its result', wake2);
     const cron = tool('CronCreate');
     check(!!cron && cron.name === 'Schedule' && cron.summary === LINES.cronPrompt && cron.state === LINES.cronWhen && cron.open && cron.outShown && !cron.inShown,
       'a recurring job is "Schedule", its prompt and its schedule, with its result under it', cron);
@@ -176,7 +175,7 @@ async function steps(t, reloaded) {
     const said = (r.replies.find((y) => y.includes(LINES.bgSaid)) || '');
     const saidAt = [...said.matchAll(/\b(\d\d):(\d\d)(?::\d\d)?\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
     check(!!end && (!times.length || !saidAt.length || Math.abs(times[0] - saidAt[0]) <= 1),
-      'the line of its end has the time its session ended, not the hour later the program told of it', { end, said });
+      'its end line has the time its session ended, not the time an hour later when the program reported it', { end, said });
     /* The log is scrolled to the /cost message, so that its pinned copy does not cover the box under it. */
     const scrollTo = (sel, words, block) => c.f.evaluate(({ sel: s, words: w, block: k }) => {
       const n = [...document.querySelectorAll(s)].find((x) => !w || x.textContent.includes(w));
@@ -193,9 +192,10 @@ async function steps(t, reloaded) {
     await scrollTo('#log .tool.tl[data-tool="Agent"]', '', 'center');
     await t.sleep(300);
     await shot('claude-own-rows-03-subagent', { features: ['claude-own-row-words'], part: common.EDITOR,
-      expect: 'The end of the same page: an "Agent Check save path" row with its Stopped pill at the right of the row, just before the transcript icon, and no grey bar between the title and the pill; under the reply a centred line "Background agent \\"Check save path\\" didn\'t finish before the previous session ended" whose time is that of the reply above it.' });
+      expect: 'The end of the same page: an "Agent Check save path" row with its Stopped pill at its right end, just before the transcript icon, and no grey bar between the title and the pill; under the reply a centred line "Background agent \\"Check save path\\" didn\'t finish before the previous session ended" whose time is that of the reply above it.' });
 
-    // TR5. Focus view on: the command's figures, the model line and the todo list stay; the stopped run says what it tried.
+    // TR5. Focus view on: the figures of /cost, the model line and the todo list stay in view; the stopped command's line
+    // says what it tried.
     await toggle();
     const fv = await when((x) => x.focus && x.folds.length > 0, 15000);
     check(!!fv && fv.result.some((x) => x.text === LINES.cost) && fv.switches.some((x) => /^Switched to /.test(x)),
@@ -203,9 +203,9 @@ async function steps(t, reloaded) {
     check(!!fv && fv.tools.some((x) => x.tool === 'TodoWrite' && x.shown), 'and so does the todo list', fv && fv.tools.filter((x) => x.tool === 'TodoWrite'));
     check(!!fv && fv.folds.some((x) => /^Tried to run a command\s·\sstopped$/.test(x)) && !fv.folds.some((x) => /^1 tool call\b/.test(x)),
       'the line of the stopped command\'s run says what it tried, "Tried to run a command · stopped"', fv && fv.folds);
-    check(!!fv && fv.folds.some((x) => /1\sblocked/.test(x)), 'the line of the run with the refused command counts it as blocked', fv && fv.folds);
-    check(!!fv && fv.folds.some((x) => /^Ran a command, used a tool\s·\s1 stopped$/.test(x)), 'the line of the run that stopped its background command counts it as stopped', fv && fv.folds);
-    check(!!fv && fv.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the line that a hook blocked the message stays in view', fv && fv.hooked);
+    check(!!fv && fv.folds.some((x) => /1\sblocked/.test(x)), 'the folded line of the run with the refused command counts it as blocked', fv && fv.folds);
+    check(!!fv && fv.folds.some((x) => /^Ran a command, used a tool\s·\s1 stopped$/.test(x)), 'the folded line of the run that stopped a background command ends in "1 stopped"', fv && fv.folds);
+    check(!!fv && fv.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the line saying a hook blocked the message stays in view', fv && fv.hooked);
     await toggle();
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
