@@ -214,8 +214,8 @@ const pin = require('./channel-pin');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* One folder reached by two paths (through a link to it or to a folder above it) holds the same program. The file's own
-   name is kept, since a program that does what it is named after (a toolbox's shims are links to one program) is
-   another one under another name. A value that is not an absolute path, or whose folder is not there, is taken as it
+   name is kept: one program can act by the name it is run under (a toolbox's shims are links to it), so another name
+   is another program. A value that is not an absolute path, or whose folder is not there, is taken as it
    is. */
 const realFile = (p) => {
   if (typeof p !== 'string' || !p || !path.isAbsolute(p)) return p;

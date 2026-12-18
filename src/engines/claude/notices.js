@@ -13,18 +13,19 @@
  * while a chat tab had the conversation is news, so that opening a conversation never starts a turn. Each follow() (a
  * tab took the conversation up) begins a stretch, from `followedAt`: an event made before it (a session's latest event
  * that follow.js hands a listener that comes later) or one with `found` set (a session found again in the transcript,
- * as the conversation is opened or its program starts) only says how the work is, and a change is news only from there
- * on. Any other session first heard of was launched while the tab has the conversation, and what it does next is news
- * from its first event. A session that ended is news only if its record's end time (`endedAt`) is within the stretch;
- * one whose process died has no end time, and is news if it was seen running within the stretch. What ends while no tab
- * has the conversation is never told, and neither is what was still waiting when the tab let it go. Nor is a session
- * the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program
- * none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on the way.
+ * as the conversation is opened or its program starts) only shows the work's present state, and a change is news only
+ * from there on. Any other session first heard of was launched while the tab has the conversation, and what it does
+ * next is news from its first event. A session that ended is news only if its record's end time (`endedAt`) is within
+ * the stretch; one whose process died has no end time, and is news if it was seen running within the stretch. What ends
+ * while no tab has the conversation is never told, and neither is what was still waiting when the tab let it go. Nor is
+ * a session the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command
+ * whose program none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started
+ * on the way.
  *
- * Each change is told once to a conversation, whichever window or process sees it: its key is first
- * claimed with a file of its own in TOLD_DIR of `toldDir` (the engine's folder for the machine, which every window
- * shares), made only if there is none (claim()). A window reloaded, a conversation opened again or one open in
- * two windows at once does not tell it again. Claims older than TOLD_KEEP_MS are removed as a follower first claims.
+ * Each change is told once to a conversation, whichever window or process sees it: its key is first claimed with a file
+ * of its own in TOLD_DIR of `toldDir` (the engine's folder for the machine, which every window shares), made only if
+ * there is none (claim()). A window reloaded, a conversation opened again or one open in two windows at once does not
+ * tell it again. Claims older than TOLD_KEEP_MS are removed when a follower makes its first claim.
  *
  * Changes that come close together are told in one notice: it goes once BATCH_QUIET_MS have passed since the latest, or
  * BATCH_MAX_MS since the first, and only while the conversation is idle and a chat tab has it; otherwise when its next
@@ -336,7 +337,6 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
   return {
     follow(c) {
       if (off) { try { off(); } catch (_) { /* gone */ } }
-      /* A new stretch, which drops the changes still waiting to be told (see the top of the file). */
       followedAt = now();
       if (ends.length) { log(`${ends.length} change(s) of the work ${(c && c.id) || 'a conversation'} left running are not told: no tab had the conversation when they happened`); ends = []; }
       conv = c;

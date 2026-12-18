@@ -176,7 +176,7 @@ const SLICE_MS = 15;
 const IMPORT_TRIES = 3;
 /* How old a reading of what the conversations left running may be before a list asks for another (leftOf). */
 const LEFT_ROW_MS = 60000;
-/* How long a `claude --bg` job whose record names no session yet is left before its record is read again. */
+/* How long before the record of a `claude --bg` job that names no session yet is read again. */
 const JOB_RECHECK_MS = 10 * 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
