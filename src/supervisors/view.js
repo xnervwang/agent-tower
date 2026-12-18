@@ -56,19 +56,20 @@ function agoOf(ms, at) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
-   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
-   conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row. One that has had no message yet (the session table's `empty`,
-   src/supervisors/window.js) is named New conversation instead, on its row and in the Supervisor box alike, as the
-   session list names it: its id is all either would show. Codex's untitled one is '(untitled)' (engine-source.js
-   UNTITLED), which counts as no title the same way. */
+   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
+   names a conversation with this title as one with no title, "this new conversation". On its row and in the Supervisor
+   box it is named as the session list names it: by the title the supervisors' table keeps for it if any, else by the
+   placeholder, and one with no title at all that has had no message yet (the session table's `empty`,
+   src/supervisors/window.js) New conversation too; only one with no title at all and some message is named by its id.
+   Codex's untitled one is '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
 const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
 const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
-/* What a listed conversation `c` is called on its row and in the Supervisor box: its title, else one the supervisors'
-   table keeps for it, else, for one with no message yet, New conversation; '' when none of these, and each place then
-   falls back to an id of its own. */
-const listedName = (svc, c) => titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : '');
+/* What a listed conversation `c` is called on its row and in the Supervisor box, as the session list calls it: its
+   title, else one the supervisors' table keeps for it, else its placeholder title, else, for one with no message yet,
+   New conversation; '' when none of these, and each place then falls back to an id of its own. */
+const listedName = (svc, c) => titled(c.title) || titled(svc.titleOf(c.key))
+  || (PLACEHOLDERS.has(plain(c.title)) ? plain(c.title) : '') || (c.empty === true ? PLACEHOLDER : '');
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
 /* What a managed conversation is doing. */
