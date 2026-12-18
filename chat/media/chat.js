@@ -77,9 +77,9 @@
  * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
  * sets, and the block it is still writing is coloured once it is closed or the turn ends. The paths a reply names, and
  * the file of a read, edit or write row, become links once the extension has checked that they are files. An edit's row
- * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view hides all but
- * your messages and the last reply of each turn; the message whose reply is being read stays pinned at the top of the
- * log.
+ * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view folds each run
+ * of tool calls into one line and keeps your messages and every reply; the message whose reply is being read stays
+ * pinned at the top of the log.
  *
  * A long conversation shows its latest turns first; the turns before them come as the reader scrolls up near the top
  * of the log, and go in above while the row being read stays where it is on the screen.
