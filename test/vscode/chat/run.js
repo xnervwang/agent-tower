@@ -5693,7 +5693,8 @@ async function main() {
      * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
      * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
      * after it look at those windows. corpus-history opens Session History in the sidebar of a VS Code with Codex's
-     * extension and searches it (lib/corpus-history.js). corpus-switch goes from the replaced extensions, installed from the marketplaces
+     * extension, on a copy of the corpus of its own without the record of its session lists, and searches it
+     * (lib/corpus-history.js). corpus-switch goes from the replaced extensions, installed from the marketplaces
      * at their last full releases with their data written by themselves, to Agent Tower, on a copy of the corpus of its
      * own (lib/corpus-switch.js), and corpus-closed-carry looks at what came over; corpus-switch-shells goes the same
      * way with the old extensions updated to their newest releases, the shells, before Agent Tower starts, and looks at

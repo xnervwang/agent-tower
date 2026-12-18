@@ -9,17 +9,23 @@
  * which Codex's own View all lists, and finds it by its name and by its first message.
  *
  * Such a conversation is the newest one of the corpus's conversations.jsonl with agent codex, shape subagent, kind user
- * and a title of its own (titleFrom custom) in the folder the window opens; the first of the corpus made with seed 1 is
- * two weeks old, so the session list has archived it on its own (agentTower.sessions.archiveAfterDays) and the history
- * has it under Archived sessions. A renamed Claude Code conversation of the folder is looked for by its first message
- * too, which the Claude Code engine gives beside its title (src/engines/contract.js listSessions `prompt`).
+ * and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation of the
+ * folder is looked for by its first message too, which the Claude Code engine gives beside its title
+ * (src/engines/contract.js listSessions `prompt`).
+ *
+ * The step has a copy of the corpus of its own, without Agent Tower's record of the folders' session lists
+ * (.agent-work-plan/session-list), as the first window of a project after installing has it: the list then archives on
+ * its own each conversation inactive for ARCHIVE_DAYS (agentTower.sessions.archiveAfterDays' default) and in no group,
+ * and the corpus's record would have put the conversation in a group. One the corpus made with seed 1 and --now at the
+ * run's day is two weeks old, so the history has it under Archived sessions.
  *
  * In a VS Code of its own with OpenAI's Codex extension, whose codex program Agent Tower lists Codex's conversations
  * with, and Codex for new conversations: a new conversation in the sidebar, then Session History; the history's rows
- * are read from Agent Tower's core (sessionHistory.snapshot()) until the conversation is among them, then from the box.
+ * are read from Agent Tower's core (sessionHistory.snapshot()) until the conversation is among them, archived when it
+ * is that old, then from the box.
  *
  * Passes when:
- *   - the history holds the Codex conversation, under its name;
+ *   - the history holds the Codex conversation, under its name, among the archived ones when it is that old;
  *   - with nothing typed the box lists it, among the rows or, when it is archived, under Archived sessions, folded at
  *     first and shown once the heading is clicked;
  *   - typing its name shows it; typing the first words of its first message shows it, when its row gives that message
@@ -29,10 +35,13 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { movedPath } = require('../../lib/corpus');
+const corpusHome = require('../../lib/corpus');
 
 /* How many words of a first message are typed. */
 const WORDS = 6;
+/* agentTower.sessions.archiveAfterDays' default, in ms, and how near it a conversation's age leaves its state open. */
+const ARCHIVE_MS = 14 * 86400e3;
+const NEAR_MS = 3600e3;
 
 /* The conversations the corpus lists (test/corpus/generate.js conversations.jsonl), or []. */
 function conversationsOf(dir) {
@@ -88,36 +97,51 @@ function readBox(frame) {
 async function run(t) {
   const { check, until, sleep, corpus, corpusDir } = t;
   if (!corpus) { t.note('corpus-history: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
-  const here = path.resolve(t.folder);
-  const all = conversationsOf(corpusDir).filter((c) => c && c.kind === 'user' && !c.archived && movedPath(corpus, c.folder) === here);
+  /* A copy of its own, without the record of the folders' lists. */
+  const home = path.join(t.root, 'home-history');
+  const copy = corpusHome.install(corpusDir, home);
+  fs.rmSync(path.join(home, '.agent-work-plan', 'session-list'), { recursive: true, force: true });
+  const here = path.resolve(copy.folders[0] || t.folder);
+  const all = conversationsOf(corpusDir).filter((c) => c && c.kind === 'user' && !c.archived && corpusHome.movedPath(copy, c.folder) === here);
   const newest = (list) => list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null;
   const cx = newest(all.filter((c) => c.agent === 'codex' && c.shape === 'subagent' && c.titleFrom === 'custom'));
   const cc = newest(all.filter((c) => c.agent === 'claude' && c.titleFrom === 'custom' && c.shape !== 'empty'));
   if (!cx) { t.note('corpus-history: the corpus has no renamed Codex conversation with a sub-agent in the window\'s folder; not run'); return; }
-  const cxFirst = firstMessage(path.join(corpus.home, cx.file), 'codex');
-  const ccFirst = cc ? firstMessage(claudeFile(corpus.home, cc.id), 'claude') : '';
+  const cxFirst = firstMessage(path.join(home, cx.file), 'codex');
+  const ccFirst = cc ? firstMessage(claudeFile(home, cc.id), 'claude') : '';
+  /* Whether the list archives it on its own, by its age now; null when that is too near to tell. */
+  const age = Date.now() - (cx.updatedAt || 0);
+  const old = Math.abs(age - ARCHIVE_MS) < NEAR_MS ? null : age > ARCHIVE_MS;
   const words = (s) => s.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, WORDS).join(' ');
-  const out = { codex: { id: cx.id, title: cx.title, first: cxFirst }, claude: cc ? { id: cc.id, title: cc.title, first: ccFirst } : null, steps: [] };
+  const out = { codex: { id: cx.id, title: cx.title, first: cxFirst, ageDays: age / 86400e3, old }, claude: cc ? { id: cc.id, title: cc.title, first: ccFirst } : null, steps: [] };
   const done = () => fs.writeFileSync(path.join(t.out, 'corpus-history.json'), JSON.stringify(out, null, 2));
 
   let w = null;
   try {
-    w = await t.instance('history', { settings: { 'agentTower.chat.engine': 'codex' }, install: ['openai.chatgpt'] });
+    const homes = corpusHome.envOf(home);
+    const extra = { ...homes.set };
+    for (const k of homes.unset) extra[k] = undefined;
+    w = await t.instance('history', { home, folder: here, extra, settings: { 'agentTower.chat.engine': 'codex' }, install: ['openai.chatgpt'] });
   } catch (e) {
     check(false, 'corpus-history: a VS Code with OpenAI\'s Codex extension opens on the corpus home', String(e && e.message));
     done();
     return;
   }
   try {
-    /* The history as Agent Tower's core has it, until the Codex conversation is in it: listing the corpus takes a while. */
+    /* The history as Agent Tower's core has it, until the Codex conversation is in it, among the archived ones when it is
+       that old: listing the corpus takes a while, and the list archives once it has listed every source. */
     const snap = () => w.ext('const h = ex.agentTower.sessionHistory.snapshot(); return h && { rows: h.rows.map((r) => ({ id: r.id, title: r.title, prompt: r.prompt || "" })),'
       + ' archived: (h.archived || []).map((r) => ({ id: r.id, title: r.title, prompt: r.prompt || "" })) };').catch(() => null);
     const find = (h, id) => (h ? h.rows.find((r) => r.id === id) || (h.archived || []).map((r) => Object.assign({ archived: true }, r)).find((r) => r.id === id) || null : null);
-    const listed = await until(async () => find(await snap(), cx.id), 120000, 1000);
+    const listed = await until(async () => { const r = find(await snap(), cx.id); return r && (old !== true || r.archived) ? r : null; }, 120000, 1000)
+      || find(await snap(), cx.id);
     const ccRow = cc ? await until(async () => find(await snap(), cc.id), 30000, 1000) : null;
     out.codexRow = listed;
     out.claudeRow = ccRow;
     check(!!listed && listed.title === cx.title, `corpus-history: the history holds the renamed Codex conversation with a sub-agent, "${cx.title}", under its name`, listed || { id: cx.id });
+    if (old !== null) {
+      check(!!listed && !!listed.archived === old, `corpus-history: ${old ? 'among the archived ones, as the list archived it on its own' : 'not among the archived ones'} (${(age / 86400e3).toFixed(1)} days since its last message)`, listed || { id: cx.id });
+    } else t.note(`corpus-history: "${cx.title}" is ${(age / 86400e3).toFixed(2)} days old, too near ${ARCHIVE_MS / 86400e3} to say whether the list has archived it`);
     if (!listed) return;
 
     /* A new Codex conversation in the sidebar, then Session History over it, as a user does. */
