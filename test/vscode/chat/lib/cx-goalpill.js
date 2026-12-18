@@ -14,8 +14,8 @@
  * no part moves aside as it comes and goes; in the narrow box (262 to 393) the model's name has a line of
  * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
  * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
- * context ring has gone up to that line too, the pill has a line of its own under the buttons, at its right end
- * (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's; on
+ * context ring has gone up to that line too, the pill has a line of its own over the model's line, at its right end, the
+ * buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's; on
  * the line under a wider row the ring ends it, its right edge level with the send button's.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
@@ -132,13 +132,15 @@ function placed(m) {
       && under.slice(-2).join(' ') === 'background ring' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
   }
   /* In the narrow box the model's name is on a line over the buttons, and + and / are on the send button's line. Where
-     the model's line has room, the pill is last on it and the row has two lines; otherwise the pill is alone under the
-     buttons. */
+     the model's line has room, the pill is last on it and the row has two lines; otherwise the pill is alone on a line
+     over the model's, and the send button's line is the last. */
   if (UP_AT(m.w)) {
     const top = m.lines[0] || [];
     return m.lines.length === 2 && top.includes('model') && top[top.length - 1] === 'background' && at('send') === 1 && at('attach') === 1 && atEnd;
   }
-  return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
+  const first = m.lines[0] || [];
+  return first.length === 1 && first[0] === 'background' && at('model') > 0 && at('model') < at('send') && at('send') === at('attach')
+    && last.includes('send') && atEnd;
 }
 /* In the narrow box the pill's right edge within 3px of the send button's: the pill's round end a couple of pixels in
    from the button's corner still reads as level. On the line under a wider row the ring ends the line, level so. */
@@ -209,7 +211,7 @@ async function run(t) {
         const m = (await until(async () => { const x = await chat.evaluate(measure, w); return placed(x) && wordsAsOfficial(x) ? x : null; }, 3000))
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
-          : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line under them, at the right end',
+          : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
           line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);

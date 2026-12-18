@@ -18,7 +18,8 @@
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
  *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
  *     only where that line still has no room for them.
- *   - Only in the narrow box does the pill get a line of its own under the buttons.
+ *   - Only in the narrow box does the pill get a line of its own, over the model's line, so that the buttons' line
+ *     stays at the box's foot as it comes and goes.
  *
  * The window steps cx-tl-plan and cx-goalpill check the same row in a running window.
  */
@@ -164,12 +165,12 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   assert.ok(rowOf(240) < giveWay, `240 pixels wide they give way (${rowOf(240)}px row)`);
 });
 
-test('codex-chrome.css: the agent map\'s pill on a line of its own under the buttons only in the narrow box', () => {
+test('codex-chrome.css: the agent map\'s pill on a line of its own over the model\'s line only in the narrow box', () => {
   const pill = 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)';
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
-  assert.deepEqual(['right', 'bottom'].map((p) => value(rule(narrow, pill), p)), ['5px', '5px'], 'at the right end of a line under it');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px', 'that line under the buttons');
+  assert.deepEqual(['right', 'top'].map((p) => value(rule(narrow, pill), p)), ['5px', '2px'], 'at the right end of a line at the top of the row');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px', 'that line over the model\'s, the buttons\' line staying at the foot');
   assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
   assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), null);
 });

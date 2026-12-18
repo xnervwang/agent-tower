@@ -2628,6 +2628,11 @@
         modelPillState($('model'), 'loading');
         retries.again();
       }, true);
+      /* The page's first frame draws the pill as it is while the models load, rather than the words the page is
+         written with ("Loading models…"), which would show for a frame, a little narrower, before the first paint
+         turned them into the loading bar: the pill would widen and then narrow to the model's name. A pill chat.js
+         has drawn already (its .model-name) is left as it is. */
+      if (!$('model').querySelector('.model-name')) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
