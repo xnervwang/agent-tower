@@ -171,8 +171,8 @@ async function run(t) {
       ids.push(c.id);
       await stopped('OpenCode', c.f, () => c.play([{ type: 'userMessage', text: 'Wait until stopped.' }, { wait: 60000 }]));
       await keys('OpenCode', 'opencode', c.f, () => shot('page-focus-keys-01-opencode-side', { features: ['page-focus-keys'], settle: 300,
-        expect: 'The VS Code window: an OpenCode chat tab on the left of the editor area, page-focus-keys.txt open in an editor on its right, and the secondary side bar Agent Tower Chat showing an OpenCode conversation\'s empty page. The side bar\'s message box has the keyboard: its edge lit and the caret in it.',
-        avoid: 'No cursor in the text editor; the chat tab\'s message box not lit.' }));
+        expect: 'The VS Code window: an OpenCode chat tab on the left of the editor area, page-focus-keys.txt open in an editor on its right, and the secondary side bar Agent Tower Chat showing an OpenCode conversation\'s empty page. The side bar\'s message box has the keyboard: its edge lit, brighter than the chat tab\'s box, and the caret in it.',
+        avoid: 'The chat tab\'s message box lit as brightly as the side bar\'s, as if it had the keyboard; a caret in the text editor.' }));
       await c.close();
     }
 
@@ -188,7 +188,7 @@ async function run(t) {
       await stopped('Codex', xf, async () => { await xf.fill('#input', 'wait'); await xf.press('#input', 'Enter'); });
       await keys('Codex', 'codex', xf, () => shot('page-focus-keys-02-codex-side', { features: ['page-focus-keys'], settle: 300,
         expect: 'The VS Code window: a Codex chat tab on the left of the editor area with the message "wait" and its stopped turn, page-focus-keys.txt open in an editor on its right, and the secondary side bar Agent Tower Chat showing a new Codex conversation\'s page. The side bar\'s message box has the keyboard: its edge lit in Codex\'s green and the caret in it.',
-        avoid: 'No cursor in the text editor; the chat tab\'s message box not lit.' }));
+        avoid: 'The chat tab\'s message box lit as brightly as the side bar\'s, as if it had the keyboard; a caret in the text editor.' }));
     }
   } finally {
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
