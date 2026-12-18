@@ -24,6 +24,7 @@
  *                              the pick before a second page asks for its mode
  *   modeBack(f, was, until)    on frame `f` of any chat page, picks `was` again after autoFirst() picked Auto, so that
  *                              the mode used last is restored
+ *   autoShown                  in the page: whether it is in Auto with the auto mode line docked on top of its message box
  *
  * `call` is run.js's: it runs its code in the extension host, `arg` its second argument; `until` is run.js's too.
  */
@@ -86,9 +87,10 @@ function modeNow() {
   const s = document.getElementById('mode');
   return s ? s.value : '';
 }
-/* In the page: whether Auto is picked and the auto mode line shows at the top of the message box. */
+/* In the page: whether the page is in Auto with the auto mode line docked on top of its message box, which the page
+   puts just before the box, outside it (chat.js form.before). */
 function autoShown() {
-  return (document.getElementById('mode') || {}).value === 'auto' && !!document.querySelector('#composer > .cl-mode-line');
+  return (document.getElementById('mode') || {}).value === 'auto' && !!document.querySelector('.cl-mode-line:has(~ #composer)');
 }
 
 async function autoFirst(f, until) {
@@ -105,4 +107,4 @@ async function modeBack(f, was, until) {
   await until(async () => ((await f.evaluate(modeNow).catch(() => '')) === was) || null, 10000, 200);
 }
 
-module.exports = { keepFile, keepPage, closedKinds, autoFirst, modeBack, READ, PUT };
+module.exports = { keepFile, keepPage, closedKinds, autoFirst, modeBack, autoShown, READ, PUT };

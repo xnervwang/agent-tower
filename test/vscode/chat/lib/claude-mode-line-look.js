@@ -165,7 +165,7 @@ async function look(t) {
   const modeWas = await until(async () => (await modeOf(first.f)) || null, 30000, 200) || '';
   if (modeWas && modeWas !== 'auto') {
     await first.f.selectOption('#mode', 'auto');
-    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 200);
+    const picked = await until(async () => (await first.f.evaluate(LC.autoShown)) || null, 15000, 200);
     if (!check(!!picked, `Auto picked on a first page, the mode used last being ${modeWas}, its line shows, for the conversation looked at to start in it`, await modeOf(first.f))) {
       await first.close();
       await putBack();
