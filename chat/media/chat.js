@@ -9654,6 +9654,20 @@
      typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
      every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
      screen reader is in use, as the panel reads it out as typed then. */
+  /* Your messages drawn before the page knew the agent's commands, as in a conversation opened again in a new tab: each
+     whose words start with one of them now has its name in the command font, as one drawn after they came has. */
+  function nameSentCommands() {
+    if (AGENT === 'Codex') return;
+    const again = [];
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (!it || it.kind !== 'user' || it.supervisor || !e.body || typeof it.text !== 'string' || !it.text.startsWith('/')) continue;
+      if (e.body.querySelector(':scope > .sent-cmd') || !X.sentCommandName(it.text, [commands, hostCommands], it.command === true)) continue;
+      e.body.replaceChildren(...userWords(it.text, true, it.command === true));
+      again.push(e);
+    }
+    if (again.length) paintFolds(again);
+  }
   function userWords(text, shaped = true, recorded = false) {
     const s = String(text || '');
     /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it, one the
@@ -16904,6 +16918,7 @@
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       programVersion = typeof m.version === 'string' ? m.version : '';
+      nameSentCommands();
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
       if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
