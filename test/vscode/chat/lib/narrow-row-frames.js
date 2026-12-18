@@ -4,22 +4,22 @@
 
 'use strict';
 /*
- * The row under a narrow message box (400 pixels or less, chat/media/composer-fit.js) is drawn fitted on the first
- * frame that shows a change, for test/vscode/chat/run.js, on each agent's page, in Dark 2026 and in Light 2026. The page
- * is read on every frame (lib/frame-rows.js) while its tab is made 393, 300, 262, 346 and again 393 pixels wide by
- * sizing its editor group beside an empty one, as dragging the sash between them does, and while a sub-agent's row comes
- * into the log, which shows the sub-agent filter in the row while the page draws in an animation frame. While the page
- * keeps a width and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many, the
- * send button off its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the row
- * in the resize event's frame and in the microtask after its parts change, where it fitted them on the frame after.
+ * The row under a narrow message box (400 pixels or less, chat/media/composer-fit.js) is already fitted on the first
+ * frame that shows a change, for test/vscode/chat/run.js, in the Dark 2026 and Light 2026 themes. The page is read on
+ * every frame (lib/frame-rows.js) while its tab is made 393, 300, 262, 346 and again 393 pixels wide by sizing its
+ * editor group beside an empty one (as dragging the sash between them does), and while a sub-agent's row comes into the
+ * log, which adds the sub-agent filter to the row as the page draws in an animation frame. While the page keeps a width
+ * and the filter stays as it is, the row keeps its shape: on no frame does it have a line too many, the send button off
+ * its line, a part cut short or other steps, to change on the next frame. composer-fit.js fits the row in the resize
+ * event's frame and in the microtask after its parts change.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
  *   Claude     a new conversation on the stand-in claude program (lib/t7-bg-kit.js)
  *   OpenCode   a new conversation on the fake backend
  *
- * The sub-agent's row is posted to the page as the host posts an update. The layout, the theme and the Codex channels
- * go back as they were, and each tab closes.
+ * The test posts the sub-agent's row to the page the way the host posts an update. The layout, the theme and the Codex
+ * channels go back as they were, and each tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -33,7 +33,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const STEADY = path.join(__dirname, 'cx-composer-steady.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Narrow row stand-in';
-/* The words a message starts with for the stand-in to play its turn a line at a time (cx-composer-steady.js handle()). */
+/* The prefix that makes the stand-in play a message's turn one line at a time (cx-composer-steady.js handle()). */
 const WORD = 'Hold steady';
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light']]);
 /* The page's widths, each inside the narrow box, the first and last the same. */
@@ -41,7 +41,7 @@ const WIDTHS = Object.freeze([393, 300, 262, 346, 393]);
 /* The frames read at each width and after the sub-agent's row comes. */
 const FRAMES = 40;
 
-/* A sub-agent's call row of an `engine`'s conversation, as the host sends it in an update, its id `id`. */
+/* The update the host sends for a sub-agent call row with id `id` in an `engine` conversation. */
 function agentRow(engine, id) {
   const now = Date.now();
   const s = vm.reduceAll([
@@ -92,7 +92,7 @@ const closeChat = (call) => call(`const tab = vscode.window.tabGroups.activeTabG
   if (tab && tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "agentTower.chat.chat") await vscode.window.tabGroups.close(tab);
   return true;`).catch(() => false);
 
-/* A new page of `agent`'s: { f: its frame, refind(), close() }, or null once a check said why there is none. */
+/* A new page of `agent`'s: { f: its frame, refind(), close() }, or null after a failed check that says why. */
 async function open(t, agent, look, setting) {
   const { page, call, check, until, sleep, frameWith } = t;
   if (agent === 'Claude Code') {
@@ -130,7 +130,8 @@ async function open(t, agent, look, setting) {
   return { f, refind: find, close };
 }
 
-/* Reads the page while it is made each width of WIDTHS and a sub-agent's row comes, and checks the row's shape. */
+/* Reads the page while its tab is set to each width in WIDTHS and a sub-agent's row comes, and checks the row's shape.
+   */
 async function watch(t, o) {
   const { call, check, shot, until, sleep } = t;
   const who = `${o.agent}, ${o.theme}`;
@@ -142,7 +143,7 @@ async function watch(t, o) {
     let last = 0;
     return await until(async () => { const v = await widthNow(); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
   };
-  /* The page as wide as `want`, the editor group sized to the share that makes it so, found in at most five tries. */
+  /* Sizes the editor group until the page is `want` wide, in at most five tries. */
   const widthTo = async (want) => {
     let share = o.all > 0 ? Math.min(0.85, Math.max(0.1, want / o.all)) : 0.3;
     let w = 0;
@@ -167,19 +168,19 @@ async function watch(t, o) {
     widths.push(w);
     read = read && w > 0 && (await frames(FRAMES));
   }
-  check(read && widths.every((w) => w > 0 && w <= 400), `${who}: the page goes through ${WIDTHS.slice(1).join(', ')} pixels, each a narrow box, read all along`, widths);
+  check(read && widths.every((w) => w > 0 && w <= 400), `${who}: the page goes through ${WIDTHS.slice(1).join(', ')} pixels, all of them 400 or less, and is read on every frame`, widths);
   await f.evaluate(FR.rowsMark, 'sub-agent').catch(() => -1);
   const row = agentRow(o.engine, `nrf-agent-${o.look}`);
   await f.evaluate((item) => window.postMessage({ type: 'update', items: [item], now: Date.now() }, '*'), row).catch(() => {});
   const sub = await until(() => f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden && b.getClientRects().length > 0 ? true : null; }).catch(() => null), 10000);
-  check(!!sub, `${who}: a sub-agent's row brings the sub-agent filter into the row`);
+  check(!!sub, `${who}: a sub-agent row in the log adds the sub-agent filter to the buttons under the box`);
   await frames(FRAMES);
   const got = (await f.evaluate(FR.rowsStop).catch(() => null)) || [];
   const breaks = FR.shapeBreaks(got);
   const shapes = [...new Set(got.map((s) => `${s.width}px${s.sub ? ' with the filter' : ''}: ${FR.shapeOf(s)}`))];
   console.log(`  note  ${who}: ${got.length} frames; ${shapes.join('; ')}`);
-  check(!breaks.filter((b) => !b.sub).length, `${who}: as the page is made wider and narrower within the narrow box, the row under the box is drawn fitted to each width from its first frame`, breaks.filter((b) => !b.sub).slice(0, 4));
-  check(!!sub && !breaks.filter((b) => b.sub).length, `${who}: as the sub-agent filter comes into the row, the row is drawn fitted with it from its first frame`, breaks.filter((b) => b.sub).slice(0, 4));
+  check(!breaks.filter((b) => !b.sub).length, `${who}: while the tab is resized between narrow widths, the row under the box fits from the first frame at each width`, breaks.filter((b) => !b.sub).slice(0, 4));
+  check(!!sub && !breaks.filter((b) => b.sub).length, `${who}: as the sub-agent filter comes into the row, the row fits with it from its first frame`, breaks.filter((b) => b.sub).slice(0, 4));
   const part = kit.EDITOR;
   if (o.look === 'dark') {
     if (o.agent === 'Codex') await shot('narrow-row-frames-01-codex-dark', { features: ['narrow-row-frames'], part,

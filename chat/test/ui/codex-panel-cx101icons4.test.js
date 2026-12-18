@@ -194,7 +194,22 @@ test("each row of the opened Reasoning list starts with Codex's brain and has no
 /* ---- the slash menu's Reasoning row ---- */
 
 test("chat.js leads a page command's slash row with its icon before codex-chrome.js's slashRow sees it", () => {
-  assert.match(PAGE, /if \(grouped \|\| it\.page\) row\.append\(it\.page \? icon\(it\.icon \|\| 'symbol-event'\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
+  assert.match(PAGE, /const lead = it\.page \? it\.icon \|\| 'symbol-event' : CH \? CH\.slashIcon\(it\) : '';\n\s*if \(grouped \|\| it\.page \|\| CH\) row\.append\(lead \? icon\(lead\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
+});
+
+test("on a Codex page every slash row is led by an icon, as Codex's own command list: Codex's own Compact and Init by codex-chrome.js's, any other of Codex's by a blank as wide", () => {
+  assert.equal(CH.slashIcon({ name: 'compact' }), 'circle-large-outline', 'Compact: a ring');
+  assert.equal(CH.slashIcon({ name: 'init' }), 'file', 'Init: a file');
+  assert.equal(CH.slashIcon({ name: 'compact', page: true }), '', 'a page command keeps the host\'s icon');
+  assert.equal(CH.slashIcon({ name: 'prompts:triage' }), '', 'another of Codex\'s commands: none, so a blank as wide');
+  assert.equal(CH.slashIcon(null), '');
+  const shared = /\n\.menu-icon-space \{([^}]*)\}/.exec(SHARED);
+  assert.ok(shared && /width: 16px;/.test(shared[1]), 'the blank as wide as a 16px icon');
+});
+
+test("codex-composer.css: the slash menu as wide as the message box on a Codex page, as Codex's own command list", () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
+  assert.equal(value(rule(css, 'body[data-agent="Codex"] #menu[data-kind="slash"]'), 'max-width'), '100%');
 });
 
 test("the slash menu's Reasoning row starts with Codex's brain in place of the codicon; other rows keep their codicons", () => withPage({}, (p) => {

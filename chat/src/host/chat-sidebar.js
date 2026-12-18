@@ -65,6 +65,16 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
+/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
+   and no New Session (package.json), as Codex's own view has none before a sign-in. */
+const SIGN_IN = 'agentTower.chat.sidebarSignIn';
+/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: its title bar then has no
+   Close button (package.json; the command stays in the Command Palette), only Session History and New Session, as the
+   Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is beside
+   VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
+   item of the title bar's menu. */
+const NARROW = 'agentTower.chat.sidebarNarrow';
+const NARROW_BELOW = 400;
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
@@ -579,6 +589,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   const flag = () => {
     lookChanged.fire();
+    markSignIn();
     const on = !!holder && !standing;
     if (on === flagged) return;
     flagged = on;
@@ -601,6 +612,17 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
   const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
+  /* The page's width, as the conversation's page in the view says it ({ type: 'sideWidth', width }, media/chat.js):
+     the context key is set once it changes between under NARROW_BELOW and not. */
+  let narrow = null;
+  const widthHeard = (m) => {
+    if (!m || m.type !== 'sideWidth' || typeof m.width !== 'number' || !(m.width > 0)) return;
+    const on = m.width < NARROW_BELOW;
+    if (on === narrow) return;
+    narrow = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', NARROW, on)).catch(() => { narrow = null; });
+  };
+  const pageHeard = (m) => { historyHeard(m); widthHeard(m); };
   const remember = (id) => {
     shown = id;
     if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(KEY, id || undefined)).catch(() => {});
@@ -735,6 +757,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
+  /* SIGN_IN set while the view shows the home page and that page is Codex's sign-in page. */
+  let signInFlag = null;
+  function markSignIn() {
+    const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
+    if (on === signInFlag) return;
+    signInFlag = on;
+    Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
+  }
   function tellHome() {
     if (!view || holder || typeof home !== 'function') return;
     const w = view.webview;
@@ -742,6 +772,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
+      markSignIn();
       const said = homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),
@@ -856,9 +887,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     show: () => showView(),
     webview: () => (view ? view.webview : null),
     /* Whether the history list is open on the view's page; noteHistory(m) hears a message of the conversation's page
-       the view holds (its chat page's own listener passes them on), as the home page's are heard here. */
+       the view holds (its chat page's own listener passes them on), as the home page's are heard here: the list
+       opening or closing, and the page's width (widthHeard). */
     historyOpen: () => historyOpen === true,
-    noteHistory: (m) => historyHeard(m),
+    noteHistory: (m) => pageHeard(m),
     /* The view's webview once VS Code has built the view, or null after `ms`. */
     whenBuilt(ms = 5000) {
       if (view) return Promise.resolve(view.webview);
@@ -961,4 +993,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

@@ -4,38 +4,38 @@
 
 'use strict';
 /*
- * Where an OpenCode page keeps what is changed on it and in its settings, and for which conversations, pages and agents
- * that holds, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
- * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the
- * tab is shown again, after its page or the window reloads, or after the tab is closed and the conversation opened again:
+ * Where an OpenCode page keeps a change made on it or in its settings, and which conversations, pages and agents it
+ * applies to, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
+ * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
+ * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
  *        auto leaves it out; the menu has no list of models used recently, as Codex's page has; a model picked in one
- *        conversation is that conversation's, agentTower.chat.model and another conversation's model staying as they
- *        were
+ *        conversation applies to it only, and agentTower.chat.model and another conversation's model are unchanged
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
  *        brings Ask before edits and Edit automatically back
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
  *        Bedrock key, which the secret storage keeps (Set Amazon Bedrock API Key)
  *   LM4  the time zone a page reports is written for the work plan plugin
- *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three agents'
- *        pages): on, a message goes with the file open beside the conversation and with its selection; off, without
- *   LM6  the commands of the / list are kept in the workspace's state, a record for OpenCode of its own
+ *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three
+ *        agents' pages): with them on, a message goes with the file open beside the conversation and with its
+ *        selection; with them off, it goes without them
+ *   LM6  the commands of the / list are kept in the workspace's state, in a record that belongs to OpenCode alone
  *   LM7  agentTower.sentOnce in the pages' local storage: set by a message sent from an OpenCode page, read by other
  *        OpenCode pages and by a Claude Code page, and the box's hint then names the key that focuses it
- *   LM8  a folded permission request stays folded in its conversation only: not in another one's, across the tab shown
- *        again and the page reloaded
- *   LM9  a call's card and a thinking row opened or closed stay so across the tab shown again, and are as the page
- *        draws them at first again once the page reloads
- *   LM10 the log's scroll: kept across the tab shown again; after a reload of the window the log opens at its end;
+ *   LM8  a folded permission request stays folded in its conversation only, and stays so when the tab is shown again
+ *        and the page reloads
+ *   LM9  a call's card and a thinking row opened or closed stay so when the tab is shown again, and return to how the
+ *        page first draws them once the page reloads
+ *   LM10 the log's scroll: kept when the tab is shown again; after a reload of the window the log opens at its end;
  *        agentTower.chat.scrollToBottomOnSend and agentTower.chat.pinPrompt are of application scope, and with the first
  *        off a message sent while the log is scrolled up leaves it there
  *   LM11 a reply's bookmark, after the tab is closed and the conversation opened again (once, as the conversation keeps
  *        it: chat/src/host/bookmark-store.js), and after a reload of the window
  *   LM12 after a reload of the window a chat tab behind another has no page until it is shown, as there is no setting to
  *        load such tabs at once
- *   LM13 /new sent twice from the page before the first new conversation has started starts one conversation (the
- *        page's header has no New session of its own any more); New Conversation run once
- *        starts one, run twice two
+ *   LM13 /new sent twice from the page, the second time before the first new conversation is up, starts only one
+ *        conversation (the page's header has no New session of its own); New Conversation run once starts one, run
+ *        twice two
  * The settings changed and the tabs opened are put back as they were.
  */
 const fs = require('fs');
@@ -43,6 +43,7 @@ const path = require('path');
 const oc = require('./opencode-turns');
 const common = require('./t3-replies-common');
 const { modelChoices, pickModel } = require('./window');
+const { storageOf } = require('../../lib/cc-earlier');
 
 const EDITOR = oc.EDITOR;
 const ID = 'xnervwang.agent-tower';
@@ -55,6 +56,12 @@ const asking = (n) => [
   { type: 'toolResult', id: `mm-e${n}`, content: `Edited memo-${n}.js (1 replacement).`, isError: false },
 ];
 const OPEN_ASK = '#log .permission:not(.settled)';
+/* Whether `x` names the folder `y`: a conversation runs in the folder VS Code gives (chat/src/host/new-folder.js), on
+   Windows with its drive letter in lower case (c:\a\ws), and the step has the folder as the runner made it (C:\a\ws). */
+const samePath = (x, y) => {
+  const n = (v) => path.resolve(v).replace(/^[a-z]:/, (d) => d.toUpperCase());
+  return typeof x === 'string' && x !== '' && n(x) === n(y);
+};
 /* The commands the fake backend's OpenCode has (chat/test/vscode/fake-backend.js COMMANDS). */
 const OPENCODE_COMMANDS = Object.freeze([
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
@@ -85,16 +92,13 @@ async function run(t) {
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
   /* The records of the commands each agent listed, in this workspace's state as VS Code keeps it on disk
      (<user data>/User/workspaceStorage/<workspace>/state.vscdb, the extension's state one JSON value under its id):
-     { records } with each chat.knownCommands.<agent> key, or { error }. */
+     { records } with each chat.knownCommands.<agent> key, or { error }. The workspace's folder there is the one whose
+     workspace.json names this folder, which on Windows VS Code writes with the drive letter in lower case
+     (file:///c%3A/...): storageOf reads it as the folder it names, whatever the case and the separators. */
   const knownRecords = async () => {
-    const stores = path.join(user, 'User', 'workspaceStorage');
-    let file = null;
-    for (const d of (() => { try { return fs.readdirSync(stores); } catch (_) { return []; } })()) {
-      let w = '';
-      try { w = fs.readFileSync(path.join(stores, d, 'workspace.json'), 'utf8'); } catch (_) { continue; }
-      if (decodeURIComponent(w).includes(folder.split(path.sep).join('/'))) file = path.join(stores, d, 'state.vscdb');
-    }
-    if (!file) return { error: 'no state.vscdb for the workspace' };
+    const dir = storageOf(user, folder);
+    if (!dir) return { error: 'no state.vscdb for the workspace' };
+    const file = path.join(dir, 'state.vscdb');
     const r = await call(`let sqlite; try { sqlite = require("node:sqlite"); } catch (e) { return { error: "node:sqlite: " + e.message }; }
       const d = new sqlite.DatabaseSync(arg.file, { readOnly: true });
       try { const r = d.prepare("SELECT value FROM ItemTable WHERE key = ?").get(arg.id); return r ? { value: String(r.value) } : { error: "no row" }; } finally { d.close(); }`, { file, id: ID }).catch((e) => ({ error: e.message }));
@@ -186,7 +190,7 @@ async function run(t) {
       y.f = await pageOf(y.id);
       const yAfter = await y.f.evaluate(() => document.getElementById('model').dataset.current);
       check(xModel === 'fake/fake-large' && JSON.stringify(setAfter) === JSON.stringify(setBefore) && yAfter === yModel,
-        "a model picked on one conversation's model button is that conversation's: agentTower.chat.model and another conversation's model stay as they were",
+        "a model picked on one conversation's model button applies to that conversation only: agentTower.chat.model and the other conversation's model are unchanged",
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
       await show(X);
       x.f = await pageOf(X);
@@ -197,7 +201,7 @@ async function run(t) {
       await x.f.fill('#input', '');
       await x.f.press('#input', 'Escape').catch(() => {});
       check(!/recent/i.test(menu.words) && !menu.labels.some((l) => /recent/i.test(l || '')) && !/recent models/i.test(slash),
-        'with models picked one after the other, the model menu and the / list have no list of models used recently', { labels: menu.labels, actions: menu.actions, slash: slash.slice(0, 400) });
+        'with models picked one after another, neither the model menu nor the / list shows recently used models', { labels: menu.labels, actions: menu.actions, slash: slash.slice(0, 400) });
       await pickModel(x.f, 'fake/fake-small').catch(() => {});
     });
 
@@ -211,7 +215,7 @@ async function run(t) {
       const bypass = await until(async () => { const m = await modes(); return m && m.includes('Bypass permissions') && !m.includes('Ask before edits') ? m : null; }, 10000);
       await setting('agentTower.chat.opencode.askPermissions', was['opencode.askPermissions'] === null ? undefined : was['opencode.askPermissions']);
       const back = await until(async () => { const m = await modes(); return m && m.includes('Ask before edits') && m.includes('Edit automatically') ? m : null; }, 10000);
-      check(!!asks && !!bypass && !!back, "off, the OpenCode page's mode is Bypass permissions in place of Ask before edits and Edit automatically, which come back with it on",
+      check(!!asks && !!bypass && !!back, "with it off, the OpenCode page's mode is Bypass permissions instead of Ask before edits and Edit automatically, and turning it on brings those back",
         { on: asks, off: bypass, back, now: await modes() });
     });
 
@@ -219,7 +223,7 @@ async function run(t) {
     await part('LM3', async () => {
       const keys = ['agentTower.chat.opencode.path', 'agentTower.chat.opencode.environment', 'agentTower.chat.opencode.askPermissions', 'agentTower.chat.bedrock.profile', 'agentTower.chat.bedrock.region'];
       const sc = await scopes(keys);
-      check(keys.every((k) => sc[k] === 'machine'), 'the settings of the OpenCode program and of Amazon Bedrock are each of machine scope', sc);
+      check(keys.every((k) => sc[k] === 'machine'), 'the OpenCode program and Amazon Bedrock settings all have machine scope', sc);
       const secretish = await call(`const p = vscode.extensions.getExtension(${JSON.stringify(ID)}).packageJSON;
         const all = Object.assign({}, ...[].concat(p.contributes.configuration).map((c) => c.properties || {}));
         return { settings: Object.keys(all).filter((k) => /bedrock/i.test(k) && /key|token|secret/i.test(k)), commands: p.contributes.commands.map((c) => c.command).filter((c) => /BedrockApiKey/.test(c)) };`);
@@ -250,7 +254,7 @@ async function run(t) {
       check(copies.length >= 1 && copies.every(([, ok]) => ok), 'every plan folder it is written in has that zone', copies);
     });
 
-    // LM5. The file open beside the conversation, and its selection, with a message.
+    // LM5. A message sent with the file open beside the conversation and its selection.
     await part('LM5', async () => {
       const sc = await scopes(['agentTower.chat.attachOpenFile', 'agentTower.chat.attachSelection']);
       /* User settings, as the Claude Code extension's settings of the same effect are (docs/settings.md). */
@@ -305,7 +309,7 @@ async function run(t) {
       const kept = await until(async () => { const v = await knownRecords(); return v && v.records['chat.knownCommands.opencode'] ? v : null; }, 20000);
       const rec = kept ? kept.records['chat.knownCommands.opencode'] : null;
       const names = rec && Array.isArray(rec.commands) ? rec.commands.map((c) => c && c.name) : [];
-      check(given === true && !!listed && OPENCODE_COMMANDS.every((c) => names.includes(c.name)) && !!rec && rec.folder === folder && Date.now() - Number(rec.savedAt) < 3600000,
+      check(given === true && !!listed && OPENCODE_COMMANDS.every((c) => names.includes(c.name)) && !!rec && samePath(rec.folder, folder) && Date.now() - Number(rec.savedAt) < 3600000,
         "the commands OpenCode lists for the / list are kept in the workspace's state, in a record for OpenCode with the folder it ran in", { given, listed: listed && listed.slice(0, 200), rec, read: kept ? null : await knownRecords() });
     });
 
@@ -337,7 +341,7 @@ async function run(t) {
       const others = Object.keys(own).filter((k) => k !== 'chat.knownCommands.opencode');
       console.log(`  note  opencode-memory: the workspace's state has the command records ${Object.keys(own).join(', ') || 'none'}`);
       check(!!open && others.every((k) => JSON.stringify(own[k].commands) !== JSON.stringify(open.commands)) && open.commands.every((c) => OPENCODE_COMMANDS.some((o) => o.name === c.name)),
-        "each agent's commands are a record of their own: OpenCode's holds OpenCode's alone, and another agent's is not OpenCode's", { keys: Object.keys(own), opencode: open && open.commands.map((c) => c.name), others: others.map((k) => [k, (own[k].commands || []).length]) });
+        "each agent's commands have a record of their own: OpenCode's record holds only OpenCode's commands, and no other agent's record holds them", { keys: Object.keys(own), opencode: open && open.commands.map((c) => c.name), others: others.map((k) => [k, (own[k].commands || []).length]) });
       await show(X);
       x.f = await pageOf(X);
       await call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preserveFocus: false }); return true;', path.join(folder, 'README.md'));
@@ -346,7 +350,7 @@ async function run(t) {
       await closeText(path.join(folder, 'README.md'));
       check(before === null && after === 'true', "a message sent from an OpenCode page sets agentTower.sentOnce in the page's local storage", { before, after });
       check(other === 'true' && inClaude === 'true', "another OpenCode page and a Claude Code page read the same mark", { other, claude: inClaude });
-      check(/to focus$/.test(hint), "with the page not focused, its box's hint names the key that focuses it", hint);
+      check(/to focus$/.test(hint), "with the page unfocused, the box hint names the key that focuses the box", hint);
     });
 
     // LM8. A folded permission request.
@@ -374,7 +378,7 @@ async function run(t) {
       }, 30000);
       const xReloaded = x.f ? await until(async () => ((await folded(x.f)) === true ? true : null), 10000) : null;
       check(!!xFolded && yFolded === false && xBack === true && xReloaded === true,
-        "a permission request folded in one conversation stays folded there, across the tab shown again and its page reloaded, and another conversation's is not folded",
+        "a permission request folded in one conversation stays folded there when the tab is shown again and its page reloads, and another conversation's is not folded",
         { folded: xFolded, other: yFolded, shownAgain: xBack, reloaded: xReloaded });
       await away();
       await shot('mem-01-folded-request', { features: ['folded permission request kept'], part: EDITOR,
@@ -403,7 +407,7 @@ async function run(t) {
         const think = [...document.querySelectorAll('#log details.reasoning')].pop();
         return { card: card ? card.classList.contains('open') : null, think: think ? think.open : null };
       }).catch(() => null);
-      /* Each as the page draws it at first; each is then turned the other way, a closed one opened and an open one closed. */
+      /* Each as the page first draws it; then each is toggled. */
       const first = await opened();
       await x.f.evaluate(() => { const c = [...document.querySelectorAll('#log .tool')].pop(); if (c) c.querySelector('.tool-head').click(); });
       await x.f.evaluate(() => { const d = [...document.querySelectorAll('#log details.reasoning')].pop(); if (d) d.querySelector('summary').click(); });
@@ -424,8 +428,8 @@ async function run(t) {
       const reloaded = x.f ? await opened() : null;
       console.log(`  note  opencode-memory: the page draws the call's card ${first && first.card ? 'open' : 'closed'} and the thinking row ${first && first.think ? 'open' : 'closed'} at first`);
       check(!!first && first.card !== null && first.think !== null && !!open && turned(shownAgain),
-        "a call's card and a thinking row opened or closed stay so with the tab shown again after another", { first, turned: open, shownAgain });
-      check(!!reloaded && reloaded.card === first.card && reloaded.think === first.think, 'and once the page reloads they are as the page draws them at first again', { first, reloaded });
+        "a call's card and a thinking row keep their open or closed state when the tab is shown again after another tab", { first, turned: open, shownAgain });
+      check(!!reloaded && reloaded.card === first.card && reloaded.think === first.think, 'and after a page reload they are back to how the page first draws them', { first, reloaded });
     });
 
     // LM10. The log's scroll.
@@ -445,7 +449,7 @@ async function run(t) {
       await sleep(500);
       const back = await scroll();
       console.log(`  note  opencode-memory: the log scrolled to ${set.top}px is at ${back.top}px with its tab shown again`);
-      check(set.end > 100 && Math.abs(back.top - set.top) <= 2, 'the log scrolled up is where it was with the tab shown again after another', { set, back });
+      check(set.end > 100 && Math.abs(back.top - set.top) <= 2, 'the log stays scrolled where it was when the tab is shown again after another tab', { set, back });
       await setting('agentTower.chat.scrollToBottomOnSend', false);
       await sleep(500);
       await x.f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.round(l.scrollHeight / 3); l.dispatchEvent(new Event('scroll')); });
@@ -556,7 +560,7 @@ async function run(t) {
       await sleep(4000);
       const twice = (await ids()).filter((z) => !before.includes(z));
       console.log(`  note  opencode-memory: /new sent twice opened ${twice.length} conversations`);
-      check(twice.length === 1, 'two /new sent from the page before the first new conversation has started start one conversation', { opened: twice, typed });
+      check(twice.length === 1, 'two /new commands sent before the first new conversation has started open only one conversation', { opened: twice, typed });
       for (const z of twice) await closeTab(z);
       const b2 = await ids();
       await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');

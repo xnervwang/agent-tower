@@ -536,6 +536,16 @@ after its turn ended, such as a `claude -p` worker or a background command. If o
 in progress or waits on that work, send the conversation a message asking it to review the result and continue its
 task. Otherwise, nothing needs doing.
 
+### Two conversations messaging each other too often
+
+In the list headed "Conversations you manage changed:", a line says two conversations "have sent each other <N> messages
+in the last 10 minutes" and that Agent Tower refused the next one, with the time they can message each other again. They
+reached `agentTower.messages.maxPerTenMinutes`, which usually means they keep answering each other. Read the latest reply
+of the one you lead (see "Reading a conversation"). If the exchange is going nowhere, send that conversation one message:
+tell it to stop messaging the other conversation, to carry on with its own task, and to put any question it still has for
+the other one to the user in its plan. Otherwise, nothing needs doing; they can message each other again at the time the
+line gives.
+
 ### A conversation idle while a row waits
 
 In "Conversations you manage changed:", a line can say that a conversation "has been idle for <N> minutes, since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the conversation. Agent Tower sends this notice for Claude Code, Codex and OpenCode conversations.

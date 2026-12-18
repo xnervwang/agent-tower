@@ -159,11 +159,12 @@ const OPENCODE_MODEL = 'model';
 
 const AGENTPLUS_PREFIX = 'agentPlus.';
 
-/* Agent Plus's settings, named without the prefix, each carried to the setting of the same name under agentTower. */
+/* Agent Plus's settings, named without the prefix, each carried to the setting of the same name under agentTower. Its
+   limit of messages between two conversations counted them in a row, which Agent Tower does not, so it stays behind. */
 const AGENTPLUS_TAKEN = Object.freeze(Object.fromEntries(['tokenMode', 'skillSearch', 'workPlanView', 'conversationsView', 'notifications.enabled',
   'notifications.finished', 'notifications.waiting', 'webviewRequestLimit', 'sessions.archiveAfterDays', 'sessions.deleteArchived',
-  'sessions.deleteAfterDays', 'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes',
-  'messages.maxInARow'].map((name) => [name, `agentTower.${name}`])));
+  'sessions.deleteAfterDays', 'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes']
+  .map((name) => [name, `agentTower.${name}`])));
 
 const LABELS = Object.freeze({ claudeCodePlus: 'Claude Code Plus', claudeCodeWorkPlan: 'Claude Code Plus', claudeCodeExtras: 'Claude Code Plus',
   codexPlus: 'Codex Plus', codexExtras: 'Codex Plus', opencodeAgentPlus: 'OpenCode Agent Plus', agentPlus: 'Agent Plus' });

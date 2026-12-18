@@ -564,8 +564,8 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
 
 test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home page, the program found and the missing-program row', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\) \}\);/);
-  assert.match(index, /start: \(o\) => codexCmds\.startInSidebar\(\{ \.\.\.\(o \|\| \{\}\), text: \(o && o\.text\) \|\| '' \}\), home: \(\) => codexCmds\.home\(\)/);
+  assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\), waiting: \(\) => typeof conv\.standsBy === 'function' && conv\.standsBy\(\) === true \}\);/);
+  assert.match(index, /start: \(o\) => \{ raiseTokenAsk\(o && o\.text\); return codexCmds\.startInSidebar\(\{ \.\.\.\(o \|\| \{\}\), text: \(o && o\.text\) \|\| '' \}\); \}, home: \(\) => codexCmds\.home\(\)/);
   assert.match(index, /deliver: \(id, text, extra\) => deliverHere\(id, text, extra\)/);
   assert.match(index, /newEngine: \(\) => newEngine\(\), codexEngine: \(\) => backend\.engine\('codex'\), conversationOf: \(id\) => \{ const e = manager\.get\(id\); return e \? e\.conversation : null; \},/);
   assert.match(index, /attach: \(webview, o\) => history\.attach\(webview, \{ where: \(\) => 'sidebar', always: !!\(o && o\.always\) \}\)/);

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A Codex sub-agent whose conversation is gone (src/engines/codex/session-list.js): Codex gives the spawned sub-agents
- * of a folder when asked by source kind, and the engine lists such a one as a sub-agent naming its parent, as Codex
- * Plus listed every sub-agent of the folder; one whose conversation is listed is listed under it. The app-server is
- * test/fake-codex-app-server.js with test/fake-codex/session-list.js, which filters by source kind as Codex does.
+ * A Codex sub-agent whose parent conversation is gone (src/engines/codex/session-list.js): asked by source kind, Codex
+ * gives a folder's spawned sub-agents, and the engine lists such an orphan as a sub-agent that names its parent; a
+ * sub-agent whose parent is listed goes under it. The app-server is test/fake-codex-app-server.js with
+ * test/fake-codex/session-list.js, which filters by source kind as Codex does.
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,7 +32,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   try {
     const rows = new Map((await engine.listSessions({ folders: [top] })).map((r) => [r.id, r]));
     eq([K, O].map((x) => rows.get(x) && [rows.get(x).kind, rows.get(x).parentId, rows.get(x).title]), [['subagent', P, 'Kid'], ['subagent', GONE, 'Orphan']],
-      'a sub-agent is listed naming its parent, one whose conversation is gone as well as one whose conversation is listed');
+      'a sub-agent is listed with its parent named');
   } catch (e) { bad(`sub-agents: ${(e && e.stack) || e}`); }
   try { await engine.dispose(); } catch (_) { /* gone */ }
 };

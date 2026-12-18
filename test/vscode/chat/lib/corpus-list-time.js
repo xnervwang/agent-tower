@@ -13,14 +13,14 @@
  *
  * Passes when, in every window:
  *   - no warning line says "<agent> did not list its conversations in time" at any of those reads; and
- *   - where the corpus's manifest gives `listed` for the window's folder, the list comes to that many rows of each
- *     agent before the wait ends: every conversation of the folder, as Agent Tower lists them all; rows under Recently
- *     closed are not counted. OpenCode's count is left out where the run's OpenCode is the fake backend
- *     (AGENT_TOWER_CHAT_TEST_BACKEND), which does not read the corpus and lists none of its conversations.
+ *   - where the corpus's manifest gives `listed` for the window's folder, the list reaches that many rows of each agent
+ *     before the wait ends; rows under Recently closed are not counted. OpenCode's count is left out where the run's
+ *     OpenCode is the fake backend (AGENT_TOWER_CHAT_TEST_BACKEND), which does not read the corpus and lists none of
+ *     its conversations.
  * The counts of every read are written to <out>/corpus-list-time.json, with the time each warning was first seen.
  *
- * A corpus smaller than the one that shows the warning passes the first part on code that has the problem too: the
- * size at which it appears is in the corpus's own report (c1's REPORT.md).
+ * With a corpus smaller than the one that shows the warning, the first part passes even on code that has the problem;
+ * the size at which the warning appears is in the corpus's own report (c1's REPORT.md).
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,7 +47,7 @@ async function look(t, w) {
   return { rows: rows ? rows.length : null, warnings, counts };
 }
 
-/* t: run.js's corpus steps' fields, with `side` from lib/corpus-windows.js. */
+/* t: the fields run.js gives its corpus steps, with `side` from lib/corpus-windows.js. */
 async function run(t) {
   const { check, sleep, corpus, side } = t;
   if (!corpus) { t.note('corpus-list-time: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
@@ -56,11 +56,10 @@ async function run(t) {
   const t0 = Date.now();
   await Promise.all(wins.map(([, w]) => w.reload().catch(() => null)));
   const seen = Object.fromEntries(wins.map(([k]) => [k, { first: null, warnings: [], last: null, reads: [] }]));
-  /* The fake backend stands in for OpenCode and does not read the corpus's opencode.db. */
   const fake = !t.real;
   const counted = (v) => (v && fake ? Object.fromEntries(Object.entries(v).filter(([a]) => a !== 'opencode')) : v);
   const want = Object.fromEntries(wins.map(([k, w]) => [k, counted(listedIn(corpus, w.folder || t.folder))]));
-  if (fake) t.note('corpus-list-time: OpenCode is the fake backend in this run, which does not read the corpus: its rows are not counted');
+  if (fake) t.note('corpus-list-time: OpenCode\'s rows are not counted: the fake backend stands in for it and does not read the corpus\'s opencode.db');
   while (Date.now() - t0 < LIST_WAIT_MS) {
     for (const [k, w] of wins) {
       const s = seen[k];
@@ -69,7 +68,8 @@ async function run(t) {
       s.reads.push({ at: Date.now() - t0, ...got });
       for (const x of got.warnings) if (IN_TIME.test(x) && !s.warnings.includes(x)) { s.warnings.push(x); if (s.first === null) s.first = Date.now() - t0; }
     }
-    /* The whole wait is watched: the warning comes back each time a list is read again late, not only at the first. */
+    /* The whole wait is watched, because the warning returns whenever a list is read again late, not only the first
+       time. */
     await sleep(2000);
   }
   fs.writeFileSync(path.join(t.out, 'corpus-list-time.json'), JSON.stringify({ waitMs: LIST_WAIT_MS, fakeOpenCode: fake, want, seen }, null, 2));
@@ -80,7 +80,7 @@ async function run(t) {
     const w = want[k];
     if (w) {
       const c = (s.last && s.last.counts) || {};
-      check(['claude', 'codex', 'opencode'].every((a) => !w[a] || c[a] >= w[a]), `corpus-list-time: window ${k}'s session list comes to every conversation the corpus has in its folder`, { want: w, got: c });
+      check(['claude', 'codex', 'opencode'].every((a) => !w[a] || c[a] >= w[a]), `corpus-list-time: window ${k}'s session list reaches the corpus's count for its folder`, { want: w, got: c });
     } else t.note(`corpus-list-time: window ${k}: the manifest gives no listed counts for its folder; rows at the end ${JSON.stringify(s.last && s.last.counts)}`);
   }
   await t.shot('corpus-list-time-01', { on: side.a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-list-time'],

@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The three agents' pages in their three colours, for test/vscode/chat/run.js on the stand-ins (a Claude Code
- * conversation on helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an OpenCode one on the fake
- * backend): a Claude Code page in Claude's orange, a Codex page in the green of the extension's icon and an OpenCode
- * page in its blue. Each page with one message of yours answered, in Dark Modern and Light Modern, and for your message
- * and the context ring in Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit
- * sRGB a canvas paints it in, over the page's ground where it lets the ground through, and compared, a channel off by
- * two at most, with the colour the page's colours give it:
+ * Each agent's page in its own colour, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on
+ * helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an OpenCode one on the fake backend): Claude
+ * Code in Claude's orange, Codex in the green of the extension's icon and OpenCode in its blue. Each page is read with
+ * one of your messages answered, in Dark Modern and Light Modern, and (for your message and the context ring only) in
+ * Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit sRGB a canvas paints it
+ * in, over the page's background wherever the part is see-through, and compared, with each channel off by two at most,
+ * against the colour the page's own colour variables give for it:
  *
  *   the page's mark       the icon's orange #ff8a5b (#c35422 in a light theme), its green #3dd68c (#147f4e), its
  *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
@@ -24,16 +24,15 @@
  *   the box at rest       the page's mark 30% into the box's raised surface
  *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: the deeper orange,
  *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it a
- *                         fill its words read on at 4.5 to 1 or more: #c35422, the green, #2a78cc
+ *                         fill whose contrast with its words is at least 4.5 to 1: #c35422, the green, #2a78cc
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
- * The words of your message are read against its fill, at 4.5 to 1 at least. What keeps the theme's own colour is read
- * to be the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures and the
- * keyboard's focus ring, the theme's own on a Codex page too. With
- * agentTower.chat.userMessageEdge off, your message has no bar and its own fill alone. Some parts are not on the page
- * at rest; they are put in for the reading with the classes the page's script gives them and taken out after. The
- * values read are written to agent-colors.json in the run's results; the themes, the channels and the setting are put
- * back as they were.
+ * The words of your message are read against its fill, at 4.5 to 1 at least. The parts that keep the theme's own colour
+ * must read the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures
+ * and the keyboard's focus ring, the theme's own on a Codex page too. With agentTower.chat.userMessageEdge off, your
+ * message has no bar and its own fill alone. Some parts are not on the page at rest; they are added for the measurement
+ * with the classes the page's script gives them, and removed after. The values read are written to agent-colors.json in
+ * the run's results; the themes, the channels and the setting are put back as they were.
  */
 const fs = require('fs');
 const os = require('os');
@@ -52,9 +51,8 @@ const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-cont
 const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
 const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
 const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
-/* A main button with words on it: a fill its words read on at 4.5 to 1 or more. */
 const WORDS = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#2a78cc', light: '#2a78cc' } };
-/* The mark of a theme: a light one's, high contrast light included, is the deeper one. */
+/* Light themes, high contrast light included, take the deeper mark. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
 
 /* In the page: each part's colours as 8-bit sRGB hex, and the colours the page's own variables give the formulas above,
@@ -92,7 +90,7 @@ function readColors(want) {
   const out = { ground, light, hc, got: {}, want: {} };
   const put = (key, got, wanted) => { out.got[key] = got; if (wanted !== undefined) out.want[key] = wanted; };
 
-  /* Your message: its bar, its fill and its words, the fill's formula worked out in the message. */
+  /* Your message: its bar, its fill and its words, and the fill the formula gives, computed in the page. */
   const msg = [...log.querySelectorAll('.msg.user:not(.supervisor):not(.peer):not(.queued-msg)')].pop();
   if (msg) {
     const box = msg.querySelector('.user-box');
@@ -109,19 +107,19 @@ function readColors(want) {
   if (pinned && msg) {
     put('pinnedBar', over(cs(pinned).borderLeftColor), want.mark);
   }
-  /* A message waiting in the queue, put in for the reading. */
+  /* A message waiting in the queue, added for the measurement. */
   const queued = document.getElementById('queued');
   if (queued) {
     const q = add(queued, '<div class="msg user queued-msg"><div class="user-box"><div class="bubble">Queued words</div></div></div>');
     put('queuedFill', over(cs(q.querySelector('.user-box')).backgroundColor), hc ? undefined : over(resolve(q, `color-mix(in srgb, ${want.logo} ${light ? 12 : 18}%, var(--page-bg))`)));
   }
-  /* The message box at rest and with the focus in it, as its mode's colour gives it, over the box's raised surface. */
+  /* The message box at rest and with the focus in it, in its mode's colour over the box's raised surface. */
   const composer = document.getElementById('composer');
   const raised = paint(cs(composer).backgroundColor, ground);
   put('boxRest', want.rest ? paint(want.rest, raised) : 'not read', hc ? undefined : paint(resolve(composer, `color-mix(in srgb, ${want.mark} 30%, var(--box-raised))`), raised));
   put('boxFocus', paint(resolve(composer, 'var(--box-mode)'), raised), hc ? undefined : want.mark);
   put('boxFocused', composer.matches(':focus-within') ? paint(cs(composer).borderTopColor, raised) : 'not focused', hc ? undefined : want.mark);
-  /* The send button with words to send and with none, and the stop button, which the page keeps while hidden. */
+  /* The send button, with and without words to send, and the stop button, which the page keeps while it is hidden. */
   const send = document.getElementById('send'), stop = document.getElementById('stop');
   const wasEmpty = send.classList.contains('empty');
   send.classList.remove('empty');
@@ -130,7 +128,7 @@ function readColors(want) {
   put('sendEmpty', paint(cs(send).backgroundColor, raised));
   send.classList.toggle('empty', wasEmpty);
   put('stop', paint(cs(stop).backgroundColor, raised), hc ? undefined : want.fill);
-  /* The context ring: its arc, and its outline once the context runs low. */
+  /* The context ring. */
   const ring = document.getElementById('ring') || document.querySelector('.ring');
   if (ring) {
     const fillEl = ring.querySelector('.fill');
@@ -142,8 +140,8 @@ function readColors(want) {
     ring.classList.toggle('low', wasLow);
   }
   if (hc) { made.forEach((e) => e.remove()); return out; }
-  /* Rows of the log, put in: a running call, one waiting for you, a command left running, Compacting, a todo in progress,
-     an edited message's box and a flashed one. */
+  /* Log rows added for the measurement: a running call, one waiting for you, a command left running, Compacting, a todo
+     in progress, an edited message's box and a flashed one. */
   const running = add(log, '<div class="tool tl state-running"><div class="tool-head"><span class="tool-name">Bash</span></div></div>');
   put('runningDot', over(cs(running, '::before').backgroundColor), want.mark);
   const waiting = add(log, '<div class="tool tl state-running waiting"><div class="tool-head"><span class="tool-name">Bash</span></div></div>');
@@ -182,8 +180,8 @@ function readColors(want) {
     put('newDot', over(cs(tb, '::after').backgroundColor), want.bright);
     tb.classList.toggle('has-new', had);
   }
-  /* A question's checked box and chosen option, a main button and a permission's, a switch that is on, the effort's
-     steps. */
+  /* A question's checked box and chosen option, a main button and a permission's main button, a switch that is on,
+     and the effort's steps. */
   const q = add(log, '<div class="question"><div class="q-field"><label class="q-option"><input type="checkbox" checked><span>One</span></label><label class="q-option"><input type="radio" checked><span>Two</span></label></div></div>');
   put('checkbox', over(cs(q.querySelector('input[type=checkbox]')).backgroundColor), want.mark);
   put('radio', over(cs(q.querySelector('input[type=radio]')).borderTopColor), want.mark);
@@ -286,7 +284,7 @@ async function run(t) {
     codex: () => call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'),
     opencode: () => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'),
   };
-  /* The page of `agent` showing the message `words` of yours and a reply. A new Codex conversation's tab is taken over
+  /* The page of `agent` after your message `words` and its reply. A new Codex conversation's tab is taken over
      by the thread its first message starts, whose id is not the tab's, so the page is found by what it shows. */
   const answeredPage = async (agent, words) => {
     for (const fr of page.frames()) {
@@ -317,7 +315,7 @@ async function run(t) {
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await k.setting('agentTower.chat.userMessageEdge', true);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, 'agent colours: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, "agent colours: Claude Code's record marks the workspace folder as trusted", trust);
     await clear();
     for (const agent of AGENTS) {
       const known = ((await tabs()) || []).map((x) => x.id);
@@ -326,10 +324,9 @@ async function run(t) {
       if (!check(!!id, `agent colours: New ${NAMES[agent]} Conversation opens a page`, await tabs())) continue;
       made.push(id);
       let f = await until(() => k.pageOf(id), 30000);
-      if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent).catch(() => '')) === NAMES[agent], `agent colours: its page is a ${NAMES[agent]} conversation's`, id)) continue;
+      if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent).catch(() => '')) === NAMES[agent], `agent colours: the page shows a ${NAMES[agent]} conversation`, id)) continue;
       await f.fill('#input', ASKS[agent]);
       await f.press('#input', 'Enter');
-      /* A new Codex conversation's tab is taken over by the thread its first message starts, so the page is found again. */
       f = await until(() => answeredPage(agent, ASKS[agent]), 60000, 500);
       if (!check(!!f, `agent colours: the ${NAMES[agent]} page shows your message and a reply`)) continue;
       const front = ((await tabs()) || []).find((y) => y.active);
@@ -338,7 +335,8 @@ async function run(t) {
         await theme(which);
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[which]).catch(() => false), 15000);
         const where = `${THEMES[which]}, a ${NAMES[agent]} page`;
-        /* The box's edge at rest is read with the focus out of the page, then the rest with the focus in its box. */
+        /* The box's edge at rest is read with the focus outside the page; the other colours with the focus in the box.
+           */
         await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
         await sleep(300);
         const rest = await f.evaluate(() => getComputedStyle(document.getElementById('composer')).borderTopColor).catch(() => '');
@@ -348,7 +346,7 @@ async function run(t) {
         const r = await f.evaluate(readColors, want).catch((e) => ({ error: String(e) }));
         seen[`${agent} ${which}`] = r;
         if (!check(!!r && !r.error && !!r.got, `agent colours (${where}): the page's colours are read`, r)) continue;
-        /* Every colour with a wanted value: equal to it, a channel off by two at most. */
+        /* Each colour that has a wanted value must match it, with each channel off by two at most. */
         for (const [key, wanted] of Object.entries(r.want)) {
           check(r.got[key] === wanted || near(r.got[key], wanted), `agent colours (${where}): ${key} is ${wanted}`, { got: r.got[key], want: wanted });
         }
@@ -369,7 +367,7 @@ async function run(t) {
           await page.mouse.move(5, 5);
           await clear();
           await SHOTS[`${agent} ${which}`]({ on: page, features: ['agent colours'],
-            expect: `A ${NAMES[agent]} conversation in ${THEMES[which]} with one message of yours answered. Your message's box has a bar down its left edge and a faint fill in ${agent === 'claude' ? 'orange' : agent === 'codex' ? 'green' : 'blue'}, the words in it easy to read; the message box at the bottom has a thin edge of the same colour, faint, and its send button is in the same colour. Nothing on the page is in another agent's colour, and nothing is cut off or overlaps.` });
+            expect: `A ${NAMES[agent]} conversation in ${THEMES[which]} with one message of yours answered. Your message's box has a bar down its left edge and a faint fill in ${agent === 'claude' ? 'orange' : agent === 'codex' ? 'green' : 'blue'}, the words in it easy to read; the message box at the bottom has a faint thin edge in that colour, and its send button is that colour too. Nothing on the page is in another agent's colour, and nothing is cut off or overlaps.` });
         }
       }
       /* With agentTower.chat.userMessageEdge off: no bar, the message's own fill alone. */

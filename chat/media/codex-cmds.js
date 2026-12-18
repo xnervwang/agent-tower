@@ -38,6 +38,9 @@
   const WAKE_PLACEHOLDER = 'Send a message to wake Codex up';
   /* The send button's names on Codex's panel. */
   const SEND_WORDS = Object.freeze({ send: 'Send', queue: 'Queue', steer: 'Steer', resume: 'Resume' });
+  /* The send button's hover while a new conversation's page holds its first message back, as Codex's composer words it
+     while it reads the settings of the folder. */
+  const READING_WORDS = 'Loading\u2026';
   /* The mark of Codex's Resume button, a play triangle in a 20 by 20 box. */
   const RESUME_PATH = 'M6 14.7227V5.27693C6 4.29057 7.08894 3.6928 7.9211 4.22235L15.3428 8.94526C16.1147 9.43645 16.1147 10.5632 15.3428 11.0544L7.92109 15.7773C7.08894 16.3069 6 15.7091 6 14.7227Z';
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -205,20 +208,23 @@
       }
       if (btn.style) btn.style.opacity = on ? '1' : '';
     }
-    /* Names the send button for what a click on it does. */
+    /* Names the send button for what a click on it does. While a new conversation's page holds its first message back
+       (data-cx-reading, codex-composer.js) it has Codex's hover then, READING_WORDS, and is busy. */
     function paintButton() {
       if (!btn) return;
       const busy = busyNow();
-      const resume = resuming ? !busy : resumeNow();
+      const reading = !!btn.dataset && btn.dataset.cxReading !== undefined;
+      const resume = !reading && (resuming ? !busy : resumeNow());
       setAttr(btn, 'aria-label', sendWord({ busy, followUp, resume }));
-      setAttr(btn, 'aria-busy', resuming && !busy ? 'true' : null);
-      btn.title = '';
+      setAttr(btn, 'aria-busy', reading || (resuming && !busy) ? 'true' : null);
+      btn.title = reading ? READING_WORDS : '';
       showMark(resume);
     }
-    /* The page draws the button again for what is typed and whether a turn runs (paintSend in chat.js). */
+    /* The page draws the button again for what is typed and whether a turn runs (paintSend in chat.js), and for whether
+       a first message is held back (codex-composer.js). */
     function watch() {
       if (typeof MutationObserver !== 'function') return;
-      try { new MutationObserver(() => paintButton()).observe(btn, { attributes: true, attributeFilter: ['class', 'hidden'] }); } catch (_) { /* not watched */ }
+      try { new MutationObserver(() => paintButton()).observe(btn, { attributes: true, attributeFilter: ['class', 'hidden', 'data-cx-reading'] }); } catch (_) { /* not watched */ }
     }
     /* A click on Resume: chat.js sends nothing for an empty box, and the host resumes the conversation. */
     if (deps.form && typeof deps.form.addEventListener === 'function') {
@@ -262,5 +268,5 @@
     };
   }
 
-  return { create, sendsWithCtrl, reverseWithShift, sendWord, lastTurnEnd, resumableEnd, goalSet, spanWords, sleepOf, sleepWords, durationOf, placeOf, BEHAVIORS, WAKE_PLACEHOLDER, SEND_WORDS, RESUME_PATH };
+  return { create, sendsWithCtrl, reverseWithShift, sendWord, lastTurnEnd, resumableEnd, goalSet, spanWords, sleepOf, sleepWords, durationOf, placeOf, BEHAVIORS, WAKE_PLACEHOLDER, SEND_WORDS, READING_WORDS, RESUME_PATH };
 }));

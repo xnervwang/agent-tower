@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Claude Code's own panel and Agent Tower's Claude Code page, side by side, for test/vscode/chat/run.js: each page
- * state is made on both, in the same window, at the same width and in the same theme, and pictured on each; the two
+ * state is set up on both pages in the same window, width and theme, and pictured on each; the two
  * pictures are joined into one, Claude Code's panel on the left and Agent Tower's page on the right.
  *
  * Both pages run the stand-in claude program (helper/claude-stand-in.js): Claude Code's panel through its process
@@ -17,33 +17,46 @@
  *
  * The steps, each taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension (OFFICIAL) from the marketplace beside Agent Tower:
- *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide: shows that each state can be made
+ *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide, to check each state can be made
  *   cc-compare-side   every state in each of the four themes, in the secondary side bar about 300px wide
  *   cc-compare-mid    the same in an editor tab about 700px wide
  *   cc-compare-wide   the same in an editor tab as wide as the editor area (the side bars closed): 1200px or more
  * AGENT_TOWER_CHAT_CC_COMPARE, `states=<a,b>;themes=<a,b>;places=<a,b>` with any of the three left out, narrows or
- * changes what each of them takes (the keys of STATES, THEMES and PLACES).
+ * changes what each of them takes (the keys of STATES, THEMES and PLACES). Step cc-probe (lib/cc-probe.js) runs on the
+ * same preparation and opens its states through `internals`.
  *
- * They run on a conversation corpus (test/vscode/lib/corpus.js): the one run.js is given, else one they make with the
+ * They run on a conversation corpus (test/vscode/lib/corpus.js): the one given to run.js, or else one made with the
  * test corpus's generator, its defaults and a few long conversations (makeCorpus(): test/corpus/generate.js, seed 1).
  *
  * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
  * mid-turn, compacted and subagent shapes, the one in the window's folder written last; without a corpus the made-up
  * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
- * call ends well, fails and is refused); long (of the corpus's long shape the one in the folder written last; with
- * none, of its twenty largest transcripts the one written last with 2000 records or more, else a made-up one of 120
- * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval,
- * question, plan, retrying and error (live turns); queued (the running turn with QUEUED sent while it runs); and steer
- * (QUEUED sent while a turn runs, then taken up into the turn, which runs on).
+ * call succeeds, fails and is refused); long (the corpus's newest long-shaped conversation in the folder, or a made-up
+ * one of 120 turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls,
+ * approval, question, plan, retrying and error (live turns); queued (QUEUED sent during the running state's turn and
+ * left waiting); and steer (QUEUED sent during a turn and taken up into it as it goes on).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
  * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
- * the long one scrolled to its middle (marksOf()).
+ * the long one scrolled to its middle (marksOf()). Each page is scrolled by its log's own scroll position
+ * (lib/cc-scroll.js): before each theme's picture of where a state opens, both pages are put back where it opens (the
+ * end of the log; a subagent's row once it is clicked open), the first entry of every entry is pictured at the log's
+ * start, and every other place with its words in the middle of the log, no box around them scrolled inside; where each
+ * page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
+ * elsewhere fails the step's check.
+ *
+ * A new conversation's page lists the latest conversations of the folder: before the window starts, the made-up ones of
+ * cc-compare-data.js RECENT are written as the folder's latest, a minute apart (Claude Code's side bar lists what it
+ * read as it started), so that both pages list the same ones; the empty state is opened at the start of a minute of
+ * their age, so that both pages say the same age of each. What each page lists, and the age it gives each, goes into
+ * index.json, and two lists that differ, or differ from RECENT, fail the step's check. A notice VS Code shows over the
+ * window (Claude Code's archiving of old conversations as it starts) is cleared before each picture.
  *
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
- * to the editor group (a tab) or the secondary side bar (the side bar) the page is in, each with a .txt of what the
- * page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists every picture, what
- * did not come, the widths measured and how long each state took to make on each page.
+ * to the editor group when the page is in a tab, or to the secondary side bar when it is in the side bar, each with a
+ * .txt of what the page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists
+ * every picture, the ones that could not be made, the widths measured and how long each state took to make on each
+ * page.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -55,6 +68,7 @@ const data = require('./cc-compare-data');
 const { until, sleep, CHAT } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const { widthTo } = require('./editor-room');
+const scroll = require('./cc-scroll');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 /* The stand-in's profile on both pages: it reports what becomes of each message (queued, started, completed), as the
@@ -79,10 +93,9 @@ const PLACES = Object.freeze({
   wide: { label: 'editor tab, 1200px or more', where: 'tab', width: 0 },
 });
 const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'steer', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
-/* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
+/* The heading of the latest conversations on a new conversation's page, and how long to wait for it. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
-/* A message the user sends while the running state's turn runs, for the queued state. */
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
@@ -90,13 +103,12 @@ const STEPS = Object.freeze({
   'cc-compare-mid': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['mid'] },
   'cc-compare-wide': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['wide'] },
 });
-const wanted = (picked) => !!picked && Object.keys(STEPS).some((s) => picked.has(s));
+const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || picked.has('cc-probe'));
 /* The longest a page may take to show a state. */
 const OPEN_MS = 90000;
 const GAP = 8;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Where a corpus with no long shape has its largest transcript taken for the long state, in records. */
 const LONG_RECORDS = 2000;
 /* The share of the test corpus's long shape in a corpus the steps make: about 6 of 12000 conversations. */
 const LONG_MIX = 'claude:long=0.0005';
@@ -109,7 +121,7 @@ function plan(name, env = process.env) {
     if (m) p[m[1]] = m[2].split(',').map((s) => s.trim()).filter(Boolean);
   }
   const bad = [...p.states.filter((s) => !STATE_NAMES.includes(s)), ...p.themes.filter((s) => !THEMES[s]), ...p.places.filter((s) => !PLACES[s])];
-  if (bad.length) throw new Error(`AGENT_TOWER_CHAT_CC_COMPARE names what there is not: ${bad.join(', ')}`);
+  if (bad.length) throw new Error(`AGENT_TOWER_CHAT_CC_COMPARE names unknown states, themes or places: ${bad.join(', ')}`);
   return p;
 }
 
@@ -127,16 +139,17 @@ function makeCorpus(root) {
 }
 
 /*
- * Before the window starts (run.js): the wrapper Claude Code's panel starts the stand-in through, a folder of gates for
- * each page, the conversations with history, each with Agent Tower's copy, and the user settings Claude Code's panel
- * needs from its start. `corpus` is run.js's (test/vscode/lib/corpus.js install()), or null.
+ * Before the window starts (run.js): the wrapper through which Claude Code's panel starts the stand-in, a folder of
+ * gates for each page, the conversations with history and Agent Tower's copy of each, and the user settings Claude
+ * Code's panel needs from its start. `corpus` is the corpus run.js installed (test/vscode/lib/corpus.js install()), or
+ * null.
  */
 function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const dir = path.join(root, 'cc-compare');
   const gates = { official: path.join(dir, 'gates-official'), tower: path.join(dir, 'gates-tower') };
   for (const d of Object.values(gates)) fs.mkdirSync(d, { recursive: true });
   const logs = { official: path.join(dir, 'stand-in-official.jsonl'), tower: path.join(dir, 'stand-in-tower.jsonl') };
-  /* The wrapper starts the stand-in for a session (a start with --input-format) and the bundled program, its first
+  /* The wrapper starts the stand-in for a session (started with --input-format) and the bundled program, its first
      argument, for anything else Claude Code's extension runs through it (its folder trust check, --version), each call
      a line of wrapper-calls.txt. */
   const wrapper = path.join(dir, process.platform === 'win32' ? 'claude-wrapper.cmd' : 'claude-wrapper');
@@ -152,14 +165,15 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
       'esac', 'exec "$bundled" "$@"', ''].join('\n'));
     fs.chmodSync(wrapper, 0o755);
   }
-  /* The conversations with history: the corpus's of each shape when there is one, else the made-up one of every entry.
+  /* The conversations with history: for each shape the corpus's conversation when it has one, otherwise the made-up
+     conversation of every entry.
      The made-up ones are of the last day: Claude Code's extension deletes transcripts older than its cleanupPeriodDays
      (30 by default) as it starts. */
   const at = now - 3 * 3600000;
   const made = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
   data.write(home, folder, made.entries, data.entries(made.entries, folder, at));
   data.write(home, folder, made.tools, data.tools(made.tools, folder, at + 600000));
-  /* Of a shape's conversations, the one in the window's folder written last: Agent Tower's history list, through which
+  /* The newest of a shape's conversations in the window's folder: Agent Tower's history list, through which
      its side bar opens one, holds the latest 2000. */
   const pd = data.projectDir(home, folder);
   const mtime = (id) => { try { return fs.statSync(path.join(pd, `${id}.jsonl`)).mtimeMs; } catch (_) { return 0; } };
@@ -170,8 +184,8 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     return ids.sort((a, b) => mtime(b) - mtime(a))[0] || '';
   };
   const history = { history: pickShape('plain'), midturn: pickShape('mid-turn'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
-  /* Of the corpus's long shape, the one in the folder written last; with none, of its twenty largest transcripts in the
-     folder the one written last that has LONG_RECORDS records or more; else a made-up one. */
+  /* The corpus's newest long-shaped conversation in the folder; failing that, the newest of its twenty largest
+     transcripts there with LONG_RECORDS records or more; failing that, a made-up one. */
   let longest = pickShape('long');
   if (!longest && corpus && fs.existsSync(pd)) {
     const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !data.isCopy(n.slice(0, -6)))
@@ -179,7 +193,8 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
       .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
     longest = (big.find((x) => data.shapeOf(path.join(pd, `${x.id}.jsonl`)).lines >= LONG_RECORDS) || {}).id || '';
   }
-  /* Of the last hours too, ahead of the corpus's conversations in Agent Tower's history list. */
+  /* Dated within the last hours too, so that it sorts ahead of the corpus's conversations in Agent Tower's history
+     list. */
   if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, now - 2.5 * 3600000));
   const sources = {
     history: history.history || made.entries, midturn: history.midturn || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
@@ -195,12 +210,14 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     data.copyAs(home, folder, id, data.officialSideId(id));
     shapes[id] = data.shapeOf(path.join(data.projectDir(home, folder), `${id}.jsonl`));
   }
+  /* The latest conversations of the folder, written last: a new conversation's page lists them. */
+  const recent = data.writeRecent(home, folder, Date.now());
   const settings = {
     'claudeCode.claudeProcessWrapper': wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
     'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'panel',
   };
   console.log(`  note  cc-compare: ${official()} beside Agent Tower, both on the stand-in through ${wrapper}; conversations: ${Object.entries(from).map(([k, v]) => `${k} ${v}`).join('; ')}`);
-  return { dir, gates, logs, wrapper, calls, sources, from, shapes, settings, folder, home };
+  return { dir, gates, logs, wrapper, calls, sources, from, shapes, settings, folder, home, recent };
 }
 
 /* ── in the window ── */
@@ -210,7 +227,7 @@ const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
 const boxOf = (t, sel) => t.page.locator(sel).first().boundingBox().catch(() => null);
 
-/* The region a page of `place` is looked for in: the side bar, or the editor area. */
+/* Where to look for a page of `place`: the side bar or the editor area. */
 async function regionOf(t, place) {
   const sel = place.where === 'sidebar' ? SIDE : EDITOR;
   return { sel, box: await boxOf(t, sel) };
@@ -224,7 +241,7 @@ async function outerBox(f) {
   return el ? el.boundingBox().catch(() => null) : null;
 }
 
-/* What a picture of page `f` at `place` is cut to: the side bar, or the editor group the page is in, marked
+/* The area a picture of page `f` at `place` is cropped to: the side bar, or the page's editor group, marked
    data-cc-compare-group. */
 async function pictureRegion(t, place, f) {
   if (place.where === 'sidebar') return { sel: SIDE, box: await boxOf(t, SIDE) };
@@ -283,8 +300,8 @@ async function sideWidth(t, width) {
   return b ? Math.round(b.width) : 0;
 }
 
-/* The page frame of side `side` whose webview lies in `region` and is shown: Claude Code's panel (its webview's
-   content frame), or Agent Tower's chat page. */
+/* The shown frame in `region` that holds `side`'s page: Claude Code's panel (its webview's content frame), or Agent
+   Tower's chat page. */
 async function frameIn(t, side, region) {
   const r = region.box;
   if (!r) return null;
@@ -317,8 +334,8 @@ const shown = (t, side, region, text, ms = OPEN_MS) => until(async () => {
   return (await f.evaluate((x) => !!document.body && document.body.innerText.includes(x), text)) ? f : null;
 }, ms, 400);
 
-/* Agent Tower's copy of a conversation opened in the side bar, through Agent Tower's history list (what its row's Open
-   in Sidebar does), once its session list lists it: the outcome the list gives, or '' when it never listed it. */
+/* Agent Tower's copy of a conversation, opened in the side bar from its history list (what its row's Open
+   in Sidebar does), once it appears in the session list. Resolves to the list's outcome, or '' if it never appeared. */
 async function towerSidebarOpen(t, id) {
   const key = await until(() => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
       const h = ex.agentTower.sessionHistory.snapshot(); const row = h && h.rows.find((x) => x.id === arg);
@@ -329,10 +346,11 @@ async function towerSidebarOpen(t, id) {
     return String(await ex.agentTower.sessionHistory.open(arg, "sidebar"));`, key).catch((e) => String(e.message || e));
 }
 
-/* Opens state `state` on page `side` at `place`: the conversation with history, or a new conversation (and its live
+/* Opens `state` on page `side` at `place`: the conversation with history, or a new conversation (and its live
    turn sent). Resolves to { frame, region, ready, why }. */
 async function open(t, prep, side, place, state) {
   const region = await regionOf(t, place);
+
   const hist = prep.sources[state];
   const id = !hist ? '' : side === 'tower' ? data.towerId(hist) : place.where === 'sidebar' ? data.officialSideId(hist) : hist;
   const shape = hist ? prep.shapes[hist] : null;
@@ -344,13 +362,14 @@ async function open(t, prep, side, place, state) {
       if (id) await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch(() => {});
       else { await exec(t, 'claude-vscode.sidebar.open').catch(() => {}); await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {}); }
     } else {
-      /* Asked for as a pinned panel: opened plainly, a conversation its side bar has held shows in the side bar again. */
+      /* Opened as a pinned panel: opened the plain way, a conversation the side bar has shown before goes back to the
+         side bar. */
       await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch(() => {});
     }
   } else if (place.where === 'sidebar') {
     if (id) {
       const how = await towerSidebarOpen(t, id);
-      if (!how) return { frame: null, region, ready, why: "Agent Tower's history list did not list the conversation within 60 s" };
+      if (!how) return { frame: null, region, ready, why: "the conversation did not appear in Agent Tower's history list within 60 s" };
     } else {
       await setting(t, 'agentTower.chat.engine', 'claude');
       await exec(t, 'agentTower.chat.newConversationInSidebar').catch(() => {});
@@ -358,7 +377,7 @@ async function open(t, prep, side, place, state) {
   } else if (id) await exec(t, 'agentTower.chat.openConversation', id).catch(() => {});
   else await exec(t, 'agentTower.chat.newClaudeConversation').catch(() => {});
   /* Claude Code's panel opens its tab in an editor group of its own (claudeCode.lockEditorGroups): the groups are joined
-     into one, so that its tab is laid out as the step lays out Agent Tower's. */
+     into one, so that its tab gets the same layout as Agent Tower's. */
   if (side === 'official' && place.where === 'tab') {
     await until(() => t.call('return vscode.window.tabGroups.all.some((g) => g.tabs.some((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")));'), 30000, 300);
     await t.call('if (vscode.window.tabGroups.all.length > 1) await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;').catch(() => {});
@@ -371,9 +390,11 @@ async function open(t, prep, side, place, state) {
   /* A new conversation's page lists the latest conversations once its agent has listed the folder's, which takes a
      while with thousands of them; both pages are pictured with the list shown. */
   if (state === 'empty') {
-    const listed = await until(() => frame.evaluate((x) => document.body.innerText.includes(x), RECENT).catch(() => false), RECENT_MS, 500);
-    if (!listed) return { frame, region, ready, why: `the new conversation's page did not list ${JSON.stringify(RECENT)} within ${RECENT_MS / 1000} s` };
+    const first = data.RECENT[0].words;
+    const listed = await until(() => frame.evaluate((x) => document.body.innerText.includes(x[0]) && document.body.innerText.includes(x[1]), [RECENT, first]).catch(() => false), RECENT_MS, 500);
+    if (!listed) return { frame, region, ready, why: `the new conversation's page did not list ${JSON.stringify(first)} under ${JSON.stringify(RECENT)} within ${RECENT_MS / 1000} s` };
     await cx.settled(frame);
+    return { frame, region, ready, why: '', recent: await recentList(frame) };
   }
   const turn = state === 'queued' ? 'running' : state;
   if (LIVE[turn] || turn === 'retrying') {
@@ -388,7 +409,7 @@ async function open(t, prep, side, place, state) {
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
       wait = QUEUED;
     }
-    /* steer: once the message waits as queued, gate `steer` lets the turn take it up and run on. */
+    /* steer: once the message is queued, gate `steer` lets the turn take it up and continue. */
     if (state === 'steer') {
       frame = await shown(t, side, region, wait, 30000) || frame;
       await cx.settled(frame);
@@ -401,11 +422,38 @@ async function open(t, prep, side, place, state) {
     await cx.settled(frame);
   }
   if (state === 'subagent') {
-    const opened = await openSubagent(frame, prep, hist);
+    const opened = await openSubagent(t, frame, prep, hist);
     if (!opened) return { frame, region, ready, why: 'no subagent row to open was found' };
     await cx.settled(frame);
+    return { frame, region, ready, why: '', rest: { at: 'mark', words: opened } };
   }
   return { frame, region, ready, why: '' };
+}
+
+/* The rows a new conversation's page lists under RECENT: { rows, ages }, each row's words and how long ago it says it
+   was, the lines after the heading that each have a line of how long ago after them. */
+const recentList = (frame) => frame.evaluate((heading) => {
+  const text = document.body.innerText;
+  const i = text.indexOf(heading);
+  if (i < 0) return null;
+  const lines = text.slice(i + heading.length).split('\n').map((l) => l.trim()).filter(Boolean);
+  const age = (l) => /^(now|just now|\d+\s*(s|m|h|d|w|mo|y)|\d+\s+\w+\s+ago)$/i.test(l || '');
+  const rows = [], ages = [];
+  for (let j = 0; j + 1 < lines.length && age(lines[j + 1]) && !age(lines[j]); j += 2) { rows.push(lines[j]); ages.push(lines[j + 1]); }
+  return { rows, ages };
+}, RECENT).catch(() => null);
+
+/* Waits, when RECENT is a minute apart, until the newest of it is less than START_MS into a minute of its age, so that
+   both pages, pictured within the rest of that minute, say the same age of each; resolves to how long it waited. */
+const START_MS = 20000;
+async function minuteStart(prep) {
+  const r = prep.recent;
+  if (!r || r.apart !== data.RECENT_APART) return 0;
+  const into = () => (Date.now() - r.at[0]) % 60000;
+  if (into() < START_MS) return 0;
+  const t0 = Date.now();
+  await until(() => into() < START_MS, 61000, 250);
+  return Date.now() - t0;
 }
 
 /* Types `words` into the message box of the page and sends them with Enter. */
@@ -429,8 +477,9 @@ async function send(t, frame, side, words) {
   return true;
 }
 
-/* Clicks open the row of the conversation's first subagent: the element that shows its call's description. */
-async function openSubagent(frame, prep, hist) {
+/* Clicks open the row of the conversation's first subagent: the element that shows its call's description, put in the
+   middle of the log by its scroll position. Resolves to the description, '' when there is no row to open. */
+async function openSubagent(t, frame, prep, hist) {
   let desc = '';
   try {
     const file = path.join(data.projectDir(prep.home, prep.folder), `${hist}.jsonl`);
@@ -441,7 +490,8 @@ async function openSubagent(frame, prep, hist) {
       if (call) { desc = call.input.description; break; }
     }
   } catch (_) { /* no transcript */ }
-  if (!desc) return false;
+  if (!desc) return '';
+  if (!(await scroll.toText(t, frame, desc))) return '';
   const hit = await frame.evaluate((want) => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -449,24 +499,38 @@ async function openSubagent(frame, prep, hist) {
       const el = n.parentElement.closest('button, summary, [role="button"], [aria-expanded], .call-head, .fold-head') || n.parentElement;
       for (const e of document.querySelectorAll('[data-cc-compare-open]')) e.removeAttribute('data-cc-compare-open');
       el.setAttribute('data-cc-compare-open', '');
-      el.scrollIntoView({ block: 'center' });
       return true;
     }
     return false;
   }, desc).catch(() => false);
-  if (!hit) return false;
+  if (!hit) return '';
   await frame.click('[data-cc-compare-open]', { timeout: 5000 }).catch(() => {});
-  return true;
+  return desc;
 }
 
-/* The places of state `state` pictured besides where it opens, each [name, words scrolled to]: each entry of the
-   made-up conversation of every entry, each tool of the one of every tool, the middle of the long one. */
+/* The places of state `state` pictured besides where it opens, each [name, words scrolled to, { start }]: each entry of
+   the made-up conversation of every entry (its first, `start`, at the log's start), each tool of the one of every tool,
+   the middle of the long one. */
 function marksOf(prep, state) {
-  if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words]);
-  if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${data.TOOL_WORDS[name]}: ending well.`]);
-  if (state === 'long') return [['middle', prep.shapes[prep.sources.long].middle]];
+  if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words, { start: name === 'start' }]);
+  if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${data.TOOL_WORDS[name]}: ending well.`, {}]);
+  if (state === 'long') return [['middle', prep.shapes[prep.sources.long].middle, {}]];
   return [];
 }
+
+/* A notice VS Code shows over the window, cleared; resolves to how many there were. */
+async function clearToasts(t) {
+  const count = () => t.page.evaluate(() => [...document.querySelectorAll('.notifications-toasts .notification-toast')].filter((e) => e.getClientRects().length).length).catch(() => 0);
+  const n = await count();
+  if (!n) return 0;
+  await t.call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("notifications.hideToasts"); return true;').catch(() => {});
+  await until(async () => (await count()) === 0, 5000, 100);
+  return n;
+}
+
+/* Where a picture's page should be, as cc-scroll.js where() reads it, kept short for index.json. */
+const placeOf = (w) => (w && w.log ? { top: w.top, max: w.max, from: w.from, left: w.left, ...(w.found !== undefined ? { found: w.found, seen: !!w.seen, stuck: !!w.stuck, cut: !!w.cut, inner: w.inner } : {}), ok: !!w.ok }
+  : { log: false, ok: !!(w && w.ok), ...(w && w.error ? { error: w.error } : {}) });
 
 /* The page's theme as its body's classes say: dark, light, hc or hcl. */
 const themeOf = (frame) => frame.evaluate(() => {
@@ -474,20 +538,27 @@ const themeOf = (frame) => frame.evaluate(() => {
   return c.contains('vscode-high-contrast-light') ? 'hcl' : c.contains('vscode-high-contrast') ? 'hc' : c.contains('vscode-light') ? 'light' : c.contains('vscode-dark') ? 'dark' : '';
 }).catch(() => '');
 
-/* A picture of `region` to `file` with the page's text beside it; resolves to its size. */
-async function picture(t, region, frame, file) {
+/* A picture of `region` to `file` with the page's text beside it, with no notice of VS Code's over the window (taken
+   again when one came while it was taken); resolves to its size, the notices cleared, and where the page was just
+   before and just after it (`want`, cc-scroll.js where()). */
+async function picture(t, region, frame, file, want = null) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await cx.dismissDialogs(t.page);
   await t.page.mouse.move(2, 2).catch(() => {});
   await shotPlace.overlayScroll(t.page);
   const full = file.replace(/\.png$/, '-window.png');
+  let toasts = await clearToasts(t);
+  const before = want ? await scroll.where(frame, want) : null;
   await t.page.screenshot({ path: full });
+  const late = await clearToasts(t);
+  if (late) { toasts += late; await t.page.screenshot({ path: full }); }
+  const after = want ? await scroll.where(frame, want) : null;
   const el = await t.page.$(region.sel);
   const cut = el ? await shotPlace.cutPart(t.page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
   fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
   const img = pixels.decode(fs.readFileSync(file));
-  return { width: img.width, height: img.height };
+  return { width: img.width, height: img.height, toasts, before, after };
 }
 
 /* The two pictures joined, `left` then `right`, GAP pixels of grey between them, the shorter padded with the same grey. */
@@ -510,7 +581,7 @@ async function inTheme(t, frame, key) {
   return !!ok;
 }
 
-/* Ends what a live state left running: its gate opened, a card waiting for an answer declined with Escape. */
+/* Ends what a live state left running: opens its gate, and declines with Escape a card waiting for an answer. */
 async function finish(t, prep, side, place, state, frame) {
   if (state === 'running' || state === 'calls' || state === 'queued' || state === 'retrying') fs.writeFileSync(path.join(prep.gates[side], state === 'queued' ? 'running' : state), 'go');
   if (state === 'steer') fs.writeFileSync(path.join(prep.gates[side], 'steer-end'), 'go');
@@ -522,12 +593,12 @@ async function finish(t, prep, side, place, state, frame) {
   if (LIVE[state] || state === 'queued' || state === 'steer' || state === 'retrying') await sleep(1500);
   if (side === 'tower' && place.where === 'sidebar') await exec(t, 'agentTower.chat.closeSidebarConversation').catch(() => {});
   /* Claude Code's side bar lets go of the conversation for a new one: a conversation its side bar holds opens there
-     wherever it is asked for, a tab of a later step's included. */
+     wherever it is asked for, even in a tab of a later step. */
   if (side === 'official' && place.where === 'sidebar') await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {});
   await cx.dismissDialogs(t.page);
 }
 
-/* What the window held when a page did not come: a picture of it and, for each frame, its address, its parent's,
+/* What the window showed when a page did not appear: a picture of it and, for each frame, its address, its parent's,
    whether its webview is shown and where, and the start of its text; to <file>.png and <file>.json. */
 async function keepWhy(t, file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -554,7 +625,7 @@ async function run(t, step) {
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, `${step}: the folder is trusted for Claude Code as Claude Code records it, so that its panel does not ask`, trust);
+  check(trust === true, `${step}: Claude Code's record marks the folder as trusted, so its panel does not ask`, trust);
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     engine: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined),
@@ -573,7 +644,8 @@ async function run(t, step) {
       const place = PLACES[placeKey];
       for (const state of p.states) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
-        const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [] };
+        const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [], scroll: { official: {}, tower: {} }, off: [] };
+        if (state === 'empty') cell.recent = { waited: await minuteStart(prep) };
         for (const side of ['official', 'tower']) {
           for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();
@@ -589,21 +661,47 @@ async function run(t, step) {
             cell.missing.push(`${side}: ${o.why || 'no page'}`);
             await keepWhy(t, path.join(dir, `${side}-failed`));
           }
+          if (o.recent !== undefined) cell.recent = { ...(cell.recent || {}), [side]: o.recent };
           if (o.frame) {
+            /* Where the state opens: the end of the log, or the row it clicked open. */
+            const rest = o.rest || { at: 'end' };
             for (const key of p.themes) {
               const t1 = Date.now();
               if (!(await inTheme(t, o.frame, key))) cell.missing.push(`${side}: ${key}: the page did not take the theme within 20 s`);
-              const shots = [['', null], ...marksOf(prep, state)];
-              for (const [mark, text] of shots) {
-                if (text && !(await cx.scrollToText(t, o.frame, text))) { cell.missing.push(`${side}: ${key}: no ${JSON.stringify(text)} to scroll to`); continue; }
+              const shots = [['', rest.at === 'mark' ? rest.words : null, { rest: rest.at }], ...marksOf(prep, state)];
+              for (const [mark, text, opts] of shots) {
                 const name = `${key}${mark ? `-${mark}` : ''}`;
-                const size = await picture(t, o.region, o.frame, path.join(dir, `${side}-${name}.png`));
-                cell[side][name] = { file: path.relative(out, path.join(dir, `${side}-${name}.png`)), ...size };
+                let want;
+                if (!text) { await scroll.toRest(o.frame, opts.rest); want = { at: opts.rest }; }
+                else {
+                  if (!(await scroll.toText(t, o.frame, text, { start: !!opts.start }))) { cell.missing.push(`${side}: ${key}: no ${JSON.stringify(text)} to scroll to`); continue; }
+                  want = { at: opts.start ? 'start' : 'mark', words: text };
+                }
+                const { toasts, before, after, ...size } = await picture(t, o.region, o.frame, path.join(dir, `${side}-${name}.png`), want);
+                cell[side][name] = { file: path.relative(out, path.join(dir, `${side}-${name}.png`)), ...size, ...(toasts ? { toasts } : {}) };
+                const at = { at: want.at, before: placeOf(before), after: placeOf(after) };
+                at.ok = at.before.ok && at.after.ok && at.before.top === at.after.top;
+                cell.scroll[side][name] = at;
+                if (!at.ok) {
+                  cell.off.push(`${side} ${name}: not at ${want.at}${want.words ? ` ${JSON.stringify(want.words)}` : ''} (${JSON.stringify(at.before)} -> ${JSON.stringify(at.after)})`);
+                  at.why = (before && before.why) || null;
+                  if (want.words) at.placed = scroll.lastPlaced();
+                }
               }
               cell.ms[`${side}-${key}`] = Date.now() - t1;
             }
           }
           await finish(t, prep, side, place, state, o.frame);
+        }
+        if (state === 'empty') {
+          const r = cell.recent || {};
+          const want = data.RECENT.map((x) => x.words);
+          const of = (r.official && r.official.rows) || [], tw = (r.tower && r.tower.rows) || [];
+          r.expected = want;
+          r.written = prep.recent ? { at: prep.recent.at.map((x) => new Date(x).toISOString()), apart: prep.recent.apart, latestOther: new Date(prep.recent.latest || 0).toISOString(), later: prep.recent.later } : null;
+          r.same = of.length > 0 && JSON.stringify(of) === JSON.stringify(tw) && JSON.stringify(of) === JSON.stringify(want.slice(0, of.length));
+          r.sameAges = !!(r.official && r.tower) && JSON.stringify(r.official.ages) === JSON.stringify(r.tower.ages);
+          cell.recent = r;
         }
         for (const name of Object.keys(cell.official)) {
           if (!cell.tower[name]) continue;
@@ -613,7 +711,8 @@ async function run(t, step) {
         fs.mkdirSync(path.dirname(indexFile), { recursive: true });
         fs.writeFileSync(indexFile, JSON.stringify(index, null, 2));
         console.log(`  note  ${step} ${placeKey}/${state}: ${Object.keys(cell.joined).length} joined, widths ${cell.widths.official}/${cell.widths.tower}, `
-          + `made in ${Math.round(cell.ms.official / 1000)}/${Math.round(cell.ms.tower / 1000)} s${cell.missing.length ? `; missing: ${cell.missing.join(' | ')}` : ''}`);
+          + `made in ${Math.round(cell.ms.official / 1000)}/${Math.round(cell.ms.tower / 1000)} s${cell.missing.length ? `; missing: ${cell.missing.join(' | ')}` : ''}`
+          + `${cell.off.length ? `; not where it should be: ${cell.off.length}` : ''}${cell.recent ? `; recent ${cell.recent.same && cell.recent.sameAges ? 'the same' : `differ: ${JSON.stringify({ official: cell.recent.official, tower: cell.recent.tower })}`}` : ''}`);
       }
     }
   } finally {
@@ -630,6 +729,13 @@ async function run(t, step) {
   const both = mine.filter((c) => Object.keys(c.joined).length > 0).length;
   check(both === mine.length, `${step}: each state is pictured in both Claude Code's panel and Agent Tower's page (${both} of ${mine.length})`,
     mine.filter((c) => c.missing.length).map((c) => ({ cell: `${c.place}/${c.state}`, missing: c.missing })));
+  const off = mine.flatMap((c) => (c.off || []).map((x) => `${c.place}/${c.state}: ${x}`));
+  check(off.length === 0, `${step}: each picture has both pages where its state opens (the end of the log, a subagent's row) or where its mark is (the log's start, or the words in view with no box around them scrolled), just before and just after it was taken`, off.slice(0, 40));
+  const lists = mine.filter((c) => c.state === 'empty');
+  /* The ages are compared when the made-up ones are a minute apart, which minuteStart() keeps within one minute. */
+  const minute = !!prep.recent && prep.recent.apart === data.RECENT_APART;
+  check(lists.every((c) => c.recent && c.recent.same && (!minute || c.recent.sameAges)), `${step}: a new conversation's page lists the same latest conversations on both pages, the made-up ones newest first${minute ? ', each with the same age' : ''}`,
+    lists.map((c) => ({ cell: c.place, recent: c.recent })));
   const last = { features: ['claude-compare'], part: EDITOR,
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' };
   if (step === 'cc-compare') await t.shot('cc-compare-last', last);
@@ -638,4 +744,5 @@ async function run(t, step) {
   else await t.shot('cc-compare-wide-last', last);
 }
 
-module.exports = { run, prepare, makeCorpus, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL };
+module.exports = { run, prepare, makeCorpus, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
+  internals: { layout, fit, sideWidth, frameIn, shown, open, send, picture, finish, inTheme, keepWhy, regionOf, pictureRegion, outerBox, PLACES, THEMES, QUEUED } };

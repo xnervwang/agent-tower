@@ -6,11 +6,13 @@
 /*
  * The agent map's pill of a Codex conversation whose goal is paused, then blocked, for test/vscode/chat/run.js, against
  * the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals) as the
- * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out as the
- * official panel's footer is with its pill (Dark 2026, an editor tab): on pages 440 to 566 pixels wide the row keeps
- * +, /, the model's name, IDE context, the approval mode and the send button, and a line under it holds the
- * information, Focus view and sound buttons at its left and the pill then the context ring at its right end; 786 pixels
- * wide every part is on one line, the pill at the end of its left part, right before the information button, so that no
+ * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out with its
+ * pill: on pages 440 to 566 pixels wide every part is on one line where it fits once IDE context and the approval mode
+ * show their icons alone, as the row gives up those words before it takes a line under it (media/codex-chrome.js
+ * rowLayout), and where it does not, at widths the system's font decides, the row keeps +, /, the model's name, IDE
+ * context, the approval mode and the send button, and a line under it holds the information, Focus view and sound
+ * buttons at its left and the pill then the context ring at its right end; 786 pixels wide every part is on one line
+ * with every word; on one line the pill is at the end of its left part, right before the information button, so that no
  * part moves aside as the pill comes and goes; in the narrow box (262 to 393) the model's name has a line of its own
  * over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and 393
  * pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
@@ -19,7 +21,8 @@
  * right edge is level with the send button's, and so is the ring's where the ring ends the line under a wider row.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
- * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share of the
+ * and its words from 393, except on a row on one line short of room for every word, where each shows its words whole
+ * or its icon alone; the pill's dot is the map's idle grey; the context ring is followed by the share of the
  * context window in use that its name for a screen reader gives, whole, level with the ring and clear of it, or by
  * nothing while the name gives none. Then, the window itself as wide as each page, Work locally shows its icon alone
  * on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives up its smallest
@@ -39,6 +42,10 @@ const QUIET = 'agentTower.notifications.waiting';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
 /* The layout the official footer uses at width `w`, with the pill (see the head of this file). */
 const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
+/* The layouts the row may take at width `w`: from 440 to 566 one line or the line under it, as the font gives room. */
+const LAYOUTS_AT = (w) => (LAYOUT_AT(w) === 'line' ? ['line', 'row'] : [LAYOUT_AT(w)]);
+/* The widest page, on whose one line every word has room. */
+const WIDEST = WIDTHS[WIDTHS.length - 1];
 /* The narrow-box widths at which the model's line has room for the pill, so the official footer has two lines there;
    at 262 the ring is on that line too and leaves no room. */
 const UP_AT = (w) => w >= 346 && w <= 393;
@@ -118,7 +125,7 @@ const whereAsOfficial = (r, w) => !!r && r.there && r.icon && (w <= 348 ? r.word
 
 /* Whether the row `m` has the official footer's layout at its width, the pill included and inside the row. */
 function placed(m) {
-  if (!m || m.layout !== LAYOUT_AT(m.w)) return false;
+  if (!m || !LAYOUTS_AT(m.w).includes(m.layout)) return false;
   const last = m.lines[m.lines.length - 1] || [];
   const at = (what) => m.lines.findIndex((l) => l.includes(what));
   const atEnd = m.pillInside;
@@ -151,6 +158,9 @@ const pillLevel = (m) => !!m && (m.layout === 'row' || (m.layout === 'line'
 /* The words of the row whole, as the official footer has them at that width. */
 function wordsAsOfficial(m) {
   if (!m || m.model.cut || m.mode.cut || m.ide.cut || !m.model.words) return false;
+  /* On one line short of room for every word, Codex's own buttons give theirs up whole, before the row takes a line
+     under it. */
+  if (m.layout === 'row' && m.w < WIDEST) return ['', 'Ask for approval'].includes(m.mode.words) && ['', 'IDE context'].includes(m.ide.words);
   const mode = m.w <= 440 ? m.mode.words === '' : m.w >= 500 ? m.mode.words === 'Ask for approval' : true;
   const ide = m.w <= 346 ? m.ide.words === '' : m.w >= 393 ? m.ide.words === 'IDE context' : true;
   return mode && ide;
@@ -213,16 +223,18 @@ async function run(t) {
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
-          line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
+          line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
-        check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
+        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'each of IDE context and the approval mode its words whole or its icon alone, as the row gives up their words to stay on one line'
+          : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`;
+        check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         if (m.layout !== 'row') {
           check(pillLevel(m), `${w}px, ${word}: the right edge of the part that ends the pill's line is level with the send button's`,
             { pillRight: m.pillRight, ringRight: m.ringRight, sendRight: m.sendRight, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, ${asOfficial}, none cut short`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || (!m.ring.cut && m.ring.after && typeof m.ring.off === 'number' && m.ring.off <= Math.max(1, m.px || 1))),
           `${w}px, ${word}: the context ring is followed by the share of the context window in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);

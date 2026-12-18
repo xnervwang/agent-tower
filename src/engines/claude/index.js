@@ -135,7 +135,8 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
-const { createConversation, modelName, settingsMode, LIVE_FORMAT } = require('./conversation');
+const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT } = require('./conversation');
+const { modelRowOf, runsAuto } = require('./program-dialogs');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
@@ -802,6 +803,15 @@ function createEngine(ctx = {}) {
     if (!MODES.includes(m)) return '';
     return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
   };
+  /* Where Claude Code's settings for a new conversation in folder `cwd` on channel `channelName` are read: the channel,
+     its home, and the folder ('' while Claude Code does not trust it, whose own settings its program leaves unread). */
+  const settingsPlace = (cwd, channelName) => {
+    const ch = pick(channels(), channelName || '');
+    const home = sessions.homeOf({ ...env, ...((ch && ch.env) || {}) });
+    let trusted = false;
+    try { trusted = folders.trustedNow(cwd, ch ? ch.name : '') === true; } catch (_) { trusted = false; }
+    return { ch, home, folder: trusted ? cwd : '' };
+  };
   /*
    * Auto mode is the mode a new conversation starts in while nothing names another, as in Claude Code's panel: the
    * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation), and
@@ -809,17 +819,15 @@ function createEngine(ctx = {}) {
    * mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in manual
    * mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A program
    * that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the mode
-   * would not start with it.
+   * would not start with it. Nor is one whose row for the conversation's model does not run it (autoOnStart(), and
+   * extras.js autoMode() once the program has answered).
    */
   const autoByDefault = (cwd, channelName) => {
     let s = null;
     try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
     if (!s || s.initialPermissionMode !== '') return false;
-    const ch = pick(channels(), channelName || '');
-    const home = sessions.homeOf({ ...env, ...((ch && ch.env) || {}) });
-    let trusted = false;
-    try { trusted = folders.trustedNow(cwd, ch ? ch.name : '') === true; } catch (_) { trusted = false; }
-    return !settingsMode(trusted ? cwd : '', home);
+    const { home, folder } = settingsPlace(cwd, channelName);
+    return !settingsMode(folder, home);
   };
   /* Whether the models channel `channelName`'s program listed last run auto mode: true when one does, false when none
      does, null before it listed any. */
@@ -827,6 +835,18 @@ function createEngine(ctx = {}) {
     const list = readModels()[channelName];
     if (!Array.isArray(list) || !list.length) return null;
     return list.some((m) => m && m.supportsAutoMode === true);
+  };
+  /* Whether, by the models channel `channelName`'s program listed last, a new conversation in folder `cwd` runs auto
+     mode on the model it starts on: `model`, else the one Claude Code's settings name, else Default, read as Claude
+     Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto mode; null
+     before the program listed any, or when that model has no row. */
+  const autoOnStart = (channelName, cwd, model) => {
+    const listed = autoListed(channelName);
+    if (listed !== true) return listed;
+    const { ch, home, folder } = settingsPlace(cwd, channelName);
+    const named = modelName(model || '') || settingsModel(folder, home, { ...env, ...((ch && ch.env) || {}) });
+    const row = modelRowOf(readModels()[channelName], named);
+    return row ? runsAuto(row) : null;
   };
   /*
    * Conversation `c` is in auto mode as the default (autoByDefault()): its autoMode() says so (fromDefaultFallback), as
@@ -1330,7 +1350,7 @@ function createEngine(ctx = {}) {
       const asked = MODES.includes(o.permissionMode) ? o.permissionMode : initialMode();
       const auto = !asked && autoByDefault(cwd, o.channel);
       const ch = auto ? pick(channels(), o.channel || '') : null;
-      const listed = ch ? autoListed(ch.name) : null;
+      const listed = ch ? autoOnStart(ch.name, cwd, o.model) : null;
       const first = asked || (listed === true ? 'auto' : '');
       const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel, permissionMode: first || undefined });
       if (first) choices.set(c.id, { mode: first });

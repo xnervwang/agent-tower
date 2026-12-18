@@ -10,7 +10,8 @@
  *                    server status, Turn plan mode on/off), Compact's share as Codex counts it, MCP's list as the
  *                    home page's, Model's Recent models and Reasoning's efforts where Codex's composer lists them
  *   the toolbar      the plan placeholder and switch, what a click on the meter did said over it, Work locally's
- *                    hover, title and Local's branch, the approval mode's profiles, greyed modes and Custom ·
+ *                    hover, title and Local's branch, and its row as the page's HTML says from the first frame, the
+ *                    approval mode's profiles, greyed modes and Custom ·
  *                    Auto-review, Ctrl+Shift+M with Ctrl alone, the slider's ring only for the keys' focus, its ticks
  *                    under the pointer and the knob's edge, IDE context's hover laid out as Codex's, the queue's names
  * A page of elements enough for codex-chrome.js create() drives the parts that are wired on the page.
@@ -101,10 +102,12 @@ class El {
   get options() { return this.children.filter((c) => c.tagName === 'OPTION'); }
 }
 
-function page({ caps = { compact: true }, head = { status: 'idle', contextWindow: 10000, contextUsed: 1000 }, items = [], hostCommands = [] } = {}) {
+function page({ caps = { compact: true }, head = { status: 'idle', contextWindow: 10000, contextUsed: 1000 }, items = [], hostCommands = [], body = {} } = {}) {
   const doc = { listeners: {}, activeElement: null, keys: false };
   doc.createElement = (t) => new El(t, doc);
   doc.body = new El('body', doc);
+  /* The body's data- attributes as the page's HTML gives them (src/ui/chat-panel.js). */
+  Object.assign(doc.body.dataset, body);
   doc.getElementById = (id) => doc.body.all().find((e) => e.id === id) || null;
   doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
   const win = { listeners: {}, innerWidth: 1000, innerHeight: 800, setTimeout: () => 0, clearTimeout() {} };
@@ -423,6 +426,50 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     const btn = p.doc.body.querySelector('.cx-where-btn');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });
     assert.equal(btn.parentNode.hidden, true, 'a new one outside git hides it before the first state');
+  });
+});
+
+test('Work locally and the header in the sidebar are as they will stay from the page\'s first frame, where its HTML says where the folder is', () => {
+  /* The host's word: whether the folder is in a git repository and whether the conversation has started. */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxwhere-'));
+  fs.mkdirSync(path.join(dir, '.git'));
+  fs.writeFileSync(path.join(dir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'cxwhere-'));
+  assert.deepEqual([host.whereOf({ cwd: dir, hasThread: () => false }), host.whereOf({ cwd: plain, hasThread: () => true }), host.whereOf({ cwd: plain }), host.whereOf(null)],
+    [{ git: true, started: false }, { git: false, started: true }, { git: false }, { git: false }], 'started only where the conversation says');
+  assert.deepEqual([CH.whereBoot({ dataset: { cxWhere: '{"git":false,"started":false}' } }), CH.whereBoot({ dataset: { cxWhere: '{"git":true}' } }),
+    CH.whereBoot({ dataset: {} }), CH.whereBoot({ dataset: { cxWhere: '{' } })], [{ git: false, started: false }, { git: true }, null, null]);
+  /* A Codex page's HTML carries it, and no other page's. */
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  const { createFakeConversation } = require('./fake-conversation');
+  const htmlOf = (engine, cwd, thread) => {
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    Object.assign(conversation, { engine, cwd, hasThread: () => thread });
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    try { return panel.webview.html; } finally { chat.dispose(); }
+  };
+  const said = (html) => { const m = /<body [^>]*data-cx-where="([^"]*)"/.exec(html); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null; };
+  assert.deepEqual([said(htmlOf('codex', plain, false)), said(htmlOf('codex', dir, true)), said(htmlOf('opencode', plain, false)), said(htmlOf('claude', plain, false))],
+    [{ git: false, started: false }, { git: true, started: true }, null, null]);
+  /* From that, before any message of the host's and before the page's first state: a new conversation outside git has
+     no Work locally row, nor, in the sidebar, Codex's header; an opened one keeps the row, which the host's word keeps. */
+  withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: false }) } }, (p) => {
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [true, true], 'a new conversation outside git');
+    p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });
+    assert.equal(p.doc.body.querySelector('.cx-where').hidden, true);
+  });
+  withPage({ head: null, body: { cxWhere: JSON.stringify({ git: true, started: false }) } }, (p) => {
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, true], 'a new conversation in a repository');
+  });
+  withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: true }) } }, (p) => {
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, false], 'an opened conversation');
+    p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: true });
+    assert.equal(p.doc.body.querySelector('.cx-where').hidden, false);
+  });
+  withPage({ head: null }, (p) => {
+    assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hidden], [false, false], 'with nothing in the HTML, both wait for the host or the first state');
   });
 });
 

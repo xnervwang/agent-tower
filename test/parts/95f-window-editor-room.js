@@ -8,12 +8,12 @@
  * window: widthTo() takes the page's width only once the layout under it is done, its webview's frame as wide as the
  * editor group under it and the page as wide as the frame, so that neither the frame that follows the group a moment
  * later nor a width the page passes through on its way is read as the page's; it lands on the width asked where the
- * page is a pixel narrower than its group, and stops at the largest share it may take; in a window zoomed out, where the
- * page can be more than a pixel narrower than its frame, it lands there too; in a window drawn at another scale, where
- * the page can be more than a pixel wider than its frame, widthTo() and laidOut() land there as well, while a window
- * zoomed out still takes no page that much wider than its frame; widthTo() gives back whether the window is drawn at
- * another scale and its screen pixel in page pixels. sideBarAway() closes the secondary side
- * bar if it is shown and returns the function that shows it again; with the side bar closed it changes nothing.
+ * page is a pixel narrower than its group, and stops at the largest share it may take; in a window zoomed out, where
+ * the page can be more than a pixel narrower than its frame, it lands there too. In a window drawn at another scale the
+ * page can be more than a pixel wider than its frame; widthTo() and laidOut() accept that there, but not in a window
+ * zoomed out. widthTo() also returns whether the window is drawn at another scale, and the size of a screen pixel in
+ * page pixels. sideBarAway() closes the secondary side bar if it is shown and returns the function that shows it again;
+ * with the side bar closed it changes nothing.
  */
 const path = require('path');
 
@@ -23,10 +23,10 @@ const path = require('path');
    moves the window on by one step. `dot` is one screen pixel in page pixels (1.44 in a window zoomed out to level -2),
    and the frame is `over` pixels wider than the page it holds: a zoomed-out window lays the frame out in screen
    pixels and the page in whole page pixels inside it, and one drawn at another scale gives the page its frame with
-   both sides moved to the nearest screen pixel, which can leave the frame narrower than its page. `per` is the
-   window's page pixels per pixel of the window itself: `dot` in a window zoomed out, 1 in one drawn at another scale.
-   `groupOf` is the group's width a layout to a share gives, and with `together` the page follows its frame in the
-   same read. */
+   both sides moved to the nearest screen pixel, which can leave the frame narrower than its page. `per` is how many
+   page pixels make one of the window's own pixels: `dot` in a window zoomed out, 1 in one drawn at another scale.
+   `groupOf(share)` gives the group's width after a layout to that share, and with `together` the page follows its
+   frame in the same read. */
 function fakeWindow({ area = 1088, lag = 2, via = 0.5, start = 393, side = false, dot = 1, over = 0, per = dot, groupOf = null, together = false } = {}) {
   const w = { area, group: start + 1, frame: start + over, page: start, pending: null, side, dot, per, layouts: [], commands: [] };
   const step = () => {
@@ -90,13 +90,13 @@ module.exports = async ({ eq, root }) => {
   {
     const { w, f, t } = fakeWindow({ dot: 1.44, per: 1, over: -1.00245, start: 1092 });
     const got = await room.widthTo(t, f, 393, { start: 394 / 1088 });
-    eq([got.width, w.page], [393, 393], 'widthTo: in a window drawn at another scale, a page 1092px wide in a frame 1090.99755px wide is laid out to 393px');
-    eq(got.tried.map((x) => x.page), [393], 'widthTo: in that window too, the width is read once the page has followed its frame, not on its way');
+    eq([got.width, w.page], [393, 393], 'widthTo: in a window drawn at another scale, a page wider than its frame is laid out to 393px');
+    eq(got.tried.map((x) => x.page), [393], 'widthTo: in that window too, the width is read only after the page has caught up with its frame');
   }
   {
     const { w, f, t } = fakeWindow({ dot: 1.44, per: 1, over: -1.00245, start: 1092 });
     const got = await room.laidOut(t, f, () => t.call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', 0.4));
-    eq([got, w.page], [434, 434], 'laidOut: in a window drawn at another scale, the page\'s width once the layout under it is done, though it is wider than its frame');
+    eq([got, w.page], [434, 434], 'laidOut: in a window drawn at another scale, it gives the page\'s width once the layout under it is done, even when the page is wider than its frame');
   }
   {
     /* No share leaves the page 600px wide: a page whose width moves a screen pixel at a time is 599px, then 601px. */
@@ -104,15 +104,15 @@ module.exports = async ({ eq, root }) => {
     const scaled = fakeWindow({ area: 1095, dot: 1.44, per: 1, start: 1092, groupOf, together: true });
     const got = await room.widthTo(scaled.t, scaled.f, 600);
     eq([got.width, got.tried.map((x) => x.page), got.scaled, got.screen], [601, [599, 599, 601, 599, 601], true, 1.44],
-      'widthTo: in a window drawn at another scale, where no share leaves the page the width asked, it gives back the width it got, that the window is drawn at another scale and its screen pixel in page pixels');
+      'widthTo: in a window drawn at another scale, where no share leaves the page the width asked, it returns the width it got');
     const zoomed = fakeWindow({ area: 1095, dot: 1.44, start: 1092, groupOf, together: true });
     const was = await room.widthTo(zoomed.t, zoomed.f, 600);
-    eq([was.width, was.scaled, was.screen], [601, false, 1.44], 'widthTo: in a window zoomed out it gives back that the window is not drawn at another scale');
+    eq([was.width, was.scaled, was.screen], [601, false, 1.44], 'widthTo: in a window zoomed out it returns scaled false');
   }
   {
     const { w, f, t } = fakeWindow({ dot: 1.44, over: -1.00245, start: 1092 });
     const got = await room.widthTo(t, f, 393);
-    eq([got.width, got.tried, w.layouts], [0, [], []], 'widthTo: a window zoomed out still takes no page more than a pixel wider than its frame, and lays nothing out');
+    eq([got.width, got.tried, w.layouts], [0, [], []], 'widthTo: a window zoomed out does not accept a page more than a pixel wider than its frame, and lays nothing out');
   }
   {
     const { w, f, t } = fakeWindow({ area: 790 });

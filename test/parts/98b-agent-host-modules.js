@@ -42,7 +42,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   const id = made.id;
   const sid = sourceIds.opencodeId();
   eq([made.key, made.engine], [`opencode:${id}`, 'opencode'], 'create() opens a new conversation in the host');
-  /* One that has had no message yet, shown by no window, is no conversation of the user's: the table leaves it out, and
+  /* A conversation no window shows that has had no message yet is not one of the user's: the table leaves it out, and
      the state file marks it empty for the windows' lists (src/agent-host/alive.js). Its first message lists it. */
   const stateRow = () => { const live = H('state.js').readStates(d.instances).find((x) => x && x.pid === process.pid); return live ? live.conversations[`opencode:${id}`] : null; };
   eq([api.sessions().some((r) => r.sessionId === id), (await until(() => stateRow())) && stateRow().empty], [false, true],

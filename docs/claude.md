@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A subagent running in the background doesn't show them there, and they don't appear again when you reopen the conversation.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -86,6 +86,8 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
+For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page. The row lists no pages when a plugin rewrote the result or the search ran a different query, and a search whose result ends with `Web search error: <code>` is shown as failed.
+
 These calls have rows named as in Claude Code's panel:
 
 | Call | Row | What the row shows |
@@ -94,6 +96,10 @@ These calls have rows named as in Claude Code's panel:
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13`. If the result doesn't say when, the row opens on the call's fields and its result |
 | `CronCreate` | `Schedule` | Its prompt and its schedule. The row opens on the call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description. The row opens on the result, listed one field per line, and the command it stopped says **Stopped** |
+| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result |
+| `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep`. The row opens on its result |
+
+Other calls are named as in Claude Code's panel too, such as `Send message` or `Create task`.
 
 When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log says `Switched to` and the model.
 
@@ -115,7 +121,7 @@ Use the subagent filter under the message box to see all rows, only the main age
 
 ### Copy and export
 
-Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. The copy and bookmark buttons stay visible under the last reply. Hover over an earlier reply to see them there.
+Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. Each block of a reply has the copy and bookmark buttons, at the right end of the line with its time; in a very narrow conversation they sit on a row of their own under that line. They stay visible under the last reply once its turn ends. Hover over any other block to see them there.
 
 Type `/copy` to copy the latest reply or `/copy 2` for the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
 
@@ -159,7 +165,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | What you see | What it is |
 | --- | --- |
 | `/status` | Claude Code's Status dialog, read from `claude`: its version, session, provider, model, MCP servers and settings errors |
-| `/sandbox` | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
+| `/sandbox`, **Sandbox** in the `/` menu | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
 | `/skills` | Claude Code's Skills dialog: each skill's source, size and state. Set a skill to On, Name only, User only or Off |
 | `/plugin` | Claude Code's Plugins dialog: the installed, built-in and available plugins and the marketplaces. Install a plugin for you, for everyone in this project or for you in this project only, turn it on or off, or uninstall it; add, refresh or remove a marketplace |
 | Agent Tower's work plan plugin in `/plugin` | It can be turned off but not uninstalled, and its marketplace cannot be removed, as either would delete your [work plans](work-plan.md) |
@@ -170,7 +176,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/permissions` | Claude Code's Permission rules dialog: the Allow, Ask and Deny rules by the settings file each comes from, and the folders Claude can work in. Add or remove a rule there |
 | `/memory` | Claude Code's Memory dialog: turns auto-memory on or off and lists what Claude remembers about this project; a memory can be read, edited or deleted |
 | `/instructions` | The Memory dialog's **Instructions** page, which opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
-| `/tags`, `/output-style` | Claude Code's Tags and Output styles dialogs. Tags picks this session's spend tags, when Claude Code offers them. Output styles picks a style, or builds a custom one and saves it for this project or for you |
+| `/tags` | Claude Code's Tags dialog, which picks this session's spend tags, when Claude Code offers them |
+| `/output-style`, **Output styles** in the `/` menu | Claude Code's Output styles menu above the message box. Pick a style, or choose **Build a custom style** to save a new one for this project or for you |
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model. See [Sign in](#sign-in) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
 | `/help` | Claude Code's Slash commands dialog |
@@ -234,7 +241,7 @@ After you submit, the conversation row takes its name from the questions, showin
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. If Claude Code doesn't say that any of its models support auto mode, the menu leaves **Auto** out. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |
@@ -381,7 +388,7 @@ To move a running command to the background, click **Run in background** under t
 
 The right end of the working line shows which call is running and when it started.
 
-In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
+In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. As in the Claude Code panel, a call written in the same message of the transcript as the model's words stays in view with them, card and all, and so do a file Claude sends you, a chart it draws and findings it reports; Claude Code writes each part of a reply as a message of its own, so other calls fold. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 

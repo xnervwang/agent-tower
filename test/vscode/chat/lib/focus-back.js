@@ -4,22 +4,22 @@
 
 'use strict';
 /*
- * The focus taken out of a chat page and given back as VS Code gives it back once another part of the window had it
+ * The focus taken out of a chat page and returned the way VS Code returns it after another part of the window had it
  * (the Explorer shown, then the editor group focused again), for the window steps that check where it lands
  * (media/chat.js focusBack). The page's own handling of the focus coming back runs in a task the window's focus event
- * starts; a listener put after the page's starts one too, which runs after it, and that is what is waited for. Given
- * back also by a click on the log's empty room, as the agents' panels' lists of messages take one, and a click there
- * with the page keeping the focus.
+ * starts; the step adds its own listener after the page's, so its task runs after the page's, and waits for it. Given
+ * back also by a click on the log's empty room, which the message lists of the agents' own panels take too, and a click
+ * there with the page keeping the focus.
  *
- * VS Code puts the focus into a webview in two parts: it focuses the webview's outer frame at once, and 50 ms later,
- * if it still counts the webview as focused, tells that frame to focus the page in it; nothing else passes the focus
- * on to the page. The outer frame looks every 250 ms whether it has the focus and tells VS Code when that changed.
- * With the editor group focused again sooner than that after the Explorer took the focus, the outer frame's word that
- * it lost the focus can come within those 50 ms: VS Code then no longer counts the webview as focused, does not tell
- * the outer frame to focus the page, and the outer frame keeps the focus while the page gets none. The page has no part
- * in it. awayAndBack tells that case by what it leaves, the outer frame with the focus and the page without it, and
- * focuses the editor group once more, once: the outer frame then has the focus and has said so, so nothing cuts the
- * second hand-off short. A click on the log's empty room gives the page the focus itself, with no hand-off, so
+ * VS Code puts the focus into a webview in two parts: it focuses the webview's outer frame at once, and 50 ms later, if
+ * it still counts the webview as focused, tells that frame to focus the page in it; nothing else passes the focus on to
+ * the page. The outer frame looks every 250 ms whether it has the focus and tells VS Code when that changed. With the
+ * editor group focused again sooner than that after the Explorer took the focus, the outer frame's word that it lost
+ * the focus can come within those 50 ms: VS Code then no longer counts the webview as focused, does not tell the outer
+ * frame to focus the page, and the outer frame keeps the focus while the page gets none. The page has no part in it.
+ * awayAndBack tells that case by what it leaves, the outer frame with the focus and the page without it, and focuses
+ * the editor group one more time, and only once: the outer frame then has the focus and has said so, so nothing cuts
+ * the second hand-off short. A click on the log's empty room gives the page the focus itself, with no hand-off, so
  * awayAndBackByLog has none to make good.
  */
 
@@ -98,7 +98,7 @@ async function awayAndBackByLog({ call, until }, frame) {
 }
 
 /* Whether VS Code kept the focus on the outer frame of the webview the page in `frame` is in, without passing it on to
-   the page (above): the outer frame has the focus, the page has none. */
+   the page: the case the header describes. */
 async function handOffDropped(frame) {
   const outer = frame.parentFrame();
   if (!outer) return false;

@@ -28,9 +28,13 @@
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
  *                         app-server on a slow machine can, while turn/start itself is answered at once
+ *   slowlist <ms>         the next thread/backgroundTerminals/list is answered `ms` milliseconds late, as on a slow
+ *                         machine
  *   end                   the turn ends
  * turn/interrupt ends such a turn at once with status interrupted and stops reading its lines; a line already under
- * way (a stream, say) still sends the rest of its messages.
+ * way (a stream, say) still sends the rest of its messages. Each such turn, once it has counted the lines already in
+ * the file, adds its id as a line to the file of the same name with ".started" after it, so that the step writes the
+ * lines for the turn after that.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
@@ -141,8 +145,10 @@ const agents = new Map();
 const live = new Map();
 /* Commands from `keep <id>` lines, which run on after their turn. */
 const kept = new Map();
-/* How late the next turn to start says it started (slowstart), in milliseconds. */
+/* How late the next turn to start says it started (slowstart), and how late the next list of background terminals is
+   answered (slowlist), in milliseconds. */
 let startLag = 0;
+let listLag = 0;
 /* For model/list, MODELS uses the same display name pattern that Codex uses for its own models: the id with its parts
    capitalized, as in GPT-5.6-Sol for gpt-5.6-sol. Before the model list arrives, guessWidth in
    chat/media/codex-chrome.js uses that pattern to predict the model pill's display name from the conversation's model
@@ -166,8 +172,11 @@ function handle(method, params, fake) {
     return true;
   }
   if (method === 'thread/backgroundTerminals/list') {
-    fake.reply({ data: [...kept.values()].filter((c) => c.threadId === params.threadId)
-      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null })), nextCursor: null });
+    const data = [...kept.values()].filter((c) => c.threadId === params.threadId)
+      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null }));
+    const lag = listLag;
+    listLag = 0;
+    if (lag) setTimeout(() => fake.reply({ data, nextCursor: null }), lag); else fake.reply({ data, nextCursor: null });
     return true;
   }
   if (method === 'thread/list' && params.ancestorThreadId) {
@@ -284,11 +293,14 @@ function handle(method, params, fake) {
       n('thread/tokenUsage/updated', { tokenUsage: { total: u, last: u, modelContextWindow: 400000 } });
     } else if (what === 'slowstart') {
       startLag = Math.max(0, Number(a) || 0);
+    } else if (what === 'slowlist') {
+      listLag = Math.max(0, Number(a) || 0);
     } else if (what === 'end') {
       n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     }
   }
   let done = lines().length, busy = false;
+  if (file) { try { fs.appendFileSync(`${file}.started`, `${turnId}\n`); } catch (_) { /* the step waits for it in vain, and says so */ } }
   const lag = startLag;
   startLag = 0;
   const started = () => n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });

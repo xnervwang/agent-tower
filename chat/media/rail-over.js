@@ -11,10 +11,13 @@
  * claude-row-look.css); a figure standing on a request's top edge (claude-perch.css) counts with the request. Where the
  * rail has no room over it, less than the rail's height and 4px over and under it, the request in the log takes rail-by,
  * and so does the bottom bar with a request in the message box's place where the rail reaches past the bar's fading
- * strip; the rail takes rail-by in either case. Each page's sheet says what that does: a Codex page's request and bar
- * end at the log's column, clear of the rail; a Claude Code or OpenCode page hides the rail while it has no room, its
- * request keeping the message box's width. Measured again in the next frame once a request is painted, opens or settles,
- * and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again.
+ * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
+ * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
+ * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
+ * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
+ * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
+ * and once the page has drawn a whole view it was sent again (measure), which can take away a request without
+ * painting it.
  *
  * The page loads this file as window.RailOver before codex-timeline.js and chat.js. A page makes one with create() and
  * calls request(entry) for each request it paints ({ el }); the entry keeps railAsk while its request is open. The
@@ -25,7 +28,8 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RailOver = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
+  const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled), '
+    + '#dock > .cx-nudge-card';
 
   /* Where a request starts, with the figure on its top edge when it stands there (claude-perch.js puts it right before
      the request and draws it in .cc-perch-stage). */
@@ -68,7 +72,7 @@
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
       /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
          over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar leaves the rail's column (rail-by). */
+         higher than 4px under the log's top), the bar takes rail-by. */
       const bar = document.getElementById('bottom');
       if (bar && bar.classList) {
         let low = false;
@@ -80,7 +84,7 @@
         if (rail.classList && rail.classList.contains('rail-by') !== (by || low)) rail.classList.toggle('rail-by');
       } else if (rail.classList && rail.classList.contains('rail-by') !== by) rail.classList.toggle('rail-by');
     }
-    /* The request of `entry` painted: measured in the next frame while it is open, and once more as it settles. */
+    /* The request of `entry` painted: measured in the next frame while it is open, and once more as it settles or goes. */
     function request(entry) {
       if (!entry || !entry.el || typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       const open = !entry.el.classList.contains('settled');
@@ -94,7 +98,15 @@
       if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
       else keep();
     }
-    return { request, keep };
+    /* Measured in the next frame whatever was painted: after the page drew a whole view again, whose requests may be
+       gone with none of them painted. */
+    function measure() {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
+      if (frame) return;
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
+      else keep();
+    }
+    return { request, keep, measure };
   }
 
   return { create, ASKS, topOf };

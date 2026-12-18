@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * The made-up words of the test corpus (test/corpus/generate.js): a random generator that a seed fixes, and the text it
- * makes. Nothing here comes from a real conversation: prompts and replies are words drawn from a plain vocabulary,
- * code is built from templates with drawn names, and command output from drawn file names and numbers.
+ * The made-up words of the test corpus (test/corpus/generate.js): a seeded random generator, and the text it makes.
+ * Nothing here comes from a real conversation: prompts and replies are words picked from a plain vocabulary, code is
+ * built from templates with random names, and command output from random file names and numbers.
  *
- * rng(...parts) gives a generator fixed by its parts (the corpus seed, an agent, a conversation's number), so that each
- * conversation is the same whatever else the corpus holds. The generator is sfc32 seeded through a 128-bit string hash
- * (cyrb128): quick, and the same on every Node.
+ * rng(...parts) gives a generator seeded from its arguments (the corpus seed, an agent, a conversation's number), so
+ * that each conversation is the same whatever else the corpus holds. The generator is sfc32 seeded through a 128-bit
+ * string hash (cyrb128): quick, and the same on every Node.
  *
  * Long tool output is cut from a pool of blocks made once per seed (blockPool), so that a corpus of gigabytes is not
- * drawn a word at a time.
+ * made a word at a time.
  */
 const crypto = require('crypto');
 
@@ -51,7 +51,7 @@ const VOCAB = ('able about above accept across action active actual add address 
 const NAMES = ['alpha', 'beta', 'gamma', 'delta', 'kappa', 'lumen', 'orbit', 'pivot', 'quartz', 'raven', 'sable', 'tango', 'umber', 'vertex', 'willow', 'xenon', 'yarrow', 'zephyr'];
 const EXTS = ['js', 'ts', 'py', 'go', 'rs', 'md', 'json', 'c', 'h', 'sh'];
 
-/* A generator fixed by `parts`: { next() in [0, 1), int(lo, hi) inclusive, pick(list), chance(p), ... }. */
+/* Returns { next() in [0, 1), int(lo, hi) inclusive, pick(list), chance(p), ... }. */
 function rng(...parts) {
   const next = sfc32(...cyrb128(parts.join('\u0001')));
   for (let i = 0; i < 12; i++) next();
@@ -70,7 +70,7 @@ function rng(...parts) {
     ident: () => `${pick(VOCAB)}${pick(VOCAB)[0].toUpperCase()}${pick(VOCAB).slice(1)}`,
     file: () => `${pick(['src', 'lib', 'test', 'docs', 'scripts'])}/${pick(NAMES)}-${pick(VOCAB)}.${pick(EXTS)}`,
     hex: (n) => { let s = ''; while (s.length < n) s += Math.floor(next() * 4294967296).toString(16).padStart(8, '0'); return s.slice(0, n); },
-    /* A version 4 UUID made of drawn bits. */
+    /* A version 4 UUID with random bits. */
     uuid: () => { const h = r.hex(32); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[int(0, 3)]}${h.slice(17, 20)}-${h.slice(20, 32)}`; },
     /* A version 7 UUID (time first, as Codex's thread ids are) for time `ms`. */
     uuid7: (ms) => { const t = Math.floor(ms).toString(16).padStart(12, '0'); const h = r.hex(20); return `${t.slice(0, 8)}-${t.slice(8, 12)}-7${h.slice(0, 3)}-${'89ab'[int(0, 3)]}${h.slice(4, 7)}-${h.slice(8, 20)}`; },
@@ -79,7 +79,7 @@ function rng(...parts) {
   return r;
 }
 
-/* A short piece of code in one of a few languages, with drawn names. */
+/* A short piece of code in one of a few languages, with random names. */
 function codeOf(r) {
   const f = r.ident(), a = r.word(), b = r.word(), n = r.int(1, 99);
   switch (r.int(0, 3)) {
@@ -90,7 +90,7 @@ function codeOf(r) {
   }
 }
 
-/* Command output of about `bytes` bytes: lines of drawn paths and numbers. */
+/* Command output of about `bytes` bytes: lines of random paths and numbers. */
 function outputOf(r, bytes) {
   const lines = [];
   let n = 0;
@@ -102,7 +102,7 @@ function outputOf(r, bytes) {
   return lines.join('\n');
 }
 
-/* BLOCKS blocks of BLOCK_BYTES bytes each of drawn output, kept per seed. */
+/* A seed's pool of random output, BLOCKS * BLOCK_BYTES bytes, made once. */
 const BLOCKS = 128;
 const BLOCK_BYTES = 4096;
 const pools = new Map();
@@ -116,7 +116,7 @@ function blockPool(seed) {
   }
   return pools.get(k);
 }
-/* About `bytes` bytes of output from the seed's pool, the blocks drawn with `r`. */
+/* About `bytes` bytes of output from the seed's pool. */
 function bigOutput(r, seed, bytes) {
   const pool = blockPool(seed);
   if (bytes <= BLOCK_BYTES) return outputOf(r, bytes);
@@ -125,7 +125,7 @@ function bigOutput(r, seed, bytes) {
   return out.join('\n');
 }
 
-/* A stable short hash of text, hex. */
+/* A short hash of `s` as hex. */
 const shortHash = (s, n = 12) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, n);
 
 module.exports = { rng, outputOf, bigOutput, shortHash, VOCAB, NAMES };

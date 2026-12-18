@@ -5,9 +5,9 @@
 # Source: agent-tower shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
 
 """PreToolUse hook on SendMessage: refuses a steward's message to a conversation that another steward leads, or that
-has no lead, and any message between two Claude Code conversations that have sent each other as many in a row as Agent
-Tower allows. steward-relay.py is refused at the window for the same reason; SendMessage reaches the other session
-directly, so it is refused here, before the call.
+has no lead, and any message between two Claude Code conversations that have sent each other as many in the last ten
+minutes as Agent Tower allows. steward-relay.py is refused at the window for the same reason; SendMessage reaches the
+other session directly, so it is refused here, before the call.
 
 SendMessage takes as its recipient the name of a running Claude Code session, with " [ref]" after it when two share
 the name, "uds:" and the session's messaging socket, or a session id. Each running session keeps a record in
@@ -18,21 +18,21 @@ a session on another machine, a name that no record has, or a name two sessions 
 any call from a conversation that is not a steward.
 
 The limit applies to every call that names exactly one other session, a live one by its name or socket or any one by its
-session id: the pair's count in Agent Tower's messages/pairs.json (messaging.count_message), the same count Agent Tower
-keeps for its own channel. A call over the limit is denied; any other is counted. The count of a pair starts again once
-the user writes in either conversation: the time comes from the attention files Agent Tower's windows write and from each
-conversation's transcript, read by the same rules as steward-peek.py --said, so a message from another conversation and
-a notice do not count as the user's.
+session id: the pair's messages in Agent Tower's messages/pairs.json (messaging.count_message), the same record Agent
+Tower keeps for its own channel. A call over the limit is denied, with how long until the two can message each other
+again, and the first such call in ten minutes is recorded for Agent Tower to tell the lead supervisor of either; any other
+call is counted.
 """
 
 import json
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_common import data_dir, epoch, read_payload  # noqa: E402
+from plan_common import data_dir, read_payload  # noqa: E402
 from proc_alive import alive, claude_record_elsewhere  # noqa: E402
 import steward_table  # noqa: E402
 
@@ -47,7 +47,7 @@ def claude_dir():
 
 
 def sessions():
-    """The records of the running Claude Code sessions: (name, session id, messaging socket, folder), the id in lower
+    """The records of the running Claude Code sessions: (name, session id, messaging socket), the id in lower
     case. A record another machine sharing this home folder wrote (its pidDomain) is left out: SendMessage reaches no
     session there, and its pid cannot be checked here."""
     out = []
@@ -67,8 +67,7 @@ def sessions():
             continue
         sid = str(rec.get("sessionId") or "").lower()
         if steward_table.UUID.match(sid):
-            out.append((str(rec.get("name") or ""), sid, str(rec.get("messagingSocketPath") or ""),
-                        rec.get("cwd") if isinstance(rec.get("cwd"), str) else ""))
+            out.append((str(rec.get("name") or ""), sid, str(rec.get("messagingSocketPath") or "")))
     return out
 
 
@@ -78,41 +77,23 @@ def recipients(to, found):
     if steward_table.UUID.match(to.lower()):
         return [to.lower()]
     if to.startswith("uds:"):
-        return [sid for _, sid, socket, _ in found if socket and socket == to[len("uds:"):]]
+        return [sid for _, sid, socket in found if socket and socket == to[len("uds:"):]]
     m = REF.match(to)
     want = " ".join((m.group(1) if m else to).split()).casefold()
-    return [sid for name, sid, _, _ in found if want and " ".join(name.split()).casefold() == want]
+    return [sid for name, sid, _ in found if want and " ".join(name.split()).casefold() == want]
 
 
-def typed_at(sid, path=None, cwds=()):
-    """The epoch milliseconds of the user's last message in Claude Code conversation `sid`, from its transcript; 0 if
-    none is found. It looks for the transcript first under `cwds`, the folders of its session records."""
-    try:
-        import peeking
-        path = path or peeking.transcript(sid, cwds)
-        found = peeking.user_said(path, limit=1) if path else []
-        if not found or not found[-1][0]:
-            return 0
-        at = epoch(found[-1][0])
-        return int(at * 1000) if at is not None else 0
-    except Exception:
-        return 0
-
-
-def over_limit(me, other, names, transcript=None, cwds=None):
-    """Why the message from `me` to `other` (live Claude Code sessions) is over the limit, or "" once it is counted. The
-    user's last message in either is the latest time that last_user_at() (the attention files) or typed_at() (each
-    transcript) gives for the two; `cwds` maps a session id to the folder its session record names."""
+def over_limit(me, other, names, now_ms=None):
+    """Why the message from `me` to `other` (Claude Code sessions) is over the limit, or "" once it is counted. `names`
+    maps a session id to its session's name, for the refusal and its record."""
     import messaging
+    now = int(time.time() * 1000) if now_ms is None else now_ms
     keys = ["%s:%s" % (CLAUDE, me), "%s:%s" % (CLAUDE, other)]
-    told = messaging.last_users_at(keys)
-    cwds = cwds or {}
-    latest = max(told[keys[0]], told[keys[1]], typed_at(me, transcript, [cwds.get(me, "")]),
-                 typed_at(other, None, [cwds.get(other, "")]))
-    counted, n, limit = messaging.count_message(keys[0], keys[1], latest)
+    counted, n, limit, retry_at = messaging.count_message(keys[0], keys[1], now,
+                                                          titles={keys[0]: names.get(me) or "", keys[1]: names.get(other) or ""})
     if counted:
         return ""
-    return "Not sent: %s." % messaging.limit_reason(n, limit, names.get(other) or other)
+    return "Not sent: %s." % messaging.limit_reason(n, limit, names.get(other) or other, retry_at - now)
 
 
 def listed(table, key):
@@ -154,8 +135,7 @@ def main():
     why = [reason(table, me, sid) for sid in ids] if me in table else []
     denied = why[0] if why and all(why) else ""
     if not denied and len(set(ids)) == 1 and ids[0] != me:
-        denied = over_limit(me, ids[0], {sid: name for name, sid, _, _ in found}, payload.get("transcript_path"),
-                            {sid: cwd for _, sid, _, cwd in found})
+        denied = over_limit(me, ids[0], {sid: name for name, sid, _ in found})
     if not denied:
         return 0
     print(json.dumps({"hookSpecificOutput": {

@@ -824,7 +824,7 @@
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
           "group": "navigation@0"
         },
         {
@@ -834,12 +834,12 @@
         },
         {
           "command": "agentTower.chat.sidebarNewSession",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
           "group": "navigation@1"
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow",
           "group": "navigation@2"
         }
       ],
@@ -1697,12 +1697,12 @@
           "maximum": 1440,
           "markdownDescription": "How long, in minutes, a closed temporary conversation is kept before it is deleted from disk, unless you choose **Keep**. Temporary conversations stay out of the **Conversations** list."
         },
-        "agentTower.messages.maxInARow": {
+        "agentTower.messages.maxPerTenMinutes": {
           "type": "integer",
-          "default": 5,
-          "minimum": 1,
-          "maximum": 100,
-          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Tower and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
+          "default": 30,
+          "minimum": 0,
+          "maximum": 1000,
+          "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused; messages in both directions, through Agent Tower and through Claude Code's `SendMessage`, count. The sender is told how long until it can send again, which is when the earliest of those messages is 10 minutes old, and a supervisor that leads either conversation gets a notice. `0` sets no limit."
         },
         "agentTower.chat.model": {
           "type": "string",
@@ -2024,8 +2024,8 @@
         },
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
-          "default": true,
-          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. Changes take effect at once."
+          "default": false,
+          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#` if you have set that, and otherwise have no meter, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
@@ -2160,7 +2160,7 @@
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
+          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it, with Copy all to copy every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",

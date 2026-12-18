@@ -15,10 +15,10 @@
  * side bar, which is in no group; undefined is the active group.
  *   - With the conversation in front, pickGroup() from its group, and for BESIDE the group with a terminal in front
  *     if there is one, else Beside.
- *   - Behind: with a plan or a diagram tab of this extension in front of the active group, pickGroup() from the
- *     conversation's group, failing that the active group; with the conversation or a terminal in front there,
- *     pickGroup() from the active group, failing that the active group for a terminal, and for the conversation a group
- *     with a terminal in front, else Beside; with anything else or nothing in front there, the active group.
+ *   - Behind: with a plan, a diagram or a picture tab of this extension in front of the active group, pickGroup()
+ *     from the conversation's group, failing that the active group; with the conversation or a terminal in front
+ *     there, pickGroup() from the active group, failing that the active group for a terminal, and for the conversation
+ *     a group with a terminal in front, else Beside; with anything else or nothing in front there, the active group.
  *   - When the main window's layout has fewer groups than VS Code lists (groups of other windows), Beside, or the active
  *     group when a terminal is in front of a group or, with `lock`, the conversation's group holds chat tabs alone.
  *     With a single group in the layout and the conversation's (not the first) holding chat tabs alone, Beside when
@@ -37,6 +37,7 @@ const BESIDE = 'beside';
 const CHAT_VIEW = `${brand.prefix}.chat`;
 const PLAN_VIEW = `${brand.prefix}.planPreview`;
 const DIAGRAM_VIEW = `${brand.prefix}.diagram`;
+const PICTURE_VIEW = `${brand.prefix}.picture`;
 /* What a tab may show of a file, by the class of its input. */
 const FILE_INPUTS = ['TabInputText', 'TabInputCustom', 'TabInputNotebook'];
 
@@ -107,7 +108,7 @@ function diffColumn(vscode, chat, file, { lock = true, wide = false, last, shown
     const tab = activeGroup.activeTab;
     const front = frontOf(vscode, tab);
     if (front === 'chat' && !allShown) return outOfLayout(activeGroup.viewColumn, true);
-    if (allShown && (webviewOf(vscode, tab, PLAN_VIEW) || webviewOf(vscode, tab, DIAGRAM_VIEW))) {
+    if (allShown && (webviewOf(vscode, tab, PLAN_VIEW) || webviewOf(vscode, tab, DIAGRAM_VIEW) || webviewOf(vscode, tab, PICTURE_VIEW))) {
       const p = pickGroup(groups, own, last);
       return p === BESIDE ? undefined : p;
     }

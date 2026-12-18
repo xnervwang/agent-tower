@@ -71,21 +71,28 @@ const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
 /* Whether Codex pages show the context meter, from the agentTower.chat settings `c`:
    agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value of its own;
-   until then agentTower.chat.contextMeter, which every agent's pages share. */
+   until then agentTower.chat.contextMeter, which every agent's pages share, where the user has set that one; else off,
+   as Codex's own page has Show context usage off in a new setup. */
 /* Here rather than in codex-settings.js, because the conversation host's copy leaves that file out and keeps this one
    (src/agent-host/install.js COPIED). */
 function codexContextMeter(c) {
-  let own = null;
-  try { own = typeof c.inspect === 'function' ? c.inspect('codex.contextMeter') : null; } catch (_) { own = null; }
-  const set = !!own && [own.globalValue, own.workspaceValue, own.workspaceFolderValue].some((v) => typeof v === 'boolean');
-  try { return set ? c.get('codex.contextMeter') !== false : c.get('contextMeter', true) !== false; } catch (_) { return true; }
+  const setIn = (key) => {
+    let v = null;
+    try { v = typeof c.inspect === 'function' ? c.inspect(key) : null; } catch (_) { v = null; }
+    return !!v && [v.globalValue, v.workspaceValue, v.workspaceFolderValue].some((x) => typeof x === 'boolean');
+  };
+  try {
+    if (setIn('codex.contextMeter')) return c.get('codex.contextMeter') !== false;
+    return setIn('contextMeter') && c.get('contextMeter', true) !== false;
+  } catch (_) { return false; }
 }
 
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
-  /* Codex pages' own; until it is set, codexContextMeter falls back on the setting every agent's pages share. */
-  contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: true },
+  /* Codex pages' own; until it is set, codexContextMeter falls back on the setting every agent's pages share where the
+     user has set that one. */
+  contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: false },
 });
 /* Send message's setting, and the older switch it falls back on while that setting is not there. */
 const ENTER = 'codex.composerEnterBehavior';

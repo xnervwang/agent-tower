@@ -15,8 +15,9 @@ const { claimAsk } = require('./request-limit');
 const { SELF, SELF_NAME, nameList } = require('./dependents');
 const noticeTime = require('./notice-time');
 
-/* 'new' from a first install until the notice is shown, then 'asked'; 'migrated' once an earlier install's settings
-   have been looked at. */
+/* 'new' from a first install until a mode is asked for, then 'asked'; 'migrated' once an earlier install's settings
+   have been looked at. With the chat pages a mode counts as asked for once it is chosen on their card, or the card is put
+   away; without them, once the notice is shown. */
 const START_KEY = 'agentTower.tokenModeStart';
 /* What an earlier version can have written, looked for one by one when the memento cannot list its keys. */
 const EARLIER_KEYS = ['agentTower.hadDependents', 'agentTower.toldAlone', 'agentTower.timeZone',
@@ -28,15 +29,27 @@ const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';
 const ASK_HEAD = 'Some features add text to the agent\'s context and use tokens.';
-const askText = (names) => {
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || SELF_NAME;
-  return `${ASK_HEAD} Choose which ${list} features run. You can change this later from the token mode entry in the status bar.`;
-};
+const listOf = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || SELF_NAME);
+const askText = (names) => `${ASK_HEAD} Choose which ${listOf(names)} features run. You can change this later from the token mode entry in the status bar.`;
+/* The same words on the chat pages' card (chat/media/token-ask.js), its question as the title. */
+const ASK_DETAIL = `${ASK_HEAD} You can change this later from the token mode entry in the status bar.`;
+const cardWords = (names) => ({ title: `Choose which ${listOf(names)} features run`, detail: ASK_DETAIL });
+/* What the card's buttons send (chat/src/host/token-ask.js): Choose a Mode..., Learn More and Not now. */
+const PICKS = Object.freeze(['choose', 'more', 'later']);
 /* Beside the Conversations entry, which has 100. */
 const PRIORITY = 99;
 
 /* The name to show for an extension: SELF_NAME for this one, else the displayName from its manifest (`seen` holds the
    dependents found installed), else its id. */
+/* The words in the list's box: the extensions the mode is for by name, while that fits. VS Code draws a quick pick's
+   placeholder whole or cut off at the box's edge, with no ellipsis; the box is 62% of the window's width, at most 600
+   px, and PLACEHOLDER_MAX characters fit in it from a window about 800 px wide. Longer, it says each extension. */
+const PLACEHOLDER_MAX = 60;
+const EACH_PLACEHOLDER = 'What each extension may add to the agent\'s context';
+function placeholderOf(names) {
+  const named = `What ${nameList(names)} may add to the agent's context`;
+  return names.length && names.length < 3 && named.length <= PLACEHOLDER_MAX ? named : EACH_PLACEHOLDER;
+}
 const nameOf = (id, seen = []) => (id === SELF ? SELF_NAME : (seen.find((d) => d.id === id) || {}).name || id);
 
 /* The four items of the status bar's list. The tick for the mode in effect goes in the description: an icon before the
@@ -129,7 +142,8 @@ function tipLines(mode, on, off) {
 /*
  * `host` is what src/host.js passes: vscode, context, say, trusted() and dependents(). `opts.home` is the shared folder
  * where one of several windows starting together claims the notice. `opts.chat` is set when Agent Tower's own chat pages
- * run: they use the mode as a dependent does, so Agent Tower is then one of the extensions the mode is for.
+ * run: they use the mode as a dependent does, so Agent Tower is then one of the extensions the mode is for, and they ask
+ * for it on their pages in place of the notice (pageAsk below).
  */
 function create(host, opts = {}) {
   const { vscode, context, say } = host;
@@ -181,11 +195,11 @@ function create(host, opts = {}) {
   migrate();
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => migrate()));
 
-  /* The first-install notice, shown once. When several windows start together, only the one that creates this client's
-     marker file in the shared folder asks. The marker names this extension too: other extensions that share the folder
-     ask for their own setting under the same machine id. */
+  /* The first-install notice, shown once, only without the chat pages. When several windows start together, only the one
+     that creates this client's marker file in the shared folder asks. The marker names this extension too: other
+     extensions that share the folder ask for their own setting under the same machine id. */
   const ask = async () => {
-    if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
+    if (opts.chat || closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';
     /* The user's settings already hold a mode, such as one carried over from Agent Plus's agentPlus.tokenMode
        (chat/src/host/plus-settings.js): it counts as chosen. */
@@ -239,9 +253,8 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    /* The extensions the mode is for by name, this one's when there are none; three names no longer fit the box. */
-    const names = users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME];
-    qp.placeholder = names.length < 3 ? `What ${nameList(names)} may add to the agent's context` : 'What each extension may add to the agent\'s context';
+    /* The extensions the mode is for, this one when there are none. */
+    qp.placeholder = placeholderOf(users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME]);
     qp.matchOnDetail = true;
     qp.items = items;
     qp.activeItems = items.filter((i) => i.mode === now);
@@ -264,9 +277,75 @@ function create(host, opts = {}) {
       await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
       say(`token mode: ${tokenMode.labelOf(mode)}, chosen from the status bar`);
     }
+    /* A mode picked here, the same one included, is the answer a first install is asked for. */
+    if (memento && memento.get(START_KEY) === 'new') await settle('a mode was chosen from the status bar, so nothing is asked');
     if (mode === tokenMode.CUSTOM) await openSwitches();
     return mode === now && mode !== tokenMode.CUSTOM ? '' : mode;
   };
+
+  /*
+   * The ask on the chat pages, in place of the notice. Nothing is asked as a window opens, reloads or installs this
+   * extension: the first message a chat page of the window sends puts the ask up (raiseAsk(), from
+   * chat/src/host/token-ask.js), as a card over the message box of every chat page of the window, and the message goes
+   * without waiting for an answer. Choose a Mode... opens the list of modes; a mode picked there, or Not now, answers it
+   * for good, here and in the windows that look again (on their next message, or once they take the focus). Learn More
+   * opens the handbook and leaves the card up. A mode set in the user settings meanwhile, from the status bar or by
+   * hand, answers it as well. pageAsk() is { title, detail, busy } while it is up, `busy` while its list is open, and
+   * null otherwise; onDidChangeAsk(fn) calls fn whenever that may differ.
+   */
+  let raised = false, picking = false;
+  const askers = new Set();
+  const asked = () => { for (const fn of [...askers]) { try { fn(); } catch (_) { /* one listener failing leaves the others */ } } };
+  const owed = () => !closed && !!memento && memento.get(START_KEY) === 'new' && host.trusted() && users().length > 0;
+  const pageAsk = () => (opts.chat && raised && owed() ? { ...cardWords(users().map((id) => nameOf(id, seen()))), busy: picking } : null);
+  /* The ask is not owed any more: `why` goes to the log, the card goes from the pages. */
+  async function settle(why) {
+    const was = raised;
+    raised = false;
+    start = 'asked';
+    if (memento && memento.get(START_KEY) === 'new') await memento.update(START_KEY, 'asked');
+    say(`token mode: ${why}`);
+    if (was) asked();
+  }
+  const raiseAsk = () => {
+    if (!opts.chat || raised || !owed()) return false;
+    /* A mode the user settings hold already, as one carried over from Agent Plus, counts as chosen. */
+    if (inspect(tokenMode.SETTING).globalValue !== undefined) {
+      settle(`${tokenMode.SETTING} is set already, so nothing is asked`).catch(() => {});
+      return false;
+    }
+    raised = true;
+    say('token mode: a chat page sent its first message, so its pages ask for a mode over the message box');
+    asked();
+    return true;
+  };
+  /* Resolves to the mode chosen, 'more', 'later', or '' when nothing was answered. */
+  const answerAsk = async (pick) => {
+    if (!PICKS.includes(pick) || picking || !pageAsk()) return '';
+    if (pick === 'more') {
+      await vscode.env.openExternal(vscode.Uri.parse(TOKEN_COSTS));
+      say('token mode: Learn More, from the ask on the chat pages');
+      return 'more';
+    }
+    if (pick === 'later') { await settle('the ask on the chat pages was put away, so the mode stays as it is'); return 'later'; }
+    picking = true;
+    asked();
+    let mode = '';
+    try {
+      mode = await pickMode();
+      if (mode) await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
+    } finally { picking = false; }
+    if (!mode) { say('token mode: the list from the ask on the chat pages was closed'); asked(); return ''; }
+    await settle(`the ask on the chat pages was answered with ${tokenMode.labelOf(mode)}`);
+    if (mode === tokenMode.CUSTOM) await openSwitches();
+    return mode;
+  };
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!raised || picking || !e.affectsConfiguration(tokenMode.SETTING) || inspect(tokenMode.SETTING).globalValue === undefined) return;
+    settle('a mode was set in the user settings, which answers the ask on the chat pages').catch(() => {});
+  }));
+  /* Answered in another window: the card goes once this one is looked at again. */
+  if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState((s) => { if (raised && s && s.focused) asked(); }));
 
   /* While the chat pages run, one more line says what reaches their Codex conversations, which the first one, the
      extensions' switches together, does not tell. Their Claude Code conversations' line is the Claude engine's own
@@ -281,13 +360,15 @@ function create(host, opts = {}) {
   };
 
   return {
-    ask, choose, migrate, paint, statusLines,
+    ask, choose, migrate, paint, statusLines, pageAsk, raiseAsk, answerAsk,
+    onDidChangeAsk(fn) { if (typeof fn !== 'function') return { dispose() {} }; askers.add(fn); return { dispose: () => { askers.delete(fn); } }; },
     /* Shown while something uses this extension, as the views are. */
     setActive(on) { shown = !!on; paint(); },
     get start() { return start; },
     item,
-    dispose() { closed = true; for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } try { item.dispose(); } catch (_) { /* gone */ } },
+    dispose() { closed = true; askers.clear(); for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } try { item.dispose(); } catch (_) { /* gone */ } },
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, codexLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, placeholderOf, PLACEHOLDER_MAX, pickItems, settingsQuery, features, tipLines, codexLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE,
+  ASK_HEAD, askText, ASK_DETAIL, cardWords, PICKS, PRIORITY };

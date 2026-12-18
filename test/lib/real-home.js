@@ -62,8 +62,8 @@ function isolate(env = process.env) {
    machine (src/agent-host/dirs.js), which the user's own host goes on writing while a suite runs, as a runner adds to its
    output. The hosts a test starts keep theirs in its own home folder, which isolate() moves HOME to. */
 const RUNNING = 'run';
-/* And the folder an installed work plan plugin's hooks keep the Python they found in (hooks/pythons,
-   shared/plugin/hooks/plan_common.py PYTHONS), which the user's own conversations' hooks write while a suite runs. */
+/* Also left out: hooks/pythons, where an installed work plan plugin's hooks record the Python they found
+   (shared/plugin/hooks/plan_common.py PYTHONS); the user's own conversations write there while a suite runs. */
 const FOUND_PYTHONS = (rel, name) => name === 'pythons' && /(^|\/)hooks$/.test(rel);
 
 /* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file

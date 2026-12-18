@@ -240,8 +240,8 @@ test('a Codex page shows the reply actions at rest only under the last reply, as
   assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page does not reserve the panel\'s space under the replies (claude-reply-room.css)');
   const css = rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act');
   assert.match(css, /opacity: 0;/, 'hidden at rest on every page');
-  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.match(shown, /^\nbody\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
+  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.match(shown, /^\nbody\[data-agent="Codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
     'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
   assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
   assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");

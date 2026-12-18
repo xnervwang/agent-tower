@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * How long an OpenCode model thought, which OpenCode does not say: live, the mapper times a thought from its first
- * chunk to the event that ends it and gives the time as a reasoning event without words (src/opencode/mapper.js), and a
- * replay takes it from the reasoning parts of OpenCode's export (src/opencode/times.js fillTimes). Either way the row
- * keeps `durationMs`, so it says "Thought for Ns" live, once the conversation is reopened and when the page is drawn
- * again from the events its host kept.
+ * OpenCode does not report how long a model thought, so Agent Tower works it out: live, the mapper times a thought from
+ * its first chunk to the event that ends it and gives the time as a reasoning event without words
+ * (src/opencode/mapper.js), and a replay takes it from the reasoning parts of OpenCode's export (src/opencode/times.js
+ * fillTimes). Either way the row keeps `durationMs`, so it says "Thought for Ns" live, once the conversation is
+ * reopened and when the page is drawn again from the events its host kept.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,7 +42,7 @@ const drawn = (feed) => {
 };
 const thoughtsOf = (s) => s.items.filter((it) => it.kind === 'reasoning').map((it) => [it.text, it.durationMs, P.thoughtLabel(false, it.durationMs)]);
 
-test('live: a thought is timed from its first chunk to the words after it, and keeps its time when the page is drawn again', () => {
+test('live: a thought is timed from its first chunk to the text that follows it, and the time survives a redraw of the page', () => {
   const feed = live([[1000, think('msg_a1:reasoning:0', 'Let me look.')], [6000, think('msg_a1:reasoning:0', ' Still looking.')], [13000, say('msg_a1', 'Here it is.')], [14000, 'end']]);
   const timed = feed.map((x) => x.ev).filter((e) => e.type === 'reasoning' && !e.delta);
   assert.deepEqual(timed.map((e) => [e.durationMs, e.replyId]), [[12000, 'msg_a1']], 'one event, before the words');
@@ -71,7 +71,7 @@ test('live: a call, the next reply\'s thinking or the turn\'s end ends a thought
   assert.deepEqual(thoughtsOf(drawn(feed)).map((r) => r[2]), ['Thought for 4s', 'Thought for 2s', 'Thought for 11s']);
 });
 
-test('a thought still open when its host hands the conversation on is timed by the next host', () => {
+test('a thought still open when one host hands the conversation to another is timed by the second host', () => {
   let t = T0;
   const a = createMapper({ now: () => t });
   a.begin('t1', 'Think.', T0);
@@ -108,7 +108,7 @@ test('a replay\'s thoughts are timed from the export\'s reasoning parts, and the
   const again = vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, ...out], null, T0 + 600000);
   assert.deepEqual(thoughtsOf(again), [['Let me look. Still looking.', 12000, 'Thought for 12s']]);
   const bare = times.fillTimes(events, metas, times.lookupOf({ messages: EXPORT.messages.map((x) => ({ ...x, content: (x.content || []).map((p) => ({ ...p, time: undefined })) })) }));
-  assert.deepEqual(bare.filter((e) => e.type === 'reasoning').map((e) => 'durationMs' in e), [false, false], 'parts without their times give none');
+  assert.deepEqual(bare.filter((e) => e.type === 'reasoning').map((e) => 'durationMs' in e), [false, false], 'parts with no times give no durations');
 });
 
 test('1.x: a replayed reasoning part is found by its own id', () => {

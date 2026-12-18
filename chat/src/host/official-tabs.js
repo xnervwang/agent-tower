@@ -19,11 +19,15 @@
  * made while they were installed (`oldBefore`), is taken as one where they were there. The command Move
  * Conversations from Claude Code's Panel and Codex's Page asks at any time, and says so when there is nothing to move.
  * A move is written down before the tabs close (PENDING), so that one a reload cuts short, while it waits for Claude
- * Code's processes to end, is finished at the next start.
+ * Code's processes to end, is finished at the next start. A tab whose conversation has no record, such as a Claude Code
+ * tab no message was sent in, has nothing to open here: a new conversation of its agent opens in its group instead
+ * (`hasRecord`, `openNew`). A Codex tab of a new chat names no conversation, and its resource stays the same once a
+ * message starts one in it, so it is not one of these: it stays where it is, as any tab no conversation is found for.
  *
  * A Claude Code panel tab names no conversation, so the conversations are those of the processes Claude Code's panel
  * started in this extension host (entrypoint claude-vscode, a descendant of this process), matched to the tabs by
- * title and then in order. A Codex tab's resource names its conversation (openai-codex://route/.../<id>).
+ * title and then in order. On Windows a process's parent comes from a PowerShell run, which `ready()` waits for before
+ * they are read. A Codex tab's resource names its conversation (openai-codex://route/.../<id>).
  */
 
 const ASKED = 'officialTabs.offered';
@@ -130,11 +134,13 @@ async function setPending(state, { add = [], drop = [] }) {
  * Closes the official tabs `tabs` (officialTabs() entries with their `session`; one with no `tab` has none left to
  * close), waits for the Claude Code processes of their conversations in `procs` ([{ sessionId, pid }]) to end, ending
  * those still running after GONE_WAIT_MS, then opens each conversation in Agent Tower's chat page in its tab's group.
- * The conversations are written to PENDING in `state` before their tabs close, and each comes out of it once it has been
- * opened or has failed to, so that a reload in between leaves them to the next start. Resolves { moved, missed }, missed
- * by label.
+ * A conversation `hasRecord(engine, id)` says has no record, as one no message was sent in, is not opened: with
+ * `openNew(engine, viewColumn)` a new conversation of its agent opens in that group in its place. The conversations
+ * are written to PENDING in `state` before their tabs close, and each comes out of it once it has been opened or has
+ * failed to, so that a reload in between leaves them to the next start. Resolves { moved, missed }, missed by label.
  */
-async function moveTabs(tabs, procs, { vscode, alive, end = () => {}, chatTabs, open, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, state = null }) {
+async function moveTabs(tabs, procs, { vscode, alive, end = () => {}, chatTabs, open, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, state = null,
+  hasRecord = () => true, openNew = null }) {
   try { await setPending(state, { add: tabs.map((t) => ({ session: t.session, viewColumn: t.viewColumn || 0, engine: t.engine, label: t.label || '' })) }); } catch (e) {
     log(`official tabs: the move was not written down: ${(e && e.message) || e}`);
   }
@@ -154,10 +160,17 @@ async function moveTabs(tabs, procs, { vscode, alive, end = () => {}, chatTabs, 
   const missed = [];
   for (const t of tabs) {
     try {
-      /* A tab of ours that already tried to open the conversation while it was held there starts again. */
-      const ours = chatTabs(t.session);
-      if (ours.length) await vscode.window.tabGroups.close(ours, true);
-      await open(t.session, t.viewColumn);
+      /* Read once its process has ended, which writes whatever it had to. Opening it would give a page that says only
+         that there is no such conversation. */
+      if (openNew && !hasRecord(t.engine, t.session)) {
+        if (!(await openNew(t.engine, t.viewColumn))) throw new Error('no new conversation was started in its place');
+        log(`official tabs: ${t.session} has no record, so a new conversation opened in its group in its place`);
+      } else {
+        /* A tab of ours that already tried to open the conversation while it was held there starts again. */
+        const ours = chatTabs(t.session);
+        if (ours.length) await vscode.window.tabGroups.close(ours, true);
+        await open(t.session, t.viewColumn);
+      }
       moved++;
     } catch (e) { missed.push(t.label || t.session); log(`official tabs: opening ${t.session} failed: ${(e && e.message) || e}`); }
     try { await setPending(state, { drop: [t.session] }); } catch (_) { /* tried once */ }
@@ -175,6 +188,7 @@ async function resume(deps) {
   const left = pendingOf(state);
   if (!left.length) return { resumed: 0, missed: [] };
   log(`official tabs: opening the ${plural(left.length, 'conversation')} a move left when the window reloaded: ${left.map((p) => p.session).join(', ')}`);
+  if (typeof deps.ready === 'function') await deps.ready();
   const tabs = left.map((p) => {
     const t = tabOf(vscode, p.session, deps);
     return t ? { ...t, session: p.session, viewColumn: p.viewColumn || t.viewColumn } : { tab: null, engine: p.engine, label: p.label, viewColumn: p.viewColumn, session: p.session, busy: false };
@@ -231,6 +245,7 @@ function moveText(t, title) {
  * offer()'s. Resolves whether it opened.
  */
 async function moveOne(id, deps) {
+  if (typeof deps.ready === 'function') await deps.ready();
   const t = tabOf(deps.vscode, id, deps);
   if (!t) { await deps.open(id, 0); return true; }
   const procs = t.engine === 'claude' ? deps.panelProcesses().filter((p) => p.sessionId === id) : [];
@@ -241,12 +256,17 @@ async function moveOne(id, deps) {
  * Offers the move once, and once more at the first start after the extensions Agent Tower replaces have gone. deps:
  *   vscode, state (the workspace's Memento), log(line)
  *   panelProcesses()        [{ sessionId, pid, busy }]: Claude Code's panel processes in this extension host
+ *   ready()                 resolves once panelProcesses() can tell them (on Windows, once their parents are known)
  *   alive(pid)              whether a process still runs
  *   end(pid)                ends a process a closed tab left running
  *   titleOf(id)             a conversation's title in Agent Tower's list
  *   titled(title)           the ids of the Claude Code conversations in that list with that title
  *   chatTabs(id)            Agent Tower's own tabs of conversation id
  *   open(id, viewColumn)    opens conversation id in Agent Tower's chat page in that group
+ *   hasRecord(engine, id)   whether that agent has a record of conversation id; one with none, as a Claude Code
+ *                           conversation no message was sent in, is not opened (moveTabs())
+ *   openNew(engine, vc)     starts a new conversation of that agent in Agent Tower's chat page in that group, in place
+ *                           of one with no record; resolves whether it did
  *   oldInstalled()          whether one of the extensions Agent Tower replaces is installed here
  *   oldBefore()             whether this machine's switchover record has a gather made while they were installed
  *   force                   ask even when asked before, and say so when there is nothing to move (the command)
@@ -254,10 +274,10 @@ async function moveOne(id, deps) {
  * conversations of a move a reload cut short it opened first (resume()).
  */
 async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, oldInstalled = () => false,
-  oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs }) {
+  oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs, hasRecord = () => true, openNew = null, ready = async () => {} }) {
   /* A move a reload cut short is finished first. */
   let resumed = 0;
-  try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait })).resumed; } catch (e) {
+  try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait, hasRecord, openNew, ready })).resumed; } catch (e) {
     log(`official tabs: the move a reload cut short was not finished: ${(e && e.message) || e}`);
   }
   const old = !!oldInstalled();
@@ -288,6 +308,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
   /* Until each Claude Code tab has a conversation, or the wait is over. */
   let tabs = [], procs = [];
   for (let waited = 0; ; waited += 1000) {
+    await ready();
     tabs = officialTabs(vscode);
     procs = panelProcesses();
     matchClaude(tabs, procs, titleOf, titled);
@@ -304,19 +325,23 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
     return { resumed, asked: false, moved: 0, missed: unmatched };
   }
   const busy = tabs.filter((t) => t.busy).length;
+  /* The ones with no message yet, which get a new conversation each (moveTabs()). */
+  const fresh = openNew ? tabs.filter((t) => !hasRecord(t.engine, t.session)).length : 0;
   const claude = tabs.filter((t) => t.engine === 'claude').length;
   const where = [claude ? `${plural(claude, 'tab')} in Claude Code's panel` : '', tabs.length - claude ? `${plural(tabs.length - claude, 'tab')} in Codex's page` : '']
     .filter(Boolean).join(' and ');
   const detail = `${where} ${tabs.length === 1 ? 'holds a conversation that Agent Tower cannot continue while it is' : 'hold conversations that Agent Tower cannot continue while they are'} open there.`
     + (busy ? ` ${tabs.length === 1 ? 'It is' : `${busy} of them ${busy === 1 ? 'is' : 'are'}`} running a turn, which closing the tab stops.` : '')
-    + (tabs.length === 1 ? ' Close it there and open the same conversation in Agent Tower\'s chat page?' : ' Close them there and open the same conversations in Agent Tower\'s chat page?');
+    + (fresh && tabs.length > 1 ? ` ${fresh} of them ${fresh === 1 ? 'has' : 'have'} no message yet, so a new conversation opens in place of ${fresh === 1 ? 'it' : 'each'}.` : '')
+    + (fresh === tabs.length ? (tabs.length === 1 ? ' It has no message yet. Close it there and open a new conversation in Agent Tower\'s chat page?' : ' Close them there and open new conversations in Agent Tower\'s chat page?')
+      : tabs.length === 1 ? ' Close it there and open the same conversation in Agent Tower\'s chat page?' : ' Close them there and open the same conversations in Agent Tower\'s chat page?');
   const MOVE = 'Move to Agent Tower';
   const pick = await vscode.window.showInformationMessage('Open these conversations in Agent Tower?', { modal: true, detail }, MOVE);
   await asked();
   if (pick !== MOVE) { log(`official tabs: ${tabs.length} left where they are`); return { resumed, asked: true, moved: 0, missed: [] }; }
 
   /* A tab no conversation could be found for stays where it is. */
-  const got = await moveTabs(tabs, procs, { vscode, alive, end, chatTabs, open, wait, log, state });
+  const got = await moveTabs(tabs, procs, { vscode, alive, end, chatTabs, open, wait, log, state, hasRecord, openNew });
   const moved = got.moved;
   const missed = [...unmatched, ...got.missed];
   log(`official tabs: moved ${moved} of ${tabs.length}${missed.length ? `; not moved: ${missed.join(', ')}` : ''}`);

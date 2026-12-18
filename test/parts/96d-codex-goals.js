@@ -71,8 +71,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   try {
     /* ── listed rows ── */
     const heard = nextChange(engine, listedId);
-    /* The stand-in's thread/read answers that a conversation whose folder is not there went on in /w, so /w is one of the
-       window's folders too: the engine lists only the rows of the window's folders. */
+    /* The stand-in's thread/read says a conversation whose folder is gone went on in /w, and the engine lists only rows
+       in the window's folders. */
     await engine.listSessions({ folders: ['/old-project', '/w'] });
     eq(await heard, { sessionId: listedId }, 'listing reads the goals of the listed conversations, and when one has a goal the list is told to read again');
     await engine._goalReads();

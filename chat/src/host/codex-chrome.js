@@ -153,12 +153,33 @@ function noteHeard(id, turns) {
 }
 
 /*
+ * Where conversation `conversation`'s folder is, for its page's Work locally row: { git } whether the folder is in a git
+ * repository, and { started } where the conversation says whether it has started (a thread Codex keeps: one opened
+ * from its record, or one a message was sent in), which the page cannot tell before its first state. The page's HTML
+ * carries it (src/ui/chat-panel.js), so that the row is as it will stay from the page's first frame, and
+ * 'cxChromeWhere' says it again with the branch once the page has loaded.
+ */
+function whereOf(conversation) {
+  const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
+  let git = false;
+  try { git = !!cwd && inRepository(cwd); } catch (_) { git = false; }
+  let started = null;
+  try { if (conversation && typeof conversation.hasThread === 'function') started = !!conversation.hasThread(); } catch (_) { started = null; }
+  return { git, ...(started === null ? {} : { started }) };
+}
+
+/*
  * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log, memo (the extension's global state,
  * which keeps Recent models), tiers() (the speeds the account has for the conversation's model, [{ id, name }], and
  * which is in use: { tiers, selected }), git (src/host/git-info.js, made here when not given) }. Returns
  * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
  * page has loaded.
  */
+/* The warning toasts given to a page of this window, by conversation and words: Codex's page shows Codex's warning that a
+   model has no metadata once for each model of a conversation, the first time it comes while the conversation is in
+   view, and none again once it has. */
+const warningsShown = new Set();
+
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
   let disposed = false;
   const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
@@ -282,18 +303,14 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
   }
 
-  /* Work locally: whether the folder is in a git repository, the branch checked out there, and, when the conversation
-     can tell (hasThread()), whether it has started (opened from Codex's record, or sent a message). */
+  /* Work locally: where the folder is (whereOf) and the branch checked out there. */
   const gitInfo = git || createGitInfo();
   async function sendWhere() {
     const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
-    let inRepo = false;
+    const at = whereOf(conversation);
     let branch = '';
-    try { inRepo = !!cwd && inRepository(cwd); } catch (_) { inRepo = false; }
-    if (inRepo) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
-    let started = null;
-    try { if (conversation && typeof conversation.hasThread === 'function') started = !!conversation.hasThread(); } catch (_) { started = null; }
-    say({ type: 'cxChromeWhere', git: inRepo, branch, ...(started === null ? {} : { started }) });
+    if (at.git) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
+    say({ type: 'cxChromeWhere', git: at.git, branch, ...('started' in at ? { started: at.started } : {}) });
   }
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
@@ -361,8 +378,15 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) { sendEffort(); sendHidden(); }
         else if (ev && ev.type === 'modelsChanged') { sendHidden(true); sendDefault(); }
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
-        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
-        else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
+        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes; a
+           warning one, as Codex's warning that a model has no metadata, at the warning level, as Codex's page shows it. */
+        else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) {
+          const key = ev.level === 'warning' ? `${String((conversation && conversation.id) || '')}\n${ev.text}` : '';
+          if (!key || !warningsShown.has(key)) {
+            if (key) warningsShown.add(key);
+            say({ type: 'note', text: ev.text.slice(0, 500), ...(ev.level === 'warning' ? { level: 'warning' } : {}) });
+          }
+        }
         if (ev && ev.type === 'turnStart') recent.record();
         /* The window records the user's message (chat/index.js, as it makes the conversation); this page then gets the
            prompts again (sendPrompts). */
@@ -435,4 +459,4 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   };
 }
 
-module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage, UPGRADE_URL };
+module.exports = { createCodexChrome, whereOf, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage, UPGRADE_URL };

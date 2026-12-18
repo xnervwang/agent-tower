@@ -61,11 +61,11 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
 test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.ok(at('claude-out-fold.css') > at('chat.css') && at('claude-out-fold.css') > at('claude-row-look.css'));
   assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'this wins over chat.css\'s glyph');
-  assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .out-more.out-foot-less::after', at('claude-out-less.css')),
-    'over claude-out-less.css\'s glyph for the Show less under a whole output');
+  assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent] .out-more.out-foot-less::after', at('claude-out-less.css')),
+    'over claude-out-less.css\'s glyph for the Show less under a whole output, which a Codex page keeps');
   assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
   assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'and Show less is not laid out as two items');
-  assert.equal(of(LESS, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
+  assert.equal(of(LESS, 'body[data-agent] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
 });
 
 test('under a shell call\'s box the foot sits on one baseline 3px below the box, with Open in editor at the right end of its line', () => {

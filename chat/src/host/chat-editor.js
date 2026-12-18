@@ -56,6 +56,32 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
+/* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a page of a few lines put
+   in the tab, or null when it does not say within STATE_MS. */
+const STATE_MS = 1000;
+function savedStateOf(panel) {
+  return new Promise((resolve) => {
+    let done = false;
+    let sub = null, timer = null;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (sub) sub.dispose(); } catch (_) { /* gone */ }
+      resolve(v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+    };
+    try {
+      sub = panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'restoredState') finish(m.state); });
+      timer = setTimeout(() => finish(null), STATE_MS);
+      const nonce = crypto.randomBytes(16).toString('base64');
+      panel.webview.options = { ...(panel.webview.options || {}), enableScripts: true };
+      panel.webview.html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}';"></head><body>
+<script nonce="${nonce}">const api = acquireVsCodeApi(); api.postMessage({ type: 'restoredState', state: api.getState() || null });</script></body></html>`;
+    } catch (_) { finish(null); }
+  });
+}
+
 /* The banner text for a conversation that another program has open: over the history on a Claude Code or OpenCode page,
    in the message box's place on a Codex page (chat.js applyReadOnly). `where` is the engine's name for that program
    (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does not say the
@@ -134,6 +160,14 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            optional: keeps a message the history page sent that the background process did not take,
  *                            as it let go of the conversation first, to be sent once the conversation opens here
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
+ *   renameRestored(uri, keep, readState)
+ *                            optional: whether the tab of `uri` is one VS Code restored that is put under a resource
+ *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
+ *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
+ *                            restored the tab with, read by a page of a few lines, or null
+ *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
+ *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
+ *                            (handOver)
  *   log(line)                optional
  */
 /* Whether the open conversation `entry` is a Codex one that waits for its first message, with no thread (its
@@ -236,12 +270,22 @@ class ChatEditorProvider {
     });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
-       (another window has it, or opening failed): VS Code saves a tab's title for the next window, and without one it names the tab after its
-       resource. */
-    let known = '';
-    try { known = (this.deps.titleOf && this.deps.titleOf(id)) || ''; } catch (_) { known = ''; }
-    if (known && panel.title !== known) panel.title = known;
-    await this.open(id, tab);
+       (another window has it, or opening failed). */
+    const keep = async () => {
+      if (tab.gone) return;
+      let known = '';
+      try { known = (this.deps.titleOf && this.deps.titleOf(id)) || ''; } catch (_) { known = ''; }
+      if (known && panel.title !== known) panel.title = known;
+      await this.open(id, tab);
+    };
+    /* A restored tab whose resource does not carry its title gives way to one that does, which makes the page. */
+    let renamed = false;
+    try {
+      renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,
+        () => { keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel)));
+    } catch (_) { renamed = false; }
+    if (renamed) return;
+    await keep();
   }
 
   /* Opens conversation `id` in the tab, or leaves a page there that says why it did not. */
@@ -291,9 +335,12 @@ class ChatEditorProvider {
   attach(id, tab, entry) {
     const { manager } = this.deps;
     /* A Codex page that waits for its first message, which may give its tab to the conversation that message starts
-       (handOver()), and the page of the one that takes it over, have a panel of their own (relayPanel), which lets go of
-       the page without closing the tab. */
-    const relayed = !tab.panel.inSidebar && (!!tab.adopt || waitsHere(entry));
+       (handOver()), a page of a conversation with nothing to show yet, which may give its tab to one picked in its
+       Recent sessions, and the page of the one that takes a tab over, have a panel of their own (relayPanel), which
+       lets go of the page without closing the tab. */
+    let blank = false;
+    try { blank = !tab.panel.inSidebar && typeof this.deps.blank === 'function' && this.deps.blank(entry) === true; } catch (_) { blank = false; }
+    const relayed = !tab.panel.inSidebar && (!!tab.adopt || waitsHere(entry) || blank);
     const panel = relayed ? relayPanel(tab.panel, tab.adopt || null) : tab.panel;
     tab.adopt = null;
     const subs = [];
@@ -360,18 +407,20 @@ class ChatEditorProvider {
    * Hands the tab of this window that shows conversation `from` over to conversation `to`, started for `from`'s first
    * message `text`: `from` lets go of it, and `to` takes over its page as it is, the message shown on it as it sends
    * (src/ui/chat-panel.js adoptsPage), as the chat sidebar's page is taken over (src/host/chat-sidebar.js inPlaceOf).
+   * With `adopt` false, `to` is a conversation picked on `from`'s page, which has nothing to show (its Recent sessions):
+   * the tab gets a page built for `to`, as the Claude Code panel opens a recent session where it was picked.
    * The tab keeps its resource, which VS Code does not change: the caller names `to` for it first (agenttower-source
    * heirs). Resolves true once `to` has the page, false when it did not open there (the tab says why, as a tab of its
    * own would), and null, with nothing changed, when no tab here shows `from`.
    */
-  async handOver(from, to, { text = '' } = {}) {
+  async handOver(from, to, { text = '', adopt = true } = {}) {
     const record = [...this.shown.values()].find((r) => r.id === from && !r.tab.gone && typeof r.panel.release === 'function');
     if (!record || !to || to === from) return null;
     const real = record.tab.panel;
     record.panel.release();
-    const tab = { panel: real, gone: false, view: null, released: null, trying: null, again: false, uriTitle: '', adopt: { text: String(text || '') } };
+    const tab = { panel: real, gone: false, view: null, released: null, trying: null, again: false, uriTitle: '', adopt: adopt === false ? null : { text: String(text || '') } };
     real.onDidDispose(() => { tab.gone = true; this.settle(to, tab); });
-    this.log(`the tab of ${from} goes to ${to}, started for its first message`);
+    this.log(adopt === false ? `the tab of ${from} goes to ${to}, picked on its page` : `the tab of ${from} goes to ${to}, started for its first message`);
     await this.open(to, tab);
     const now = this.shown.get(real);
     return !!now && now.id === to;
