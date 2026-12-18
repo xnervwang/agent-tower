@@ -86,6 +86,8 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
+For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page.
+
 These calls have rows named as in Claude Code's panel:
 
 | Call | Row | What the row shows |
@@ -159,7 +161,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | What you see | What it is |
 | --- | --- |
 | `/status` | Claude Code's Status dialog, read from `claude`: its version, session, provider, model, MCP servers and settings errors |
-| `/sandbox` | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
+| `/sandbox`, **Sandbox** in the `/` menu | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
 | `/skills` | Claude Code's Skills dialog: each skill's source, size and state. Set a skill to On, Name only, User only or Off |
 | `/plugin` | Claude Code's Plugins dialog: the installed, built-in and available plugins and the marketplaces. Install a plugin for you, for everyone in this project or for you in this project only, turn it on or off, or uninstall it; add, refresh or remove a marketplace |
 | Agent Tower's work plan plugin in `/plugin` | It can be turned off but not uninstalled, and its marketplace cannot be removed, as either would delete your [work plans](work-plan.md) |
@@ -170,7 +172,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/permissions` | Claude Code's Permission rules dialog: the Allow, Ask and Deny rules by the settings file each comes from, and the folders Claude can work in. Add or remove a rule there |
 | `/memory` | Claude Code's Memory dialog: turns auto-memory on or off and lists what Claude remembers about this project; a memory can be read, edited or deleted |
 | `/instructions` | The Memory dialog's **Instructions** page, which opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
-| `/tags`, `/output-style` | Claude Code's Tags and Output styles dialogs. Tags picks this session's spend tags, when Claude Code offers them. Output styles picks a style, or builds a custom one and saves it for this project or for you |
+| `/tags` | Claude Code's Tags dialog, which picks this session's spend tags, when Claude Code offers them |
+| `/output-style`, **Output styles** in the `/` menu | Claude Code's Output styles menu above the message box. Pick a style, or choose **Build a custom style** to save a new one for this project or for you |
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model. See [Sign in](#sign-in) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
 | `/help` | Claude Code's Slash commands dialog |
@@ -196,7 +199,7 @@ For a shell command, both the card and the row in the conversation show the agen
 
 When Claude Code suggests a rule, you see it in the second answer, which might read `Allow npm test * in this project (just you)`. The underlined text in that answer shows where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
 
-With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. Esc declines a pending request. With `agentTower.chat.escapeStops` on (the default), Esc also stops a running turn.
+With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
 A background subagent can send you a permission request after its starting turn ends, even several turns later.
 
@@ -381,7 +384,7 @@ To move a running command to the background, click **Run in background** under t
 
 The right end of the working line shows which call is running and when it started.
 
-In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
+In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. As in the Claude Code panel, a call written in the same message of the transcript as the model's words stays in view with them, card and all, and so do a file Claude sends you, a chart it draws and findings it reports; Claude Code writes each part of a reply as a message of its own, so other calls fold. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 

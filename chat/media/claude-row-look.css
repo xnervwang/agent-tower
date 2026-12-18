@@ -4,7 +4,8 @@
 
 /* The column and the call rows of a Claude Code or OpenCode page, as the Claude Code panel's new look lays them out.
    The sheet comes after chat.css and tool-file-row.css, whose rules for the same parts it replaces on these pages; a
-   Codex page keeps chat.css's (codex-timeline.css draws its rows). */
+   Codex page keeps chat.css's (codex-timeline.css draws its rows). The rail hidden for want of room over an open
+   request (below) is every page's. */
 
 /* The column as the panel's, its --chat-margin at both sides: max(16px, half of what is left of 1280px). Your messages,
    the rows, the replies and the message box start that far in, and so do the pinned message, the header's title, the
@@ -31,10 +32,11 @@ body:not([data-agent="Codex"]) #rail {
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
 }
 /* With no room for the rail over an open request, in a window too low for it (rail-over.js puts rail-by on the rail),
-   the rail is hidden while the request waits, which keeps the message box's width and all its words: the rail is this
-   page's own way to move through the conversation, which the Claude Code panel does not have. It keeps its size, so
-   that rail-over.js finds it the room it needs, and comes back once the request is answered or the page has room. */
-body:not([data-agent="Codex"]) #rail.rail-by {
+   the rail is hidden while the request waits, on every agent's page, which keeps the request and the bottom bar the
+   message box's width and all their words: the rail is the page's own way to move through the conversation, which
+   neither the Claude Code panel nor Codex's has. It keeps its size, so that rail-over.js finds it the room it needs,
+   and comes back once the request is answered or the page has room. */
+body #rail.rail-by {
   visibility: hidden;
 }
 body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {

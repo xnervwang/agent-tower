@@ -157,7 +157,7 @@ test('the view opens over the page from a click on a reply\'s image, and Esc or 
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
   assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own');
   assert.match(PAGE, /box\.title = 'Click or press Esc to close';/);
-  assert.match(PAGE, /imageView\.box\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(PAGE, /\(imageView\.close \|\| imageView\.box\)\.focus\(\{ preventScroll: true \}\);/, 'the focus on Close preview where the view has it, else on the view');
   assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeImage\(\); \}/, 'its Esc does not reach the handler that stops the turn');
   assert.match(PAGE, /else if \(\/\^\[,\.123\]\$\/\.test\(e\.key\)\) e\.preventDefault\(\);\n\s*\}, true\);/, 'the page\'s keys wait while it is open');

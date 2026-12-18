@@ -1495,7 +1495,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself. */
+   itself; a Pasted text's words and the text that went for a selection, as `text`. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1515,8 +1515,9 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, which the engine gives with it (src/engines/contract.js Attachment), for its card to open. */
-      ...(a.kind === 'document' && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
+      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
+         (src/engines/contract.js Attachment), for its card to open. */
+      ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
@@ -2692,6 +2693,9 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
+        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+           that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
+        ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };

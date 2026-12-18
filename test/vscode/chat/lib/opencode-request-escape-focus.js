@@ -4,17 +4,22 @@
 
 'use strict';
 /*
- * Esc on an OpenCode request card that waits, with the focus put on the card by the mouse, for test/vscode/chat/run.js
- * on the fake backend, whose "Run the command ..." turn asks to run a shell command, says "The command was not run."
- * when it is denied, and otherwise gives the command's output and the reply word the message asks for. Each way below
- * leaves the command not run: the request is denied, as Esc on a Claude Code page's card denies it, and the reply word
- * never comes. The answers are found by their decision, not their words, so that the step runs on a build whose card
- * words them Yes, "Yes, and don't ask again" and No as well as on one with Allow once, Allow in this project and Deny.
- *   OF1  Esc with the focus on the card's first answer, given by the keyboard;
- *   OF2  a click on the card's title, which puts the focus on the card itself, then Esc;
+ * Esc on an OpenCode request card that waits, after the mouse or the keyboard went to the card, for
+ * test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command, says "The
+ * command was not run." when it is denied, and otherwise gives the command's output and the reply word the message
+ * asks for. Each Esc below leaves the command not run, the reply word never coming: with the focus on the card the
+ * request is denied, as Esc on a Claude Code page's card denies it; with the focus left in the message box the turn is
+ * stopped, as on the Claude Code panel. The answers are found by their decision, not their words, so that the step runs
+ * on a build whose card words them Yes, "Yes, and don't ask again" and No as well as on one with Allow once, Allow in
+ * this project and Deny.
+ *   OF1  Esc with the focus on the card's first answer, given by the keyboard: the request denied;
+ *   OF2  a click on the card's title, which leaves the focus in the message box, as a click on the Claude Code panel's
+ *        card does, then Esc: the turn stopped, ending in an Interrupted row, and the request not denied;
  *   OF3  the mouse pressed on the card's first answer and let go over the log above the card, so that the answer has
- *        the focus and nothing is answered, then Esc;
- *   OF4  a click on the card's fourth row, the box for other words, left empty, then Esc.
+ *        the focus and nothing is answered, then Esc: the request denied;
+ *   OF4  a click on the card's fourth row, the box for other words, left empty, then Esc: the request denied;
+ *   OF5  a click on the card's title, then Enter in the empty message box: the request allowed with its first answer,
+ *        the command run and the reply word given, as Enter did with the focus on the card.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');
@@ -32,8 +37,8 @@ const WORDS = [['Allow once', 'Allow in this project', 'Deny'], ['Yes', "Yes, an
 
 /* In the page: the open and answered cards, the decision of the last one answered, the page's status, what has the
    focus on the open card ('card' for the card itself, an answer's decision, 'box' for the box for other words, '' for
-   anything else), the words of its answers, how many times the log says the command was not run and gives the reply
-   word `word`, what the message box holds, and the log's end. */
+   anything else), whether the message box has it, the words of its answers, how many times the log says the command
+   was not run and gives the reply word `word`, the Interrupted rows, what the message box holds, and the log's end. */
 function readPage([notRun, word]) {
   const settled = [...document.querySelectorAll('#log .permission.settled')];
   const last = settled[settled.length - 1];
@@ -41,14 +46,16 @@ function readPage([notRun, word]) {
   const a = document.activeElement;
   const focus = !open || !a || !open.contains(a) ? '' : a === open ? 'card' : a.matches('input.perm-deny') ? 'box'
     : a.matches('button[data-decision]') ? a.dataset.decision : a.className || a.tagName;
+  const input = document.getElementById('input');
   const log = document.getElementById('log').textContent;
   return { open: document.querySelectorAll('#log .permission:not(.settled)').length, settled: settled.length,
     decision: last ? ([...last.classList].find((c) => c.startsWith('decision-')) || '').slice('decision-'.length) : '',
-    status: document.body.dataset.status || '', focus,
+    status: document.body.dataset.status || '', focus, inInput: !!a && a === input,
     answers: open ? [...open.querySelectorAll('.perm-actions > button[data-decision]')].filter((b) => !b.hidden).map((b) => b.textContent.trim()) : [],
     row: !!open && !!open.querySelector('.perm-deny-row') && open.querySelector('.perm-deny-row').getClientRects().length > 0,
     notRun: log.split(notRun).length - 1, said: word ? log.split(word).length - 1 : 0,
-    input: document.getElementById('input').value, end: log.slice(-300) };
+    interrupted: [...document.querySelectorAll('#log .interrupted-row')].filter((r) => r.textContent.trim() === 'Interrupted').length,
+    input: input.value, end: log.slice(-300) };
 }
 
 /* t: { page, call, check, shot, until } */
@@ -88,14 +95,20 @@ async function run(t) {
     check((await read()).focus === 'allowOnce', 'OF1: the focus is on the card\'s first answer', {});
     await escape(1, 'the focus on the card\'s first answer');
 
-    // OF2. A click on the card's title, then Esc.
+    // OF2. A click on the card's title, then Esc: the turn stopped.
     if (!(await asks(2))) return;
+    await f.focus('#input');
     await f.click(TITLE, { position: { x: 6, y: 6 } });
     const titled = await read(done(2));
-    check(titled.focus === 'card' && titled.open === 1 && titled.settled === 1, 'OF2: a click on the card\'s title puts the focus on the card itself and answers nothing', { ...titled, end: undefined });
+    check(titled.inInput && titled.focus === '' && titled.open === 1 && titled.settled === 1,
+      'OF2: a click on the card\'s title leaves the focus in the message box and answers nothing', { ...titled, end: undefined });
     await shot('opencode-request-escape-focus-01-title', { features: ['opencode-request-escape-focus'], part: C.EDITOR,
-      expect: 'An OpenCode chat tab with a request card asking to run "echo of2", clicked on its title: the card with its edge in the focus colour, its first answer filled as the one Enter gives, the other two and the fourth row with the box for other words unfilled, and no answer given yet.' });
-    await escape(2, 'a click on the card\'s title');
+      expect: 'An OpenCode chat tab with a request card asking to run "echo of2", clicked on its title: the card\'s edge in the plain border colour, not the focus colour, its first answer filled as the one Enter gives, the other two and the fourth row with the box for other words unfilled, and no answer given yet; the message box under it with its edge in the focus colour.' });
+    await page.keyboard.press('Escape');
+    const stopped = (await until(async () => { const x = await read(done(2)); return x.status === 'idle' && x.open === 0 && x.settled >= 2 ? x : null; }, 30000, 200)) || await read(done(2));
+    check(stopped.said === 1 && stopped.notRun === notRun && stopped.interrupted === titled.interrupted + 1,
+      `OF2: a click on the card's title, then Esc: the turn is stopped, ending in an Interrupted row, the command not run and no ${done(2)} given`, { ...stopped, end: stopped.end });
+    check(stopped.decision !== 'deny', 'OF2: the request is not denied, as Esc in the message box on the Claude Code panel stops the turn', { decision: stopped.decision });
 
     // OF3. The mouse pressed on the first answer and let go off the card, then Esc.
     if (!(await asks(3))) return;
@@ -126,7 +139,18 @@ async function run(t) {
       await escape(4, 'the focus on the card\'s first answer (no fourth row)');
     }
     await shot('opencode-request-escape-focus-02-after', { features: ['opencode-request-escape-focus'], part: C.EDITOR,
-      expect: `The same OpenCode chat tab after four requests to run "echo of1" to "echo of4": each of the four bash rows declined, each followed by "${NOT_RUN}", no row with the command's output and none of the words of1done to of4done but in your messages. No request card still waits.` });
+      expect: `The same OpenCode chat tab after four requests to run "echo of1" to "echo of4": the first, third and fourth bash rows declined, each followed by "${NOT_RUN}"; the second followed by an Interrupted row and no "${NOT_RUN}"; no row with the command's output and none of the words of1done to of4done but in your messages. No request card still waits.` });
+
+    // OF5. A click on the card's title, then Enter in the empty message box: the first answer given.
+    if (!(await asks(5))) return;
+    await f.focus('#input');
+    await f.click(TITLE, { position: { x: 6, y: 6 } });
+    const clicked = await read(done(5));
+    check(clicked.inInput && clicked.input === '' && clicked.open === 1, 'OF5: after a click on the card\'s title the empty message box has the focus', { ...clicked, end: undefined });
+    await page.keyboard.press('Enter');
+    const ran = (await until(async () => { const x = await read(done(5)); return x.status === 'idle' && x.open === 0 && x.said >= 2 ? x : null; }, 30000, 200)) || await read(done(5));
+    check(ran.said === 2 && ran.notRun === notRun && /^allow/i.test(ran.decision),
+      `OF5: Enter in the empty box allows the request with its first answer: the command runs and the turn gives ${done(5)}`, { ...ran, end: ran.end });
   } finally {
     if (id) await k.close(id);
   }

@@ -74,7 +74,7 @@ test('with no room for the rail over it the request and the rail take rail-by, a
     const entry = { el: s.card };
     ro.request(entry);
     assert.equal(s.card.classList.contains('rail-by'), true, '113px over the figure, less than the rail and 8px');
-    assert.equal(s.rail.classList.contains('rail-by'), true, 'the rail too, which a Claude Code or OpenCode page hides');
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'the rail too, which every agent\'s page hides (claude-row-look.css)');
     s.card.classList.add('settled');
     ro.request(entry);
     assert.equal(s.card.classList.contains('rail-by'), false);

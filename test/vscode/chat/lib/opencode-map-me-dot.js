@@ -7,7 +7,10 @@
  * The dot of an OpenCode conversation's own row in its Agent map, for test/vscode/chat/run.js, on the run's fake backend
  * (lib/opencode-turns.js): its tab's dot (chat/media/chat.js meDot).
  *   - Its turn over with only a command it left in the background running, the conversation is listed as working in the
- *     background, and its row's dot is the ring the map draws in the tab marks' green, as the tab rings it.
+ *     background, and its row's dot is the ring the map draws in the tab marks' green, as the tab rings it. The
+ *     command's row under Work left running stands in the column of the conversation's row, as the Claude Code panel's
+ *     background task stands under its main agent: its chevron ends where the conversation's does, its time, where it
+ *     has one, just before it, and its dot is on the same line down as the conversation's.
  *   - While a subagent it started waits on a permission request, the conversation is listed as waiting, and its row's
  *     dot is the red of a request that waits on you, as the tab's dot is, not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.
@@ -38,8 +41,24 @@ const ASK = [
   { type: 'subagent', childId: CHILD, status: 'done' },
 ];
 
-/* In the page: whether the map's dialog is open, and its own row's dot, with the inks a ring and a waiting dot take. */
+/* In the page: whether the map's dialog is open, its own row's dot, with the inks a ring and a waiting dot take, and where
+   its rows stand. */
 function read() {
+  /* The map's rows, where they stand on the page: this conversation's and each background task's under Work left
+     running, by its title, its dot's middle across, its chevron's right edge and the right edge of its time. */
+  function rowsOf(dlg) {
+    const at = (row) => {
+      if (!row) return null;
+      const box = (sel) => { const n = row.querySelector(sel); if (!n) return null; const r = n.getBoundingClientRect(); return r.width || r.height ? r : null; };
+        /* Its time is null where the row shows none. */
+      const dot = box('.map-line > .map-dot'), go = box(':scope > .map-go'), nums = box(':scope > .map-nums');
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const name = row.querySelector('.map-name');
+      return { title: name ? name.textContent : '', dot: dot ? r2((dot.left + dot.right) / 2) : null, go: go ? r2(go.right) : null, nums: nums ? r2(nums.right) : null,
+        left: r2(row.getBoundingClientRect().left), right: r2(row.getBoundingClientRect().right) };
+    };
+    return { me: at(dlg.querySelector('.map-main')), work: [...dlg.querySelectorAll('.map-work .map-card.map-row')].map(at) };
+  }
   const dlg = document.querySelector('#background .map-dialog');
   const dot = dlg && dlg.querySelector('.map-main .map-dot');
   const ink = (v) => { const p = document.createElement('span'); p.style.color = v; document.body.append(p); const got = getComputedStyle(p).color; p.remove(); return got; };
@@ -51,6 +70,7 @@ function read() {
     dot: s ? { cls: [...dot.classList].filter((x) => x.startsWith('dot-')), fill: s.backgroundColor, ring: shadow ? shadow[1] : s.borderTopColor, ringWidth: shadow ? `${shadow[2]}px` : s.borderTopWidth } : null,
     red: ink('var(--vscode-charts-red, #ef4444)'),
     pending: [...document.querySelectorAll('#log .permission button[data-decision="allowOnce"]')].filter((b) => b.offsetParent !== null).length,
+    rows: dlg ? rowsOf(dlg) : null,
   };
 }
 
@@ -76,6 +96,14 @@ async function run(t) {
     const ringed = await openMap();
     check(!!ringed && ringed.dot.cls.includes('dot-background') && ringed.dot.ring === GREEN && parseFloat(ringed.dot.ringWidth) > 0,
       `then the map's own row is ringed in the tab marks' green, ${GREEN}, as the tab is, not the idle grey`, ringed || await now());
+    const rows = ringed && ringed.rows;
+    const task = rows && (rows.work.find((w) => /sleep 600/.test(w.title)) || rows.work[0]);
+    check(!!task && !!rows.me && task.go != null && rows.me.go != null && Math.abs(task.go - rows.me.go) <= 1 && task.dot != null && rows.me.dot != null
+      && Math.abs(task.dot - rows.me.dot) <= 1 && (task.nums == null || task.nums < task.go - 16),
+      "the command's row under Work left running stands in the column of the conversation's row: its chevron ends where the conversation's does and its dot is on the same line down, its time just before its chevron",
+      rows);
+    await shot('opencode-map-me-dot-00-work', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
+      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a green ring and a chevron at its right, then under the heading WORK LEFT RUNNING the row of the background command sleep 600, its dot under the ring and its chevron right under the conversation's chevron, as wide as the conversation's row. No error is shown." });
     await shutMap();
 
     await c.play(ASK, DONE, 'Start a subagent that asks.');

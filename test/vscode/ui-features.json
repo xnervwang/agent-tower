@@ -1,8 +1,8 @@
 [
   { "id": "alone", "what": "Installed with nothing else that uses it: its chat pages use it, so its views show and no notice says it is alone",
     "steps": ["alone"], "looks": ["alone-window"], "settings": [], "commands": [], "views": [] },
-  { "id": "token-mode-first", "what": "On a first install, also with only its own chat pages using it, one notice asking for a token mode, whose button opens the list of modes, and no second one in the next window",
-    "steps": ["alone", "first-start"], "looks": ["token-mode-first-notice"], "settings": [], "commands": [], "views": [] },
+  { "id": "token-mode-first", "what": "On a first install, also with only its own chat pages using it, no notice asks for a token mode as the window opens, after it reloads or in the next window: the mode stays owed for the chat pages to ask about at their first message (the chat window test's token-ask)",
+    "steps": ["alone", "first-start"], "looks": ["token-mode-no-notice"], "settings": [], "commands": [], "views": [] },
   { "id": "request-limit", "what": "VS Code's webview request limit: asked about once per VS Code build while agentTower.webviewRequestLimit is ask, raised to 1000000 in VS Code's service-worker.js when chosen, raised without asking while the setting is raise (except on Linux), left alone while it is leave, and put back to 32 by its command",
     "steps": ["first-start", "request-limit"], "looks": ["request-limit-notice"],
     "settings": ["agentTower.webviewRequestLimit"], "commands": ["agentTower.restoreWebviewRequestLimit"], "views": [] },
