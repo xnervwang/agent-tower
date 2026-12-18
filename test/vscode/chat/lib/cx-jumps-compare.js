@@ -216,7 +216,14 @@ async function run(t) {
         await page.keyboard.type('Jump watch, a turn of every kind', { delay: 5 });
         await page.keyboard.press('Enter');
         await f.evaluate(JW.mark, 'turn');
-        const done = await until(() => f.evaluate((w) => (document.body.innerText.includes(w) ? true : null), END).catch(() => null), 60000, 300);
+        /* Where Codex asks before it runs a command (on Windows, until its sandbox is set up), each is allowed once, so
+           that the turn goes on to its end on both pages. */
+        const done = await until(() => f.evaluate((w) => {
+          if (document.body.innerText.includes(w)) return true;
+          const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && b.innerText.trim() === 'Allow once');
+          if (allow) allow.click();
+          return null;
+        }, END).catch(() => null), 90000, 300);
         check(!!done, `${STEP}: ${side}: the model's turn is drawn to its end`);
         await f.evaluate(JW.mark, 'after');
         await framesMore(f, 120);
