@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The buttons shown on pointing at your message (chat/media/chat.js create, codex-messages.css, claude-user-marks.css),
+ * The buttons shown when you point at your message (chat/media/chat.js create, codex-messages.css, claude-user-marks.css),
  * for test/vscode/chat/run.js: a Claude Code page on the stand-in claude (lib/t3-replies-common.js), a Codex page on the
  * stand-in app-server (lib/cx-timeline-rows.js) and an OpenCode page on the fake backend, each a new conversation in
  * the chat's side bar dragged to 300 pixels and then to 520, posted a made-up conversation the way the extension posts
@@ -34,7 +34,7 @@ const { sideLeftAsFound } = require('./editor-room');
 const STAND_IN = path.join(ROOT, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const WIDTHS = [300, 520];
-/* Your latest message: words of one letter, so that each line runs to within a letter of the box's edge. */
+/* Your latest message, made of one-letter words so that each line runs to within a letter of the box's edge. */
 const LONG_START = 'Check these rows one by one:';
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
 const LONG = `${LONG_START} ${LETTERS} ${LETTERS}, then fix the ones that are off.`;
@@ -219,7 +219,7 @@ async function run(t) {
             || await chat.evaluate(readButtons, LONG_START).catch(() => null);
           console.log(`  note  ${at}: page ${r && r.width}px, box ${r && JSON.stringify(r.box)}, buttons ${r && JSON.stringify(r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, words: b.words, lines: b.lines, over: b.over })))}`);
           // OB1.
-          if (!check(!!r && want1(r), `${at}: pointed at, your latest message shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
+          if (!check(!!r && want1(r), `${at}: with the pointer on it, your latest message shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
           check(r.words > 0 && r.buttons.every((b) => b.over === 0), `${at}: no button lies over the message's words`, { buttons: r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r.box });
           // OB2.
           check(r.buttons.every((b) => b.lines <= 1 && b.rect.height <= 26), `${at}: each button's words are on one line, and no button is taller than 26px`, r.buttons.map((b) => ({ cls: b.cls, words: b.words, lines: b.lines, height: b.rect.height })));

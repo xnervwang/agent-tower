@@ -15,7 +15,7 @@
  *                        is more than a page pixel
  *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least
  *   isEdge(v, w, px)     whether a computed width v (a number, or a length such as '1.44px') is an edge of w pixels
- *   sizer(page, check)   sizes the window of page (the workbench's) with its scale kept: { to(w, h), back(), close() };
+ *   sizer(page, check)   sizes the window of page (the workbench's), keeping its scale: { to(w, h), back(), close() };
  *                        with a step's check, each to() checks the size is reached and the scale unchanged
  *
  * page.setViewportSize does not keep a window's scale: it sets the window's metrics with Playwright's device scale

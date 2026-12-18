@@ -443,8 +443,9 @@ const recentList = (frame) => frame.evaluate((heading) => {
   return { rows, ages };
 }, RECENT).catch(() => null);
 
-/* Waits, when RECENT is a minute apart, until the newest of it is less than START_MS into a minute of its age, so that
-   both pages, pictured within the rest of that minute, say the same age of each; resolves to how long it waited. */
+/* When RECENT's conversations are a minute apart, waits until the newest is less than START_MS into a minute of its
+   age, so that both pages, pictured within the rest of that minute, give each the same age; resolves to how long it
+   waited. */
 const START_MS = 20000;
 async function minuteStart(prep) {
   const r = prep.recent;
@@ -538,7 +539,7 @@ const themeOf = (frame) => frame.evaluate(() => {
   return c.contains('vscode-high-contrast-light') ? 'hcl' : c.contains('vscode-high-contrast') ? 'hc' : c.contains('vscode-light') ? 'light' : c.contains('vscode-dark') ? 'dark' : '';
 }).catch(() => '');
 
-/* A picture of `region` to `file` with the page's text beside it, with no notice of VS Code's over the window (taken
+/* A picture of `region` to `file` with the page's text beside it, with no VS Code notice over the window (taken
    again when one came while it was taken); resolves to its size, the notices cleared, and where the page was just
    before and just after it (`want`, cc-scroll.js where()). */
 async function picture(t, region, frame, file, want = null) {

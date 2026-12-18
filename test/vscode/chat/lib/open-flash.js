@@ -73,11 +73,11 @@ function readNow() {
 /*
  * In every frame the window loads until `until` (Playwright's addInitScript, before any script of the page runs): once
  * the frame is the chat page of conversation `id`, reads it into window.__openFlash, first just before the page takes
- * the first message the host sends it and then before each, and on every animation frame. VS Code writes a webview's
- * page into a frame that first holds an empty document (document.open), which drops what was listening there, so the
- * reader puts its listener in as the page's scripts put in their first listener for messages, and so before every one
- * of theirs. The page draws its messages only from the host's messages, so the first read is always one from before
- * they are drawn, however late the test finds the frame.
+ * the first message the host sends it and again before each later one, and on every animation frame. VS Code writes a
+ * webview's page into a frame that first holds an empty document (document.open), which drops what was listening there,
+ * so the reader adds its listener at the moment the page's scripts add their first listener for messages, and so ahead
+ * of all of theirs. The page draws its messages only from the host's messages, so the first read is always one from
+ * before they are drawn, however late the test finds the frame.
  */
 function earlyRead(cfg) {
   if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;

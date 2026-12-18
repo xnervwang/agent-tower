@@ -184,7 +184,7 @@ async function modelOff(t) {
     check(still.mode === 'default' && !!still.menu, 'a click on the greyed Auto picks nothing: the menu stays open and the conversation stays in Manual', still);
     await closeMenu(f);
 
-    // TM7. Shift+Tab in the message box goes round the modes the menu offers, passing over Auto.
+    // TM7. Shift+Tab in the message box goes round the modes the menu offers, skipping Auto.
     const seen = [];
     for (let i = 0; i < 3; i++) {
       const before = (await f.evaluate(readMode)).mode;
@@ -192,7 +192,7 @@ async function modelOff(t) {
       const m = await until(async () => { const x = await f.evaluate(readMode); return x.mode && x.mode !== before ? x : null; }, 5000, 200);
       seen.push(m ? m.mode : '');
     }
-    check(same(seen, ['acceptEdits', 'plan', 'default']), 'Shift+Tab in the message box goes from Manual to Accept edits, Plan and back to Manual, passing over Auto', seen);
+    check(same(seen, ['acceptEdits', 'plan', 'default']), 'Shift+Tab in the message box goes from Manual to Accept edits, then Plan, then back to Manual, skipping Auto', seen);
     await conv.close();
     conv = null;
 

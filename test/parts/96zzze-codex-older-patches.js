@@ -77,7 +77,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ['call_f', T0 + 9000, '/w/missing.js'], ['call_r', T0 + 9200, '/w/secret.txt'], ['call_n', T0 + 9400, '/w/z.js']],
     'each is a call of apply_patch at the time the model made it, naming its first file in the folder it ran in: the custom tool\'s, the function\'s and the one a shell command handed a patch after changing to a folder');
     eq(calls[0].input.patchText, ['*** Begin Patch', '*** Update File: /w/src/parser.js', '@@ function parse(input) {', "-  return input.split(',');", '+  return input.match(/("[^"]*"|[^,]+)/g) || [];',
-      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch is its hunks as the patch has them');
+      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch keeps its hunks as they are in the patch');
     eq(calls[2].input.patchText, '*** Begin Patch\n*** Delete File: /w/docs/old.txt\n*** Update File: /w/docs/a.txt\n*** Move to: /w/docs/b.txt\n@@\n-alpha\n+beta\n*** End Patch',
       'a deleted file and a moved one, in the folder the command changed to');
     const results = evs.filter((e) => e.type === 'toolResult' && calls.some((c) => c.id === e.id));
@@ -106,7 +106,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ['call_d', 'completed', T0 + 7000, T0 + 7100], ['call_f', 'failed', T0 + 9000, T0 + 9100], ['call_r', 'declined', T0 + 9200, T0 + 9300], ['call_n', 'inProgress', T0 + 9400, null]],
     'each is a fileChange item with its status and times');
     eq(got[2].changes, [{ path: '/w/docs/old.txt', kind: { type: 'delete' }, diff: '' }, { path: '/w/docs/a.txt', kind: { type: 'update', move_path: '/w/docs/b.txt' }, diff: '@@\n-alpha\n+beta\n' }],
-      'a deleted file has no lines, the patch not holding them; a moved one its hunks and where it went');
+      'a deleted file has no lines, since the patch does not hold them, and a moved one has its hunks and where it went');
     eq(got[1].changes, [{ path: '/w/notes.md', kind: { type: 'add' }, diff: '# Notes\nQuoted commas.\n' }], 'an added file\'s diff is its text');
     eq(got[0].changes[0].diff, "@@ function parse(input) {\n-  return input.split(',');\n+  return input.match(/(\"[^\"]*\"|[^,]+)/g) || [];\n }\n@@\n // end\n+module.exports = { parse };\n",
       'an updated file\'s diff is the patch\'s hunks, which give no line numbers');

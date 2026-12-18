@@ -147,11 +147,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const r = await askTurn({}, { action: 'accept', content: picked, always: true });
     eq([r.grant, 'grant' in (itemOf(r.evs) || {})], [undefined, false],
       'a request with no suggestion, as the program sends for its questions, carries no grant and its card no second answer');
-    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'an answer that asks to keep something then keeps nothing');
+    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'an answer that asks to keep something keeps nothing, since there is no grant');
   }
   {
     const r = await askTurn({ permission_suggestions: UNNAMED, suppress_always_allow_rule: true }, { action: 'accept', content: picked });
-    eq(r.grant, undefined, 'nor does one that asks for no such answer');
+    eq(r.grant, undefined, 'nor does one that asks to leave that answer out');
   }
 
   /* ---------- the host passes the page's answer on ---------- */

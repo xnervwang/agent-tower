@@ -124,7 +124,7 @@ async function run(t) {
   const docsKey = `${OC}:${D}`;
   const row = `input[data-key$=${JSON.stringify(`:${D}`)}]`;
   const NEW_SWITCH = 'input[data-switch="new"]';
-  /* What the Supervisor panel says, for a check's evidence: a page with no text of its own is the webview's outer frame. */
+  /* The Supervisor panel's text, as evidence for a check: a page with no text of its own is the webview's outer frame. */
   const panelText = async () => {
     const f = await frameWith(page, NEW_SWITCH, 5000);
     return f ? String(await f.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 600) : '';

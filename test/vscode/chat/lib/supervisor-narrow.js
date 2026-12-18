@@ -12,10 +12,10 @@
  * apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") and every "a supervisor"
- * is drawn whole, neither cut nor squeezed to nothing, nothing of a row is past the page's right edge, and each row's
- * time is beside its title; and the
- * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. What was read is written to <out>/supervisor-narrow.json; the page then shows its own list again.
+ * is drawn whole, neither cut off nor squeezed to nothing, no part of a row is past the page's right edge, and each
+ * row's time is beside its title; and the Supervisor box names the new conversation "New conversation (Claude Code)",
+ * as its row is named, with no option that is only an id. What was read is written to <out>/supervisor-narrow.json; the
+ * page then shows its own list again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -78,7 +78,7 @@ function drawAndRead({ html, width }) {
   return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
 }
 
-/* In the panel's page: its own list again, as before drawAndRead. */
+/* In the panel's page: puts back its own list, as it was before drawAndRead. */
 function restore() {
   const was = window.__supNarrowWas;
   if (!was) return false;

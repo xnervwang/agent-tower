@@ -178,7 +178,8 @@ function readFold(w) {
     view: { top: 0, bottom: floor - l.top }, pin: p ? { top: p.top - l.top, bottom: p.bottom - l.top } : null,
   };
 }
-/* Brings the element that holds word `w` of the long message into view as the browser does (scrollIntoView, centre). */
+/* Brings the element that holds word `w` of the long message into view the way the browser does it (scrollIntoView,
+   centre). */
 function wordToCentre(w) {
   const walk = document.createTreeWalker(document.getElementById('log'), NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -215,9 +216,10 @@ function recordScrolls(ms) {
 const recorded = () => { const w = window.__pfSeen || {}; const f = w.frames || []; return { events: w.events || [], frames: f.filter((x, i) => i === 0 || x[1] !== f[i - 1][1]) }; };
 const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
 
-/* PF5: the pinned words given `width` between the widths of the time (with the room after it) and of the first word
-   and their sum, or, with no width, the widths it is picked from; where the first word is drawn: in how many pieces,
-   and how far under the top of the words. With `width` null the words get their width back. */
+/* PF5: sets the pinned words' width to `width`, which the caller picks between the widths of the time (with the room
+   after it) and of the first word and their sum, or with no `width` only reads those widths; then gives where the first
+   word is drawn: in how many pieces, and how far under the top of the words. With `width` null the words get their
+   width back. */
 function pinWords(width) {
   const pin = document.getElementById('pinned');
   const words = pin && !pin.hidden ? pin.querySelector('.pinned-text') : null;
@@ -271,7 +273,8 @@ function dye(on) {
   if (!on && s) s.remove();
   return true;
 }
-/* The magenta pixels of picture `png` of #middle in the strip over the pin and past its round corners inside its box. */
+/* Counts the magenta pixels of picture `png` of #middle in the strip above the pin and outside its round corners
+   within its box. */
 function magentaAround(png, parts) {
   const img = pixels.decode(png);
   const k = img.width / parts.middle.width;
@@ -360,7 +363,7 @@ async function run(t) {
         const read = () => chat.evaluate(readPin).catch(() => null);
         const shows = (r) => !!r && !!r.pin && !!r.want && r.pin.id === r.want.id && r.want.bottom <= r.pin.bottom + 0.5;
         /* As shows(), or no pin where the next message is close enough under the pin's place to have pushed it out of
-           sight (within PUSHED of it, more than a pin of two lines and the room under it). */
+           sight (within PUSHED of it, which is more than a two-line pin and the room under it). */
         const PUSHED = 90;
         const placed = (r) => shows(r) || (!!r && !r.pin && (!r.want || (!!r.next && r.next.top < r.place + PUSHED)));
 
@@ -408,7 +411,7 @@ async function run(t) {
           if (p.engine === 'claude') {
             await away();
             await shot('pin-fold-02-claude-card-clear', { features: ['pin and fold'], part: EDITOR,
-              expect: 'A Claude Code chat tab in Dark Modern: at the top of the log the pinned copy of "And the third batch of pin notes." and, right under it and clear of it, the head of the card "List the pin 3 files" with its output under it. Not: the card\'s head under the pinned message, half of it cut.' });
+              expect: 'A Claude Code chat tab in Dark Modern: at the top of the log the pinned copy of "And the third batch of pin notes." and, just below it without touching it, the head of the card "List the pin 3 files" with its output under it. Not: the card\'s head under the pinned message, half of it cut.' });
           }
           const narrow = await widthTo(t, () => again(), 300);
           console.log(`  note  ${at('about 300px')}: the page ${narrow.width}px wide`);
@@ -556,7 +559,7 @@ async function run(t) {
           await settle();
         }
 
-        // PF6. No room in the log, no pin.
+        // PF6. With no room left in the log, no message is pinned.
         await chat.evaluate(putBox, [2, 140]);
         await settle();
         await away();

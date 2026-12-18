@@ -19,8 +19,8 @@
  *   - no read of the tab bar shows two tabs with the same conversation's title;
  *   - each tab's resource carries its title afterwards, and each group has its conversations in the same order, the
  *     same one in front, sticky or a preview as before, and the same group has the focus;
- *   - how long the tab bar shows a tab more than before the reload, the old tab beside the new one, is noted, with what
- *     the window logged of it.
+ *   - how long the tab bar shows one tab more than before the reload (the old tab next to the new one) is noted, with
+ *     what the window logged about it.
  * The second reload: the tab bar shows each conversation's title from the first read that shows the tabs, no tab is
  * put in place of another, and the pages are made once again.
  * The reads go to <out>/reload-page-once/reload-<n>.json. The channels and the tabs opened are put back as they were.
@@ -135,7 +135,7 @@ async function run(t) {
       conv[agent] = { id, raw, title: ((await ext('return api.test.snapshot(arg);', id)) || {}).title || '' };
     }
     const A = conv.opencode, B = conv.claude, C = conv.codex;
-    // The layout: A in front of the first group, B behind it and sticky, C in front of a second group.
+    // The layout: A in front in the first group, B behind it and made sticky, and C in front in a second group.
     await show(C.id);
     await call('await vscode.commands.executeCommand("workbench.action.moveEditorToRightGroup"); return true;').catch(() => {});
     await show(B.id);
@@ -201,7 +201,7 @@ async function run(t) {
       fs.writeFileSync(path.join(dir, `reload-${n}.json`), JSON.stringify({ conv, before, after, made, lines, names0, samples }, null, 1));
       const extraMs = extra.length ? extra[extra.length - 1].at - extra[0].at : 0;
       console.log(`  note  reload once, ${what}: ${read.length} reads of the tab bar; ${extra.length} with a tab more than before (${extraMs} ms from the first to the last of them); the window logged ${JSON.stringify(lines)}; pages made ${JSON.stringify(made)}`);
-      check(!!up && !!shown, `reload once, ${what}: the tabs in front have their pages with their conversations`, { up, shown, after });
+      check(!!up && !!shown, `reload once, ${what}: each tab in front shows its page with its conversation`, { up, shown, after });
       check(read.length > 5 && !twice.length, `reload once, ${what}: no read of the tab bar shows two tabs with the same conversation's title`,
         { twice: twice.slice(0, 3).map((x) => ({ at: x.at, names: x.names })) });
       check(!!made && made[0] === 1 && made[1] === 0 && made[2] === 1 && origins(A.id).length === 1 && origins(C.id).length === 1 && origins(B.id).length === 0,

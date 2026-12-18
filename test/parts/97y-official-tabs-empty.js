@@ -89,7 +89,7 @@ module.exports = async ({ eq, root }) => {
     eq(f.asked.some((a) => !(a.opts && a.opts.modal) && a.msg.endsWith(m.missedText(['Claude Code']))), true, 'the notice names it');
   }
 
-  /* A move a reload cut short, of a conversation with no record. */
+  /* A move cut short by a reload, for a conversation with no record. */
   {
     const f = fake(undefined, [{ viewColumn: 1, tabs: [{ label: 'notes.md', input: { uri: uri('file:///w/notes.md') } }] }]);
     await f.state.update(m.PENDING, [{ session: 'S-EMPTY', viewColumn: 2, engine: 'claude', label: 'Claude Code' }]);

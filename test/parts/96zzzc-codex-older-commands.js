@@ -7,7 +7,7 @@
  * A Codex conversation an older Codex wrote, replayed: each of the model's messages is a reply of its own, so that two
  * in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
  * that Codex recorded only as the model's calls and thread/read leaves out, are read from the rollout
- * (src/engines/codex/older-calls.js) and drawn where they ran as the commands thread/read gives are. A turn a newer
+ * (src/engines/codex/older-calls.js) and drawn where they ran, like the commands thread/read gives. A turn a newer
  * Codex wrote has its commands from thread/read alone, each once.
  */
 const fs = require('fs');
@@ -96,7 +96,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [2030, 'response_item', { type: 'function_call_output', call_id: 'call_n', output: 'Process exited with code 0\nOutput:\nclean\n' }],
       [2500, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'sleep 9' }), call_id: 'call_r' }],
       ...say(3000, 'Clean.')]);
-    eq(older.callsOf(file).size, 0, 'the rollout gives no command of its own for a turn it wrote items for, not even one whose item is not written yet');
+    eq(older.callsOf(file).size, 0, 'the rollout adds no command of its own to a turn that has items, not even a command whose item is not written yet');
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'm1', text: 'Checking.' }, item, { type: 'agentMessage', id: 'm2', text: 'Clean.' }] }] });
     eq(seq(evs), ['U', 'T:Checking.', "C:/bin/bash -lc 'git status'", 'T:Clean.'], 'its command is drawn once, from thread/read');
@@ -128,6 +128,6 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'm1', text: 'part simple.' } });
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'm2', text: 'Simple context.' } });
     const s = vm.reduceAll(got, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
-    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.text), ['part simple.', 'Simple context.'], 'live, two messages in a row are two rows as well');
+    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.text), ['part simple.', 'Simple context.'], 'live, two messages in a row also give two rows');
   });
 };

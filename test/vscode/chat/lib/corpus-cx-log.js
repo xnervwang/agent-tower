@@ -7,8 +7,8 @@
  * The step corpus-cx-log of test/vscode/chat/run.js: on a conversation corpus, Agent Tower's Codex page draws the log
  * of a conversation an older Codex wrote (a rollout of the corpus's own writer, test/corpus/codex.js, which records a
  * command only as the model's shell call and its output, and a file change only as its call of apply_patch and its
- * output) as Codex's page has its parts, in a VS Code of its own with OpenAI's Codex extension, whose codex program
- * reads the conversation.
+ * output) with the parts Codex's own page draws, in a separate VS Code with OpenAI's Codex extension, whose codex
+ * program reads the conversation.
  *
  * Three conversations of the window's folder are opened in a tab each, the newest of each kind:
  *   replies    one whose last turn has a shell call between two of the model's messages;
@@ -21,9 +21,9 @@
  *     come in the order the rollout has them, each message a row of its own with its words alone, each command a call's
  *     row naming its command and each file change one naming its files; and no row of a reply on the page holds the
  *     words of two of the conversation's messages, as when they ran together ("simple.Simple");
- *   - message: each message of the user with no time over it starts its first line where its box starts, as the lines
- *     under it do, by less than a pixel, and so does that message pinned at the top of the log once it is scrolled out
- *     of sight; its fenced code is a block in a font of its own, the fences taking no room;
+ *   - message: in each of the user's messages with no time over it, the first line starts where its box starts, as the
+ *     lines under it do, by less than a pixel, and so does that message pinned at the top of the log once it is
+ *     scrolled out of sight; its fenced code is a block in its own font, and the fence lines take no room;
  *   - patch: after the last turn's message its rows come in the order the rollout has them, as for replies, and each
  *     file change is drawn as a file change card that names its files and shows the patch's removed and added lines.
  * What was read is written to <out>/corpus-cx-log.json; the pictures of Codex's own page to <out>/corpus-cx-log/.
@@ -249,10 +249,11 @@ async function run(t) {
         `corpus-cx-log: in "${c.title}" in each message of yours with no time, the first line starts where the box and the second line start (within ${SLACK}px)`, got);
       const fenced = got.filter((m) => m.fenced);
       check(fenced.length > 0 && fenced.every((m) => m.code && m.code.font !== m.code.words && m.code.fences.every((x) => x < 1)),
-        `corpus-cx-log: in "${c.title}" fenced code in your message is a block in a font of its own, its fences taking no room`, fenced);
+        `corpus-cx-log: in "${c.title}" fenced code in your message is a block in its own font, and the fence lines take no room`, fenced);
       const pins = [];
-      /* The page opens at the bottom of the log: a message is scrolled out above the top by scrolling up to it, and the
-         pin shows it only while enough of its turn is left in sight under the pin, so each is tried from the first. */
+      /* The page opens at the bottom of the log, so each message is brought to just above the top by scrolling up to
+         it, and the pin shows it only while enough of its turn is left in sight under the pin, so each is tried from
+         the first. */
       for (let k = 0; k < got.length; k++) {
         const p = await frame.evaluate(PIN, { k, own: OWN }).catch((e) => ({ none: e.message }));
         pins.push(p);
@@ -304,7 +305,7 @@ async function run(t) {
       check(cards.length > 0 && cards.every((x) => x.got && same(x.want.del, x.got.del) && same(x.want.add, x.got.add)),
         `corpus-cx-log: in "${c.title}" each file change is drawn as a file change card with the patch's removed and added lines`, cards);
       await t.shot('corpus-cx-log-03-patch', { on: w.page, features: ['corpus-cx-log'],
-        expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its lines added and removed counted, as a file change of a newer Codex is drawn. Under the log, a bar saying the conversation is open in another app, as Codex\'s own page opened it first. Not: the replies with nothing between them.' });
+        expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its added and removed lines counted, drawn the way a newer Codex\'s file change is. Under the log, a bar saying the conversation is open in another app, as Codex\'s own page opened it first. Not: the replies with nothing between them.' });
       break;
     }
     if (patched.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation with a file change an older Codex wrote', out.patch.map((r) => r.id));

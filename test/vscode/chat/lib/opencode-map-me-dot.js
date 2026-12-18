@@ -41,8 +41,8 @@ const ASK = [
   { type: 'subagent', childId: CHILD, status: 'done' },
 ];
 
-/* In the page: whether the map's dialog is open, its own row's dot, with the inks a ring and a waiting dot take, and where
-   its rows stand. */
+/* In the page: whether the map's dialog is open, its own row's dot, with the inks used for a ring and for a waiting dot,
+   and where its rows stand. */
 function read() {
   /* The map's rows, where they stand on the page: this conversation's and each background task's under Work left
      running, by its title: the horizontal middle of its dot, the right edge of its chevron and the right edge of its

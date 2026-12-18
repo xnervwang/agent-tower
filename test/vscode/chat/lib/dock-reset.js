@@ -17,13 +17,14 @@
  *   - other waiting: another conversation whose own request of the same kind waits;
  *   - opened: on a Claude Code page, the card folded and opened again with its fold button (in the message box's place,
  *     with the box taken out of the page), then none.
- * With no request waiting the page shows no request card, nothing is left above the message box (no question card,
- * no figure on a card), the message box is there with no words of a request on it, the page is not held for a card,
- * the rail shows at the scrollbar's left and is not kept off a card, and the line under the log does not say it waits.
- * With one waiting it shows that one card only, the other conversation's in that case. The page then reloads on a
- * Claude Code conversation of the stand-in claude program whose turn waits on a command's approval and then on a
- * question (helper/stand-in-turns/claude-wait-dot.js): after each reload the one request that waits shows once, and
- * once both are answered nothing is left. The layout, the window's size and the setting are put back as they were.
+ * With no request waiting the page shows no request card, nothing is left above the message box (no question card, no
+ * figure on a card), the message box is there with no words of a request on it, the page is not held for a card, the
+ * rail shows at the scrollbar's left and is not hidden for a card, and the line under the log does not say anything is
+ * waiting. With one waiting it shows only that card, which in the other-waiting case is the other conversation's. The
+ * page then reloads on a Claude Code conversation of the stand-in claude program whose turn waits on a command's
+ * approval and then on a question (helper/stand-in-turns/claude-wait-dot.js): after each reload the one request that
+ * waits shows once, and once both are answered nothing is left. The layout, the window's size and the setting are put
+ * back as they were.
  */
 const vm = require('../../../../chat/src/ui/view-model.js');
 const common = require('./t3-replies-common');
@@ -218,8 +219,8 @@ async function run(t) {
         }
         return vw;
       };
-      /* Posts the view `v` whole, as the extension does, and reads the page once it shows it and, within a few seconds,
-         reads as `want` says. */
+      /* Posts the whole view `v`, as the extension does, and reads the page once it shows the view and, within a few
+         seconds, reads as `want` says. */
       const post = async (v, tag, want) => {
         await again();
         await f.evaluate((x) => window.postMessage({ type: 'reset', ...x, now: Date.now() }, '*'), v);
@@ -270,7 +271,7 @@ async function run(t) {
               const theirs = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS[other ? 'b' : 'a']) && r.docked === (kind === 'question' && name === 'Claude Code' ? 1 : 0);
               const r = await post(v, next, theirs);
               check(theirs(r) && r.held === (kind === 'question' && name === 'Claude Code') && r.perch <= 1 && !r.rail.overCard,
-                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows that one card only' : 'the same view again, the page shows the one card that waits'}, and no part of the rail over it`, leftOf(r));
+                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows only that card' : 'the same view again, the page shows the single waiting card'}, and no part of the rail over it`, leftOf(r));
               if (!other) check(!!r && r.open.length === 1 && r.open[0].state === waiting.open[0].state, `${name}, ${kind}: the request, still waiting, keeps its card in the state it was in`, { before: waiting.open[0].state, after: r && r.open.map((x) => x.state) });
             }
             if (kind === 'question' && c === 'none' && name === 'Claude Code') {
@@ -338,7 +339,7 @@ async function run(t) {
           check(!!ended, `Claude Code: the turn ends with "${WAIT.done}" once both are answered`, ended || await c.state().catch(() => null));
           const done = await until(async () => { const r = await read(); return !r.open.length && !r.docked && !r.perch && !r.held && r.composer && !r.covered && !r.boxWords ? r : null; }, 5000, 200) || await read();
           check(!!done && !done.open.length && !done.docked && !done.perch && !done.held && done.composer && !done.covered && !done.boxWords,
-            'Claude Code: both answered after the reloads, no request card and nothing above the message box is left, and the box is back', leftOf(done));
+            'Claude Code: both answered after the reloads, no request card or anything else is left above the message box, and the box is back', leftOf(done));
           common.drewCleanly(check, ended, 'the page reloaded while its requests waited');
         }
       } finally {

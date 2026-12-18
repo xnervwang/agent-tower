@@ -7,8 +7,8 @@
  * The cases lib/cx-compare.js pictures in Codex's own page and in Agent Tower's: the entries on the user's side of a
  * Codex conversation and around its turns, written by test/corpus/codex-user-side.js, most in the paginated rollouts a
  * thread started now gets and some in the legacy ones earlier Codex wrote; and the live ones, which Codex never writes
- * down (a message sent while a turn runs, a stop, the errors of a session, a /compact typed), made in each page with
- * the model stand-in.
+ * down (a message sent while a turn runs, a stop, a session's errors, a typed /compact), made in each page with the
+ * model stand-in.
  */
 const fs = require('fs');
 const path = require('path');

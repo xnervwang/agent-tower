@@ -13,9 +13,9 @@
  * looked at before OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value and
  * OpenCode Agent Plus's; and the old extensions' own settings stay as they were. The window's folder has WORKSPACE in
  * its settings: Claude Code Plus's planBar and Codex Plus's conversationLinks are written into the same file as
- * agentTower.chat.planBar and conversationLinks, the old settings staying, after a backup of the file is made under the
- * home's .agent-tower-migration, and a notice names the file and the copy; Claude Code Plus's workPlan, an application
- * setting, is not written there.
+ * agentTower.chat.planBar and conversationLinks, with the old settings kept and a backup of the file made first under
+ * the home's .agent-tower-migration, and a notice names the file and the copy; Claude Code Plus's workPlan, an
+ * application setting, is not written there.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Written into the user settings before the window first starts (run.js). */

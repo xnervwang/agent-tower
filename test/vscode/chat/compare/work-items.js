@@ -277,9 +277,9 @@ function cases({ cwd, now }) {
         : tower('a running command shows its output as it comes, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
-    /* On Agent Tower's page the check waits for what it reads: the reply's words can show before the turn's end marks
-       the command as left running and the pill counts it (as on Windows, where the command holds no terminal while
-       the turn runs). */
+    /* On Agent Tower's page the check waits until what it reads is there: the reply's words can show before the turn's
+       end marks the command as left running and the pill counts it (as on Windows, where the command holds no terminal
+       while the turn runs). */
     { official: 'running in the background', tower: 'Started in the background' }, { allow: true, ...afterEnd('running in the background'),
       checks: [{ wait: { tower: '1 terminal' } }, tower('a command still running when its turn ends is marked as started in the background', ['Started in the background', '1 terminal'])] });
   liveCase('live-streaming', 29, 'Explain the change slowly.',

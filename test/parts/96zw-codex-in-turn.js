@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await ask(o, 'test/turnCommandEnd', { item: 'o1' });
     await until(() => o.events.some((e) => e.type === 'toolResult' && e.id === 'o1'));
     await settle(o);
-    eq(tail(o.events, stopO), ['turnEnd aborted'], 'and its end after the turn gives its row its result, with no background event');
+    eq(tail(o.events, stopO), ['turnEnd aborted'], 'and when it ends after the turn, its row gets its result, with no background event');
 
     /* ── a turn with no unified exec command ── */
     const d = await engine.createSession('/w', {});

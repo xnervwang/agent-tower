@@ -65,7 +65,7 @@
  * on the tab's title (lib/claude-find.js), and so does it in an OpenCode conversation's tab, the words typed lit
  * (lib/opencode-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
+ * Command Palette commands that no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
  * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
@@ -81,7 +81,7 @@
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
  * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
- * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
+ * folds the calls in records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
  * A new conversation's page keeps its state across the first reload, its tab put under its title before its page is
@@ -326,7 +326,7 @@ function writeSettings(user, extra) {
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
-    /* The context meter on every page, Codex pages too, which have none in a new setup as Codex's own page has none
+    /* The context meter on every page, Codex pages included, which in a new setup have none, like Codex's own page
        (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
        cx-scope looks at a Codex page with neither setting set. */
     'agentTower.chat.contextMeter': true,
@@ -1117,7 +1117,7 @@ async function main() {
         check(!!callLine && !callLine.shown && callLine.turnFigures === 0,
           "a call's row has no line of times over its name, as the Claude Code panel's new look draws it, and no turn's figures yet", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Neither row has a line of times over its name. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), and below it unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Neither row has a line of times over its name. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), and below it unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row with the number 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -3011,7 +3011,7 @@ async function main() {
             /* Nothing over the box in the reply's words but the box's own margin, whether or not it collapses through them. */
             check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaTop >= placed.boxBottom - 1
               && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
-              "the box in the image's place starts at the left edge of the reply's words, the reply's time line under it, the box's two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
+              "the box in the image's place starts at the left edge of the reply's words, the reply's time line under it, the box's two lines share one left edge, and the second line of a wrapped first paragraph starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
               expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is under the box, not over it.',
               part: '#workbench\\.parts\\.editor' });
@@ -4749,7 +4749,7 @@ async function main() {
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
     if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The Codex page's own message while the work plan hooks wait for trust: it goes at once, the page asks over its
-       message box, Show the hooks lists them and Not now puts the ask away, on the stand-in app-server
+       message box, Show the hooks lists them and Not now dismisses the question, on the stand-in app-server
        (lib/cx-hookwait.js). */
     if (!real && step('cx-hookwait')) await require('./lib/cx-hookwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
@@ -5053,10 +5053,10 @@ async function main() {
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
-       questions, in a tab and in the secondary side bar: the program is answered as Claude Code's panel answers it, a
-       denial that asks to interrupt, with no interrupt request besides; the question's row says Declined; the turn ends
-       as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
-       and so again once the conversation is opened from its transcript, on the stand-in claude program
+       questions, in a tab and in the secondary side bar: the program gets the same answer Claude Code's panel gives, a
+       denial that asks to interrupt, with no separate interrupt request; the question's row says Declined; the turn
+       ends as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when
+       it stops, and so again once the conversation is opened from its transcript, on the stand-in claude program
        (lib/claude-ask-escape.js). */
     if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
@@ -5277,7 +5277,7 @@ async function main() {
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
-       failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
+       failure, both as the program marks it and as an unmarked reply before the error, live and replayed from a
        transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
@@ -5305,7 +5305,7 @@ async function main() {
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
+    /* The buttons shown when you point at your message, none over its words and each on one line, on a Claude Code, a
        Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex
@@ -5812,7 +5812,7 @@ async function main() {
        program (lib/claude-web-search-marks.js). */
     if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
-       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that was sent in an
        editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
        selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
     if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });

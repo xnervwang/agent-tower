@@ -42,7 +42,7 @@ module.exports = async ({ eq, bad, root }) => {
 
   await section('an added file and a changed one', async () => {
     eq(mapper.patchTextOf([{ path: '/w/new.txt', kind: { type: 'add' }, diff: 'one\n@two\n' }]).split('\n'),
-      ['*** Begin Patch', '*** Add File: /w/new.txt', '+one', '+@two', '*** End Patch'], 'an added file\'s text is lines it added, each one');
+      ['*** Begin Patch', '*** Add File: /w/new.txt', '+one', '+@two', '*** End Patch'], 'an added file\'s text marks every line added');
     eq(mapper.patchTextOf([{ path: '/w/c.txt', kind: { type: 'update', move_path: null }, diff: '@@ -2 +2 @@\n-x\n+y\n' }]).split('\n'),
       ['*** Begin Patch', '*** Update File: /w/c.txt', '@@ -2 +2 @@', '-x', '+y', '*** End Patch'], 'a changed file keeps its hunks as they are');
   });

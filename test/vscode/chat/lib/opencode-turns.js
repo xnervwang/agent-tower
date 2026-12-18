@@ -31,7 +31,7 @@ async function open(t) {
   id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
   if (!check(!!id, 'New Conversation opens a tab of its own', await tabs())) return null;
 
-  /* The chat page of the conversation, whichever frame it is in; with `fresh`, one that mark() did not mark. */
+  /* The chat page of the conversation, whichever frame it is in; with `fresh`, only one that mark() has not marked. */
   const pageOf = async (fresh = false) => {
     for (const fr of page.frames()) {
       try {

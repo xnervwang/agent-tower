@@ -14,8 +14,8 @@
  * message box:
  *   - the open request shows, as wide as the message box, and the log scrolls, so that its scrollbar is drawn;
  *   - no words of the card are cut short: each answer's words, and the placeholder of the box for other words, fit
- *     whole; nothing of the card runs past the page's right side; points by the card's top right corner, just inside
- *     its rounding, and at the middle of its right edge are the card's;
+ *     whole; nothing of the card runs past the page's right side; the elements by the card's top right corner, just
+ *     inside its rounding, and at the middle of its right edge are the card;
  *   - where the card, with the figure standing on its top edge, starts at least the rail's height and 4px over and
  *     under it down the log's part of the page, the rail shows, ends 4px over the card and its figure and meets
  *     neither, stands at the scrollbar's left (no part of it over the scrollbar, the point in the scrollbar's middle
@@ -120,7 +120,7 @@ function readClear(where) {
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
     return { id: b.id, ...x, own: !!at && (at === b || b.contains(at)), at: named(at) };
   }) : [];
-  /* The point in the scrollbar's middle, level with the rail's middle: the log's, where the scrollbar is drawn. */
+  /* The element at the scrollbar's middle, level with the rail's middle: the log, where the scrollbar is drawn. */
   const barAt = railOn && sb > 0 ? document.elementFromPoint(lb.left + log.offsetWidth - sb / 2, (rb.top + rb.bottom) / 2) : null;
   const pointOwn = (x, y) => { const at = document.elementFromPoint(x, y); return { own: !!at && !!card && (at === card || card.contains(at)), at: named(at) }; };
   /* Words of the log, outside the open card, whose lines the rail covers. */
@@ -141,8 +141,8 @@ function readClear(where) {
       }
     }
   }
-  /* Words of the card cut short: an answer's words wider than their box, or the box for other words' placeholder wider
-     than the room the box gives it. */
+  /* Words of the card cut short: an answer's words wider than their box, or the placeholder of the box for other words
+     wider than the room the box gives it. */
   const cut = [];
   if (card) {
     const cv = document.createElement('canvas').getContext('2d');
@@ -277,7 +277,7 @@ async function run(t) {
           check(near(r.card.left, r.message.left, 1) && near(r.card.right, r.message.right, 1), `${tag}: the card is as wide as the message box, over it`, { card: r.card, message: r.message, cardIn: r.cardIn });
           check(r.card.right <= r.page + 0.5, `${tag}: nothing of the card runs past the page's right side`, { card: r.card, page: r.page });
           check(!r.cut.length, `${tag}: no words of the card are cut short: its answers and the placeholder of the box for other words are whole`, { cut: r.cut, card: r.card });
-          check(r.corner.every((x) => x.own) && r.edge.own, `${tag}: the points by the card's top right corner, inside its ${r.round}px rounding, and at the middle of its right edge are the card's`,
+          check(r.corner.every((x) => x.own) && r.edge.own, `${tag}: the elements by the card's top right corner, inside its ${r.round}px rounding, and at the middle of its right edge are the card`,
             { corner: r.corner, edge: r.edge, card: r.card, rail: r.rail });
           /* Where the card and its figure start down the log's part of the page, and the room the rail needs there. */
           const room = r.top - r.midTop;
@@ -344,7 +344,7 @@ async function run(t) {
             await f.evaluate((v) => window.postMessage({ type: 'update', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(engine, ask, Date.now(), true));
             const answered = await until(async () => { const x = await f.evaluate(readClear, 'end').catch(() => null); return x && !x.card && x.railOn ? x : null; }, 8000, 250)
               || await f.evaluate(readClear, 'end').catch(() => null);
-            check(!!answered && !answered.card && answered.railOn && !answered.railBy, `${kind}, ${ask}: in the short window, the request answered, the rail comes back`,
+            check(!!answered && !answered.card && answered.railOn && !answered.railBy, `${kind}, ${ask}: in the short window, once the request is answered, the rail comes back`,
               answered && { card: answered.card, railOn: answered.railOn, railBy: answered.railBy, height: answered.height });
           } finally {
             if (short) await heightTo(null);

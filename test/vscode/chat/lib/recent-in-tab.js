@@ -122,7 +122,7 @@ async function run(t) {
         `${what}: no tab opens beside it on any read of the tab bar, and no tab opens on the picked conversation's own resource`, { more: more.slice(0, 3), count0, before, after });
       const now = after.find((x) => x.raw === raw);
       check(!!now && now.label.includes(title.length > 25 ? title.slice(0, 24) : title), `${what}: the tab takes its title`, now);
-      check(!!blankGone, `${what}: the new conversation is let go of`, raw);
+      check(!!blankGone, `${what}: the new conversation is released`, raw);
       if (agent === 'opencode') {
         await shot('recent-in-tab-01', { features: ['a recent session opens in its tab'], part: '#workbench\\.parts\\.editor',
           expect: `One chat tab named after "${title}" in front, which was a new conversation's tab: the message "${ASK}" and its reply, and the message box at the bottom. No other chat tab beside it, and no tab named "New conversation".` });

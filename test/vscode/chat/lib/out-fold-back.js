@@ -9,7 +9,7 @@
  *   400 lines   `seq 1 400` folds under a count of more lines: on the Codex page its first five lines over
  *               "395 more lines", on the others its first three and last five about "392 more lines". A press of the
  *               count shows more of it, with a Show less in view that the pointer can reach, and a press of Show less
- *               folds the box back to the lines and the count it had, as tall as it was. On the Codex page the box,
+ *               folds the box back to the lines, the count and the height it had. On the Codex page the box,
  *               scrolling then, has a scroll bar of its own, and Copy output, shown with the pointer over the box, is
  *               clear of that bar.
  *   a cut line  on the Claude Code and OpenCode pages, `cat notes.txt`, three lines one of which is wider than the box
@@ -181,7 +181,7 @@ async function cutLine(t, f, tag, picture) {
   if (!check(!!whole && !whole.cut && whole.h > before.h && has(whole, SHOW_LESS), `${tag}: a press of Show more shows the wide line whole, with Show less under the box`, whole)) return;
   await f.evaluate(pickLess, 'cat');
   const inSight = await until(async () => { const x = await read(); return reaches(x, SHOW_LESS) ? x : null; }, 5000, 100) || await read();
-  check(reaches(inSight, SHOW_LESS), `${tag}: that Show less is in sight and the pointer reaches it`, inSight);
+  check(reaches(inSight, SHOW_LESS), `${tag}: that Show less is in view and the pointer can reach it`, inSight);
   if (picture) {
     await pointerAway(t.page, f, until);
     await shot('out-fold-back-02-opencode-cut', { features: ['output-folds-back'], part: EDITOR,

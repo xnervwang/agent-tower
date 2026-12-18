@@ -6,10 +6,10 @@
 /*
  * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, while
  * the turn runs and replayed, for each kind of failure the program reports: a call that timed out, a rate limit, a
- * prompt too long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of
- * its own making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an
+ * prompt too long, a key that was refused and an overloaded provider. The program reports such a failure as a reply it
+ * writes itself and marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an
  * error with the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row.
- * A reply that is not so marked but says just what the turn's error says, as the last row of a turn that ends in that
+ * An unmarked reply that says exactly what the turn's error says, as the last row of a turn that ends in that
  * error, is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves
  * the reply out of Try again's words (chat.js againWords) and of Copy as Markdown. Other replies stay.
  * Messages and records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.

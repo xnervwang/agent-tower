@@ -39,7 +39,7 @@ const { pointerAway } = require('./pointer-away');
 const PIECES = 4;
 const STEP_MS = 180;
 const NEXT = 'Next one.';
-/* How far two edges may be apart and still be the same. */
+/* How far apart two edges may be and still count as the same. */
 const NEAR = 0.5;
 
 /* In the page: from now on, on every animation frame, where each block's time line starts and how far under its words
@@ -73,7 +73,7 @@ function stopLines() {
   return window.__replyRowFrames || [];
 }
 
-/* In the page: each block of a reply the log shows, with its words' and its time line's left and right ends, its
+/* In the page: each block of a reply the log shows, with the left and right ends of its words and of its time line, its
    buttons, how visible they are, what lies under the pointer at each one's centre, and its marks. */
 function readRows() {
   const log = document.getElementById('log');
@@ -239,8 +239,9 @@ async function run(t) {
         const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
           && Math.abs(r.buttons[1].right - r.end) <= NEAR && Math.abs(r.buttons[0].right - r.buttons[1].left) <= NEAR && r.buttons.every((b) => b.self) && (beside(r) || under(r));
         const places = rows.map((r) => (r.buttons.length === 2 && beside(r) ? 'beside' : r.buttons.length === 2 && under(r) ? 'under' : 'neither'));
-        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, from its words' edge, and its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}) take the pointer at their centres`, n);
-        /* The fake backend's OpenCode turns have no context share, so in so narrow a log their figures show nothing. */
+        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, starting at its words' edge, with its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}) take the pointer at their centres`, n);
+        /* The fake backend's OpenCode turns have no context share, so in a log this narrow their figures show
+           nothing. */
         const withFigures = rows.filter((r) => r.figures && r.figures.right - r.figures.left > 0);
         check((withFigures.length >= 1 || p.name !== 'claude') && withFigures.every((r) => r.figures.self && !!r.figures.tip),
           `${p.agent}: with the log ${n && n.width}px wide where the figures on a reply's line show, the pointer reaches their centre and shows their hover`, withFigures);

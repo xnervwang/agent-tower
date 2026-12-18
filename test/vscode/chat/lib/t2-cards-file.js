@@ -201,8 +201,8 @@ async function run(t) {
       "its title bar has Accept Proposed Changes and Reject Proposed Changes, and not the other agents' Allow Once and Deny", buttons || await C.titleButtons(page));
     /* As Claude Code's panel opens it, the diff leaves the focus in the message box the message was sent from, its
        group the active one all the same: a letter typed then goes into the box. */
-    /* Its group made the active one as it opens, or again a moment later should VS Code hand the active place back to
-       the conversation while it opened (chat-panel.js keepDiffAhead()). */
+    /* Its group becomes the active one as it opens, or again a moment later if VS Code gives the active place back to
+       the conversation while the diff was opening (chat-panel.js keepDiffAhead()). */
     const ahead = opened ? await until(async () => { const d = await C.diffTabs(call); return d && d.length === 1 && d[0].active ? d : null; }, 5000, 200) : null;
     const kept = await f.evaluate(readFocus);
     check(!!ahead && kept.box && kept.page, 'the diff opening by itself makes its group the active one and leaves the focus in the message box', { diff: ahead || await C.diffTabs(call), focus: kept });

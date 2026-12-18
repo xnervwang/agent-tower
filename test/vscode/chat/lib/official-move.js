@@ -186,11 +186,11 @@ async function run(t) {
     const tabGone = await until(async () => ((await w.call('return !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.label === arg));', TITLE).catch(() => false)) ? true : null), 10000, 200);
     const openEarly = await w.call(CHAT_TAB, SESSION).catch(() => null);
     check(!!written && tabGone === true && openEarly === false,
-      'Move to Agent Tower closes the tab and writes the move down, the conversation not open here yet while the tab\'s process has not ended', { state: written || await stateOf(), tabGone, openEarly });
+      'Move to Agent Tower closes the tab and writes the move down, and the conversation does not open here while the tab\'s process has not ended', { state: written || await stateOf(), tabGone, openEarly });
     await w.reload();
     await towerUp();
     const done = await until(async () => { const st = await stateOf(); return (await w.call(CHAT_TAB, SESSION).catch(() => false)) && st && Array.isArray(st.pending) && !st.pending.length ? st : null; }, 90000, 500);
-    check(!!done, 'the start after the reload opens the conversation in Agent Tower\'s chat page, and no move is left written down',
+    check(!!done, 'the start after the reload opens the conversation in Agent Tower\'s chat page and finishes the written-down move',
       { state: await stateOf(), tab: await w.call(CHAT_TAB, SESSION).catch(() => null) });
     if (done) {
       await shot('om3-moved-after-reload', { on: page(), features: ['moving official tabs'],
@@ -248,7 +248,7 @@ async function run(t) {
       { chat: !!chat, failed, pending: pending && pending.pending });
     if (made) {
       await shot('om6-empty-moved', { on: page(), features: ['moving official tabs'],
-        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation, its tab with Claude Code's icon: an empty conversation's page, as New Conversation opens it, or Claude Code's sign-in page on a machine where Claude Code is not signed in. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
+        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation, the tab showing Claude Code's icon: an empty conversation's page, as New Conversation opens it, or Claude Code's sign-in page on a machine where Claude Code is not signed in. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
     }
     if (made) await w.call(CLOSE_CHAT_TAB, made.id).catch(() => {});
   }

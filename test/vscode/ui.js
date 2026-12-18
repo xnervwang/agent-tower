@@ -479,10 +479,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
        seconds after it shows, buttons or not. So both are watched for from the start, the one about being alone for 15
        seconds and the token mode's for 30. */
     const quiet = noToast(ALONE, 15000).catch((e) => e);
-    /* Its chat pages put the work plan plugin in their agents, so a first install owes a token mode. It is asked for on
-       the chat pages, once one sends its first message (the chat window test's token-ask), and never in a notification:
-       not as the window opens on the extension just installed, nor after a reload. The main window below has the same
-       profile, and does not ask either. */
+    /* Its chat pages put the work plan plugin in their agents, so a first install still has a token mode to pick. It is
+       asked for on the chat pages, once one sends its first message (the chat window test's token-ask), and never in a
+       notification: not as the window opens on the extension just installed, nor after a reload. The main window below
+       has the same profile, and does not ask either. */
     const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
     check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
     const owed = await tokenAskNow();
@@ -2793,7 +2793,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     return true;
   };
   /* Which of the section bands named `labels` and the rows titled `titles` are not wholly inside the list's view (a row
-     of Recently closed does not count): [] when every one is, so that a picture shows what it is about. */
+     of Recently closed does not count): [] when every one is, so that a picture shows the rows it is taken for. */
   const slHoverUp = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return !!h && !h.classList.contains('sl-hidden') && h.textContent; }).catch(() => false);
   const slOutOfView = (labels = [], titles = []) => sl.evaluate(([ls, ts]) => {
     const whole = (e) => { if (!e || !e.offsetParent) return false; const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
@@ -3503,7 +3503,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return i >= 0 && isOpen(u[i]) && u.slice(0, i).every(isOpen) ? u : null; }, 10000, 300);
     check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the open rows at once',
       (openedHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
-    check(!!openedHeld && sameList(others(openedHeld), heldOthers), 'and the other rows keep the places they are held in',
+    check(!!openedHeld && sameList(others(openedHeld), heldOthers), 'and the other rows stay in their held places',
       { held: heldOthers, now: others(openedHeld || await ungrouped()) });
     otherWindow(['sl-other']);
     await patch('sl-perm', {});
@@ -6383,7 +6383,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(!!await reloadHere(), 'the window reloads with their data left and none of them installed');
       const said = await toastWith('Agent Tower has copied over', 90000);
       check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, ['OK']) && STAMP.test(said.text),
-        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with an OK button', said || await toasts());
+        'one notice, starting with the time, says what was carried over, that one keyboard shortcut changed and where the backup is, with an OK button', said || await toasts());
       /* VS Code shows a notification with no button cut to one line; the OK button has it shown whole. */
       const whole = await toastLoc('Agent Tower has copied over').evaluate((e) => {
         const m = e.querySelector('.notification-list-item-message');
@@ -6930,8 +6930,8 @@ exports.handle = (method, p, fake) => {
     };
     /* Scrolls the log of page `f` so that its last innermost element whose words start with `words` (a row's head, such
        as a turn's Edited a.txt) ends at the bottom of the visible part of the log, as cxScrollToAside reads it, and
-       reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is the log's (the
-       row's own, or the card's that holds it), no part of the bottom bar over it. */
+       reads { ok, row, view, at }: ok when the row is whole in that part and the element at its middle is in the log
+       (the row itself, or the card that holds it), with no part of the bottom bar over it. */
     const cxRowAtFoot = (f, words) => f.evaluate(async (w) => {
       const log = document.getElementById('log');
       const dock = document.getElementById('dock');
@@ -7144,7 +7144,7 @@ exports.handle = (method, p, fake) => {
       await cxRest();
       const shown = { away: await slOutOfView([], QUIET), hover: await slHoverUp(),
         cut: await sl.evaluate((ts) => [...document.querySelectorAll('.sl-row .sl-title')].filter((t) => ts.includes(t.textContent) && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent), QUIET).catch((e) => [String(e)]) };
-      check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is about are in view, their titles whole, with no hover box over the list', shown);
+      check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is for are in view with their titles whole, and no hover box is over the list', shown);
       await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the white Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
       if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     });
@@ -7211,7 +7211,7 @@ exports.handle = (method, p, fake) => {
       const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
       check(clear(beside), 'with the suggestion in the message box\'s place, the element at the middle of each of its buttons is the button itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
-      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor open: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
+      await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor open: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up; no message box shows while the card is there, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
     });

@@ -10,7 +10,7 @@
  * below the command does not run and the reply word never comes: with the focus on the card the request is denied, as
  * Esc does on a Claude Code page's card; with the focus left in the message box the turn is
  * stopped, as on the Claude Code panel. The answers are found by their decision, not their words, so that the step runs
- * on a build whose card words them Yes, "Yes, and don't ask again" and No as well as on one with Allow once, Allow in
+ * on a build whose card labels them Yes, "Yes, and don't ask again" and No as well as on one with Allow once, Allow in
  * this project and Deny.
  *   OF1  Esc with the focus on the card's first answer, given by the keyboard: the request denied;
  *   OF2  a click on the card's title, which leaves the focus in the message box, as a click on the Claude Code panel's
@@ -79,7 +79,7 @@ async function run(t) {
       check(!!r && WORDS.some((w) => JSON.stringify(w) === JSON.stringify(r.answers)), `OF${n}: the turn asks to run echo of${n} with its card and its three answers`, r || (await read()).end);
       return r;
     };
-    /* Esc, then the turn over with the card answered: the command not run, the request denied. */
+    /* Esc, then the turn ends with the card answered: the command does not run and the request is denied. */
     const escape = async (n, how) => {
       await page.keyboard.press('Escape');
       const v = (await until(async () => { const x = await read(done(n)); return x.status === 'idle' && x.open === 0 && x.settled >= n ? x : null; }, 30000, 200)) || await read(done(n));
@@ -139,7 +139,7 @@ async function run(t) {
       await escape(4, 'the focus on the card\'s first answer (no fourth row)');
     }
     await shot('opencode-request-escape-focus-02-after', { features: ['opencode-request-escape-focus'], part: C.EDITOR,
-      expect: `The same OpenCode chat tab after four requests to run "echo of1" to "echo of4": the first, third and fourth bash rows declined, each followed by "${NOT_RUN}"; the second followed by an Interrupted row and no "${NOT_RUN}"; no row with the command's output and none of the words of1done to of4done but in your messages. No request card still waits.` });
+      expect: `The same OpenCode chat tab after four requests to run "echo of1" to "echo of4": the first, third and fourth bash rows declined, each followed by "${NOT_RUN}"; the second followed by an Interrupted row and no "${NOT_RUN}"; no row with the command's output, and the words of1done to of4done only in your messages. No request card still waits.` });
 
     // OF5. A click on the card's title, then Enter in the empty message box: the first answer given.
     if (!(await asks(5))) return;

@@ -7,16 +7,18 @@
  * Where a Claude Code conversation's log is scrolled to, on Claude Code's own panel and on Agent Tower's Claude Code
  * page, for the comparisons of lib/cc-compare.js and lib/cc-probe.js. The log is moved by its own scroll position
  * alone: scrollIntoView() would scroll every box the words sit in as well, such as a folded message's box on Agent
- * Tower's page, which then shows its middle with its first line cut, a state the user's own scrolling never leaves.
+ * Tower's page, which then shows the middle of the message with its first line cut off, a state the user's own
+ * scrolling never leaves.
  *
- *   toText(t, frame, words, { start })  the log scrolled until its own text holds `words` (wheeled up and then down,
- *                                       for a page that draws only some of its rows), then that text put in the
+ *   toText(t, frame, words, { start })  scrolls the log until its own text holds `words` (wheeled up and then down,
+ *                                       for a page that draws only some of its rows), then puts that text in the
  *                                       middle of the log by the log's scroll position, again until it is in view
  *                                       (a page that draws older rows as the log nears its top pushes it down); with
- *                                       `start`, the log at its start once the text is drawn. Resolves to whether the
- *                                       text was found.
- *   toRest(frame, at)                   the log at its end ('end') or its start ('start'), again until it stays there
- *                                       (a page can draw more rows once it is there). Resolves to where() of it.
+ *                                       `start`, puts the log at its start once the text is drawn. Resolves to whether
+ *                                       the text was found.
+ *   toRest(frame, at)                   scrolls the log to its end ('end') or its start ('start'), again until it
+ *                                       stays there (a page can draw more rows once it is there). Resolves to where()
+ *                                       of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
  *                                       `left` to the end, in pixels), and with `words` whether their element is in
  *                                       view and how far the boxes between it and the log are scrolled inside
@@ -32,9 +34,9 @@
  * of jump buttons (#rail). The words' position is that of their own characters (a range of the text, not the whole
  * element they are in). On Claude Code's panel a message sticks to the top of its turn (position: sticky), so the words
  * of a stuck message are where the message would be unstuck (its sticky boxes taken as relative for that read, so that
- * the boxes placed inside them stay placed by them): that is where the log is scrolled to. Words a box around them cuts
- * off (the part of a folded message under its Show more) are not drawn: the box that cuts them off is what is put in
- * the middle and looked for in view.
+ * the boxes positioned inside them stay where they are): that is where the log is scrolled to. Words a box around them
+ * cuts off (the part of a folded message under its Show more) are not drawn: the box that cuts them off is what is put
+ * in the middle and looked for in view.
  */
 const cx = require('./cx-compare');
 const { until } = require('./window');
@@ -78,7 +80,7 @@ function inPage(arg) {
     }
     return stuck;
   };
-  /* The box of the words' own characters. */
+  /* The box around the characters of the words themselves. */
   const wordsRect = (h) => {
     const r = document.createRange();
     r.setStart(h.node, h.at);
@@ -90,8 +92,8 @@ function inPage(arg) {
     return { top, bottom, left, right, height: bottom - top, width: right - left };
   };
   /* What `fn` reads with every sticky box around `el` unstuck: taken as relative with no offset, which leaves it where
-     it would be and the boxes placed inside it placed by it; read and put back in the same task, so that the page never
-     draws it unstuck. */
+     it would be and keeps the boxes positioned inside it where they are; read and put back in the same task, so that
+     the page never draws it unstuck. */
   const unstuck = (el, fn) => {
     const undo = [];
     for (let e = el; e && e !== log; e = e.parentElement) {

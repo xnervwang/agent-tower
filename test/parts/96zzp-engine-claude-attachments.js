@@ -8,8 +8,8 @@
  * history.js, mapper.js): a file the words name with @ goes with the words alone, as Claude Code's own panel sends it,
  * since the program reads the file from the mention (with #L<lines>, those lines of it); an image's attachment carries
  * its media type and base64 data, live and replayed alike, for the page to draw it small, and lines of a file the words
- * do not name carry the lines they are. The messages are shaped like those
- * of Claude Code 2.1.346 run with stream-json, with made-up ids; the program is a stand-in in this process.
+ * do not name carry which lines they are. The messages are shaped like those of Claude Code 2.1.346 run with
+ * stream-json, with made-up ids; the program is a stand-in in this process.
  */
 const fs = require('fs');
 const path = require('path');

@@ -6,12 +6,13 @@
 /*
  * A failed command's row, folded and open, on each agent's page, for test/vscode/chat/run.js: a Claude Code
  * conversation on the stand-in claude program (lib/t3-replies-common.js), an OpenCode one on the fake backend and a
- * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each drawn a turn of one shell call that failed with
+ * Codex one on the stand-in app-server (lib/cx-timeline-rows.js), each given a turn of one shell call that failed with
  * exit code 1, as the view model gives it for that agent (the page's reset). The row folded (by a click on its head
- * where it starts open), the pointer on its head: Copy command, the arrow and the "Exit code 1" pill are each drawn, and none of them lies
- * over another or over the words of the row's first line (chat/media/claude-call-heads.css; a Codex page keeps its own
- * row, chat/media/codex-timeline.css). A click opens the row, and with the pointer on its head Copy command
- * and the pill are apart there too. A picture of each folded row is taken.
+ * where it starts open), with the pointer on its head: Copy command, the arrow and the "Exit code 1" pill are each
+ * drawn, and none of them lies over another or over the words of the row's first line
+ * (chat/media/claude-call-heads.css; a Codex page keeps its own row, chat/media/codex-timeline.css). A click opens the
+ * row, and with the pointer on its head Copy command and the pill are apart there too. A picture of each folded row is
+ * taken.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
@@ -122,7 +123,7 @@ async function run(t) {
       await p.look({ features: ['failed row folded'], part: common.EDITOR,
         expect: `A ${p.agent} conversation with one failed shell command's row, folded, the pointer on it: the row's words "Show the missing file" or the command at its left, and at its right end a copy icon, then the red "Exit code 1" pill whole, then a small right-pointing arrow; the three are apart from each other and from the words, none drawn over another. Not: the copy icon over the word "code", the arrow over the pill's "1".` });
 
-      /* Open again by a second click, the pointer on its head. */
+      /* Opened again by a second click, with the pointer on its head. */
       await chat.click(HEAD, { timeout: 8000 }).catch(() => {});
       const open = await until(async () => { const x = await chat.evaluate(readRow).catch(() => null); return x && x.open && x.hovered && x.parts.copy ? x : null; }, 5000, 100)
         || await chat.evaluate(readRow).catch(() => null);

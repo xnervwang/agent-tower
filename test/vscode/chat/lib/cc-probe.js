@@ -30,7 +30,7 @@
  *                 as the dialog would
  *   selection     three lines selected in an editor beside the page, shown on the page, then sent    C1.04
  *   chips         the image and the selection a sent message carries, opened from the message       C1.02 C1.04
- *   thinking      the thinking row opened and closed by its word, recorded                          C1.12 C2.02
+ *   thinking      the thinking row opened and closed by clicking its word, recorded                 C1.12 C2.02
  *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
  *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
  *   slashes       slash commands that open a dialog or a menu, typed and run                        C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
@@ -82,8 +82,9 @@
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
  * page's title over its header, is not taken for a button's name. A page is scrolled by its log's own scroll position
- * (lib/cc-scroll.js), never by scrollIntoView(). The stand-in's turns of the probes are helper/stand-in-turns/cc-probe.js
- * and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another, `profile`).
+ * (lib/cc-scroll.js), never by scrollIntoView(). The turns the stand-in plays for the probes are
+ * helper/stand-in-turns/cc-probe.js and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another,
+ * `profile`).
  *
  * Output: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what was opened, which control
  * a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and <label>.png joined, and for a
@@ -355,18 +356,18 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     fs.mkdirSync(fdir, { recursive: true });
     const names = frames.map((f, i) => `${String(i).padStart(3, '0')}-${f.at - t0}ms.jpg`);
     frames.forEach((f, i) => fs.writeFileSync(path.join(fdir, names[i]), Buffer.from(f.data, 'base64')));
-    /* The frames' names, for a reader that can open a file but not list a folder. */
+    /* Lists the frames' file names, for a reader that can open a file but cannot list a folder. */
     fs.writeFileSync(path.join(fdir, 'INDEX.txt'), `${names.join('\n')}\n`);
     fs.writeFileSync(path.join(dir, `${side}-${label}-trace.json`), JSON.stringify({ t0, error: err, frames: frames.map((f) => f.at - t0), region: P.region ? P.region.box : null, trace }, null, 0));
     note('recorded', { label, frames: frames.length, samples: trace ? trace.length : 0, error: err });
     return { frames: frames.length, error: err };
   };
-  /* Ends what the probe left running: the state's own turn, and a stoppable turn nobody stopped. */
+  /* Ends whatever the probe left running: the state's own turn, and a stoppable turn that was not stopped. */
   P.finish = async () => { P.gate('stoppable'); await I.finish(t, prep, side, place, P.state, P.frame).catch(() => {}); };
   return P;
 }
 
-/* The box of P's page frame in the window. */
+/* Where P's page frame sits in the window, as a box. */
 async function outerBoxOf(P) {
   let top = P.frame;
   while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
@@ -1141,7 +1142,7 @@ function picked(env = process.env) {
   return { names: Object.keys(PROBES).filter((n) => names.has(n)), unknown: want.filter((n) => !PROBES[n]) };
 }
 
-/* Takes the probes picked(). t: { page, call, check, shot, out, prepared, reload, openWindow } */
+/* Runs the probes picked() returns. t: { page, call, check, shot, out, prepared, reload, openWindow } */
 async function run(t) {
   const { check, out, prepared: prep } = t;
   if (!prep) { console.log('  note  cc-probe is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code\'s extension from the marketplace'); return; }
@@ -1202,7 +1203,7 @@ async function run(t) {
   const ran = Object.keys(index.probes);
   check(ran.length === names.length, `cc-probe: every probe picked ran (${ran.length} of ${names.length})`, names.filter((n) => !index.probes[n]));
   const broke = ran.filter((n) => index.probes[n].failed.length).map((n) => ({ probe: n, failed: index.probes[n].failed }));
-  check(broke.length === 0, 'cc-probe: no probe broke off on either page', broke);
+  check(broke.length === 0, 'cc-probe: no probe stopped partway on either page', broke);
   await t.shot('cc-probe-last', { features: ['claude-probe'], part: '#workbench\\.parts\\.editor',
     expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
 }

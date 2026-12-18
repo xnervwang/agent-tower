@@ -26,7 +26,8 @@ const { ROWS } = require('../helper/stand-in-turns/live-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:live-rows] Check the totals.';
-/* A span of time as the page writes it: the start, with its day in front on another day, and the end's clock. */
+/* A span of time as the page writes it: the start time (with its date in front when it is another day), an arrow and
+   the end time. */
 const SPAN = /^(?:\d\d\/\d\d )?\d\d:\d\d:\d\d→\d\d:\d\d:\d\d$/;
 const THOUGHT = /^Thought for \d+s$/;
 const THINKING = 'Thinking…';
@@ -163,7 +164,7 @@ async function opencode(t) {
       { type: 'toolResult', id: 'lr-q', content: 'The user dismissed this question', isError: true },
     ], OC.done, OC.words);
 
-    // LR2a. The thinking that came with the turn's start, while the model thinks.
+    // LR2a. While the model thinks: the thinking row that came with the turn's start.
     const thinking = await until(async () => { const v = await c.f.evaluate(readRows, sels); return v.think && v.status !== 'idle' ? v : null; }, 20000, 50);
     if (!check(!!thinking, 'the turn starts with its thinking row', await c.f.evaluate(readRows, sels))) return;
     const reads = (await watch(c.f, sels, sleep)).filter(Boolean);
@@ -177,7 +178,7 @@ async function opencode(t) {
     if (!check(!!ended, 'the turn ends with its reply', await c.f.evaluate(readRows, sels))) return;
     const v = await c.f.evaluate(readRows, sels);
     console.log(`  info  live-rows opencode: ${JSON.stringify({ labels: [...new Set(reads.map((r) => r.think && r.think.label))], after: v.think, rows: v.rows })}`);
-    check(!!v.think && THOUGHT.test(v.think.label), 'once the call comes after it, the thinking row says how long the model thought, "Thought for Ns"', v.think);
+    check(!!v.think && THOUGHT.test(v.think.label), 'once the call after it has come, the thinking row says how long the model thought, "Thought for Ns"', v.think);
     check(spanned(v.rows.run), 'the command\'s row writes its start and its end, "HH:MM:SS→HH:MM:SS", and no seconds after them', v.rows.run);
     check(spanned(v.rows.ask), 'so does the dismissed question\'s row', v.rows.ask);
     await t.page.mouse.move(5, 5).catch(() => {});

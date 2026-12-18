@@ -6,15 +6,16 @@
 /*
  * The ask for a token mode on the chat pages, for test/vscode/chat/run.js on the fake backend (src/token-choice.js
  * pageAsk, chat/src/host/token-ask.js, chat/media/token-ask.js). The run leaves the ask off (chat/index.js tokenAskOn);
- * this step turns it on and records the mode as owed again, as a first install has it. A Claude Code page on the
+ * this step turns it on and records the mode as still to be picked, as on a first install. A Claude Code page on the
  * stand-in claude program, a Codex page on the stand-in app-server and an OpenCode page open, and none of them asks
  * anything, in a notification or on the page. The Claude Code page's first message has every chat page of the window
  * ask over its message box, "Choose which Agent Tower features run", with Learn More, Not now and Choose a Mode...,
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
  * modes; closed with Esc the card stays, and picking All features there writes the mode and takes the card away on
- * every page, after which a message asks nothing. With the mode owed again and no mode in the user settings, the Codex
- * page's first message asks again, and Not now on the OpenCode page puts the card away on every page, leaving the mode
- * unset. The ask is left off and answered afterwards, and the channels and the mode go back to their defaults.
+ * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
+ * the Codex page's first message asks again, and Not now on the OpenCode page takes the card away on every page,
+ * leaving the mode unset. The ask is left off and answered afterwards, and the channels and the mode go back to their
+ * defaults.
  */
 const fs = require('fs');
 const path = require('path');
@@ -161,7 +162,7 @@ async function run(t) {
     await cl.send(AFTER, f);
     const later = await until(async () => { const r = await read(cl.id); return answered(r, AFTER, 'after') ? r : null; }, 30000);
     const none = await until(async () => { const r = await read(cl.id); return r && r.card ? r : null; }, QUIET_MS);
-    check(!!later && !none, 'a message after that is answered and asks nothing', { later: !!later, card: none && none.card });
+    check(!!later && !none, 'a message after that gets its answer with no question', { later: !!later, card: none && none.card });
 
     /* Owed again with no mode set: the Codex page's first message asks, and Not now on the OpenCode page answers. */
     await setting('agentTower.tokenMode', null);
@@ -175,7 +176,7 @@ async function run(t) {
     const started = await frameWith(page, 'body[data-agent="Codex"] #log .msg.user', 30000);
     if (started) cxId = (await started.evaluate(() => document.body.dataset.conversation || '').catch(() => '')) || cxId;
     const cxWent = await until(async () => { const r = await read(cxId); return r && r.users.some((u) => u.includes('hello')) && r.log.includes(REPLY_CODEX) ? r : null; }, 30000);
-    check(!!again && !!cxWent, 'with the mode owed again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
+    check(!!again && !!cxWent, 'with the mode to be picked again, the Codex page\'s first message has the pages ask again, and goes to Codex and is answered',
       { opencode: again && again.card, codex: cxWent && cxWent.users });
     f = await front(ocId);
     await f.click('.tk-ask-later');

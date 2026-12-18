@@ -218,7 +218,7 @@ const RECENT = Object.freeze([
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c2', 'Add a retry to the uploader'],
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c3', 'Explain the cache keys in the build'],
 ].map(([id, words]) => Object.freeze({ id, words })));
-/* How far apart they are written, at most and at least, in milliseconds. */
+/* How far apart RECENT's conversations are written, at most and at least, in milliseconds. */
 const RECENT_APART = 60000;
 const RECENT_LEAST = 5000;
 
@@ -240,12 +240,11 @@ function newestRecordAt(file) {
 }
 
 /* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
-   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
-   or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
-   apart). Resolves to { ids,
-   at, apart, latest, later }: their ids and times, how far apart they are, the latest time of any other conversation,
-   and the ids of any other conversations later than the oldest of them, which there are only when the folder leaves
-   no room. */
+   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart, or
+   closer together when the latest other conversation leaves less room before the newest (never less than RECENT_LEAST
+   apart). Resolves to { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
+   of any other conversation, and the ids of any other conversations later than the oldest of them, which there are only
+   when the folder leaves no room. */
 function writeRecent(home, cwd, now = Date.now()) {
   const ids = RECENT.map((r) => r.id);
   const dir = projectDir(home, cwd);

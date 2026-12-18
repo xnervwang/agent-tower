@@ -9,8 +9,8 @@
  * posted the way the extension posts a conversation to the page of a new OpenCode conversation, a new Claude Code one
  * (the stand-in claude program, lib/t3-replies-common.js) and a new Codex one (the stand-in app-server,
  * lib/cx-timeline-rows.js). On each the address is one link to itself, in another colour than the error's red words,
- * the bracket after it outside the link, and the error's words end with what the program said (an OpenCode page puts
- * the error's kind before them).
+ * the bracket after it outside the link, and the error's words end with the program's own message (an OpenCode page
+ * puts the error's kind before them).
  */
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
@@ -87,7 +87,7 @@ async function run(t) {
     if (check(!!cx, 'Codex: a new conversation opens with its page')) {
       await checkPage(t, cx.chat, 'Codex', 'codex');
       await shot('error-links-03-codex', { features: ['error-links'], part: EDITOR,
-        expect: 'A Codex chat tab with the same failed row, its address a link in the link colour.' });
+        expect: 'A Codex chat tab with the same failed row, whose address is drawn as a link in the link colour.' });
     }
   } finally {
     await closeAll();

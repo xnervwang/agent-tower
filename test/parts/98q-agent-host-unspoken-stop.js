@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation that has had no message, whose last window leaves, in the conversation host (src/agent-host/host.js
+ * A conversation with no message yet in the conversation host, when its last window goes (src/agent-host/host.js
  * leftUnspoken): the host closes it at once, which stops its program, while one that has had a message stays for the
  * idle time with its program running. First on the fake engine of test/fake-host-engine.js: a tab closed before the
  * first message, then that conversation opened again and sent one; a window gone with both kinds attached; one shown in
@@ -64,7 +64,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       a.dispose();
       const closed = await until(() => !host.records.has(key(a.id)), 3000);
       eq([!!closed, fake.live.has(a.id), disposals.get(a.id) || null, logs.includes(`closing ${key(a.id)}: ${WHY}`)], [true, false, { why: WHY }, true],
-        'a conversation whose tab closed before its first message is closed in the host at once, its engine told why, and its object let go of');
+        'a conversation whose tab closed before its first message is closed in the host at once, its engine is told why, and its object is released');
       /* Opened again from its id, as a tab restored after a reload opens it: a new record, which takes a message. */
       const again = await w.session(a.id);
       await again.history();
@@ -105,7 +105,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const kept = host.records.has(key(x.id));
       y.dispose();
       const left = await until(() => !host.records.has(key(x.id)), 3000);
-      eq([kept, !!left], [true, true], 'one shown in two windows stays open while the second still shows it, and is closed once that one leaves too');
+      eq([kept, !!left], [true, true], 'a conversation shown in two windows stays open while the second window still shows it, and closes once that window goes too');
 
       /* One a host module made, as a supervisor's --open does, that no window attached to. */
       const made = await api.create(base, {});
