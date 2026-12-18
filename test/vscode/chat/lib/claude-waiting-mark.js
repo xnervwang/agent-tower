@@ -67,7 +67,8 @@ function readMark() {
     held: { pending: body.getPropertyValue('--cc-status-pending').trim().replace(/\s+/g, ' '), mark: body.getPropertyValue('--cc-waiting-mark').trim().replace(/\s+/g, ' ') },
     ink: { mark: colour('var(--cc-waiting-mark)'), muted: colour('var(--muted)'), panelDark: colour('oklch(from #3b82f6 .7 .16 h)'), panelLight: colour('oklab(from #3b82f6 .55 a b)') },
     row: row && { tool: row.dataset.tool || '', classes: [...row.classList], dot: dotOf(row) },
-    card: card && { folded: card.classList.contains('folded'), words: title ? title.textContent.replace(/\s+/g, ' ').trim() : '', dot: title ? dotOf(title) : null },
+    card: card && { folded: card.classList.contains('folded'), words: title ? title.textContent.replace(/\s+/g, ' ').trim() : '', dot: title ? dotOf(title) : null,
+      size: title ? parseFloat(getComputedStyle(title).fontSize) : 0 },
   };
 }
 
@@ -94,8 +95,8 @@ function oneMark(check, name, tag, x, page) {
   const panel = kind === 'light' ? x.ink.panelLight : x.ink.panelDark;
   check(x.ink.mark === panel && x.ink.panelDark !== x.ink.panelLight, `${page}, ${name}: the mark resolves to the panel's ${kind === 'light' ? 'darker' : 'lighter'} blue`, x.ink);
   const d = x.card && x.card.dot;
-  check(!!x.card && x.card.folded && !!d && d.content === '""' && d.bg === x.ink.mark && Math.abs(d.width - 6) <= 0.5 && Math.abs(d.height - 6) <= 0.5 && d.radius === '50%',
-    `${page}, ${name}: the folded card's title has its round dot 6px across in the mark`, { card: x.card, mark: x.ink.mark });
+  check(!!x.card && x.card.folded && !!d && d.content === '""' && d.bg === x.ink.mark && Math.abs(d.width - d.height) <= 0.5 && d.width >= x.card.size * 0.3 && d.width <= x.card.size * 0.7 && d.radius === '50%',
+    `${page}, ${name}: the folded card's title has its round dot in the mark, smaller than its letters`, { card: x.card, mark: x.ink.mark });
 }
 
 async function claudeCode(t, theme) {

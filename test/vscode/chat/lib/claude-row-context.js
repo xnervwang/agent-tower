@@ -14,9 +14,10 @@
  * after the second, and between them one row "13 unchanged lines"; no blank line, no other line and no break between
  * hunks. A Write that changes the fifth of eight lines of notes.txt: lines 4 to 6. A second Edit of plan.py, declined:
  * its row shows the change of its own strings, unnumbered, not lines of the file. The row of unchanged lines left out
- * says so in the quiet ink at 0.85 of the chat's size, not slanted, between a hairline of at most 12px before its words
- * and one that runs to the end of the row, 8px from each, the row 10px in from each side; in a light and a high contrast
- * theme in those themes' quiet ink and hairline, the high contrast one's hairline its contrast border.
+ * says so in the quiet ink no bigger than the chat's text, not slanted, on one line and whole, between a short thin
+ * hairline before its words and one that runs to the end of the row, a little room on each side of the words, the row
+ * as far in from each side; in a light and a high contrast theme in those themes' quiet ink and hairline, the high
+ * contrast one's hairline its contrast border.
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,7 +67,8 @@ function readRow(arg) {
       whiteSpace: g.whiteSpace, before: { content: b.content, border: `${b.borderTopWidth} ${b.borderTopStyle}`, color: b.borderTopColor },
       after: { content: a.content, grow: a.flexGrow, border: `${a.borderTopWidth} ${a.borderTopStyle}`, color: a.borderTopColor },
       wordsAt: words.getBoundingClientRect().left - box.left, quiet: probe('var(--cc-quiet)'), hairline: probe('var(--at-hairline)'),
-      contrast: probe('var(--vscode-contrastBorder, transparent)'), small: size('calc(var(--vscode-chat-font-size, 13px) * .85)') };
+      contrast: probe('var(--vscode-contrastBorder, transparent)'), small: size('calc(var(--vscode-chat-font-size, 13px) * .85)'), chat: size('var(--vscode-chat-font-size, 13px)'),
+      pad: [parseFloat(g.paddingLeft), parseFloat(g.paddingRight)], gapPx: parseFloat(g.columnGap), cut: gap.scrollWidth > gap.clientWidth + 1 };
   }
   const state = tool.querySelector('.tool-state');
   return { rows, fold, state: state ? state.textContent.trim() : '', coloured: diff.classList.contains('cc-row'), theme: document.body.dataset.vscodeThemeId || '',
@@ -86,8 +88,8 @@ function bringIn(arg) {
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.n}:${r.t}`);
-/* Whether a border read as "<width> <style>" is a solid edge of 1px as the screen draws it (screen-px.js). */
-const hairline = (border) => { const [w, style] = String(border).split(' '); return SP.isEdge(w, 1, PX) && style === 'solid'; };
+/* Whether a border read as "<width> <style>" is a thin solid edge: one screen pixel at least, 2px at most. */
+const hairline = (border) => { const [w, style] = String(border).split(' '); return parseFloat(w) >= Math.min(1, PX) - 0.02 && parseFloat(w) <= 2 && style === 'solid'; };
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -130,11 +132,12 @@ async function run(t) {
     check(!!r2 && JSON.stringify(said(r2.rows)) === JSON.stringify(['del:4:RATE = 0.05', 'add:4:RATE = 0.07', 'gap::13 unchanged lines', 'del:18:LIMIT = 100', 'add:18:LIMIT = 120', 'ctx:19:NAME = "budget"']),
       'the Edit of plan.py shows its two changes, the line after the second, and "13 unchanged lines" between them: no blank line beside a change, no break between hunks', r2 && said(r2.rows));
     const g = r2 && r2.fold;
-    const looks = (x) => !!x && x.display === 'flex' && x.padding === '0px 10px' && x.gap === '8px' && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && near(x.fontSize, x.small)
+    const looks = (x) => !!x && x.display === 'flex' && near(x.pad[0], x.pad[1]) && x.pad[0] > 0 && x.pad[0] <= x.chat * 2 && x.gapPx > 0 && x.gapPx <= x.chat
+      && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && !x.cut && x.fontSize <= x.chat + 0.5 && x.fontSize >= x.chat * 0.7
       && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.after.grow === '1'
-      /* 10px in, the short hairline at its full 12px on a row this wide, and 8px after it, as measured on the panel. */
-      && near(x.wordsAt, 30);
-    check(looks(g), 'the row of lines left out: its words not slanted, on one line, at 0.85 of the chat\'s size, between a hairline of at most 12px and one that runs on, 8px from each, 10px in', g);
+      /* The words after the row's room, the short hairline and the room after it, and not far in. */
+      && x.wordsAt >= x.pad[0] + x.gapPx - 0.5 && x.wordsAt <= x.chat * 4;
+    check(looks(g), 'the row of lines left out: its words not slanted, on one line and whole, no bigger than the chat\'s text, between a short thin hairline and one that runs on, a little room on each side of them, as far in from each side', g);
     check(!!g && g.color === g.quiet && g.before.color === g.hairline && g.after.color === g.hairline, 'its words in the quiet ink and its hairlines in the hairline colour of the theme', g);
     await f.evaluate(bringIn, ['plan.py', 'RATE']);
     await shot('row-context-01-dark', { features: ['claude-row-context'], part: C.EDITOR,

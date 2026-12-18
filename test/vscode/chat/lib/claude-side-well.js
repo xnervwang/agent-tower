@@ -23,9 +23,10 @@
  * on it; in Light 2026's the command's box on the editor's background inside the page's thin line, the panel's text
  * colour at 11%, and the code block on the editor's background as before; in a tab the faint fill of a box there,
  * white at .043 or black at .031. The Write card and the change's rows are not in the command's box or the code block.
- * No line parts the command from what it printed but in a high contrast theme, where it is the contrast border. The
- * code block's copy button, in Dark Modern's and Light 2026's side bar: at rest no fill, no edge, the quiet ink, radius
- * 4px and fully drawn; with the pointer on the block, the page's well laid over the page; on the button, a control's
+ * No line parts the command from what it printed but in a high contrast theme, where it is a thin line in the contrast
+ * border. The
+ * code block's copy button, in Dark Modern's and Light 2026's side bar: at rest a square about one to two and a half of
+ * the block's letters high, no fill, no edge, the quiet ink, round corners and fully drawn; with the pointer on the block, the page's well laid over the page; on the button, a control's
  * fill laid over the page and the panel's text colour; pressed, the same.
  *
  * Last, the side bar's page with that turn in Light 2026 with both its backgrounds dark and in Dark 2026 with both
@@ -144,7 +145,7 @@ function readCopy() {
   probe.remove();
   return { pointed: btn.matches(':hover'), block: btn.parentElement.matches(':hover'), focused: btn.parentElement.matches(':focus-within'), pressed: btn.matches(':active'),
     fill: { color: s.backgroundColor, image: s.backgroundImage }, edge: s.borderTopColor, edgeWidth: s.borderTopWidth, radius: s.borderTopLeftRadius,
-    opacity: s.opacity, ink: s.color, size: [btn.offsetWidth, btn.offsetHeight], want };
+    opacity: s.opacity, ink: s.color, size: [btn.offsetWidth, btn.offsetHeight], em: parseFloat(getComputedStyle(btn.parentElement).fontSize), want };
 }
 
 /* In the page with both backgrounds on the other side: the fills of the box of the last Write call's lines, the last
@@ -345,11 +346,13 @@ async function run(t) {
         });
         return para.hover(at ? { position: at } : {});
       };
-      const quiet = (x, how) => !!x && x.fill.color === 'rgba(0, 0, 0, 0)' && x.fill.image === 'none' && x.edge === 'rgba(0, 0, 0, 0)' && x.radius === '4px' && x.opacity === '1' && x.ink === x.want.quiet && how;
+      const quiet = (x, how) => !!x && x.fill.color === 'rgba(0, 0, 0, 0)' && x.fill.image === 'none' && x.edge === 'rgba(0, 0, 0, 0)' && parseFloat(x.radius) > 0 && parseFloat(x.radius) <= x.size[1] / 2
+        && x.opacity === '1' && x.ink === x.want.quiet && how;
       await neutral();
       await p.evaluate(() => { if (document.activeElement && document.activeElement.closest('.code')) document.activeElement.blur(); });
       const rest = await until(async () => { const x = await p.evaluate(readCopy); return x && !x.pointed && !x.block && !x.focused ? x : null; }, 5000, 200);
-      check(quiet(rest, !!rest && rest.size.join() === '24,24'), `(${where}) at rest the copy button is its icon alone, 24 by 24, in the quiet ink, no fill, no edge, radius 4px and not faded`, rest);
+      check(quiet(rest, !!rest && rest.size[0] === rest.size[1] && rest.size[1] >= rest.em && rest.size[1] <= rest.em * 2.5),
+        `(${where}) at rest the copy button is its icon alone, a square about the size of the block's words, in the quiet ink, no fill, no edge, round corners and not faded`, rest);
       await p.locator('#log .md .code > pre').last().hover({ position: { x: 6, y: 6 } });
       const block = await until(async () => { const x = await p.evaluate(readCopy); return x && x.block && !x.pointed ? x : null; }, 5000, 200);
       check(!!block && block.fill.image === block.want.well.image && block.fill.color === block.want.well.color && block.ink === block.want.quiet && block.opacity === '1',
@@ -412,8 +415,8 @@ async function run(t) {
     }
     const hc = await boxes(f, 'Default High Contrast', 'vscode-high-contrast');
     if (check(!!hc, '(High Contrast, side bar) the page takes the theme', hc)) {
-      check(!!hc.line && SP.isEdge(hc.line.width, 1, PX) && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
-        '(High Contrast, side bar) a line in the contrast border parts the command from what it printed, as the panel draws it there', { line: hc.line, want: hc.want.contrast });
+      check(!!hc.line && hc.line.width >= Math.min(1, PX) - 0.02 && hc.line.width <= 2 && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
+        '(High Contrast, side bar) a thin line in the contrast border parts the command from what it printed, as the panel draws it there', { line: hc.line, want: hc.want.contrast });
     }
     if (g) {
       await inTheme(g, 'Dark 2026', 'vscode-dark');

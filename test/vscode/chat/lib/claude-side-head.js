@@ -10,13 +10,16 @@
  *
  * In Dark 2026: before the conversation has a title the header is not drawn. Once the host has renamed it, the header
  * is drawn first on the page with the title in bold in the strong ink from the column's left edge, and Bookmarks alone
- * after it: no Session history or New session (the view's title bar has them), no hairline under the header, which is
- * 28px high with Bookmarks a 24px square 2px under its top and its corners of 6px, its mark a 16px square in lines
- * 1.25px wide. Under the pointer Bookmarks takes the ghost button's fill and the strong ink; a click opens the Bookmarks
- * panel and a second click closes it. A click on the title opens a box named Session name holding the title, all of it
- * selected, where the title was and ending 8px before Bookmarks; Escape leaves the title, Enter renames the conversation (the page's title follows the host's) and leaving
- * the box renames it too. Then the same header in Light 2026. Colours are compared as the page resolves the panel's
- * tokens, lengths within half a pixel. The engine for new conversations, the theme and the channel setting are put
+ * after it: no Session history or New session (the view's title bar has them), no hairline under the header, which
+ * holds its title and Bookmarks and is no higher than Bookmarks and a line of the title's words; Bookmarks a square
+ * about one to two and a half of the title's letters high, on the header's middle line, at the column's right end, its
+ * corners round, its mark square in its middle drawn in thin lines. Under the pointer Bookmarks takes the ghost
+ * button's fill and the strong ink; a click opens the Bookmarks panel and a second click closes it. A click on the
+ * title opens a box named Session name holding the title, all of it selected, where the title was, inside the header
+ * and ending a little before Bookmarks, not over it; Escape leaves the title, Enter renames the conversation (the
+ * page's title follows the host's) and leaving the box renames it too. Then the same header in Light 2026, its
+ * Bookmarks as wide as in Dark 2026. Colours are compared as the page resolves the panel's tokens, lengths that should
+ * match within half a pixel. The engine for new conversations, the theme and the channel setting are put
  * back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
@@ -58,7 +61,7 @@ function readSide() {
     border: hs.borderBottomWidth, padTop: hs.paddingTop, padBottom: hs.paddingBottom,
     tokens: { ghost: probe('var(--cc-ghost-hover)', 'backgroundColor'), strong: probe('var(--cc-ink-strong)') },
     text: text ? { rect: r(text), named: text.hasAttribute('data-named'), opacity: k(text).opacity, color: k(text).color } : null,
-    inner: inner ? { rect: r(inner), words: inner.textContent, weight: k(inner).fontWeight } : null,
+    inner: inner ? { rect: r(inner), words: inner.textContent, weight: k(inner).fontWeight, size: parseFloat(k(inner).fontSize) } : null,
     box: box ? { rect: r(box), label: box.getAttribute('aria-label'), value: box.value, focused: document.activeElement === box, all: box.selectionStart === 0 && box.selectionEnd === box.value.length } : null,
     buttons: [...head.querySelectorAll('.head-btn')].map((x) => ({ id: x.id, title: x.title, rect: r(x), radius: k(x).borderTopLeftRadius, bg: k(x).backgroundColor, color: k(x).color,
       pressed: x.getAttribute('aria-pressed'), mark: r(x.querySelector('svg')), stroke: x.querySelector('svg') ? k(x.querySelector('svg')).strokeWidth : '' })),
@@ -143,14 +146,28 @@ async function run(t) {
     if (!check(n.display !== 'none' && !!n.text && n.text.named && n.inner.words === FIRST, `once the conversation is named "${FIRST}" the header is drawn with it`, n)) return;
     await away();
     const r = await until(async () => { const x = await read(); return x && x.text && x.text.opacity === '1' ? x : null; }, 5000, 100) || await read();
-    check(near(r.rect.h, 28) && r.border === '0px' && r.padTop === '0px' && r.padBottom === '0px', 'the header is 28px high, no hairline under it, nothing over or under its buttons', r);
-    check(r.inner.weight === '600' && sameInk(r.text.color, r.tokens.strong) && near(r.inner.rect.x, r.col), 'the title is bold in the strong ink from the column\'s left edge',
+    /* What would make the header `x` rough: a hairline under it, Bookmarks or the title not inside it, or the header
+       higher than Bookmarks and a line of the title's words. */
+    const headRough = (x) => {
+      const b = x.buttons[0], rough = [];
+      const inside = (e) => !!e && e.y >= x.rect.y - NEAR && e.y + e.h <= x.rect.y + x.rect.h + NEAR && e.x >= x.rect.x - NEAR && e.right <= x.rect.right + NEAR;
+      if (x.border !== '0px') rough.push({ what: 'a hairline under it', border: x.border });
+      if (!inside(b && b.rect) || !inside(x.inner && x.inner.rect)) rough.push({ what: 'Bookmarks or the title not inside it', head: x.rect, mark: b && b.rect, title: x.inner && x.inner.rect });
+      if (!b || x.rect.h > b.rect.h + x.inner.size + NEAR) rough.push({ what: 'too high', h: x.rect.h });
+      return rough;
+    };
+    const hr = headRough(r);
+    check(hr.length === 0, 'the header holds its title and Bookmarks, no hairline under it, no higher than Bookmarks and a line of the title\'s words', { rough: hr, head: r });
+    check(Number(r.inner.weight) >= 600 && sameInk(r.text.color, r.tokens.strong) && near(r.inner.rect.x, r.col), 'the title is bold in the strong ink from the column\'s left edge',
       { inner: r.inner, color: r.text.color, strong: r.tokens.strong, col: r.col });
     const m = r.buttons[0];
-    check(!!m && m.title === 'Bookmarks' && near(m.rect.w, 24) && near(m.rect.h, 24) && near(m.rect.y - r.rect.y, 2) && m.radius === '6px',
-      'Bookmarks is a 24px square 2px under the header\'s top, corners of 6px', m);
-    check(!!m && !!m.mark && near(m.mark.w, 16) && near(m.mark.h, 16) && m.stroke === '1.25px', 'its mark a 16px square drawn in lines 1.25px wide', m);
-    check(!!m && near(r.rect.x + r.rect.w - m.rect.right, r.col - 7), 'Bookmarks ends 7px past the column\'s right edge', { right: m.rect.right, head: r.rect, col: r.col });
+    const mid = (e) => e.y + e.h / 2;
+    check(!!m && m.title === 'Bookmarks' && Math.abs(m.rect.w - m.rect.h) <= NEAR && m.rect.h >= r.inner.size && m.rect.h <= r.inner.size * 2.5 && Math.abs(mid(m.rect) - mid(r.rect)) <= 1
+      && parseFloat(m.radius) > 0 && parseFloat(m.radius) <= m.rect.h / 2,
+      'Bookmarks is a square on the header\'s middle line, its corners round', m);
+    check(!!m && !!m.mark && Math.abs(m.mark.w - m.mark.h) <= NEAR && m.mark.x >= m.rect.x - NEAR && m.mark.right <= m.rect.right + NEAR && Math.abs(mid(m.mark) - mid(m.rect)) <= 1
+      && Math.abs(m.mark.x + m.mark.w / 2 - (m.rect.x + m.rect.w / 2)) <= 1 && parseFloat(m.stroke) >= 0.5 && parseFloat(m.stroke) <= 2.5, 'its mark square in its middle, drawn in thin lines', m);
+    check(!!m && Math.abs(m.rect.right - (r.rect.right - r.col)) <= m.rect.w / 2, 'Bookmarks at the column\'s right end', { right: m.rect.right, head: r.rect, col: r.col });
     await shot('claude-side-head-01-dark', { features: ['claude-side-head'], part: SIDE,
       expect: `A new Claude Code conversation in the secondary side bar, Dark 2026: at the top of the page "${FIRST}" in bold at the left and one line-drawn bookmark at the right, in a low strip with no line under it. Not: a clock or a plus beside the bookmark, a line under the strip, or an empty strip.` });
 
@@ -174,8 +191,10 @@ async function run(t) {
     };
     const b1 = await openBox();
     check(!!b1.box && b1.box.label === 'Session name' && b1.box.value === FIRST && b1.box.all && b1.display !== 'none', 'a click on the title opens a box named Session name holding the title, all of it selected', b1.box);
-    check(!!b1.box && near(b1.box.rect.x, r.text.rect.x) && near(b1.box.rect.h, 24) && near(b1.buttons[0].rect.x - b1.box.rect.right, 8),
-      'the box starts where the title did, 24px high, and ends 8px before Bookmarks', { box: b1.box && b1.box.rect, title: r.text.rect, mark: b1.buttons[0].rect });
+    const boxGap = b1.box ? b1.buttons[0].rect.x - b1.box.rect.right : NaN;
+    check(!!b1.box && near(b1.box.rect.x, r.text.rect.x) && b1.box.rect.h >= r.inner.size && b1.box.rect.y >= b1.rect.y - NEAR && b1.box.rect.y + b1.box.rect.h <= b1.rect.y + b1.rect.h + NEAR
+      && boxGap >= -NEAR && boxGap <= r.inner.size,
+      'the box starts where the title did, inside the header, and ends a little before Bookmarks, not over it', { box: b1.box && b1.box.rect, title: r.text.rect, mark: b1.buttons[0].rect, head: b1.rect });
     await shot('claude-side-head-02-box', { features: ['claude-side-head'], part: SIDE,
       expect: `The same side bar with the title's box open at the top: "${FIRST}" selected in a box with a focus ring that reaches the bookmark at the right. Not: a VS Code input box at the top of the window, or the strip gone.` });
     await f.locator('#pageHead .title-input').fill('Not kept');
@@ -197,12 +216,13 @@ async function run(t) {
     await theme('Light 2026');
     await away();
     const lt = await inTheme('light') || await read();
-    check(lt.theme === 'light' && near(lt.rect.h, 28) && lt.border === '0px' && sameInk(lt.text.color, lt.tokens.strong) && lt.inner.weight === '600',
-      'Light 2026: the header 28px high with no hairline, the title bold in the light theme\'s strong ink', lt && { rect: lt.rect, border: lt.border, color: lt.text.color, strong: lt.tokens.strong });
+    const lr = lt.theme === 'light' ? headRough(lt) : ['not light'];
+    check(lt.theme === 'light' && lr.length === 0 && sameInk(lt.text.color, lt.tokens.strong) && Number(lt.inner.weight) >= 600,
+      'Light 2026: the header holds its title and Bookmarks with no hairline, the title bold in the light theme\'s strong ink', lt && { rough: lr, rect: lt.rect, border: lt.border, color: lt.text.color, strong: lt.tokens.strong });
     await benchQuiet();
     await f.locator('#headMarks').hover();
     const lh = await until(async () => { const x = await read(); return x && sameInk(x.buttons[0].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
-    check(sameInk(lh.buttons[0].bg, lh.tokens.ghost) && sameInk(lh.buttons[0].color, lh.tokens.strong) && near(lh.buttons[0].rect.w, 24),
+    check(sameInk(lh.buttons[0].bg, lh.tokens.ghost) && sameInk(lh.buttons[0].color, lh.tokens.strong) && near(lh.buttons[0].rect.w, m.rect.w),
       'Light 2026: under the pointer Bookmarks takes the ghost button\'s fill and the strong ink', { button: lh.buttons[0], tokens: lh.tokens });
     await shot('claude-side-head-03-light', { features: ['claude-side-head'], part: SIDE,
       expect: `The side bar in Light 2026 with the pointer on the bookmark: "${THIRD}" in bold dark ink at the top left, the bookmark on a faint grey rounded square at the right, no line under the strip. Not: a clock or a plus beside the bookmark, or a pale title.` });

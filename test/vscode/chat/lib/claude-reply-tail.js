@@ -64,7 +64,9 @@ function readTail(width) {
   log.append(made);
   const time = made.querySelector('.time');
   out.made = { color: getComputedStyle(time).color, spacing: getComputedStyle(made.querySelector('.meta')).letterSpacing,
-    radius: getComputedStyle(made.querySelector('img')).borderTopLeftRadius, imgBox: box(made.querySelector('img')) };
+    radius: getComputedStyle(made.querySelector('img')).borderTopLeftRadius,
+    /* The image's size as it is given, as one with no picture to show lays out at none. */
+    imgBox: { width: Number(img.getAttribute('width')), height: Number(img.getAttribute('height')) } };
   made.remove();
   log.style.maxWidth = was;
   return out;

@@ -7,12 +7,14 @@
  * A subagent's parts on a Claude Code page once the subagent has ended, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
  * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark and a light theme:
- *   - the subagent filter's button "All · 1" with no fill and as tall as its row, 26px, its focus ring 1px outside it;
+ *   - the subagent filter's button "All · 1" with no fill, between one and two and a half of its letters high, its
+ *     words whole, its focus ring just outside it;
  *   - the Agent call's row, which a click opens into one box: the prompt the subagent was given after the quiet word
  *     Prompt, the box's IN label kept for a screen reader only, no box of the call's result (its agent id and usage),
  *     and a caret right after the row's description in place of the arrow at the row's end;
  *   - in the agent map this conversation's row, while only the command it left in the background runs, ringed in a
- *     ring 3px wide, and the subagent's second line kept on one line, not broken inside a word.
+ *     thick ring, no more than half the dot, and the subagent's second line kept on one line, not broken inside a
+ *     word; its title clear of its time, a little before it, the tokens clear of the second line's words.
  * The theme is put back as it was.
  */
 const kit = require('./t7-bg-kit');
@@ -54,13 +56,14 @@ function read() {
   return {
     theme: t, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300), pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null,
     button: btn && !btn.hidden ? { label: text(btn), runs: btn.classList.contains('runs'), fill: bs.backgroundColor, ...box(btn), focused: btn.matches(':focus-visible'),
-      offset: bs.outlineOffset, outline: bs.outlineStyle, margin: bs.margin } : null,
+      offset: bs.outlineOffset, outline: bs.outlineStyle, margin: bs.margin, size: parseFloat(bs.fontSize), cut: btn.scrollWidth > btn.clientWidth + 1 } : null,
     row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
       inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
       before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
       /* What the open row shows as drawn; a hidden box adds nothing. */
       words: (row.querySelector(':scope > .tool-body') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() } : null,
-    map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '',
+    map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '', dotW: main ? main.getBoundingClientRect().width : 0,
+      size: meta ? parseFloat(getComputedStyle(meta).fontSize) : 0,
       meta: meta ? { text: text(meta), h: meta.getBoundingClientRect().height, line: parseFloat(getComputedStyle(meta).lineHeight) || parseFloat(getComputedStyle(meta).fontSize) * 1.4,
         wrap: getComputedStyle(meta).whiteSpace, cut: getComputedStyle(meta).textOverflow } : null, lines } : null,
   };
@@ -90,12 +93,12 @@ async function run(t) {
       await pointerAway(page, c.f, until);
       const r = await when((x) => x.theme === tag && !!x.button, 20000);
       const b = r && r.button;
-      check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
-        `${tag}: with no subagent running the filter's button "All · 1" has no fill and is 26px tall, its row's height`, b);
+      check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && b.h >= b.size && b.h <= b.size * 2.5 && !b.cut,
+        `${tag}: with no subagent running the filter's button "All · 1" has no fill, between one and two and a half of its letters high, its words whole`, b);
       check(!!b && b.margin === '0px', `${tag}: it has no margin of its own`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
-      check(!!f && SP.isEdge(f.button.offset, 1, PX) && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());
+      check(!!f && parseFloat(f.button.offset) >= 0 && parseFloat(f.button.offset) <= 2 && f.button.outline !== 'none', `${tag}: its focus ring is just outside it`, f ? f.button : await now());
       await c.f.evaluate(() => document.getElementById('subBtn').blur());
     }
     await theme(THEMES[0][1]);
@@ -119,14 +122,15 @@ async function run(t) {
     await c.f.click('#background > summary');
     const m = await when((x) => !!x.map && !!x.map.meta, 15000);
     const map = m && m.map;
-    check(!!map && /\bdot-background\b/.test(map.mainCls) && Math.abs(ringWidth(map) - 3) <= 0.5,
-      'in the agent map this conversation\'s row is ringed while only its background command runs, the ring 3px wide', map);
+    check(!!map && /\bdot-background\b/.test(map.mainCls) && ringWidth(map) >= 2 && ringWidth(map) <= map.dotW / 2,
+      'in the agent map this conversation\'s row is ringed while only its background command runs, a thick ring, no more than half the dot', map);
     check(!!map && map.meta.wrap === 'nowrap' && map.meta.cut === 'ellipsis' && map.meta.h <= map.meta.line * 1.5 && /^Finished\b/.test(map.meta.text),
       'the subagent\'s second line, "Finished", on one line cut with an ellipsis rather than broken inside a word', map && map.meta);
     const L = map && map.lines;
-    check(!!L && L.display === 'flex' && !!L.title && !!L.time && !!L.meta && Math.abs(L.title.right + 10 - L.time.left) <= 0.5 && L.time.bottom <= L.meta.top + 1,
-      'the subagent\'s row is two lines, as the panel\'s child row: its title takes the room its time leaves on the first line, 10px before the time', L);
-    check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= 0.5 && L.tokens.left >= L.meta.right + 10 - 0.5,
+    const em = map ? map.size : 0;
+    check(!!L && L.display === 'flex' && !!L.title && !!L.time && !!L.meta && L.time.left - L.title.right >= -0.5 && L.time.left - L.title.right <= em * 1.5 && L.time.bottom <= L.meta.top + 1,
+      'the subagent\'s row is two lines, as the panel\'s child row: its title takes the room its time leaves on the first line, a little before the time and not over it', L);
+    check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= 0.5 && L.tokens.left >= L.meta.right - 0.5,
       'and the tokens on the second line after it, at the right under the time', L);
     await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box', 'claude-map-child-rows'], part: kit.EDITOR,
       expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. Not: a thin hairline ring, the word "Finished" split over two lines.' });

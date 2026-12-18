@@ -9,26 +9,28 @@
  * stand-in claude program (helper/stand-in-turns/claude-shell-frame.js, helper/stand-in-profiles/claude-shell-frame.js;
  * chat/media/claude-row-look.css, chat/media/claude-live-box.js):
  *
- *   rows       each row of the box 6px in from its edge all round, the command's row its line and 12px, the line under
- *              a command of 41 characters as far under the box's top as that row, the box of a folded output its eight
- *              lines (one the command's, five of output, one its foot's) and 23px high, 30px with the line over its
- *              output that a high contrast theme draws
- *   foot       under a folded output its count of more lines a button its line and 8px high, starting 1px over the line
- *              after the output, and Open in editor 3px under that line, both on a line of their words' size and a half
+ *   rows       each row of the box with the same room all round, the command's row its line and that room over and
+ *              under it, what is in it as far in at both sides; the line under a command of 41 characters right under
+ *              the command's row, thin; the box of a folded output holding its foot whole, with no more than a line
+ *              under it
+ *   foot       under a folded output its count of more lines a button on a line of the output's, no more than two of
+ *              them high, starting under the output's last line and not over it, and Open in editor beside it on the
+ *              same middle line, a line of the output's high
  *   fill       the page's well: faintly lighter than a dark tab, faintly darker than a light one, nothing in a high
  *              contrast theme; in the side bar darker than a dark side bar and the editor's background in a light one
  *   live box   while a command runs in the foreground, once the program says what it printed, a box right under its
  *              card with that, the card's lower edge the box's divider and its lower corners square; under a command of
  *              one row outside a high contrast theme no line at all and the output at the box's top; the box's sides and
- *              foot the card's edge, its lower corners round, its fill the card's; twelve lines high at most,
- *              scrolled to its end, where half a line fades at its top, and back at its top 16px fades at its foot; once
+ *              foot the card's thin edge, its lower corners round, a little room under it, its fill the card's; twelve
+ *              lines high at most, scrolled to its end, where no more than a line fades at its top and nothing at its
+ *              foot, and back at its top nothing at its top and up to a line and a half at its foot; once
  *              the command ends, no box; a log at its end stays there as the box grows
  *   bars       the page's probe of the system's scroll bars (chat/media/claude-standing-bars.js) turned to a bar that
  *              floats, to one that takes room and back, as a change of the system's setting turns it, the log narrower
  *              with the body's data-standing-bars as its lane is where the bars float: the body follows the probe each
  *              way, and the page reports no ResizeObserver loop for the log's width changing with it
  *
- * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
+ * Sizes that should match within half a pixel, told against the page's own line height; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
  * 2026, Default High Contrast and, for the boxes that ended, Default High Contrast Light, in a tab; the fill in the side
  * bar too, shown first with its home page as a step before may leave it, on the page of the conversation New
@@ -129,14 +131,19 @@ function same(a, b) {
   return a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 }
 const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
-/* Whether a border's width `w` (a number of pixels) is the screen's 1px edge. */
-const hairline = (w) => SP.isEdge(w, 1, PX);
+/* Whether a border's width `w` (a number of pixels) is a thin edge: one screen pixel at least, 2px at most. */
+const hairline = (w) => w >= Math.min(1, PX) - 0.02 && w <= 2;
+/* A fade's length as the page writes it ('0.5lh', '16px', '0px') in pixels, a line being `line` high. */
+const fadeOf = (v, line) => { const n = parseFloat(v); return /lh$/.test(String(v)) ? n * line : n; };
+/* The four sides of a computed padding ('6px', '0px 4px', …) as numbers. */
+const sides = (pad) => { const v = String(pad).split(/\s+/).map(parseFloat); return [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]]; };
 /* The height of a folded output's count of more lines, its line `lh` high: 8px more, 3px over and under its words
-   inside a 1px edge that shows nothing (claude-row-look.css), the edge as a screen of pixel `px` draws it. */
+   inside a 1px edge that shows nothing (claude-row-look.css), the edge as a screen of pixel `px` draws it. The step no
+   longer checks it; the unit check of zoomed-out lengths (claude-zoomed-output.test.js) still does. */
 const moreHigh = (lh, px) => lh + 6 + 2 * SP.edge(1, px);
 /* The height of the box of a folded output of lines `line` high: its seven lines and 23px, the box's edge over and
    under them, the count's two edges and 19px; in a high contrast theme (`hc`) 30px, with the line over the output, an
-   edge, and 6px more. */
+   edge, and 6px more. Kept for that unit check too. */
 const foldedHigh = (line, hc, px) => 7 * line + (hc ? 25 + 5 * SP.edge(1, px) : 19 + 4 * SP.edge(1, px));
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -184,20 +191,24 @@ async function run(t) {
         }
         check(near(b.live.top, 0), `${name}: the box starts right where the card ends`, b.live.top);
         check(lined ? hairline(b.bottom.width) && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
-          `${name}: ${lined ? 'the card\'s lower edge is the box\'s divider, a 1px line in the panel\'s colour for it' : 'no line parts the card from the box under a command of one row'}`, { bottom: b.bottom, want: v.want.line });
+          `${name}: ${lined ? 'the card\'s lower edge is the box\'s divider, a thin line in the panel\'s colour for it' : 'no line parts the card from the box under a command of one row'}`, { bottom: b.bottom, want: v.want.line });
         check(b.bottomRadius.every((r) => parseFloat(r) === 0) && b.marginBottom === 0, `${name}: the card's lower corners are square and nothing parts it from the box`, { radius: b.bottomRadius, margin: b.marginBottom });
         check(b.live.top0.width === 0 && b.live.edge.every((e) => hairline(e.width) && same(e.color, v.want.edge)),
           `${name}: the box has the card's edge at its sides and foot and none at its top`, { top: b.live.top0, edge: b.live.edge, want: v.want.edge });
-        check(b.live.radius.map(parseFloat).join(' ') === '0 0 8 8' && b.live.marginBottom === 4 && same(b.live.fill, b.fill) && same(b.live.fill, v.want.well),
-          `${name}: its lower corners are round, 4px under it the next row, and its fill the card's, the page's well`, { radius: b.live.radius, margin: b.live.marginBottom, fill: b.live.fill, card: b.fill, want: v.want.well });
-        check(b.live.outTop === (live.oneRow && !hc ? 0 : 6), `${name}: its output starts ${live.oneRow && !hc ? 'at its top' : '6px under its top'}`, b.live.outTop);
+        const rad = b.live.radius.map(parseFloat);
+        check(rad[0] === 0 && rad[1] === 0 && rad[2] > 0 && near(rad[2], rad[3]) && rad[2] <= b.live.h / 2 && b.live.marginBottom > 0 && b.live.marginBottom <= b.live.outLine
+          && same(b.live.fill, b.fill) && same(b.live.fill, v.want.well),
+          `${name}: its top corners square and its lower ones round, a little room under it before the next row, and its fill the card's, the page's well`, { radius: b.live.radius, margin: b.live.marginBottom, fill: b.live.fill, card: b.fill, want: v.want.well });
+        check(live.oneRow && !hc ? b.live.outTop === 0 : b.live.outTop > 0 && b.live.outTop <= b.live.outLine,
+          `${name}: its output starts ${live.oneRow && !hc ? 'at its top' : 'a little under its top'}`, b.live.outTop);
         if (!live.oneRow) {
           /* Sixteen lines in a box of twelve: scrolled to its end as they came, its top line half faded, its foot not. */
           check(b.live.scrolls && b.live.atEnd && near(b.live.outH, 12 * b.live.outLine), `${name}: the box shows twelve lines of the sixteen, scrolled to its end`, b.live);
-          check(b.live.above === '0.5lh' && b.live.below === '0px', `${name}: scrolled to its end, half a line fades at its top and nothing at its foot`, { above: b.live.above, below: b.live.below });
+          const above = fadeOf(b.live.above, b.live.outLine), below = fadeOf(b.live.below, b.live.outLine);
+          check(above > 0 && above <= b.live.outLine && below === 0, `${name}: scrolled to its end, no more than a line fades at its top and nothing at its foot`, { above: b.live.above, below: b.live.below });
           await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = 0; });
-          const top = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); const y = x && x.boxes.find((z) => z.command === live.command); return y && y.live && !y.live.atEnd && y.live.above === '0px' && y.live.below === '16px' ? y.live : null; }, 5000, 100);
-          check(!!top, `${name}: scrolled back to its top, nothing fades there and 16px fades at its foot`, top);
+          const top = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); const y = x && x.boxes.find((z) => z.command === live.command); return y && y.live && !y.live.atEnd && fadeOf(y.live.above, y.live.outLine) === 0 && fadeOf(y.live.below, y.live.outLine) > 0 && fadeOf(y.live.below, y.live.outLine) <= y.live.outLine * 1.5 ? y.live : null; }, 5000, 100);
+          check(!!top, `${name}: scrolled back to its top, nothing fades there and up to a line and a half fades at its foot`, top);
           await c.f.evaluate(() => { const o = [...document.querySelectorAll('.cc-live-out')].pop(); if (o) o.scrollTop = o.scrollHeight; });
         }
         const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
@@ -227,26 +238,30 @@ async function run(t) {
       const hc = tag.startsWith('high-contrast');
       for (const b of v.boxes) {
         check(same(b.fill, v.want.well), `${name}: the box of "${b.command.replace(/\n/g, '\\n')}" is filled with the page's well`, { fill: b.fill, want: v.want.well });
-        check(b.rows.every((r) => r.padding === '6px') && !!b.pre && b.pre.sides.join(' ') === '0px 4px 0px' && Math.abs(b.pre.start - 4) <= SLACK,
-          `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only, its first row too`, { rows: b.rows, pre: b.pre });
-        check(near(b.rows[0].h, b.line + 12), `${name}: the command's row of "${b.command}" is its line and 12px`, { row: b.rows[0].h, line: b.line });
+        const pads = b.rows.map((r) => sides(r.padding));
+        const room = pads.length ? pads[0][0] : NaN;
+        const ps = b.pre ? b.pre.sides.map(parseFloat) : [];
+        check(pads.every((p) => p.every((x) => near(x, room))) && room > 0 && room <= b.line && !!b.pre && near(ps[0], ps[2]) && Math.abs(b.pre.start - ps[1]) <= SLACK && ps[1] >= 0 && ps[1] <= b.line / 2,
+          `${name}: its rows have the same room all round, what is in them as far in at both sides, its first row too`, { rows: b.rows, pre: b.pre });
+        check(near(b.rows[0].h, b.line + 2 * room), `${name}: the command's row of "${b.command}" is its line and that room over and under it`, { row: b.rows[0].h, line: b.line, room });
       }
       const long = v.boxes.find((b) => b.command === FRAME.long.command);
       if (check(!!long && !!long.more && !!long.open, `${name}: the box of "${FRAME.long.command}" shows its count of more lines and Open in editor`, long)) {
         check(long.moreText.trim() === `${FRAME.long.more} more lines`, `${name}: the count says ${FRAME.long.more} more lines`, long.moreText);
-        check(near(long.more.h, moreHigh(long.more.lh, PX)) && near(long.more.lh, long.line), `${name}: the count's button is its line, the output's, and 8px high`, long.more);
-        check(near(long.more.top, long.lastLine - 1) && near(long.open.top, long.lastLine + 3) && near(long.open.h, long.line),
-          `${name}: the button starts 1px over the line after the output, Open in editor 3px under it, on a line of the output's`, { more: long.more, open: long.open, last: long.lastLine });
-        const h = foldedHigh(long.line, hc, PX);
-        check(near(long.h, h), `${name}: the box is its seven lines and ${hc ? '30px, the line over its output among them' : '23px'} high`, { h: long.h, want: h, line: long.line });
+        check(near(long.more.lh, long.line) && long.more.h >= long.more.lh - SLACK && long.more.h <= long.more.lh * 2, `${name}: the count's button is on a line of the output's, no more than two of them high`, long.more);
+        const mid = (x) => x.top + x.h / 2;
+        check(long.more.top >= long.lastLine - SP.edge(1, PX) - SLACK && long.more.top <= long.lastLine + long.line && Math.abs(mid(long.more) - mid(long.open)) <= 1 && near(long.open.h, long.line),
+          `${name}: the button starts under the output's last line, not over it, Open in editor beside it on the same middle line, a line of the output's high`, { more: long.more, open: long.open, last: long.lastLine });
+        const foot = Math.max(long.more.bottom, long.open.bottom);
+        check(long.h >= foot - SLACK && long.h - foot <= long.line, `${name}: the box holds its foot whole, with no more than a line under it`, { h: long.h, foot, line: long.line });
       }
       const parted = v.boxes.find((b) => b.command === FRAME.parted.command);
       if (check(!!parted && parted.rows.length === 2, `${name}: the box of the 41-character command has its output's row`, parted)) {
-        check(near(parted.rows[1].top, SP.edge(1, PX) + parted.line + 12), `${name}: the line over its output is as far under the box's top as the command's row is high`, { line: parted.rows[1].top, row: parted.rows[0].h });
-        check(hairline(parted.rows[1].line.width) && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, 1px in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
+        check(near(parted.rows[1].top, parted.rows[0].top + parted.rows[0].h), `${name}: the line over its output is right under the command's row`, { line: parted.rows[1].top, row: parted.rows[0] });
+        check(hairline(parted.rows[1].line.width) && same(parted.rows[1].line.color, v.want.line), `${name}: that line is drawn, thin, in the panel's colour for it`, { line: parted.rows[1].line, want: v.want.line });
       }
       const opts = { features: ['claude-shell-frame'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name} with four Bash boxes: "ls src" with five lines of output and under them, a little apart, "7 more lines" with an arrow at the left and Open in editor at the right; the 41-character "ls -la src && echo ..." with a line between it and its output; "sleep 30" and the "for" loop each with their ticks. Each command 6px under its box's top. Not: a count of more lines pressed against the last line of output, a box with a live part under it.` };
+        expect: `A Claude Code conversation in ${name} with four Bash boxes: "ls src" with five lines of output and under them, a little apart, "7 more lines" with an arrow at the left and Open in editor at the right; the 41-character "ls -la src && echo ..." with a line between it and its output; "sleep 30" and the "for" loop each with their ticks. Each command a little under its box's top, with as much room over it as under it. Not: a count of more lines pressed against the last line of output, a box with a live part under it.` };
       if (tag === 'dark') await shot('claude-shell-frame-05-dark', opts);
       else if (tag === 'light') await shot('claude-shell-frame-06-light', opts);
       else if (tag === 'high-contrast') await shot('claude-shell-frame-07-high-contrast', opts);

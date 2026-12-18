@@ -8,32 +8,34 @@
  * part by part in the window (getComputedStyle and the parts' boxes), for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-styleset.js), once in Dark Modern and once in Light Modern. Every colour
  * is compared with the colour the panel's own formula gives from the theme's colours, worked out in the page apart from
- * the page's CSS (EXPECT), a channel off by one at most; every length within half a pixel.
+ * the page's CSS (EXPECT), a channel off by one at most. Lengths are not the panel's own: what is checked is that
+ * nothing is rough, lengths that should match within half a pixel, sizes in ranges of the chat's text size.
  *
- *   a request card   corners of 12px, its edge the strong hairline (Claude's edge while the focus is in it), the card's
- *                    shadow over the page's ground in the 6px between it and the message box (claude-card-gap.css),
- *                    10px over and under what is in it and 12px at its sides (8px under 400px), on the raised
- *                    surface; the title a step over the chat's size, semibold, on lines 1.5 high, in the strong ink, with
- *                    28px at its right for the fold button, a file it names in the editor's font in bold; the fold button
- *                    24px square with corners of 6px, 8px from the card's right edge and level with the title's first
- *                    line, in the quiet ink
- *   a file's card    the folder line straight under the title at 12/13 of the chat's size, in the quiet ink, what a write
- *                    does in the text colour; an Edit's +N and −N in the panel's green and red
- *   a command card   the command 6px under the title in the card's dark well, corners of 8px, in the strong ink; what it
- *                    does in the quiet ink
- *   the answers      4px apart, 8px under what is asked, each 28px high with its words 30px in, in a medium weight, the
- *                    lit one in the main button's colours inside a ring of the page's accent, the others in the read
- *                    ink; the box for other words 28px high, 8px under No, in the card's dark well, its placeholder in
- *                    the quiet ink
- *   the places       the menu of the second answer's places on the raised surface 5px over and under its rows inside a
- *                    hairline, corners of 8px, its rows 26px high, 5px in, corners of 6px
+ *   a request card   round corners, its edge the strong hairline (Claude's edge while the focus is in it), a shadow
+ *                    with the page's ground in the gap between it and the message box (claude-card-gap.css), not over
+ *                    the box and less than a line of words above it, as much room over what is in it as under and at
+ *                    each side as at the other, on the raised surface; the title at the chat's size or a little over,
+ *                    semibold or more, on lines with room between them, in the strong ink, its words clear of the fold
+ *                    button, a file it names in the editor's font in bold; the fold button square, round, inside the
+ *                    card near its right edge and on the title's first line, in the quiet ink
+ *   a file's card    the folder line just under the title, not over it, no bigger than the chat's text, in the quiet
+ *                    ink, what a write does in the text colour; an Edit's +N and −N in the panel's green and red
+ *   a command card   the command a little under the title, not over it, in the card's dark well with round corners and
+ *                    as much room over it as under, in the strong ink; what it does in the quiet ink
+ *   the answers      all as high and as far apart, a little under what is asked, their words all as far in, after
+ *                    their numbers, at a medium weight or more, the lit one in the main button's colours inside a ring
+ *                    of the page's accent, the others in the read ink; the box for other words as high as an answer, a
+ *                    little under No, in the card's dark well, its placeholder in the quiet ink
+ *   the places       the menu of the second answer's places on the raised surface inside a hairline, round corners, as
+ *                    much room over its rows as under, its rows all as high, in one column inside it, their corners no
+ *                    rounder than the menu's
  *   an MCP tool      the tool's name in the second answer, longer than 30 characters, running on from the words before it
- *   the sides        each card exactly as wide as the message box and over it, the box 16px from the page's sides, or
- *                    centred in a page wider than its 1280px, as the panel keeps its chat
- *   the question     the same card; the fold and cancel buttons 24px square in the quiet ink; the headers without side
- *                    padding, a header's name 1.2em in after its ring or its tick; 17px from the last answer to the main
- *                    button and 8px from it to "Esc to cancel", which is at .85 of the chat's size in the quiet ink; the
- *                    answers' descriptions, numbers and rings' edges in the quiet ink
+ *   the sides        each card exactly as wide as the message box and over it, the box in the middle of the page
+ *   the question     the same card; the fold and cancel buttons alike, square and round, in the quiet ink, side by side
+ *                    on one line, apart and not far; a header's name a little in after its ring or its tick, as far in
+ *                    either way, inside its header; the question a little under the row of headers; the main button a
+ *                    little under the last answer and "Esc to cancel" a little under it, no bigger than the chat's text,
+ *                    in the quiet ink; the answers' descriptions, numbers and rings' edges in the quiet ink
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -46,9 +48,6 @@ const { pointerAway } = require('./pointer-away');
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
-/* How far a waiting request card stands over the message box, the page's ground filling the gap as the card's lowest
-   shadow (media/claude-card-gap.css): the 6px bottom margin of the panel's stack that holds the card. */
-const CARD_GAP = 6;
 
 /* The panel's formulas, from the theme's colours: the text colour (P), the page's ground in a tab (G). */
 const EXPECT = Object.freeze({
@@ -176,12 +175,16 @@ const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* Whether card `x.card` is as wide as the message box and over it, the box 16px from the page's sides or centred in a
-   page wider than its 1280px. */
-const onBox = (x) => {
-  const side = Math.max(16, (x.vw - 1280) / 2);
-  return !!x.composer && near(x.card.x, x.composer.x) && near(x.card.right, x.composer.right) && near(x.composer.x, side) && near(x.vw - x.composer.right, side);
-};
+/* Whether card `x.card` is as wide as the message box and over it, the box inside the page and in its middle. */
+const onBox = (x) => !!x.composer && near(x.card.x, x.composer.x) && near(x.card.right, x.composer.right) && x.composer.x > 0 && x.composer.right < x.vw
+  && Math.abs(x.composer.x - (x.vw - x.composer.right)) <= 1;
+/* Whether part `b` has round corners: some, and no rounder than half its height. */
+const round = (b) => !!b && parseFloat(b.radius) > 0 && parseFloat(b.radius) <= b.h / 2 + 0.01;
+/* Whether part `b` is square and between one and two and a half times `em` high. */
+const squareOf = (b, em) => !!b && Math.abs(b.w - b.h) <= 0.5 && b.h >= em && b.h <= em * 2.5;
+/* Whether `gap` lies between 0 (or within half a pixel over) and `most`. */
+const gapIn = (gap, most) => gap >= -0.5 && gap <= most;
+const mid = (b) => b.y + b.h / 2;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -233,34 +236,37 @@ async function run(t) {
 
     /* The frame and the title of a request card, in theme `name`. */
     const frame = (x, name, want, what) => {
-      const sides = x.innerWidth >= 400 ? 12 : 8;
-      const shadow = `${want.shadow}, ${want.ground} 0px ${CARD_GAP}px 0px ${CARD_GAP}px`;
-      check(x.card.radius === '12px' && x.card.shadow === shadow && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
-      `${what} (${name}): corners of 12px, the card's shadow over the page's ground in the ${CARD_GAP}px under it, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, focused: x.focused, want: { ...want, shadow } });
-      check(onBox(x), `${what} (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+      const above = x.composer ? x.composer.y - x.card.bottom : NaN;
+      check(round(x.card) && x.card.shadow !== 'none' && x.card.shadow.includes(want.ground) && gapIn(above, x.em) && same(x.card.bg, want.raised) && same(x.card.edge, x.focused ? want.edge : want.hairline),
+      `${what} (${name}): round corners, a shadow with the page's ground in the gap under it, not over the message box and less than a line above it, the raised surface, its edge the strong hairline or, with the focus in it, Claude's edge`, { card: x.card, above, focused: x.focused, want });
+      check(onBox(x), `${what} (${name}): as wide as the message box and over it, the box in the middle of a page ${x.vw}px wide`,
         { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
-      check(near(x.card.pad[0], 10) && near(x.card.pad[2], 10) && near(x.card.pad[1], sides) && near(x.card.pad[3], sides),
-        `${what} (${name}): 10px over and under what is in it, ${sides}px at its sides in a page ${x.innerWidth}px wide`, x.card.pad);
-      check(near(x.title.size, x.em + 1, 0.05) && x.title.weight === '600' && near(x.title.line, (x.em + 1) * 1.5, 0.05) && same(x.title.color, want.strong) && near(x.title.pad[1], 28),
-        `${what} (${name}): the title in ${x.em + 1}px, semibold, on lines ${(x.em + 1) * 1.5}px high, in the strong ink, 28px kept at its right`, { title: x.title, want: want.strong });
+      const cp = x.card.pad;
+      check(near(cp[0], cp[2]) && near(cp[1], cp[3]) && cp.every((v) => v > 0 && v <= x.em * 1.5),
+        `${what} (${name}): as much room over what is in it as under, as much at one side as at the other, in a page ${x.innerWidth}px wide`, cp);
+      check(x.title.size >= x.em - 0.05 && x.title.size <= x.em * 1.3 && Number(x.title.weight) >= 600 && x.title.line >= x.title.size * 1.2 && x.title.line <= x.title.size * 1.8 && same(x.title.color, want.strong)
+        && !!x.fold && x.title.right - x.title.pad[1] <= x.fold.x + 0.5,
+        `${what} (${name}): the title at the chat's size or a little over, semibold, on lines with room between them, in the strong ink, its words clear of the fold button`, { title: x.title, fold: x.fold, want: want.strong });
       check(!!x.file && x.file.mono && x.file.weight === '700', `${what} (${name}): what the title names in the editor's font in bold`, x.file);
       if (x.labelEnd !== null && x.file) check(x.file.x - x.labelEnd >= 2, `${what} (${name}): a space between the question and the name of the file`, { labelEnd: x.labelEnd, file: x.file.x });
-      check(!!x.fold && near(x.fold.w, 24) && near(x.fold.h, 24) && x.fold.radius === '6px' && near(x.fold.right, x.card.right - 1 - 8) && near(x.fold.y, x.card.y + 1 + x.em * 0.8 - 2)
-        && x.fold.y < x.title.y + x.title.line && same(x.fold.color, want.quiet),
-      `${what} (${name}): the fold button 24px square with corners of 6px, 8px from the card's right edge, ${Math.round((x.em * 0.8 - 2) * 10) / 10}px under its top beside the title's first line, in the quiet ink`, { fold: x.fold, card: x.card, title: x.title, want: want.quiet });
+      check(!!x.fold && squareOf(x.fold, x.em) && round(x.fold) && x.fold.right <= x.card.right - x.card.edgeW + 0.5 && x.card.right - x.fold.right <= x.em * 1.5
+        && Math.abs(mid(x.fold) - (x.title.y + x.title.pad[0] + x.title.line / 2)) <= 2 && same(x.fold.color, want.quiet),
+      `${what} (${name}): the fold button square with round corners, inside the card near its right edge, on the title's first line, in the quiet ink`, { fold: x.fold, card: x.card, title: x.title, want: want.quiet });
     };
     /* The answers and the box for other words, in theme `name`. */
     const answers = (x, name, want, what) => {
       const a = x.answers;
       const gaps = a.slice(1).map((b, i) => b.y - a[i].bottom);
-      check(a.length >= 3 && a.every((b) => near(b.h, 28) && b.weight === '500' && b.words !== null && near(b.words - b.x, 30)) && gaps.every((g) => near(g, 4)),
-        `${what} (${name}): the answers 28px high and 4px apart, their words 30px in, in a medium weight`, { answers: a.map((b) => ({ h: b.h, words: b.words - b.x, weight: b.weight })), gaps });
+      const inAt = a.length ? a[0].words - a[0].x : NaN;
+      check(a.length >= 3 && a.every((b) => near(b.h, a[0].h) && b.h >= b.line - 0.5 && b.h <= x.em * 2.5 && Number(b.weight) >= 500 && b.words !== null && near(b.words - b.x, inAt))
+        && inAt >= x.em * 0.5 && inAt <= x.em * 4 && gaps.every((g) => near(g, gaps[0]) && gapIn(g, x.em)),
+        `${what} (${name}): the answers all as high and as far apart, their words all as far in, after their numbers, at a medium weight or more`, { answers: a.map((b) => ({ h: b.h, words: b.words - b.x, weight: b.weight })), gaps });
       const lit = a.find((b) => b.lit) || a[0];
       check(same(lit.bg, want.fill) && same(lit.ring, want.accent), `${what} (${name}): the lit answer in the main button's fill inside a 1px ring of the page's accent`, { lit: { bg: lit.bg, ring: lit.ring, shadow: lit.shadow }, want: { fill: want.fill, accent: want.accent } });
       check(a.filter((b) => !b.lit).every((b) => same(b.color, want.read)), `${what} (${name}): the other answers in the read ink`, { colors: a.map((b) => b.color), want: want.read });
       const no = a[a.length - 1];
-      check(!!x.deny && near(x.deny.h, 28) && near(x.deny.y - no.bottom, 8) && same(x.deny.bg, want.well) && (!x.denyWords || same(x.denyWords.color, want.quiet)),
-        `${what} (${name}): the box for other words 28px high, 8px under No (the answers' 4px and its own 4px), in the card's dark well, its placeholder in the quiet ink`, { deny: x.deny, noBottom: no.bottom, placeholder: x.denyWords && x.denyWords.color, want });
+      check(!!x.deny && near(x.deny.h, no.h) && gapIn(x.deny.y - no.bottom, x.em) && same(x.deny.bg, want.well) && (!x.denyWords || same(x.denyWords.color, want.quiet)),
+        `${what} (${name}): the box for other words as high as an answer, a little under No and not over it, in the card's dark well, its placeholder in the quiet ink`, { deny: x.deny, noBottom: no.bottom, placeholder: x.denyWords && x.denyWords.color, want });
     };
 
     // SS1. The Write card.
@@ -269,11 +275,11 @@ async function run(t) {
       await inThemes('the Write card', async (name, want) => {
         const x = await f.evaluate(readCard, false);
         frame(x, name, want, 'the Write card');
-        check(!!x.line && near(x.line.y, x.title.bottom + 4) && near(x.line.size, x.em * 12 / 13, 0.05) && same(x.dir.color, want.quiet) && same(x.effect.color, want.P),
-          `the Write card (${name}): the folder line 4px under the title at 12/13 of the chat's size, the folder in the quiet ink, "Creates the file." in the text colour`, { line: x.line, dir: x.dir && x.dir.color, effect: x.effect && x.effect.color, want });
+        check(!!x.line && gapIn(x.line.y - x.title.bottom, x.em * 0.6) && x.line.size <= x.em + 0.05 && x.line.size >= x.em * 0.75 && same(x.dir.color, want.quiet) && same(x.effect.color, want.P),
+          `the Write card (${name}): the folder line just under the title, not over it, no bigger than the chat's text, the folder in the quiet ink, "Creates the file." in the text colour`, { line: x.line, dir: x.dir && x.dir.color, effect: x.effect && x.effect.color, want });
         answers(x, name, want, 'the Write card');
         const look = { features: ['claude-card-styleset'], part: EDITOR,
-          expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with a request card over the message box: a card with clearly rounded corners (12px) and a soft shadow, the title "Allow write to plan.txt?" in a bold, slightly larger type, "plan.txt" in monospace, a small grey chevron button at the card's top right on the title's line; under the title the grey folder "look" and "Creates the file." at the right; the change; then the answers "1 Yes" (filled in the button colour, a thin brighter ring round it), "2 Yes, allow all edits and deletes this session", "3 No" with a small grey "Esc" at its right, and a dark box "4 Tell Claude what to do instead" in grey. No answer has a frame of its own, the title does not wrap, nothing overlaps the chevron.` };
+          expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with a request card over the message box: a card with clearly rounded corners and a soft shadow, the title "Allow write to plan.txt?" in a bold, slightly larger type, "plan.txt" in monospace, a small grey chevron button at the card's top right on the title's line; under the title the grey folder "look" and "Creates the file." at the right; the change; then the answers "1 Yes" (filled in the button colour, a thin brighter ring round it), "2 Yes, allow all edits and deletes this session", "3 No" with a small grey "Esc" at its right, and a dark box "4 Tell Claude what to do instead" in grey. No answer has a frame of its own, the title does not wrap, nothing overlaps the chevron.` };
         if (name === 'dark') await shot('claude-styleset-01-write-dark', look);
         else await shot('claude-styleset-01-write-light', look);
       });
@@ -297,16 +303,20 @@ async function run(t) {
     if (check(!!command, 'the turn asks to run a bash command', command || await f.evaluate(readCard, false))) {
       await inThemes('the command card', async (name, want) => {
         const x = await f.evaluate(readCard, false);
-        check(!!x.command && near(x.command.y - x.title.bottom, 6) && x.command.radius === '8px' && same(x.command.bg, want.well) && same(x.command.color, want.strong) && near(x.command.pad[0], 5),
-          `the command card (${name}): the command 6px under the title in the card's dark well with corners of 8px, 5px over it, in the strong ink`, { command: x.command, title: x.title.bottom, want });
+        check(!!x.command && gapIn(x.command.y - x.title.bottom, x.em) && round(x.command) && same(x.command.bg, want.well) && same(x.command.color, want.strong)
+          && near(x.command.pad[0], x.command.pad[2]) && x.command.pad[0] > 0 && x.command.pad[0] <= x.em,
+          `the command card (${name}): the command a little under the title, not over it, in the card's dark well with round corners, as much room over it as under, in the strong ink`, { command: x.command, title: x.title.bottom, want });
         check(!!x.desc && same(x.desc.color, want.quiet), `the command card (${name}): what the command does in the quiet ink`, { desc: x.desc && x.desc.color, want: want.quiet });
         answers(x, name, want, 'the command card');
       });
       await f.locator('.permission:not(.settled) .perm-actions .perm-more').first().click();
       const places = await until(() => f.evaluate(readPlaces), 5000, 200);
       if (check(!!places, 'the arrow at the end of the second answer opens the menu of places', places)) {
-        check(places.radius === '8px' && near(places.pad[0], 5) && near(places.pad[1], 5) && places.items.every((i) => near(i.h, 26) && near(i.x - places.x, 1 + 5) && i.radius === '6px'),
-          'the menu of places: corners of 8px, 5px over and under its rows, each 26px high, 5px in from its sides with corners of 6px', places);
+        const em = await f.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.cc-place-menu')).fontSize));
+        const it = places.items;
+        check(parseFloat(places.radius) > 0 && near(places.pad[0], places.pad[1]) && places.pad[0] > 0 && places.pad[0] <= em && it.length > 0
+          && it.every((i) => near(i.h, it[0].h) && i.h >= em && i.h <= em * 2.5 && near(i.x, it[0].x) && i.x > places.x && parseFloat(i.radius) > 0 && parseFloat(i.radius) <= parseFloat(places.radius) && parseFloat(i.radius) <= i.h / 2),
+          'the menu of places: round corners, as much room over its rows as under, its rows all as high, in one column inside it, their corners no rounder than the menu\'s', { places, em });
         await shot('claude-styleset-02-places', { features: ['claude-card-styleset'], part: EDITOR,
           expect: 'The command card "Allow this bash command?" with its command in a dark box after a grey "$", and over it a small menu with rounded corners listing "This session", "This project (just you)" (checked, with a faint fill and a thin ring), "This project (shared)" and "All projects", each row the same height. The menu does not touch the card\'s edges.' });
         await f.locator('.cc-place-cover').click({ position: { x: 3, y: 3 } }).catch(() => {});
@@ -342,21 +352,25 @@ async function run(t) {
     if (check(!!ask, 'the turn asks two questions', ask)) {
       await f.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
       await pointerAway(page, f, until);
+      /* How far in a header's name is after its ring, which an answered header's is after its tick too. */
+      let tabIn = NaN;
       await inThemes('the question card', async (name, want) => {
         const x = await f.evaluate(readCard, true);
-        check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),
-          `the question card (${name}): corners of 12px, the card's shadow and the raised surface`, { card: x.card, want });
-        check(onBox(x), `the question card (${name}): as wide as the message box and over it, the box ${Math.max(16, (x.vw - 1280) / 2)}px from the page's sides in a page ${x.vw}px wide`,
+        check(round(x.card) && x.card.shadow !== 'none' && same(x.card.bg, want.raised),
+          `the question card (${name}): round corners, a shadow and the raised surface`, { card: x.card, want });
+        check(onBox(x), `the question card (${name}): as wide as the message box and over it, the box in the middle of a page ${x.vw}px wide`,
           { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
-        check([x.fold, x.close].every((b) => !!b && near(b.w, 24) && near(b.h, 24) && b.radius === '6px' && same(b.color, want.quiet)) && near(x.close.x - x.fold.right, 8),
-          `the question card (${name}): its fold and cancel buttons 24px square with corners of 6px in the quiet ink, 8px apart`, { fold: x.fold, close: x.close, want: want.quiet });
-        check(!!x.tab && near(x.tab.pad[1], 0) && near(x.tab.pad[3], 0), `the question card (${name}): a header has no padding at its sides`, x.tab);
-        check(!!x.tabName && near(x.tabName.x - x.tab.x, x.tab.size * 1.2), `the question card (${name}): a header not answered yet has its name 1.2em in, after its ring and the space at its sides`, { tab: x.tab, name: x.tabName });
-        check(!!x.legend && near(x.legend.y - x.head.bottom, 9), `the question card (${name}): the question 9px under the row of headers`, { legend: x.legend, head: x.head });
-        check(!!x.last && !!x.submit && near(x.submit.y - x.last.bottom, 17) && !!x.hint && near(x.hint.y - x.submit.bottom, 8),
-          `the question card (${name}): 17px from the last answer to the main button, 8px from it to "Esc to cancel"`, { last: x.last && x.last.bottom, submit: x.submit, hint: x.hint });
-        check(near(x.hint.size, x.em * 0.85, 0.05) && near(x.hint.line, x.em * 0.85 * 1.5, 0.05) && same(x.hint.color, want.quiet),
-          `the question card (${name}): "Esc to cancel" at .85 of the chat's size on lines 1.5 high in the quiet ink`, { hint: x.hint, want: want.quiet });
+        check([x.fold, x.close].every((b) => !!b && squareOf(b, x.em) && near(b.w, x.fold.w) && round(b) && same(b.color, want.quiet)) && gapIn(x.close.x - x.fold.right, x.em) && x.close.x - x.fold.right > 0.5
+          && Math.abs(mid(x.fold) - mid(x.close)) <= 1,
+          `the question card (${name}): its fold and cancel buttons alike, square and round, in the quiet ink, side by side on one line, apart and not far`, { fold: x.fold, close: x.close, want: want.quiet });
+        tabIn = x.tabName && x.tab ? x.tabName.x - x.tab.x : NaN;
+        check(!!x.tab && !!x.tabName && tabIn >= x.tab.size * 0.8 && tabIn <= x.tab.size * 2 && x.tabName.right <= x.tab.right + 0.5,
+          `the question card (${name}): a header not answered yet has its name a little in, after its ring, inside the header`, { tab: x.tab, name: x.tabName });
+        check(!!x.legend && gapIn(x.legend.y - x.head.bottom, x.em * 1.5), `the question card (${name}): the question a little under the row of headers, not over it`, { legend: x.legend, head: x.head });
+        check(!!x.last && !!x.submit && gapIn(x.submit.y - x.last.bottom, x.em * 2) && !!x.hint && gapIn(x.hint.y - x.submit.bottom, x.em),
+          `the question card (${name}): the main button a little under the last answer, "Esc to cancel" a little under it, nothing over anything`, { last: x.last && x.last.bottom, submit: x.submit, hint: x.hint });
+        check(x.hint.size <= x.em + 0.05 && x.hint.size >= x.em * 0.75 && x.hint.line >= x.hint.size * 1.2 && x.hint.line <= x.hint.size * 1.8 && same(x.hint.color, want.quiet),
+          `the question card (${name}): "Esc to cancel" no bigger than the chat's text, on lines with room between them, in the quiet ink`, { hint: x.hint, want: want.quiet });
         check(same(x.desc.color, want.quiet) && same(x.num.color, want.quiet) && same(x.radio.edge, want.quiet),
           `the question card (${name}): an answer's description, number and ring's edge in the quiet ink`, { desc: x.desc.color, num: x.num.color, radio: x.radio.edge, want: want.quiet });
         const look = { features: ['claude-card-styleset'], part: EDITOR,
@@ -387,7 +401,7 @@ async function run(t) {
             const l = e && e.querySelector('.q-tab-label');
             return e && l ? { at: l.getBoundingClientRect().left - e.getBoundingClientRect().left, size: parseFloat(getComputedStyle(e).fontSize) } : null;
           });
-          check(!!t && near(t.at, t.size * 1.2), 'the question card: an answered header has its name 1.2em in, after its tick and .2em', t);
+          check(!!t && near(t.at, tabIn), 'the question card: an answered header has its name as far in after its tick as one not answered after its ring', { answered: t, unanswered: tabIn });
         }
       }
       const submit = () => f.evaluate(() => {

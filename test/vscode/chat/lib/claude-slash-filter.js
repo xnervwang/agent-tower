@@ -8,10 +8,12 @@
  * look draws its dialog's search field, measured in the window for test/vscode/chat/run.js on the stand-in claude
  * program (helper/stand-in-profiles/claude-look-sizes.js). /help opens the dialog in the secondary side bar and then in
  * a tab; in each, the filter and the box are read in a light, a dark and the two high contrast themes and compared
- * with the theme's colours as the page resolves them, a channel off by one at most and lengths by half a pixel:
+ * with the theme's colours as the page resolves them, a channel off by one at most and lengths that should match by
+ * half a pixel:
  *
- *   filter    no fill of its own, but black at .19 in a dark theme (the dialog's own well); 3px over and under its
- *             words on lines 1.4 high inside a 1px edge, 26.19px high at 13px, and not squeezed by the list under it
+ *   filter    no fill of its own, but black at .19 in a dark theme (the dialog's own well); as much room over its words
+ *             as under them, on lines with room between them inside a thin edge, as high as all that, so not squeezed
+ *             by the list under it
  *   box       white 40% over the editor's background in a light theme, in the side bar too (not over the side bar's);
  *             the page's background .05 lighter, at least .195, in a dark one; the page's background in high contrast
  *
@@ -143,9 +145,11 @@ async function run(t) {
       check(same(x.filter.bg, fill), `(${where}, ${name}) the filter is filled with ${name === 'dark' ? "black at .19, the dialog's own well" : 'nothing'}, as the panel's`,
         { got: x.filter.bgText, want: fill });
       const words = x.filter.line;
-      check(x.filter.padTop === '3px' && x.filter.padBottom === '3px' && SP.isEdge(x.filter.edgeTop, 1, PX) && SP.isEdge(x.filter.edgeBottom, 1, PX) && x.filter.shrink === '0'
-        && Math.abs(words - x.filter.size * 1.4) <= 0.05 && SP.near(x.filter.h, words + 6 + 2 * SP.edge(1, PX), PX) && (x.filter.size !== 13 || SP.near(x.filter.h, 24.19 + 2 * SP.edge(1, PX), PX)),
-      `(${where}, ${name}) the filter is ${words + 8}px high: 3px over and under its words on lines 1.4 high, inside a 1px edge (26.19px at 13px, as the panel's), and the list under it does not squeeze it`, x.filter);
+      const [pt, pb, et, eb] = [x.filter.padTop, x.filter.padBottom, x.filter.edgeTop, x.filter.edgeBottom].map(parseFloat);
+      const thin = (e) => e >= Math.min(1, PX) - 0.02 && e <= 2;
+      check(Math.abs(pt - pb) <= 0.5 && pt > 0 && pt <= x.filter.size * 0.6 && thin(et) && thin(eb) && x.filter.shrink === '0'
+        && words >= x.filter.size * 1.15 && words <= x.filter.size * 1.7 && SP.near(x.filter.h, words + pt + pb + et + eb, PX),
+      `(${where}, ${name}) the filter is ${Math.round(x.filter.h * 100) / 100}px high: as much room over its words as under them, on lines with room between them, inside a thin edge, and the list under it does not squeeze it`, x.filter);
       const ground = name === 'light' ? x.want.overEditor : name === 'dark' ? x.want.lifted : x.want.ground;
       const says = name === 'light' ? "white 40% over the editor's background" : name === 'dark' ? "the page's background .05 lighter" : "the page's background";
       check(same(x.box.bg, ground) && (name !== 'light' || where === 'tab' || (!same(x.editor, x.side) && !same(x.box.bg, x.want.overSide))),

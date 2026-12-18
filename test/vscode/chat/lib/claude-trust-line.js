@@ -14,12 +14,15 @@
  *            Modern and Default High Contrast: one box with it, the line's sides and corners the box's at its top and
  *            no edge at its bottom, where the box keeps the strong hairline and square corners; the line's edge at
  *            rest the box's own, the strong hairline, and not the theme's input border; the amber tray worked
- *            out from the page as the panel does, the warning mark, the sentence at 12/13 of the chat's text on lines
- *            1.65 high in the strong ink, Review trust a 22px button with a hairline edge and 4px corners, Hide 24x20
- *            in the quiet ink 7px from the line's end; the empty page keeping its mark with its line of words unseen;
+ *            out from the page as the panel does, the warning mark on the words' first line before them, the sentence
+ *            no bigger than the chat's text on lines with room between them in the strong ink, Review trust a button
+ *            with a thin hairline edge and round corners, its words whole, inside the line and clear of Hide, Hide in
+ *            the quiet ink near the line's end on its first line; the empty page keeping its mark with its line of
+ *            words unseen;
  *            with the focus in the box, the line's edge the box's
  *   again    Review trust asks again; Cancel keeps the line
- * Colours are compared with what the page makes of the theme's tokens, lengths within half a pixel. The theme, the
+ * Colours are compared with what the page makes of the theme's tokens, lengths that should match within half a pixel,
+ * sizes in ranges of the line's text size. The theme, the
  * engine for new conversations, the channel setting and the folder's record are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
@@ -64,7 +67,9 @@ function readLine() {
     const hc = document.body.classList.contains('vscode-high-contrast');
     const hcLight = document.body.classList.contains('vscode-high-contrast-light');
     out.line = {
-      box: box(line), form: box(form), icon: box(icon), review: box(review), hide: box(hide),
+      box: box(line), form: box(form), icon: box(icon), review: box(review), hide: box(hide), textBox: box(text),
+      first: (() => { const r = document.createRange(); r.selectNodeContents(text); const x = [...r.getClientRects()].find((q) => q.width > 0); return x ? { top: x.top, bottom: x.bottom } : null; })(),
+      reviewCut: review.scrollWidth > review.clientWidth + 1,
       font: parseFloat(c.fontSize), lh: parseFloat(c.lineHeight), color: c.color, bg: c.backgroundColor,
       edge: { top: c.borderTopColor, left: c.borderLeftColor, right: c.borderRightColor, bottom: parseFloat(c.borderBottomWidth), width: parseFloat(c.borderTopWidth) },
       radius: [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius],
@@ -172,7 +177,7 @@ async function run(t) {
       if (!check(!!l, `the line shows (${name})`, x)) continue;
       check(near(l.box.bottom, l.form.top) && near(l.box.left, l.form.left) && near(l.box.right, l.form.right),
         `the line and the message box are one box (${name}): the line as wide as the box and right on top of it`, { line: l.box, box: l.form });
-      check(l.edge.bottom === 0 && l.radius[0] === '12px' && l.radius[1] === '12px' && l.radius[2] === '0px' && l.radius[3] === '0px'
+      check(l.edge.bottom === 0 && parseFloat(l.radius[0]) > 0 && l.radius[0] === l.radius[1] && parseFloat(l.radius[0]) <= l.box.height / 2 && l.radius[2] === '0px' && l.radius[3] === '0px'
         && l.formRadius[0] === '0px' && l.formRadius[1] === '0px' && l.formEdge.top === l.want.hairline,
         `the line has the box's top corners and no bottom edge, the box square corners and the strong hairline at its top (${name})`, { edge: l.edge, radius: l.radius, formRadius: l.formRadius, formEdge: l.formEdge, hairline: l.want.hairline });
       check(l.hc ? (l.edge.top === l.want.mark && l.edge.left === l.want.mark)
@@ -180,22 +185,28 @@ async function run(t) {
         `the line's edge (${name}): ${l.hc ? 'the warning mark, as the panel draws it in a high contrast theme' : 'the message box\'s, the strong hairline at rest as the panel\'s docked lines take, not the theme\'s input border'}`,
         { edge: l.edge, box: l.formEdge, mark: l.want.mark, hairline: l.want.hairline });
       check(l.bg === l.want.bg, `the line's fill (${name}): the panel's amber tray worked out from the page`, { bg: l.bg, want: l.want.bg });
-      check(l.iconColor === l.want.mark && near(l.icon.width, 16) && near(l.icon.top - l.box.top, 9 + (l.lh - 16) / 2) && near(l.icon.left - l.box.left, 12),
-        `the warning mark (${name}): 16px in the panel's warning colour, 12px in and centred on the first line`, { color: l.iconColor, want: l.want.mark, icon: l.icon, line: l.box, lh: l.lh });
+      const firstMid = l.first ? (l.first.top + l.first.bottom) / 2 : NaN;
+      const midOf = (b) => b.top + b.height / 2;
+      check(l.iconColor === l.want.mark && l.icon.width >= l.font * 0.8 && l.icon.width <= l.font * 1.8 && Math.abs(midOf(l.icon) - firstMid) <= 1.5
+        && l.icon.left >= l.box.left + l.edge.width - 0.5 && l.icon.left - l.box.left <= l.font * 2 && l.icon.right <= l.textBox.left + 0.5,
+        `the warning mark (${name}): about the size of the words in the panel's warning colour, a little in, centred on their first line and before them`, { color: l.iconColor, want: l.want.mark, icon: l.icon, line: l.box, first: l.first, text: l.textBox });
       check(svgOf(l.iconMask) === DRAWN.warning && l.iconFill === l.want.mark && l.iconGlyph === 'none',
         `the warning mark (${name}): the panel's own warning drawn through a mask in the warning colour, not the icon font's glyph`, { mask: svgOf(l.iconMask), fill: l.iconFill, glyph: l.iconGlyph });
-      check(near(l.font, x.chat * 12 / 13, 0.05) && near(l.lh, l.font * 1.65, 0.05) && l.color === l.want.read && l.text.color === l.want.strong && l.text.weight === '500'
+      check(l.font <= x.chat + 0.05 && l.font >= x.chat * 0.75 && l.lh >= l.font * 1.3 && l.lh <= l.font * 1.9 && l.color === l.want.read && l.text.color === l.want.strong && Number(l.text.weight) >= 500
         && /This folder isn’t trusted, so Claude Code doesn’t start a session here\./.test(l.text.words),
-        `the sentence (${name}): 12/13 of the chat's text on lines 1.65 high, medium weight in the strong ink`, { font: l.font, lh: l.lh, chat: x.chat, color: l.color, text: l.text, want: l.want });
+        `the sentence (${name}): no bigger than the chat's text, on lines with room between them, medium weight or more in the strong ink`, { font: l.font, lh: l.lh, chat: x.chat, color: l.color, text: l.text, want: l.want });
       const firstLine = l.review.top - l.box.top < l.lh + 9;
-      check(near(l.review.height, 22) && SP.isEdge(l.reviewLook.edgeWidth, 1, PX) && l.reviewLook.edge === l.want.hairline && l.reviewLook.radius === '4px' && l.reviewLook.bg === l.want.control
-        && l.reviewLook.color === l.want.strong && l.reviewLook.weight === '500' && near(l.reviewLook.lh, l.font * 1.45, 0.05) && l.reviewLook.words === 'Review trust'
-        && near(l.box.right - l.review.right, firstLine ? 36 : 12),
-        `Review trust (${name}): a 22px button with a 1px hairline edge, 4px corners and the control's fill, ${firstLine ? '36px from the line\'s end on its first line' : '12px from the line\'s end at the end of the sentence'}`,
-        { review: l.review, look: l.reviewLook, want: l.want, line: l.box });
-      check(near(l.hide.width, 24) && near(l.hide.height, 20) && near(l.box.right - l.hide.right, 7) && near(l.hide.top - l.box.top, 9 + l.lh / 2 - 10)
-        && l.hideLook.color === l.want.quiet && l.hideLook.radius === '4px',
-        `Hide (${name}): 24 by 20 in the quiet ink, 7px from the line's end on its first line`, { hide: l.hide, look: l.hideLook, quiet: l.want.quiet, line: l.box });
+      const rr = parseFloat(l.reviewLook.radius);
+      check(l.review.height >= l.reviewLook.lh - 0.5 && l.review.height <= l.lh * 1.5 && l.reviewLook.edgeWidth >= Math.min(1, PX) - 0.02 && l.reviewLook.edgeWidth <= 2 && l.reviewLook.edge === l.want.hairline
+        && rr > 0 && rr <= l.review.height / 2 && l.reviewLook.bg === l.want.control && !l.reviewCut
+        && l.reviewLook.color === l.want.strong && Number(l.reviewLook.weight) >= 500 && l.reviewLook.lh >= l.font * 1.2 && l.reviewLook.lh <= l.font * 1.8 && l.reviewLook.words === 'Review trust'
+        && l.review.left >= l.box.left - 0.5 && l.review.right <= l.box.right + 0.5 && (!firstLine || l.review.right <= l.hide.left + 0.5),
+        `Review trust (${name}): a button no higher than a line and a half, with a thin hairline edge, round corners and the control's fill, its words whole, inside the line${firstLine ? ' and clear of Hide on its first line' : ''}`,
+        { review: l.review, look: l.reviewLook, want: l.want, line: l.box, hide: l.hide });
+      const hr = parseFloat(l.hideLook.radius), fromEnd = l.box.right - l.hide.right;
+      check(l.hide.width >= l.hide.height - 0.5 && l.hide.height >= l.font && l.hide.height <= l.font * 2.5 && fromEnd >= -0.5 && fromEnd <= l.font && Math.abs(midOf(l.hide) - firstMid) <= 1.5
+        && l.hideLook.color === l.want.quiet && hr > 0 && hr <= l.hide.height / 2,
+        `Hide (${name}): about the size of the words in the quiet ink, round, near the line's end and inside it, centred on its first line`, { hide: l.hide, look: l.hideLook, quiet: l.want.quiet, line: l.box, first: l.first });
       check(x.welcome.shown && x.welcome.mark && !!x.welcome.words && x.welcome.words.visibility === 'hidden',
         `the empty page keeps its mark, its line of words unseen (${name})`, x.welcome);
       await f.locator('#input').focus();

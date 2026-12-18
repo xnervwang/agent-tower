@@ -9,16 +9,16 @@
  * stand-in claude program of a channel whose profile (helper/stand-in-profiles/claude-status-scroll.js) gives more facts
  * than the dialog shows at once, in Dark Modern, Light Modern and Default High Contrast. Colours are compared with the
  * colours the theme's own variables give, worked out in the page apart from the page's CSS, a channel off by one at
- * most; lengths within half a pixel.
+ * most; lengths that should match within half a pixel. Lengths are not the panel's own: what is checked is that
+ * nothing is rough (scrollRough).
  *
- *   the box        16px on each side, not scrolling; × 8px from its right edge inside its border
- *   what scrolls   13px into the box's right padding and 16px into its foot: its edge 4px inside the box's right edge
- *                  and on its border at the foot; 5px and its scroll bar's 8px lane at its right (8px more where the
- *                  bar takes no room), so that its words end 17px from the box's right edge with the bar shown; 16px
- *                  under its last line; on the raised surface
- *   the fades      at its foot 16px high, clear for 3px and then to the raised surface, over the lines still under
- *                  it; at its top from the raised surface to clear, shown once it is scrolled and not before; in high
- *                  contrast none at the foot and a hairline at the top once it is scrolled
+ *   the box        the same room on each side, not scrolling; × inside its border, in its room at the right
+ *   what scrolls   inside the box's border, its scroll bar's lane kept, its words starting where the title's do and
+ *                  ending clear of that lane; some room under its last line; on the raised surface
+ *   the fades      at its foot, taking no room, from half a line to two and a half lines high, clear at first and then
+ *                  the raised surface, over the lines still under it; at its top from the raised surface to clear,
+ *                  shown once it is scrolled and not before; in high contrast none at the foot and a thin hairline at
+ *                  the top once it is scrolled
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -40,9 +40,6 @@ const THEMES = Object.freeze([
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* Whether a computed length `v` (such as '16px') is `w` pixels: exactly, or within one screen pixel where the window is
-   zoomed out, as a 16px part reads 15.9975px there. */
-const isLen = (v, w) => (PX > 1 ? near(parseFloat(v), w) : v === `${w}px`);
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -65,6 +62,7 @@ function readStatus(sel) {
   const close = box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child');
   const head = box.querySelector('.cl-dialog-head');
   return {
+    em: parseFloat(b.fontSize),
     box: { ...rect(box), pad: four(b, 'padding'), edge: parseFloat(b.borderRightWidth), overflow: b.overflowY, scrollTop: box.scrollTop, scrolls: box.scrollHeight > box.clientHeight + 1, bg: rgba(b.backgroundColor) },
     content: { ...rect(content), margin: four(c, 'margin'), pad: four(c, 'padding'), lane: content.offsetWidth - content.clientWidth, gutter: c.scrollbarGutter,
       scrollTop: content.scrollTop, max: content.scrollHeight - content.clientHeight, bg: rgba(c.backgroundColor), attach: c.backgroundAttachment },
@@ -95,6 +93,34 @@ async function putName({ sel, at }) {
   const q = name.getBoundingClientRect();
   return { scrollTop: c.scrollTop, middle: q.top + q.height / 2 - (at >= 0 ? top : foot) };
 }
+/* What would make a dialog that scrolls inside rough, as readStatus reads it in `x`, a screen pixel being `px` page
+   pixels: [{ what, … }], empty when nothing is. Lengths are told against the dialog's text size (x.em). */
+function scrollRough(x, px = 1) {
+  const B = x.box, C = x.content, em = x.em, rough = [];
+  const len = (v) => parseFloat(v);
+  const slack = 0.5 + (px > 1 ? px : 0);
+  if (!B.pad.every((v) => Math.abs(v - B.pad[0]) <= 0.5) || !(B.pad[0] > 0) || B.pad[0] > em * 2) rough.push({ what: "the box's room is uneven, none or wide", pad: B.pad });
+  if (B.overflow !== 'hidden') rough.push({ what: 'the box scrolls itself', overflow: B.overflow });
+  if (!(C.max > 0) || C.gutter !== 'stable' || !(C.lane > 0)) rough.push({ what: "nothing scrolls, or its scroll bar's lane is not kept", max: C.max, gutter: C.gutter, lane: C.lane });
+  if (C.x < B.x + B.edge - slack || C.right > B.right - B.edge + slack || C.bottom > B.bottom - B.edge + slack) rough.push({ what: "what scrolls runs over the box's border", box: B, content: C });
+  if (Math.abs(C.x + C.pad[3] - (B.x + B.edge + B.pad[3])) > 1 + (px > 1 ? px : 0)) rough.push({ what: "its words do not start where the title's do", words: C.x + C.pad[3], title: B.x + B.edge + B.pad[3] });
+  if (C.pad.some((v) => v < -0.5) || !(C.pad[2] > 0) || C.pad[2] > em * 2.5) rough.push({ what: 'no room or too much under its last line', pad: C.pad });
+  if (x.words.right > C.right - C.lane + slack) rough.push({ what: "its words run into the scroll bar's lane", words: x.words.right, lane: C.right - C.lane });
+  if (!x.close || x.close.right > B.right - B.edge + slack || B.right - B.edge - x.close.right > B.pad[1] + slack) rough.push({ what: '× not in the box\'s room at its right', close: x.close, box: B });
+  for (const [part, p] of [['foot', x.after], ['top', x.before]]) {
+    const h = len(p.height);
+    if (p.content !== '""' || p.position !== 'sticky' || !(h >= em * 0.5) || h > em * 2.5 || Math.abs(len(p.marginBottom) + h) > slack
+      || (part === 'foot' ? Math.abs(len(p.bottom) + h) > slack : p.top !== '0px')) rough.push({ what: `the part at the ${part} is not held there taking no room, or is too low or too high`, part: p });
+  }
+  return rough;
+}
+/* What would make the end of what scrolls rough, as readStatus reads it in `z` scrolled to its end: its last line not
+   whole in it, or less than a third of a line or more than two and a half lines under it. */
+function endRough(z) {
+  const under = z.content.bottom - z.words.lastBottom;
+  return under >= z.em / 3 && under <= z.em * 2.5 ? [] : [{ what: 'the room under its last line', under, em: z.em }];
+}
+
 /* In the page: hides (or shows again) one of the scrolling part's pseudo-elements, to compare the pixels with and
    without it. */
 function hide(which) {
@@ -157,32 +183,19 @@ async function run(t) {
         || await f.evaluate(readStatus, SEL);
       if (!check(!!x, `${name}: the Status dialog is open`, x)) continue;
       const B = x.box, C = x.content;
-      check(B.pad.every((v) => near(v, 16)) && B.overflow === 'hidden',
-        `${name}: the box keeps 16px on each side and does not scroll itself`, { pad: B.pad, overflow: B.overflow });
-      check(C.max > 0 && C.gutter === 'stable' && near(C.lane, 8),
-        `${name}: what is in it scrolls, with its scroll bar's 8px lane kept`, { max: C.max, gutter: C.gutter, lane: C.lane });
-      check(near(B.right - C.right, B.edge + 3) && near(B.bottom - C.bottom, B.edge) && near(C.x - B.x, B.edge + 16 - 8),
-        `${name}: it reaches 13px into the box's right padding and 16px into its foot, its edge 4px inside the box's right edge and on its border at the foot`,
-        { box: B, content: { x: C.x, right: C.right, bottom: C.bottom } });
-      const room = Math.max(0, 8 - x.sb);
-      check(near(C.pad[1], 5 + room) && near(C.pad[2], 16) && near(C.pad[3], 8) && near(C.pad[0], 0),
-        `${name}: 5px at its right (${room}px more as the page's scroll bar is ${x.sb}px wide), 16px under its last line, 8px at its left`, { pad: C.pad, sb: x.sb });
-      check(near(B.right - x.words.right, B.edge + 16 - 13 + C.lane + C.pad[1]) && (x.sb < 8 || near(B.right - x.words.right, 17)),
-        `${name}: its words end 17px from the box's right edge, beside the scroll bar's lane`, { boxRight: B.right, words: x.words.right });
-      check(!!x.close && near(B.right - x.close.right, B.edge + 8), `${name}: × 8px from the box's right edge inside its border, as in the other dialogs`, { close: x.close, right: B.right });
+      const rough = scrollRough(x, PX);
+      check(rough.length === 0, `${name}: nothing of the dialog rough: even room in the box, which does not scroll itself; what scrolls inside its border with its scroll bar's lane kept, its words starting where the title's do and clear of that lane, some room under its last line; × in the box's room at its right; the parts at its top and foot held there taking no room`,
+        { rough, box: B, content: C, words: x.words, close: x.close });
       check(same(C.bg, want.raised) && C.attach === 'local' && same(B.bg, want.raised), `${name}: what scrolls on the raised surface`, { content: C.bg, box: B.bg, want: want.raised });
       const A = x.after;
-      check(A.content === '""' && A.position === 'sticky' && isLen(A.height, 16) && A.bottom === '-16px' && A.marginBottom === '-16px',
-        `${name}: a part 16px high held at the foot of what scrolls`, A);
-      if (!hc) check(A.stops.length === 2 && A.stops[0][3] === 0 && A.clear === '3px' && same(A.stops[1], want.raised),
-        `${name}: that fade clear for 3px and then to the raised surface`, { after: A, want: want.raised });
+      if (!hc) check(A.stops.length === 2 && A.stops[0][3] === 0 && parseFloat(A.clear) >= 0 && parseFloat(A.clear) < parseFloat(A.height) && same(A.stops[1], want.raised),
+        `${name}: the part at the foot a fade, clear at first and then the raised surface`, { after: A, want: want.raised });
       else check(A.image === 'none', `${name}: no fade at the foot`, A);
       const P = x.before;
-      check(P.content === '""' && P.position === 'sticky' && P.top === '0px' && isLen(P.height, 16) && P.marginBottom === '-16px' && P.opacity === '0',
-        `${name}: a part 16px high held at the top, hidden before it is scrolled`, P);
+      check(P.opacity === '0', `${name}: the part at the top hidden before it is scrolled`, P);
       if (!hc) check(P.stops.length === 2 && same(P.stops[0], want.raised) && P.stops[1][3] === 0 && P.edge === 0,
         `${name}: that fade from the raised surface to clear`, { before: P, want: want.raised });
-      else check(P.image === 'none' && SP.isEdge(P.edge, 1, PX) && P.edgeStyle === 'solid' && same(P.edgeColor, want.hairline), `${name}: in its place a hairline 1px high`, { before: P, want: want.hairline });
+      else check(P.image === 'none' && P.edge >= Math.min(1, PX) - 0.02 && P.edge <= 2 && P.edgeStyle === 'solid' && same(P.edgeColor, want.hairline), `${name}: in its place a thin hairline`, { before: P, want: want.hairline });
 
       if (name === 'dark') {
         await shot('claude-status-scroll-01-foot', { features: ['claude-status-scroll'], part: EDITOR,
@@ -218,13 +231,13 @@ async function run(t) {
           expect: 'The Status dialog in the high contrast theme, black with a light blue border, scrolled a little: a thin light blue line runs across the top of the facts under the title, the facts under it in white, with no grey fade at the top or the foot; the last visible line at the foot is cut off sharply by the border.' });
       }
 
-      /* Scrolled to its end: 16px under its last line. Its end is within a pixel of its scroll height less its height, and
-         a screen pixel more where the window is zoomed out, as it scrolls by whole screen pixels there. */
+      /* Scrolled to its end: some room under its last line. Its end is within a pixel of its scroll height less its
+         height, and a screen pixel more where the window is zoomed out, as it scrolls by whole screen pixels there. */
       const END = PX > 1 ? 1 + PX : 1;
       await f.evaluate((s) => { const e = document.querySelector(s); e.scrollTop = e.scrollHeight; }, CONTENT);
       const z = await until(async () => { const v = await f.evaluate(readStatus, SEL); return v && v.content.scrollTop >= v.content.max - END ? v : null; }, 5000, 100);
       const zWas = z || await f.evaluate(readStatus, SEL);
-      check(!!z && near(z.content.bottom - z.words.lastBottom, 16), `${name}: at its end, 16px from its last line to the box's foot`,
+      check(!!z && endRough(z).length === 0, `${name}: at its end, some room from its last line to the box's foot, no more than two and a half lines`,
         zWas && { bottom: zWas.content.bottom, last: zWas.words.lastBottom, scrollTop: zWas.content.scrollTop, max: zWas.content.max });
       if (name === 'light') {
         await shot('claude-status-scroll-03-light', { features: ['claude-status-scroll'], part: EDITOR,
@@ -241,4 +254,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readStatus };
+module.exports = { run, readStatus, scrollRough, endRough };

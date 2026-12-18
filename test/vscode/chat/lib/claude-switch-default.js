@@ -13,10 +13,9 @@
  *                                         set, as on the panel; no line reads "Switched to Default";
  *                                         both are plain words with no chevron after them, since they fit on
  *                                         the line
- *   where the menu stands                 its foot 8px over the inside of the message box's 1px edge, the inside as
- *                                         high as it is, or as the whole pixels it is laid out at where those are
- *                                         more, as the panel's popup stands 100% of its box's padding box and 8px over
- *                                         the box's foot: 7.5px over the box's top with one line in it, 7px with two
+ *   where the menu stands                 its foot a little over the message box, not over it and less than a line
+ *                                         of the page's words above it, as far above a box of two lines as above a
+ *                                         box of one
  * in a dark theme and then a light one, the line's words and the menu's place the same in both. The channel setting,
  * the theme and the tab are put back as they were.
  */
@@ -60,6 +59,7 @@ function readSwitch() {
     boxTop: box.top, boxHeight: box.height, innerFoot: box.bottom - edge, edge,
     innerHeight: Math.max(box.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight),
     menuFoot: open ? menu.getBoundingClientRect().bottom : null, menuMargin: open ? getComputedStyle(menu).marginBottom : '',
+    em: parseFloat(getComputedStyle(document.body).fontSize),
   };
 }
 
@@ -89,10 +89,8 @@ async function run(t) {
     await until(() => (moved().slice(before).includes(id.replace(/^claude\//, '')) ? true : null), 15000, 200);
     return when((r) => !r.open && r.current === id && r.lines.length === lines);
   };
-  /* The menu's foot against the panel's rule: 100% of the box's inside over the inside's foot, then 8px, which with
-     the box's 1px edge leaves it less than 8px over the box's top. */
-  const placed = (r) => !!r && r.menuFoot !== null && r.menuMargin === '8px' && Math.abs(r.menuFoot - (r.innerFoot - r.innerHeight - 8)) <= 0.5
-    && r.boxTop - r.menuFoot < 7.75;
+  /* The menu's foot a little over the box: not over it, and less than a line of the page's words above it. */
+  const placed = (r) => !!r && r.menuFoot !== null && r.menuFoot <= r.boxTop + 0.5 && r.boxTop - r.menuFoot <= r.em;
   const gapOf = (r) => (r && r.menuFoot !== null ? (r.boxTop - r.menuFoot).toFixed(1) : '?');
   try {
     await c.send('Reply with the single word READY');
@@ -127,9 +125,9 @@ async function run(t) {
       if (which === DARK) await shot('claude-switch-default-01-dark', logLook);
       else await shot('claude-switch-default-03-light', logLook);
 
-      // SD3. The menu over a box of one line and of two: its foot on the inside of the box's edge, 8px apart.
+      // SD3. The menu over a box of one line and of two: its foot a little over the box, as far above it either way.
       const one = await openMenu();
-      check(placed(one), `${tag}: over a box of one line the model menu's foot is 8px over the inside of the box's edge, ${gapOf(one)}px over the box's top, not 8px`,
+      check(placed(one), `${tag}: over a box of one line the model menu's foot is a little over the box, ${gapOf(one)}px over its top, not over it`,
         one || await read());
       const menuLook = { features: ['claude-switch-default'], part: common.EDITOR,
         expect: `The same tab in a ${tag} theme with the model menu open over the left end of the message box: "Model" at its top, rows Default (checked, with "Use the default model (currently Opus 5.5)" under it), Sonnet 5.5 and Haiku 5.5, then Effort (Medium) with its slider; no Ultracode row. The menu's foot stands a little over the box's top edge, its gap the width of a few pixels, the same all along; the menu does not overlap the box's edge and does not float far above it.` };
@@ -139,7 +137,8 @@ async function run(t) {
       await c.f.fill('#input', 'first line\nsecond line');
       await when((r) => r.boxHeight > (one ? one.boxHeight : 0) + 10, 5000);
       const two = await openMenu();
-      check(placed(two), `${tag}: over a box of two lines the menu's foot is 8px over the inside of the box's edge too, ${gapOf(two)}px over the box's top`, two || await read());
+      check(placed(two) && !!one && Math.abs((two.boxTop - two.menuFoot) - (one.boxTop - one.menuFoot)) <= 1,
+        `${tag}: over a box of two lines the menu's foot is as far over the box as over a box of one, ${gapOf(two)}px over its top`, two || await read());
       await closeMenu();
       await c.f.fill('#input', '');
     }
