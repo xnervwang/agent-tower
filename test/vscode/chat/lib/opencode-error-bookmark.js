@@ -21,7 +21,8 @@ const HEAD = 'Model not enabled';
 const ROW = '#log .notice.turn-error';
 
 /* The latest failed row of the page: its id, whether it is the latest, its buttons on show in their order, Copy's and
-   Bookmark's boxes and opacity, and Bookmark's state, name and icon; null until the page is idle with one. */
+   Bookmark's boxes and opacity, and Bookmark's state, name, hover and icon; null until the page is idle with one. The
+   page's own tip holds a hovered button's title in data-tip while the pointer is on it (media/claude-page-tip.js). */
 function readRow(sel) {
   const r = [...document.querySelectorAll(sel)].pop();
   if (!r || document.body.dataset.status !== 'idle') return null;
@@ -37,7 +38,7 @@ function readRow(sel) {
     id: r.dataset.id, latest: r.classList.contains('last-fail'), head: (r.querySelector('.error-head') || {}).textContent || '',
     order: [...r.querySelectorAll('.error-ways > *')].filter(on).map((e) => Object.keys(names).filter((k) => e.classList.contains(k)).map((k) => names[k])[0] || e.className),
     copy: box(r.querySelector('.error-copy')), mark: box(mark),
-    pressed: mark ? mark.getAttribute('aria-pressed') : null, name: mark ? mark.getAttribute('aria-label') : null, title: mark ? mark.title : null,
+    pressed: mark ? mark.getAttribute('aria-pressed') : null, name: mark ? mark.getAttribute('aria-label') : null, title: mark ? mark.title || mark.dataset.tip || '' : null,
     icon: !!mark && !!mark.querySelector('.codicon-bookmark'), agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '',
   };
 }
