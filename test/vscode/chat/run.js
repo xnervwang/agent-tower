@@ -3801,6 +3801,10 @@ async function main() {
     if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris, folder: p.folder });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The rows Claude Code's panel draws in words of its own, a command's output, a todo list, an MCP result in JSON,
+       wake-ups, a scheduled job, a refused command and a background subagent, drawn again from the transcript, with
+       Focus view off and on, on the stand-in claude program (lib/claude-own-rows.js). */
+    if (!real && step('claude-own-rows')) await require('./lib/claude-own-rows').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
@@ -5479,6 +5483,14 @@ async function main() {
     /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
        program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
     if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* Focus view with a long reply between two runs of calls: a line for each run, the reply whole and no line over your
+       message, while the turn runs, once it has ended, with a background command's notice before the message and after
+       a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
+    if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
+       took it up, also with Focus view on and after a window reload, on the stand-in claude program
+       (lib/claude-midturn-messages.js). */
+    if (!real && step('claude-midturn-messages')) await require('./lib/claude-midturn-messages').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -112,11 +112,13 @@ body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-requ
    (claude-call-box.css). An input that is an object (claude-call-heads.js fields) shows one field per line: the names
    in a column as wide as the longest name of up to 16 characters plus 2ch, or up to 28 characters where the page is
    wide enough (--names, --all-names, computed as the panel computes them), in the page's font and the quiet ink, then
-   each value in the box's font and the panel's primary ink, no colon between. */
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) {
+   each value in the box's font and the panel's primary ink, no colon between. The box of a call whose fields are
+   listed so (`call-fields`: a wake-up's or a scheduled job's input, an MCP call's result that is JSON of an object;
+   chat.js, claude-call-says.js) is drawn the same way. */
+body:not([data-agent="Codex"]) :is(.tool.mcp-call.req-open, .tool.call-fields) > .tool-body > :is(.tool-in, .tool-out) {
   padding: 6px 10px;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) > .tool-row-label {
+body:not([data-agent="Codex"]) :is(.tool.mcp-call.req-open, .tool.call-fields) > .tool-body > :is(.tool-in, .tool-out) > .tool-row-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -125,7 +127,7 @@ body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-
   clip-path: inset(50%);
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) pre {
+body:not([data-agent="Codex"]) :is(.tool.mcp-call.req-open, .tool.call-fields) > .tool-body > :is(.tool-in, .tool-out) pre {
   padding: 0;
   background: transparent;
 }
@@ -134,52 +136,52 @@ body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row).req-open > .tool-bo
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] {
   color: var(--cc-primary, var(--at-ink-read));
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field {
   --column: max(clamp(0px, (100vw - 120px - var(--names) - 12ch) * 999, var(--names)), clamp(0px, (100vw - 120px - var(--all-names) - 30ch) * 999, var(--all-names)));
   display: block;
   min-height: 1lh;
   padding-left: var(--column);
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[hidden] {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field[hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-name {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field > .field-name {
   float: left;
   min-width: var(--column);
   margin-left: calc(-1 * var(--column));
   white-space: pre;
   color: var(--cc-quiet, var(--at-ink-quiet));
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-name > span {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field > .field-name > span {
   font-family: var(--at-page-font);
   line-height: 1;
   unicode-bidi: isolate;
 }
 /* A name too long for the column, or not plain ASCII, runs into its value's line; one of WIDE characters at most
    still takes the column's room where it fits. */
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past] > .field-name {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field[data-past] > .field-name {
   display: inline;
   float: none;
   white-space: inherit;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field[data-past][data-wide] > .field-name {
   display: inline-block;
   white-space: pre;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name > span {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field[data-past][data-wide] > .field-name > span {
   white-space: pre-wrap;
 }
 /* When an input has more than LISTED fields, each value stays on one row, cut short with "…" at the box's edge, until
    the count unfolds them, as on the panel. */
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-one] {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields] > .field[data-one] {
   overflow: clip;
   white-space: pre;
   text-overflow: ellipsis;
 }
-body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields][data-unfolded] > .field[data-one] {
+body:not([data-agent="Codex"]) .tool > .tool-body > :is(.tool-in, .tool-out) pre[data-fields][data-unfolded] > .field[data-one] {
   white-space: pre-wrap;
 }
 /* The count of the folded fields of an input with more than LISTED, and Open in editor, under its first fields, as

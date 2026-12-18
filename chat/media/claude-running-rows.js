@@ -162,7 +162,9 @@
     const words = end ? end.words : '';
     if (p.words.textContent !== words) p.words.textContent = words;
     p.end.hidden = !words;
-    p.end.classList.toggle('pill', !!end && end.pill);
+    /* Not the class `pill`: the page's pills (chat.css .pill) are boxes of their own, which would make the row's right a
+       grey box of its own as wide as a pill may be, its words at its left. */
+    p.end.classList.toggle('outcome-pill', !!end && end.pill);
     p.end.classList.toggle('failed', !!end && end.failed);
     if (end && end.tip) p.end.title = end.tip; else p.end.removeAttribute('title');
     p.show = show;
