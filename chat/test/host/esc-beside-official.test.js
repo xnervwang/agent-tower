@@ -8,7 +8,8 @@
  * that tells one webview from another while it has the keyboard, so the extension keeps which of its pages has it
  * (src/host/page-keys.js): each chat page and the sidebar's home page say when they take the keyboard and let it go.
  * A key pressed where none of the extension's other keys is meant while Claude Code's panel shows a chat comes last
- * in package.json, so it wins: with none of the extension's pages holding the keyboard it came from that panel, which
+ * in package.json, so it wins, also over Claude Code's own way back, which goes to the first editor group whatever is
+ * there, an Agent Tower tab too: with none of the extension's pages holding the keyboard it came from that panel, which
  * becomes the chat used last while the key goes to a file editor as from a page, so the key pressed there goes back
  * to the panel through its own key;
  * from a page of the extension's it is the extension's own way back. A Claude Code page that takes the keyboard is the
@@ -47,7 +48,7 @@ test('the key where no other is meant while Claude Code\'s panel shows a chat co
   assert.ok(at >= 0, 'there is one');
   const k = bindings[at];
   assert.deepEqual(keysOf(k), KEYS);
-  assert.equal(k.when, 'isWorkspaceTrusted && !agentTower.chat.otherChatLast && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)');
+  assert.equal(k.when, 'isWorkspaceTrusted && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)');
   const last = Math.max(...bindings.map((x, i) => (keysOf(x).join() === KEYS.join() ? i : -1)));
   assert.equal(last, at, 'VS Code takes the last binding that matches');
 });
@@ -57,8 +58,8 @@ test('from where no page of the extension holds the keyboard, Claude Code\'s pan
   assert.ok(at > 0);
   const body = INDEX.slice(at, INDEX.indexOf('vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`', at));
   assert.match(body, /async \(arg\) => \{\n\s*if \(arg && arg\.otherChat === true && !pageKeys\.holder\(\)\) otherChatLast\(true\);\n\s*const to = blurTarget\(/);
-  /* The panel's own way back goes to the editor in front of the active group, which may be a chat tab whose page,
-     taking the keyboard, would make itself the chat used last. */
+  /* The panel's own way back goes to the first editor group, which may hold a chat tab whose page, taking the
+     keyboard, would make itself the chat used last. */
   assert.doesNotMatch(body, /claude-vscode\.blur/);
 });
 

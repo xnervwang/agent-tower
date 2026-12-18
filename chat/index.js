@@ -3373,8 +3373,8 @@ function start(context, log, gate, channel, core) {
     /* `arg` { otherChat: true }: pressed where none of the other Cmd+Esc keys is meant while Claude Code's panel shows a
        chat (package.json). With none of the extension's pages holding the keyboard it came from that panel, which VS
        Code sets no context key for: the panel is the chat used last, so that Cmd+Esc in the editor goes back to it
-       through Claude Code's own key. The way to the editor is this one all the same: the panel's own goes to the editor
-       in front of the active group, which may be a chat tab. */
+       through Claude Code's own key. The way to the editor is this one all the same: the panel's own goes to the first
+       editor group, which may hold a chat tab, whose page would then take the keyboard and be the chat used last. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async (arg) => {
       if (arg && arg.otherChat === true && !pageKeys.holder()) otherChatLast(true);
       const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,

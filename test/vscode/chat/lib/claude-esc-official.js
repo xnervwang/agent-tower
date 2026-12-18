@@ -146,6 +146,9 @@ async function contextKeys(t, user) {
   return () => { if (was === null) fs.writeFileSync(file, '[]\n'); else fs.writeFileSync(file, was); };
 }
 
+/* A finder of `side`'s page ('official' or 'tower') at `place` ('side', 'tab' or 'panel'). */
+const pageAt = (t, side, place) => async () => I.shown(t, side, place === 'panel' ? { sel: PANEL, box: null } : await I.regionOf(t, place === 'side' ? I.PLACES.side : I.PLACES.mid), '', 15000);
+
 /* t: { page, call, check, shot, out, prepared, user } */
 async function run(t) {
   const { check, prepared: prep } = t;
@@ -169,10 +172,13 @@ async function run(t) {
   const putKeys = process.env.AGENT_TOWER_CHAT_ESC_CONTEXT === '1' && t.user ? await contextKeys(t, t.user).catch((e) => { console.log(`  note  claude-esc-official: the context keys were not set: ${e.message}`); return null; }) : null;
   const results = [];
   let pictured = false;
-  /* Presses the key twice from `from`'s box and checks both landings; `frames` names the pages that can have it. */
-  const round = async (name, frames, from, back = from) => {
+  /* Presses the key twice from `from`'s box and checks both landings; `pages` names the pages that can have it, each
+     found where it is at the start of the case (a page can be built again while a conversation starts). */
+  const round = async (name, pages, from, back = from) => {
+    const findAll = async () => { const o = {}; for (const [k, find] of Object.entries(pages)) o[k] = await find(); return o; };
+    let frames = await findAll();
     const f = frames[from];
-    if (!check(!!f, `${name}: ${from}'s page is open`, Object.keys(frames))) return;
+    if (!check(!!f, `${name}: ${from}'s page is open`, Object.keys(frames).filter((k) => !!frames[k]))) return;
     await intoBox(t, f);
     const start = await where(t, frames);
     const tabs = await towerTabs(t);
@@ -180,7 +186,8 @@ async function run(t) {
     await t.page.keyboard.press(KEY); await sleep(900);
     const one = await where(t, frames);
     await t.page.keyboard.press(KEY); await sleep(1200);
-    const two = await until(async () => { const w = await where(t, frames); return w === `${back}'s box` ? w : null; }, 4000, 200) || await where(t, frames);
+    let two = await until(async () => { const w = await where(t, frames); return w === `${back}'s box` ? w : null; }, 4000, 200) || await where(t, frames);
+    if (two !== `${back}'s box`) { frames = await findAll(); two = await where(t, frames); }
     const tabsAfter = await towerTabs(t);
     const offsAfter = await officialTabs(t);
     results.push({ name, start, one, two, tabs: [tabs.length, tabsAfter.length], officialTabs: [offs, offsAfter] });
@@ -206,8 +213,9 @@ async function run(t) {
     if (tab) await intoBox(t, tab);
     await noteContext(t, "Agent Tower's tab", tab, putKeys);
     await noteContext(t, "Claude Code's side bar", side, putKeys);
-    await round('side-from-official', { "Claude Code's side bar": side, "Agent Tower's tab": tab }, "Claude Code's side bar");
-    await round('side-from-tower', { "Claude Code's side bar": side, "Agent Tower's tab": tab }, "Agent Tower's tab");
+    const sideCase = { "Claude Code's side bar": pageAt(t, 'official', 'side'), "Agent Tower's tab": pageAt(t, 'tower', 'tab') };
+    await round('side-from-official', sideCase, "Claude Code's side bar");
+    await round('side-from-tower', sideCase, "Agent Tower's tab");
 
     /* A Claude Code tab, Agent Tower in the side bar. */
     await I.layout(t, I.PLACES.mid);
@@ -219,8 +227,9 @@ async function run(t) {
     await noteContext(t, "Claude Code's tab", offTab, putKeys);
     await noteContext(t, "Agent Tower's side bar", tSide, putKeys);
     if (offTab) await intoBox(t, offTab);
-    await round('tab-from-tower-side', { "Agent Tower's side bar": tSide, "Claude Code's tab": offTab }, "Agent Tower's side bar");
-    await round('tab-from-official', { "Agent Tower's side bar": tSide, "Claude Code's tab": offTab }, "Claude Code's tab");
+    const tabCase = { "Agent Tower's side bar": pageAt(t, 'tower', 'side'), "Claude Code's tab": pageAt(t, 'official', 'tab') };
+    await round('tab-from-tower-side', tabCase, "Agent Tower's side bar");
+    await round('tab-from-official', tabCase, "Claude Code's tab");
 
     /* Agent Tower's side bar, then an Agent Tower tab coming to the front after it: the side bar clicked. */
     await I.layout(t, I.PLACES.mid);
@@ -228,7 +237,9 @@ async function run(t) {
     const tSide2 = await towerSide(t);
     const tab2 = await towerTab(t);
     await openFile(t, file);
-    await round('tower-tab-after-side', { "Agent Tower's side bar": tSide2, "Agent Tower's tab": tab2 }, "Agent Tower's side bar");
+    if (check(!!tSide2 && !!tab2, 'tower-tab-after-side: both pages opened', { side: !!tSide2, tab: !!tab2 })) {
+      await round('tower-tab-after-side', { "Agent Tower's side bar": pageAt(t, 'tower', 'side'), "Agent Tower's tab": pageAt(t, 'tower', 'tab') }, "Agent Tower's side bar");
+    }
 
     /* An Agent Tower tab, then Agent Tower's side bar shown after it: the tab clicked. */
     await I.layout(t, I.PLACES.mid);
@@ -236,7 +247,9 @@ async function run(t) {
     await openFile(t, file);
     await I.sideWidth(t, 320);
     const tSide5 = await towerSide(t);
-    await round('tower-side-after-tab', { "Agent Tower's side bar": tSide5, "Agent Tower's tab": tab5 }, "Agent Tower's tab");
+    if (check(!!tSide5 && !!tab5, 'tower-side-after-tab: both pages opened', { side: !!tSide5, tab: !!tab5 })) {
+      await round('tower-side-after-tab', { "Agent Tower's side bar": pageAt(t, 'tower', 'side'), "Agent Tower's tab": pageAt(t, 'tower', 'tab') }, "Agent Tower's tab");
+    }
 
     /* An Agent Tower tab and a Claude Code tab in two groups: the Claude Code tab's group taken by a click in its box. */
     await I.layout(t, I.PLACES.mid);
@@ -245,7 +258,7 @@ async function run(t) {
     await openFile(t, file);
     if (offTab3) await intoBox(t, offTab3);
     if (tab3) await intoBox(t, tab3);
-    await round('groups-from-official', { "Claude Code's tab": offTab3, "Agent Tower's tab": tab3 }, "Claude Code's tab");
+    await round('groups-from-official', { "Claude Code's tab": pageAt(t, 'official', 'tab'), "Agent Tower's tab": pageAt(t, 'tower', 'tab') }, "Claude Code's tab");
 
     /* Claude Code's view in the bottom panel, an Agent Tower tab. */
     await I.layout(t, I.PLACES.mid);
@@ -260,7 +273,7 @@ async function run(t) {
       const inPanel = await I.shown(t, 'official', { sel: PANEL, box: null }, '', 60000);
       if (tab4) await intoBox(t, tab4);
       await noteContext(t, "Claude Code's view in the panel", inPanel, putKeys);
-      await round('panel-from-official', { "Claude Code's panel view": inPanel, "Agent Tower's tab": tab4 }, "Claude Code's panel view");
+      await round('panel-from-official', { "Claude Code's panel view": pageAt(t, 'official', 'panel'), "Agent Tower's tab": pageAt(t, 'tower', 'tab') }, "Claude Code's panel view");
     } else console.log(`  note  claude-esc-official panel-from-official: Claude Code's view could not be moved into the panel (${moved}); not checked`);
   } finally {
     if (putKeys) putKeys();

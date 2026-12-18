@@ -2506,7 +2506,7 @@
         "mac": "cmd+escape",
         "linux": "ctrl+escape",
         "win": "alt+y",
-        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)"
+        "when": "isWorkspaceTrusted && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)"
       },
       {
         "command": "agentTower.chat.insertAtMention",
