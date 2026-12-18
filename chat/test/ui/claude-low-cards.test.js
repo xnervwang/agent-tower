@@ -359,6 +359,9 @@ test('a shell call\'s name and what it does are one run of words from the row\'s
      line, so that a line of what it does that starts under the name starts right there. */
   assert.equal(of(rules, `${ROW} > .tool-name`)['margin-right'], '3px');
   assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['margin-left'], '0');
+  /* What it does wraps between its words, as the panel's does, rather than keep chat.css's one line, which in a narrow
+     page ran past the row's end and under the strip over the pinned message. */
+  assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['white-space'], 'normal');
   assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)::before`)['white-space'], 'normal');
   assert.equal(of(rules, 'body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before').content, '" "');
   const generic = of(sheet('tool-file-row.css'), 'body:not([data-agent="Codex"]) .tool-lead');

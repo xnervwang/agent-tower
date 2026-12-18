@@ -9,19 +9,20 @@
  * (chat/media/claude-out-lines.js, claude-out-fold.css): the turn runs five commands. In Dark Modern, Light Modern and
  * Default High Contrast: a script's twelve lines show their first three, a row with "4 more lines" and Open in editor,
  * then their last five, the last wrapping onto two rows; the row 1px under the lines over it, a row and a half of its
- * font high, 2px over the lines under it, the count's words where the lines start, Open in editor at their right, in the
- * quiet ink, its hairline in the theme's hairline colour and Open in editor underlined 2px under its words (sizes within
- * half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
- * five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy of the folded box has
- * all twelve lines and none of the row's words; a press of the count shows 40 more lines without opening an editor,
- * and Find in session finds a word of the lines left out and shows them. The listing's Open in editor opens its output
- * in a tab labelled "Bash output" alone, and, that tab kept open, again in one labelled "Bash output (2)", as the
- * panel's new look labels them (src/host/open-content.js partTitle, `named`). The listing's count has no fill under the
- * pointer; pressed, its box is drawn whole and not scrolling, Show less where the count was and Open in editor under
- * it, none in the box, Show less in the quiet ink folding it again. A listing of sixty lines pressed open shows 45 of
- * them, "15 more lines", Show less 2px after it and Open in editor under them, the rest held hidden; the box is a stop
- * of the Tab key before the count, its row ringed 2px inside its edge in the focus outline, Enter on it opens the output
- * in an editor, and Open in editor is no stop; pressed again it shows all sixty. The theme and the tab are put back.
+ * font high, 2px over the lines under it, the count's words where the lines start, Open in editor at their right, in
+ * the quiet ink, the row's hairline in the theme's hairline colour and Open in editor underlined 2px under its words
+ * (sizes within half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a
+ * listing's twelve show five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy
+ * of the folded box has all twelve lines and none of the row's words; a press of the count shows 40 more lines without
+ * opening an editor, and Find in session finds a word of the lines left out and shows them. The listing's Open in
+ * editor opens its output in a tab labelled "Bash output" alone and, with that tab kept open, a second time in one
+ * labelled "Bash output (2)", as the panel's new look labels them (src/host/open-content.js partTitle, `named`). The
+ * listing's count has no fill under the pointer; pressed, its box is drawn whole and not scrolling, with Show less
+ * where the count was and Open in editor under it, neither inside the box; Show less, in the quiet ink, folds it again.
+ * A listing of sixty lines pressed open shows 45 of them, then "15 more lines" with Show less 2px after it and Open in
+ * editor under them; the rest stay hidden; the box is a stop of the Tab key before the count, its row ringed 2px inside
+ * its edge in the focus outline, Enter on it opens the output in an editor, and Open in editor is no stop; pressed
+ * again it shows all sixty. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -222,11 +223,11 @@ async function run(t) {
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);
     check(!after.includes('n 1'), 'the press of the count opened none', after);
-    // OF8b. Its tab is labelled as the Claude Code panel's new look labels a call's output: the title alone, "Bash
-    // output", no letters after it. Kept open (no longer a preview), the output opened again is "Bash output (2)".
+    // OF8b. The output's tab is "Bash output" alone; with that tab kept open (not a preview), the
+    // output opened again is "Bash output (2)".
     const outTabs = () => api('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content").map((x) => ({ label: x.label.trimEnd(), preview: x.isPreview }));');
     const firstTab = await until(async () => { const l = await outTabs(); return l && l.length === 1 ? l : null; }, 10000, 100) || await outTabs();
-    check(!!firstTab && firstTab.length === 1 && firstTab[0].label === 'Bash output', 'the output opens in a tab labelled "Bash output" alone, as the Claude Code panel\'s new look labels it', firstTab);
+    check(!!firstTab && firstTab.length === 1 && firstTab[0].label === 'Bash output', 'the output opens in a tab labelled "Bash output" alone, as in the Claude Code panel\'s new look', firstTab);
     await api(`const d = vscode.workspace.textDocuments.find((x) => x.uri.scheme === "agent-tower-content" && x.getText().startsWith(arg));
       if (d) await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true }); return !!d;`, linesOf('listing')[0]);
     const kept = await until(async () => { const l = await outTabs(); return l && l.length === 1 && !l[0].preview ? l : null; }, 5000, 100);

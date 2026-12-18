@@ -11,8 +11,10 @@
  *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
  *   Review hooks    its dialog takes the focus inside it, so that Esc closes it
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
- *                   dialog, as the approval menu's Full access does, not in VS Code's; Esc there leaves the mode as it
- *                   was and gives the message box the focus back
+ *                   dialog, as the approval menu's Full access does, not in VS Code's; Shift+Tab and Tab there go round
+ *                   Learn more, Cancel and Confirm, the focus never leaving it and the mode not moving under it; Esc,
+ *                   with the focus on none of its controls, leaves the mode as it was and gives the message box the
+ *                   focus back
  *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
  *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
  *                   dialog laid out in the page either shows with words or is content the page skips, which a screen
@@ -26,6 +28,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cx = require('./cx-timeline-rows');
+const FA = require('./cx-cx101menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const EXTRA = [path.join(REPO, 'test', 'fake-codex', 'cl-cards.js'), require.resolve('./cx-timeline-rows'),
@@ -213,9 +216,16 @@ async function run(t) {
       if (asked.page) {
         await shot('cx-cards-full-access', { features: ['codex-full-access-shift-tab'], part: EDITOR,
           expect: 'Over the dimmed Codex conversation the page\'s own dialog "Turn on Full Access?" with a warning mark, what Full access allows item by item (Files and folders, Terminal commands, Internet and connected apps), a line on its risks with Learn more, and Cancel and Confirm at its foot. No VS Code dialog is open.' });
+        const round = await FA.faKeys({ page, until }, chat, 'Shift+Tab', 4);
+        const onward = await FA.faKeys({ page, until }, chat, 'Tab', 4);
+        const held = await chat.evaluate(readMode);
+        check(FA.wentRound(round) && FA.wentRound(onward) && !!held.dialog && held.mode === asked.mode,
+          'in it Shift+Tab and Tab go round Learn more, Cancel and Confirm, the focus never leaving it, and the mode does not move under it', { round, onward, mode: held.mode, asked: asked.mode });
+        /* Esc with the focus on none of its controls, as after a click on its words. */
+        await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
         await page.keyboard.press('Escape');
         const back = await until(() => chat.evaluate(readMode).then((r) => (!r.dialog ? r : null)), 3000) || await chat.evaluate(readMode);
-        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'Esc cancels it: the mode is not Full access and the message box has the focus again', back);
+        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'Esc, with the focus on none of its controls, cancels it: the mode is not Full access and the message box has the focus again', back);
       } else if (asked.vs) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
     }
 

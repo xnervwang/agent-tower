@@ -326,6 +326,9 @@ function writeSettings(user, s) {
     'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
     'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
+    /* No npm run by VS Code's own TypeScript support, whose type acquisition fetches typings from the npm registry
+       once a .js or .ts file is open (as the chat window test, test/vscode/chat/run.js). */
+    'typescript.disableAutomaticTypeAcquisition': true,
     'window.newWindowDimensions': 'maximized', 'window.dialogStyle': 'custom', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
     'agentTower.webviewRequestLimit': 'leave', 'agentTower.tokenMode': 'all',
     /* Turns on the context ring of Codex pages, which the pictures of Codex's page show but which is off in a new

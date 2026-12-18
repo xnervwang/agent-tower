@@ -133,6 +133,24 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.dispose();
     });
 
+    await section('no suggestion of Approve for me while the Windows sandbox has the conversation run in Read only', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      /* As windows-sandbox.js tells it while Codex's Windows sandbox is not set up: the conversation runs in Read only,
+         whatever its mode. */
+      await until(() => { conv._sandboxReadOnly(true); const p = conv.policy(); return !!p && p.profile === ':read-only'; });
+      eq(conv.policy() && conv.policy().profile, ':read-only', 'the conversation runs in Read only while the Windows sandbox is not set up');
+      const end = conv.send('three');
+      for (let i = 1; i <= 3; i++) {
+        await until(() => evs.filter((e) => e.type === 'permission').length >= i);
+        conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
+      }
+      await end;
+      eq(evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge').length, 0,
+        'three approvals by hand while the Windows sandbox is not set up suggest nothing, as Codex\'s panel suggests Approve for me only in its default mode');
+      conv.dispose();
+    });
+
     await section('a review that denies an action', async () => {
       const conv = await engine.createSession('/w');
       const evs = watch(conv);

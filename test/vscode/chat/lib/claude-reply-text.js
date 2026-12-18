@@ -18,7 +18,7 @@
  *   Copy's icon is the code block's two squares; under the pointer it has the hover fill, and in a high contrast theme
  *       a dashed frame 1px inside, in the theme's focus colour;
  *   Copy and Bookmark are 24px wide, side by side at the row's right end; on a page 346px wide, under the panel's
- *   380px breakpoint, they are 20px wide; in place of a .png that is no picture, a 9 MB .png and a .txt named as an
+ *   380px breakpoint, they are 20px wide. In place of a .png that is not an image, a 9 MB .png and a .txt named as an
  *   image, the page says why.
  * Colours are compared with the theme's variables as the page resolves them; every length is within half a pixel,
  * and the dashed frame lies on whole screen pixels where the window is zoomed out. The theme, the editor layout and

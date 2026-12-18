@@ -20,7 +20,8 @@
  *   the fades      at its foot 16px high, clear for 3px and then to the raised surface, over the lines still under
  *                  it; at its top from the raised surface to clear, shown once it is scrolled and not before; in high
  *                  contrast none at the foot and a hairline at the top once it is scrolled
- *   the opening    Enter on Sandbox in the command menu opens the dialog at once, leaving the box as before the slash
+ *   the opening    Enter on Sandbox in the command menu opens the dialog at once, leaving the message box as it was
+ *                  before the slash was typed
  *   the keys       with the focus on the box or on ×, ↓ scrolls what is in it 40px, Page Down 7/8 of what shows, Home
  *                  and End to either end, as the panel's dialog does; with the focus in its box for a pattern, ↓
  *                  scrolls nothing; the same keys scroll the Status dialog
@@ -111,8 +112,8 @@ async function run(t) {
     id = c.id;
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
-    /* Enter on Sandbox, lit in the command menu for /sandbox, opens the dialog at once, as the panel runs its action,
-       though /sandbox exclude <pattern> takes words; the box is left as it was before the slash. */
+    /* Enter on Sandbox, lit in the command menu for /sandbox, opens the dialog at once, as the panel runs the item's
+       action, even though /sandbox exclude <pattern> takes words. */
     const lit = await k.menuFor(f, '/sandbox', (m) => m.open && (litRow(m) || {}).name === 'Sandbox');
     check(!!lit, '/sandbox lights Customize\'s Sandbox in the command menu', lit);
     await f.press('#input', 'Enter');

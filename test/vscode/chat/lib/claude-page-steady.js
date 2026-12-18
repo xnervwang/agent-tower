@@ -15,25 +15,25 @@
  * frame where anything moved or the page could be scrolled, the elements that reach past the page's frame (selector
  * and box) are kept with the reading and printed, which names the cause.
  *
- * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet,
- * a reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
- * announces, which the working line names with a note under it until it is under way; on the others the working line
- * standing while the turn goes on), the turn ending, and the page at rest again. The log's last rows are read too
- * (the last six it shows but the working line and the queue, by their ids, where they stand on the page), and how
- * far it is scrolled: when the turn ends with the log scrolled to its end, the working line goes and the turn's last
- * row stays where it was, as the Claude Code panel puts the row of Copy and Bookmark in its spinner row's place and
- * moves nothing over it. Each page has at least one turn that ends with its log scrolled to its end. A page whose driver
+ * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet, a
+ * reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program announces:
+ * the working line names the retry, with a note under the line, until the retry is under way; on the others the working
+ * line standing while the turn goes on), the turn ending, and the page at rest again. The log's last rows are read too
+ * (the last six it shows but the working line and the queue, by their ids, where they stand on the page), and how far
+ * it is scrolled: when the turn ends with the log scrolled to its end, the working line goes and the turn's last row
+ * stays where it was, as the Claude Code panel puts the row of Copy and Bookmark in its spinner row's place and moves
+ * nothing over it. Each page has at least one turn that ends with its log scrolled to its end. A page whose driver
  * fills its log first (the Codex page) plays turns before each page is read until its log reaches FILL_ROOM pixels past
  * its view and stands at its end, and as the message is sent the log is checked to be able to scroll and to be at its
  * end: a log with room left under its last row moves that row down as anything over it grows, which is the page laid
- * out, not the row jumping. Then, still read on every frame, two
- * elements are put past the page's right and bottom edges, as a part that reaches past the frame for a while makes room
- * to scroll, and brought into view as scrollIntoView() and focus() bring one; they are taken away again. The page holds
- * still through that too: nothing past its frame makes it narrower or scrolls it. From the message sent to a while
- * after its turn the log stays at its end, and lib/jump-watch.js reads its last row against the bar under it on the same
- * frames: the row neither moves and comes back within 800ms nor moves one way and then the other, so that the message
- * and the turn's working line under it come on one frame and the end of the turn moves the row once. Every page is read
- * 393 pixels wide and as wide as the editor area, in a dark and in a light theme:
+ * out, not the row jumping. Then, still read on every frame, two elements are put past the page's right and bottom
+ * edges, as a part that reaches past the frame for a while makes room to scroll, and scrolled into view with
+ * scrollIntoView() and focus(); they are taken away again. The page holds still through that too: nothing past its
+ * frame makes it narrower or scrolls it. From the message sent to a while after its turn the log stays at its end, and
+ * lib/jump-watch.js reads its last row against the bar under it on the same frames: the row neither moves and comes
+ * back within 800ms nor moves one way and then the other, so that the message and the turn's working line under it
+ * come on one frame and the end of the turn moves the row once. Every page is read 393 pixels wide and as wide as the
+ * editor area, in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
  *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn driven
@@ -68,7 +68,7 @@ const RETRY_MS = 1000;
 const STATUS_MS = RETRY_MS + 2000 + 800;
 /* The phases while pushPast()'s elements are past the frame and just after they are removed. */
 const PAST = Object.freeze(['past the frame', 'taken away']);
-/* The phases from the message sent to a while after its turn, in which the log's last row keeps its place. */
+/* The phases in which the log's last row must keep its place. */
 const TURN_PHASES = Object.freeze(['sending', 'running', 'streaming', 'status', 'ending', 'after']);
 /* The words of a reply, and how many of them each delta of an OpenCode reply brings, which keeps its played script,
    shown as the message's words, short. */
@@ -179,8 +179,8 @@ function startSteady() {
   requestAnimationFrame(tick);
   return true;
 }
-/* Sets the phase the next readings belong to, and names it to the page's jump watch (lib/jump-watch.js) where there is
-   one; returns how many readings were kept so far, -1 when none are taken. */
+/* Sets the phase the next readings belong to, and passes its name to the page's jump watch (lib/jump-watch.js) where
+   there is one; returns how many readings were kept so far, -1 when none are taken. */
 function phaseIs(name) {
   const st = window.__pageSteady;
   if (!st || !st.on) return -1;
@@ -312,10 +312,10 @@ function endsDuring(got, jw, j, pad = 50) {
   }
   return out;
 }
-/* Checks what the jump watch `jw` read of a turn on page `label`: in the turn's phases the log's last row against the bar
-   under it neither moves and comes back nor one way and then the other within JW.BACK_MS, and prints each such move.
-   For the first two it also prints the frames around it (JW.trace) and the log's end on them from the readings `got`,
-   and where `out` names the run's folder, keeps both records whole in page-steady/ there. */
+/* Checks what the jump watch `jw` read of a turn on page `label` against the rule above for the log's last row (within
+   JW.BACK_MS), and prints each move that breaks it. For the first two it also prints the frames around it (JW.trace)
+   and the log's end on them from the readings `got`, and where `out` names the run's folder, keeps both records whole
+   in page-steady/ there. */
 function lastRowStill(check, label, jw, got = null, out = '') {
   const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES] }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
   if (jw) console.log(`  note  ${label}: from the message sent to a while after the turn, the log's last row against the bar under it and the log's distance from its end: ${JSON.stringify(JW.paths(jw, [...TURN_PHASES], { only: ['log.lastGap', 'log.fromEnd'] }))}`);
@@ -348,10 +348,11 @@ function sentAtEnd(got) {
 
 /* How a turn's last rows moved as the turn ended, from readings `got` (those `keep` takes): the last reading in which
    the working line showed in the log while the turn ran (its streaming, status or ending phase), the first after it
-   without, and for each of the three rows the log ended with in that reading, the most its top moved from there in
-   the readings of the AFTER_END_MS after the line went, wherever it is among the last six then (a row the turn's end
-   adds, such as a Codex turn's figures, comes after them). `pinned` says the log could scroll and was scrolled to its end
-   then, which is where a log that got shorter at its end moves its rows; `seen` that the line was read going. */
+   without, and for each of the three rows the log ended with in that reading, the most its top moved from there in the
+   readings taken within AFTER_END_MS after the line went, wherever the row is then among the last six (a row the turn's
+   end adds, such as a Codex turn's figures, comes after them). `pinned` says the log could scroll and was scrolled to
+   its end then, which is where a log that got shorter at its end moves its rows; `seen` that a reading caught the line
+   going. */
 const AFTER_END_MS = 1500;
 const ENDS_IN = Object.freeze(['streaming', 'status', 'ending']);
 function turnEnd(got, keep = () => true) {
@@ -381,7 +382,7 @@ function turnEnd(got, keep = () => true) {
  * What each step shares: for each theme and width, the page laid out, settled and read through one turn that
  * `turn(k, phase, f)` plays (k counts the turns; phase(name, ms, shows) names the readings that follow and waits `ms`,
  * after the log shows the words `shows` where they are given; f the page's frame), then judged. `d` is the page's
- * driver: { f() the page's frame now, again() the page found again, turn, shot(label) the step's picture on the first
+ * driver: { f() the page's frame now, again() finds the page again, turn, shot(label) the step's picture on the first
  * page read, working(label) its picture while the working line stands at the end of the first page's status phase }.
  */
 async function eachPage(t, d, name) {
@@ -447,7 +448,6 @@ async function eachPage(t, d, name) {
         const left = ms - (Date.now() - from);
         if (left > 0) await sleep(left);
         phases.push([p, ok]);
-        /* The page's picture with the working line under the turn's last row, at the end of the first status phase. */
         if (p === 'status' && !workingShot && d.working) { workingShot = true; await d.working(label); }
         return ok;
       };
@@ -601,8 +601,8 @@ async function runCodex(t) {
         say(`cmd c${k}`);
         await phase('status', 1500, 'npm test');
         say(`cmdend c${k}`);
-        /* The command's card takes its output in before the turn ends, so that the turn's end changes the log's end
-           by the working line and the figures alone. */
+        /* The command's card takes its output in before the turn ends, so that at the turn's end only the working line
+           and the figures change at the bottom of the log. */
         await sleep(600);
         say('end');
         await phase('ending');

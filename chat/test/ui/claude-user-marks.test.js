@@ -6,9 +6,9 @@
 /*
  * Tests for the lists and fenced code of a message you typed (media/claude-user-marks.js, media/chat.js userWords and
  * codeBlock, media/claude-user-marks.css): as the Claude Code panel's new look draws such a message, on every agent's
- * page, a list item's - or * is a dot and fenced code in a language the panel names, or none, is a filled block with
- * that language at its top right, every character kept; the rest of the words, a command's words and one read by a
- * screen reader are drawn as before.
+ * page, a list item's - or * is a dot and fenced code with no language or one the panel names is a filled block with
+ * its language, if it has one, at its top right, every character kept; the rest of the words, a command's words and a
+ * message read by a screen reader are drawn as typed.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -142,10 +142,10 @@ test('in a block, backquotes are code as typed and a file named with an @ is its
   assert.deepEqual(draw(words, 'a `b` c'), ['"a "', 'code("b")', '" c"'], 'outside a block, code in backquotes as before');
 });
 
-test("a command's words, a message that starts with a command and one read by a screen reader are drawn as typed; a Codex page's message is not", () => {
+test("drawn as typed: a command's words, a message that starts with a command and one read by a screen reader", () => {
   const plain = (n) => !/user-bullet|user-code/.test(shape(n));
   const text = '- a\n```py\nx\n```';
-  assert.deepEqual(page('Codex')(text).map(shape), page('Claude Code')(text).map(shape), 'a Codex page draws them as a Claude Code page does, as Codex\'s own page draws a message\'s markdown');
+  assert.deepEqual(page('Codex')(text).map(shape), page('Claude Code')(text).map(shape), 'a Codex page draws them the same way, as Codex\'s panel draws markdown in a message');
   assert.ok(page('OpenCode')(text).some((n) => !plain(n)), 'an OpenCode page draws them as a Claude Code page does');
   assert.ok(page('Claude Code')(text, false).every(plain), "a command's words");
   assert.ok(page('Claude Code')(`/compact ${text}`).every(plain), 'a message that starts with a command');
@@ -194,10 +194,10 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
     /width: calc\(100% - 26px\);/, 'room for the button beside a block that opens the message');
 });
 
-test("your words' first line leaves the panel's 20px at its right for Fork or rewind, the attachments' row in its place where it is shown", () => {
+test("the first line of your words keeps 20px free at its right for Fork or rewind, or the attachments' row does when it shows", () => {
   const OWN = 'body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
   const room = decls(`${OWN} > .user-att[hidden] + .fold > .fold-clip::before`);
-  assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'a box of no ink a line high at the right of the first line');
+  assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'an empty float, one line high, at the right of the first line');
   assert.strictEqual(decls(`${OWN} > .user-att:not([hidden])::before`).replace(/\s+/g, ' ').trim(),
     'content: ""; float: right; width: 20px; height: 1lh; height: calc(var(--vscode-chat-font-size, 13px) + 11px);', 'as high as a chip beside the attachments');
 });

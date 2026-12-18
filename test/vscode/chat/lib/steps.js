@@ -180,6 +180,8 @@ const NEEDS = {
   'page-font': [],
   'composer-look': [],
   'agent-colors': [],
+  'to-bottom-resize': [],
+  'option-code-whole': [],
   'claude-command-room': [],
   'code-block-ink': [],
   'claude-row-look': [],

@@ -25,7 +25,7 @@
  *     which comes back under the same seq. The plugins come in two answers: the installed ones and the marketplaces
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list. /model, /effort,
  *     /output-style and /context stand in for the program's only typed alone, /output-style offered whether or not the
- *     program lists one, /tags only while the program lists it;
+ *     program lists an /output-style, /tags only while the program lists it;
  *     /sandbox exclude <pattern> adds the pattern to the sandbox's excluded commands, and /plan [open|<description>]
  *     turns plan mode on, sends the description or shows the plan (the program runs neither in a chat page);
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
@@ -42,24 +42,22 @@
  *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
  *     hook edit's refusal names opened; and this conversation's MCP servers read again (mcpStatus), which the dialog
  *     does while a plugin's server is connecting, and one added with `claude mcp add` (mcpAdd { name, scope, config },
- *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data, or beside the
- *     error when its servers could not be read). After a
- *     CLAUDE.md is opened, the notice that the session reads it when it starts offers Restart Claude, which saves the
- *     memory files opened from the dialog first. The plugin calls name
- *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
- *     `error` is { message, code, failure, detail, result } as the engine gave it;
+ *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } in the dialog's data, or
+ *     beside its error when its servers could not be read). After a CLAUDE.md is opened, the notice that the session
+ *     reads it when it starts offers Restart Claude, which saves the memory files opened from the dialog first. The
+ *     plugin calls name the conversation, whose program's MCP statuses the lists they read come with. `data` is what
+ *     the call read back; `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - what Show MCP Servers writes for a Claude Code conversation (mcpText): its program's MCP servers, worded as the
  *     Status dialog words them;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes, with `closed`, the auto mode
  *     lines the user closed on this computer (claude-mode-line-kept.js), which the page's close of one keeps
- *     ('claudeAutoNoticeClosed' { kind }). Whether it changed is asked on the events that may change it only once the
- *     page is up: a long conversation's replay gives thousands of them before its page has loaded, and each asking
- *     reads the conversation's options, which read the window's Claude Code settings. The page's answer to the offer
- *     ('claudeAutoAnswer') and to a Continue /
- *     Stop card ('claudeRespondDialog', a closable card closed with no choice,
- *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
- *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
- *     the user;
+ *     ('claudeAutoNoticeClosed' { kind }). Until the page is up, the events that may change it do not check whether
+ *     autoMode() changed: a long conversation's replay gives thousands of them before its page has loaded, and each
+ *     check reads the conversation's options, which read the window's Claude Code settings. The page's answer to the
+ *     offer ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog', a closable card closed with no
+ *     choice, an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those
+ *     cards and the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it
+ *     put them to the user;
  *   - Report a problem: /feedback (/bug), offered but where a turn said the organization refuses feedback, opens the
  *     page's feedback box with the words typed after it (while the program refuses reports, or says nothing of them,
  *     it says so in a notification instead) ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
@@ -161,7 +159,7 @@ const COMMANDS = Object.freeze([
   { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
   { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', aliases: ['checkpoint', 'undo'], kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
-  /* Offered whether or not the program lists an /output-style, as Claude Code's panel always offers Output styles. */
+  /* Offered even when the program lists no /output-style: Claude Code's panel always offers Output styles. */
   { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
   { name: 'tags', kind: 'tags', call: 'spendTags', program: 'tags', description: 'Choose a tag for this session', icon: 'tag' },
   { name: 'tasks', aliases: ['bashes'], kind: 'tasks', call: '', description: "View and manage this session's background work", icon: 'pulse' },
@@ -377,7 +375,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const eng = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   let disposed = false;
   let lastAuto = '';
-  /* Whether the page has said it is up ('claudeReady'), which it is sent the auto mode message on in full. */
+  /* Whether the page has said it is up ('claudeReady'); ready() then sends it the auto mode message in full. */
   let pageUp = false;
   let opened = 0;
 
@@ -526,8 +524,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
      runs, as the Slash commands dialog asks for them. */
   async function fill(kind, seq, again = false, { start = true, page: at = '' } = {}) {
-    /* The MCP servers dialog's servers that could not be read still come with Add server where the host adds them, as
-       the panel's dialog offers it beside the failure. */
+    /* When the MCP servers dialog's servers cannot be read, its answer still offers Add server where the host can add
+       one, as the panel's dialog shows it beside the failure. */
     const unread = kind === 'status' && at === 'mcp' && typeof addMcpServer === 'function' ? { mcpAdd: true } : {};
     const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...(fields.data ? {} : unread), ...fields }); };
     /* The Status dialog's MCP servers page, the panel's MCP servers dialog: the servers alone, from the program that
@@ -1221,8 +1219,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         say({ type: 'claudeAlwaysDeliver', ...always });
       }
       /* A turn the program ended for want of a sign-in shows the sign-in page, again after its Cancel; one that ends
-         otherwise takes it away. Before the page is up only the last turn's outcome is kept: ready() draws the page
-         from it once, so a long history's replay does not read the settings and the account for each turn. */
+         otherwise takes it away. Before the chat page is up only the last turn's outcome is kept: ready() draws the
+         sign-in page from it once, so a long history's replay does not read the settings and the account for each turn.
+         */
       if (ev.type === 'turnEnd') {
         signInFailed = ev.reason === 'error' && !!ev.error && ev.error.kind === 'auth';
         signInFailedAt = signInFailed && Number(ev.at) > 0 ? Number(ev.at) : 0;

@@ -324,6 +324,10 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
+    /* No npm run by VS Code's own TypeScript support: once a step opens a .js or .ts file, its type acquisition runs npm
+       to fetch typings from the npm registry, a connection the network guard of test/vscode/lib/codex-net-guard.js
+       sees on Windows, where the whole window has the guard's proxy. */
+    'typescript.disableAutomaticTypeAcquisition': true,
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
@@ -626,9 +630,12 @@ async function main() {
   })();
   /* Starts step `name` of lib/steps.js if this run takes it: prints the name, which the failures that follow are kept
      under, and returns true. */
+  /* How many steps this run has started, for a step whose checks a step before it can change (lib/cc-compare.js). */
+  let stepsStarted = 0;
   const step = (name) => {
     if (picked && !picked.has(name)) return false;
     stepNow = name;
+    stepsStarted += 1;
     console.log(`  step  ${name}`);
     return true;
   };
@@ -4056,7 +4063,7 @@ async function main() {
        notices set each way, again after a window reload, and a session started while one is open that then ends, on the
        stand-in claude program: opening starts no turn, and an end is told once (lib/claude-old-bg-open.js). */
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
-    /* A long Claude Code conversation shows its last reply soon after it is opened, as Claude Code's panel shows one
+    /* A long Claude Code conversation shows its last reply soon after it is opened, as Claude Code's panel does
        (lib/claude-long-open.js). */
     if (!real && step('claude-long-open')) await require('./lib/claude-long-open').run({ page, call, check, shot, until, folder: p.folder, home: p.home, out: OUT });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4301,6 +4308,13 @@ async function main() {
        the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
        high contrast themes (lib/agent-colors.js). */
     if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    /* Jump to bottom on each agent's page once the log's rows change height with no scroll: a row grown and made short
+       again, a row put in and taken out, the clicks that shrink them kept to themselves as Show less keeps its own
+       (lib/to-bottom-resize.js). */
+    if (!real && step('to-bottom-resize')) await require('./lib/to-bottom-resize').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An option written as inline code in a reply's table, `--month`, kept on one line on each agent's page in a narrow
+       reply, as the Claude Code panel keeps it (lib/option-code-whole.js). */
+    if (!real && step('option-code-whole')) await require('./lib/option-code-whole').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4769,10 +4783,10 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* Failed calls' rows of every kind: the pill of a failed call says Failed, as a failed Read's does, except a
-       command's, which says its exit code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box holds only
-       the error's words; the box's edge in the error text's colour in a high contrast theme, in four themes, on the
-       stand-in claude program (lib/claude-failed-calls.js). */
+    /* Failed calls' rows of every kind: Failed in the pill a failed Read has, on every row but a command's, which says
+       its exit code; the box of a failed Glob, Grep, WebFetch, WebSearch or Skill shows the error's words alone; in a
+       high contrast theme the box's edge is in the error text's colour; in four themes, on the stand-in claude program
+       (lib/claude-failed-calls.js). */
     if (!real && step('claude-failed-calls')) await require('./lib/claude-failed-calls').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
        them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
@@ -4943,8 +4957,8 @@ async function main() {
        panel's hover fill, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-ask-picked-fill.js). */
     if (!real && step('claude-ask-picked-fill')) await require('./lib/claude-ask-picked-fill').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The second answer under the main button of Claude Code's question card, "Yes, and don't ask again", and what it
-       tells the program (lib/claude-ask-always.js). */
+    /* The second answer under the main button (Submit answer) of Claude Code's question card, "Yes, and don't ask
+       again", and what it tells the program (lib/claude-ask-always.js). */
     if (!real && step('claude-ask-always')) await require('./lib/claude-ask-always').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A message a claude-* step sends with send() of lib/t1-menu.js goes once while the extension host takes longer than
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
@@ -5058,10 +5072,10 @@ async function main() {
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
-       questions, in a tab and in the secondary side bar: the program gets the same answer Claude Code's panel gives, a
-       denial that asks to interrupt, with no separate interrupt request; the question's row says Declined; the turn
-       ends as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when
-       it stops, and so again once the conversation is opened from its transcript, on the stand-in claude program
+       questions, in a tab and in the secondary side bar: the program gets the answer Claude Code's panel sends, a
+       denial that asks to interrupt, and no separate interrupt request; the question's row says Declined; the turn's
+       end follows the program: its reply and no Interrupted row when the program goes on, one Interrupted row when it
+       stops; and so again once the conversation is opened from its transcript, on the stand-in claude program
        (lib/claude-ask-escape.js). */
     if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
@@ -5275,16 +5289,16 @@ async function main() {
        at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
        4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
     if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The same room between running and ended call rows of one and two lines, and one caret after an Agent row's title,
-       on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
+    /* The same gap between call rows whether they run or have ended and whether they take one line or two, and one
+       caret after an Agent row's title, on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
     if (!real && step('claude-tail-rows')) await require('./lib/claude-tail-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy, Bookmark and Try again at rest,
        its Bookmark keeps it among the bookmarks, and Try again sends what the panel sends, on the stand-in claude
        program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
-       failure, both as the program marks it and as an unmarked reply before the error, live and replayed from a
-       transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
+       failure, both as the program marks an API error and as an ordinary reply before the error, live and replayed from
+       a transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
@@ -5501,9 +5515,9 @@ async function main() {
        left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
        (lib/claude-ended-subagents.js). */
     if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* A subagent whose Agent call the user declined counts as declined, not failed: "1 agent failed" for the one that
-       failed, Declined alone on the declined call's row, while the conversation runs and once its tab is opened again
-       from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
+    /* A subagent whose Agent call the user declined counts as declined, not failed: "1 agent failed" when one other
+       subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
+       opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
@@ -5808,19 +5822,20 @@ async function main() {
        (lib/claude-search-list.js). */
     if (!real && step('claude-search-list')) await require('./lib/claude-search-list').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the count of the pages it found
-       folding their list, the sites they are on and the site it kept off under the head, what a search that lists no
-       page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
-       stand-in claude program (lib/claude-web-search.js). */
+       folding their list, the sites they are on and the site the search kept off under the head, what a search that
+       lists no page gave the model in a box with no OUT label, no input box; in Dark 2026, Default High Contrast and
+       Light 2026, on the stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
-       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
-       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
-       program (lib/claude-web-search-marks.js). */
+    /* What a Claude Code WebSearch call's row takes from the program besides the words of its result, as the panel
+       draws it: a result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a
+       plugin rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in
+       claude program (lib/claude-web-search-marks.js). */
     if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
-       one added to the box each end with the eye, Show the text that was sent, which opens the text that was sent in an
-       editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
-       selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
+    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection
+       and one added to the message box each end with the eye, Show the text that was sent, which opens the text sent
+       for the selection in an editor named Attachment; the card opens the selection's file by Enter and by a click;
+       after a reload of the window the editor's selection's eye still opens its text, on the stand-in claude program
+       (lib/claude-sent-selection-eye.js). */
     if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
@@ -5997,8 +6012,8 @@ async function main() {
        rail clear of the scrollbar and of the card (lib/rail-clear.js). */
     if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its
-       whole view again: a request that was answered, has gone, is still waiting or belongs to another conversation, and
-       the page reloaded while the stand-in claude program's requests wait (lib/dock-reset.js). */
+       whole view again: the request answered, gone or still waiting, or another conversation's request, and the page
+       reloaded while the stand-in claude program's requests wait (lib/dock-reset.js). */
     if (!real && step('dock-reset')) await require('./lib/dock-reset').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
@@ -6060,7 +6075,7 @@ async function main() {
     if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
-    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
+    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
     if (!real && step('cc-compare')) await ccCompare.run(ccT, 'cc-compare');
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
