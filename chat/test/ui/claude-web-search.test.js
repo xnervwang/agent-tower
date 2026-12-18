@@ -8,9 +8,9 @@
  * found from the program's account of it, its tool result rather than the Links line in the text
  * (src/engines/claude/web-search-hits.js, through search-count.js). The count at the row's right opens and folds their
  * list, and while the row is folded the sites they are on show under it (media/claude-search-count.js). A call that
- * lists no page shows what it gave the model in its box from the start, without the search's own first line or its
- * reminder to the model, and the row hides its input box (media/claude-web-search.js). A search's allowed and blocked
- * sites are a line under the row; chat.js wires them.
+ * lists no page shows what it gave the model in the row's output box from the start, without the search's own first
+ * line or its reminder to the model, and the row hides its input box (media/claude-web-search.js). A search's allowed
+ * and blocked sites are a line under the row; chat.js wires them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -147,7 +147,7 @@ function rowParts() {
 }
 const shown = (pre) => pre.querySelectorAll('.search-hit').filter((r) => !r.closest('[hidden]'));
 
-test('the list shows a row for each page: its title, a link to it, and the site it is on; four of them over "N more results"', () => {
+test('the list shows a row for each page: its title, a link to it, and the site it is on; the first four rows over "N more results"', () => {
   const { doc, entry } = rowParts();
   const posted = [];
   SCT.paintList(entry, { words: '6 results', opens: false, hits: HITS }, { openFile: () => posted.push(['file']), openResult: () => posted.push(['result']) });
@@ -208,7 +208,7 @@ test('the text a search that lists no page shows in its box', () => {
   assert.equal(WS.shownText(item, `Web search results for query: "${QUERY}"\n\n${said}`), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.');
   assert.equal(WS.shownText(item, 'A text of its own'), 'A text of its own', 'a text shownText cannot read is shown unchanged');
   assert.equal(WS.shownText({ ...item, state: 'error', failed: true }, `Web search results for query: "${QUERY}"\nWeb search failed`), 'Web search failed',
-    'a call failed on the program\'s own error line too');
+    'one marked failed on the program\'s own error line too');
   assert.equal(WS.shownText({ ...item, state: 'error' }, `Web search results for query: "${QUERY}"\nWeb search failed`), `Web search results for query: "${QUERY}"\nWeb search failed`,
     'not one the program marked an error: its text as it is');
   assert.equal(WS.shownText({ ...item, name: 'WebFetch' }, `Web search results for query: "${QUERY}"\nx`), `Web search results for query: "${QUERY}"\nx`, 'only a WebSearch');
@@ -223,7 +223,7 @@ test('the line of a search\'s allowed and blocked sites, in the new look\'s word
   assert.equal(WS.limitsOf('not json', true), '');
 });
 
-test('a search\'s row: no input box, a list or its text from the start, the sites and the limits under the head', () => {
+test('a search\'s row: no input box, a list of pages or the search\'s text from the start, the sites and the limits under the head', () => {
   const doc = new Doc();
   const el = doc.createElement('div');
   const head = doc.createElement('div');
@@ -252,7 +252,7 @@ test('a search\'s row: no input box, a list or its text from the start, the site
   assert.equal(WS.opensAtOnce(item, { listed: true, declined: false }), false, 'one that lists its pages stays folded under its count');
   assert.equal(WS.opensAtOnce(item, { listed: false, declined: true }), false);
   assert.equal(WS.opensAtOnce({ ...item, state: 'running' }, { listed: false, declined: false }), false);
-  assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one is left to the rule for failed calls');
+  assert.equal(WS.opensAtOnce({ ...item, state: 'error' }, { listed: false, declined: false }), false, 'a failed one does not open on this rule');
   assert.equal(WS.boxOpens(item), true, 'the box with what it gave the model opens that text in an editor, as the Claude Code panel\'s box does');
   assert.equal(WS.boxOpens({ ...item, state: 'error' }), false);
 });

@@ -8,8 +8,8 @@
  * (src/ui/chat-panel.js setModel, postModels). The page gets the list with the conversation's choice (modelSelection),
  * which stays the earlier model until the pick is set. A list sent in the meantime, as when the program lists other
  * models as it starts, checks the pick; once the pick is set the list checks the conversation's new choice. Without
- * this the list would go on checking the earlier model, Default in these tests, while the button shows the picked
- * model, and picking Default next would count as picking the row already in use, which sends nothing.
+ * checking the pick the list would go on checking the earlier model, Default in these tests, while the model button
+ * shows the picked model, and picking Default next would count as picking the row already in use, which sends nothing.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

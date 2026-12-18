@@ -5,11 +5,12 @@
 'use strict';
 /*
  * Tests for what a Claude Code WebSearch call's row reads from the program besides the result text, as the Claude Code
- * panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
+ * panel 2.1.352 does (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
  *   - a result not marked an error whose text ends on "Web search error: <code>" with no Links line is a failed call:
- *     its row says Failed, and when a subagent ran the search, its step ends Failed, both live and from the transcript;
+ *     its row says Failed, and when a subagent ran the search, that search's step ends Failed, both live and from the
+ *     transcript;
  *   - the row lists no page where a plugin rewrote the result, where the call ran a query other than its input's, or
- *     where a plugin may have screened the result and its text does not list the pages, both live and from the
+ *     where a plugin may have screened the result and its text leaves out any of the pages, both live and from the
  *     transcript;
  *   - a first line worded otherwise than the program's own heading is taken as that heading only when the query the
  *     program's account of the call says it ran is the input's query; a result the program marked an error is shown as

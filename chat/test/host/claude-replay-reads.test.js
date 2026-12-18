@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * How much a Claude Code page's host part (src/host/claude-extras.js) reads from its conversation while the page's
+ * How often a Claude Code page's host part (src/host/claude-extras.js) reads from its conversation while the page's
  * history is replayed, and once the page is up. A conversation's options are slow to read (each read goes through the
  * window's Claude Code settings), and a long conversation's replay gives thousands of events before its page has
  * loaded.
@@ -126,7 +126,7 @@ test('a sign-in failure in the last replayed turn brings up the sign-in page, bu
   assert.equal(s.panel.posted.filter((m) => m.type === 'claudeSignIn').length, 0, 'no sign-in page while the chat page loads');
   s.chat.onMessage({ type: 'claudeReady' });
   const signIns = s.panel.posted.filter((m) => m.type === 'claudeSignIn');
-  assert.equal(signIns.length, 1, 'one sign-in page after it has loaded');
+  assert.equal(signIns.length, 1, 'one sign-in page after the chat page has loaded');
   assert.equal(signIns[0].needed, true);
   assert.equal(signIns[0].failed, true, 'it says the last turn failed for want of a sign-in');
   s.extras.dispose();

@@ -189,7 +189,7 @@ test('the rail\'s place over the topmost open request, and without one', () => {
   }
 });
 
-test('with no room for the rail over it, the rail hides while the request waits', () => {
+test('with no room for the rail over the topmost request, the rail hides while the request waits', () => {
   assert.equal(declsAll('body #rail.rail-by').visibility, 'hidden', 'visibility: hidden, so that rail-over.js can still measure it, by the same rule on every agent\'s page');
   assert.ok(!SHEET_RULES.some((x) => x.selectors.some((sel) => /\.(permission|question)\.rail-by|#bottom\.rail-by/.test(sel))), 'no rule narrows a request or the bottom bar to make room for the rail');
   for (const W of [300, 700, 1200]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).card, [16, W - 16], `${W}px: the request as wide as the message box`);

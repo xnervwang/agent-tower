@@ -9,11 +9,11 @@
  *     wider than the row, so the parts that take no room, the arrow and an empty state (media/claude-row-look.css),
  *     stay on its first line instead of adding an empty line under the words
  *   the caret of an Agent row's title (media/claude-sub-rows.css, media/claude-running-rows.css): a subagent's row
- *     draws only the caret in its title, not the prompt's caret after it, clear of the title's last letter, visible
- *     while the row is open as well as under the pointer
+ *     draws only the caret in its title, not the prompt's caret after the title, clear of the title's last letter,
+ *     visible while the row is open as well as under the pointer
  * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn. Of the six calls it draws, only the Web search row
- * opens a box once they have ended (media/claude-web-search.js), and that step leaves that box out of the row heights
- * it compares.
+ * opens its result box once they have ended (media/claude-web-search.js), and that window step leaves the box out of
+ * the row heights it compares.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ test("a subagent's row has one caret, in its title", () => {
   const clear = 'body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary > .agent-caret.agent-caret';
   assert.equal(of(RUNNING, clear)['margin-left'], '2px', 'clear of the last letter');
   const prompt = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret';
-  assert.equal(of(SUB, prompt).margin, '0', "the later caret rule in claude-sub-rows.css sets margin 0");
+  assert.equal(of(SUB, prompt).margin, '0', "claude-sub-rows.css, loaded later, sets the prompt caret's margin to 0");
   assert.ok(compare(specificity(clear), specificity(prompt)) > 0, 'so the title caret\'s margin rule is more specific than the prompt caret\'s');
   assert.ok(at('claude-sub-rows.css') > at('claude-running-rows.css'));
   assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'visible while the row is open');

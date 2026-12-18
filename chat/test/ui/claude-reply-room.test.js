@@ -8,9 +8,9 @@
  * and markLines, media/claude-reply-room.css): each block of a reply has them, at the right end of its time line's row,
  * the line starting at the words' edge and ending 6px before the buttons. A reply that ends its turn keeps the room the
  * Claude Code panel's new look keeps for their row: under the last reply, a row 24px high 3px below the words (last;
- * last-later with 5px under it when a row follows) and before your next message (turn-end, its box 37px under the
+ * last-later with 5px under the row when a row follows) and before your next message (turn-end, its box 37px under the
  * words, its date line 8px under the row on a new day); a row 20px high 3px into the words' line when another row of
- * its turn follows (in-turn, the model switch line 22px under the words); its buttons 24px wide, as high as the row up
+ * its turn follows (in-turn, the model switch line 22px under the words); the buttons 24px wide, as high as the row up
  * to 24px, their icons 16px. The row keeps its place at rest, so that the pointer, the focus or a bookmark shows Copy
  * and Bookmark without moving anything; a Codex page keeps chat.css's room.
  */

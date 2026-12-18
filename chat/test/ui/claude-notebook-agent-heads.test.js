@@ -183,11 +183,11 @@ test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new sour
   assert.deepEqual(writeText(done), { title: 'Notebook cell', text: 'plot(times)\nshow()' });
   const failed = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
   assert.deepEqual(writeText(failed), { title: 'Notebook cell', text: 'plot(sizes)' }, 'a failed one too');
-  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'with its input cut short it opens the lines the row shows');
+  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'with the call\'s input cut short, the button opens the lines the row shows');
   const deleted = notebookRow({ notebook_path: '/w/a.ipynb', cell_id: 'c1', edit_mode: 'delete' }, { content: 'Deleted cell c1' });
   assert.equal(writeText(deleted), null, 'a deleted cell has nothing to open');
   const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };
   const other = fakeButton();
   WO.paint(other, write, { agent: 'Claude Code', wf: WF });
-  assert.equal(other.hidden, true, 'any other row\'s button is left for Open diff\'s rule to show');
+  assert.equal(other.hidden, true, 'any other row\'s button stays hidden here');
 });

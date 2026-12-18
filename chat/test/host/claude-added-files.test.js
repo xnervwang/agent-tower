@@ -7,9 +7,9 @@
  * How a Claude Code message shows a selection of lines and the files added to it in the message box: as on Claude
  * Code's panel 2.1.352, the words show as typed and each selection or file is a card beside them. The program gets,
  * after the words, a block of the lines (`<path>:<lines>:` and the lines in a ``` fence) or a mention of the file
- * (src/engines/claude/conversation.js contentOf()). The message shows this way while its turn runs, when the program
- * replays it and once the conversation is opened again from its transcript (attachments.js addedFilesOf(), history.js,
- * mapper.js). Paths and words are made up.
+ * (src/engines/claude/conversation.js contentOf()). Words and cards show the same way while its turn runs, when the
+ * program replays it and once the conversation is opened again from its transcript (attachments.js addedFilesOf(),
+ * history.js, mapper.js). Paths and words are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,7 +70,7 @@ test('the program\'s replay of a message with a selection shows its words and it
   assert.deepEqual(evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.attachments]), [[words, files.map(card)]]);
 });
 
-test('opened again from its transcript, each message looks as it did while its turn ran', async () => {
+test('once the conversation is opened again from its transcript, each message looks as it did while its turn ran', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'added-files-'));
   try {
     const file = path.join(dir, `${SID}.jsonl`);

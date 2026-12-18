@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Which failed calls' rows say Failed on a Claude Code page, as the Claude Code panel's new look marks them
- * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows have their own
- * word for how they ended, and none that the program refused or stopped. A failed Glob, Grep, Skill, WebFetch or
- * WebSearch row shows the result alone, without the call's input, as the panel's card for such a call does; any other
- * keeps its input, and its result's OUT label with it (claude-edit-failure.css).
+ * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows show their own
+ * word for how they ended, such as a command's exit code, and none that the program refused or stopped. A failed Glob,
+ * Grep, Skill, WebFetch or WebSearch row shows the result alone, without the call's input, as the panel's card for such
+ * a call does; any other failed call keeps its input, and its result's OUT label with it (claude-edit-failure.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
