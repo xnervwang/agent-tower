@@ -11,9 +11,10 @@
  * one with no message yet. The page's body is made that wide, as a panel that wide is, so its narrow rules apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") and every "a supervisor"
- * is drawn whole, neither cut nor squeezed to nothing, and nothing of a row is past the page's right edge; and the
+ * is drawn whole, neither cut nor squeezed to nothing, nothing of a row is past the page's right edge, and each row's
+ * time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. What was read is written to <out>/supervisor-narrow.json; the page then draws its own list again.
+ * is only an id. What was read is written to <out>/supervisor-narrow.json; the page then shows its own list again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,10 +46,15 @@ function isPanel() {
   return !!document.getElementById('body') && [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.pick select'));
 }
 
-/* In the panel's page: draws `html` in a body `width` pixels wide and reads its rows and its Supervisor box. */
+/* In the panel's page: draws `html` in a body `width` pixels wide and reads its rows and its Supervisor box. The rows go
+   in a box of their own beside the page's, which is hidden meanwhile, so that the page drawing its own list again, as it
+   does when anything in it changes, leaves them in the picture. */
 function drawAndRead({ html, width }) {
-  const holder = document.getElementById('body');
-  if (!window.__supNarrowWas) window.__supNarrowWas = { html: holder.innerHTML, width: document.body.style.width };
+  const own = document.getElementById('body');
+  if (!window.__supNarrowWas) window.__supNarrowWas = { width: document.body.style.width, display: own.style.display };
+  let holder = document.getElementById('sup-narrow');
+  if (!holder) { holder = document.createElement('div'); holder.id = 'sup-narrow'; own.after(holder); }
+  own.style.display = 'none';
   document.body.style.width = `${width}px`;
   holder.innerHTML = html;
   const edge = document.body.getBoundingClientRect().right;
@@ -56,20 +62,28 @@ function drawAndRead({ html, width }) {
     const r = el.getBoundingClientRect();
     return { cls: el.className, text: el.textContent, width: Math.round(r.width), cut: el.scrollWidth > el.clientWidth + 1, past: r.right > edge + 0.5 };
   };
-  const rows = [...holder.querySelectorAll('li.row')].map((li) => ({
-    title: (li.querySelector('.name') || {}).textContent || '',
-    says: [...li.querySelectorAll('.doing, .by')].map(part),
-    past: [...li.children].filter((c) => c.getBoundingClientRect().width > 0).some((c) => c.getBoundingClientRect().right > edge + 0.5),
-  }));
+  const rows = [...holder.querySelectorAll('li.row')].map((li) => {
+    const name = li.querySelector('.name'), when = li.querySelector('.when');
+    const n = name ? name.getBoundingClientRect() : null, w = when ? when.getBoundingClientRect() : null;
+    return {
+      title: name ? name.textContent : '',
+      says: [...li.querySelectorAll('.doing, .by')].map(part),
+      past: [...li.children].filter((c) => c.getBoundingClientRect().width > 0).some((c) => c.getBoundingClientRect().right > edge + 0.5),
+      /* Its time beside its title, not on a line of its own under it. */
+      timeBeside: !n || !w || (w.left >= n.right - 1 && w.top < n.bottom),
+    };
+  });
   const sel = holder.querySelector('select[data-subject]');
   return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
 }
 
-/* In the panel's page: what it drew before drawAndRead. */
+/* In the panel's page: its own list again, as before drawAndRead. */
 function restore() {
   const was = window.__supNarrowWas;
   if (!was) return false;
-  document.getElementById('body').innerHTML = was.html;
+  const holder = document.getElementById('sup-narrow');
+  if (holder) holder.remove();
+  document.getElementById('body').style.display = was.display;
   document.body.style.width = was.width;
   delete window.__supNarrowWas;
   return true;
@@ -96,6 +110,8 @@ async function run(t) {
         `supervisor-narrow: at ${width}px every row's state ("finished, not read yet", "working") and every "a supervisor" is drawn whole`, { bad, says });
       const past = got.rows.filter((r) => r.past).map((r) => r.title);
       check(!past.length, `supervisor-narrow: at ${width}px nothing of a row is past the panel's right edge`, past);
+      const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
+      check(!alone.length, `supervisor-narrow: at ${width}px each row's time is beside its title, not on a line of its own`, alone);
       const look = { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
         expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under Managed by Say the single word REPLY, the row Cursor quick, ticked with an orange Lead, `
           + `says "finished, not read yet" in full${width <= 420 ? ' on a line of its own under it' : ' after its title'}; Prior method context layer, ticked as Observer, says "working" and has Lead it from here; `

@@ -341,7 +341,8 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    room to wrap: the title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. Where the
    panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
    row, from under its role, where they have the panel's width less that: beside the title they would be squeezed to a
-   letter or two, or to nothing. */
+   letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays at the
+   end of its first line. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -380,7 +381,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
-.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
