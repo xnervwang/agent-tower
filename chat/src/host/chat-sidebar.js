@@ -117,7 +117,7 @@ const PICKER_END = '/* ---- Model popup: end ---- */';
 /* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
    theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
    body's data-agent, set on homeCodex), so that Codex's sign-in page over it has the green it has in a tab
-   (codex-signin.css). */
+   (codex-signin.css), and the home page's own send button and main buttons have it too (emptyPage). */
 const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
 const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
@@ -249,6 +249,13 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #start { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
+/* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
+   MCP server, and its message box's edge with the focus in it are in a Codex page's green, as on a Codex conversation's
+   page (chat.css, a Codex page's accent, whose tokens are embedded below): the theme's button colours are pointed at the
+   green on those parts alone, not on the whole page. The keyboard's focus rings keep the theme's colour, as on a Codex
+   page; a high contrast theme keeps its own colours. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
+body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }
 .home-icon { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; border: none; border-radius: 4px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
 .home-icon:hover, .home-tool:hover { background: var(--vscode-toolbar-hoverBackground); }
 .home-icon[hidden], #homeTools[hidden], #homeChips[hidden] { display: none; }
