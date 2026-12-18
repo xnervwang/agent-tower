@@ -139,7 +139,7 @@ By default, these conversations don't appear in any section or in the results of
 
 ## What comes over from other conversation lists
 
-Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code Plus. Agent Plus and Agent Tower share the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already in the list. The first time Agent Tower lists a project's conversations, it copies the following:
+Agent Tower replaces Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus. Agent Plus and Agent Tower share the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already in the list. The first time Agent Tower lists a project's conversations, it copies the following:
 
 - Claude Code's own panel: archived conversations, groups, which groups were folded and which conversations the panel showed as unread.
 - Claude Code Plus: pins and title colours.

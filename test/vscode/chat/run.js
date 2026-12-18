@@ -5003,6 +5003,9 @@ async function main() {
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
        gives the focus back (lib/replyimg-keys.js). */
     if (!real && step('replyimg-keys')) await require('./lib/replyimg-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* An image pasted into the message box opens larger from its thumbnail on each agent's page, Esc gives the focus back
+       to the box with the image still in it, and its × opens nothing (lib/composer-image-view.js). */
+    if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of

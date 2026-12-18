@@ -1651,7 +1651,7 @@ function create(host, opts = {}) {
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
       `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
-      ...registry.list().map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
+      ...require('./session-list').byAgent(registry.list()).map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
         + `plans in ${sources.planDirOf(e.source) || '(none given)'}${sources.planReadDirsOf(e.source).length ? `, read from ${sources.planReadDirsOf(e.source).join(', ')}` : ''}`),
       ...sessionList.statusLines(),
     ],

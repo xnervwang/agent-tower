@@ -39,8 +39,20 @@ const PAGE_SLACK = 1;
 const FRAME_SLACK = 0.5;
 /* Whether a page `page` wide (or high) is as large as its frame, `frame`. In a window zoomed out (`px`, one screen
    pixel in page pixels, over 1) the page's viewport is laid out to whole screen pixels and read as whole page pixels,
-   so the page can be short of its frame by up to a screen pixel more. */
-const pageFits = (page, frame, px = 1) => page - frame < PAGE_SLACK && frame - page < PAGE_SLACK + (px > 1 ? px : 0);
+   so the page can be short of its frame by up to a screen pixel more. In a window drawn at another scale (`scaled`,
+   see drawnScaled()) the page's viewport is its frame with both sides moved to the nearest screen pixel, which can
+   leave it wider than the frame, so there the page can also be past its frame by up to a screen pixel more. */
+const pageFits = (page, frame, px = 1, scaled = false) => page - frame < PAGE_SLACK + (scaled && px > 1 ? px : 0) && frame - page < PAGE_SLACK + (px > 1 ? px : 0);
+
+/* Whether the window, where a screen pixel (`px`) is more than a page pixel, is drawn at another scale (a screen's
+   scale factor, --force-device-scale-factor) rather than zoomed out (window.zoomLevel below 0). Read back from the
+   window: its page pixels per pixel of the window itself, about 1.44 in a window zoomed out to level -2 and 1 in one
+   drawn at another scale. */
+async function drawnScaled(page, px) {
+  if (!(px > 1)) return false;
+  const per = await page.evaluate(() => (window.outerWidth > 0 ? window.innerWidth / window.outerWidth : 0)).catch(() => 0);
+  return typeof per === 'number' && Math.abs(per - 1) < 0.05;
+}
 
 /* Whether the secondary side bar takes room in the window. */
 const sideShown = (page) => page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent && a.getBoundingClientRect().width > 0; }, SIDE)
@@ -133,7 +145,7 @@ async function sizesOf({ page }, f) {
   return group && own ? { frame: [box.width, box.height], group: [group.width, group.height], page: own } : null;
 }
 /* The page as large as its frame both ways, and the frame `inset` ([width, height]) smaller than its group. */
-const sizesDone = (r, inset, px = 1) => !!r && [0, 1].every((i) => pageFits(r.page[i], r.frame[i], px) && (!inset || Math.abs(r.group[i] - inset[i] - r.frame[i]) <= FRAME_SLACK));
+const sizesDone = (r, inset, px = 1, scaled = false) => !!r && [0, 1].every((i) => pageFits(r.page[i], r.frame[i], px, scaled) && (!inset || Math.abs(r.group[i] - inset[i] - r.frame[i]) <= FRAME_SLACK));
 
 /* Page `f`'s webview frame, the editor group under it and the page's own width, read once. */
 async function widthsOf({ page }, f) {
@@ -148,17 +160,17 @@ async function widthsOf({ page }, f) {
 }
 
 /* How much narrower page `f`'s webview frame is than its group, once the page is as wide as the frame; or null. */
-async function frameInset(t, f, ms = 10000, px = 1) {
-  const x = await t.until(async () => { const r = await widthsOf(t, f); return r && pageFits(r.page, r.frame, px) ? r : null; }, ms, 100);
+async function frameInset(t, f, ms = 10000, px = 1, scaled = false) {
+  const x = await t.until(async () => { const r = await widthsOf(t, f); return r && pageFits(r.page, r.frame, px, scaled) ? r : null; }, ms, 100);
   return x ? x.group - x.frame : null;
 }
 
 /* Page `f`'s width once the layout under it is done, its frame `inset` narrower than its group; or 0 when it is not
    within `ms`. */
-async function settledWidth(t, f, inset, ms = 10000, px = 1) {
+async function settledWidth(t, f, inset, ms = 10000, px = 1, scaled = false) {
   const x = await t.until(async () => {
     const r = await widthsOf(t, f);
-    return r && Math.abs(r.group - inset - r.frame) <= FRAME_SLACK && pageFits(r.page, r.frame, px) ? r : null;
+    return r && Math.abs(r.group - inset - r.frame) <= FRAME_SLACK && pageFits(r.page, r.frame, px, scaled) ? r : null;
   }, ms, 100);
   return x ? x.page : 0;
 }
@@ -180,7 +192,9 @@ const splitAt = (call) => (left) => call('await vscode.commands.executeCommand("
 
 /* t: { page, call, until }; `most` and `least` the largest and smallest share the chat's group may take, `start` the
    share to try first, `layout` what lays the chat's group out to a share where splitAt() is not the step's layout,
-   `hit` whether a page `w` wide is the width `px` asked for, where a step takes a width a pixel off as that width. */
+   `hit` whether a page `w` wide is the width `px` asked for, where a step takes a width a pixel off as that width.
+   Besides the widths it gives back whether the window is drawn at another scale (`scaled`) and one screen pixel in
+   page pixels (`screen`): there the page's width moves a screen pixel at a time and can step over the width asked. */
 async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 0, layout = null, hit = null } = {}) {
   const { page, call } = t;
   const lay = layout || splitAt(call);
@@ -191,35 +205,37 @@ async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 
   let used = share;
   const tried = [];
   const sp = await SP.screenPx(page);
-  const inset = await frameInset(t, f, 10000, sp);
-  if (inset === null) return { width: 0, area, share: used, tried };
+  const scaled = await drawnScaled(page, sp);
+  const inset = await frameInset(t, f, 10000, sp, scaled);
+  if (inset === null) return { width: 0, area, share: used, tried, scaled, screen: sp };
   for (let i = 0; i < tries; i++) {
     used = share;
     await lay(share);
-    w = await settledWidth(t, f, inset, 10000, sp);
+    w = await settledWidth(t, f, inset, 10000, sp, scaled);
     tried.push({ share: Math.round(share * 10000) / 10000, page: w });
     if (!w || (hit ? hit(w, px) : Math.abs(w - px) < PAGE_SLACK)) break;
     share = bound(share + (px - w) / (area || 1));
   }
   if (w) await painted(f);
-  return { width: w, area, inset, share: used, tried };
+  return { width: w, area, inset, share: used, tried, scaled, screen: sp };
 }
 
 /* t: { page, call, until }; `act` the step's change of the layout. Page `f`'s width once it is done, or 0. */
 async function laidOut(t, f, act, ms = 10000, { high = false } = {}) {
   const sp = await SP.screenPx(t.page);
+  const scaled = await drawnScaled(t.page, sp);
   if (high) {
-    const was = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, null, sp) ? r : null; }, ms, 100);
+    const was = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, null, sp, scaled) ? r : null; }, ms, 100);
     if (!was) return 0;
     const inset = [was.group[0] - was.frame[0], was.group[1] - was.frame[1]];
     await act();
-    const x = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, inset, sp) ? r : null; }, ms, 100);
+    const x = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, inset, sp, scaled) ? r : null; }, ms, 100);
     if (x) await painted(f);
     return x ? x.page[0] : 0;
   }
-  const inset = await frameInset(t, f, 10000, sp);
+  const inset = await frameInset(t, f, 10000, sp, scaled);
   await act();
-  const w = inset === null ? 0 : await settledWidth(t, f, inset, ms, sp);
+  const w = inset === null ? 0 : await settledWidth(t, f, inset, ms, sp, scaled);
   if (w) await painted(f);
   return w;
 }
